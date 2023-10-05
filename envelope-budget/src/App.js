@@ -1,16 +1,16 @@
 import logo from "./logo.svg";
 import "./App.css";
 import { useState, useEffect } from "react";
+import { fetchWrapper } from "./utils/api";
 
 function App() {
-  const [something, setSomething] = useState("");
+  const [something, setSomething] = useState([]);
 
   useEffect(() => {
-    const getData = async () => {
-      const response = await fetch("http://localhost:3001");
+    console.log("does this happen more then once");
+    fetchWrapper("api/users/?api-key=foo").then((response) => {
       setSomething(response);
-    };
-    getData();
+    });
   }, []);
 
   return (
@@ -18,9 +18,13 @@ function App() {
       <header className="App-header">
         <img src={logo} className="App-logo" alt="logo" />
         <p>
-          Edit <code>src/App.js</code> and save to reload. Something:{" "}
-          {something}
+          Edit <code>src/App.js</code> and save to reload.
         </p>
+        <ul>
+          {something.map((person) => (
+            <li key={person.name}>{person.name}</li>
+          ))}
+        </ul>
         <a
           className="App-link"
           href="https://reactjs.org"
