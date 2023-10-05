@@ -1,0 +1,13 @@
+{
+  "name": "envelope-budget-backend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "author": "Kristian Marshall",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "scripts": {
+    "start": "node index.js"
+  }
+}
