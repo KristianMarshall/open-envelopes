@@ -26,5 +26,12 @@
       "skipFiles": ["<node_internals>/**"],
       "type": "node"
     }
+  ],
+  "compounds": [
+    {
+      "name": "Start",
+      "configurations": ["Frontend", "Backend"],
+      "stopAll": true
+    }
   ]
 }
