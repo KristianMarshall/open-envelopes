@@ -19,7 +19,7 @@
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
       "name": "Backend",
-      "program": "${workspaceFolder}/Backend/index.js",
+      "program": "${workspaceFolder}/envelope-budget/backend/index.js",
       "request": "launch",
       "restart": true,
       "runtimeExecutable": "nodemon",

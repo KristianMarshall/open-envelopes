@@ -2,6 +2,7 @@ import logo from "./logo.svg";
 import "./App.css";
 import { useState, useEffect } from "react";
 import { fetchWrapper } from "./utils/api";
+import Sidebar from "./Components/Sidebar";
 
 function App() {
   const [something, setSomething] = useState([]);
@@ -34,6 +35,7 @@ function App() {
           Learn React
         </a>
       </header>
+      <Sidebar />
     </div>
   );
 }
