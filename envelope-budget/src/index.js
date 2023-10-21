@@ -3,14 +3,14 @@ import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
 import "./index.css";
-import Sidebar from "./Components/Sidebar";
 import Error from "./Pages/Error/Error";
 import Testing from "./Pages/Testing/Testing";
+import MainLayout from "./Components/MainLayout/MainLayout";
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Sidebar />,
+    element: <MainLayout />,
     errorElement: <Error />,
     children: [
       {

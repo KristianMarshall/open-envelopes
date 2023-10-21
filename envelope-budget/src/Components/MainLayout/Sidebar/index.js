@@ -34,9 +34,6 @@ export default function Sidebar() {
           </ul>
         </nav>
       </div>
-      <div id="detail">
-        <Outlet />
-      </div>
     </>
   );
 }
