@@ -1,15 +1,25 @@
 import { Outlet } from "react-router-dom";
-import styles from "./MainLayout.module.css";
 import Sidebar from "./Sidebar";
-//import "./TempCss.css";
+import { DrawerHeader } from "./Sidebar";
+import { Box, CssBaseline, createTheme, ThemeProvider } from "@mui/material";
+
+const mainTheme = createTheme({
+  palette: {
+    mode: "dark",
+  },
+});
 
 export default function MainLayout() {
   return (
-    <div className={styles.main}>
-      <Sidebar />
-      <div id="detail">
-        <Outlet />
-      </div>
-    </div>
+    <ThemeProvider theme={mainTheme}>
+      <CssBaseline />
+      <Box sx={{ display: "flex" }}>
+        <Sidebar />
+        <Box component="main" sx={{ flexGrow: 1, px: 3 }}>
+          <DrawerHeader />
+          <Outlet />
+        </Box>
+      </Box>
+    </ThemeProvider>
   );
 }
