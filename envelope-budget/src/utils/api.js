@@ -1,4 +1,4 @@
-const baseUrl = "http://localhost:3001/"; //TODO: Move to an env
+const baseUrl = "http://192.168.0.193:3001/"; //TODO: Move to an env
 
 export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
   // if called with one argument, default to 'GET' method
