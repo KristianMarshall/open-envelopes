@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 import * as React from "react";
 import { styled } from "@mui/material/styles";
 import MuiDrawer from "@mui/material/Drawer";
-import MuiAppBar from "@mui/material/AppBar";
+
 import Toolbar from "@mui/material/Toolbar";
 import List from "@mui/material/List";
 import Typography from "@mui/material/Typography";
@@ -14,8 +14,8 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import InboxIcon from "@mui/icons-material/MoveToInbox";
-import MailIcon from "@mui/icons-material/Mail";
+import { useMediaQuery, useTheme, AppBar } from "@mui/material";
+import { sidebarRoutes } from "../../../Routes";
 
 const drawerWidth = 240;
 
@@ -49,29 +49,12 @@ export const DrawerHeader = styled("div")(({ theme }) => ({
   ...theme.mixins.toolbar,
 }));
 
-const AppBar = styled(MuiAppBar, {
-  shouldForwardProp: (prop) => prop !== "open",
-})(({ theme, open }) => ({
-  zIndex: theme.zIndex.drawer + 1,
-  transition: theme.transitions.create(["width", "margin"], {
-    easing: theme.transitions.easing.sharp,
-    duration: theme.transitions.duration.leavingScreen,
-  }),
-  ...(open && {
-    marginLeft: drawerWidth,
-    width: `calc(100% - ${drawerWidth}px)`,
-    transition: theme.transitions.create(["width", "margin"], {
-      easing: theme.transitions.easing.sharp,
-      duration: theme.transitions.duration.enteringScreen,
-    }),
-  }),
-}));
-
 const Drawer = styled(MuiDrawer, {
   shouldForwardProp: (prop) => prop !== "open",
 })(({ theme, open }) => ({
   width: drawerWidth,
   flexShrink: 0,
+  zIndex: 1075,
   whiteSpace: "nowrap",
   boxSizing: "border-box",
   ...(open && {
@@ -85,12 +68,18 @@ const Drawer = styled(MuiDrawer, {
 }));
 
 export default function Sidebar() {
-  //const theme = useTheme();
-  const [open, setOpen] = React.useState(false);
+  const theme = useTheme();
+  const isLarger = useMediaQuery(theme.breakpoints.up("md"));
+
+  const [open, setOpen] = React.useState(isLarger);
+
+  const onMouseOverSidebar = (newOpen) => {
+    if (!isLarger) setOpen(newOpen);
+  };
 
   return (
     <>
-      <AppBar position="fixed" open={false}>
+      <AppBar position="fixed">
         <Toolbar>
           <IconButton
             color="inherit"
@@ -98,8 +87,7 @@ export default function Sidebar() {
             onClick={() => setOpen(!open)}
             edge="start"
             sx={{
-              marginRight: 5,
-              ...(false && { display: "none" }),
+              marginRight: 3,
             }}
           >
             <MenuIcon />
@@ -112,8 +100,8 @@ export default function Sidebar() {
       <Drawer
         variant="permanent"
         open={open}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        onMouseEnter={() => onMouseOverSidebar(true)}
+        onMouseLeave={() => onMouseOverSidebar(false)}
       >
         <DrawerHeader>
           <IconButton onClick={() => setOpen(false)}>
@@ -122,42 +110,17 @@ export default function Sidebar() {
         </DrawerHeader>
         <Divider />
         <List>
-          {["Inbox", "Starred", "Send email", "Drafts"].map((text, index) => (
-            <ListItem key={text} disablePadding sx={{ display: "block" }}>
-              <ListItemButton
-                sx={{
-                  minHeight: 48,
-                  justifyContent: open ? "initial" : "center",
-                  px: 2.5,
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    minWidth: 0,
-                    mr: open ? 3 : "auto",
-                    justifyContent: "center",
-                  }}
-                >
-                  {index % 2 === 0 ? <InboxIcon /> : <MailIcon />}
-                </ListItemIcon>
-                <ListItemText primary={text} sx={{ opacity: open ? 1 : 0 }} />
-              </ListItemButton>
-            </ListItem>
-          ))}
-        </List>
-        <Divider />
-        <List>
-          {["All mail", "Trash", "Spam"].map((text, index) => (
+          {sidebarRoutes.map((sidebarRoute, index) => (
             <ListItem
-              key={text}
+              key={index}
               disablePadding
               sx={{ display: "block" }}
               component={NavLink}
-              to={`/contacts/${index}`}
+              to={sidebarRoute.path}
               style={({ isActive }) => ({
                 textDecoration: "none",
                 color: "inherit",
-                background: isActive ? "red" : undefined,
+                background: isActive ? theme.palette.grey["A700"] : undefined,
               })}
             >
               <ListItemButton
@@ -165,7 +128,6 @@ export default function Sidebar() {
                   minHeight: 48,
                   justifyContent: open ? "initial" : "center",
                   px: 2.5,
-                  //background: isActive ? "dark red" : "none",
                 }}
               >
                 <ListItemIcon
@@ -175,9 +137,41 @@ export default function Sidebar() {
                     justifyContent: "center",
                   }}
                 >
-                  {index % 2 === 0 ? <InboxIcon /> : <MailIcon />}
+                  {sidebarRoute.icon}
                 </ListItemIcon>
-                <ListItemText primary={text} sx={{ opacity: open ? 1 : 0 }} />
+                <ListItemText
+                  primary={sidebarRoute.name}
+                  sx={{ opacity: open ? 1 : 0 }}
+                />
+              </ListItemButton>
+            </ListItem>
+          ))}
+        </List>
+        <Divider />
+
+        <List>
+          {sidebarRoutes.map((sidebarRoute, index) => (
+            <ListItem key={index} disablePadding sx={{ display: "block" }}>
+              <ListItemButton
+                sx={{
+                  minHeight: 48,
+                  justifyContent: open ? "initial" : "center",
+                  px: 2.5,
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: 0,
+                    mr: open ? 3 : "auto",
+                    justifyContent: "center",
+                  }}
+                >
+                  {sidebarRoute.icon}
+                </ListItemIcon>
+                <ListItemText
+                  primary={sidebarRoute.name}
+                  sx={{ opacity: open ? 1 : 0 }}
+                />
               </ListItemButton>
             </ListItem>
           ))}

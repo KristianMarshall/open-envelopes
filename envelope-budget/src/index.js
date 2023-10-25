@@ -2,24 +2,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
-import "./index.css";
-import Error from "./Pages/Error/Error";
-import Testing from "./Pages/Testing/Testing";
-import MainLayout from "./Components/MainLayout/MainLayout";
+import { mainRoutes } from "./Routes";
 
-const router = createBrowserRouter([
-  {
-    path: "/",
-    element: <MainLayout />,
-    errorElement: <Error />,
-    children: [
-      {
-        path: "contacts/:contactId",
-        element: <Testing />,
-      },
-    ],
-  },
-]);
+const router = createBrowserRouter(mainRoutes);
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
