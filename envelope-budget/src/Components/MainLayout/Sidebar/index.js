@@ -111,44 +111,45 @@ export default function Sidebar() {
         <Divider />
         <List>
           {sidebarRoutes.map((sidebarRoute, index) => (
-            <ListItem
+            <NavLink
               key={index}
-              disablePadding
-              sx={{ display: "block" }}
-              component={NavLink}
               to={sidebarRoute.path}
-              style={({ isActive }) => ({
+              style={{
                 textDecoration: "none",
                 color: "inherit",
-                background: isActive ? theme.palette.grey["A700"] : undefined,
-              })}
+              }}
             >
-              <ListItemButton
-                sx={{
-                  minHeight: 48,
-                  justifyContent: open ? "initial" : "center",
-                  px: 2.5,
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    minWidth: 0,
-                    mr: open ? 3 : "auto",
-                    justifyContent: "center",
-                  }}
-                >
-                  {sidebarRoute.icon}
-                </ListItemIcon>
-                <ListItemText
-                  primary={sidebarRoute.name}
-                  sx={{ opacity: open ? 1 : 0 }}
-                />
-              </ListItemButton>
-            </ListItem>
+              {({ isActive }) => (
+                <ListItem disablePadding sx={{ display: "block" }}>
+                  <ListItemButton
+                    selected={isActive}
+                    sx={{
+                      minHeight: 48,
+                      justifyContent: open ? "initial" : "center",
+                      px: 2.5,
+                    }}
+                  >
+                    <ListItemIcon
+                      sx={{
+                        minWidth: 0,
+                        mr: open ? 3 : "auto",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {sidebarRoute.icon}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={sidebarRoute.name}
+                      sx={{ opacity: open ? 1 : 0 }}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              )}
+            </NavLink>
           ))}
         </List>
+        {/*open && <ListSubheader>Reports</ListSubheader>*/}
         <Divider />
-
         <List>
           {sidebarRoutes.map((sidebarRoute, index) => (
             <ListItem key={index} disablePadding sx={{ display: "block" }}>

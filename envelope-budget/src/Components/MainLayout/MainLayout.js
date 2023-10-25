@@ -13,9 +13,9 @@ export default function MainLayout() {
   return (
     <ThemeProvider theme={mainTheme}>
       <CssBaseline />
-      <Box sx={{ display: "flex" }}>
+      <Box sx={{ display: "flex", maxWidth: "100vw" }}>
         <Sidebar />
-        <Box component="main" sx={{ flexGrow: 1, px: 3 }}>
+        <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
           <DrawerHeader />
           <Outlet />
         </Box>
