@@ -1,7 +1,12 @@
 import { Delete, FileCopy, Security } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import Box from "@mui/material/Box";
-import { DataGrid, GridToolbar, GridActionsCellItem } from "@mui/x-data-grid";
+import {
+  DataGrid,
+  GridToolbar,
+  GridActionsCellItem,
+  useGridApiRef,
+} from "@mui/x-data-grid";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -81,6 +86,7 @@ const columns = [
 ];
 
 export default function Dashboard() {
+  const apiRef = useGridApiRef();
   let rows = [
     { id: 1, lastName: "Snow", firstName: "Jon", age: 35 },
     { id: 2, lastName: "Lannister", firstName: "Cersei", age: 42 },
@@ -114,6 +120,7 @@ export default function Dashboard() {
   return (
     <Box sx={{ height: "80vh", maxWidth: "90vw" }}>
       <DataGrid
+        apiRef={apiRef}
         rows={rows}
         columns={columns}
         pageSizeOptions={[5]}
@@ -131,8 +138,8 @@ export default function Dashboard() {
       />
       <Button
         onClick={() => {
-          let newRow = { id: 0, firstName: "test" };
-          rows[1] = newRow;
+          let newRow = { id: Math.random(), firstName: "test" };
+          apiRef.current.updateRows([newRow]);
         }}
       >
         add row
