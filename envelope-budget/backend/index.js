@@ -1,8 +1,13 @@
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
+
 const express = require("express");
 const cors = require("cors");
 
+//const knex = require("knex")();
+
 const app = express();
-const port = 3001;
+const port = process.env.PORT;
 
 // create an error with .status. we
 // can then use the property in our
@@ -107,5 +112,5 @@ app.use(function (req, res) {
 });
 
 app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
+  console.log(`listening on port ${port}`);
 });
