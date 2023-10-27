@@ -1,6 +1,8 @@
 import Error from "../Pages/Error/Error";
-import Testing from "../Pages/Testing/Testing";
-import Dashboard from "../Pages/Dashboard/Dashboard";
+import Testing, { loader as testingLoader } from "../Pages/Testing/Testing";
+import Dashboard, {
+  loader as dashboardLoader,
+} from "../Pages/Dashboard/Dashboard";
 import MainLayout from "../Components/MainLayout/MainLayout";
 import {
   Home,
@@ -25,11 +27,14 @@ export const mainRoutes = [
     children: [
       {
         path: routes.Testing,
+        loader: testingLoader,
         element: <Testing />,
       },
       {
         index: true,
         //path: routes.Dashboard,
+        loader: dashboardLoader,
+
         element: <Dashboard />,
       },
       {

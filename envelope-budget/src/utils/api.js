@@ -16,7 +16,11 @@ export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
     ...additionalOptions,
   };
 
-  return fetch(`${baseUrl}${_url}`, options).then(async (response) => {
-    return await response?.json();
-  });
+  return fetch(`${baseUrl}${_url}`, options)
+    .then(async (response) => {
+      return await response?.json();
+    })
+    .catch((e) => {
+      console.error(e.message);
+    });
 };

@@ -1,14 +1,13 @@
-import { useState, useEffect } from "react";
 import { fetchWrapper } from "../../utils/api";
+import { useLoaderData } from "react-router-dom";
+
+export async function loader() {
+  const testing = await fetchWrapper("api/users/?api-key=foo");
+  return { testing };
+}
 
 export default function Testing() {
-  const [something, setSomething] = useState([]);
-
-  useEffect(() => {
-    fetchWrapper("api/users/?api-key=foo").then((response) => {
-      setSomething(response);
-    });
-  }, []);
+  const { testing } = useLoaderData();
 
   return (
     <div className="App">
@@ -17,7 +16,7 @@ export default function Testing() {
           Edit <code>src/App.js</code> and save to reload.
         </p>
         <ul>
-          {something.map((person) => (
+          {testing.map((person) => (
             <li key={person.name}>{person.name}</li>
           ))}
         </ul>
