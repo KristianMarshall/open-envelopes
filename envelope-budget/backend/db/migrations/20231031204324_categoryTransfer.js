@@ -10,10 +10,10 @@ exports.up = function (knex) {
     table.date("catTranMemo");
 
     table.integer("fromCategoryID").unsigned().notNullable();
-    table.foreign("fromCategoryID").references("category.fromCategoryID");
+    table.foreign("fromCategoryID").references("category.categoryID");
 
     table.integer("toCategoryID").unsigned().notNullable();
-    table.foreign("toCategoryID").references("category.toCategoryID");
+    table.foreign("toCategoryID").references("category.categoryID");
 
     table.timestamps(true, true);
   });

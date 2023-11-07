@@ -4,7 +4,7 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const cors = require("cors");
 
-//const knex = require("knex")();
+const routes = require("./Routes/index.js");
 
 const app = express();
 const port = process.env.PORT;
@@ -32,7 +32,7 @@ app.use(cors());
 // will cause this middleware to be invoked
 
 app.use("/api", function (req, res, next) {
-  var key = req.query["api-key"];
+  var key = req.headers["x-api-key"];
 
   // key isn't present
   if (!key) return next(error(400, "api key required"));
@@ -52,43 +52,12 @@ app.use("/api", function (req, res, next) {
 
 var apiKeys = ["foo", "bar", "baz"];
 
-// these two objects will serve as our faux database
-
-var repos = [
-  { name: "express", url: "https://github.com/expressjs/express" },
-  { name: "stylus", url: "https://github.com/learnboost/stylus" },
-  { name: "cluster", url: "https://github.com/learnboost/cluster" },
-];
-
-var users = [{ name: "tobi" }, { name: "loki" }, { name: "jane" }];
-
-var userRepos = {
-  tobi: [repos[0], repos[1]],
-  loki: [repos[1]],
-  jane: [repos[2]],
-};
-
 // we now can assume the api key is valid,
 // and simply expose the data
 
-// example: http://localhost:3000/api/users/?api-key=foo
-app.get("/api/users", function (req, res) {
-  res.send(users);
-});
-
-// example: http://localhost:3000/api/repos/?api-key=foo
-app.get("/api/repos", function (req, res) {
-  res.send(repos);
-});
-
-// example: http://localhost:3000/api/user/tobi/repos/?api-key=foo
-app.get("/api/user/:name/repos", function (req, res, next) {
-  var name = req.params.name;
-  var user = userRepos[name];
-
-  if (user) res.send(user);
-  else next();
-});
+for (const route in routes) {
+  app.use("/api", routes[route]);
+}
 
 // middleware with an arity of 4 are considered
 // error handling middleware. When you next(err)

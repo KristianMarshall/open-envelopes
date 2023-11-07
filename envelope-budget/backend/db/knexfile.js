@@ -16,7 +16,10 @@ module.exports = {
     },
     debug: true,
     migrations: {
-      directory: "./migrations",
+      directory: "./envelope-budget/backend/db/migrations",
+    },
+    seeds: {
+      directory: "./envelope-budget/backend/db/seeds",
     },
   },
 
@@ -30,7 +33,10 @@ module.exports = {
       database: process.env.MYSQL_DATABASE, //TODO: different prod database
     },
     migrations: {
-      directory: "./migrations",
+      directory: "./envelope-budget/backend/db/migrations",
+    },
+    seeds: {
+      directory: "./envelope-budget/backend/db/seeds",
     },
   },
 };

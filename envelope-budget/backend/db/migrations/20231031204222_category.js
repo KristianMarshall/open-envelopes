@@ -10,7 +10,7 @@ exports.up = function (knex) {
     table.decimal("categoryBudget", 8, 2).defaultTo(0);
     table.date("categoryDate");
 
-    table.integer("timeOpID").unsigned().notNullable();
+    table.integer("timeOpID").unsigned();
     table.foreign("timeOpID").references("timeOptions.timeOpID");
 
     table.integer("catGroupID").unsigned().notNullable();

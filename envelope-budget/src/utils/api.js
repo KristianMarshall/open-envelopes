@@ -1,4 +1,4 @@
-const baseUrl = "http://192.168.0.193:3001/"; //TODO: Move to an env
+const baseUrl = process.env.REACT_APP_BACKEND_URL + "api/";
 
 export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
   // if called with one argument, default to 'GET' method
@@ -11,6 +11,7 @@ export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
+      "x-api-key": process.env.REACT_APP_BACKEND_KEY,
     },
     body: body && JSON.stringify(body), // body can be undefined, that's ok
     ...additionalOptions,

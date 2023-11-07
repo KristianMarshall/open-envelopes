@@ -17,7 +17,7 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
 });
 
 export async function loader() {
-  const dashboard = await fetchWrapper("transactionsJson?page=0&take=200");
+  const dashboard = await fetchWrapper("transactions");
   return { dashboard };
 }
 

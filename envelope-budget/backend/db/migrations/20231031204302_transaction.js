@@ -7,7 +7,7 @@ exports.up = function (knex) {
     table.increments("transactionID").primary();
     table.date("transactionDate").notNullable();
     table.decimal("transactionAmt", 8, 2).notNullable();
-    table.date("transactionMemo");
+    table.string("transactionMemo");
     table.boolean("transactionPending").notNullable().defaultTo(false);
 
     table.integer("categoryID").unsigned().notNullable();
@@ -16,7 +16,7 @@ exports.up = function (knex) {
     table.integer("accountID").unsigned().notNullable();
     table.foreign("accountID").references("account.accountID");
 
-    table.integer("vendorID").unsigned().notNullable();
+    table.integer("vendorID").unsigned();
     table.foreign("vendorID").references("vendor.vendorID");
     table.timestamps(true, true);
   });
