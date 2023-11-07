@@ -3,6 +3,9 @@ import Testing, { loader as testingLoader } from "../Pages/Testing/Testing";
 import Dashboard, {
   loader as dashboardLoader,
 } from "../Pages/Dashboard/Dashboard";
+import Transactions, {
+  loader as transactionsLoader,
+} from "../Pages/Transactions/Transactions";
 import MainLayout from "../Components/MainLayout/MainLayout";
 import {
   Home,
@@ -34,12 +37,12 @@ export const mainRoutes = [
         index: true,
         //path: routes.Dashboard,
         loader: dashboardLoader,
-
         element: <Dashboard />,
       },
       {
         path: routes.Transactions,
-        element: <Dashboard />,
+        loader: transactionsLoader,
+        element: <Transactions />,
       },
       {
         path: routes.catTran,

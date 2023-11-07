@@ -17,7 +17,7 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
 });
 
 export async function loader() {
-  const dashboard = await fetchWrapper("transactions");
+  const dashboard = await fetchWrapper("dashboard");
   return { dashboard };
 }
 
@@ -92,119 +92,93 @@ const columns = [
   },
 ];
 
-let rows = [
-  { id: 1, lastName: "Snow", firstName: "Jon", age: 35 },
-  { id: 2, lastName: "Lannister", firstName: "Cersei", age: 42 },
-  { id: 3, lastName: "Lannister", firstName: "Jaime", age: 45 },
-  { id: 4, lastName: "Stark", firstName: "Arya", age: 16 },
-  { id: 5, lastName: "Targaryen", firstName: "Daenerys", age: null },
-  { id: 6, lastName: "Melisandre", firstName: null, age: 150 },
-  { id: 7, lastName: "Clifford", firstName: "Ferrara", age: 44 },
-  { id: 8, lastName: "Frances", firstName: "Rossini", age: 36 },
-  { id: 9, lastName: "Roxie", firstName: "Harvey", age: 65 },
-  { id: 11, lastName: "Snow", firstName: "Jon", age: 35 },
-  { id: 12, lastName: "Lannister", firstName: "Cersei", age: 42 },
-  { id: 13, lastName: "Lannister", firstName: "Jaime", age: 45 },
-  { id: 14, lastName: "Stark", firstName: "Arya", age: 16 },
-  { id: 15, lastName: "Targaryen", firstName: "Daenerys", age: null },
-  { id: 16, lastName: "Melisandre", firstName: null, age: 150 },
-  { id: 17, lastName: "Clifford", firstName: "Ferrara", age: 44 },
-  { id: 18, lastName: "Frances", firstName: "Rossini", age: 36 },
-  { id: 19, lastName: "Roxie", firstName: "Harvey", age: 65 },
-  { id: 21, lastName: "Snow", firstName: "Jon", age: 35 },
-  { id: 22, lastName: "Lannister", firstName: "Cersei", age: 42 },
-  { id: 23, lastName: "Lannister", firstName: "Jaime", age: 45 },
-  { id: 24, lastName: "Stark", firstName: "Arya", age: 16 },
-  { id: 25, lastName: "Targaryen", firstName: "Daenerys", age: null },
-  { id: 26, lastName: "Melisandre", firstName: null, age: 150 },
-  { id: 27, lastName: "Clifford", firstName: "Ferrara", age: 44 },
-  { id: 28, lastName: "Frances", firstName: "Rossini", age: 36 },
-  { id: 29, lastName: "Roxie", firstName: "Harvey", age: 65 },
-];
-
-const newColumns = [
-  {
-    field: "Date",
-    headerName: "Date",
-    type: "date",
-    width: 150,
-    editable: true,
-    valueGetter: (params) => {
-      if (!params.value) return params.value;
-      return new Date(params.value);
-    },
-  },
-  {
-    field: "Amount",
-    headerName: "Amount",
-    type: "number",
-    width: 100,
-    editable: true,
-    valueFormatter: (params) => {
-      if (!params.value) return params.value;
-      return currencyFormatter.format(params.value);
-    },
-  },
-  {
-    field: "Category",
-    headerName: "Category",
-    width: 150,
-    editable: true,
-  },
-  {
-    field: "Account",
-    headerName: "Account",
-    width: 100,
-    editable: true,
-  },
-  {
-    field: "Vendor",
-    headerName: "Vendor",
-    width: 150,
-    editable: true,
-  },
-  {
-    field: "Memo",
-    headerName: "Memo",
-    width: 200,
-    editable: true,
-  },
-];
-
 export default function Dashboard() {
   const apiRef = useGridApiRef();
   const { dashboard } = useLoaderData();
 
+  const columns = [
+    {
+      field: "Envelope",
+      headerName: "Envelope",
+      type: "string",
+      width: 150,
+      editable: false,
+    },
+    {
+      field: "Activity",
+      headerName: "Activity",
+      type: "number",
+      width: 100,
+      editable: false,
+      valueFormatter: (params) => {
+        if (!params.value) return params.value;
+        return currencyFormatter.format(params.value);
+      },
+    },
+    {
+      field: "Balance",
+      headerName: "Balance",
+      type: "number",
+      width: 100,
+      editable: false,
+      valueFormatter: (params) => {
+        if (!params.value) return params.value;
+        return currencyFormatter.format(params.value);
+      },
+    },
+    {
+      field: "Total Budgeted",
+      headerName: "Total Budgeted",
+      type: "number",
+      width: 100,
+      editable: false,
+      valueFormatter: (params) => {
+        if (!params.value) return params.value;
+        return currencyFormatter.format(params.value);
+      },
+    },
+    {
+      field: "catGroupID",
+      headerName: "Category Group",
+      type: "number",
+      width: 150,
+      editable: false,
+      valueFormatter: (params) => {
+        if (!params.value) return params.value;
+        return dashboard[2][params.value - 1].catGroupName;
+      },
+    },
+  ];
+
   return (
     <Box sx={{ height: "80vh", maxWidth: "90vw" }}>
-      {dashboard?.transactions && (
-        <DataGrid
-          apiRef={apiRef}
-          getRowId={(row) => row.transactionID}
-          rows={dashboard?.transactions}
-          columns={newColumns}
-          pageSizeOptions={[5]}
-          slots={{ toolbar: GridToolbar }}
-          slotProps={{
-            toolbar: {
-              showQuickFilter: true,
-            },
-          }}
-          autoPageSize
-          density="compact"
-          editMode="row"
-          //checkboxSelection
-          disableRowSelectionOnClick
-        />
-      )}
-      <Button
+      <DataGrid
+        apiRef={apiRef}
+        getRowId={(row) => row.categoryID}
+        rows={dashboard[1]}
+        columns={columns}
+        pageSizeOptions={[5]}
+        slots={{ toolbar: GridToolbar }}
+        slotProps={{
+          toolbar: {
+            showQuickFilter: true,
+          },
+        }}
+        autoPageSize
+        density="compact"
+        editMode="row"
+        //checkboxSelection
+        disableRowSelectionOnClick
+      />
+
+      {/* <Button
         onClick={() => {
           let newRow = { id: Math.random(), firstName: "test" };
           apiRef.current.updateRows([newRow]);
         }}
       >
         add row
-      </Button>
+      </Button> */}
     </Box>
   );
 }
