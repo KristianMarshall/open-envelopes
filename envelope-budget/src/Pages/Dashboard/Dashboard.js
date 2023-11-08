@@ -9,12 +9,7 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-});
+import { currencyFormatter } from "../../utils/common";
 
 export async function loader() {
   const dashboard = await fetchWrapper("dashboard");
@@ -45,7 +40,6 @@ const columns = [
       if (!params.value) {
         return params.value;
       }
-      // Convert the decimal value to a percentage
       return currencyFormatter.format(params.value);
     },
   },
