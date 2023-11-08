@@ -1,6 +1,8 @@
 const ApiError = require("../../utils/ApiError");
 const { querySql } = require("../db");
 
+const tableName = "transaction";
+
 function getTransactions(page, take) {
   let values;
   let limit = "";
@@ -13,7 +15,7 @@ function getTransactions(page, take) {
     }
   }
 
-  const query = `SELECT * FROM transaction ${limit};`;
+  const query = `SELECT * FROM ${tableName} ${limit};`;
 
   return querySql(query, values);
 }

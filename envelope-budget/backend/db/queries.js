@@ -50,14 +50,7 @@ function getAccountReport() {
 
 function getDashboardTableData(previousMonthDelta) {
   //0 is current month and each positive integer is another month in the past
-  const things = tableInsert("transaction", {
-    transactionDate: "2021-01-01",
-    transactionAmt: 100,
-    // categoryID: 1,
-    accountID: 1,
-    vendorID: 1,
-    transactionMemo: "test",
-  });
+
   let dashboardQuery = `call getDashboardTable(CURDATE() - interval ${previousMonthDelta} month);`;
 
   //let safeQuery = mysql.format(query, sqlData);

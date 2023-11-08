@@ -179,7 +179,7 @@ ORDER BY c.catGroupID, categoryID;
 
 -- Transaction View
 CREATE VIEW Transactions AS
-SELECT transactionID, t.categoryID, t.accountID, t.vendorID, transactionPending, transactionDate as Date, transactionAmt as Amount, categoryName as Category, accountName as Account, vendorName as Vendor, transactionMemo as Memo
+SELECT transactionID, t.categoryID, t.accountID, t.vendorID, transactionPending, transactionDate, transactionAmt, categoryName, accountName, vendorName, transactionMemo
 FROM transaction t
 	JOIN category c
     ON t.categoryID = c.categoryID

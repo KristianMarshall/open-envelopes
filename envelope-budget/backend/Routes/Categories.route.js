@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
-const queries = require("../db/queries.js");
+const { categoryTable } = require("../db/queries/index.js");
 
 router.get("/category", async (req, res) => {
-  const categories = await queries.getCategories();
+  const categories = await categoryTable.getCategories();
   res.send(categories);
 });
 
