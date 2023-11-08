@@ -3,28 +3,21 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
 const cors = require("cors");
+const morgan = require("morgan");
 
 const routes = require("./Routes/index.js");
+const ApiError = require("./utils/ApiError.js");
 
 const app = express();
 const port = process.env.PORT;
 
-// create an error with .status. we
-// can then use the property in our
-// custom error handler (Connect respects this prop as well)
-
-function error(status, msg) {
-  var err = new Error(msg);
-  err.status = status;
-  return err;
-}
-
 // Allow requests from all origins
 app.use(cors());
 
-// if we wanted to supply more than JSON, we could
-// use something similar to the content-negotiation
-// example.
+// Use morgan to log requests in development environment only
+if (process.env.NODE_ENV === "development") {
+  app.use(morgan("dev"));
+}
 
 // here we validate the API key,
 // by mounting this middleware to /api
@@ -35,10 +28,11 @@ app.use("/api", function (req, res, next) {
   var key = req.headers["x-api-key"];
 
   // key isn't present
-  if (!key) return next(error(400, "api key required"));
+  if (!key) return next(new ApiError(400, "api key required"));
 
   // key is invalid
-  if (apiKeys.indexOf(key) === -1) return next(error(401, "invalid api key"));
+  if (apiKeys.indexOf(key) === -1)
+    return next(new ApiError(401, "invalid api key"));
 
   // all good, store req.key for route access
   req.key = key;
@@ -65,14 +59,12 @@ for (const route in routes) {
 // in order, but ONLY those with an arity of 4, ignoring
 // regular middleware.
 app.use(function (err, req, res, next) {
-  // whatever you want here, feel free to populate
-  // properties on `err` to treat it differently in here.
-  console.log(err);
-  res.status(err.status || 500);
+  console.error(err);
+  res.status(err.statusCode || 500);
   res.send({ error: err.message });
 });
 
-// our custom JSON 404 middleware. Since it's placed last
+// 404 middleware. Since it's placed last
 // it will be the last middleware called, if all others
 // invoke next() and do not respond.
 app.use(function (req, res) {

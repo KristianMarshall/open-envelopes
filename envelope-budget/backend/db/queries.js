@@ -1,25 +1,4 @@
-const mysql = require("mysql2");
-const config = require("./connection");
-
-config.dbInfo.database = "BudgetTest";
-const poolTest = mysql.createPool(config.dbInfo);
-config.dbInfo.database = "Budget";
-const poolReal = mysql.createPool(config.dbInfo);
-
-let pool = poolTest;
-
-function querySql(sql) {
-  return new Promise((resolve, reject) => {
-    pool.query(sql, (error, sqlResult) => {
-      if (error) {
-        console.log(error); //WAS: return reject(error);
-        return resolve(error);
-      }
-
-      return resolve(sqlResult);
-    });
-  });
-}
+const { querySql, tableInsert } = require("./db");
 
 function getTransactionTableData(page, take) {
   let transactionsQuery = `SELECT * FROM Transactions LIMIT ?, ?;`;
@@ -71,7 +50,14 @@ function getAccountReport() {
 
 function getDashboardTableData(previousMonthDelta) {
   //0 is current month and each positive integer is another month in the past
-
+  const things = tableInsert("transaction", {
+    transactionDate: "2021-01-01",
+    transactionAmt: 100,
+    // categoryID: 1,
+    accountID: 1,
+    vendorID: 1,
+    transactionMemo: "test",
+  });
   let dashboardQuery = `call getDashboardTable(CURDATE() - interval ${previousMonthDelta} month);`;
 
   //let safeQuery = mysql.format(query, sqlData);
@@ -162,12 +148,6 @@ function deleteCatTransfer(catTransID) {
   return querySql(safeQuery);
 }
 
-function setSettings(settings) {
-  if (settings.database == "Budget") pool = poolReal;
-  else pool = poolTest;
-  return true;
-}
-
 module.exports = {
   getTransactionTableData,
   getCatTransTableData,
@@ -180,5 +160,4 @@ module.exports = {
   deleteCatTransfer,
   getAccountReport,
   getSettingsTable,
-  setSettings,
 };
