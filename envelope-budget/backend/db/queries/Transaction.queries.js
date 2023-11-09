@@ -15,7 +15,8 @@ function getTransactions(page, take) {
     }
   }
 
-  const query = `SELECT * FROM ${tableName} ${limit};`;
+  const query = `SELECT * FROM ${tableName} ${limit} 
+                ORDER BY transactionDate DESC, transactionID DESC;`;
 
   return querySql(query, values);
 }

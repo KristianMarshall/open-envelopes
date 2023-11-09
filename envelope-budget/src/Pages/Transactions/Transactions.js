@@ -22,16 +22,17 @@ export async function loader() {
 const ODD_OPACITY = 0.2;
 
 const StripedDataGrid = styled(DataGrid)(({ theme }) => ({
-  "&.positive": { color: theme.palette.success.main },
+  "& .positive": { color: theme.palette.success.light },
+  "& .negative": { color: theme.palette.error.light },
   [`& .${gridClasses.row}.even`]: {
-    backgroundColor: theme.palette.grey[200],
+    backgroundColor: alpha(theme.palette.primary.main, 0.1),
     "&:hover, &.Mui-hovered": {
       backgroundColor: alpha(theme.palette.primary.main, ODD_OPACITY),
       "@media (hover: none)": {
         backgroundColor: "transparent",
       },
     },
-    "&.Mui-selected": {
+    "&.MuiDataGrid-row--editing": {
       backgroundColor: alpha(
         theme.palette.primary.main,
         ODD_OPACITY + theme.palette.action.selectedOpacity
@@ -132,7 +133,7 @@ export default function Transactions() {
           getRowId={(row) => row.transactionID}
           rows={transactions}
           columns={columns}
-          pageSizeOptions={[5]}
+          //pageSizeOptions={[5]}
           slots={{ toolbar: GridToolbar }}
           slotProps={{
             toolbar: {
@@ -144,11 +145,18 @@ export default function Transactions() {
           editMode="row"
           //checkboxSelection
           disableRowSelectionOnClick
+          getRowClassName={(params) =>
+            params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
+          }
         />
       )}
       <Button
         onClick={() => {
-          let newRow = { id: Math.random(), firstName: "test" };
+          let newRow = {
+            transactionID:
+              transactions[transactions.length - 1].transactionID + 1,
+            transactionPending: 1,
+          };
           apiRef.current.updateRows([newRow]);
         }}
       >
