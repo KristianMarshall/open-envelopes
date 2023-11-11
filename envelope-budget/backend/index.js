@@ -47,7 +47,9 @@ app.use("/api", function (req, res, next) {
 var apiKeys = ["foo", "bar", "baz"];
 
 // we now can assume the api key is valid,
-// and simply expose the data
+
+// parse json request body
+app.use(express.json());
 
 for (const route in routes) {
   app.use("/api", routes[route]);

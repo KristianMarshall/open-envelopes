@@ -1,5 +1,5 @@
 const ApiError = require("../../utils/ApiError");
-const { querySql } = require("../db");
+const { querySql, tableInsert, tableUpdate } = require("../db");
 
 const tableName = "transaction";
 
@@ -15,12 +15,25 @@ function getTransactions(page, take) {
     }
   }
 
-  const query = `SELECT * FROM ${tableName} ${limit} 
-                ORDER BY transactionDate DESC, transactionID DESC;`;
+  const query = `SELECT * FROM ${tableName} 
+                ORDER BY transactionDate DESC, transactionID DESC
+                ${limit};`;
 
   return querySql(query, values);
 }
 
+function createTransaction(transaction) {
+  transaction.transactionDate = transaction.transactionDate.split("T")[0];
+  return tableInsert(tableName, transaction);
+}
+
+function updateTransaction(transaction) {
+  transaction.transactionDate = transaction.transactionDate.split("T")[0];
+  return tableUpdate(tableName, transaction, "transactionID");
+}
+
 module.exports = {
   getTransactions,
+  createTransaction,
+  updateTransaction,
 };

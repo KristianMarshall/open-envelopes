@@ -1,12 +1,7 @@
-import { Add, Delete, FileCopy, Security } from "@mui/icons-material";
-import { Button, alpha, styled } from "@mui/material";
+import { Add } from "@mui/icons-material";
+import { Button } from "@mui/material";
 import Box from "@mui/material/Box";
 import {
-  DataGrid,
-  GridToolbar,
-  GridActionsCellItem,
-  gridClasses,
-  useGridApiRef,
   GridToolbarContainer,
   GridToolbarColumnsButton,
   GridToolbarFilterButton,
@@ -17,14 +12,17 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import { currencyFormatter } from "../../utils/common";
+import { calcTableWidth, currencyFormatter } from "../../utils/common";
 import { useRef } from "react";
+import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 
 export async function loader() {
-  const transactions = await fetchWrapper("transaction");
-  const accounts = await fetchWrapper("account");
-  const categories = await fetchWrapper("category");
-  const vendors = await fetchWrapper("vendor");
+  const [transactions, accounts, categories, vendors] = await Promise.all([
+    fetchWrapper("transaction"),
+    fetchWrapper("account"),
+    fetchWrapper("category"),
+    fetchWrapper("vendor"),
+  ]);
   return { transactions, accounts, categories, vendors };
 }
 
@@ -50,6 +48,7 @@ function TableToolbar() {
               transactionID: nextTransactionID.current++,
               transactionDate: new Date(),
               transactionPending: 1,
+              newRow: true,
             };
             apiRef.current.updateRows([newRow]);
             apiRef.current.startRowEditMode({ id: newRow.transactionID });
@@ -63,45 +62,19 @@ function TableToolbar() {
   );
 }
 
-const ODD_OPACITY = 0.2;
-
-const StripedDataGrid = styled(DataGrid)(({ theme }) => ({
-  "& .positive": { color: theme.palette.success.light },
-  "& .negative": { color: theme.palette.error.light },
-  [`& .${gridClasses.row}.even`]: {
-    backgroundColor: alpha(theme.palette.primary.main, 0.1),
-    "&:hover, &.Mui-hovered": {
-      backgroundColor: alpha(theme.palette.primary.main, ODD_OPACITY),
-      "@media (hover: none)": {
-        backgroundColor: "transparent",
-      },
-    },
-    "&.MuiDataGrid-row--editing": {
-      backgroundColor: alpha(
-        theme.palette.primary.main,
-        ODD_OPACITY + theme.palette.action.selectedOpacity
-      ),
-      "&:hover, &.Mui-hovered": {
-        backgroundColor: alpha(
-          theme.palette.primary.main,
-          ODD_OPACITY +
-            theme.palette.action.selectedOpacity +
-            theme.palette.action.hoverOpacity
-        ),
-        // Reset on touch devices, it doesn't add specificity
-        "@media (hover: none)": {
-          backgroundColor: alpha(
-            theme.palette.primary.main,
-            ODD_OPACITY + theme.palette.action.selectedOpacity
-          ),
-        },
-      },
-    },
-  },
-}));
+async function saveTransactionRow(updatedRow) {
+  if (updatedRow.newRow) {
+    delete updatedRow.newRow;
+    const response = await fetchWrapper("POST", "transaction", updatedRow);
+    console.log(response);
+  } else {
+    const response = await fetchWrapper("PATCH", "transaction", updatedRow);
+    console.log(response);
+  }
+  return updatedRow;
+}
 
 export default function Transactions() {
-  const apiRef = useGridApiRef();
   const { transactions, accounts, categories, vendors } = useLoaderData();
 
   const columns = [
@@ -163,10 +136,12 @@ export default function Transactions() {
       field: "vendorID",
       headerName: "Vendor",
       type: "singleSelect",
-      valueOptions: vendors.map((v) => ({
-        value: v.vendorID,
-        label: v.vendorName,
-      })),
+      valueOptions: vendors
+        .map((v) => ({
+          value: v.vendorID,
+          label: v.vendorName,
+        }))
+        .concat({ value: 0, label: "None" }),
       width: 150,
       editable: true,
     },
@@ -179,7 +154,12 @@ export default function Transactions() {
   ];
 
   return (
-    <Box sx={{ height: "85vh", maxWidth: "90vw" }}>
+    <Box
+      sx={{
+        height: "85vh",
+        maxWidth: calcTableWidth(columns),
+      }}
+    >
       {transactions && (
         <StripedDataGrid
           //apiRef={apiRef}
@@ -198,8 +178,8 @@ export default function Transactions() {
           editMode="row"
           //checkboxSelection
           disableRowSelectionOnClick
-          getRowClassName={(params) =>
-            params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
+          processRowUpdate={(updatedRow, originalRow) =>
+            saveTransactionRow(updatedRow)
           }
           initialState={{
             sorting: {

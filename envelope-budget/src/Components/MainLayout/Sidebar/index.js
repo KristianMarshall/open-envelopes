@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import * as React from "react";
+import { useState } from "react";
 import { styled } from "@mui/material/styles";
 import MuiDrawer from "@mui/material/Drawer";
 
@@ -69,9 +69,9 @@ const Drawer = styled(MuiDrawer, {
 
 export default function Sidebar() {
   const theme = useTheme();
-  const isLarger = useMediaQuery(theme.breakpoints.up("md"));
+  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
 
-  const [open, setOpen] = React.useState(isLarger);
+  const [open, setOpen] = useState(isLarger);
 
   const onMouseOverSidebar = (newOpen) => {
     if (!isLarger) setOpen(newOpen);
