@@ -12,9 +12,11 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import { calcTableWidth, currencyFormatter } from "../../utils/common";
 import { useRef } from "react";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid, {
+  calcTableWidth,
+  dataGridCurrency,
+} from "../../Components/Common/StripedDataGrid";
 
 export async function loader() {
   const [transactions, accounts, categories, vendors] = await Promise.all([
@@ -99,10 +101,7 @@ export default function Transactions() {
       type: "number",
       width: 120,
       editable: true,
-      valueFormatter: (params) => {
-        if (!params.value) return params.value;
-        return currencyFormatter.format(params.value);
-      },
+      valueFormatter: dataGridCurrency,
       cellClassName: (params) => {
         if (params.value == null || params.value === 0) {
           return "";
@@ -156,7 +155,7 @@ export default function Transactions() {
   return (
     <Box
       sx={{
-        height: "85vh",
+        height: "90dvh",
         maxWidth: calcTableWidth(columns),
       }}
     >

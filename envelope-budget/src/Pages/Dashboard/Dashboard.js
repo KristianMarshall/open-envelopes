@@ -1,18 +1,30 @@
-import { Delete, FileCopy, Security } from "@mui/icons-material";
 import Box from "@mui/material/Box";
-import {
-  GridToolbar,
-  GridActionsCellItem,
-  useGridApiRef,
-} from "@mui/x-data-grid";
+import { GridToolbar, useGridApiRef } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import { calcTableWidth, currencyFormatter } from "../../utils/common";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid, {
+  dataGridCurrency,
+  calcTableWidth,
+} from "../../Components/Common/StripedDataGrid";
 
 export async function loader() {
-  const dashboard = await fetchWrapper("dashboard");
-  return { dashboard };
+  const [dates, dashboard, categoryGroups] = await fetchWrapper("dashboard");
+  let spliceLocation = [];
+  let lastCatGroupId = -1;
+  dashboard.forEach((row, index) => {
+    if (row.catGroupID !== lastCatGroupId) {
+      lastCatGroupId = row.catGroupID;
+      spliceLocation.push({ index, catGroupID: row.catGroupID });
+    }
+  });
+  spliceLocation.forEach((catGroup, i) => {
+    dashboard.splice(catGroup.index + i, 0, {
+      categoryID: i * -1,
+      Envelope: categoryGroups[catGroup.catGroupID - 1].catGroupName,
+      header: true,
+    });
+  });
+  return { dates, dashboard, categoryGroups };
 }
 
 // const columns = [
@@ -87,47 +99,47 @@ export async function loader() {
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();
-  const { dashboard } = useLoaderData();
+  const { dates, dashboard, categoryGroups } = useLoaderData();
 
   const columns = [
     {
       field: "Envelope",
       headerName: "Envelope",
       type: "string",
-      width: 150,
+      width: 170,
       editable: false,
-    },
-    {
-      field: "Activity",
-      headerName: "Activity",
-      type: "number",
-      width: 100,
-      editable: false,
-      valueFormatter: (params) => {
-        return currencyFormatter.format(params.value);
-      },
     },
     {
       field: "Balance",
       headerName: "Balance",
       type: "number",
-      width: 100,
+      width: 130,
       editable: false,
-      valueFormatter: (params) => {
-        return currencyFormatter.format(params.value);
+      valueFormatter: dataGridCurrency,
+      cellClassName: (params) => {
+        if (params.value == null || params.value === 0) {
+          return "";
+        }
+        return params.value < 0 ? "negative" : "positive";
       },
+    },
+    {
+      field: "Activity",
+      headerName: "Activity",
+      type: "number",
+      width: 130,
+      editable: false,
+      valueFormatter: dataGridCurrency,
     },
     {
       field: "Total Budgeted",
       headerName: "Total Budgeted",
       type: "number",
-      width: 100,
+      width: 130,
       editable: false,
-      valueFormatter: (params) => {
-        return currencyFormatter.format(params.value);
-      },
+      valueFormatter: dataGridCurrency,
     },
-    {
+    /* {
       field: "catGroupID",
       headerName: "Category Group",
       type: "number",
@@ -135,17 +147,17 @@ export default function Dashboard() {
       editable: false,
       valueFormatter: (params) => {
         if (!params.value) return params.value;
-        return dashboard[2][params.value - 1].catGroupName;
+        return categoryGroups[params.value - 1].catGroupName;
       },
-    },
+    }, */
   ];
 
   return (
-    <Box sx={{ height: "80vh", maxWidth: calcTableWidth(columns) }}>
+    <Box sx={{ height: "90dvh", maxWidth: calcTableWidth(columns) }}>
       <StripedDataGrid
         apiRef={apiRef}
         getRowId={(row) => row.categoryID}
-        rows={dashboard[1]}
+        rows={dashboard}
         columns={columns}
         pageSizeOptions={[5]}
         slots={{ toolbar: GridToolbar }}

@@ -1,10 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const queries = require("../db/queries.js");
+const { dashboard } = require("../db/queries/index.js");
 
 router.get("/dashboard", async (req, res) => {
-  const month = req.query.month || new Date().getMonth();
-  const dashboardData = await queries.getDashboardTableData(month);
+  const dashboardData = await dashboard.getDashboard(req.query.month);
   res.send(dashboardData);
 });
 

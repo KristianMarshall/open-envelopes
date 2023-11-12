@@ -1,5 +1,6 @@
 import { alpha, styled } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
+import { currencyFormatter } from "../../utils/common";
 
 const ODD_OPACITY = 0.2;
 
@@ -36,15 +37,35 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
       },
     },
   },
+  "& .header": {
+    fontWeight: theme.typography.fontWeightBold,
+    fontSize: theme.typography.htmlFontSize,
+
+    backgroundColor: theme.palette.grey[900] + " !important",
+  },
 }));
+
+export const dataGridCurrency = (params) => {
+  const value = currencyFormatter.format(params.value);
+  return params.value === undefined ? params.value : value;
+};
+
+export const calcTableWidth = (columns) => {
+  return columns.reduce((sum, column) => column.width + sum + 1, 0) + "px";
+};
 
 const StripedDataGrid = ({ ...props }) => {
   return (
     <StripedDataGridTheme
       {...props}
-      getRowClassName={(params) =>
-        params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
-      }
+      getRowClassName={(params) => {
+        let classes = [];
+        classes.push(
+          params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
+        );
+        if (params.row.header) classes.push("header");
+        return classes.join(" ");
+      }}
     />
   );
 };
