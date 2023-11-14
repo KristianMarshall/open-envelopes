@@ -1,4 +1,4 @@
-const baseUrl = process.env.REACT_APP_BACKEND_URL + "api/";
+const baseUrl = "http://192.168.0.193:3001/" + "api/"; //TODO change back to env var
 
 export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
   // if called with one argument, default to 'GET' method
@@ -17,11 +17,28 @@ export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
     ...additionalOptions,
   };
 
-  return fetch(`${baseUrl}${_url}`, options)
-    .then(async (response) => {
-      return await response?.json();
-    })
-    .catch((e) => {
-      console.error(e.message);
-    });
+  const response = await fetch(`${baseUrl}${_url}`, options);
+
+  let json = { error: "" };
+  try {
+    json = await response.json();
+  } catch (error) {}
+
+  if (!response.ok) {
+    let message = `${response.status}: `;
+    switch (response.status) {
+      case 404:
+        message += `${_url} - ${json.error}`;
+        break;
+      case 500:
+      case 400:
+        message += `${json.error}`;
+        break;
+      default:
+        break;
+    }
+    throw new Error(message);
+  }
+
+  return json;
 };

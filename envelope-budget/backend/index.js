@@ -62,7 +62,7 @@ for (const route in routes) {
 // regular middleware.
 app.use(function (err, req, res, next) {
   console.error(err);
-  res.status(err.statusCode || 500);
+  res.status(err.status || 500);
   res.send({ error: err.message });
 });
 
