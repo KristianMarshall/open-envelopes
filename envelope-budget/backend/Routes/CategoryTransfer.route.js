@@ -33,6 +33,21 @@ router
       error.status = 400;
       next(error);
     }
+  })
+  .delete(async (req, res, next) => {
+    try {
+      if (req.body.id === undefined || isNaN(req.body.id))
+        throw new ApiError(400, "Invalid Category Transfer ID provided.");
+
+      const result = await catTransferTable.deleteCatTransfer(req.body.id);
+
+      if (result.affectedRows === 0)
+        throw new ApiError(400, "Category Transfer not found.");
+
+      res.send(result);
+    } catch (error) {
+      next(error);
+    }
   });
 
 module.exports = router;

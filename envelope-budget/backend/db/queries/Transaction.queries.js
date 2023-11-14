@@ -1,5 +1,5 @@
 const ApiError = require("../../utils/ApiError");
-const { querySql, tableInsert, tableUpdate } = require("../db");
+const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 
 const tableName = "transaction";
 
@@ -32,8 +32,13 @@ function updateTransaction(transaction) {
   return tableUpdate(tableName, transaction, "transactionID");
 }
 
+function deleteTransaction(id) {
+  return tableDelete(tableName, "transactionID", id);
+}
+
 module.exports = {
   getTransactions,
   createTransaction,
   updateTransaction,
+  deleteTransaction,
 };

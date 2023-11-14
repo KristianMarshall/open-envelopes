@@ -1,6 +1,5 @@
-import { Add } from "@mui/icons-material";
+import { Add, Delete, Security } from "@mui/icons-material";
 import { Button } from "@mui/material";
-import Box from "@mui/material/Box";
 import {
   GridToolbarContainer,
   GridToolbarColumnsButton,
@@ -9,12 +8,13 @@ import {
   GridToolbarExport,
   GridToolbarQuickFilter,
   useGridApiContext,
+  useGridApiRef,
+  GridActionsCellItem,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import { useRef } from "react";
 import StripedDataGrid, {
-  calcTableWidth,
   dataGridCurrency,
 } from "../../Components/Common/StripedDataGrid";
 
@@ -28,12 +28,10 @@ export async function loader() {
   return { transactions, accounts, categories, vendors };
 }
 
+//TODO: move to stripedDataGrid
 function TableToolbar() {
   const apiRef = useGridApiContext();
-  const { transactions } = useLoaderData();
-  const nextTransactionID = useRef(
-    transactions.reduce((max, t) => Math.max(max, t.transactionID), 0) + 1
-  );
+  const nextTransactionID = useRef(0);
 
   return (
     <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
@@ -47,11 +45,11 @@ function TableToolbar() {
           size="small"
           onClick={() => {
             let newRow = {
-              transactionID: nextTransactionID.current++,
+              transactionID: nextTransactionID.current--,
               transactionDate: new Date(),
-              transactionPending: 1,
               newRow: true,
             };
+            apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
             apiRef.current.updateRows([newRow]);
             apiRef.current.startRowEditMode({ id: newRow.transactionID });
           }}
@@ -64,10 +62,18 @@ function TableToolbar() {
   );
 }
 
-async function saveTransactionRow(updatedRow) {
+async function saveTransactionRow(updatedRow, apiRef) {
   if (updatedRow.newRow) {
     delete updatedRow.newRow;
-    const response = await fetchWrapper("POST", "transaction", updatedRow);
+    const response = await fetchWrapper("POST", "transaction", {
+      ...updatedRow,
+      transactionID: undefined,
+    });
+
+    //delete temp row
+    apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
+
+    updatedRow.transactionID = response.insertId;
     console.log(response);
   } else {
     const response = await fetchWrapper("PATCH", "transaction", updatedRow);
@@ -76,7 +82,13 @@ async function saveTransactionRow(updatedRow) {
   return updatedRow;
 }
 
+async function deleteTransactionRow(row, apiRef) {
+  await fetchWrapper("DELETE", "transaction", { id: row.transactionID });
+  apiRef.current.updateRows([{ ...row, _action: "delete" }]);
+}
+
 export default function Transactions() {
+  const apiRef = useGridApiRef();
   const { transactions, accounts, categories, vendors } = useLoaderData();
 
   const columns = [
@@ -86,13 +98,9 @@ export default function Transactions() {
       type: "date",
       width: 135,
       editable: true,
-      valueGetter: (params) => {
-        if (!params.value) return params.value;
-        return new Date(params.value);
-      },
       valueFormatter: (params) => {
         if (!params.value) return params.value;
-        return params.value.toDateString();
+        return new Date(params.value).toDateString();
       },
     },
     {
@@ -150,43 +158,63 @@ export default function Transactions() {
       width: 200,
       editable: true,
     },
+    {
+      field: "newRow",
+      headerName: "New Row",
+      width: 0,
+      editable: false,
+      hideable: false,
+    },
+    {
+      field: "Actions",
+      type: "actions",
+      width: 45,
+      getActions: (params) => [
+        <GridActionsCellItem
+          icon={<Delete />}
+          label="Delete"
+          onClick={() => {
+            deleteTransactionRow(params.row, apiRef);
+          }}
+          showInMenu
+        />,
+      ],
+    },
   ];
 
   return (
-    <Box
-      sx={{
-        height: "90dvh",
-        maxWidth: calcTableWidth(columns),
+    <StripedDataGrid
+      apiRef={apiRef}
+      getRowId={(row) => row.transactionID}
+      rows={transactions || []}
+      columns={columns}
+      //pageSizeOptions={[5]}
+      slots={{ toolbar: TableToolbar }}
+      slotProps={{
+        toolbar: {
+          showQuickFilter: true,
+        },
       }}
-    >
-      {transactions && (
-        <StripedDataGrid
-          //apiRef={apiRef}
-          getRowId={(row) => row.transactionID}
-          rows={transactions}
-          columns={columns}
-          //pageSizeOptions={[5]}
-          slots={{ toolbar: TableToolbar }}
-          slotProps={{
-            toolbar: {
-              showQuickFilter: true,
-            },
-          }}
-          autoPageSize
-          density="compact"
-          editMode="row"
-          //checkboxSelection
-          disableRowSelectionOnClick
-          processRowUpdate={(updatedRow, originalRow) =>
-            saveTransactionRow(updatedRow)
-          }
-          initialState={{
-            sorting: {
-              sortModel: [{ field: "transactionDate", sort: "desc" }],
-            },
-          }}
-        />
-      )}
-    </Box>
+      autoPageSize
+      density="compact"
+      editMode="row"
+      //checkboxSelection
+      disableRowSelectionOnClick
+      processRowUpdate={(updatedRow, originalRow) => {
+        if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow))
+          return saveTransactionRow(updatedRow, apiRef);
+        else return originalRow;
+      }}
+      initialState={{
+        sorting: {
+          sortModel: [{ field: "newRow", sort: "desc" }],
+        },
+        columns: {
+          columnVisibilityModel: {
+            newRow: false,
+          },
+        },
+      }}
+    />
   );
 }

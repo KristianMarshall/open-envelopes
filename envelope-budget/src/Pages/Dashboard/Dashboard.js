@@ -30,76 +30,6 @@ export async function loader() {
   return { dates, dashboard, categoryGroups };
 }
 
-// const columns = [
-//   { field: "id", headerName: "ID", width: 90 },
-//   {
-//     field: "firstName",
-//     headerName: "First name",
-//     width: 150,
-//     editable: true,
-//   },
-//   {
-//     field: "lastName",
-//     headerName: "Last name",
-//     width: 150,
-//     editable: true,
-//   },
-//   {
-//     field: "age",
-//     headerName: "Age",
-//     type: "number",
-//     width: 110,
-//     editable: true,
-//     valueFormatter: (params) => {
-//       if (!params.value) {
-//         return params.value;
-//       }
-//       return currencyFormatter.format(params.value);
-//     },
-//   },
-//   {
-//     field: "country",
-//     headerName: "Country",
-//     type: "singleSelect",
-//     width: 110,
-//     editable: true,
-//     valueOptions: ["United Kingdom", "Spain", "Brazil"],
-//   },
-//   {
-//     field: "fullName",
-//     headerName: "Full name",
-//     description: "This column has a value getter and is not sortable.",
-//     sortable: false,
-//     width: 160,
-//     valueGetter: (params) =>
-//       `${params.row.firstName || ""} ${params.row.lastName || ""}`,
-//   },
-//   {
-//     field: "Actions",
-//     type: "actions",
-//     width: 80,
-//     getActions: (params) => [
-//       <GridActionsCellItem
-//         icon={<Delete />}
-//         label="Delete"
-//         //onClick={deleteUser(params.id)}
-//       />,
-//       <GridActionsCellItem
-//         icon={<Security />}
-//         label="Toggle Admin"
-//         //onClick={toggleAdmin(params.id)}
-//         showInMenu
-//       />,
-//       <GridActionsCellItem
-//         icon={<FileCopy />}
-//         label="Duplicate User"
-//         //onClick={duplicateUser(params.id)}
-//         showInMenu
-//       />,
-//     ],
-//   },
-// ];
-
 export default function Dashboard() {
   const apiRef = useGridApiRef();
   const { dates, dashboard, categoryGroups } = useLoaderData();
@@ -156,41 +86,30 @@ export default function Dashboard() {
   ];
 
   return (
-    <Box sx={{ height: "90dvh", maxWidth: calcTableWidth(columns) }}>
-      <StripedDataGrid
-        apiRef={apiRef}
-        getRowId={(row) => row.categoryID}
-        rows={dashboard}
-        columns={columns}
-        pageSizeOptions={[5]}
-        slots={{ toolbar: GridToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
+    <StripedDataGrid
+      apiRef={apiRef}
+      getRowId={(row) => row.categoryID}
+      rows={dashboard}
+      columns={columns}
+      pageSizeOptions={[5]}
+      slots={{ toolbar: GridToolbar }}
+      slotProps={{
+        toolbar: {
+          showQuickFilter: true,
+        },
+      }}
+      autoPageSize
+      density="compact"
+      editMode="row"
+      //checkboxSelection
+      disableRowSelectionOnClick
+      initialState={{
+        columns: {
+          columnVisibilityModel: {
+            catGroupID: false,
           },
-        }}
-        autoPageSize
-        density="compact"
-        editMode="row"
-        //checkboxSelection
-        disableRowSelectionOnClick
-        initialState={{
-          columns: {
-            columnVisibilityModel: {
-              catGroupID: false,
-            },
-          },
-        }}
-      />
-
-      {/* <Button
-        onClick={() => {
-          let newRow = { id: Math.random(), firstName: "test" };
-          apiRef.current.updateRows([newRow]);
-        }}
-      >
-        add row
-      </Button> */}
-    </Box>
+        },
+      }}
+    />
   );
 }

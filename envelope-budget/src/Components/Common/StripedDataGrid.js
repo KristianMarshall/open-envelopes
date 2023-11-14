@@ -1,4 +1,4 @@
-import { Alert, Snackbar, alpha, styled } from "@mui/material";
+import { Alert, Box, Snackbar, alpha, styled } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
 import { currencyFormatter } from "../../utils/common";
 import { useState } from "react";
@@ -58,7 +58,12 @@ export const calcTableWidth = (columns) => {
 const StripedDataGrid = ({ ...props }) => {
   const [snackbar, setSnackbar] = useState(null);
   return (
-    <>
+    <Box
+      sx={{
+        height: "calc(100dvh - 100px)",
+        maxWidth: calcTableWidth(props.columns),
+      }}
+    >
       <StripedDataGridTheme
         {...props}
         onProcessRowUpdateError={(params) =>
@@ -83,7 +88,7 @@ const StripedDataGrid = ({ ...props }) => {
           <Alert {...snackbar} onClose={() => setSnackbar(null)} />
         </Snackbar>
       )}
-    </>
+    </Box>
   );
 };
 

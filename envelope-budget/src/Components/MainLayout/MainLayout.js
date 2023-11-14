@@ -53,7 +53,10 @@ export default function MainLayout() {
       <CssBaseline />
       <Box sx={{ display: "flex", maxWidth: "100vw" }}>
         <Sidebar />
-        <Box component="main" sx={{ flexGrow: 1, p: 3, overflow: "auto" }}>
+        <Box
+          component="main"
+          sx={{ flexGrow: 1, p: "1rem 1rem 0rem 1rem", overflow: "auto" }}
+        >
           <DrawerHeader />
           <Outlet />
         </Box>

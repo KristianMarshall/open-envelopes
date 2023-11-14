@@ -1,5 +1,5 @@
 const ApiError = require("../../utils/ApiError");
-const { querySql, tableInsert, tableUpdate } = require("../db");
+const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 
 const tableName = "categoryTransfer";
 
@@ -32,8 +32,13 @@ function updateCatTransfer(catTransfer) {
   return tableUpdate(tableName, catTransfer, "catTranID");
 }
 
+function deleteCatTransfer(id) {
+  return tableDelete(tableName, "catTranID", id);
+}
+
 module.exports = {
   getCatTransfers,
   createCatTransfer,
   updateCatTransfer,
+  deleteCatTransfer,
 };

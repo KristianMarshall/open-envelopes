@@ -1,5 +1,5 @@
-import Box from "@mui/material/Box";
 import {
+  GridActionsCellItem,
   GridToolbarColumnsButton,
   GridToolbarContainer,
   GridToolbarDensitySelector,
@@ -13,9 +13,8 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid, {
   dataGridCurrency,
-  calcTableWidth,
 } from "../../Components/Common/StripedDataGrid";
-import { Add } from "@mui/icons-material";
+import { Add, Delete } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import { useRef } from "react";
 
@@ -29,7 +28,6 @@ export async function loader() {
 
 async function saveCatTransferRow(updatedRow, apiRef) {
   let response;
-  // try {
   if (updatedRow.newRow) {
     updatedRow.newRow = false;
     response = await fetchWrapper("POST", "envelope-transfer", {
@@ -47,12 +45,15 @@ async function saveCatTransferRow(updatedRow, apiRef) {
     response = await fetchWrapper("PATCH", "envelope-transfer", updatedRow);
     console.log(response);
   }
-  // } catch (error) {
-  //   console.error(error);
-  // }
   return updatedRow;
 }
 
+async function deleteCatTransferRow(row, apiRef) {
+  await fetchWrapper("DELETE", "envelope-transfer", { id: row.catTranID });
+  apiRef.current.updateRows([{ ...row, _action: "delete" }]);
+}
+
+//TODO: move to stripedDataGrid
 function TableToolbar() {
   const apiRef = useGridApiContext();
   const nextCatTranID = useRef(0);
@@ -73,6 +74,7 @@ function TableToolbar() {
               catTranDate: new Date(),
               newRow: true,
             };
+            apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
             apiRef.current.updateRows([newRow]);
             apiRef.current.startRowEditMode({ id: newRow.catTranID });
           }}
@@ -96,13 +98,9 @@ export default function CatTransfer() {
       type: "date",
       width: 135,
       editable: true,
-      valueGetter: (params) => {
-        if (!params.value) return params.value;
-        return new Date(params.value);
-      },
       valueFormatter: (params) => {
         if (!params.value) return params.value;
-        return params.value.toDateString();
+        return new Date(params.value).toDateString();
       },
     },
     {
@@ -148,41 +146,54 @@ export default function CatTransfer() {
       editable: false,
       hideable: false,
     },
+    {
+      field: "Actions",
+      type: "actions",
+      width: 45,
+      getActions: (params) => [
+        <GridActionsCellItem
+          icon={<Delete />}
+          label="Delete"
+          onClick={() => {
+            deleteCatTransferRow(params.row, apiRef);
+          }}
+          showInMenu
+        />,
+      ],
+    },
   ];
 
   return (
-    <Box sx={{ height: "90dvh", maxWidth: calcTableWidth(columns) }}>
-      <StripedDataGrid
-        apiRef={apiRef}
-        getRowId={(row) => row.catTranID}
-        rows={catTransfer || []}
-        columns={columns}
-        pageSizeOptions={[5]}
-        slots={{ toolbar: TableToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
+    <StripedDataGrid
+      apiRef={apiRef}
+      getRowId={(row) => row.catTranID}
+      rows={catTransfer || []}
+      columns={columns}
+      pageSizeOptions={[5]}
+      slots={{ toolbar: TableToolbar }}
+      slotProps={{
+        toolbar: {
+          showQuickFilter: true,
+        },
+      }}
+      autoPageSize
+      density="compact"
+      editMode="row"
+      // checkboxSelection
+      disableRowSelectionOnClick
+      processRowUpdate={(updatedRow, originalRow) =>
+        saveCatTransferRow(updatedRow, apiRef)
+      }
+      initialState={{
+        sorting: {
+          sortModel: [{ field: "newRow", sort: "desc" }],
+        },
+        columns: {
+          columnVisibilityModel: {
+            newRow: false,
           },
-        }}
-        autoPageSize
-        density="compact"
-        editMode="row"
-        // checkboxSelection
-        disableRowSelectionOnClick
-        processRowUpdate={(updatedRow, originalRow) =>
-          saveCatTransferRow(updatedRow, apiRef)
-        }
-        initialState={{
-          sorting: {
-            sortModel: [{ field: "newRow", sort: "desc" }],
-          },
-          columns: {
-            columnVisibilityModel: {
-              newRow: false,
-            },
-          },
-        }}
-      />
-    </Box>
+        },
+      }}
+    />
   );
 }

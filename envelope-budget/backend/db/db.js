@@ -86,9 +86,27 @@ async function tableUpdate(table, data, idColumnName) {
   return result;
 }
 
+/**
+ * Deletes a row from the specified table in the database.
+ *
+ * @async
+ * @function tableDelete
+ * @param {string} table - The name of the table to delete a row from.
+ * @param {string} idColumnName - The name of the ID column in the table.
+ * @param {number} id - The ID of the row to delete.
+ * @returns {Object} The result of the query.
+ */
+async function tableDelete(table, idColumnName, id) {
+  const sql = `DELETE FROM ${table} WHERE ${mysql.escapeId(idColumnName)} = ?`;
+  const result = await querySql(sql, [id]);
+  console.log(result);
+  return result;
+}
+
 module.exports = {
   querySql,
   tableInsert,
   tableUpdate,
+  tableDelete,
   pool,
 };
