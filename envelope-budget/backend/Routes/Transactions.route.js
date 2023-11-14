@@ -1,6 +1,5 @@
 const express = require("express");
 const router = express.Router();
-const queries = require("../db/queries.js");
 const { transactionTable } = require("../db/queries/index.js");
 
 router

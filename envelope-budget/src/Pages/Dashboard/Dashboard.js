@@ -9,6 +9,8 @@ import StripedDataGrid, {
 
 export async function loader() {
   const [dates, dashboard, categoryGroups] = await fetchWrapper("dashboard");
+
+  //Splices in category group headers into the data
   let spliceLocation = [];
   let lastCatGroupId = -1;
   dashboard.forEach((row, index) => {
@@ -24,6 +26,7 @@ export async function loader() {
       header: true,
     });
   });
+
   return { dates, dashboard, categoryGroups };
 }
 
@@ -139,17 +142,17 @@ export default function Dashboard() {
       editable: false,
       valueFormatter: dataGridCurrency,
     },
-    /* {
+    {
       field: "catGroupID",
       headerName: "Category Group",
       type: "number",
-      width: 150,
+      width: 0,
       editable: false,
       valueFormatter: (params) => {
         if (!params.value) return params.value;
         return categoryGroups[params.value - 1].catGroupName;
       },
-    }, */
+    },
   ];
 
   return (
@@ -171,6 +174,13 @@ export default function Dashboard() {
         editMode="row"
         //checkboxSelection
         disableRowSelectionOnClick
+        initialState={{
+          columns: {
+            columnVisibilityModel: {
+              catGroupID: false,
+            },
+          },
+        }}
       />
 
       {/* <Button

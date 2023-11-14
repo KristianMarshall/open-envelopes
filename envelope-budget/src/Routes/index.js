@@ -13,13 +13,16 @@ import {
   CurrencyExchange,
   ForwardToInbox,
 } from "@mui/icons-material";
+import CatTransfer, {
+  loader as catTranLoader,
+} from "../Pages/CatTransfer/CatTransfer";
 
 const routes = {
   root: "/",
   Testing: "testing",
   Dashboard: "/",
   Transactions: "transactions",
-  catTran: "category-transfer",
+  catTran: "envelope-transfer",
 };
 
 export const mainRoutes = [
@@ -31,22 +34,27 @@ export const mainRoutes = [
       {
         path: routes.Testing,
         loader: testingLoader,
+        errorElement: <Error />,
         element: <Testing />,
       },
       {
         index: true,
         //path: routes.Dashboard,
         loader: dashboardLoader,
+        errorElement: <Error />,
         element: <Dashboard />,
       },
       {
         path: routes.Transactions,
         loader: transactionsLoader,
+        errorElement: <Error />,
         element: <Transactions />,
       },
       {
         path: routes.catTran,
-        element: <Dashboard />,
+        loader: catTranLoader,
+        errorElement: <Error />,
+        element: <CatTransfer />,
       },
     ],
   },
@@ -74,5 +82,3 @@ export const sidebarRoutes = [
     icon: <BugReport />,
   },
 ];
-
-//module.exports = { mainRoutes };

@@ -7,4 +7,9 @@ router.get("/category", async (req, res) => {
   res.send(categories);
 });
 
+router.get("/category/group", async (req, res) => {
+  const categories = await categoryTable.getCategoryGroups();
+  res.send(categories);
+});
+
 module.exports = router;

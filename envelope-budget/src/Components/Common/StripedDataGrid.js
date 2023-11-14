@@ -1,6 +1,7 @@
-import { alpha, styled } from "@mui/material";
+import { Alert, Snackbar, alpha, styled } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
 import { currencyFormatter } from "../../utils/common";
+import { useState } from "react";
 
 const ODD_OPACITY = 0.2;
 
@@ -55,18 +56,34 @@ export const calcTableWidth = (columns) => {
 };
 
 const StripedDataGrid = ({ ...props }) => {
+  const [snackbar, setSnackbar] = useState(null);
   return (
-    <StripedDataGridTheme
-      {...props}
-      getRowClassName={(params) => {
-        let classes = [];
-        classes.push(
-          params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
-        );
-        if (params.row.header) classes.push("header");
-        return classes.join(" ");
-      }}
-    />
+    <>
+      <StripedDataGridTheme
+        {...props}
+        onProcessRowUpdateError={(params) =>
+          setSnackbar({ children: params.message, severity: "error" })
+        }
+        getRowClassName={(params) => {
+          let classes = [];
+          classes.push(
+            params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
+          );
+          if (params.row.header) classes.push("header");
+          return classes.join(" ");
+        }}
+      />
+      {!!snackbar && (
+        <Snackbar
+          open
+          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+          onClose={() => setSnackbar(null)}
+          autoHideDuration={6000}
+        >
+          <Alert {...snackbar} onClose={() => setSnackbar(null)} />
+        </Snackbar>
+      )}
+    </>
   );
 };
 

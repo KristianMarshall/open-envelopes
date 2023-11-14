@@ -2,10 +2,12 @@ const transactionTable = require("./Transaction.queries.js");
 const categoryTable = require("./Category.queries.js");
 const accountTable = require("./Account.queries.js");
 const vendorTable = require("./Vendor.queries.js");
+const catTransferTable = require("./CategoryTransfer.queries.js");
 const dashboard = require("./Dashboard.queries.js");
 
 module.exports = {
   transactionTable,
+  catTransferTable,
   categoryTable,
   accountTable,
   vendorTable,

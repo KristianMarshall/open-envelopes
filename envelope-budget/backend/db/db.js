@@ -27,7 +27,7 @@ function querySql(sql, values) {
     pool.query(safeQuery, (error, sqlResult) => {
       if (error) {
         console.error(error);
-        return resolve(error);
+        return reject(error);
       }
 
       return resolve(sqlResult);

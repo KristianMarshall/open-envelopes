@@ -15,6 +15,8 @@ const mainTheme = createTheme({
           scrollbarColor: "#6b6b6b #2b2b2b",
           "&::-webkit-scrollbar, & *::-webkit-scrollbar": {
             backgroundColor: "#2b2b2b",
+            width: 12,
+            height: 12,
           },
           "&::-webkit-scrollbar-thumb, & *::-webkit-scrollbar-thumb": {
             borderRadius: 8,
@@ -42,6 +44,8 @@ const mainTheme = createTheme({
     },
   },
 });
+
+//TODO: add titles like this https://stackoverflow.com/questions/70655186/is-it-possible-to-use-multiple-outlets-in-a-component-in-react-router-v6
 
 export default function MainLayout() {
   return (
