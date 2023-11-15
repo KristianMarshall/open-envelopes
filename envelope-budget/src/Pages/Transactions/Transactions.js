@@ -1,4 +1,4 @@
-import { Add, Delete, Security } from "@mui/icons-material";
+import { Add, Delete } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import {
   GridToolbarContainer,
@@ -63,20 +63,26 @@ function TableToolbar() {
 }
 
 async function saveTransactionRow(updatedRow, apiRef) {
+  //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
-    delete updatedRow.newRow;
     const response = await fetchWrapper("POST", "transaction", {
       ...updatedRow,
+      newRow: undefined,
       transactionID: undefined,
     });
 
     //delete temp row
     apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
 
+    updatedRow.newRow = false;
     updatedRow.transactionID = response.insertId;
     console.log(response);
   } else {
-    const response = await fetchWrapper("PATCH", "transaction", updatedRow);
+    const response = await fetchWrapper("PATCH", "transaction", {
+      ...updatedRow,
+      newRow: undefined,
+    });
+    updatedRow.newRow = false;
     console.log(response);
   }
   return updatedRow;

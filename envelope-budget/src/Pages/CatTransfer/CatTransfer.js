@@ -27,10 +27,9 @@ export async function loader() {
 }
 
 async function saveCatTransferRow(updatedRow, apiRef) {
-  let response;
+  //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
-    updatedRow.newRow = false;
-    response = await fetchWrapper("POST", "envelope-transfer", {
+    const response = await fetchWrapper("POST", "envelope-transfer", {
       ...updatedRow,
       newRow: undefined,
       catTranID: undefined,
@@ -39,10 +38,15 @@ async function saveCatTransferRow(updatedRow, apiRef) {
     //delete temp row
     apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
 
+    updatedRow.newRow = false;
     updatedRow.catTranID = response.insertId;
     console.log(response);
   } else {
-    response = await fetchWrapper("PATCH", "envelope-transfer", updatedRow);
+    const response = await fetchWrapper("PATCH", "envelope-transfer", {
+      ...updatedRow,
+      newRow: undefined,
+    });
+    updatedRow.newRow = false;
     console.log(response);
   }
   return updatedRow;

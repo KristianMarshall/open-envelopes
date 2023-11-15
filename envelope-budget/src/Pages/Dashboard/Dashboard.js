@@ -1,10 +1,8 @@
-import Box from "@mui/material/Box";
 import { GridToolbar, useGridApiRef } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid, {
   dataGridCurrency,
-  calcTableWidth,
 } from "../../Components/Common/StripedDataGrid";
 
 export async function loader() {
@@ -32,7 +30,7 @@ export async function loader() {
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();
-  const { dates, dashboard, categoryGroups } = useLoaderData();
+  const { /* dates, */ dashboard, categoryGroups } = useLoaderData();
 
   const columns = [
     {

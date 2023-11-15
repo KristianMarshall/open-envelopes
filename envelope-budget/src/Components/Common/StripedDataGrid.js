@@ -16,17 +16,12 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
         backgroundColor: "transparent",
       },
     },
-    "&.MuiDataGrid-row--editing": {
-      backgroundColor: alpha(
-        theme.palette.primary.main,
-        ODD_OPACITY + theme.palette.action.selectedOpacity
-      ),
+    "&.MuiDataGrid-row--editing .MuiDataGrid-cell": {
+      backgroundColor: alpha(theme.palette.primary.main, ODD_OPACITY - 0.1),
       "&:hover, &.Mui-hovered": {
         backgroundColor: alpha(
           theme.palette.primary.main,
-          ODD_OPACITY +
-            theme.palette.action.selectedOpacity +
-            theme.palette.action.hoverOpacity
+          ODD_OPACITY + theme.palette.action.hoverOpacity
         ),
         // Reset on touch devices, it doesn't add specificity
         "@media (hover: none)": {
@@ -37,6 +32,14 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
         },
       },
     },
+  },
+  [`& .${gridClasses.row}.odd`]: {
+    "&.MuiDataGrid-row--editing .MuiDataGrid-cell": {
+      backgroundColor: "inherit",
+    },
+  },
+  [`& .${gridClasses.row}.newRow`]: {
+    backgroundColor: theme.palette.success.dark,
   },
   "& .header": {
     fontWeight: theme.typography.fontWeightBold,
@@ -57,6 +60,7 @@ export const calcTableWidth = (columns) => {
 
 const StripedDataGrid = ({ ...props }) => {
   const [snackbar, setSnackbar] = useState(null);
+
   return (
     <Box
       sx={{
@@ -75,6 +79,7 @@ const StripedDataGrid = ({ ...props }) => {
             params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
           );
           if (params.row.header) classes.push("header");
+          if (params.row.newRow === false) classes.push("newRow");
           return classes.join(" ");
         }}
       />
