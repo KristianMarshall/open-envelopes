@@ -64,7 +64,7 @@ CREATE TABLE transaction
 		CONSTRAINT	transaction_fk_vendor
 		FOREIGN KEY(vendorID)				
         REFERENCES vendor(vendorID),
-	transactionMemo			VARCHAR(150),
+	transactionMemo			VARCHAR(255),
     transactionPending		BOOLEAN		NOT NULL	DEFAULT 0
 );
 
@@ -81,7 +81,7 @@ CREATE TABLE categoryTransfer
 		CONSTRAINT	categoryTransfer_fk_category_to
 		FOREIGN KEY(toCategoryID)				
         REFERENCES category(categoryID),
-	catTranMemo			VARCHAR(100)
+	catTranMemo			VARCHAR(255)
 );
 
 -- Couldn't figure out how to make this table dynamically 
