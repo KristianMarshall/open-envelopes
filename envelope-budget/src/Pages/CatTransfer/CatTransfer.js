@@ -46,7 +46,6 @@ async function saveCatTransferRow(updatedRow, apiRef) {
       ...updatedRow,
       newRow: undefined,
     });
-    updatedRow.newRow = false;
     console.log(response);
   }
   return updatedRow;

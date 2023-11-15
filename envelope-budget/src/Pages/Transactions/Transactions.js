@@ -82,7 +82,6 @@ async function saveTransactionRow(updatedRow, apiRef) {
       ...updatedRow,
       newRow: undefined,
     });
-    updatedRow.newRow = false;
     console.log(response);
   }
   return updatedRow;
@@ -113,7 +112,7 @@ export default function Transactions() {
       field: "transactionAmt",
       headerName: "Amount",
       type: "number",
-      width: 120,
+      width: 110,
       editable: true,
       valueFormatter: dataGridCurrency,
       cellClassName: (params) => {
@@ -161,7 +160,7 @@ export default function Transactions() {
     {
       field: "transactionMemo",
       headerName: "Memo",
-      width: 200,
+      width: 180,
       editable: true,
     },
     {

@@ -14,7 +14,7 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import { useMediaQuery, useTheme, AppBar } from "@mui/material";
+import { useMediaQuery, useTheme, AppBar, Tooltip } from "@mui/material";
 import { sidebarRoutes } from "../../../Routes";
 
 const drawerWidth = 240;
@@ -73,9 +73,9 @@ export default function Sidebar() {
 
   const [open, setOpen] = useState(isLarger);
 
-  const onMouseOverSidebar = (newOpen) => {
-    if (!isLarger) setOpen(newOpen);
-  };
+  // const onMouseOverSidebar = (newOpen) => {
+  //   if (!isLarger) setOpen(newOpen);
+  // };
 
   return (
     <>
@@ -100,8 +100,8 @@ export default function Sidebar() {
       <Drawer
         variant="permanent"
         open={open}
-        onMouseEnter={() => onMouseOverSidebar(true)}
-        onMouseLeave={() => onMouseOverSidebar(false)}
+        // onMouseEnter={() => onMouseOverSidebar(true)}
+        // onMouseLeave={() => onMouseOverSidebar(false)}
       >
         <DrawerHeader>
           <IconButton onClick={() => setOpen(false)}>
@@ -121,28 +121,35 @@ export default function Sidebar() {
             >
               {({ isActive }) => (
                 <ListItem disablePadding sx={{ display: "block" }}>
-                  <ListItemButton
-                    selected={isActive}
-                    sx={{
-                      minHeight: 48,
-                      justifyContent: open ? "initial" : "center",
-                      px: 2.5,
-                    }}
+                  <Tooltip
+                    title={sidebarRoute.name}
+                    placement="right"
+                    disableHoverListener={open}
+                    arrow
                   >
-                    <ListItemIcon
+                    <ListItemButton
+                      selected={isActive}
                       sx={{
-                        minWidth: 0,
-                        mr: open ? 3 : "auto",
-                        justifyContent: "center",
+                        minHeight: 48,
+                        justifyContent: open ? "initial" : "center",
+                        px: 2.5,
                       }}
                     >
-                      {sidebarRoute.icon}
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={sidebarRoute.name}
-                      sx={{ opacity: open ? 1 : 0 }}
-                    />
-                  </ListItemButton>
+                      <ListItemIcon
+                        sx={{
+                          minWidth: 0,
+                          mr: open ? 3 : "auto",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {sidebarRoute.icon}
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={sidebarRoute.name}
+                        sx={{ opacity: open ? 1 : 0 }}
+                      />
+                    </ListItemButton>
+                  </Tooltip>
                 </ListItem>
               )}
             </NavLink>
