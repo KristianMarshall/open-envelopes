@@ -1,0 +1,31 @@
+version: "3"
+services:
+  # Setup node container
+  backend:
+    build: ./envelope-budget/backend
+    expose:
+      - ${BACKEND_PORT}
+    environment:
+      PORT: ${BACKEND_PORT}
+      MYSQL_PORT: ${MYSQL_PORT}
+    ports:
+      - ${BACKEND_PORT}:${BACKEND_PORT}
+    # volumes:
+    #   - ./server/src:/srv/app/fr-shohin-admin-server/src
+    command: dumb-init yarn start
+  # Setup client container
+  frontend:
+    build: ./envelope-budget
+    environment:
+      - REACT_APP_PORT=${REACT_APP_PORT}
+      - REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL}
+      - REACT_APP_BACKEND_KEY=${REACT_APP_BACKEND_KEY}
+    expose:
+      - ${REACT_APP_PORT}
+    ports:
+      - ${REACT_APP_PORT}:${REACT_APP_PORT}
+    # volumes:
+    #   - ./client/src:/srv/app/fr-shohin-admin-client/src
+    links:
+      - backend
+    command: dumb-init yarn start
