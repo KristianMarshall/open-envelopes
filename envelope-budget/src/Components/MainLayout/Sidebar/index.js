@@ -1,20 +1,14 @@
 import { NavLink } from "react-router-dom";
-import { useState } from "react";
 import { styled } from "@mui/material/styles";
 import MuiDrawer from "@mui/material/Drawer";
-
 import Toolbar from "@mui/material/Toolbar";
 import List from "@mui/material/List";
-import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
-import MenuIcon from "@mui/icons-material/Menu";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import { useMediaQuery, useTheme, AppBar, Tooltip } from "@mui/material";
+import { Tooltip, useMediaQuery, useTheme } from "@mui/material";
 import { sidebarRoutes } from "../../../Routes";
 
 const drawerWidth = 240;
@@ -40,18 +34,7 @@ const closedMixin = (theme) => ({
   },
 });
 
-export const DrawerHeader = styled("div")(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "flex-end",
-  padding: theme.spacing(0, 1),
-  // necessary for content to be below app bar
-  ...theme.mixins.toolbar,
-}));
-
-const Drawer = styled(MuiDrawer, {
-  shouldForwardProp: (prop) => prop !== "open",
-})(({ theme, open }) => ({
+const Drawer = styled(MuiDrawer)(({ theme, open }) => ({
   width: drawerWidth,
   flexShrink: 0,
   zIndex: 1075,
@@ -67,124 +50,98 @@ const Drawer = styled(MuiDrawer, {
   }),
 }));
 
-export default function Sidebar() {
+export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
   const theme = useTheme();
-  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
-
-  const [open, setOpen] = useState(isLarger);
+  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   // const onMouseOverSidebar = (newOpen) => {
   //   if (!isLarger) setOpen(newOpen);
   // };
 
   return (
-    <>
-      <AppBar position="fixed">
-        <Toolbar>
-          <IconButton
-            color="inherit"
-            aria-label="toggle drawer"
-            onClick={() => setOpen(!open)}
-            edge="start"
-            sx={{
-              marginRight: 3,
+    <Drawer
+      variant={isSmall ? "temporary" : "permanent"}
+      open={sidebarOpen}
+      onClose={() => setSidebarOpen(false)}
+      // onMouseEnter={() => onMouseOverSidebar(true)}
+      // onMouseLeave={() => onMouseOverSidebar(false)}
+    >
+      <Toolbar />
+      <List>
+        {sidebarRoutes.map((sidebarRoute, index) => (
+          <NavLink
+            key={index}
+            to={sidebarRoute.path}
+            style={{
+              textDecoration: "none",
+              color: "inherit",
             }}
           >
-            <MenuIcon />
-          </IconButton>
-          <Typography variant="h6" noWrap component="div">
-            Envelope Budget
-          </Typography>
-        </Toolbar>
-      </AppBar>
-      <Drawer
-        variant="permanent"
-        open={open}
-        // onMouseEnter={() => onMouseOverSidebar(true)}
-        // onMouseLeave={() => onMouseOverSidebar(false)}
-      >
-        <DrawerHeader>
-          <IconButton onClick={() => setOpen(false)}>
-            <ChevronLeftIcon />
-          </IconButton>
-        </DrawerHeader>
-        <Divider />
-        <List>
-          {sidebarRoutes.map((sidebarRoute, index) => (
-            <NavLink
-              key={index}
-              to={sidebarRoute.path}
-              style={{
-                textDecoration: "none",
-                color: "inherit",
-              }}
-            >
-              {({ isActive }) => (
-                <ListItem disablePadding sx={{ display: "block" }}>
-                  <Tooltip
-                    title={sidebarRoute.name}
-                    placement="right"
-                    disableHoverListener={open}
-                    arrow
+            {({ isActive }) => (
+              <ListItem disablePadding sx={{ display: "block" }}>
+                <Tooltip
+                  title={sidebarRoute.name}
+                  placement="right"
+                  disableHoverListener={sidebarOpen}
+                  arrow
+                >
+                  <ListItemButton
+                    selected={isActive}
+                    sx={{
+                      minHeight: 48,
+                      justifyContent: sidebarOpen ? "initial" : "center",
+                      px: 2.5,
+                    }}
                   >
-                    <ListItemButton
-                      selected={isActive}
+                    <ListItemIcon
                       sx={{
-                        minHeight: 48,
-                        justifyContent: open ? "initial" : "center",
-                        px: 2.5,
+                        minWidth: 0,
+                        mr: sidebarOpen ? 3 : "auto",
+                        justifyContent: "center",
                       }}
                     >
-                      <ListItemIcon
-                        sx={{
-                          minWidth: 0,
-                          mr: open ? 3 : "auto",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {sidebarRoute.icon}
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={sidebarRoute.name}
-                        sx={{ opacity: open ? 1 : 0 }}
-                      />
-                    </ListItemButton>
-                  </Tooltip>
-                </ListItem>
-              )}
-            </NavLink>
-          ))}
-        </List>
-        {/*open && <ListSubheader>Reports</ListSubheader>*/}
-        <Divider />
-        <List>
-          {sidebarRoutes.map((sidebarRoute, index) => (
-            <ListItem key={index} disablePadding sx={{ display: "block" }}>
-              <ListItemButton
+                      {sidebarRoute.icon}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={sidebarRoute.name}
+                      sx={{ opacity: sidebarOpen ? 1 : 0 }}
+                    />
+                  </ListItemButton>
+                </Tooltip>
+              </ListItem>
+            )}
+          </NavLink>
+        ))}
+      </List>
+      {/*sidebarOpen && <ListSubheader>Reports</ListSubheader>*/}
+      <Divider />
+      <List>
+        {sidebarRoutes.map((sidebarRoute, index) => (
+          <ListItem key={index} disablePadding sx={{ display: "block" }}>
+            <ListItemButton
+              sx={{
+                minHeight: 48,
+                justifyContent: sidebarOpen ? "initial" : "center",
+                px: 2.5,
+              }}
+            >
+              <ListItemIcon
                 sx={{
-                  minHeight: 48,
-                  justifyContent: open ? "initial" : "center",
-                  px: 2.5,
+                  minWidth: 0,
+                  mr: sidebarOpen ? 3 : "auto",
+                  justifyContent: "center",
                 }}
               >
-                <ListItemIcon
-                  sx={{
-                    minWidth: 0,
-                    mr: open ? 3 : "auto",
-                    justifyContent: "center",
-                  }}
-                >
-                  {sidebarRoute.icon}
-                </ListItemIcon>
-                <ListItemText
-                  primary={sidebarRoute.name}
-                  sx={{ opacity: open ? 1 : 0 }}
-                />
-              </ListItemButton>
-            </ListItem>
-          ))}
-        </List>
-      </Drawer>
-    </>
+                {sidebarRoute.icon}
+              </ListItemIcon>
+              <ListItemText
+                primary={sidebarRoute.name}
+                sx={{ opacity: sidebarOpen ? 1 : 0 }}
+              />
+            </ListItemButton>
+          </ListItem>
+        ))}
+      </List>
+    </Drawer>
   );
 }

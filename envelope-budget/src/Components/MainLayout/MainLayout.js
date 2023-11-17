@@ -1,7 +1,16 @@
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
-import { DrawerHeader } from "./Sidebar";
-import { Box, CssBaseline, createTheme, ThemeProvider } from "@mui/material";
+import {
+  Box,
+  CssBaseline,
+  createTheme,
+  ThemeProvider,
+  Toolbar,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
+import TopBar from "./Topbar";
+import { useState } from "react";
 
 const mainTheme = createTheme({
   palette: {
@@ -48,16 +57,23 @@ const mainTheme = createTheme({
 //TODO: add titles like this https://stackoverflow.com/questions/70655186/is-it-possible-to-use-multiple-outlets-in-a-component-in-react-router-v6
 
 export default function MainLayout() {
+  const theme = useTheme();
+
+  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
+
+  const [sidebarOpen, setSidebarOpen] = useState(isLarger);
+
   return (
     <ThemeProvider theme={mainTheme}>
       <CssBaseline />
       <Box sx={{ display: "flex", maxWidth: "100vw" }}>
-        <Sidebar />
+        <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
         <Box
           component="main"
           sx={{ flexGrow: 1, p: "1rem 1rem 0rem 1rem", overflow: "auto" }}
         >
-          <DrawerHeader />
+          <Toolbar />
           <Outlet />
         </Box>
       </Box>
