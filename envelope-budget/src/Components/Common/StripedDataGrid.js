@@ -86,7 +86,7 @@ const StripedDataGrid = ({ ...props }) => {
       {!!snackbar && (
         <Snackbar
           open
-          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+          anchorOrigin={{ vertical: "top", horizontal: "center" }}
           onClose={() => setSnackbar(null)}
           autoHideDuration={6000}
         >

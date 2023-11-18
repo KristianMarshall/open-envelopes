@@ -47,6 +47,9 @@ function TableToolbar() {
             let newRow = {
               transactionID: nextTransactionID.current--,
               transactionDate: new Date(),
+              categoryID: "",
+              accountID: "",
+              vendorID: "",
               newRow: true,
             };
             apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);

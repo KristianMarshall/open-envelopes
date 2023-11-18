@@ -1,13 +1,19 @@
-import { GridToolbar, useGridApiRef } from "@mui/x-data-grid";
+import {
+  GridActionsCellItem,
+  GridToolbar,
+  useGridApiRef,
+} from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid, {
   dataGridCurrency,
 } from "../../Components/Common/StripedDataGrid";
+import { Add } from "@mui/icons-material";
 
 export async function loader() {
   const [dates, dashboard, categoryGroups] = await fetchWrapper("dashboard");
-
+  //TODO: try switching to updating the whole rows object instead of using updateRows.
+  //should hopefully be easier to control location of new rows and headers
   //Splices in category group headers into the data
   let spliceLocation = [];
   let lastCatGroupId = -1;
@@ -32,13 +38,23 @@ export default function Dashboard() {
   const apiRef = useGridApiRef();
   const { /* dates, */ dashboard, categoryGroups } = useLoaderData();
 
+  function addCategory(catGroupID) {
+    apiRef.current.updateRows([
+      {
+        categoryID: 4.5,
+        catGroupID,
+        Envelope: "New Category",
+      },
+    ]);
+  }
+
   const columns = [
     {
       field: "Envelope",
       headerName: "Envelope",
       type: "string",
       width: 170,
-      editable: false,
+      editable: true,
     },
     {
       field: "Balance",
@@ -71,6 +87,14 @@ export default function Dashboard() {
       valueFormatter: dataGridCurrency,
     },
     {
+      field: "categoryBudget",
+      headerName: "Category Budget",
+      type: "number",
+      width: 130,
+      editable: true,
+      valueFormatter: dataGridCurrency,
+    },
+    {
       field: "catGroupID",
       headerName: "Category Group",
       type: "number",
@@ -79,6 +103,23 @@ export default function Dashboard() {
       valueFormatter: (params) => {
         if (!params.value) return params.value;
         return categoryGroups[params.value - 1].catGroupName;
+      },
+    },
+    {
+      field: "Actions",
+      type: "actions",
+      width: 45,
+      getActions: (params) => {
+        if (params.row.header && params.id !== -0)
+          return [
+            <GridActionsCellItem
+              icon={<Add />}
+              label="Category"
+              onClick={() => addCategory(params.row.catGroupID)}
+              showInMenu
+            />,
+          ];
+        else return [];
       },
     },
   ];

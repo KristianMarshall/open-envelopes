@@ -15,8 +15,8 @@ import StripedDataGrid, {
   dataGridCurrency,
 } from "../../Components/Common/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
-import { Button } from "@mui/material";
-import { useRef } from "react";
+import { Alert, Button, Snackbar } from "@mui/material";
+import { useRef, useState } from "react";
 
 export async function loader() {
   const [catTransfer, categories] = await Promise.all([
@@ -93,6 +93,7 @@ function TableToolbar() {
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const { catTransfer, categories } = useLoaderData();
+  const [snackbar, setSnackbar] = useState(null);
 
   const columns = [
     {
@@ -113,6 +114,15 @@ export default function CatTransfer() {
       width: 120,
       editable: true,
       valueFormatter: dataGridCurrency,
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value <= 0;
+        if (hasError)
+          setSnackbar({
+            children: "Amount must be greater than 0",
+            severity: "error",
+          });
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "fromCategoryID",
@@ -124,6 +134,17 @@ export default function CatTransfer() {
       })),
       width: 180,
       editable: true,
+      preProcessEditCellProps: (params) => {
+        const hasError =
+          params.otherFieldsProps.toCategoryID.value === params.props.value;
+        //TODO: maybe try this for error message https://mui.com/material-ui/react-snackbar/#notistack
+        if (hasError)
+          setSnackbar({
+            children: "Cannot transfer to same envelope",
+            severity: "error",
+          });
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "toCategoryID",
@@ -135,6 +156,11 @@ export default function CatTransfer() {
       })),
       width: 180,
       editable: true,
+      preProcessEditCellProps: (params) => {
+        const hasError =
+          params.otherFieldsProps.fromCategoryID.value === params.props.value;
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "catTranMemo",
@@ -167,36 +193,48 @@ export default function CatTransfer() {
   ];
 
   return (
-    <StripedDataGrid
-      apiRef={apiRef}
-      getRowId={(row) => row.catTranID}
-      rows={catTransfer || []}
-      columns={columns}
-      pageSizeOptions={[5]}
-      slots={{ toolbar: TableToolbar }}
-      slotProps={{
-        toolbar: {
-          showQuickFilter: true,
-        },
-      }}
-      autoPageSize
-      density="compact"
-      editMode="row"
-      // checkboxSelection
-      disableRowSelectionOnClick
-      processRowUpdate={(updatedRow, originalRow) =>
-        saveCatTransferRow(updatedRow, apiRef)
-      }
-      initialState={{
-        sorting: {
-          sortModel: [{ field: "newRow", sort: "desc" }],
-        },
-        columns: {
-          columnVisibilityModel: {
-            newRow: false,
+    <>
+      <StripedDataGrid
+        apiRef={apiRef}
+        getRowId={(row) => row.catTranID}
+        rows={catTransfer || []}
+        columns={columns}
+        pageSizeOptions={[5]}
+        slots={{ toolbar: TableToolbar }}
+        slotProps={{
+          toolbar: {
+            showQuickFilter: true,
           },
-        },
-      }}
-    />
+        }}
+        autoPageSize
+        density="compact"
+        editMode="row"
+        // checkboxSelection
+        disableRowSelectionOnClick
+        processRowUpdate={(updatedRow, originalRow) =>
+          saveCatTransferRow(updatedRow, apiRef)
+        }
+        initialState={{
+          sorting: {
+            sortModel: [{ field: "newRow", sort: "desc" }],
+          },
+          columns: {
+            columnVisibilityModel: {
+              newRow: false,
+            },
+          },
+        }}
+      />
+      {!!snackbar && (
+        <Snackbar
+          open
+          anchorOrigin={{ vertical: "top", horizontal: "center" }}
+          onClose={() => setSnackbar(null)}
+          autoHideDuration={6000}
+        >
+          <Alert {...snackbar} onClose={() => setSnackbar(null)} />
+        </Snackbar>
+      )}
+    </>
   );
 }
