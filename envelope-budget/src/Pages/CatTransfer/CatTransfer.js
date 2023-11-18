@@ -23,6 +23,8 @@ export async function loader() {
     fetchWrapper("envelope-transfer"),
     fetchWrapper("category"),
   ]);
+  //remove "Transfer" category from categories
+  categories.splice(1, 1);
   return { catTransfer, categories };
 }
 
