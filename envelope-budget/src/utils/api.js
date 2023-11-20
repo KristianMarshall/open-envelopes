@@ -1,4 +1,4 @@
-const baseUrl = process.env.REACT_APP_BACKEND_URL + "api/"; //TODO change back to env var
+const baseUrl = "http://localhost:3001/" + "api/"; //TODO change back to env var
 
 export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
   // if called with one argument, default to 'GET' method

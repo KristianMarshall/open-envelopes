@@ -7,15 +7,11 @@ import {
   ThemeProvider,
   Toolbar,
   useMediaQuery,
-  useTheme,
 } from "@mui/material";
 import TopBar from "./Topbar";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-const mainTheme = createTheme({
-  palette: {
-    mode: "dark",
-  },
+const mainTheme = {
   components: {
     MuiCssBaseline: {
       styleOverrides: {
@@ -52,22 +48,37 @@ const mainTheme = createTheme({
       },
     },
   },
-});
+};
 
 //TODO: add titles like this https://stackoverflow.com/questions/70655186/is-it-possible-to-use-multiple-outlets-in-a-component-in-react-router-v6
 
 export default function MainLayout() {
-  const theme = useTheme();
+  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
+  const [darkMode, setDarkMode] = useState(prefersDarkMode);
+  const theme = useMemo(
+    () =>
+      createTheme({
+        palette: {
+          mode: darkMode ? "dark" : "light",
+        },
+        ...mainTheme,
+      }),
+    [darkMode]
+  );
 
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
-
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
 
   return (
-    <ThemeProvider theme={mainTheme}>
+    <ThemeProvider theme={theme}>
       <CssBaseline />
       <Box sx={{ display: "flex", maxWidth: "100vw" }}>
-        <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        <TopBar
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
+        />
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
         <Box
           component="main"

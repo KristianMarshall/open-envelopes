@@ -39,13 +39,17 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
     },
   },
   [`& .${gridClasses.row}.newRow`]: {
-    backgroundColor: theme.palette.success.dark,
+    backgroundColor: alpha(theme.palette.success.main, ODD_OPACITY),
   },
-  "& .header": {
+  [`& .${gridClasses.row}.pending`]: {
+    backgroundColor: alpha(theme.palette.warning.main, ODD_OPACITY),
+  },
+  [`& .${gridClasses.row}.header`]: {
     fontWeight: theme.typography.fontWeightBold,
     fontSize: theme.typography.htmlFontSize,
 
-    backgroundColor: theme.palette.grey[900] + " !important",
+    backgroundColor:
+      theme.palette.grey[theme.palette.mode === "dark" ? 900 : 100],
   },
 }));
 
@@ -78,8 +82,10 @@ const StripedDataGrid = ({ ...props }) => {
           classes.push(
             params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
           );
+          //TODO: move these into their actual files. maybe as that might break the ordering
           if (params.row.header) classes.push("header");
           if (params.row.newRow === false) classes.push("newRow");
+          if (params.row.transactionPending === 1) classes.push("pending");
           return classes.join(" ");
         }}
       />

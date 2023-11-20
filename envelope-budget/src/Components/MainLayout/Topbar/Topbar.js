@@ -1,7 +1,7 @@
-import { Menu } from "@mui/icons-material";
+import { Brightness4, Brightness7, Menu } from "@mui/icons-material";
 import { AppBar, IconButton, Toolbar, Typography } from "@mui/material";
 
-function TopBar({ setSidebarOpen, sidebarOpen }) {
+function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   return (
     <AppBar position="fixed">
       <Toolbar>
@@ -16,9 +16,16 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
         >
           <Menu />
         </IconButton>
-        <Typography variant="h6" noWrap component="div">
+        <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           Envelope Budget
         </Typography>
+        <IconButton
+          color="inherit"
+          aria-label="toggle dark mode"
+          onClick={() => setDarkMode(!darkMode)}
+        >
+          {!darkMode ? <Brightness4 /> : <Brightness7 />}
+        </IconButton>
       </Toolbar>
     </AppBar>
   );
