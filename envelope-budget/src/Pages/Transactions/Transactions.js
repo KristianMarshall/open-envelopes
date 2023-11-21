@@ -50,11 +50,15 @@ function TableToolbar() {
               categoryID: "",
               accountID: "",
               vendorID: "",
+              transactionPending: 0,
               newRow: true,
             };
             apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
             apiRef.current.updateRows([newRow]);
-            apiRef.current.startRowEditMode({ id: newRow.transactionID });
+            apiRef.current.startRowEditMode({
+              id: newRow.transactionID,
+              fieldToFocus: "transactionAmt",
+            });
           }}
         >
           add row
@@ -91,7 +95,8 @@ async function saveTransactionRow(updatedRow, apiRef) {
 }
 
 async function deleteTransactionRow(row, apiRef) {
-  await fetchWrapper("DELETE", "transaction", { id: row.transactionID });
+  if (!row.newRow)
+    await fetchWrapper("DELETE", "transaction", { id: row.transactionID });
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
@@ -164,6 +169,13 @@ export default function Transactions() {
       field: "transactionMemo",
       headerName: "Memo",
       width: 180,
+      editable: true,
+    },
+    {
+      field: "transactionPending",
+      headerName: "Pending",
+      type: "boolean",
+      width: 50,
       editable: true,
     },
     {

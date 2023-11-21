@@ -54,7 +54,8 @@ async function saveCatTransferRow(updatedRow, apiRef) {
 }
 
 async function deleteCatTransferRow(row, apiRef) {
-  await fetchWrapper("DELETE", "envelope-transfer", { id: row.catTranID });
+  if (!row.newRow)
+    await fetchWrapper("DELETE", "envelope-transfer", { id: row.catTranID });
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
@@ -77,6 +78,8 @@ function TableToolbar() {
             let newRow = {
               catTranID: nextCatTranID.current--,
               catTranDate: new Date(),
+              fromCategoryID: 1, //Available to Budget
+              toCategoryID: "",
               newRow: true,
             };
             apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);

@@ -84,7 +84,7 @@ const StripedDataGrid = ({ ...props }) => {
           );
           //TODO: move these into their actual files. maybe as that might break the ordering
           if (params.row.header) classes.push("header");
-          if (params.row.newRow === false) classes.push("newRow");
+          if (params.row.newRow !== undefined) classes.push("newRow");
           if (params.row.transactionPending === 1) classes.push("pending");
           return classes.join(" ");
         }}
