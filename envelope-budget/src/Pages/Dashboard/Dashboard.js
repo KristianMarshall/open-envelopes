@@ -14,8 +14,6 @@ import { useRef, useState } from "react";
 
 export async function loader() {
   const [dates, dashboard, categoryGroups] = await fetchWrapper("dashboard");
-  //TODO: try switching to updating the whole rows object instead of using updateRows.
-  //should hopefully be easier to control location of new rows and headers
   //Splices in category group headers into the data
   let spliceLocation = [];
   let lastCatGroupId = -1;
@@ -71,11 +69,12 @@ export default function Dashboard() {
   }
 
   async function saveCategory(updatedRow) {
+    const originalId = updatedRow.categoryID;
     if (updatedRow.newRow) {
       const response = await fetchWrapper("POST", "category", {
         categoryName: updatedRow.Envelope,
         categoryBudget: updatedRow.categoryBudget,
-        catGroupID,
+        catGroupID: updatedRow.catGroupID,
       });
       updatedRow.newRow = false;
       updatedRow.categoryID = response.insertId;
@@ -83,10 +82,16 @@ export default function Dashboard() {
       const response = await fetchWrapper("PATCH", "category", {
         categoryName: updatedRow.Envelope,
         categoryBudget: updatedRow.categoryBudget,
-        catGroupID,
+        catGroupID: updatedRow.catGroupID,
       });
     }
-    setTableData(tableData.toSpliced(3, 1, updatedRow));
+    setTableData(
+      tableData.toSpliced(
+        tableData.findIndex((row) => row.categoryID === originalId),
+        1,
+        updatedRow
+      )
+    );
     return updatedRow;
   }
 
