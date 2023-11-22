@@ -11,6 +11,7 @@
 
 ### Ideas/Features
 
+- [ ] Dashboard headers say on screen when scrolling
 - [ ] remove temp sidebar links and replace with reports
 - [ ] Add reports
 - [ ] undo delete
