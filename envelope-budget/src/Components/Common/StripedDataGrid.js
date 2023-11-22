@@ -6,6 +6,16 @@ import { useState } from "react";
 const ODD_OPACITY = 0.2;
 
 const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
+  "& .MuiDataGrid-actionsCell": {
+    opacity: 0,
+    transition: "opacity 0.25s",
+  },
+  [`& .${gridClasses.row}:hover, .${gridClasses.row}.Mui-hovered`]: {
+    "& .MuiDataGrid-actionsCell": {
+      opacity: 1,
+      transition: "opacity 0.25s",
+    },
+  },
   "& .positive": { color: theme.palette.success.light },
   "& .negative": { color: theme.palette.error.light },
   [`& .${gridClasses.row}.even`]: {

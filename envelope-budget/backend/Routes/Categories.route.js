@@ -23,11 +23,29 @@ router
     } catch (error) {
       next(error);
     }
+  })
+  .delete(async (req, res, next) => {
+    try {
+      const result = await categoryTable.deleteCategory(req.body.id);
+      res.send(result);
+    } catch (error) {
+      next(error);
+    }
   });
 
-router.get("/category/group", async (req, res) => {
-  const categories = await categoryTable.getCategoryGroups();
-  res.send(categories);
-});
+router
+  .route("/category/group")
+  .get(async (req, res) => {
+    const categories = await categoryTable.getCategoryGroups();
+    res.send(categories);
+  })
+  .patch(async (req, res, next) => {
+    try {
+      const result = await categoryTable.updateCategoryGroup(req.body);
+      res.send(result);
+    } catch (error) {
+      next(error);
+    }
+  });
 
 module.exports = router;

@@ -7,16 +7,20 @@
 ### Fixes
 
 - [ ] Table row highlighting
+- [ ] Deleted categories still show up in dropdowns
 
 ### Ideas/Features
 
 - [ ] remove temp sidebar links and replace with reports
 - [ ] Add reports
 - [ ] undo delete
-- [ ] Add categories
-- [ ] Delete categories
+- [x] Add categories
+- [x] Delete categories
 - [ ] Add category headers
+- [x] Update category headers
 - [ ] delete category headers
 - [ ] Add category totals to dashboard
+
+- [ ] hide row menu until hovered on row
 
 - [ ] Multi tab screen (ie dashboard and transaction on same screen)

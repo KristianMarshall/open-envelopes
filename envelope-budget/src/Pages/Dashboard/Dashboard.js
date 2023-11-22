@@ -9,11 +9,12 @@ import { useLoaderData } from "react-router-dom";
 import StripedDataGrid, {
   dataGridCurrency,
 } from "../../Components/Common/StripedDataGrid";
-import { Add } from "@mui/icons-material";
+import { Add, Delete } from "@mui/icons-material";
 import { useRef, useState } from "react";
 
 export async function loader() {
   const [dates, dashboard, categoryGroups] = await fetchWrapper("dashboard");
+
   //Splices in category group headers into the data
   let spliceLocation = [];
   let lastCatGroupId = -1;
@@ -24,13 +25,16 @@ export async function loader() {
     }
   });
   spliceLocation.forEach((catGroup, i) => {
-    dashboard.splice(catGroup.index + i, 0, {
-      categoryID: i * -1,
+    if (i === 0) return;
+    dashboard.splice(catGroup.index + i - 1, 0, {
       Envelope: categoryGroups[catGroup.catGroupID - 1].catGroupName,
       catGroupID: catGroup.catGroupID,
       header: true,
     });
   });
+
+  //create id for each row for easier reference
+  dashboard.forEach((row, index) => (row.id = index));
 
   return { dates, dashboard, categoryGroups };
 }
@@ -41,16 +45,14 @@ export default function Dashboard() {
 
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
-  const nextCategoryID = useRef(categoryGroups.length * -1);
+  const nextCategoryID = useRef(dashboard.length);
 
   function addCategory(catGroupID) {
     const newCategory = {
-      categoryID: nextCategoryID.current--,
+      id: nextCategoryID.current++,
       catGroupID,
-      Balance: 0,
-      Activity: 0,
-      "Total Budgeted": 0,
-      Envelope: "New Category",
+      categoryBudget: 0,
+      Envelope: "New Envelope",
       newRow: true,
     };
 
@@ -59,9 +61,10 @@ export default function Dashboard() {
     );
 
     setTableData(tableData.toSpliced(newRowIndex, 0, newCategory));
+
     setRowModesModel((oldModel) => ({
       ...oldModel,
-      [newCategory.categoryID]: {
+      [newCategory.id]: {
         mode: GridRowModes.Edit,
         fieldToFocus: "Envelope",
       },
@@ -69,30 +72,62 @@ export default function Dashboard() {
   }
 
   async function saveCategory(updatedRow) {
-    const originalId = updatedRow.categoryID;
-    if (updatedRow.newRow) {
-      const response = await fetchWrapper("POST", "category", {
+    const response = await fetchWrapper(
+      updatedRow.newRow ? "POST" : "PATCH",
+      "category",
+      {
+        categoryID: updatedRow.categoryID,
         categoryName: updatedRow.Envelope,
         categoryBudget: updatedRow.categoryBudget,
         catGroupID: updatedRow.catGroupID,
-      });
+      }
+    );
+
+    if (updatedRow.newRow) {
       updatedRow.newRow = false;
       updatedRow.categoryID = response.insertId;
-    } else {
-      const response = await fetchWrapper("PATCH", "category", {
-        categoryName: updatedRow.Envelope,
-        categoryBudget: updatedRow.categoryBudget,
-        catGroupID: updatedRow.catGroupID,
-      });
+      updatedRow.Balance = 0;
+      updatedRow.Activity = 0;
+      updatedRow["Total Budgeted"] = 0;
     }
+
     setTableData(
       tableData.toSpliced(
-        tableData.findIndex((row) => row.categoryID === originalId),
+        tableData.findIndex((row) => row.id === updatedRow.id),
         1,
         updatedRow
       )
     );
     return updatedRow;
+  }
+
+  async function saveHeader(updatedRow) {
+    const response = await fetchWrapper(
+      updatedRow.newRow ? "POST" : "PATCH",
+      "category/group",
+      {
+        catGroupName: updatedRow.Envelope,
+        catGroupID: updatedRow.catGroupID,
+      }
+    );
+    return updatedRow;
+  }
+
+  function deleteCategory(row) {
+    try {
+      //TODO: display the error message to the user
+      if (row.Balance) throw new Error("Cannot delete category with balance");
+      if (!row.newRow)
+        fetchWrapper("DELETE", "category", { id: row.categoryID });
+      setTableData(
+        tableData.toSpliced(
+          tableData.findIndex((r) => r.id === row.id),
+          1
+        )
+      );
+    } catch (error) {
+      console.log(error);
+    }
   }
 
   const columns = [
@@ -157,16 +192,27 @@ export default function Dashboard() {
       type: "actions",
       width: 45,
       getActions: (params) => {
-        if (params.row.header && params.id !== -0)
+        if (params.id <= 1) return [];
+        if (params.row.header)
           return [
             <GridActionsCellItem
               icon={<Add />}
-              label="Category"
+              label="Envelope"
               onClick={() => addCategory(params.row.catGroupID)}
               showInMenu
             />,
           ];
-        else return [];
+        else
+          return [
+            <GridActionsCellItem
+              icon={<Delete />}
+              label="Delete"
+              onClick={() => {
+                deleteCategory(params.row);
+              }}
+              showInMenu
+            />,
+          ];
       },
     },
   ];
@@ -174,24 +220,26 @@ export default function Dashboard() {
   return (
     <StripedDataGrid
       apiRef={apiRef}
-      getRowId={(row) => row.categoryID}
       rows={tableData}
       columns={columns}
-      pageSizeOptions={[5]}
       slots={{ toolbar: GridToolbar }}
       slotProps={{
         toolbar: {
           showQuickFilter: true,
         },
       }}
-      autoPageSize
+      //autoPageSize
+      autoHeight
       density="compact"
       editMode="row"
       //checkboxSelection
       disableRowSelectionOnClick
       rowModesModel={rowModesModel}
       onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-      processRowUpdate={saveCategory}
+      processRowUpdate={(updatedRow) => {
+        if (updatedRow.header) return saveHeader(updatedRow);
+        else return saveCategory(updatedRow);
+      }}
       initialState={{
         columns: {
           columnVisibilityModel: {

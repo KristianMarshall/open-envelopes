@@ -20,6 +20,7 @@ CREATE TABLE category
 	categoryID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	categoryName		VARCHAR(20) 	NOT NULL,
 	categoryHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
+	categoryDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0,
 	categoryBudget		DECIMAL(8 ,2)	DEFAULT 0,
 	timeOpID			MEDIUMINT,
 		CONSTRAINT	category_fk_timeOptions
@@ -389,7 +390,7 @@ CREATE PROCEDURE getDashboardTable(dateMonth DATE)
 BEGIN
 SET @toDate = LAST_DAY(dateMonth), @fromDate = DATE_SUB(dateMonth, INTERVAL DAYOFMONTH(dateMonth)-1 DAY);
 SELECT dateMonth as Date, @fromDate as "Start Date", @toDate as "End Date";
-SELECT category.categoryID, category.catGroupID, category.categoryHidden, category.categoryName as Envelope, cB.Balance, Activity, totalBudgeted as "Total Budgeted"
+SELECT category.categoryID, category.catGroupID, category.categoryHidden, category.categoryDeleted, category.categoryName as Envelope, cB.Balance, Activity, totalBudgeted as "Total Budgeted"
 FROM category
 LEFT JOIN
 (SELECT  t.categoryID, SUM(transactionAmt) as Activity
@@ -451,7 +452,7 @@ FROM	(SELECT  c.categoryID, SUM(transactionAmt) as Activity
 		) as AlmostCategoryBalance
 GROUP BY categoryID) as cB
 ON category.categoryID = cB.categoryID
-WHERE NOT category.categoryID = 2
+WHERE (NOT category.categoryID = 2) AND (NOT category.categoryDeleted = 1)
 ORDER BY catGroupID, categoryID;
 SELECT * FROM catGroup;
 END$$
