@@ -3,7 +3,6 @@ import { styled } from "@mui/material/styles";
 import MuiDrawer from "@mui/material/Drawer";
 import Toolbar from "@mui/material/Toolbar";
 import List from "@mui/material/List";
-import Divider from "@mui/material/Divider";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
@@ -111,35 +110,6 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
               </ListItem>
             )}
           </NavLink>
-        ))}
-      </List>
-      {/*sidebarOpen && <ListSubheader>Reports</ListSubheader>*/}
-      <Divider />
-      <List>
-        {sidebarRoutes.map((sidebarRoute, index) => (
-          <ListItem key={index} disablePadding sx={{ display: "block" }}>
-            <ListItemButton
-              sx={{
-                minHeight: 48,
-                justifyContent: sidebarOpen ? "initial" : "center",
-                px: 2.5,
-              }}
-            >
-              <ListItemIcon
-                sx={{
-                  minWidth: 0,
-                  mr: sidebarOpen ? 3 : "auto",
-                  justifyContent: "center",
-                }}
-              >
-                {sidebarRoute.icon}
-              </ListItemIcon>
-              <ListItemText
-                primary={sidebarRoute.name}
-                sx={{ opacity: sidebarOpen ? 1 : 0 }}
-              />
-            </ListItemButton>
-          </ListItem>
         ))}
       </List>
     </Drawer>

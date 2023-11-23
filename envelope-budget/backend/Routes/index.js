@@ -4,6 +4,7 @@ const categories = require("./Categories.route.js");
 const dashboard = require("./Dashboard.route.js");
 const accounts = require("./Accounts.route.js");
 const vendors = require("./Vendors.route.js");
+const reports = require("./Reports.route.js");
 
 module.exports = {
   transactions,
@@ -12,4 +13,5 @@ module.exports = {
   dashboard,
   accounts,
   vendors,
+  reports,
 };

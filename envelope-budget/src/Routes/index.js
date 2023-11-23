@@ -1,3 +1,5 @@
+import MainLayout from "../Components/MainLayout/MainLayout";
+// Pages
 import Error from "../Pages/Error/Error";
 import Testing, { loader as testingLoader } from "../Pages/Testing/Testing";
 import Dashboard, {
@@ -6,16 +8,21 @@ import Dashboard, {
 import Transactions, {
   loader as transactionsLoader,
 } from "../Pages/Transactions/Transactions";
-import MainLayout from "../Components/MainLayout/MainLayout";
+import AccountReports, {
+  loader as accountReportsLoader,
+} from "../Pages/AccountReports/AccountReports";
+import CatTransfer, {
+  loader as catTranLoader,
+} from "../Pages/CatTransfer/CatTransfer";
+
+// Icons
 import {
   Home,
   BugReport,
   CurrencyExchange,
   ForwardToInbox,
+  BarChart,
 } from "@mui/icons-material";
-import CatTransfer, {
-  loader as catTranLoader,
-} from "../Pages/CatTransfer/CatTransfer";
 
 const routes = {
   root: "/",
@@ -23,6 +30,7 @@ const routes = {
   Dashboard: "/",
   Transactions: "transactions",
   catTran: "envelope-transfer",
+  accountReports: "reports/account",
 };
 
 export const mainRoutes = [
@@ -56,6 +64,12 @@ export const mainRoutes = [
         errorElement: <Error />,
         element: <CatTransfer />,
       },
+      {
+        path: routes.accountReports,
+        loader: accountReportsLoader,
+        errorElement: <Error />,
+        element: <AccountReports />,
+      },
     ],
   },
 ];
@@ -80,5 +94,10 @@ export const sidebarRoutes = [
     name: "Testing",
     path: routes.Testing,
     icon: <BugReport />,
+  },
+  {
+    name: "Account Reports",
+    path: routes.accountReports,
+    icon: <BarChart />,
   },
 ];

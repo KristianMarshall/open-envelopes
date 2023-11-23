@@ -4,6 +4,7 @@ const accountTable = require("./Account.queries.js");
 const vendorTable = require("./Vendor.queries.js");
 const catTransferTable = require("./CategoryTransfer.queries.js");
 const dashboard = require("./Dashboard.queries.js");
+const reports = require("./Reports.queries.js");
 
 module.exports = {
   transactionTable,
@@ -12,4 +13,5 @@ module.exports = {
   accountTable,
   vendorTable,
   dashboard,
+  reports,
 };
