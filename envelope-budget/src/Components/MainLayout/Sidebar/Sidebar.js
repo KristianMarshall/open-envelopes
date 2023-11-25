@@ -33,20 +33,21 @@ const closedMixin = (theme) => ({
   },
 });
 
-const Drawer = styled(MuiDrawer)(({ theme, open }) => ({
+const Drawer = styled(MuiDrawer)(({ theme, open, isSmall }) => ({
   width: drawerWidth,
   flexShrink: 0,
   zIndex: 1075,
   whiteSpace: "nowrap",
   boxSizing: "border-box",
-  ...(open && {
+  ...((isSmall || open) && {
     ...openedMixin(theme),
     "& .MuiDrawer-paper": openedMixin(theme),
   }),
-  ...(!open && {
-    ...closedMixin(theme),
-    "& .MuiDrawer-paper": closedMixin(theme),
-  }),
+  ...(!isSmall &&
+    !open && {
+      ...closedMixin(theme),
+      "& .MuiDrawer-paper": closedMixin(theme),
+    }),
 }));
 
 export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
@@ -61,6 +62,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
     <Drawer
       variant={isSmall ? "temporary" : "permanent"}
       open={sidebarOpen}
+      isSmall={isSmall}
       onClose={() => setSidebarOpen(false)}
       // onMouseEnter={() => onMouseOverSidebar(true)}
       // onMouseLeave={() => onMouseOverSidebar(false)}
@@ -88,14 +90,15 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
                     selected={isActive}
                     sx={{
                       minHeight: 48,
-                      justifyContent: sidebarOpen ? "initial" : "center",
+                      justifyContent:
+                        isSmall || sidebarOpen ? "initial" : "center",
                       px: 2.5,
                     }}
                   >
                     <ListItemIcon
                       sx={{
                         minWidth: 0,
-                        mr: sidebarOpen ? 3 : "auto",
+                        mr: isSmall || sidebarOpen ? 3 : "auto",
                         justifyContent: "center",
                       }}
                     >
@@ -103,7 +106,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
                     </ListItemIcon>
                     <ListItemText
                       primary={sidebarRoute.name}
-                      sx={{ opacity: sidebarOpen ? 1 : 0 }}
+                      sx={{ opacity: isSmall || sidebarOpen ? 1 : 0 }}
                     />
                   </ListItemButton>
                 </Tooltip>

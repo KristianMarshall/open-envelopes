@@ -1,7 +1,16 @@
 import { useLoaderData } from "react-router-dom";
 import { fetchWrapper } from "../../utils/api";
-import { BarChart } from "@mui/x-charts/BarChart";
-import { currencyFormatter } from "../../utils/common";
+import {
+  BarPlot,
+  LinePlot,
+  ChartsXAxis,
+  ChartsYAxis,
+  ResponsiveChartContainer,
+  ChartsReferenceLine,
+  ChartsTooltip,
+} from "@mui/x-charts";
+import { currencyFormatterNoCents } from "../../utils/common";
+import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 
 export async function loader() {
   const [dates, accountReports] = await fetchWrapper("reports/account");
@@ -9,34 +18,72 @@ export async function loader() {
 }
 
 function formatCurrency(value) {
-  return currencyFormatter.format(value);
+  return currencyFormatterNoCents.format(value);
 }
 
 export default function AccountReports() {
   const { accountReports } = useLoaderData();
 
   return (
-    <BarChart
-      dataset={accountReports}
-      yAxis={[{ dataKey: "month" }]}
-      series={[
-        {
-          dataKey: "Income",
-          stack: "A",
-          label: "Income",
-          color: "green",
-          valueFormatter: formatCurrency,
-        },
-        {
-          dataKey: "Expenses",
-          label: "Expenses",
-          stack: "A",
-          color: "red",
-          valueFormatter: formatCurrency,
-        },
-      ]}
-      width={600}
-      height={350}
-    />
+    <>
+      <ResponsiveChartContainer
+        dataset={accountReports}
+        width={650}
+        height={400}
+        xAxis={[
+          {
+            id: "months",
+            dataKey: "month",
+            scaleType: "band",
+            //valueFormatter: (value) => (value + 1).toString(),
+          },
+        ]}
+        yAxis={[
+          {
+            id: "dollars",
+            scaleType: "linear",
+            valueFormatter: formatCurrency,
+          },
+        ]}
+        series={[
+          {
+            type: "bar",
+            dataKey: "Income",
+            stack: "A",
+            label: "Income",
+            color: "green",
+            valueFormatter: formatCurrency,
+          },
+          {
+            type: "bar",
+            dataKey: "Expenses",
+            label: "Expenses",
+            stack: "A",
+            color: "red",
+            valueFormatter: formatCurrency,
+          },
+          {
+            type: "line",
+            label: "Net",
+            color: "yellow",
+            valueFormatter: formatCurrency,
+            data: accountReports.map((month) =>
+              month.Income || month.Expenses
+                ? month.Income + month.Expenses
+                : null
+            ),
+          },
+        ]}
+      >
+        <BarPlot />
+        <LinePlot />
+
+        <ChartsXAxis label="Month" position="bottom" axisId="months" />
+        <ChartsYAxis position="left" axisId="dollars" />
+        <ChartsTooltip />
+        <ChartsLegend />
+        <ChartsReferenceLine y={0} />
+      </ResponsiveChartContainer>
+    </>
   );
 }

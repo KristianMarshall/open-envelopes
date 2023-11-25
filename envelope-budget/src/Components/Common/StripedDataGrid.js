@@ -1,4 +1,12 @@
-import { Alert, Box, Snackbar, alpha, styled } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Snackbar,
+  alpha,
+  styled,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
 import { currencyFormatter } from "../../utils/common";
 import { useState } from "react";
@@ -68,24 +76,42 @@ export const dataGridCurrency = (params) => {
   return params.value === undefined ? params.value : value;
 };
 
-export const calcTableWidth = (columns) => {
-  return columns.reduce((sum, column) => column.width + sum + 1, 0) + "px";
+export const calcTableWidth = (columns, visibilityModel) => {
+  return (
+    columns.reduce((sum, column) => {
+      if (visibilityModel[column.field] === false) return sum;
+      else return column.width + sum + 1;
+    }, 0) + "px"
+  );
 };
 
 const StripedDataGrid = ({ ...props }) => {
+  const theme = useTheme();
+  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+
   const [snackbar, setSnackbar] = useState(null);
+  const [tableWidth, setTableWidth] = useState(
+    calcTableWidth(
+      props.columns,
+      props?.initialState?.columns?.columnVisibilityModel
+    )
+  );
 
   return (
     <Box
       sx={{
         height: "calc(100dvh - 100px)",
-        maxWidth: calcTableWidth(props.columns),
+        maxWidth: tableWidth,
+        minWidth: !isSmall && "30rem",
       }}
     >
       <StripedDataGridTheme
         {...props}
         onProcessRowUpdateError={(params) =>
           setSnackbar({ children: params.message, severity: "error" })
+        }
+        onColumnVisibilityModelChange={(newModel) =>
+          setTableWidth(calcTableWidth(props.columns, newModel))
         }
         getRowClassName={(params) => {
           let classes = [];

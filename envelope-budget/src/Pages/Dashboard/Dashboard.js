@@ -180,7 +180,7 @@ export default function Dashboard() {
       field: "catGroupID",
       headerName: "Category Group",
       type: "number",
-      width: 0,
+      width: 130,
       editable: false,
       valueFormatter: (params) => {
         if (!params.value) return params.value;
