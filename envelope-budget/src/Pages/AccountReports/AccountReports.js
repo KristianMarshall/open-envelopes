@@ -12,8 +12,13 @@ import {
 import { currencyFormatterNoCents } from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 
-export async function loader() {
-  const [dates, accountReports] = await fetchWrapper("reports/account");
+export async function loader({ request }) {
+  const monthDelta = new URL(request.url).searchParams.get("monthDelta");
+
+  const { dates, accountReports } = await fetchWrapper(
+    `reports/account${monthDelta ? "?monthDelta=" + monthDelta : ""}`
+  );
+
   return { dates, accountReports };
 }
 
@@ -28,7 +33,7 @@ export default function AccountReports() {
     <>
       <ResponsiveChartContainer
         dataset={accountReports}
-        width={650}
+        width={675}
         height={400}
         xAxis={[
           {

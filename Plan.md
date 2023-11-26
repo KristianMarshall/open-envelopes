@@ -22,6 +22,6 @@
 - [ ] delete category headers
 - [ ] Add category totals to dashboard
 
-- [ ] hide row menu until hovered on row
+- [x] hide row menu until hovered on row
 
 - [ ] Multi tab screen (ie dashboard and transaction on same screen)
