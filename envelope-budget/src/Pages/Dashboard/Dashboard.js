@@ -13,7 +13,9 @@ import { Add, Delete } from "@mui/icons-material";
 import { useRef, useState } from "react";
 
 export async function loader() {
-  const [dates, dashboard, categoryGroups] = await fetchWrapper("dashboard");
+  const [dates, dashboard, categoryGroups] = await fetchWrapper({
+    url: "dashboard",
+  });
 
   //Splices in category group headers into the data
   let spliceLocation = [];
@@ -72,16 +74,16 @@ export default function Dashboard() {
   }
 
   async function saveCategory(updatedRow) {
-    const response = await fetchWrapper(
-      updatedRow.newRow ? "POST" : "PATCH",
-      "category",
-      {
+    const response = await fetchWrapper({
+      method: updatedRow.newRow ? "POST" : "PATCH",
+      url: "category",
+      body: {
         categoryID: updatedRow.categoryID,
         categoryName: updatedRow.Envelope,
         categoryBudget: updatedRow.categoryBudget,
         catGroupID: updatedRow.catGroupID,
-      }
-    );
+      },
+    });
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
@@ -102,14 +104,14 @@ export default function Dashboard() {
   }
 
   async function saveHeader(updatedRow) {
-    const response = await fetchWrapper(
-      updatedRow.newRow ? "POST" : "PATCH",
-      "category/group",
-      {
+    const response = await fetchWrapper({
+      method: updatedRow.newRow ? "POST" : "PATCH",
+      url: "category/group",
+      body: {
         catGroupName: updatedRow.Envelope,
         catGroupID: updatedRow.catGroupID,
-      }
-    );
+      },
+    });
     return updatedRow;
   }
 
@@ -118,7 +120,11 @@ export default function Dashboard() {
       //TODO: display the error message to the user
       if (row.Balance) throw new Error("Cannot delete category with balance");
       if (!row.newRow)
-        fetchWrapper("DELETE", "category", { id: row.categoryID });
+        fetchWrapper({
+          method: "DELETE",
+          url: "category",
+          body: { id: row.categoryID },
+        });
       setTableData(
         tableData.toSpliced(
           tableData.findIndex((r) => r.id === row.id),

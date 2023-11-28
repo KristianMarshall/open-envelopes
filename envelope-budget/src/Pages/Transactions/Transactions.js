@@ -20,10 +20,10 @@ import StripedDataGrid, {
 
 export async function loader() {
   const [transactions, accounts, categories, vendors] = await Promise.all([
-    fetchWrapper("transaction"),
-    fetchWrapper("account"),
-    fetchWrapper("category"),
-    fetchWrapper("vendor"),
+    fetchWrapper({ url: "transaction" }),
+    fetchWrapper({ url: "account" }),
+    fetchWrapper({ url: "category" }),
+    fetchWrapper({ url: "vendor" }),
   ]);
   return { transactions, accounts, categories, vendors };
 }
@@ -72,10 +72,14 @@ function TableToolbar() {
 async function saveTransactionRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
-    const response = await fetchWrapper("POST", "transaction", {
-      ...updatedRow,
-      newRow: undefined,
-      transactionID: undefined,
+    const response = await fetchWrapper({
+      method: "POST",
+      url: "transaction",
+      body: {
+        ...updatedRow,
+        newRow: undefined,
+        transactionID: undefined,
+      },
     });
 
     //delete temp row
@@ -85,9 +89,13 @@ async function saveTransactionRow(updatedRow, apiRef) {
     updatedRow.transactionID = response.insertId;
     console.log(response);
   } else {
-    const response = await fetchWrapper("PATCH", "transaction", {
-      ...updatedRow,
-      newRow: undefined,
+    const response = await fetchWrapper({
+      method: "PATCH",
+      url: "transaction",
+      body: {
+        ...updatedRow,
+        newRow: undefined,
+      },
     });
     console.log(response);
   }
@@ -96,7 +104,11 @@ async function saveTransactionRow(updatedRow, apiRef) {
 
 async function deleteTransactionRow(row, apiRef) {
   if (!row.newRow)
-    await fetchWrapper("DELETE", "transaction", { id: row.transactionID });
+    await fetchWrapper({
+      method: "DELETE",
+      url: "transaction",
+      body: { id: row.transactionID },
+    });
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 

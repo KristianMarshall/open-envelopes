@@ -16,9 +16,10 @@ import MonthSelector from "../../Components/Common/MonthSelector";
 export async function loader({ request }) {
   const monthDelta = new URL(request.url).searchParams.get("monthDelta");
 
-  const { dates, accountReports } = await fetchWrapper(
-    `reports/account${monthDelta ? "?monthDelta=" + monthDelta : ""}`
-  );
+  const { dates, accountReports } = await fetchWrapper({
+    url: "reports/account",
+    searchParams: { monthDelta },
+  });
 
   return { dates, accountReports, monthDelta };
 }

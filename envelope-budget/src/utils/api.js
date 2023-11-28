@@ -1,23 +1,29 @@
 const baseUrl = process.env.REACT_APP_BACKEND_URL + "api/";
+// const baseUrl = "http://localhost:3001/" + "api/";
 
-export const fetchWrapper = async (arg1, url, body, additionalOptions) => {
-  // if called with one argument, default to 'GET' method
-  const _method = url ? arg1.toUpperCase() : "GET";
-  // if called without method arg, the first
-  const _url = url || arg1;
+export const fetchWrapper = async ({
+  method = "GET",
+  url,
+  searchParams,
+  body,
+  additionalOptions,
+}) => {
+  const _url = new URL(url, baseUrl);
+
+  _url.search = new URLSearchParams(searchParams);
 
   const options = {
-    method: _method,
+    method,
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
       "x-api-key": process.env.REACT_APP_BACKEND_KEY,
     },
-    body: body && JSON.stringify(body), // body can be undefined, that's ok
+    body: body && JSON.stringify(body),
     ...additionalOptions,
   };
 
-  const response = await fetch(`${baseUrl}${_url}`, options);
+  const response = await fetch(_url.toString(), options);
 
   let json = { error: "" };
   try {

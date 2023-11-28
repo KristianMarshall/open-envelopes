@@ -20,8 +20,8 @@ import { useRef, useState } from "react";
 
 export async function loader() {
   const [catTransfer, categories] = await Promise.all([
-    fetchWrapper("envelope-transfer"),
-    fetchWrapper("category"),
+    fetchWrapper({ url: "envelope-transfer" }),
+    fetchWrapper({ url: "category" }),
   ]);
   //remove "Transfer" category from categories
   categories.splice(1, 1);
@@ -31,11 +31,11 @@ export async function loader() {
 async function saveCatTransferRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
-    const response = await fetchWrapper("POST", "envelope-transfer", {
+    const response = await fetchWrapper({method: "POST", url: "envelope-transfer", body: {
       ...updatedRow,
       newRow: undefined,
       catTranID: undefined,
-    });
+    }});
 
     //delete temp row
     apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
@@ -44,10 +44,10 @@ async function saveCatTransferRow(updatedRow, apiRef) {
     updatedRow.catTranID = response.insertId;
     console.log(response);
   } else {
-    const response = await fetchWrapper("PATCH", "envelope-transfer", {
+    const response = await fetchWrapper({method: "PATCH", url:"envelope-transfer", body: {
       ...updatedRow,
       newRow: undefined,
-    });
+    }});
     console.log(response);
   }
   return updatedRow;
@@ -55,7 +55,7 @@ async function saveCatTransferRow(updatedRow, apiRef) {
 
 async function deleteCatTransferRow(row, apiRef) {
   if (!row.newRow)
-    await fetchWrapper("DELETE", "envelope-transfer", { id: row.catTranID });
+    await fetchWrapper({method: "DELETE", url: "envelope-transfer", body: { id: row.catTranID }});
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
