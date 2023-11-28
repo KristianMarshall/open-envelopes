@@ -6,11 +6,13 @@ import {
   KeyboardArrowRight,
 } from "@mui/icons-material";
 import { useState } from "react";
+import { DatePicker } from "@mui/x-date-pickers";
 
 function MonthSelector() {
   const submit = useSubmit();
   const { monthDelta } = useLoaderData();
   const [monthSelector, setMonthSelector] = useState(parseInt(monthDelta) || 0);
+  const [showDate, setShowDate] = useState(false);
 
   const handleMonthChange = (delta) => {
     setMonthSelector(monthSelector + delta);
@@ -18,20 +20,23 @@ function MonthSelector() {
   };
 
   return (
-    <ButtonGroup variant="outlined" aria-label="month select">
-      <Button
-        startIcon={<KeyboardArrowLeft />}
-        onClick={() => handleMonthChange(1)}
-      />
-      <Button>
-        <CalendarToday fontSize="small" />
-      </Button>
-      <Button
-        disabled={!monthSelector}
-        endIcon={<KeyboardArrowRight />}
-        onClick={() => handleMonthChange(-1)}
-      />
-    </ButtonGroup>
+    <>
+      <DatePicker open={showDate} />
+      <ButtonGroup variant="outlined" aria-label="month select">
+        <Button
+          startIcon={<KeyboardArrowLeft />}
+          onClick={() => handleMonthChange(1)}
+        />
+        <Button onClick={() => setShowDate(!showDate)}>
+          <CalendarToday fontSize="small" />
+        </Button>
+        <Button
+          disabled={!monthSelector}
+          endIcon={<KeyboardArrowRight />}
+          onClick={() => handleMonthChange(-1)}
+        />
+      </ButtonGroup>
+    </>
   );
 }
 

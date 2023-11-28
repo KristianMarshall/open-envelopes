@@ -10,11 +10,15 @@ import StripedDataGrid, {
   dataGridCurrency,
 } from "../../Components/Common/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import MonthSelector from "../../Components/Common/MonthSelector";
 
-export async function loader() {
+export async function loader({ request }) {
+  const monthDelta = new URL(request.url).searchParams.get("monthDelta");
+
   const [dates, dashboard, categoryGroups] = await fetchWrapper({
     url: "dashboard",
+    searchParams: { monthDelta },
   });
 
   //Splices in category group headers into the data
@@ -38,7 +42,7 @@ export async function loader() {
   //create id for each row for easier reference
   dashboard.forEach((row, index) => (row.id = index));
 
-  return { dates, dashboard, categoryGroups };
+  return { dates, dashboard, categoryGroups, monthDelta };
 }
 
 export default function Dashboard() {
@@ -48,6 +52,10 @@ export default function Dashboard() {
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryID = useRef(dashboard.length);
+
+  useEffect(() => {
+    setTableData(dashboard);
+  }, [dashboard]);
 
   function addCategory(catGroupID) {
     const newCategory = {
@@ -224,35 +232,38 @@ export default function Dashboard() {
   ];
 
   return (
-    <StripedDataGrid
-      apiRef={apiRef}
-      rows={tableData}
-      columns={columns}
-      slots={{ toolbar: GridToolbar }}
-      slotProps={{
-        toolbar: {
-          showQuickFilter: true,
-        },
-      }}
-      //autoPageSize
-      autoHeight
-      density="compact"
-      editMode="row"
-      //checkboxSelection
-      disableRowSelectionOnClick
-      rowModesModel={rowModesModel}
-      onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-      processRowUpdate={(updatedRow) => {
-        if (updatedRow.header) return saveHeader(updatedRow);
-        else return saveCategory(updatedRow);
-      }}
-      initialState={{
-        columns: {
-          columnVisibilityModel: {
-            catGroupID: false,
+    <>
+      <MonthSelector />
+      <StripedDataGrid
+        apiRef={apiRef}
+        rows={tableData}
+        columns={columns}
+        slots={{ toolbar: GridToolbar }}
+        slotProps={{
+          toolbar: {
+            showQuickFilter: true,
           },
-        },
-      }}
-    />
+        }}
+        //autoPageSize
+        autoHeight
+        density="compact"
+        editMode="row"
+        //checkboxSelection
+        disableRowSelectionOnClick
+        rowModesModel={rowModesModel}
+        onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
+        processRowUpdate={(updatedRow) => {
+          if (updatedRow.header) return saveHeader(updatedRow);
+          else return saveCategory(updatedRow);
+        }}
+        initialState={{
+          columns: {
+            columnVisibilityModel: {
+              catGroupID: false,
+            },
+          },
+        }}
+      />
+    </>
   );
 }

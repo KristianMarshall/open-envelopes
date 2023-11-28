@@ -4,7 +4,10 @@ const queries = require("../db/queries.js");
 const { dashboard } = require("../db/queries/index.js");
 
 router.get("/dashboard", async (req, res) => {
-  const dashboardData = await dashboard.getDashboard(req.query.month);
+  let monthDelta = parseInt(req.query.monthDelta);
+
+  const dashboardData = await dashboard.getDashboard(monthDelta || 0);
+
   res.send(dashboardData);
 });
 

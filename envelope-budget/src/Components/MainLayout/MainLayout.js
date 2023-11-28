@@ -8,6 +8,8 @@ import {
   Toolbar,
   useMediaQuery,
 } from "@mui/material";
+import { LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
 import TopBar from "./Topbar";
 import { useMemo, useState } from "react";
 
@@ -70,24 +72,26 @@ export default function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <Box sx={{ display: "flex", maxWidth: "100vw" }}>
-        <TopBar
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={setSidebarOpen}
-          darkMode={darkMode}
-          setDarkMode={setDarkMode}
-        />
-        <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
-        <Box
-          component="main"
-          sx={{ flexGrow: 1, p: "1rem 1rem 0rem 1rem", overflow: "auto" }}
-        >
-          <Toolbar />
-          <Outlet />
+    <LocalizationProvider dateAdapter={AdapterLuxon}>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Box sx={{ display: "flex", maxWidth: "100vw" }}>
+          <TopBar
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+            darkMode={darkMode}
+            setDarkMode={setDarkMode}
+          />
+          <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <Box
+            component="main"
+            sx={{ flexGrow: 1, p: "1rem 1rem 0rem 1rem", overflow: "auto" }}
+          >
+            <Toolbar />
+            <Outlet />
+          </Box>
         </Box>
-      </Box>
-    </ThemeProvider>
+      </ThemeProvider>
+    </LocalizationProvider>
   );
 }

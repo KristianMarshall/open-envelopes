@@ -4,13 +4,16 @@ const baseUrl = process.env.REACT_APP_BACKEND_URL + "api/";
 export const fetchWrapper = async ({
   method = "GET",
   url,
-  searchParams,
+  searchParams = {},
   body,
   additionalOptions,
 }) => {
   const _url = new URL(url, baseUrl);
 
-  _url.search = new URLSearchParams(searchParams);
+  for (const param in searchParams) {
+    if (searchParams[param])
+      _url.searchParams.append(param, searchParams[param]);
+  }
 
   const options = {
     method,

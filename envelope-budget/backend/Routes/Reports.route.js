@@ -5,10 +5,9 @@ const { rotateArray } = require("../utils/common.js");
 
 router.get("/reports/account", async (req, res) => {
   let monthDelta = parseInt(req.query.monthDelta);
-  if (isNaN(monthDelta)) monthDelta = 0;
 
   const [dates, accountReports, results] = await reports.getAccountsData(
-    monthDelta
+    monthDelta || 0
   );
 
   //rotate array so that the current month is at the end
