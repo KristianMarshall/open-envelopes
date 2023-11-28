@@ -11,6 +11,7 @@
 
 ### Ideas/Features
 
+- [ ] Switch table dropdowns to custom component
 - [ ] Dashboard headers say on screen when scrolling
 - [ ] remove temp sidebar links and replace with reports
 - [ ] Add reports

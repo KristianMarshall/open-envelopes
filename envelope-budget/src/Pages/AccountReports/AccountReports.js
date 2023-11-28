@@ -11,6 +11,7 @@ import {
 } from "@mui/x-charts";
 import { currencyFormatterNoCents } from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
+import MonthSelector from "../../Components/Common/MonthSelector";
 
 export async function loader({ request }) {
   const monthDelta = new URL(request.url).searchParams.get("monthDelta");
@@ -19,7 +20,7 @@ export async function loader({ request }) {
     `reports/account${monthDelta ? "?monthDelta=" + monthDelta : ""}`
   );
 
-  return { dates, accountReports };
+  return { dates, accountReports, monthDelta };
 }
 
 function formatCurrency(value) {
@@ -31,6 +32,7 @@ export default function AccountReports() {
 
   return (
     <>
+      <MonthSelector />
       <ResponsiveChartContainer
         dataset={accountReports}
         width={675}

@@ -4,13 +4,16 @@ const { reports } = require("../db/queries/index.js");
 const { rotateArray } = require("../utils/common.js");
 
 router.get("/reports/account", async (req, res) => {
+  let monthDelta = parseInt(req.query.monthDelta);
+  if (isNaN(monthDelta)) monthDelta = 0;
+
   const [dates, accountReports, results] = await reports.getAccountsData(
-    req.query.monthDelta
+    monthDelta
   );
 
   //rotate array so that the current month is at the end
-  const monthDelta = 11 - new Date(dates[0]["@toDate"]).getUTCMonth();
-  rotateArray(accountReports, monthDelta);
+  const rotateDelta = 11 - new Date(dates[0]["@toDate"]).getUTCMonth();
+  rotateArray(accountReports, rotateDelta);
 
   res.send({ accountReports, dates, results });
 });
