@@ -7,7 +7,7 @@
     {
       "name": "Frontend",
       "request": "launch",
-      "runtimeArgs": ["start"],
+      "runtimeArgs": ["dev"],
       "runtimeExecutable": "yarn",
       "skipFiles": ["<node_internals>/**"],
       "cwd": "${workspaceFolder}/envelope-budget/",
