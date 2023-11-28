@@ -32,4 +32,4 @@ services:
     #   - ./client/src:/srv/app/fr-shohin-admin-client/src
     links:
       - backend
-    command: dumb-init yarn start
+    command: dumb-init yarn dev

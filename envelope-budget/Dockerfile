@@ -19,4 +19,4 @@ RUN yarn install
 # Bundle app source
 COPY . .
 
-CMD [ "dumb-init", "yarn", "start" ]
+CMD [ "dumb-init", "yarn", "dev" ]
