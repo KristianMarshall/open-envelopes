@@ -21,13 +21,13 @@ services:
   frontend:
     build: ./envelope-budget
     environment:
-      - REACT_APP_PORT=${REACT_APP_PORT}
-      - REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL}
-      - REACT_APP_BACKEND_KEY=${REACT_APP_BACKEND_KEY}
+      - VITE_APP_PORT=${VITE_APP_PORT}
+      - VITE_APP_BACKEND_URL=${VITE_APP_BACKEND_URL}
+      - VITE_APP_BACKEND_KEY=${VITE_APP_BACKEND_KEY}
     expose:
-      - ${REACT_APP_PORT}
+      - ${VITE_APP_PORT}
     ports:
-      - ${REACT_APP_PORT}:${REACT_APP_PORT}
+      - ${VITE_APP_PORT}:${VITE_APP_PORT}
     # volumes:
     #   - ./client/src:/srv/app/fr-shohin-admin-client/src
     links:
