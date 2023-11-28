@@ -1,4 +1,4 @@
-const baseUrl = process.env.REACT_APP_BACKEND_URL + "api/";
+const baseUrl = import.meta.env.VITE_APP_BACKEND_URL + "api/";
 // const baseUrl = "http://localhost:3001/" + "api/";
 
 export const fetchWrapper = async ({
@@ -20,7 +20,7 @@ export const fetchWrapper = async ({
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      "x-api-key": process.env.REACT_APP_BACKEND_KEY,
+      "x-api-key": import.meta.env.VITE_APP_BACKEND_KEY,
     },
     body: body && JSON.stringify(body),
     ...additionalOptions,
