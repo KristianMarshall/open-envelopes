@@ -33,7 +33,9 @@ const closedMixin = (theme) => ({
   },
 });
 
-const Drawer = styled(MuiDrawer)(({ theme, open, isSmall }) => ({
+const Drawer = styled(MuiDrawer, {
+  shouldForwardProp: (prop) => prop !== "isSmall",
+})(({ theme, open, isSmall }) => ({
   width: drawerWidth,
   flexShrink: 0,
   zIndex: 1075,
