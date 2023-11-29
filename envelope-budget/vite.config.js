@@ -12,7 +12,7 @@ export default defineConfig({
     }),
     "react-refresh",
   ],
-  //TODO: doesn't seem to work
+  //TODO: get eslint error/warnings to print somewhere
   rules: {
     "react-refresh/only-export-components": "warn",
   },
