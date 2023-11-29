@@ -1,5 +1,4 @@
 import { useLoaderData } from "react-router-dom";
-import { fetchWrapper } from "../../utils/api";
 import {
   BarPlot,
   LinePlot,
@@ -12,18 +11,7 @@ import {
 import { currencyFormatterNoCents } from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/Common/MonthSelector";
-import { Box, Container, Stack } from "@mui/system";
-
-export async function loader({ request }) {
-  const monthDelta = new URL(request.url).searchParams.get("monthDelta");
-
-  const { dates, accountReports } = await fetchWrapper({
-    url: "reports/account",
-    searchParams: { monthDelta },
-  });
-
-  return { dates, accountReports, monthDelta };
-}
+import { Stack } from "@mui/system";
 
 function formatCurrency(value) {
   return currencyFormatterNoCents.format(value);

@@ -11,31 +11,24 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import StripedDataGrid, {
-  dataGridCurrency,
-} from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { useRef, useState } from "react";
-
-export async function loader() {
-  const [catTransfer, categories] = await Promise.all([
-    fetchWrapper({ url: "envelope-transfer" }),
-    fetchWrapper({ url: "category" }),
-  ]);
-  //remove "Transfer" category from categories
-  categories.splice(1, 1);
-  return { catTransfer, categories };
-}
+import { dataGridCurrency } from "../../utils/common";
 
 async function saveCatTransferRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
-    const response = await fetchWrapper({method: "POST", url: "envelope-transfer", body: {
-      ...updatedRow,
-      newRow: undefined,
-      catTranID: undefined,
-    }});
+    const response = await fetchWrapper({
+      method: "POST",
+      url: "envelope-transfer",
+      body: {
+        ...updatedRow,
+        newRow: undefined,
+        catTranID: undefined,
+      },
+    });
 
     //delete temp row
     apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
@@ -44,10 +37,14 @@ async function saveCatTransferRow(updatedRow, apiRef) {
     updatedRow.catTranID = response.insertId;
     console.log(response);
   } else {
-    const response = await fetchWrapper({method: "PATCH", url:"envelope-transfer", body: {
-      ...updatedRow,
-      newRow: undefined,
-    }});
+    const response = await fetchWrapper({
+      method: "PATCH",
+      url: "envelope-transfer",
+      body: {
+        ...updatedRow,
+        newRow: undefined,
+      },
+    });
     console.log(response);
   }
   return updatedRow;
@@ -55,7 +52,11 @@ async function saveCatTransferRow(updatedRow, apiRef) {
 
 async function deleteCatTransferRow(row, apiRef) {
   if (!row.newRow)
-    await fetchWrapper({method: "DELETE", url: "envelope-transfer", body: { id: row.catTranID }});
+    await fetchWrapper({
+      method: "DELETE",
+      url: "envelope-transfer",
+      body: { id: row.catTranID },
+    });
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
@@ -187,6 +188,7 @@ export default function CatTransfer() {
       getActions: (params) => [
         <GridActionsCellItem
           icon={<Delete />}
+          key="delete"
           label="Delete"
           onClick={() => {
             deleteCatTransferRow(params.row, apiRef);
@@ -216,7 +218,7 @@ export default function CatTransfer() {
         editMode="row"
         // checkboxSelection
         disableRowSelectionOnClick
-        processRowUpdate={(updatedRow, originalRow) =>
+        processRowUpdate={(updatedRow) =>
           saveCatTransferRow(updatedRow, apiRef)
         }
         initialState={{

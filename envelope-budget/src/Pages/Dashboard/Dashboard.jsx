@@ -6,44 +6,11 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import StripedDataGrid, {
-  dataGridCurrency,
-} from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
 import MonthSelector from "../../Components/Common/MonthSelector";
-
-export async function loader({ request }) {
-  const monthDelta = new URL(request.url).searchParams.get("monthDelta");
-
-  const [dates, dashboard, categoryGroups] = await fetchWrapper({
-    url: "dashboard",
-    searchParams: { monthDelta },
-  });
-
-  //Splices in category group headers into the data
-  let spliceLocation = [];
-  let lastCatGroupId = -1;
-  dashboard.forEach((row, index) => {
-    if (row.catGroupID !== lastCatGroupId) {
-      lastCatGroupId = row.catGroupID;
-      spliceLocation.push({ index, catGroupID: row.catGroupID });
-    }
-  });
-  spliceLocation.forEach((catGroup, i) => {
-    if (i === 0) return;
-    dashboard.splice(catGroup.index + i - 1, 0, {
-      Envelope: categoryGroups[catGroup.catGroupID - 1].catGroupName,
-      catGroupID: catGroup.catGroupID,
-      header: true,
-    });
-  });
-
-  //create id for each row for easier reference
-  dashboard.forEach((row, index) => (row.id = index));
-
-  return { dates, dashboard, categoryGroups, monthDelta };
-}
+import { dataGridCurrency } from "../../utils/common";
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();
@@ -112,7 +79,7 @@ export default function Dashboard() {
   }
 
   async function saveHeader(updatedRow) {
-    const response = await fetchWrapper({
+    await fetchWrapper({
       method: updatedRow.newRow ? "POST" : "PATCH",
       url: "category/group",
       body: {
@@ -211,6 +178,7 @@ export default function Dashboard() {
           return [
             <GridActionsCellItem
               icon={<Add />}
+              key="add"
               label="Envelope"
               onClick={() => addCategory(params.row.catGroupID)}
               showInMenu
@@ -220,6 +188,7 @@ export default function Dashboard() {
           return [
             <GridActionsCellItem
               icon={<Delete />}
+              key="delete"
               label="Delete"
               onClick={() => {
                 deleteCategory(params.row);

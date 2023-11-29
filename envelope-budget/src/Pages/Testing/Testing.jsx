@@ -1,10 +1,10 @@
-import { fetchWrapper } from "../../utils/api";
+// import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 
-export async function loader() {
-  const testing = await fetchWrapper("api/users/?api-key=foo");
-  return { testing };
-}
+// export async function loader() {
+//   const testing = await fetchWrapper("api/users/?api-key=foo");
+//   return { testing };
+// }
 
 export default function Testing() {
   const { testing } = useLoaderData();

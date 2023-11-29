@@ -14,19 +14,8 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import { useRef } from "react";
-import StripedDataGrid, {
-  dataGridCurrency,
-} from "../../Components/Common/StripedDataGrid";
-
-export async function loader() {
-  const [transactions, accounts, categories, vendors] = await Promise.all([
-    fetchWrapper({ url: "transaction" }),
-    fetchWrapper({ url: "account" }),
-    fetchWrapper({ url: "category" }),
-    fetchWrapper({ url: "vendor" }),
-  ]);
-  return { transactions, accounts, categories, vendors };
-}
+import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import { dataGridCurrency } from "../../utils/common";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -204,6 +193,7 @@ export default function Transactions() {
       getActions: (params) => [
         <GridActionsCellItem
           icon={<Delete />}
+          key="delete"
           label="Delete"
           onClick={() => {
             deleteTransactionRow(params.row, apiRef);

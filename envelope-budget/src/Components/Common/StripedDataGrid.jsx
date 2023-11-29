@@ -8,7 +8,6 @@ import {
   useTheme,
 } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
-import { currencyFormatter } from "../../utils/common";
 import { useState } from "react";
 
 const ODD_OPACITY = 0.2;
@@ -71,12 +70,7 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   },
 }));
 
-export const dataGridCurrency = (params) => {
-  const value = currencyFormatter.format(params.value);
-  return params.value === undefined ? params.value : value;
-};
-
-export const calcTableWidth = (columns, visibilityModel) => {
+const calcTableWidth = (columns, visibilityModel) => {
   return columns.reduce((sum, column) => {
     if (visibilityModel[column.field] === false) return sum;
     else return column.width + sum + 1;

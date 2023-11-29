@@ -1,19 +1,15 @@
 import MainLayout from "../Components/MainLayout/MainLayout";
 // Pages
 import Error from "../Pages/Error/Error";
-import Testing, { loader as testingLoader } from "../Pages/Testing/Testing";
-import Dashboard, {
-  loader as dashboardLoader,
-} from "../Pages/Dashboard/Dashboard";
+import Testing from "../Pages/Testing/Testing";
+import Dashboard, { loader as dashboardLoader } from "../Pages/Dashboard";
 import Transactions, {
   loader as transactionsLoader,
-} from "../Pages/Transactions/Transactions";
+} from "../Pages/Transactions";
 import AccountReports, {
   loader as accountReportsLoader,
-} from "../Pages/AccountReports/AccountReports";
-import CatTransfer, {
-  loader as catTranLoader,
-} from "../Pages/CatTransfer/CatTransfer";
+} from "../Pages/AccountReports";
+import CatTransfer, { loader as catTranLoader } from "../Pages/CatTransfer";
 
 // Icons
 import {
@@ -41,7 +37,7 @@ export const mainRoutes = [
     children: [
       {
         path: routes.Testing,
-        loader: testingLoader,
+        //loader: testingLoader,
         errorElement: <Error />,
         element: <Testing />,
       },

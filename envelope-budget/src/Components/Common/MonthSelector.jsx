@@ -57,7 +57,7 @@ function MonthSelector() {
           </ButtonGroup>
         </Stack>
         <Popover
-          id={Boolean(anchorEl) ? "simple-popover" : undefined}
+          id={anchorEl ? "simple-popover" : undefined}
           disableScrollLock={true}
           open={Boolean(anchorEl)}
           anchorEl={anchorEl}

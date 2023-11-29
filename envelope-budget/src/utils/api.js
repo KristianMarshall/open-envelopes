@@ -30,7 +30,9 @@ export const fetchWrapper = async ({
   let json = { error: "" };
   try {
     json = await response.json();
-  } catch (error) {}
+  } catch (error) {
+    console.error(error);
+  }
 
   if (!response.ok) {
     let message = `${response.status}: `;
