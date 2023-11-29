@@ -1,5 +1,4 @@
 import { Outlet } from "react-router-dom";
-import Sidebar from "./Sidebar";
 import {
   Box,
   CssBaseline,
@@ -10,8 +9,10 @@ import {
 } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
-import TopBar from "./Topbar";
+import TopBar from "./Topbar/Topbar";
+import Sidebar from "./Sidebar/Sidebar";
 import { useMemo, useState } from "react";
+import { Container } from "@mui/system";
 
 const mainTheme = {
   components: {
@@ -75,7 +76,7 @@ export default function MainLayout() {
     <LocalizationProvider dateAdapter={AdapterLuxon}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <Box sx={{ display: "flex", maxWidth: "100vw" }}>
+        <Box sx={{ display: "flex", width: "100%" }}>
           <TopBar
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
@@ -85,10 +86,12 @@ export default function MainLayout() {
           <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
           <Box
             component="main"
-            sx={{ flexGrow: 1, p: "1rem 1rem 0rem 1rem", overflow: "auto" }}
+            sx={{flexGrow: 1, p: { xs: 2, sm: 3 } }}
           >
-            <Toolbar />
-            <Outlet />
+            <Container disableGutters>
+              <Toolbar />
+              <Outlet />
+            </Container>
           </Box>
         </Box>
       </ThemeProvider>

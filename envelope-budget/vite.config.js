@@ -10,6 +10,11 @@ export default defineConfig({
         plugins: ["@emotion/babel-plugin"],
       },
     }),
+    "react-refresh",
   ],
+  //TODO: doesn't seem to work
+  rules: {
+    "react-refresh/only-export-components": "warn",
+  },
   server: { port: 3000, host: true },
 });

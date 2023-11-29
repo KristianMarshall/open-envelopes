@@ -12,6 +12,7 @@ import {
 import { currencyFormatterNoCents } from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/Common/MonthSelector";
+import { Box, Container, Stack } from "@mui/system";
 
 export async function loader({ request }) {
   const monthDelta = new URL(request.url).searchParams.get("monthDelta");
@@ -33,11 +34,13 @@ export default function AccountReports() {
 
   return (
     <>
-      <MonthSelector />
+      <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <MonthSelector />
+      </Stack>
       <ResponsiveChartContainer
         dataset={accountReports}
-        width={675}
-        height={400}
+        minWidth={400}
+        height={500} //TODO: make this responsive
         xAxis={[
           {
             id: "months",

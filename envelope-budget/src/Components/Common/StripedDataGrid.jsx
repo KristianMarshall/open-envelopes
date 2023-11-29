@@ -77,12 +77,10 @@ export const dataGridCurrency = (params) => {
 };
 
 export const calcTableWidth = (columns, visibilityModel) => {
-  return (
-    columns.reduce((sum, column) => {
-      if (visibilityModel[column.field] === false) return sum;
-      else return column.width + sum + 1;
-    }, 0) + "px"
-  );
+  return columns.reduce((sum, column) => {
+    if (visibilityModel[column.field] === false) return sum;
+    else return column.width + sum + 1;
+  }, 0);
 };
 
 const StripedDataGrid = ({ ...props }) => {
