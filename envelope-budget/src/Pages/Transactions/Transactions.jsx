@@ -14,8 +14,11 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import { useRef } from "react";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid, {
+  DateEditCell,
+} from "../../Components/Common/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
+import { DateTime } from "luxon";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -109,13 +112,22 @@ export default function Transactions() {
     {
       field: "transactionDate",
       headerName: "Date",
-      type: "date",
       width: 135,
       editable: true,
+      valueGetter: (params) => {
+        if (!params.value) return params.value;
+        return DateTime.fromISO(params.value);
+      },
       valueFormatter: (params) => {
         if (!params.value) return params.value;
-        return new Date(params.value).toDateString();
+        return params.value.toLocaleString({
+          weekday: "short",
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+        });
       },
+      renderEditCell: (params) => <DateEditCell {...params} />,
     },
     {
       field: "transactionAmt",
