@@ -75,6 +75,9 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
           <NavLink
             key={index}
             to={sidebarRoute.path}
+            onClick={() => {
+              if (isSmall) setSidebarOpen(false);
+            }}
             style={{
               textDecoration: "none",
               color: "inherit",

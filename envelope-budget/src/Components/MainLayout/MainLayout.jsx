@@ -86,7 +86,7 @@ export default function MainLayout() {
           <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
           <Box
             component="main"
-            sx={{flexGrow: 1, p: { xs: 2, sm: 3 } }}
+            sx={{ flexGrow: 1, p: { xs: 2, sm: 3 }, overflow: "auto" }}
           >
             <Container disableGutters>
               <Toolbar />
