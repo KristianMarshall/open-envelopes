@@ -14,10 +14,9 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import { useRef } from "react";
-import StripedDataGrid, {
-  dateEditColumn,
-} from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
+import { dateColumn } from "../../Components/Common/CustomColumns";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -110,7 +109,7 @@ export default function Transactions() {
     {
       field: "transactionDate",
       headerName: "Date",
-      ...dateEditColumn,
+      ...dateColumn,
     },
     {
       field: "transactionAmt",
