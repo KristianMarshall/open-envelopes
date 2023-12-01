@@ -11,7 +11,9 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid, {
+  dateEditColumn,
+} from "../../Components/Common/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { useRef, useState } from "react";
@@ -78,7 +80,6 @@ function TableToolbar() {
           onClick={() => {
             let newRow = {
               catTranID: nextCatTranID.current--,
-              catTranDate: new Date(),
               fromCategoryID: 1, //Available to Budget
               toCategoryID: "",
               newRow: true,
@@ -105,13 +106,7 @@ export default function CatTransfer() {
     {
       field: "catTranDate",
       headerName: "Date",
-      type: "date",
-      width: 135,
-      editable: true,
-      valueFormatter: (params) => {
-        if (!params.value) return params.value;
-        return new Date(params.value).toDateString();
-      },
+      ...dateEditColumn,
     },
     {
       field: "catTranAmt",
