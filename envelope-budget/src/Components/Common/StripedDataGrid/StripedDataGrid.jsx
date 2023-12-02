@@ -13,6 +13,7 @@ import { useState } from "react";
 
 const ODD_OPACITY = 0.2;
 
+//TODO: use lighten and darken from mui to fix the highlight colors
 const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   "& .MuiDataGrid-actionsCell": {
     opacity: 0,

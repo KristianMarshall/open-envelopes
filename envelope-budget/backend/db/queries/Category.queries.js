@@ -4,7 +4,8 @@ const categoryTableName = "category";
 const categoryGroupTableName = "catGroup";
 
 function getCategories() {
-  return querySql(`SELECT * FROM ${categoryTableName};`);
+  return querySql(`SELECT * FROM ${categoryTableName}
+                    ORDER BY catGroupID, categoryID;`);
 }
 
 function createCategory(category) {

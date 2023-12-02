@@ -17,6 +17,7 @@ import { useRef } from "react";
 import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
 import { dateColumn } from "../../Components/Common/CustomColumns";
+import { CategoryEditCell } from "../../Components/Common/CustomEditCells";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -103,7 +104,7 @@ async function deleteTransactionRow(row, apiRef) {
 
 export default function Transactions() {
   const apiRef = useGridApiRef();
-  const { transactions, accounts, categories, vendors } = useLoaderData();
+  const { transactions, accounts, categoryMap, vendors } = useLoaderData();
 
   const columns = [
     {
@@ -119,7 +120,7 @@ export default function Transactions() {
       editable: true,
       valueFormatter: dataGridCurrency,
       cellClassName: (params) => {
-        if (params.value == null || params.value === 0) {
+        if (params.value === null || params.value === 0) {
           return "";
         }
         return params.value < 0 ? "negative" : "positive";
@@ -127,14 +128,13 @@ export default function Transactions() {
     },
     {
       field: "categoryID",
-      headerName: "Category",
-      type: "singleSelect",
-      valueOptions: categories.map((c) => ({
-        value: c.categoryID,
-        label: c.categoryName,
-      })),
+      headerName: "Envelope",
       width: 180,
       editable: true,
+      valueFormatter: (params) => {
+        return categoryMap[params.value]?.categoryName || "";
+      },
+      renderEditCell: (params) => <CategoryEditCell {...params} />,
     },
     {
       field: "accountID",
