@@ -16,7 +16,10 @@ import { Add, Delete } from "@mui/icons-material";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { useRef, useState } from "react";
 import { dataGridCurrency } from "../../utils/common";
-import { dateColumn } from "../../Components/Common/CustomColumns";
+import {
+  dateColumn,
+  categoryColumn,
+} from "../../Components/Common/CustomColumns";
 
 async function saveCatTransferRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
@@ -98,7 +101,7 @@ function TableToolbar() {
 
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
-  const { catTransfer, categories } = useLoaderData();
+  const { catTransfer, categories, categoryMap } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
 
   const columns = [
@@ -127,13 +130,6 @@ export default function CatTransfer() {
     {
       field: "fromCategoryID",
       headerName: "From Envelope",
-      type: "singleSelect",
-      valueOptions: categories.map((c) => ({
-        value: c.categoryID,
-        label: c.categoryName,
-      })),
-      width: 180,
-      editable: true,
       preProcessEditCellProps: (params) => {
         const hasError =
           params.otherFieldsProps.toCategoryID.value === params.props.value;
@@ -145,22 +141,17 @@ export default function CatTransfer() {
           });
         return { ...params.props, error: hasError };
       },
+      ...categoryColumn(categoryMap),
     },
     {
       field: "toCategoryID",
       headerName: "To Envelope",
-      type: "singleSelect",
-      valueOptions: categories.map((c) => ({
-        value: c.categoryID,
-        label: c.categoryName,
-      })),
-      width: 180,
-      editable: true,
       preProcessEditCellProps: (params) => {
         const hasError =
           params.otherFieldsProps.fromCategoryID.value === params.props.value;
         return { ...params.props, error: hasError };
       },
+      ...categoryColumn(categoryMap),
     },
     {
       field: "catTranMemo",

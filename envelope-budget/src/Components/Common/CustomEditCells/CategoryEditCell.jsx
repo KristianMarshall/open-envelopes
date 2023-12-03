@@ -19,7 +19,7 @@ const GroupItems = styled("ul")({
 });
 
 export function CategoryEditCell(props) {
-  const { id, value, field } = props;
+  const { id, value, field, error } = props;
   const { categories, categoryMap, categoryGroupMap } = useLoaderData();
   const apiRef = useGridApiContext();
 
@@ -46,7 +46,9 @@ export function CategoryEditCell(props) {
       groupBy={(option) => option.catGroupID}
       getOptionLabel={(option) => option.categoryName}
       getOptionKey={(option) => option.categoryID}
-      renderInput={(params) => <TextField {...params} label="Envelope" />}
+      renderInput={(params) => (
+        <TextField {...params} error={error} label="Envelope" />
+      )}
       renderGroup={(params) => (
         <li key={params.key}>
           <GroupHeader>

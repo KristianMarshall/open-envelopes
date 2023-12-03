@@ -16,8 +16,10 @@ import { useLoaderData } from "react-router-dom";
 import { useRef } from "react";
 import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
-import { dateColumn } from "../../Components/Common/CustomColumns";
-import { CategoryEditCell } from "../../Components/Common/CustomEditCells";
+import {
+  dateColumn,
+  categoryColumn,
+} from "../../Components/Common/CustomColumns";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -104,7 +106,8 @@ async function deleteTransactionRow(row, apiRef) {
 
 export default function Transactions() {
   const apiRef = useGridApiRef();
-  const { transactions, accounts, categoryMap, vendors } = useLoaderData();
+  const { transactions, accounts, categories, categoryMap, vendors } =
+    useLoaderData();
 
   const columns = [
     {
@@ -129,12 +132,7 @@ export default function Transactions() {
     {
       field: "categoryID",
       headerName: "Envelope",
-      width: 180,
-      editable: true,
-      valueFormatter: (params) => {
-        return categoryMap[params.value]?.categoryName || "";
-      },
-      renderEditCell: (params) => <CategoryEditCell {...params} />,
+      ...categoryColumn(categoryMap),
     },
     {
       field: "accountID",
@@ -176,9 +174,9 @@ export default function Transactions() {
     {
       field: "newRow",
       headerName: "New Row",
-      width: 0,
+      type: "boolean",
+      width: 50,
       editable: false,
-      hideable: false,
     },
     {
       field: "Actions",
