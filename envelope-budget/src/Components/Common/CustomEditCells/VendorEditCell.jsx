@@ -1,7 +1,7 @@
 import { useGridApiContext } from "@mui/x-data-grid";
 import { TextField } from "@mui/material";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router-dom";
 import { GroupHeader, GroupItems } from ".";
 import { fetchWrapper } from "../../../utils/api";
 
@@ -22,6 +22,7 @@ async function createVendor(newVendorName) {
 export function VendorEditCell(props) {
   const { id, value, field, error } = props;
   const { vendorMap, vendors } = useLoaderData();
+  let revalidator = useRevalidator();
   const apiRef = useGridApiContext();
 
   const handleChange = async (vendor, reason) => {
@@ -31,6 +32,7 @@ export function VendorEditCell(props) {
 
     if (vendor && vendor.inputValue) {
       value = await createVendor(vendor.inputValue);
+      revalidator.revalidate();
     }
     await apiRef.current.setEditCellValue({
       id,
@@ -54,7 +56,7 @@ export function VendorEditCell(props) {
       value={vendorMap[value]}
       onChange={(e, value, reason) => handleChange(value, reason)}
       options={vendors}
-      groupBy={(option) => option.vendorName[0]}
+      groupBy={(option) => option.vendorName[0].toUpperCase()}
       getOptionKey={(option) => option.vendorID}
       getOptionLabel={(option) => {
         if (typeof option === "string") {
