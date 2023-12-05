@@ -13,7 +13,7 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
 import {

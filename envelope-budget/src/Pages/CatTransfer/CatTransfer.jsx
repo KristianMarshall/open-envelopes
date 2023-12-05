@@ -103,7 +103,7 @@ function TableToolbar() {
 
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
-  const { catTransfer, categories, categoryMap } = useLoaderData();
+  const { catTransfer, categoryMap } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
 
   const columns = [

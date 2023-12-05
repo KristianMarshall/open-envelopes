@@ -10,7 +10,6 @@ export default defineConfig({
         plugins: ["@emotion/babel-plugin"],
       },
     }),
-    "react-refresh",
   ],
   //TODO: get eslint error/warnings to print somewhere
   rules: {

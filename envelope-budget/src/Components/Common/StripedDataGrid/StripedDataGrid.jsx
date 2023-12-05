@@ -72,12 +72,7 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   },
 }));
 
-export const dataGridCurrency = (params) => {
-  const value = currencyFormatter.format(params.value);
-  return params.value === undefined ? params.value : value;
-};
-
-export const calcTableWidth = (columns, visibilityModel) => {
+const calcTableWidth = (columns, visibilityModel) => {
   return (
     columns.reduce((sum, column) => {
       if (visibilityModel[column.field] === false) return sum;
