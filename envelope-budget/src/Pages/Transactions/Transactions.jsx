@@ -24,6 +24,7 @@ import {
   AccountEditCell,
   VendorEditCell,
 } from "../../Components/Common/CustomEditCells";
+import { DateTime } from "luxon";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -43,6 +44,7 @@ function TableToolbar() {
           onClick={() => {
             let newRow = {
               transactionID: nextTransactionID.current--,
+              transactionDate: DateTime.now(),
               categoryID: "",
               accountID: "",
               vendorID: "",

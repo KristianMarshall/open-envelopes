@@ -11,9 +11,10 @@
 
 ### Ideas/Features
 
-- [ ] Switch table dropdowns to custom component
+- [ ] excel like input for number fields(ie '=3.52+4.23' => '7.75')
+- [x] Switch table dropdowns to custom component
 - [ ] Dashboard headers say on screen when scrolling
-- [ ] remove temp sidebar links and replace with reports
+- [x] remove temp sidebar links and replace with reports
 - [ ] Add reports
 - [ ] undo delete
 - [x] Add categories

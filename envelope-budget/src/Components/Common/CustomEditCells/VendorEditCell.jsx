@@ -2,10 +2,10 @@ import { useGridApiContext } from "@mui/x-data-grid";
 import { TextField } from "@mui/material";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import { useLoaderData, useRevalidator } from "react-router-dom";
-import { GroupHeader, GroupItems } from ".";
+import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../../utils/api";
 
-const filter = createFilterOptions();
+const filter = createFilterOptions({ trim: true });
 
 async function createVendor(newVendorName) {
   const response = await fetchWrapper({
@@ -31,7 +31,7 @@ export function VendorEditCell(props) {
     let value = vendor.vendorID;
 
     if (vendor && vendor.inputValue) {
-      value = await createVendor(vendor.inputValue);
+      value = await createVendor(vendor.inputValue.trim());
       revalidator.revalidate();
     }
     await apiRef.current.setEditCellValue({
@@ -43,12 +43,11 @@ export function VendorEditCell(props) {
 
   return (
     <Autocomplete
-      id="Autocomplete-select"
+      id="vendor-autocomplete-select"
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
       autoHighlight
-      autoSelect
       fullWidth
       freeSolo
       clearOnBlur
@@ -56,7 +55,11 @@ export function VendorEditCell(props) {
       value={vendorMap[value]}
       onChange={(e, value, reason) => handleChange(value, reason)}
       options={vendors}
-      groupBy={(option) => option.vendorName[0].toUpperCase()}
+      groupBy={(option) =>
+        /[0-9]/.test(option.vendorName[0])
+          ? "0-9"
+          : option.vendorName[0].toUpperCase()
+      }
       getOptionKey={(option) => option.vendorID}
       getOptionLabel={(option) => {
         if (typeof option === "string") {
@@ -69,9 +72,10 @@ export function VendorEditCell(props) {
         // Regular option
         return option.vendorName;
       }}
-      renderInput={(params) => (
-        <TextField {...params} error={error} label="Vendor" />
-      )}
+      renderInput={(params) => {
+        params.inputProps.spellCheck = true;
+        return <TextField {...params} error={error} label="Vendor" />;
+      }}
       renderOption={(props, option) => <li {...props}>{option.vendorName}</li>}
       renderGroup={(params) => (
         <li key={params.key}>
@@ -83,14 +87,16 @@ export function VendorEditCell(props) {
         const filtered = filter(options, params);
 
         const { inputValue } = params;
+        const trimInputValue = inputValue.trim();
         // Suggest the creation of a new value
         const isExisting = options.some(
-          (option) => inputValue === option.vendorName
+          (option) =>
+            trimInputValue.toLowerCase() === option.vendorName.toLowerCase()
         );
-        if (inputValue !== "" && !isExisting) {
+        if (trimInputValue !== "" && !isExisting) {
           filtered.push({
             inputValue,
-            vendorName: `Add "${inputValue}"`,
+            vendorName: `Add "${trimInputValue}"`,
           });
         }
 

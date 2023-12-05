@@ -17,12 +17,11 @@ export function AccountEditCell(props) {
 
   return (
     <Autocomplete
-      id="Autocomplete-select"
+      id="account-autocomplete-select"
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
       autoHighlight
-      autoSelect
       fullWidth
       disableClearable
       value={accountMap[value]}

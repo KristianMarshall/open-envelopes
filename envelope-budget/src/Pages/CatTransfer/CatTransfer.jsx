@@ -20,6 +20,7 @@ import {
   dateColumn,
   categoryColumn,
 } from "../../Components/Common/CustomColumns";
+import { DateTime } from "luxon";
 
 async function saveCatTransferRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
@@ -82,6 +83,7 @@ function TableToolbar() {
           onClick={() => {
             let newRow = {
               catTranID: nextCatTranID.current--,
+              catTranDate: DateTime.now(),
               fromCategoryID: 1, //Available to Budget
               toCategoryID: "",
               newRow: true,

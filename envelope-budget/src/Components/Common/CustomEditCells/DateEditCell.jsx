@@ -15,10 +15,6 @@ export function DateEditCell(props) {
     });
   };
 
-  useEffect(() => {
-    if (!value) handleChange(DateTime.now());
-  }, [value]);
-
   return (
     <DesktopDatePicker
       label="Controlled picker"

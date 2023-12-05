@@ -1,8 +1,9 @@
 import { useGridApiContext } from "@mui/x-data-grid";
-import { Autocomplete, TextField } from "@mui/material";
-import { darken, lighten, styled } from "@mui/system";
+import { Autocomplete, TextField, createFilterOptions } from "@mui/material";
 import { useLoaderData } from "react-router-dom";
-import { GroupHeader, GroupItems } from ".";
+import { GroupHeader, GroupItems } from "./AutocompleteGroups";
+
+const filterOptions = createFilterOptions();
 
 export function CategoryEditCell(props) {
   const { id, value, field, error } = props;
@@ -19,12 +20,11 @@ export function CategoryEditCell(props) {
 
   return (
     <Autocomplete
-      id="Autocomplete-select"
+      id={`${field}-autocomplete-select`}
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
       autoHighlight
-      autoSelect
       fullWidth
       disableClearable
       value={categoryMap[value]}
@@ -44,6 +44,11 @@ export function CategoryEditCell(props) {
           <GroupItems>{params.children}</GroupItems>
         </li>
       )}
+      filterOptions={(options, params) =>
+        filterOptions(options, params).filter(
+          (option) => option.categoryDeleted !== 1
+        )
+      }
     />
   );
 }
