@@ -14,3 +14,11 @@ export const dataGridCurrency = (params) => {
   const value = currencyFormatter.format(params.value);
   return params.value === undefined ? params.value : value;
 };
+
+export const buildMap = (array, key) => {
+  const map = {};
+  array.forEach((item) => {
+    map[item[key]] = item;
+  });
+  return map;
+};

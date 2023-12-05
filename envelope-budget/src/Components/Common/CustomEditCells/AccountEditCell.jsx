@@ -1,0 +1,38 @@
+import { useGridApiContext } from "@mui/x-data-grid";
+import { Autocomplete, TextField } from "@mui/material";
+import { useLoaderData } from "react-router-dom";
+
+export function AccountEditCell(props) {
+  const { id, value, field, error } = props;
+  const { accountMap, accounts } = useLoaderData();
+  const apiRef = useGridApiContext();
+
+  const handleChange = async (value) => {
+    await apiRef.current.setEditCellValue({
+      id,
+      field,
+      value: value.accountID,
+    });
+  };
+
+  return (
+    <Autocomplete
+      id="Autocomplete-select"
+      //autoComplete //Don't seem to work?
+      //includeInputInList //Don't seem to work?
+      clearOnEscape
+      autoHighlight
+      autoSelect
+      fullWidth
+      disableClearable
+      value={accountMap[value]}
+      onChange={(e, value) => handleChange(value)}
+      options={accounts}
+      getOptionLabel={(option) => option.accountName}
+      getOptionKey={(option) => option.accountID}
+      renderInput={(params) => (
+        <TextField {...params} error={error} label="Account" />
+      )}
+    />
+  );
+}

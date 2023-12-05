@@ -13,13 +13,17 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import StripedDataGrid from "../../Components/Common/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
 import {
   dateColumn,
   categoryColumn,
 } from "../../Components/Common/CustomColumns";
+import {
+  AccountEditCell,
+  VendorEditCell,
+} from "../../Components/Common/CustomEditCells";
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
@@ -106,8 +110,7 @@ async function deleteTransactionRow(row, apiRef) {
 
 export default function Transactions() {
   const apiRef = useGridApiRef();
-  const { transactions, accounts, categories, categoryMap, vendors } =
-    useLoaderData();
+  const { transactions, accountMap, categoryMap, vendorMap } = useLoaderData();
 
   const columns = [
     {
@@ -137,26 +140,22 @@ export default function Transactions() {
     {
       field: "accountID",
       headerName: "Account",
-      type: "singleSelect",
-      valueOptions: accounts.map((a) => ({
-        value: a.accountID,
-        label: a.accountName,
-      })),
       width: 150,
       editable: true,
+      valueFormatter: (params) => {
+        return accountMap[params.value]?.accountName || "";
+      },
+      renderEditCell: (params) => <AccountEditCell {...params} />,
     },
     {
       field: "vendorID",
       headerName: "Vendor",
-      type: "singleSelect",
-      valueOptions: vendors
-        .map((v) => ({
-          value: v.vendorID,
-          label: v.vendorName,
-        }))
-        .concat({ value: 0, label: "None" }),
       width: 150,
       editable: true,
+      valueFormatter: (params) => {
+        return vendorMap[params.value]?.vendorName || "";
+      },
+      renderEditCell: (params) => <VendorEditCell {...params} />,
     },
     {
       field: "transactionMemo",
@@ -195,7 +194,6 @@ export default function Transactions() {
       ],
     },
   ];
-
   return (
     <StripedDataGrid
       apiRef={apiRef}

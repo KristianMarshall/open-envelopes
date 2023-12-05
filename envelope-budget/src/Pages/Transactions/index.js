@@ -1,4 +1,5 @@
 import { fetchWrapper } from "../../utils/api";
+import { buildMap } from "../../utils/common";
 
 export async function loader() {
   const [transactions, accounts, categories, vendors, categoryGroups] =
@@ -10,21 +11,19 @@ export async function loader() {
       fetchWrapper({ url: "category/group" }),
     ]);
 
-  const categoryMap = {};
-  categories.forEach((category) => {
-    categoryMap[category.categoryID] = category;
-  });
+  const categoryMap = buildMap(categories, "categoryID");
+  const categoryGroupMap = buildMap(categoryGroups, "catGroupID");
+  const accountMap = buildMap(accounts, "accountID");
+  const vendorMap = buildMap(vendors, "vendorID");
 
-  const categoryGroupMap = {};
-  categoryGroups.forEach((catGroup) => {
-    categoryGroupMap[catGroup.catGroupID] = catGroup;
-  });
   return {
     transactions,
     accounts,
+    accountMap,
     categories,
     categoryMap,
     vendors,
+    vendorMap,
     categoryGroups,
     categoryGroupMap,
   };
