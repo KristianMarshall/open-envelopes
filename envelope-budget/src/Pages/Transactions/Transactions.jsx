@@ -14,16 +14,16 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import { useRef } from "react";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
 import {
   dateColumn,
   categoryColumn,
-} from "../../Components/Common/CustomColumns";
+} from "../../Components/CustomColumns";
 import {
   AccountEditCell,
   VendorEditCell,
-} from "../../Components/Common/CustomEditCells";
+} from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
 
 //TODO: move to stripedDataGrid

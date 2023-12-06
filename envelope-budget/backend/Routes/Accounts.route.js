@@ -7,4 +7,9 @@ router.get("/account", async (req, res) => {
   res.send(accounts);
 });
 
+router.get("/accountBalance", async (req, res) => {
+  const accounts = await accountTable.getAccountBalance();
+  res.send(accounts);
+});
+
 module.exports = router;

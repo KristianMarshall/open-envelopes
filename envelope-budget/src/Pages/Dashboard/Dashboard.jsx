@@ -6,10 +6,10 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import MonthSelector from "../../Components/Common/MonthSelector";
+import MonthSelector from "../../Components/MonthSelector";
 import { dataGridCurrency } from "../../utils/common";
 
 export default function Dashboard() {

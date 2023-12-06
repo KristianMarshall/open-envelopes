@@ -9,8 +9,8 @@ import {
 } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
-import TopBar from "./Topbar/Topbar";
-import Sidebar from "./Sidebar/Sidebar";
+import TopBar from "../Components/Topbar/Topbar";
+import Sidebar from "../Components/Sidebar/Sidebar";
 import { useMemo, useState } from "react";
 import { Container } from "@mui/system";
 
@@ -58,6 +58,7 @@ const mainTheme = {
 export default function MainLayout() {
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
   const [darkMode, setDarkMode] = useState(prefersDarkMode);
+
   const theme = useMemo(
     () =>
       createTheme({

@@ -1,34 +1,48 @@
-// import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-
-// export async function loader() {
-//   const testing = await fetchWrapper("api/users/?api-key=foo");
-//   return { testing };
-// }
+import { currencyFormatter } from "../../utils/common";
+import { List, ListItem, ListItemText, Typography } from "@mui/material";
+import Grid from "@mui/material/Unstable_Grid2";
 
 export default function Testing() {
   const { testing } = useLoaderData();
 
   return (
-    <div className="App">
-      <header className="App-header">
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <ul>
-          {testing.map((person) => (
-            <li key={person.name}>{person.name}</li>
+    <Grid container spacing={2}>
+      <Grid item xs={12}>
+        <Typography variant="h3">Testing</Typography>
+      </Grid>
+      <Grid item xs={12} md={2.5}>
+        <Typography variant="h6">Accounts</Typography>
+        <List dense>
+          {testing.map((account) => (
+            <ListItem
+              key={account.accountID}
+              disableGutters
+              secondaryAction={
+                <ListItemText
+                  primary={currencyFormatter.format(account.balance)}
+                  primaryTypographyProps={{
+                    color: "success.main",
+                  }}
+                />
+              }
+            >
+              <ListItemText primary={account.accountName} />
+            </ListItem>
           ))}
-        </ul>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+        </List>
+      </Grid>
+      <Grid item xs={12} md={9.5}>
+        <Typography variant="h5">Testing</Typography>
+
+        <p>
+          The quick brown fox jumped over the lazy dog. The quick brown fox
+          jumped over the lazy dog. The quick brown fox jumped over the lazy
+          dog.The quick brown fox jumped over the lazy dog. The quick brown fox
+          jumped over the lazy dog. The quick brown fox jumped over the lazy
+          dog.The quick brown fox jumped over the lazy dog.
+        </p>
+      </Grid>
+    </Grid>
   );
 }

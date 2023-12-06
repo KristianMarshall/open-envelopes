@@ -3,7 +3,7 @@ import { TextField } from "@mui/material";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
-import { fetchWrapper } from "../../../utils/api";
+import { fetchWrapper } from "../../utils/api";
 
 const filter = createFilterOptions({ trim: true });
 

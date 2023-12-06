@@ -11,6 +11,7 @@
 
 ### Ideas/Features
 
+- [ ] Merge mainRoutes and sidebarRoutes into one and dynamically generate sidebar from it
 - [ ] excel like input for number fields(ie '=3.52+4.23' => '7.75')
 - [x] Switch table dropdowns to custom component
 - [ ] Dashboard headers say on screen when scrolling

@@ -192,7 +192,7 @@ ORDER BY transactionDate DESC, transactionID DESC;
 
 -- Account Balance View
 CREATE VIEW AccountBalance AS
-SELECT  SUM(transactionAmt) as balance, accountName
+SELECT  SUM(transactionAmt) as balance, accountID, accountName
 FROM transaction t
 	JOIN category c
     ON t.categoryID = c.categoryID
@@ -205,7 +205,7 @@ ORDER BY a.accountID;
 
 -- Account Pending Balance View
 CREATE VIEW AccountPendingBalance AS
-SELECT  SUM(transactionAmt) as balance, accountName
+SELECT  SUM(transactionAmt) as balance, accountID, accountName
 FROM transaction t
 	JOIN category c
     ON t.categoryID = c.categoryID

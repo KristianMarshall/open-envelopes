@@ -11,15 +11,12 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
-import StripedDataGrid from "../../Components/Common/StripedDataGrid";
+import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { useRef, useState } from "react";
 import { dataGridCurrency } from "../../utils/common";
-import {
-  dateColumn,
-  categoryColumn,
-} from "../../Components/Common/CustomColumns";
+import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 
 async function saveCatTransferRow(updatedRow, apiRef) {

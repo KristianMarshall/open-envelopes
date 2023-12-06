@@ -8,7 +8,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import { Tooltip, useMediaQuery, useTheme } from "@mui/material";
-import { sidebarRoutes } from "../../../Routes";
+import { sidebarRoutes } from "../../Routes/routes";
 
 const drawerWidth = 240;
 

@@ -1,7 +1,10 @@
-import MainLayout from "../Components/MainLayout/MainLayout";
+import MainLayout from "../Layout/MainLayout";
+import AccountBalanceLayout, {
+  loader as accountBalanceLoader,
+} from "../Layout/AccountBalanceLayout";
 // Pages
 import Error from "../Pages/Error/Error";
-import Testing from "../Pages/Testing/Testing";
+import Testing, { loader as testingLoader } from "../Pages/Testing";
 import Dashboard, { loader as dashboardLoader } from "../Pages/Dashboard";
 import Transactions, {
   loader as transactionsLoader,
@@ -10,24 +13,7 @@ import AccountReports, {
   loader as accountReportsLoader,
 } from "../Pages/AccountReports";
 import CatTransfer, { loader as catTranLoader } from "../Pages/CatTransfer";
-
-// Icons
-import {
-  Home,
-  BugReport,
-  CurrencyExchange,
-  ForwardToInbox,
-  BarChart,
-} from "@mui/icons-material";
-
-const routes = {
-  root: "/",
-  Testing: "testing",
-  Dashboard: "/",
-  Transactions: "transactions",
-  catTran: "envelope-transfer",
-  accountReports: "reports/account",
-};
+import { routes } from "./routes";
 
 export const mainRoutes = [
   {
@@ -36,29 +22,35 @@ export const mainRoutes = [
     errorElement: <Error />,
     children: [
       {
+        loader: accountBalanceLoader,
+        errorElement: <Error />,
+        element: <AccountBalanceLayout />,
+        children: [
+          {
+            index: true,
+            loader: dashboardLoader,
+            errorElement: <Error />,
+            element: <Dashboard />,
+          },
+          {
+            path: routes.Transactions,
+            loader: transactionsLoader,
+            errorElement: <Error />,
+            element: <Transactions />,
+          },
+          {
+            path: routes.catTran,
+            loader: catTranLoader,
+            errorElement: <Error />,
+            element: <CatTransfer />,
+          },
+        ],
+      },
+      {
         path: routes.Testing,
-        //loader: testingLoader,
+        loader: testingLoader,
         errorElement: <Error />,
         element: <Testing />,
-      },
-      {
-        index: true,
-        //path: routes.Dashboard,
-        loader: dashboardLoader,
-        errorElement: <Error />,
-        element: <Dashboard />,
-      },
-      {
-        path: routes.Transactions,
-        loader: transactionsLoader,
-        errorElement: <Error />,
-        element: <Transactions />,
-      },
-      {
-        path: routes.catTran,
-        loader: catTranLoader,
-        errorElement: <Error />,
-        element: <CatTransfer />,
       },
       {
         path: routes.accountReports,
@@ -67,33 +59,5 @@ export const mainRoutes = [
         element: <AccountReports />,
       },
     ],
-  },
-];
-
-export const sidebarRoutes = [
-  {
-    name: "Dashboard",
-    path: routes.Dashboard,
-    icon: <Home />,
-  },
-  {
-    name: "Transactions",
-    path: routes.Transactions,
-    icon: <CurrencyExchange />,
-  },
-  {
-    name: "Envelope Transfer",
-    path: routes.catTran,
-    icon: <ForwardToInbox />,
-  },
-  {
-    name: "Testing",
-    path: routes.Testing,
-    icon: <BugReport />,
-  },
-  {
-    name: "Account Reports",
-    path: routes.accountReports,
-    icon: <BarChart />,
   },
 ];

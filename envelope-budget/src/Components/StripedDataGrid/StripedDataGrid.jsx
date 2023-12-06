@@ -8,7 +8,6 @@ import {
   useTheme,
 } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
-import { currencyFormatter } from "../../../utils/common";
 import { useState } from "react";
 
 const ODD_OPACITY = 0.2;

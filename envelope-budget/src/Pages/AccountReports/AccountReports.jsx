@@ -10,7 +10,7 @@ import {
 } from "@mui/x-charts";
 import { currencyFormatterNoCents } from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
-import MonthSelector from "../../Components/Common/MonthSelector";
+import MonthSelector from "../../Components/MonthSelector";
 import { Stack } from "@mui/system";
 
 function formatCurrency(value) {
