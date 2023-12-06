@@ -7,7 +7,8 @@
 ### Fixes
 
 - [ ] Table row highlighting
-- [ ] Deleted categories still show up in dropdowns
+- [x] Deleted categories still show up in dropdowns
+- [ ] Account balance sidebar doesn't update when transactions change
 
 ### Ideas/Features
 
