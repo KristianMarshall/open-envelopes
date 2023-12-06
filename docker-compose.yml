@@ -28,8 +28,8 @@ services:
       - ${VITE_APP_PORT}
     ports:
       - ${VITE_APP_PORT}:${VITE_APP_PORT}
-    # volumes:
-    #   - ./client/src:/srv/app/fr-shohin-admin-client/src
+    volumes:
+      - ./envelope-budget:/app
     links:
       - backend
     command: dumb-init yarn dev
