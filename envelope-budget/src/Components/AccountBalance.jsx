@@ -3,16 +3,23 @@ import {
   List,
   ListItem,
   ListItemText,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import { useLoaderData } from "react-router-dom";
 import { currencyFormatter } from "../utils/common";
-import { ExpandLess } from "@mui/icons-material";
+import {
+  ExpandLess,
+  WatchLater,
+  WatchLaterOutlined,
+} from "@mui/icons-material";
+import { useState } from "react";
 
 export default function AccountBalance({ isOpen, setIsOpen }) {
   const { accounts } = useLoaderData();
+  const [viewPending, setViewPending] = useState(false);
   const theme = useTheme();
   const isSmaller = useMediaQuery(theme.breakpoints.down("md"));
 
@@ -23,22 +30,24 @@ export default function AccountBalance({ isOpen, setIsOpen }) {
           disableGutters
           secondaryAction={
             <IconButton
-              sx={{ transform: !isSmaller && !isOpen && "translateX(-20px)" }}
+              sx={{ transform: !isSmaller && !isOpen && "translateX(-10px)" }}
               onClick={() => setIsOpen(!isOpen)}
             >
-              <ExpandLess
-                sx={{
-                  transform: isOpen
-                    ? isSmaller
-                      ? "rotate(0deg)"
-                      : "rotate(270deg)"
-                    : isSmaller
-                    ? "rotate(180deg)"
-                    : "rotate(90deg)",
-                  transition: "transform 0.25s",
-                  right: !isOpen && "0.5rem",
-                }}
-              />
+              <Tooltip title="Toggle Accounts" placement="top">
+                <ExpandLess
+                  sx={{
+                    transform: isOpen
+                      ? isSmaller
+                        ? "rotate(0deg)"
+                        : "rotate(270deg)"
+                      : isSmaller
+                      ? "rotate(180deg)"
+                      : "rotate(90deg)",
+                    transition: "transform 0.25s",
+                    right: !isOpen && "0.5rem",
+                  }}
+                />
+              </Tooltip>
             </IconButton>
           }
         >
@@ -48,22 +57,34 @@ export default function AccountBalance({ isOpen, setIsOpen }) {
           >
             Accounts
           </Typography>
+          <Tooltip title="Pending" placement="top">
+            <IconButton
+              sx={{ display: !isOpen && !isSmaller && "none" }}
+              size="small"
+              onClick={() => setViewPending(!viewPending)}
+            >
+              {viewPending ? <WatchLater /> : <WatchLaterOutlined />}
+            </IconButton>
+          </Tooltip>
         </ListItem>
         {isOpen &&
           accounts.map((account) => {
-            const balance = currencyFormatter.format(account.balance);
+            const balance = viewPending
+              ? account.pendingBalance
+              : account.balance;
+            const balanceFormatted = currencyFormatter.format(balance);
             return (
               <ListItem
                 key={account.accountID}
                 disableGutters
                 secondaryAction={
                   <ListItemText
-                    primary={balance}
+                    primary={balanceFormatted}
                     primaryTypographyProps={{
                       color:
-                        account.balance > 0
+                        balance > 0
                           ? "success.light"
-                          : account.balance < 0 && "error.light",
+                          : balance < 0 && "error.light",
                     }}
                   />
                 }

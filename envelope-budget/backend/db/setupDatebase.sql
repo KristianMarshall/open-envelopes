@@ -200,6 +200,7 @@ FROM transaction t
     ON t.accountID = a.accountID
     LEFT JOIN vendor v
     ON t.vendorID = v.vendorID
+WHERE transactionPending = 0
 GROUP BY a.accountID
 ORDER BY a.accountID;
 
@@ -213,7 +214,6 @@ FROM transaction t
     ON t.accountID = a.accountID
     LEFT JOIN vendor v
     ON t.vendorID = v.vendorID
-WHERE transactionPending = 0
 GROUP BY a.accountID
 ORDER BY a.accountID;
 
