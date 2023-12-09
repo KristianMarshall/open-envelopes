@@ -26,7 +26,7 @@ router
   })
   .delete(async (req, res, next) => {
     try {
-      const result = await categoryTable.deleteCategory(req.body.id);
+      const result = await categoryTable.deleteCategory(req.body);
       res.send(result);
     } catch (error) {
       next(error);

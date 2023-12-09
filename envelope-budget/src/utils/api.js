@@ -1,3 +1,5 @@
+import ApiError from "./ApiError";
+
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL + "api/";
 
 export const fetchWrapper = async ({
@@ -47,7 +49,7 @@ export const fetchWrapper = async ({
       default:
         break;
     }
-    throw new Error(message);
+    throw new ApiError(response.status, message, json.errorCode);
   }
 
   return json;

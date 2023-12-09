@@ -63,7 +63,7 @@ for (const route in routes) {
 app.use(function (err, req, res, next) {
   console.error(err);
   res.status(err.status || 500);
-  res.send({ error: err.message });
+  res.send({ error: err.message, errorCode: err.errorCode });
 });
 
 // 404 middleware. Since it's placed last

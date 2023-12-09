@@ -1,14 +1,13 @@
-import { NavLink } from "react-router-dom";
-import { styled } from "@mui/material/styles";
-import MuiDrawer from "@mui/material/Drawer";
-import Toolbar from "@mui/material/Toolbar";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import { Tooltip, useMediaQuery, useTheme } from "@mui/material";
+import {
+  useMediaQuery,
+  useTheme,
+  List,
+  Toolbar,
+  Drawer as MuiDrawer,
+  styled,
+} from "@mui/material";
 import { sidebarRoutes } from "../../Routes/routes";
+import SidebarLink from "./SidebarLink";
 
 const drawerWidth = 240;
 
@@ -70,55 +69,33 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       // onMouseLeave={() => onMouseOverSidebar(false)}
     >
       <Toolbar />
+      {/* Links at the top of the sidebar */}
       <List>
-        {sidebarRoutes.map((sidebarRoute, index) => (
-          <NavLink
-            key={index}
-            to={sidebarRoute.path}
-            onClick={() => {
-              if (isSmall) setSidebarOpen(false);
-            }}
-            style={{
-              textDecoration: "none",
-              color: "inherit",
-            }}
-          >
-            {({ isActive }) => (
-              <ListItem disablePadding sx={{ display: "block" }}>
-                <Tooltip
-                  title={sidebarRoute.name}
-                  placement="right"
-                  disableHoverListener={sidebarOpen}
-                  arrow
-                >
-                  <ListItemButton
-                    selected={isActive}
-                    sx={{
-                      minHeight: 48,
-                      justifyContent:
-                        isSmall || sidebarOpen ? "initial" : "center",
-                      px: 2.5,
-                    }}
-                  >
-                    <ListItemIcon
-                      sx={{
-                        minWidth: 0,
-                        mr: isSmall || sidebarOpen ? 3 : "auto",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {sidebarRoute.icon}
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={sidebarRoute.name}
-                      sx={{ opacity: isSmall || sidebarOpen ? 1 : 0 }}
-                    />
-                  </ListItemButton>
-                </Tooltip>
-              </ListItem>
-            )}
-          </NavLink>
-        ))}
+        {sidebarRoutes
+          .filter((sidebarRoute) => !sidebarRoute.location)
+          .map((sidebarRoute, index) => (
+            <SidebarLink
+              sidebarRoute={sidebarRoute}
+              key={index}
+              isSmall={isSmall}
+              setSidebarOpen={setSidebarOpen}
+              sidebarOpen={sidebarOpen}
+            />
+          ))}
+      </List>
+      {/* Links at the bottom of the sidebar */}
+      <List sx={{ marginTop: "auto" }}>
+        {sidebarRoutes
+          .filter((sidebarRoute) => sidebarRoute.location === "bottom")
+          .map((sidebarRoute, index) => (
+            <SidebarLink
+              sidebarRoute={sidebarRoute}
+              key={index}
+              isSmall={isSmall}
+              setSidebarOpen={setSidebarOpen}
+              sidebarOpen={sidebarOpen}
+            />
+          ))}
       </List>
     </Drawer>
   );

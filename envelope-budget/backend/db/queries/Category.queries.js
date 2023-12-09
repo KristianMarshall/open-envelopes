@@ -1,4 +1,6 @@
+const ApiError = require("../../utils/ApiError");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const { createCatTransfer } = require("./CategoryTransfer.queries");
 
 const categoryTableName = "category";
 const categoryGroupTableName = "catGroup";
@@ -20,7 +22,31 @@ function getCategoryGroups() {
   return querySql(`SELECT * FROM ${categoryGroupTableName};`);
 }
 
-async function deleteCategory(id) {
+async function deleteCategory({ id, moveBalance }) {
+  //Check category balance
+  let category = await querySql(
+    `SELECT * FROM CategoryBalance WHERE categoryID = ?;`,
+    [id]
+  );
+  if (!category[0]) throw new ApiError(404, "Category not found");
+
+  if (moveBalance) {
+    await createCatTransfer({
+      catTranDate: new Date().toISOString().split("T")[0],
+      catTranAmt: category[0].Balance,
+      catTranMemo: `Balance moved to delete envelope`,
+      fromCategoryID: category[0].categoryID,
+      toCategoryID: 1, //Available to Budget
+    });
+  }
+
+  if (
+    category[0]?.Balance !== 0 &&
+    category[0]?.Balance !== null &&
+    !moveBalance
+  )
+    throw new ApiError(400, "Cannot delete category with non-zero balance", 10);
+
   let result;
   try {
     result = await tableDelete(categoryTableName, "categoryID", id);

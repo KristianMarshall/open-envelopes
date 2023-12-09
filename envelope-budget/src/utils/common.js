@@ -15,6 +15,13 @@ export const dataGridCurrency = (params) => {
   return params.value === undefined ? params.value : value;
 };
 
+/**
+ * Builds a map from an array of objects using a specified key.
+ *
+ * @param {Array} array - The array of objects.
+ * @param {string} key - The key to use for mapping.
+ * @returns {Object} - The map object.
+ */
 export const buildMap = (array, key) => {
   const map = {};
   array.forEach((item) => {

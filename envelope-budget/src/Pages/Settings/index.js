@@ -1,0 +1,41 @@
+import { fetchWrapper } from "../../utils/api";
+import { buildMap } from "../../utils/common";
+
+export async function loader() {
+  let [categories, categoryGroups] = await Promise.all([
+    fetchWrapper({ url: "category" }),
+    fetchWrapper({ url: "category/group" }),
+  ]);
+
+  //Removes built in categories and deleted categories
+  categories = categories.filter(
+    (category) => category.catGroupID !== 1 && !category.categoryDeleted
+  );
+  categoryGroups = categoryGroups.filter((group) => group.catGroupID !== 1);
+
+  const catGroupMap = buildMap(categoryGroups, "catGroupID");
+
+  //Splices in category group headers into the data
+  let spliceLocation = [];
+  let lastCatGroupId = -1;
+  categories.forEach((row, index) => {
+    if (row.catGroupID !== lastCatGroupId) {
+      lastCatGroupId = row.catGroupID;
+      spliceLocation.push({ index, catGroupID: row.catGroupID });
+    }
+  });
+  spliceLocation.forEach((catGroup, i) => {
+    categories.splice(catGroup.index + i, 0, {
+      categoryName: catGroupMap[catGroup.catGroupID].catGroupName,
+      catGroupID: catGroup.catGroupID,
+      header: true,
+    });
+  });
+
+  //create id for each row for easier reference
+  categories.forEach((row, index) => (row.id = index));
+
+  return { categories, categoryGroups, catGroupMap };
+}
+
+export { default } from "./Settings";

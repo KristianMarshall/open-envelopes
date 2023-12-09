@@ -7,11 +7,14 @@
 ### Fixes
 
 - [ ] Table row highlighting
+- [ ] Editing rows with deleted categories
 - [x] Deleted categories still show up in dropdowns
-- [ ] Account balance sidebar doesn't update when transactions change
+- [x] Account balance sidebar doesn't update when transactions change
 
 ### Ideas/Features
 
+- [ ] Add the ability to control sorting of dashboard headers and groups
+- [ ] Add passkey authentication and user accounts(Big task)
 - [ ] Merge mainRoutes and sidebarRoutes into one and dynamically generate sidebar from it
 - [ ] excel like input for number fields(ie '=3.52+4.23' => '7.75')
 - [x] Switch table dropdowns to custom component

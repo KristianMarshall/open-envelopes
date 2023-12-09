@@ -12,14 +12,11 @@ import {
   GridActionsCellItem,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router-dom";
 import { useRef } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dataGridCurrency } from "../../utils/common";
-import {
-  dateColumn,
-  categoryColumn,
-} from "../../Components/CustomColumns";
+import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import {
   AccountEditCell,
   VendorEditCell,
@@ -97,6 +94,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
     });
     console.log(response);
   }
+
   return updatedRow;
 }
 
@@ -111,6 +109,7 @@ async function deleteTransactionRow(row, apiRef) {
 }
 
 export default function Transactions() {
+  let revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const { transactions, accountMap, categoryMap, vendorMap } = useLoaderData();
 
@@ -214,10 +213,13 @@ export default function Transactions() {
       editMode="row"
       //checkboxSelection
       disableRowSelectionOnClick
-      processRowUpdate={(updatedRow, originalRow) => {
-        if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow))
-          return saveTransactionRow(updatedRow, apiRef);
-        else return originalRow;
+      processRowUpdate={async (updatedRow, originalRow) => {
+        if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+          const savedRow = await saveTransactionRow(updatedRow, apiRef);
+          //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+          revalidator.revalidate();
+          return savedRow;
+        } else return originalRow;
       }}
       initialState={{
         sorting: {

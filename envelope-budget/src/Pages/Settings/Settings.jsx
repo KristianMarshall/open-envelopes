@@ -1,0 +1,259 @@
+import {
+  GridActionsCellItem,
+  GridRowModes,
+  GridToolbar,
+  useGridApiRef,
+} from "@mui/x-data-grid";
+import { fetchWrapper } from "../../utils/api";
+import { useLoaderData } from "react-router-dom";
+import StripedDataGrid from "../../Components/StripedDataGrid";
+import { Add, Delete } from "@mui/icons-material";
+import { useEffect, useRef, useState } from "react";
+import { dataGridCurrency } from "../../utils/common";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+} from "@mui/material";
+
+export default function Settings() {
+  const apiRef = useGridApiRef();
+  const { categories = [], categoryGroups = [] } = useLoaderData();
+
+  const [open, setOpen] = useState(false);
+  const [selectedRow, setSelectedRow] = useState();
+  const [rowModesModel, setRowModesModel] = useState({});
+  const [tableData, setTableData] = useState(categories);
+  const nextCategoryID = useRef(categories.length);
+
+  useEffect(() => {
+    setTableData(categories);
+  }, [categories]);
+
+  function addCategory(catGroupID) {
+    const newCategory = {
+      id: nextCategoryID.current++,
+      catGroupID,
+      categoryBudget: 0,
+      categoryName: "New Envelope",
+      newRow: true,
+    };
+
+    const newRowIndex = tableData.findIndex(
+      (row) => row.catGroupID === catGroupID && !row.header
+    );
+
+    setTableData(tableData.toSpliced(newRowIndex, 0, newCategory));
+
+    setRowModesModel((oldModel) => ({
+      ...oldModel,
+      [newCategory.id]: {
+        mode: GridRowModes.Edit,
+        fieldToFocus: "categoryName",
+      },
+    }));
+  }
+
+  async function updateCategory(updatedRow) {
+    const response = await fetchWrapper({
+      method: updatedRow.newRow ? "POST" : "PATCH",
+      url: "category",
+      body: {
+        categoryID: updatedRow.categoryID,
+        categoryName: updatedRow.categoryName,
+        categoryBudget: updatedRow.categoryBudget,
+        categoryHidden: updatedRow.categoryHidden,
+        catGroupID: updatedRow.catGroupID,
+      },
+    });
+
+    if (updatedRow.newRow) {
+      updatedRow.newRow = false;
+      updatedRow.categoryID = response.insertId;
+    }
+
+    //TODO if catGroupID changed find new location to insert in the array
+    setTableData(
+      tableData.toSpliced(
+        tableData.findIndex((row) => row.id === updatedRow.id),
+        1,
+        updatedRow
+      )
+    );
+    return updatedRow;
+  }
+
+  async function updateHeader(updatedRow) {
+    await fetchWrapper({
+      method: updatedRow.newRow ? "POST" : "PATCH",
+      url: "category/group",
+      body: {
+        catGroupName: updatedRow.categoryName,
+        catGroupID: updatedRow.catGroupID,
+      },
+    });
+    return updatedRow;
+  }
+
+  async function deleteCategory(row) {
+    try {
+      if (!row.newRow)
+        await fetchWrapper({
+          method: "DELETE",
+          url: "category",
+          body: { id: row.categoryID, moveBalance: row.moveBalance },
+        });
+      setTableData(
+        tableData.toSpliced(
+          tableData.findIndex((r) => r.id === row.id),
+          1
+        )
+      );
+    } catch (error) {
+      if (error.errorCode === 10) {
+        setSelectedRow(row);
+        setOpen(true);
+      }
+      console.log(error);
+    }
+  }
+
+  const handleClose = () => {
+    setSelectedRow(null);
+    setOpen(false);
+  };
+
+  const columns = [
+    {
+      field: "categoryName",
+      headerName: "Envelope",
+      type: "string",
+      width: 170,
+      editable: true,
+      sortable: false,
+    },
+    {
+      field: "categoryBudget",
+      headerName: "Category Budget",
+      type: "number",
+      width: 130,
+      sortable: false,
+      editable: true,
+      valueFormatter: dataGridCurrency,
+    },
+    {
+      field: "catGroupID",
+      headerName: "Category Group",
+      type: "singleSelect",
+      valueOptions: categoryGroups,
+      getOptionValue: (value) => value.catGroupID,
+      getOptionLabel: (value) => value.catGroupName,
+      width: 130,
+      sortable: false,
+      editable: true,
+      valueFormatter: () => {
+        return "";
+      },
+    },
+    {
+      field: "categoryHidden",
+      headerName: "Hidden",
+      type: "boolean",
+      sortable: false,
+      width: 50,
+      editable: true,
+    },
+    {
+      field: "Actions",
+      type: "actions",
+      width: 45,
+      getActions: (params) => {
+        if (params.row.header)
+          return [
+            <GridActionsCellItem
+              icon={<Add />}
+              key="add"
+              label="Envelope"
+              onClick={() => addCategory(params.row.catGroupID)}
+            />,
+          ];
+        else
+          return [
+            <GridActionsCellItem
+              icon={<Delete />}
+              key="delete"
+              label="Delete"
+              onClick={() => {
+                deleteCategory(params.row);
+              }}
+            />,
+          ];
+      },
+    },
+  ];
+
+  return (
+    <>
+      <StripedDataGrid
+        apiRef={apiRef}
+        rows={tableData}
+        columns={columns}
+        slots={{ toolbar: GridToolbar }}
+        slotProps={{
+          toolbar: {
+            showQuickFilter: true,
+          },
+        }}
+        //autoPageSize
+        autoHeight
+        density="compact"
+        editMode="row"
+        //checkboxSelection
+        disableRowSelectionOnClick
+        rowModesModel={rowModesModel}
+        isCellEditable={(params) =>
+          !params.row.header || params.field === "categoryName"
+        }
+        onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
+        processRowUpdate={(updatedRow, originalRow) => {
+          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+            if (updatedRow.header) return updateHeader(updatedRow);
+            else return updateCategory(updatedRow);
+          } else return originalRow;
+        }}
+      />
+      <Dialog
+        open={open}
+        onClose={handleClose}
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+      >
+        <DialogTitle id="alert-dialog-title">
+          {"Envelope is in use"}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description">
+            This envelope cannot be deleted while it has a balance. If you wish
+            to continue this balance will be moved into your &ldquo;Available to
+            Budget&rdquo; envelope
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button
+            onClick={() => {
+              deleteCategory({ ...selectedRow, moveBalance: true });
+              handleClose();
+            }}
+            autoFocus
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}

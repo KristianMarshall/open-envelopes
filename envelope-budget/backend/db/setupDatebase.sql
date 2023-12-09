@@ -229,16 +229,12 @@ ORDER BY catTranDate DESC, catTranID DESC;
 
 -- Category Activity View
 CREATE VIEW CategoryActivity AS
-SELECT  t.categoryID, SUM(transactionAmt) as Activity, categoryName as Category
-FROM transaction t
-	join category c
-    on t.categoryID = c.categoryID
-    join account a
-    on t.accountID = a.accountID
-    left join vendor v
-    on t.vendorID = v.vendorID
-WHERE NOT (t.categoryID = 2) 
-GROUP BY Category, t.categoryID;
+SELECT  c.categoryID, SUM(transactionAmt) as Activity, categoryName as Category
+FROM category c
+	LEFT JOIN transaction t
+    ON t.categoryID = c.categoryID
+WHERE NOT (c.categoryID = 2) 
+GROUP BY Category, c.categoryID;
 
 -- Category Total Budgeted View
 CREATE VIEW CategoryTotalBudgeted AS
@@ -452,7 +448,7 @@ FROM	(SELECT  c.categoryID, SUM(transactionAmt) as Activity
 		) as AlmostCategoryBalance
 GROUP BY categoryID) as cB
 ON category.categoryID = cB.categoryID
-WHERE (NOT category.categoryID = 2) AND (NOT category.categoryDeleted = 1)
+WHERE (NOT category.categoryID = 2) AND (NOT category.categoryDeleted = 1) AND (NOT category.categoryHidden = 1)
 ORDER BY catGroupID, categoryID;
 SELECT * FROM catGroup;
 END$$

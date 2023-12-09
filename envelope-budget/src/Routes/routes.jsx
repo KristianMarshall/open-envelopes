@@ -5,6 +5,7 @@ import {
   CurrencyExchange,
   ForwardToInbox,
   BarChart,
+  Settings,
 } from "@mui/icons-material";
 
 const routes = {
@@ -14,6 +15,7 @@ const routes = {
   Transactions: "transactions",
   catTran: "envelope-transfer",
   accountReports: "reports/account",
+  settings: "settings",
 };
 
 const sidebarRoutes = [
@@ -41,6 +43,12 @@ const sidebarRoutes = [
     name: "Account Reports",
     path: routes.accountReports,
     icon: <BarChart />,
+  },
+  {
+    name: "Settings",
+    path: routes.settings,
+    icon: <Settings />,
+    location: "bottom",
   },
 ];
 

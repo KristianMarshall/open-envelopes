@@ -14,6 +14,7 @@ import AccountReports, {
 } from "../Pages/AccountReports";
 import CatTransfer, { loader as catTranLoader } from "../Pages/CatTransfer";
 import { routes } from "./routes";
+import Settings, { loader as settingsLoader } from "../Pages/Settings";
 
 export const mainRoutes = [
   {
@@ -57,6 +58,12 @@ export const mainRoutes = [
         loader: accountReportsLoader,
         errorElement: <Error />,
         element: <AccountReports />,
+      },
+      {
+        path: routes.settings,
+        loader: settingsLoader,
+        errorElement: <Error />,
+        element: <Settings />,
       },
     ],
   },

@@ -74,8 +74,8 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
 const calcTableWidth = (columns, visibilityModel) => {
   return (
     columns.reduce((sum, column) => {
-      if (visibilityModel[column.field] === false) return sum;
-      else return column.width + sum + 1;
+      if (visibilityModel?.[column.field] === false) return sum;
+      else return column.width + sum + 2;
     }, 0) + "px"
   );
 };
