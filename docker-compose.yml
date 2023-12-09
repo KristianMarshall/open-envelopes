@@ -1,7 +1,7 @@
 services:
   # Setup node container
   backend:
-    build: ./envelope-budget/backend
+    build: ./eb-backend
     expose:
       - ${BACKEND_PORT}
     environment:
@@ -19,7 +19,7 @@ services:
     command: dumb-init yarn start
   # Setup client container
   frontend:
-    build: ./envelope-budget
+    build: ./eb-frontend
     environment:
       - VITE_APP_PORT=${VITE_APP_PORT}
       - VITE_APP_BACKEND_URL=${VITE_APP_BACKEND_URL}
