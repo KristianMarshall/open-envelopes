@@ -9,7 +9,7 @@ function getAccountBalance() {
                           aB.accountName, 
                           aB.balance as balance, 
                           aPB.balance as pendingBalance 
-                   FROM BudgetTest.AccountBalance aB
+                   FROM AccountBalance aB
                    JOIN AccountPendingBalance aPB
                    ON aB.accountID = aPB.accountID;`);
 }
