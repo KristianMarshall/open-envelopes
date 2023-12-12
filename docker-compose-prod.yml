@@ -1,0 +1,30 @@
+services:
+  # Setup node container
+  prod-backend:
+    build: ./eb-backend
+    expose:
+      - ${BACKEND_PORT}
+    environment:
+      PORT: ${BACKEND_PORT}
+      NODE_ENV: ${NODE_ENV}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    ports:
+      - ${BACKEND_PORT}:${BACKEND_PORT}
+    # volumes:
+    #   - ./server/src:/srv/app/fr-shohin-admin-server/src
+    command: dumb-init yarn start
+  # Setup client container
+  prod-frontend:
+    image: lscr.io/linuxserver/nginx
+    expose:
+      - 880
+    ports:
+      - 880:80
+    volumes:
+      - /mnt/user/appdata/nginx:/config
+    links:
+      - prod-backend
