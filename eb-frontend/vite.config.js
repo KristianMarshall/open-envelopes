@@ -13,7 +13,7 @@ export default defineConfig(({ command }) => ({
       },
     }),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       devOptions: {
         enabled: command === "serve",
       },
@@ -30,4 +30,7 @@ export default defineConfig(({ command }) => ({
     "react-refresh/only-export-components": "warn",
   },
   server: { port: 3000, host: true },
+  build: {
+    sourcemap: true, //TODO: remove this for prod
+  },
 }));

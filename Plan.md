@@ -17,6 +17,7 @@
 
 ### Ideas/Features
 
+- [ ] Look into https
 - [ ] Move this list into github issues
 - [ ] Split transactions defaults to 50/50 but if you modify one it should change the other
 - [ ] Add the ability to control sorting of dashboard headers and groups
