@@ -16,6 +16,8 @@
 
 ### Ideas/Features
 
+- [ ] Move this list into github issues
+- [ ] Split transactions defaults to 50/50 but if you modify one it should change the other
 - [ ] Add the ability to control sorting of dashboard headers and groups
 - [ ] Add passkey authentication and user accounts(Big task)
 - [ ] Merge mainRoutes and sidebarRoutes into one and dynamically generate sidebar from it

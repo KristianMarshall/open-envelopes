@@ -23,12 +23,10 @@ function getCatTransfers(page, take) {
 }
 
 function createCatTransfer(catTransfer) {
-  catTransfer.catTranDate = catTransfer.catTranDate.split("T")[0];
   return tableInsert(tableName, catTransfer);
 }
 
 function updateCatTransfer(catTransfer) {
-  catTransfer.catTranDate = catTransfer.catTranDate.split("T")[0];
   return tableUpdate(tableName, catTransfer, "catTranID");
 }
 
