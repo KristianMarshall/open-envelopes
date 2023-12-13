@@ -6,6 +6,9 @@
 
 ### Fixes
 
+- [ ] Dates entered display as 1 day before
+- [ ] Filter is working on IDs not names
+- [x] Vendor cant be blank
 - [ ] Table row highlighting
 - [ ] Editing rows with deleted categories
 - [x] Deleted categories still show up in dropdowns

@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { DateEditCell } from "../CustomEditCells";
 
 export const dateColumn = {
+  type: "date",
   width: 150,
   editable: true,
   valueGetter: (params) => {

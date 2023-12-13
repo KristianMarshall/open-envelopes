@@ -2,8 +2,6 @@ import { Add, Delete } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import {
   GridToolbarContainer,
-  GridToolbarColumnsButton,
-  GridToolbarFilterButton,
   GridToolbarDensitySelector,
   GridToolbarExport,
   GridToolbarQuickFilter,
@@ -31,8 +29,6 @@ function TableToolbar() {
   return (
     <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
       <div>
-        <GridToolbarColumnsButton />
-        <GridToolbarFilterButton />
         <GridToolbarDensitySelector />
         <GridToolbarExport />
         <Button
@@ -72,6 +68,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
       url: "transaction",
       body: {
         ...updatedRow,
+        vendorID: updatedRow.vendorID || undefined,
         newRow: undefined,
         transactionID: undefined,
       },
