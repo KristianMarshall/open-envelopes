@@ -6,6 +6,7 @@
 
 ### Fixes
 
+- [ ] fix the things yarn check is complaining about
 - [ ] Dates entered display as 1 day before
 - [ ] Filter is working on IDs not names
 - [x] Vendor cant be blank
@@ -16,6 +17,7 @@
 
 ### Ideas/Features
 
+- [ ] Look into https
 - [ ] Move this list into github issues
 - [ ] Split transactions defaults to 50/50 but if you modify one it should change the other
 - [ ] Add the ability to control sorting of dashboard headers and groups
