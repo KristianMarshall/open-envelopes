@@ -6,6 +6,7 @@
 
 ### Fixes
 
+- [ ] fix the things yarn check is complaining about
 - [ ] Dates entered display as 1 day before
 - [ ] Filter is working on IDs not names
 - [x] Vendor cant be blank
