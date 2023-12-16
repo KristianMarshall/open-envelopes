@@ -20,7 +20,7 @@ const connectionInfo = {
 const pool = mysql.createPool(connectionInfo);
 
 /**
- * Executes a SQL query on the MySQL database. testing
+ * Executes a SQL query on the MySQL database.
  *
  * @async
  * @function querySql
