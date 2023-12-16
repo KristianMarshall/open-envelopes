@@ -15,7 +15,7 @@ import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { useRef, useState } from "react";
-import { dataGridCurrency } from "../../utils/common";
+import { dataGridCurrency, equalRow } from "../../utils/common";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 
@@ -27,6 +27,7 @@ async function saveCatTransferRow(updatedRow, apiRef) {
       url: "envelope-transfer",
       body: {
         ...updatedRow,
+        catTranDate: updatedRow.catTranDate.toISODate(),
         newRow: undefined,
         catTranID: undefined,
       },
@@ -44,6 +45,7 @@ async function saveCatTransferRow(updatedRow, apiRef) {
       url: "envelope-transfer",
       body: {
         ...updatedRow,
+        catTranDate: updatedRow.catTranDate.toISODate(),
         newRow: undefined,
       },
     });
@@ -202,9 +204,11 @@ export default function CatTransfer() {
         editMode="row"
         // checkboxSelection
         disableRowSelectionOnClick
-        processRowUpdate={(updatedRow) =>
-          saveCatTransferRow(updatedRow, apiRef)
-        }
+        processRowUpdate={async (updatedRow, originalRow) => {
+          if (updatedRow.newRow || !equalRow(updatedRow, originalRow))
+            return await saveCatTransferRow(updatedRow, apiRef);
+          else return originalRow;
+        }}
         initialState={{
           sorting: {
             sortModel: [{ field: "newRow", sort: "desc" }],

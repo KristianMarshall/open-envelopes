@@ -13,7 +13,7 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { useRef } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { dataGridCurrency } from "../../utils/common";
+import { dataGridCurrency, equalRow } from "../../utils/common";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import {
   AccountEditCell,
@@ -68,6 +68,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
       url: "transaction",
       body: {
         ...updatedRow,
+        transactionDate: updatedRow.transactionDate.toISODate(),
         vendorID: updatedRow.vendorID || undefined,
         newRow: undefined,
         transactionID: undefined,
@@ -86,6 +87,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
       url: "transaction",
       body: {
         ...updatedRow,
+        transactionDate: updatedRow.transactionDate.toISODate(),
         newRow: undefined,
       },
     });
@@ -95,7 +97,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
   return updatedRow;
 }
 
-async function deleteTransactionRow(row, apiRef) {
+async function deleteTransactionRow(row, apiRef, revalidator) {
   if (!row.newRow)
     await fetchWrapper({
       method: "DELETE",
@@ -103,6 +105,8 @@ async function deleteTransactionRow(row, apiRef) {
       body: { id: row.transactionID },
     });
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
+  //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+  revalidator.revalidate();
 }
 
 export default function Transactions() {
@@ -185,7 +189,7 @@ export default function Transactions() {
           key="delete"
           label="Delete"
           onClick={() => {
-            deleteTransactionRow(params.row, apiRef);
+            deleteTransactionRow(params.row, apiRef, revalidator);
           }}
           showInMenu
         />,
@@ -211,7 +215,7 @@ export default function Transactions() {
       //checkboxSelection
       disableRowSelectionOnClick
       processRowUpdate={async (updatedRow, originalRow) => {
-        if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+        if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
           const savedRow = await saveTransactionRow(updatedRow, apiRef);
           //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
           revalidator.revalidate();

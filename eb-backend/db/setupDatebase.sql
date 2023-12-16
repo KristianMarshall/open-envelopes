@@ -51,7 +51,7 @@ CREATE TABLE vendor
 CREATE TABLE transaction
 (
 	transactionID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
-	transactionDate			DATETIME		NOT NULL,
+	transactionDate			DATE			NOT NULL,
 	transactionAmt			DECIMAL(8 ,2)	NOT NULL,
     categoryID 				MEDIUMINT		NOT NULL,
 		CONSTRAINT	transaction_fk_category
@@ -72,7 +72,7 @@ CREATE TABLE transaction
 CREATE TABLE categoryTransfer
 (
 	catTranID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
-	catTranDate			DATETIME		NOT NULL,
+	catTranDate			DATE			NOT NULL,
 	catTranAmt			DECIMAL(8 ,2)	NOT NULL,
 	fromCategoryID 		MEDIUMINT		NOT NULL,
 		CONSTRAINT	categoryTransfer_fk_category_from
