@@ -23,12 +23,10 @@ function getTransactions(page, take) {
 }
 
 function createTransaction(transaction) {
-  transaction.transactionDate = transaction.transactionDate.split("T")[0];
   return tableInsert(tableName, transaction);
 }
 
 function updateTransaction(transaction) {
-  transaction.transactionDate = transaction.transactionDate.split("T")[0];
   return tableUpdate(tableName, transaction, "transactionID");
 }
 

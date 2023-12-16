@@ -74,7 +74,7 @@ export default function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
 
   return (
-    <LocalizationProvider dateAdapter={AdapterLuxon}>
+    <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <Box sx={{ display: "flex", width: "100%" }}>

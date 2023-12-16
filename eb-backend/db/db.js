@@ -1,4 +1,5 @@
 const mysql = require("mysql2");
+const { DateTime } = require("luxon");
 
 const connectionInfo = {
   host: process.env.MYSQL_HOST,
@@ -8,6 +9,12 @@ const connectionInfo = {
   database: process.env.MYSQL_DATABASE,
   multipleStatements: true,
   decimalNumbers: true,
+  typeCast: function (field, next) {
+    if (field.type === "DATE") {
+      return DateTime.fromSQL(field.string(), { zone: "utc" }).toISODate();
+    }
+    return next();
+  },
 };
 
 const pool = mysql.createPool(connectionInfo);
