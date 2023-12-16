@@ -10,8 +10,8 @@ const connectionInfo = {
   multipleStatements: true,
   decimalNumbers: true,
   typeCast: function (field, next) {
-    if (field.type === "DATETIME") {
-      return DateTime.fromSQL(field.string(), { zone: "utc" });
+    if (field.type === "DATE") {
+      return DateTime.fromSQL(field.string(), { zone: "utc" }).toISODate();
     }
     return next();
   },
