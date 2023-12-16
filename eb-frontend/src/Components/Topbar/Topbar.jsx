@@ -16,6 +16,13 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
         >
           <Menu />
         </IconButton>
+        <img
+          src="/android-chrome-192x192.png"
+          alt="logo"
+          width="30"
+          height="30"
+          style={{ margin: ".5rem", marginBottom: "1rem" }}
+        />
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           Envelope Budget
         </Typography>
