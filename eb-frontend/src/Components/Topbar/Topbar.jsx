@@ -1,4 +1,9 @@
-import { Brightness4, Brightness7, Menu } from "@mui/icons-material";
+import {
+  Brightness4,
+  Brightness7,
+  DeveloperMode,
+  Menu,
+} from "@mui/icons-material";
 import { AppBar, IconButton, Toolbar, Typography } from "@mui/material";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
@@ -25,7 +30,10 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
         />
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           Envelope Budget
+          {import.meta.env.MODE === "development" ? " - Development " : ""}
+          <DeveloperMode />
         </Typography>
+
         <IconButton
           color="inherit"
           aria-label="toggle dark mode"
