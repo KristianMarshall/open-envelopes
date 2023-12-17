@@ -1,10 +1,11 @@
 import { CategoryEditCell } from "../CustomEditCells";
 
-export const categoryColumn = (categoryMap) => ({
+export const categoryColumn = (categories) => ({
   width: 180,
   editable: true,
-  valueFormatter: (params) => {
-    return categoryMap[params.value]?.categoryName || "";
-  },
+  type: "singleSelect",
+  getOptionValue: (value) => value?.categoryID || "",
+  getOptionLabel: (value) => value.categoryName,
+  valueOptions: categories || [],
   renderEditCell: (params) => <CategoryEditCell {...params} />,
 });

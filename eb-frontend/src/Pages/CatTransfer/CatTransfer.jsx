@@ -102,7 +102,7 @@ function TableToolbar() {
 
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
-  const { catTransfer, categoryMap } = useLoaderData();
+  const { catTransfer, categories } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
 
   const columns = [
@@ -142,7 +142,7 @@ export default function CatTransfer() {
           });
         return { ...params.props, error: hasError };
       },
-      ...categoryColumn(categoryMap),
+      ...categoryColumn(categories),
     },
     {
       field: "toCategoryID",
@@ -152,7 +152,7 @@ export default function CatTransfer() {
           params.otherFieldsProps.fromCategoryID.value === params.props.value;
         return { ...params.props, error: hasError };
       },
-      ...categoryColumn(categoryMap),
+      ...categoryColumn(categories),
     },
     {
       field: "catTranMemo",

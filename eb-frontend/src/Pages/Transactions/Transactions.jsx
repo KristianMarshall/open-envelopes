@@ -112,7 +112,7 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
 export default function Transactions() {
   let revalidator = useRevalidator();
   const apiRef = useGridApiRef();
-  const { transactions, accountMap, categoryMap, vendorMap } = useLoaderData();
+  const { transactions, accounts, categories, vendors } = useLoaderData();
 
   const columns = [
     {
@@ -137,16 +137,17 @@ export default function Transactions() {
     {
       field: "categoryID",
       headerName: "Envelope",
-      ...categoryColumn(categoryMap),
+      ...categoryColumn(categories),
     },
     {
       field: "accountID",
       headerName: "Account",
       width: 150,
       editable: true,
-      valueFormatter: (params) => {
-        return accountMap[params.value]?.accountName || "";
-      },
+      type: "singleSelect",
+      getOptionValue: (value) => value?.accountID || "",
+      getOptionLabel: (value) => value.accountName,
+      valueOptions: accounts || [],
       renderEditCell: (params) => <AccountEditCell {...params} />,
     },
     {
@@ -154,9 +155,10 @@ export default function Transactions() {
       headerName: "Vendor",
       width: 150,
       editable: true,
-      valueFormatter: (params) => {
-        return vendorMap[params.value]?.vendorName || "";
-      },
+      type: "singleSelect",
+      getOptionValue: (value) => value?.vendorID || "",
+      getOptionLabel: (value) => value.vendorName,
+      valueOptions: vendors || [],
       renderEditCell: (params) => <VendorEditCell {...params} />,
     },
     {
