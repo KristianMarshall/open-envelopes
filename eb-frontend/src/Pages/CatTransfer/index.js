@@ -1,4 +1,5 @@
 import { fetchWrapper } from "../../utils/api";
+import { buildMap } from "../../utils/common";
 
 export async function loader() {
   const [catTransfer, categories, catGroups] = await Promise.all([
@@ -10,15 +11,9 @@ export async function loader() {
   //remove "Transfer" category from categories
   categories.splice(1, 1);
 
-  const categoryMap = {};
-  categories.forEach((category) => {
-    categoryMap[category.categoryID] = category;
-  });
+  const categoryMap = buildMap(categories, "categoryID");
+  const categoryGroupMap = buildMap(catGroups, "catGroupID");
 
-  const categoryGroupMap = {};
-  catGroups.forEach((group) => {
-    categoryGroupMap[group.catGroupID] = group;
-  });
   return { catTransfer, categories, categoryMap, categoryGroupMap };
 }
 

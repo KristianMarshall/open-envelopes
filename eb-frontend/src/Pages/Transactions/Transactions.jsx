@@ -13,8 +13,12 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { useRef } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { dataGridCurrency, equalRow } from "../../utils/common";
-import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
+import { equalRow } from "../../utils/common";
+import {
+  dateColumn,
+  categoryColumn,
+  currencyColumn,
+} from "../../Components/CustomColumns";
 import {
   AccountEditCell,
   VendorEditCell,
@@ -112,7 +116,7 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
 export default function Transactions() {
   let revalidator = useRevalidator();
   const apiRef = useGridApiRef();
-  const { transactions, accountMap, categoryMap, vendorMap } = useLoaderData();
+  const { transactions, accounts, categories, vendors } = useLoaderData();
 
   const columns = [
     {
@@ -123,30 +127,22 @@ export default function Transactions() {
     {
       field: "transactionAmt",
       headerName: "Amount",
-      type: "number",
-      width: 110,
-      editable: true,
-      valueFormatter: dataGridCurrency,
-      cellClassName: (params) => {
-        if (params.value === null || params.value === 0) {
-          return "";
-        }
-        return params.value < 0 ? "negative" : "positive";
-      },
+      ...currencyColumn,
     },
     {
       field: "categoryID",
       headerName: "Envelope",
-      ...categoryColumn(categoryMap),
+      ...categoryColumn(categories),
     },
     {
       field: "accountID",
       headerName: "Account",
       width: 150,
       editable: true,
-      valueFormatter: (params) => {
-        return accountMap[params.value]?.accountName || "";
-      },
+      type: "singleSelect",
+      getOptionValue: (value) => value?.accountID || "",
+      getOptionLabel: (value) => value.accountName,
+      valueOptions: accounts || [],
       renderEditCell: (params) => <AccountEditCell {...params} />,
     },
     {
@@ -154,9 +150,10 @@ export default function Transactions() {
       headerName: "Vendor",
       width: 150,
       editable: true,
-      valueFormatter: (params) => {
-        return vendorMap[params.value]?.vendorName || "";
-      },
+      type: "singleSelect",
+      getOptionValue: (value) => value?.vendorID || "",
+      getOptionLabel: (value) => value.vendorName,
+      valueOptions: vendors || [],
       renderEditCell: (params) => <VendorEditCell {...params} />,
     },
     {
