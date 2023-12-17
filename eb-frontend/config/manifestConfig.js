@@ -18,6 +18,24 @@ export const manifestConfig = {
       type: "image/png",
       purpose: "apple touch icon",
     },
+    // {
+    //   src: "/maskable-192x192.png",
+    //   sizes: "192x192",
+    //   type: "image/png",
+    //   purpose: "maskable",
+    // },
+    {
+      src: "/maskable-512x512.png",
+      sizes: "512x512",
+      type: "image/png",
+      purpose: "maskable",
+    },
+    {
+      src: "/maskable_icon.png",
+      sizes: "4096x4096",
+      type: "image/png",
+      purpose: "maskable",
+    },
     {
       src: "/safari-pinned-tab.svg",
       sizes: "512x512",
@@ -26,6 +44,6 @@ export const manifestConfig = {
     },
   ],
   theme_color: "#272727",
-  background_color: "#000000",
+  background_color: "#2E2E2E",
   display: "standalone",
 };
