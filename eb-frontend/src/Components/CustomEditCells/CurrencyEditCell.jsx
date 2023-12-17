@@ -28,7 +28,7 @@ export function CurrencyEditCell(props) {
   const { id, value, field, error, hasFocus } = props;
   // const [inputMode, setInputMode] = useState("numeric"); // ["text", "numeric"]
   const [result, setResult] = useState(null);
-  const [currentValue, setCurrentValue] = useState(value);
+  const [currentValue, setCurrentValue] = useState(value || "");
   const apiRef = useGridApiContext();
   const inputRef = useRef(null);
 
