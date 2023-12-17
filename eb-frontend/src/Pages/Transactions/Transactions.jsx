@@ -13,8 +13,12 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { useRef } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { dataGridCurrency, equalRow } from "../../utils/common";
-import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
+import { equalRow } from "../../utils/common";
+import {
+  dateColumn,
+  categoryColumn,
+  currencyColumn,
+} from "../../Components/CustomColumns";
 import {
   AccountEditCell,
   VendorEditCell,
@@ -123,16 +127,7 @@ export default function Transactions() {
     {
       field: "transactionAmt",
       headerName: "Amount",
-      type: "number",
-      width: 110,
-      editable: true,
-      valueFormatter: dataGridCurrency,
-      cellClassName: (params) => {
-        if (params.value === null || params.value === 0) {
-          return "";
-        }
-        return params.value < 0 ? "negative" : "positive";
-      },
+      ...currencyColumn,
     },
     {
       field: "categoryID",
