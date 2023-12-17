@@ -20,6 +20,7 @@
     "@mui/x-charts": "^6.18.3",
     "@mui/x-data-grid": "^6.18.3",
     "@mui/x-date-pickers": "^6.18.3",
+    "fast-formula-parser": "^1.0.19",
     "luxon": "^3.4.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
