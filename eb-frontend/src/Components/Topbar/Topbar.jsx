@@ -30,8 +30,12 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
         />
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           Envelope Budget
-          {import.meta.env.MODE === "development" ? " - Development " : ""}
-          <DeveloperMode />
+          {import.meta.env.MODE === "development" && (
+            <>
+              {" - Development "}
+              <DeveloperMode />
+            </>
+          )}
         </Typography>
 
         <IconButton
