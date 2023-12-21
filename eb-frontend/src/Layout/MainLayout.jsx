@@ -71,6 +71,8 @@ export default function MainLayout() {
   );
 
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
+  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
 
   return (
@@ -84,10 +86,19 @@ export default function MainLayout() {
             darkMode={darkMode}
             setDarkMode={setDarkMode}
           />
-          <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <Sidebar
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+            isSmall={isSmall}
+          />
           <Box
             component="main"
-            sx={{ flexGrow: 1, p: { xs: 2, sm: 3 }, overflow: "auto" }}
+            sx={{
+              flexGrow: 1,
+              p: { xs: 2, sm: 3 },
+              minWidth: isSmall ? "100vw" : undefined,
+              // width: "100%",
+            }}
           >
             <Container maxWidth="xl" disableGutters>
               <Toolbar />

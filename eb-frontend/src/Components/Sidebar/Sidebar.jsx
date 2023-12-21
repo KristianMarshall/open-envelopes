@@ -1,11 +1,4 @@
-import {
-  useMediaQuery,
-  useTheme,
-  List,
-  Toolbar,
-  Drawer as MuiDrawer,
-  styled,
-} from "@mui/material";
+import { List, Toolbar, Drawer as MuiDrawer, styled } from "@mui/material";
 import { sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
 
@@ -51,10 +44,7 @@ const Drawer = styled(MuiDrawer, {
     }),
 }));
 
-export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
-  const theme = useTheme();
-  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
-
+export default function Sidebar({ sidebarOpen, setSidebarOpen, isSmall }) {
   // const onMouseOverSidebar = (newOpen) => {
   //   if (!isLarger) setOpen(newOpen);
   // };
