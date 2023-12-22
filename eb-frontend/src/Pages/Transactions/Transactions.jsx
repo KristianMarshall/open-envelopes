@@ -114,7 +114,7 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
 }
 
 export default function Transactions() {
-  let revalidator = useRevalidator();
+  const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const { transactions, accounts, categories, vendors } = useLoaderData();
 
