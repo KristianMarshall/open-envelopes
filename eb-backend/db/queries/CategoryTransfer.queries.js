@@ -34,9 +34,15 @@ function deleteCatTransfer(id) {
   return tableDelete(tableName, "catTranID", id);
 }
 
+function autoCatTransfer() {
+  const query = `CALL autoCatTrans();`;
+  return querySql(query);
+}
+
 module.exports = {
   getCatTransfers,
   createCatTransfer,
   updateCatTransfer,
   deleteCatTransfer,
+  autoCatTransfer,
 };

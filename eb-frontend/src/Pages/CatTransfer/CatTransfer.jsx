@@ -1,16 +1,14 @@
 import {
   GridActionsCellItem,
-  GridToolbarColumnsButton,
   GridToolbarContainer,
   GridToolbarDensitySelector,
   GridToolbarExport,
-  GridToolbarFilterButton,
   GridToolbarQuickFilter,
   useGridApiContext,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { Alert, Button, Snackbar } from "@mui/material";
@@ -18,6 +16,12 @@ import { useRef, useState } from "react";
 import { dataGridCurrency, equalRow } from "../../utils/common";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
+async function autoCatTrans() {
+  await fetchWrapper({
+    method: "POST",
+    url: "envelope-transfer/autoTransfer",
+  });
+}
 
 async function saveCatTransferRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
@@ -66,14 +70,13 @@ async function deleteCatTransferRow(row, apiRef) {
 
 //TODO: move to stripedDataGrid
 function TableToolbar() {
+  const revalidator = useRevalidator();
   const apiRef = useGridApiContext();
   const nextCatTranID = useRef(0);
 
   return (
     <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
       <div>
-        <GridToolbarColumnsButton />
-        <GridToolbarFilterButton />
         <GridToolbarDensitySelector />
         <GridToolbarExport />
         <Button
@@ -93,6 +96,15 @@ function TableToolbar() {
           }}
         >
           add row
+        </Button>
+        <Button
+          size="small"
+          onClick={async () => {
+            await autoCatTrans();
+            revalidator.revalidate();
+          }}
+        >
+          Got Paid
         </Button>
       </div>
       <GridToolbarQuickFilter />

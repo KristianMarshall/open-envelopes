@@ -30,7 +30,9 @@ export default function AccountBalance({ isOpen, setIsOpen }) {
           disableGutters
           secondaryAction={
             <IconButton
-              sx={{ transform: !isSmaller && !isOpen && "translateX(-10px)" }}
+              sx={{
+                transform: !isSmaller && !isOpen && "translateY(1px)",
+              }}
               onClick={() => setIsOpen(!isOpen)}
             >
               <Tooltip title="Toggle Accounts" placement="top">
@@ -38,12 +40,12 @@ export default function AccountBalance({ isOpen, setIsOpen }) {
                   sx={{
                     transform: isOpen
                       ? isSmaller
-                        ? "rotate(0deg)"
-                        : "rotate(270deg)"
+                        ? "scale(1,1)"
+                        : "rotate(90deg) scale(1,1)"
                       : isSmaller
-                      ? "rotate(180deg)"
-                      : "rotate(90deg)",
-                    transition: "transform 0.25s",
+                      ? "scale(1,-1)"
+                      : "rotate(90deg) scale(1,-1)",
+                    transition: "transform 0.4s",
                     right: !isOpen && "0.5rem",
                   }}
                 />
