@@ -12,10 +12,10 @@ export default function AccountBalanceLayout() {
         <Typography variant="h3">Testing</Typography>
       </Grid> 
       */}
-      <Grid item xs={12} md={isOpen ? 2 : 1}>
+      <Grid item xs={12} md={isOpen ? 2.5 : 1}>
         <AccountBalance isOpen={isOpen} setIsOpen={setIsOpen} />
       </Grid>
-      <Grid item xs={12} md={isOpen ? 10 : 11}>
+      <Grid item xs={12} md={isOpen ? 9 : 11}>
         <Outlet />
       </Grid>
     </Grid>
