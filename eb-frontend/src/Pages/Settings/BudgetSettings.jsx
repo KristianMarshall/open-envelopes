@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@mui/material";
 
-export default function Settings() {
+export function BudgetSettings() {
   const apiRef = useGridApiRef();
   const { categories = [], categoryGroups = [] } = useLoaderData();
 

@@ -38,4 +38,6 @@ export async function loader() {
   return { categories, categoryGroups, catGroupMap };
 }
 
-export { default } from "./Settings";
+export { BudgetSettings } from "./BudgetSettings";
+export { AccountSettings } from "./AccountSettings";
+export { VendorSettings } from "./VendorSettings";
