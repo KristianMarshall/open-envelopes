@@ -15,7 +15,7 @@ export default function AccountBalanceLayout() {
       <Grid item xs={12} md={isOpen ? 2.5 : 1}>
         <AccountBalance isOpen={isOpen} setIsOpen={setIsOpen} />
       </Grid>
-      <Grid item xs={12} md={isOpen ? 9 : 11}>
+      <Grid item xs={12} md={isOpen ? 9.5 : 11}>
         <Outlet />
       </Grid>
     </Grid>
