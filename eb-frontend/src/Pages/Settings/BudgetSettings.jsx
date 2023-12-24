@@ -1,9 +1,9 @@
 import {
   GridActionsCellItem,
   GridRowModes,
-  GridToolbar,
   useGridApiRef,
 } from "@mui/x-data-grid";
+import Grid from "@mui/material/Unstable_Grid2";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
@@ -17,17 +17,26 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControl,
+  InputAdornment,
+  InputLabel,
+  MenuItem,
+  Select,
+  TextField,
 } from "@mui/material";
 
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
-  const { categories = [], categoryGroups = [] } = useLoaderData();
+  const { categories = [], categoryGroups = [], timeOptions } = useLoaderData();
 
-  const [open, setOpen] = useState(false);
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(categories);
   const nextCategoryID = useRef(categories.length);
+
+  const [frequencyInput, setFrequencyInput] = useState("");
+  const [paychequeInput, setPaychequeInput] = useState("");
 
   useEffect(() => {
     setTableData(categories);
@@ -115,7 +124,7 @@ export function BudgetSettings() {
     } catch (error) {
       if (error.errorCode === 10) {
         setSelectedRow(row);
-        setOpen(true);
+        setOpenDeleteDialog(true);
       }
       console.log(error);
     }
@@ -123,7 +132,7 @@ export function BudgetSettings() {
 
   const handleClose = () => {
     setSelectedRow(null);
-    setOpen(false);
+    setOpenDeleteDialog(false);
   };
 
   const columns = [
@@ -137,7 +146,7 @@ export function BudgetSettings() {
     },
     {
       field: "categoryBudget",
-      headerName: "Category Budget",
+      headerName: "Monthly Budget",
       type: "number",
       width: 130,
       sortable: false,
@@ -197,36 +206,75 @@ export function BudgetSettings() {
 
   return (
     <>
-      <StripedDataGrid
-        apiRef={apiRef}
-        rows={tableData}
-        columns={columns}
-        slots={{ toolbar: GridToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
-          },
-        }}
-        //autoPageSize
-        autoHeight
-        density="compact"
-        editMode="row"
-        //checkboxSelection
-        disableRowSelectionOnClick
-        rowModesModel={rowModesModel}
-        isCellEditable={(params) =>
-          !params.row.header || params.field === "categoryName"
-        }
-        onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-        processRowUpdate={(updatedRow, originalRow) => {
-          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            if (updatedRow.header) return updateHeader(updatedRow);
-            else return updateCategory(updatedRow);
-          } else return originalRow;
-        }}
-      />
+      <Grid container spacing={2}>
+        {/* 
+    <Grid item xs={12}>
+      <Typography variant="h3">Testing</Typography>
+    </Grid> 
+    */}
+        <Grid item xs={12} md={2.5}>
+          <h3>testing</h3>
+          <p>result: ${(frequencyInput / 12) * paychequeInput}</p>
+        </Grid>
+        <Grid item xs={12} md={9.5}>
+          <TextField
+            id="pay-amount"
+            label="Avg Paycheque"
+            variant="filled"
+            value={paychequeInput}
+            onChange={(e) => setPaychequeInput(e.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">$</InputAdornment>
+              ),
+            }}
+            inputProps={{
+              type: "number",
+              inputMode: "numeric",
+            }}
+          />
+          <FormControl variant="filled" sx={{ mx: 1, minWidth: 120 }}>
+            <InputLabel id="Frequency-select-label">Frequency</InputLabel>
+            <Select
+              labelId="frequency-select-label"
+              id="frequency-select"
+              value={frequencyInput}
+              onChange={(e) => setFrequencyInput(e.target.value)}
+            >
+              {timeOptions.map((option) => (
+                <MenuItem key={option.timeOpID} value={option.timeOpLength}>
+                  {option.timeOpName}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <StripedDataGrid
+            apiRef={apiRef}
+            rows={tableData}
+            columns={columns}
+            //autoPageSize
+            autoHeight
+            density="compact"
+            editMode="row"
+            //checkboxSelection
+            disableRowSelectionOnClick
+            rowModesModel={rowModesModel}
+            isCellEditable={(params) =>
+              !params.row.header || params.field === "categoryName"
+            }
+            onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
+            processRowUpdate={(updatedRow, originalRow) => {
+              if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+                if (updatedRow.header) return updateHeader(updatedRow);
+                else return updateCategory(updatedRow);
+              } else return originalRow;
+            }}
+          />
+        </Grid>
+      </Grid>
+
       <Dialog
-        open={open}
+        open={openDeleteDialog}
         onClose={handleClose}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"

@@ -6,7 +6,11 @@ export default function SettingsLayout() {
 
   return (
     <>
-      <Tabs value={location.pathname} aria-label="settings nav tabs">
+      <Tabs
+        value={location.pathname}
+        sx={{ mb: 2 }}
+        aria-label="settings nav tabs"
+      >
         <Tab
           value={"/settings"}
           label="Budget Config"

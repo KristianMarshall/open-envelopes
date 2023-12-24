@@ -2,9 +2,10 @@ import { fetchWrapper } from "../../utils/api";
 import { buildMap } from "../../utils/common";
 
 export async function loader() {
-  let [categories, categoryGroups] = await Promise.all([
+  let [categories, categoryGroups, timeOptions] = await Promise.all([
     fetchWrapper({ url: "category" }),
     fetchWrapper({ url: "category/group" }),
+    fetchWrapper({ url: "settings/timeOptions" }),
   ]);
 
   //Removes built in categories and deleted categories
@@ -35,7 +36,7 @@ export async function loader() {
   //create id for each row for easier reference
   categories.forEach((row, index) => (row.id = index));
 
-  return { categories, categoryGroups, catGroupMap };
+  return { categories, categoryGroups, catGroupMap, timeOptions };
 }
 
 export { BudgetSettings } from "./BudgetSettings";
