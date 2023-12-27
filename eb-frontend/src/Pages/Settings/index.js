@@ -8,6 +8,8 @@ export async function loader() {
     fetchWrapper({ url: "settings/timeOptions" }),
   ]);
 
+  const paycheque = categories[0] || {};
+
   //Removes built in categories and deleted categories
   categories = categories.filter(
     (category) => category.catGroupID !== 1 && !category.categoryDeleted
@@ -36,7 +38,7 @@ export async function loader() {
   //create id for each row for easier reference
   categories.forEach((row, index) => (row.id = index));
 
-  return { categories, categoryGroups, catGroupMap, timeOptions };
+  return { categories, categoryGroups, catGroupMap, timeOptions, paycheque };
 }
 
 export { BudgetSettings } from "./BudgetSettings";

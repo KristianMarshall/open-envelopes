@@ -9,7 +9,11 @@ import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import { dataGridCurrency } from "../../utils/common";
+import {
+  currencyFormatter,
+  dataGridCurrency,
+  getCurrencyColour,
+} from "../../utils/common";
 import {
   Button,
   Dialog,
@@ -23,11 +27,18 @@ import {
   MenuItem,
   Select,
   TextField,
+  Typography,
 } from "@mui/material";
+import { Box, Stack } from "@mui/system";
 
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
-  const { categories = [], categoryGroups = [], timeOptions } = useLoaderData();
+  const {
+    categories = [],
+    categoryGroups = [],
+    timeOptions,
+    paycheque,
+  } = useLoaderData();
 
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
@@ -35,8 +46,19 @@ export function BudgetSettings() {
   const [tableData, setTableData] = useState(categories);
   const nextCategoryID = useRef(categories.length);
 
-  const [frequencyInput, setFrequencyInput] = useState("");
-  const [paychequeInput, setPaychequeInput] = useState("");
+  const [frequencyInput, setFrequencyInput] = useState(
+    timeOptions.find((option) => option.timeOpID === paycheque.timeOpID)
+      ?.timeOpLength || ""
+  );
+  const [paychequeInput, setPaychequeInput] = useState(
+    paycheque.categoryBudget || ""
+  );
+
+  const monthlyIncome = (frequencyInput / 12) * paychequeInput;
+  const totalBudgeted = tableData.reduce(
+    (acc, row) => (row?.categoryBudget || 0) + acc,
+    0
+  );
 
   useEffect(() => {
     setTableData(categories);
@@ -66,7 +88,7 @@ export function BudgetSettings() {
     }));
   }
 
-  async function updateCategory(updatedRow) {
+  async function apiCallUpdateCategory(updatedRow) {
     const response = await fetchWrapper({
       method: updatedRow.newRow ? "POST" : "PATCH",
       url: "category",
@@ -76,8 +98,14 @@ export function BudgetSettings() {
         categoryBudget: updatedRow.categoryBudget,
         categoryHidden: updatedRow.categoryHidden,
         catGroupID: updatedRow.catGroupID,
+        timeOpID: updatedRow.timeOpID,
       },
     });
+    return response;
+  }
+
+  async function updateCategory(updatedRow) {
+    const response = await apiCallUpdateCategory(updatedRow);
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
@@ -206,48 +234,92 @@ export function BudgetSettings() {
 
   return (
     <>
-      <Grid container spacing={2}>
-        {/* 
-    <Grid item xs={12}>
-      <Typography variant="h3">Testing</Typography>
-    </Grid> 
-    */}
+      <Grid container spacing={2} direction={"row-reverse"}>
         <Grid item xs={12} md={2.5}>
-          <h3>testing</h3>
-          <p>result: ${(frequencyInput / 12) * paychequeInput}</p>
+          <Stack
+            spacing={2}
+            sx={{
+              position: "sticky",
+              top: "100px",
+              zIndex: "speedDial-5",
+              backgroundColor: "background.default",
+            }}
+          >
+            <Box>
+              <Typography variant="h5">To Allocate in Budget</Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  color: getCurrencyColour(monthlyIncome - totalBudgeted),
+                  fontWeight: "bold",
+                }}
+              >
+                {currencyFormatter.format(monthlyIncome - totalBudgeted)}
+              </Typography>
+            </Box>
+            <div>
+              <Typography variant="h5">Monthly Income</Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  color: getCurrencyColour(monthlyIncome),
+                  fontWeight: "bold",
+                }}
+              >
+                {currencyFormatter.format(monthlyIncome)}
+              </Typography>
+            </div>
+
+            <TextField
+              id="pay-amount"
+              label="Avg Paycheque"
+              variant="filled"
+              fullWidth
+              value={paychequeInput}
+              onChange={(e) => setPaychequeInput(e.target.value)}
+              onBlur={(e) =>
+                apiCallUpdateCategory({
+                  categoryID: 1, //Available to budget ie paycheque
+                  categoryBudget: e.target.value,
+                })
+              }
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">$</InputAdornment>
+                ),
+              }}
+              inputProps={{
+                type: "number",
+                inputMode: "numeric",
+              }}
+            />
+            <FormControl variant="filled" fullWidth>
+              <InputLabel id="Frequency-select-label">Frequency</InputLabel>
+              <Select
+                labelId="frequency-select-label"
+                id="frequency-select"
+                value={frequencyInput}
+                fullWidth
+                onChange={(e) => {
+                  setFrequencyInput(e.target.value);
+                  apiCallUpdateCategory({
+                    categoryID: 1, //Available to budget ie paycheque
+                    timeOpID: timeOptions.find(
+                      (option) => option.timeOpLength === e.target.value
+                    ).timeOpID,
+                  });
+                }}
+              >
+                {timeOptions.map((option) => (
+                  <MenuItem key={option.timeOpID} value={option.timeOpLength}>
+                    {option.timeOpName}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Stack>
         </Grid>
         <Grid item xs={12} md={9.5}>
-          <TextField
-            id="pay-amount"
-            label="Avg Paycheque"
-            variant="filled"
-            value={paychequeInput}
-            onChange={(e) => setPaychequeInput(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">$</InputAdornment>
-              ),
-            }}
-            inputProps={{
-              type: "number",
-              inputMode: "numeric",
-            }}
-          />
-          <FormControl variant="filled" sx={{ mx: 1, minWidth: 120 }}>
-            <InputLabel id="Frequency-select-label">Frequency</InputLabel>
-            <Select
-              labelId="frequency-select-label"
-              id="frequency-select"
-              value={frequencyInput}
-              onChange={(e) => setFrequencyInput(e.target.value)}
-            >
-              {timeOptions.map((option) => (
-                <MenuItem key={option.timeOpID} value={option.timeOpLength}>
-                  {option.timeOpName}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
           <StripedDataGrid
             apiRef={apiRef}
             rows={tableData}

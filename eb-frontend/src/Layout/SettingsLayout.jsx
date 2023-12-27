@@ -8,7 +8,13 @@ export default function SettingsLayout() {
     <>
       <Tabs
         value={location.pathname}
-        sx={{ mb: 2 }}
+        sx={{
+          mb: 2,
+          position: "sticky",
+          top: "3.5rem",
+          zIndex: "speedDial",
+          backgroundColor: "background.default",
+        }}
         aria-label="settings nav tabs"
       >
         <Tab
