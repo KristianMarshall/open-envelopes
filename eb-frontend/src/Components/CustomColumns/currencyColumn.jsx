@@ -9,11 +9,6 @@ export const currencyColumn = {
   preProcessEditCellProps: (params) => {
     const hasError =
       isNaN(parseFloat(params.props.value)) || params.props.value === 0;
-    // if (hasError)
-    //   setSnackbar({
-    //     children: "Amount must be greater than 0",
-    //     severity: "error",
-    //   });
     return { ...params.props, error: hasError };
   },
   cellClassName: (params) => {
