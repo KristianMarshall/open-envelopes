@@ -102,9 +102,10 @@ const StripedDataGrid = ({ ...props }) => {
     >
       <StripedDataGridTheme
         {...props}
-        onProcessRowUpdateError={(params) =>
-          setSnackbar({ children: params.message, severity: "error" })
-        }
+        onProcessRowUpdateError={(params) => {
+          if (params.message !== "new row")
+            setSnackbar({ children: params.message, severity: "error" });
+        }}
         onColumnVisibilityModelChange={(newModel) =>
           setTableWidth(calcTableWidth(props.columns, newModel))
         }

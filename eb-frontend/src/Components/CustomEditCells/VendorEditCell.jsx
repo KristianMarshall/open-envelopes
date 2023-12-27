@@ -52,7 +52,7 @@ export function VendorEditCell(props) {
       freeSolo
       clearOnBlur
       selectOnFocus
-      value={vendorMap[value]}
+      value={vendorMap[value] || ""}
       onChange={(e, value, reason) => handleChange(value, reason)}
       options={vendors}
       groupBy={(option) =>
