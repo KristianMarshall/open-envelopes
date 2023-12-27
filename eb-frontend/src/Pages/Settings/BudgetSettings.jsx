@@ -1,15 +1,19 @@
 import {
   GridActionsCellItem,
   GridRowModes,
-  GridToolbar,
   useGridApiRef,
 } from "@mui/x-data-grid";
+import Grid from "@mui/material/Unstable_Grid2";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import { dataGridCurrency } from "../../utils/common";
+import {
+  currencyFormatter,
+  dataGridCurrency,
+  getCurrencyColour,
+} from "../../utils/common";
 import {
   Button,
   Dialog,
@@ -17,17 +21,44 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControl,
+  InputAdornment,
+  InputLabel,
+  MenuItem,
+  Select,
+  TextField,
+  Typography,
 } from "@mui/material";
+import { Box, Stack } from "@mui/system";
 
-export default function Settings() {
+export function BudgetSettings() {
   const apiRef = useGridApiRef();
-  const { categories = [], categoryGroups = [] } = useLoaderData();
+  const {
+    categories = [],
+    categoryGroups = [],
+    timeOptions,
+    paycheque,
+  } = useLoaderData();
 
-  const [open, setOpen] = useState(false);
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(categories);
   const nextCategoryID = useRef(categories.length);
+
+  const [frequencyInput, setFrequencyInput] = useState(
+    timeOptions.find((option) => option.timeOpID === paycheque.timeOpID)
+      ?.timeOpLength || ""
+  );
+  const [paychequeInput, setPaychequeInput] = useState(
+    paycheque.categoryBudget || ""
+  );
+
+  const monthlyIncome = (frequencyInput / 12) * paychequeInput;
+  const totalBudgeted = tableData.reduce(
+    (acc, row) => (row?.categoryBudget || 0) + acc,
+    0
+  );
 
   useEffect(() => {
     setTableData(categories);
@@ -57,7 +88,7 @@ export default function Settings() {
     }));
   }
 
-  async function updateCategory(updatedRow) {
+  async function apiCallUpdateCategory(updatedRow) {
     const response = await fetchWrapper({
       method: updatedRow.newRow ? "POST" : "PATCH",
       url: "category",
@@ -67,8 +98,14 @@ export default function Settings() {
         categoryBudget: updatedRow.categoryBudget,
         categoryHidden: updatedRow.categoryHidden,
         catGroupID: updatedRow.catGroupID,
+        timeOpID: updatedRow.timeOpID,
       },
     });
+    return response;
+  }
+
+  async function updateCategory(updatedRow) {
+    const response = await apiCallUpdateCategory(updatedRow);
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
@@ -115,7 +152,7 @@ export default function Settings() {
     } catch (error) {
       if (error.errorCode === 10) {
         setSelectedRow(row);
-        setOpen(true);
+        setOpenDeleteDialog(true);
       }
       console.log(error);
     }
@@ -123,7 +160,7 @@ export default function Settings() {
 
   const handleClose = () => {
     setSelectedRow(null);
-    setOpen(false);
+    setOpenDeleteDialog(false);
   };
 
   const columns = [
@@ -137,7 +174,7 @@ export default function Settings() {
     },
     {
       field: "categoryBudget",
-      headerName: "Category Budget",
+      headerName: "Monthly Budget",
       type: "number",
       width: 130,
       sortable: false,
@@ -197,36 +234,119 @@ export default function Settings() {
 
   return (
     <>
-      <StripedDataGrid
-        apiRef={apiRef}
-        rows={tableData}
-        columns={columns}
-        slots={{ toolbar: GridToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
-          },
-        }}
-        //autoPageSize
-        autoHeight
-        density="compact"
-        editMode="row"
-        //checkboxSelection
-        disableRowSelectionOnClick
-        rowModesModel={rowModesModel}
-        isCellEditable={(params) =>
-          !params.row.header || params.field === "categoryName"
-        }
-        onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-        processRowUpdate={(updatedRow, originalRow) => {
-          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            if (updatedRow.header) return updateHeader(updatedRow);
-            else return updateCategory(updatedRow);
-          } else return originalRow;
-        }}
-      />
+      <Grid container spacing={2} direction={"row-reverse"}>
+        <Grid item xs={12} md={2.5}>
+          <Stack
+            spacing={2}
+            sx={{
+              position: "sticky",
+              top: "100px",
+              zIndex: "speedDial-5",
+              backgroundColor: "background.default",
+            }}
+          >
+            <Box>
+              <Typography variant="h5">To Allocate in Budget</Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  color: getCurrencyColour(monthlyIncome - totalBudgeted),
+                  fontWeight: "bold",
+                }}
+              >
+                {currencyFormatter.format(monthlyIncome - totalBudgeted)}
+              </Typography>
+            </Box>
+            <div>
+              <Typography variant="h5">Monthly Income</Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  color: getCurrencyColour(monthlyIncome),
+                  fontWeight: "bold",
+                }}
+              >
+                {currencyFormatter.format(monthlyIncome)}
+              </Typography>
+            </div>
+
+            <TextField
+              id="pay-amount"
+              label="Avg Paycheque"
+              variant="filled"
+              fullWidth
+              value={paychequeInput}
+              onChange={(e) => setPaychequeInput(e.target.value)}
+              onBlur={(e) =>
+                apiCallUpdateCategory({
+                  categoryID: 1, //Available to budget ie paycheque
+                  categoryBudget: e.target.value,
+                })
+              }
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">$</InputAdornment>
+                ),
+              }}
+              inputProps={{
+                type: "number",
+                inputMode: "numeric",
+              }}
+            />
+            <FormControl variant="filled" fullWidth>
+              <InputLabel id="Frequency-select-label">Frequency</InputLabel>
+              <Select
+                labelId="frequency-select-label"
+                id="frequency-select"
+                value={frequencyInput}
+                fullWidth
+                onChange={(e) => {
+                  setFrequencyInput(e.target.value);
+                  apiCallUpdateCategory({
+                    categoryID: 1, //Available to budget ie paycheque
+                    timeOpID: timeOptions.find(
+                      (option) => option.timeOpLength === e.target.value
+                    ).timeOpID,
+                  });
+                }}
+              >
+                {timeOptions.map((option) => (
+                  <MenuItem key={option.timeOpID} value={option.timeOpLength}>
+                    {option.timeOpName}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Stack>
+        </Grid>
+        <Grid item xs={12} md={9.5}>
+          <StripedDataGrid
+            apiRef={apiRef}
+            rows={tableData}
+            columns={columns}
+            //autoPageSize
+            autoHeight
+            density="compact"
+            editMode="row"
+            //checkboxSelection
+            disableRowSelectionOnClick
+            rowModesModel={rowModesModel}
+            isCellEditable={(params) =>
+              !params.row.header || params.field === "categoryName"
+            }
+            onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
+            processRowUpdate={(updatedRow, originalRow) => {
+              if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+                if (updatedRow.header) return updateHeader(updatedRow);
+                else return updateCategory(updatedRow);
+              } else return originalRow;
+            }}
+          />
+        </Grid>
+      </Grid>
+
       <Dialog
-        open={open}
+        open={openDeleteDialog}
         onClose={handleClose}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
