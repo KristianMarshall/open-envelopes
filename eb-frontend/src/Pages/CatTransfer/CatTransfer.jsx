@@ -4,23 +4,45 @@ import {
   GridToolbarDensitySelector,
   GridToolbarExport,
   GridToolbarQuickFilter,
-  useGridApiContext,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { Add, Delete } from "@mui/icons-material";
-import { Alert, Button, Snackbar } from "@mui/material";
+import { Add, Delete, Paid } from "@mui/icons-material";
+import { Alert, Button, Snackbar, Tooltip } from "@mui/material";
 import { useRef, useState } from "react";
-import { dataGridCurrency, equalRow } from "../../utils/common";
+import {
+  currencyFormatter,
+  dataGridCurrency,
+  equalRow,
+} from "../../utils/common";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
+import { Stack } from "@mui/system";
+
 async function autoCatTrans() {
-  await fetchWrapper({
+  const result = await fetchWrapper({
     method: "POST",
     url: "envelope-transfer/autoTransfer",
   });
+  return result;
+}
+
+async function insertCatTransferRow(
+  apiRef,
+  nextId,
+  newRow = {
+    catTranID: nextId,
+    catTranDate: DateTime.now(),
+    fromCategoryID: 1, //Available to Budget
+    toCategoryID: "",
+    newRow: true,
+  }
+) {
+  apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+  apiRef.current.updateRows([newRow]);
+  apiRef.current.startRowEditMode({ id: newRow.catTranID });
 }
 
 async function saveCatTransferRow(updatedRow, apiRef) {
@@ -68,54 +90,62 @@ async function deleteCatTransferRow(row, apiRef) {
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
-//TODO: move to stripedDataGrid
-function TableToolbar() {
-  const revalidator = useRevalidator();
-  const apiRef = useGridApiContext();
-  const nextCatTranID = useRef(0);
-
-  return (
-    <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
-      <div>
-        <GridToolbarDensitySelector />
-        <GridToolbarExport />
-        <Button
-          startIcon={<Add />}
-          size="small"
-          onClick={() => {
-            let newRow = {
-              catTranID: nextCatTranID.current--,
-              catTranDate: DateTime.now(),
-              fromCategoryID: 1, //Available to Budget
-              toCategoryID: "",
-              newRow: true,
-            };
-            apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
-            apiRef.current.updateRows([newRow]);
-            apiRef.current.startRowEditMode({ id: newRow.catTranID });
-          }}
-        >
-          add row
-        </Button>
-        <Button
-          size="small"
-          onClick={async () => {
-            await autoCatTrans();
-            revalidator.revalidate();
-          }}
-        >
-          Got Paid
-        </Button>
-      </div>
-      <GridToolbarQuickFilter />
-    </GridToolbarContainer>
-  );
-}
-
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
-  const { catTransfer, categories } = useLoaderData();
+  const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+
+  //TODO: move to stripedDataGrid
+  function TableToolbar() {
+    const revalidator = useRevalidator();
+    const nextCatTranID = useRef(0);
+
+    return (
+      <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
+        <Stack direction="row" spacing={1.5}>
+          <GridToolbarDensitySelector />
+          <GridToolbarExport />
+          <Button
+            startIcon={<Add />}
+            size="small"
+            onClick={() =>
+              insertCatTransferRow(apiRef, nextCatTranID.current--)
+            }
+          >
+            add row
+          </Button>
+          <Tooltip
+            placement="top"
+            title={
+              autoTransferTotal > 0
+                ? `Requires ${currencyFormatter.format(
+                    autoTransferTotal
+                  )} in Available to Budget`
+                : "No transfers to make"
+            }
+            arrow
+          >
+            <Button
+              startIcon={<Paid />}
+              size="small"
+              onClick={async () => {
+                const result = await autoCatTrans();
+                if (result.affectedRows === 0)
+                  setSnackbar({
+                    children: "No transfers to make",
+                    severity: "info",
+                  });
+                else revalidator.revalidate();
+              }}
+            >
+              Got Paid
+            </Button>
+          </Tooltip>
+        </Stack>
+        <GridToolbarQuickFilter />
+      </GridToolbarContainer>
+    );
+  }
 
   const columns = [
     {

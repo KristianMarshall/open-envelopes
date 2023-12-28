@@ -14,7 +14,7 @@
     "mysql2": "^3.6.2"
   },
   "scripts": {
-    "start": "nodemon index.js"
+    "start": "nodemon -e js,sql,json index.js"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"
