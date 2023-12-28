@@ -1,5 +1,11 @@
 const ApiError = require("../../utils/ApiError");
-const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const {
+  querySql,
+  tableInsert,
+  tableUpdate,
+  tableDelete,
+  autoCatTransferSQL,
+} = require("../db");
 
 const tableName = "categoryTransfer";
 
@@ -34,9 +40,15 @@ function deleteCatTransfer(id) {
   return tableDelete(tableName, "catTranID", id);
 }
 
-function autoCatTransfer() {
-  const query = `CALL autoCatTrans();`;
-  return querySql(query);
+async function autoCatTransfer() {
+  const newCatTransfers = (await querySql(autoCatTransferSQL))[2];
+  return newCatTransfers;
+}
+
+async function autoCatTransferInsert() {
+  const insertCatTransfers = autoCatTransferSQL.replace("--", ""); //removed the comment on the insert statement
+  const newCatTransfers = (await querySql(insertCatTransfers))[2];
+  return newCatTransfers;
 }
 
 module.exports = {
@@ -45,4 +57,5 @@ module.exports = {
   updateCatTransfer,
   deleteCatTransfer,
   autoCatTransfer,
+  autoCatTransferInsert,
 };

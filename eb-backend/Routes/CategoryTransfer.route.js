@@ -50,14 +50,25 @@ router
     }
   });
 
-router.route("/envelope-transfer/autoTransfer").post(async (req, res, next) => {
-  try {
-    const catTransfer = await catTransferTable.autoCatTransfer();
-    res.send(catTransfer);
-  } catch (error) {
-    error.status = 500;
-    next(error);
-  }
-});
+router
+  .route("/envelope-transfer/autoTransfer")
+  .get(async (req, res, next) => {
+    try {
+      const catTransfer = await catTransferTable.autoCatTransfer();
+      res.send(catTransfer);
+    } catch (error) {
+      error.status = 500;
+      next(error);
+    }
+  })
+  .post(async (req, res, next) => {
+    try {
+      const catTransfer = await catTransferTable.autoCatTransferInsert();
+      res.send(catTransfer);
+    } catch (error) {
+      error.status = 500;
+      next(error);
+    }
+  });
 
 module.exports = router;
