@@ -1,6 +1,6 @@
 import Grid from "@mui/material/Unstable_Grid2";
 import { Outlet } from "react-router-dom";
-import AccountBalance from "../../Components/AccountBalance";
+import RightSidebar from "../../Components/RightSidebar";
 import { useState } from "react";
 
 export default function AccountBalanceLayout() {
@@ -13,7 +13,7 @@ export default function AccountBalanceLayout() {
       </Grid> 
       */}
       <Grid item xs={12} md={isOpen ? 2.5 : 1}>
-        <AccountBalance isOpen={isOpen} setIsOpen={setIsOpen} />
+        <RightSidebar isOpen={isOpen} setIsOpen={setIsOpen} />
       </Grid>
       <Grid item xs={12} md={isOpen ? 9.5 : 11}>
         <Outlet />
