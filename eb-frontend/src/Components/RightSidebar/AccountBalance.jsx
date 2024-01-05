@@ -7,85 +7,42 @@ import {
 } from "@mui/material";
 import { useLoaderData } from "react-router-dom";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
-import {
-  ExpandLess,
-  WatchLater,
-  WatchLaterOutlined,
-} from "@mui/icons-material";
+import { WatchLater, WatchLaterOutlined } from "@mui/icons-material";
 import { useState } from "react";
 
-export default function AccountBalance({ isOpen, setIsOpen, isSmaller }) {
+export default function AccountBalance() {
   const { accounts } = useLoaderData();
   const [viewPending, setViewPending] = useState(false);
 
   return (
     <>
-      <ListItem
-        disableGutters
-        secondaryAction={
-          <IconButton
-            sx={{
-              transform: !isSmaller && !isOpen && "translateY(1px)",
-            }}
-            onClick={() => setIsOpen(!isOpen)}
-          >
-            <Tooltip title="Toggle Accounts" placement="top">
-              <ExpandLess
-                sx={{
-                  transform: isOpen
-                    ? isSmaller
-                      ? "scale(1,1)"
-                      : "rotate(90deg) scale(1,1)"
-                    : isSmaller
-                    ? "scale(1,-1)"
-                    : "rotate(90deg) scale(1,-1)",
-                  transition: "transform 0.4s",
-                  right: !isOpen && "0.5rem",
-                }}
-              />
-            </Tooltip>
-          </IconButton>
-        }
-      >
-        <Typography
-          sx={{ visibility: !isOpen && !isSmaller && "hidden" }}
-          variant="h5"
-        >
-          Accounts
-        </Typography>
+      <ListItem>
+        <Typography variant="h5">Accounts</Typography>
         <Tooltip title="Pending" placement="top">
-          <IconButton
-            sx={{ display: !isOpen && !isSmaller && "none" }}
-            size="small"
-            onClick={() => setViewPending(!viewPending)}
-          >
+          <IconButton size="small" onClick={() => setViewPending(!viewPending)}>
             {viewPending ? <WatchLater /> : <WatchLaterOutlined />}
           </IconButton>
         </Tooltip>
       </ListItem>
-      {isOpen &&
-        accounts.map((account) => {
-          const balance = viewPending
-            ? account.pendingBalance
-            : account.balance;
-          const balanceFormatted = currencyFormatter.format(balance);
-          return (
-            <ListItem
-              key={account.accountID}
-              disableGutters
-              secondaryAction={
-                <ListItemText
-                  primary={balanceFormatted}
-                  primaryTypographyProps={{
-                    color: getCurrencyColour(balance),
-                  }}
-                />
-              }
-            >
-              <ListItemText primary={account.accountName} />
-            </ListItem>
-          );
-        })}
+      {accounts.map((account) => {
+        const balance = viewPending ? account.pendingBalance : account.balance;
+        const balanceFormatted = currencyFormatter.format(balance);
+        return (
+          <ListItem
+            key={account.accountID}
+            secondaryAction={
+              <ListItemText
+                primary={balanceFormatted}
+                primaryTypographyProps={{
+                  color: getCurrencyColour(balance),
+                }}
+              />
+            }
+          >
+            <ListItemText primary={account.accountName} />
+          </ListItem>
+        );
+      })}
       <ListItem>
         <ListItemText />
       </ListItem>
