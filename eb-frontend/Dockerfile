@@ -5,20 +5,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends dumb-init
 # Create app directory
 WORKDIR /app
 
-# Install app dependencies
-# A wildcard is used to ensure both package.json AND package-lock.json are copied
-# where available (npm@5+)
-COPY package*.json ./
+# Bundle app source
+COPY . .
 
-COPY yarn.lock ./
-
+#enable newer yarn version
 RUN corepack enable
 
 RUN yarn install
-# If you are building your code for production
-# RUN npm ci --only=production
-
-# Bundle app source
-COPY . .
 
 CMD [ "dumb-init", "yarn", "dev" ]
