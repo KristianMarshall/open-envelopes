@@ -12,6 +12,8 @@ COPY package*.json ./
 
 COPY yarn.lock ./
 
+RUN corepack enable
+
 RUN yarn install
 # If you are building your code for production
 # RUN npm ci --only=production
