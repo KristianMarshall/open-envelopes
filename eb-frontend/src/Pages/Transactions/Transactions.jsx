@@ -91,6 +91,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
       url: "transaction",
       body: {
         ...updatedRow,
+        vendorID: updatedRow.vendorID || undefined,
         transactionDate: updatedRow.transactionDate.toISODate(),
         newRow: undefined,
       },
