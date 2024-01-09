@@ -13,6 +13,7 @@ import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
 import { useMemo, useState } from "react";
 import { Container } from "@mui/system";
+import { RightSidebarContext } from "../Components/RightSidebar";
 
 const mainTheme = {
   components: {
@@ -62,6 +63,16 @@ export default function MainLayout() {
   const theme = useMemo(
     () =>
       createTheme({
+        breakpoints: {
+          values: {
+            xs: 0,
+            sm: 600,
+            md: 900,
+            lg: 1200,
+            bg: 1050,
+            xl: 1536,
+          },
+        },
         palette: {
           mode: darkMode ? "dark" : "light",
         },
@@ -74,38 +85,43 @@ export default function MainLayout() {
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(isLarger);
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
       <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <Box sx={{ display: "flex", width: "100%" }}>
-          <TopBar
-            sidebarOpen={sidebarOpen}
-            setSidebarOpen={setSidebarOpen}
-            darkMode={darkMode}
-            setDarkMode={setDarkMode}
-          />
-          <Sidebar
-            sidebarOpen={sidebarOpen}
-            setSidebarOpen={setSidebarOpen}
-            isSmall={isSmall}
-          />
-          <Box
-            component="main"
-            sx={{
-              flexGrow: 1,
-              p: { xs: 2, sm: 3 },
-              minWidth: isSmall ? "100vw" : undefined,
-              // width: "100%",
-            }}
-          >
-            <Container maxWidth="xl" disableGutters>
-              <Toolbar />
-              <Outlet />
-            </Container>
+        <RightSidebarContext.Provider
+          value={{ rightSidebarOpen, setRightSidebarOpen }}
+        >
+          <CssBaseline />
+          <Box sx={{ display: "flex", width: "100%" }}>
+            <TopBar
+              sidebarOpen={sidebarOpen}
+              setSidebarOpen={setSidebarOpen}
+              darkMode={darkMode}
+              setDarkMode={setDarkMode}
+            />
+            <Sidebar
+              sidebarOpen={sidebarOpen}
+              setSidebarOpen={setSidebarOpen}
+              isSmall={isSmall}
+            />
+            <Box
+              component="main"
+              sx={{
+                flexGrow: 1,
+                px: { xs: 2, sm: 3 },
+                minWidth: isSmall ? "100vw" : undefined,
+                // width: "100%",
+              }}
+            >
+              <Container maxWidth="xl" disableGutters>
+                <Toolbar />
+                <Outlet />
+              </Container>
+            </Box>
           </Box>
-        </Box>
+        </RightSidebarContext.Provider>
       </ThemeProvider>
     </LocalizationProvider>
   );

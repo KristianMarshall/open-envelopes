@@ -1,7 +1,9 @@
+//Layouts
 import MainLayout from "../Layout/MainLayout";
-import AccountBalanceLayout, {
-  loader as accountBalanceLoader,
-} from "../Layout/AccountBalanceLayout";
+import RightSidebarLayout, {
+  loader as rightSidebarLoader,
+} from "../Layout/RightSidebarLayout";
+import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
 import Testing, { loader as testingLoader } from "../Pages/Testing";
@@ -14,7 +16,12 @@ import AccountReports, {
 } from "../Pages/AccountReports";
 import CatTransfer, { loader as catTranLoader } from "../Pages/CatTransfer";
 import { routes } from "./routes";
-import Settings, { loader as settingsLoader } from "../Pages/Settings";
+import {
+  BudgetSettings,
+  AccountSettings,
+  VendorSettings,
+  loader as budgetSettingsLoader,
+} from "../Pages/Settings";
 
 export const mainRoutes = [
   {
@@ -23,9 +30,9 @@ export const mainRoutes = [
     errorElement: <Error />,
     children: [
       {
-        loader: accountBalanceLoader,
+        loader: rightSidebarLoader,
         errorElement: <Error />,
-        element: <AccountBalanceLayout />,
+        element: <RightSidebarLayout />,
         children: [
           {
             index: true,
@@ -61,9 +68,26 @@ export const mainRoutes = [
       },
       {
         path: routes.settings,
-        loader: settingsLoader,
         errorElement: <Error />,
-        element: <Settings />,
+        element: <SettingsLayout />,
+        children: [
+          {
+            index: true,
+            loader: budgetSettingsLoader,
+            errorElement: <Error />,
+            element: <BudgetSettings />,
+          },
+          {
+            path: "accounts",
+            errorElement: <Error />,
+            element: <AccountSettings />,
+          },
+          {
+            path: "vendors",
+            errorElement: <Error />,
+            element: <VendorSettings />,
+          },
+        ],
       },
     ],
   },

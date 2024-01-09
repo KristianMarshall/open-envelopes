@@ -1,5 +1,7 @@
 const mysql = require("mysql2");
 const { DateTime } = require("luxon");
+const fs = require("fs");
+const path = require("path");
 
 const connectionInfo = {
   host: process.env.MYSQL_HOST,
@@ -18,6 +20,10 @@ const connectionInfo = {
 };
 
 const pool = mysql.createPool(connectionInfo);
+
+const autoCatTransferSQL = fs
+  .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
+  .toString();
 
 /**
  * Executes a SQL query on the MySQL database.
@@ -116,4 +122,5 @@ module.exports = {
   tableUpdate,
   tableDelete,
   pool,
+  autoCatTransferSQL,
 };

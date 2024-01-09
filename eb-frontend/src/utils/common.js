@@ -17,6 +17,17 @@ export const dataGridCurrency = (params) => {
   return params.value === undefined ? params.value : value;
 };
 
+export const getCurrencyColour = (value) => {
+  switch (true) {
+    case value > 0:
+      return "success.light";
+    case value < 0:
+      return "error.light";
+    default:
+      return undefined;
+  }
+};
+
 /**
  * Builds a map from an array of objects using a specified key.
  *

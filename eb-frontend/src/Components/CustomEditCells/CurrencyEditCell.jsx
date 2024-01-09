@@ -32,16 +32,38 @@ export function CurrencyEditCell(props) {
   const apiRef = useGridApiContext();
   const inputRef = useRef(null);
 
+  const handleChange = useCallback(
+    async (value) => {
+      if (currentValue[0] === "=") {
+        try {
+          value = parser.parse(value.slice(1));
+        } catch (e) {
+          value = NaN;
+        }
+      }
+      await apiRef.current.setEditCellValue({
+        id,
+        field,
+        value,
+      });
+    },
+    [apiRef, id, field, currentValue]
+  );
+
   const handleKeyPress = useCallback(
     (event) => {
-      if (event.key === "=") {
-        event.preventDefault();
-        if (currentValue[0] === "=")
-          setCurrentValue(parser.parse(currentValue.slice(1)));
-        else setCurrentValue("=" + currentValue.toString());
+      switch (event.key) {
+        case "=":
+          event.preventDefault();
+          if (currentValue[0] === "=")
+            setCurrentValue(parser.parse(currentValue.slice(1)));
+          else setCurrentValue("=" + currentValue.toString());
+          break;
+        case "Enter":
+          handleChange(currentValue);
       }
     },
-    [currentValue, setCurrentValue]
+    [currentValue, handleChange]
   );
 
   useEffect(() => {
@@ -52,21 +74,6 @@ export function CurrencyEditCell(props) {
       input.removeEventListener("keydown", handleKeyPress);
     };
   }, [handleKeyPress]);
-
-  const handleChange = async ({ currentTarget: { value } }) => {
-    if (currentValue[0] === "=") {
-      try {
-        value = parser.parse(value.slice(1));
-      } catch (e) {
-        value = NaN;
-      }
-    }
-    await apiRef.current.setEditCellValue({
-      id,
-      field,
-      value,
-    });
-  };
 
   useEffect(() => {
     if (currentValue[0] === "=") {
@@ -90,8 +97,8 @@ export function CurrencyEditCell(props) {
         <TextField
           autoComplete="off"
           value={currentValue}
-          onBlur={handleChange}
-          onChange={({ currentTarget: { value } }) => setCurrentValue(value)}
+          onBlur={(e) => handleChange(e.target.value)}
+          onChange={(e) => setCurrentValue(e.target.value)}
           error={error}
           label="Currency Input"
           InputProps={{

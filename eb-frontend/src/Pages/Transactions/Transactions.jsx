@@ -11,7 +11,7 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
 import {
@@ -91,6 +91,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
       url: "transaction",
       body: {
         ...updatedRow,
+        vendorID: updatedRow.vendorID || undefined,
         transactionDate: updatedRow.transactionDate.toISODate(),
         newRow: undefined,
       },
@@ -114,9 +115,10 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
 }
 
 export default function Transactions() {
-  let revalidator = useRevalidator();
+  const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const { transactions, accounts, categories, vendors } = useLoaderData();
+  const [tableData] = useState(transactions || []);
 
   const columns = [
     {
@@ -133,6 +135,10 @@ export default function Transactions() {
       field: "categoryID",
       headerName: "Envelope",
       ...categoryColumn(categories),
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value === "";
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "accountID",
@@ -144,6 +150,10 @@ export default function Transactions() {
       getOptionLabel: (value) => value.accountName,
       valueOptions: accounts || [],
       renderEditCell: (params) => <AccountEditCell {...params} />,
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value === "";
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "vendorID",
@@ -197,7 +207,7 @@ export default function Transactions() {
     <StripedDataGrid
       apiRef={apiRef}
       getRowId={(row) => row.transactionID}
-      rows={transactions || []}
+      rows={tableData}
       columns={columns}
       //pageSizeOptions={[5]}
       slots={{ toolbar: TableToolbar }}
@@ -212,7 +222,13 @@ export default function Transactions() {
       //checkboxSelection
       disableRowSelectionOnClick
       processRowUpdate={async (updatedRow, originalRow) => {
-        if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
+        if (
+          updatedRow.categoryID === "" ||
+          updatedRow.accountID === "" ||
+          !updatedRow.transactionAmt
+        )
+          throw new Error("new row");
+        if (!equalRow(updatedRow, originalRow)) {
           const savedRow = await saveTransactionRow(updatedRow, apiRef);
           //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
           revalidator.revalidate();

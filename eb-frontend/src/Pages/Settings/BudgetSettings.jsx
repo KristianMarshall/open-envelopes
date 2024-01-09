@@ -1,9 +1,9 @@
 import {
   GridActionsCellItem,
   GridRowModes,
-  GridToolbar,
   useGridApiRef,
 } from "@mui/x-data-grid";
+import Grid from "@mui/material/Unstable_Grid2";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
@@ -17,13 +17,20 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  Drawer,
+  Toolbar,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
+import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 
-export default function Settings() {
+export function BudgetSettings() {
   const apiRef = useGridApiRef();
+  const theme = useTheme();
+  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
   const { categories = [], categoryGroups = [] } = useLoaderData();
 
-  const [open, setOpen] = useState(false);
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(categories);
@@ -57,7 +64,7 @@ export default function Settings() {
     }));
   }
 
-  async function updateCategory(updatedRow) {
+  async function apiCallUpdateCategory(updatedRow) {
     const response = await fetchWrapper({
       method: updatedRow.newRow ? "POST" : "PATCH",
       url: "category",
@@ -67,8 +74,14 @@ export default function Settings() {
         categoryBudget: updatedRow.categoryBudget,
         categoryHidden: updatedRow.categoryHidden,
         catGroupID: updatedRow.catGroupID,
+        timeOpID: updatedRow.timeOpID,
       },
     });
+    return response;
+  }
+
+  async function updateCategory(updatedRow) {
+    const response = await apiCallUpdateCategory(updatedRow);
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
@@ -115,7 +128,7 @@ export default function Settings() {
     } catch (error) {
       if (error.errorCode === 10) {
         setSelectedRow(row);
-        setOpen(true);
+        setOpenDeleteDialog(true);
       }
       console.log(error);
     }
@@ -123,7 +136,7 @@ export default function Settings() {
 
   const handleClose = () => {
     setSelectedRow(null);
-    setOpen(false);
+    setOpenDeleteDialog(false);
   };
 
   const columns = [
@@ -137,7 +150,7 @@ export default function Settings() {
     },
     {
       field: "categoryBudget",
-      headerName: "Category Budget",
+      headerName: "Monthly Budget",
       type: "number",
       width: 130,
       sortable: false,
@@ -197,36 +210,52 @@ export default function Settings() {
 
   return (
     <>
-      <StripedDataGrid
-        apiRef={apiRef}
-        rows={tableData}
-        columns={columns}
-        slots={{ toolbar: GridToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
-          },
-        }}
-        //autoPageSize
-        autoHeight
-        density="compact"
-        editMode="row"
-        //checkboxSelection
-        disableRowSelectionOnClick
-        rowModesModel={rowModesModel}
-        isCellEditable={(params) =>
-          !params.row.header || params.field === "categoryName"
-        }
-        onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-        processRowUpdate={(updatedRow, originalRow) => {
-          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            if (updatedRow.header) return updateHeader(updatedRow);
-            else return updateCategory(updatedRow);
-          } else return originalRow;
-        }}
-      />
+      <Grid container spacing={2} direction={"row-reverse"}>
+        <Grid item xs={12} lg={3}>
+          {!isLarger && (
+            <BudgetSettingsSidebar
+              tableData={tableData}
+              apiCallUpdateCategory={apiCallUpdateCategory}
+            />
+          )}
+        </Grid>
+
+        <Grid item xs={12} lg={9}>
+          <StripedDataGrid
+            apiRef={apiRef}
+            rows={tableData}
+            columns={columns}
+            //autoPageSize
+            autoHeight
+            density="compact"
+            editMode="row"
+            //checkboxSelection
+            disableRowSelectionOnClick
+            rowModesModel={rowModesModel}
+            isCellEditable={(params) =>
+              !params.row.header || params.field === "categoryName"
+            }
+            onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
+            processRowUpdate={(updatedRow, originalRow) => {
+              if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+                if (updatedRow.header) return updateHeader(updatedRow);
+                else return updateCategory(updatedRow);
+              } else return originalRow;
+            }}
+          />
+        </Grid>
+      </Grid>
+
+      <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
+        <Toolbar />
+        <BudgetSettingsSidebar
+          tableData={tableData}
+          apiCallUpdateCategory={apiCallUpdateCategory}
+        />
+      </Drawer>
+
       <Dialog
-        open={open}
+        open={openDeleteDialog}
         onClose={handleClose}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"

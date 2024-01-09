@@ -16,15 +16,15 @@
       "internalConsoleOptions": "neverOpen"
     },
     {
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen",
       "name": "Backend",
-      "program": "${workspaceFolder}/eb-backend/index.js",
       "request": "launch",
-      "restart": true,
-      "runtimeExecutable": "nodemon",
+      "runtimeArgs": ["start"],
+      "runtimeExecutable": "yarn",
       "skipFiles": ["<node_internals>/**"],
-      "type": "node"
+      "cwd": "${workspaceFolder}/eb-backend/",
+      "type": "node",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
     }
   ],
   "compounds": [
