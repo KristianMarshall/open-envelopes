@@ -2,13 +2,28 @@ import {
   Brightness4,
   Brightness7,
   DeveloperMode,
+  ExpandLess,
   Menu,
 } from "@mui/icons-material";
-import { AppBar, IconButton, Toolbar, Typography } from "@mui/material";
+import {
+  AppBar,
+  IconButton,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useContext } from "react";
+import { RightSidebarContext } from "../RightSidebar";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
+  const { rightSidebarOpen, setRightSidebarOpen } =
+    useContext(RightSidebarContext);
+
   return (
-    <AppBar position="fixed">
+    <AppBar
+      sx={(theme) => ({ zIndex: theme.zIndex.drawer + 5 })}
+      position="fixed"
+    >
       <Toolbar>
         <IconButton
           color="inherit"
@@ -21,6 +36,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
         >
           <Menu />
         </IconButton>
+
         <img
           src="/android-chrome-192x192.png"
           alt="logo"
@@ -28,6 +44,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
           height="30"
           style={{ margin: ".5rem", marginBottom: "1rem" }}
         />
+
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           Envelope Budget
           {import.meta.env.MODE === "development" && (
@@ -38,13 +55,37 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
           )}
         </Typography>
 
-        <IconButton
-          color="inherit"
-          aria-label="toggle dark mode"
-          onClick={() => setDarkMode(!darkMode)}
+        <Tooltip
+          title={`Toggle ${darkMode ? "Light" : "Dark"} Mode`}
+          enterDelay={750}
         >
-          {!darkMode ? <Brightness4 /> : <Brightness7 />}
-        </IconButton>
+          <IconButton
+            color="inherit"
+            aria-label="toggle dark mode"
+            onClick={() => setDarkMode(!darkMode)}
+          >
+            {!darkMode ? <Brightness4 /> : <Brightness7 />}
+          </IconButton>
+        </Tooltip>
+        {
+          <Tooltip title="Toggle Envelope Sidebar" enterDelay={750}>
+            <IconButton
+              color="inherit"
+              aria-label="toggle-right-sidebar"
+              onClick={() => setRightSidebarOpen(!rightSidebarOpen)}
+            >
+              <ExpandLess
+                sx={{
+                  transform: rightSidebarOpen
+                    ? "rotate(90deg) scale(1,1)"
+                    : "rotate(90deg) scale(1,-1)",
+                  transition: "transform 0.4s",
+                  //right: !isOpen && "0.5rem",
+                }}
+              />
+            </IconButton>
+          </Tooltip>
+        }
       </Toolbar>
     </AppBar>
   );

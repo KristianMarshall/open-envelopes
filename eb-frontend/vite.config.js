@@ -25,7 +25,6 @@ export default defineConfig(({ command }) => ({
       manifest: manifestConfig,
     }),
   ],
-  //TODO: get eslint error/warnings to print somewhere
   rules: {
     "react-refresh/only-export-components": "warn",
   },
