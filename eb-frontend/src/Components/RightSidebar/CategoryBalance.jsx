@@ -14,7 +14,7 @@ export default function CategoryBalance() {
         const balanceFormatted = currencyFormatter.format(category.Balance);
         return (
           <ListItem
-            key={category.categoryId}
+            key={category.categoryID}
             secondaryAction={
               <ListItemText
                 primary={balanceFormatted}

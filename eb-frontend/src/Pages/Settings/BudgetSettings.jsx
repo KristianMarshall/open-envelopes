@@ -9,11 +9,7 @@ import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import {
-  currencyFormatter,
-  dataGridCurrency,
-  getCurrencyColour,
-} from "../../utils/common";
+import { dataGridCurrency } from "../../utils/common";
 import {
   Button,
   Dialog,
@@ -21,44 +17,24 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  FormControl,
-  InputAdornment,
-  InputLabel,
-  MenuItem,
-  Select,
-  TextField,
-  Typography,
+  Drawer,
+  Toolbar,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
-import { Box, Stack } from "@mui/system";
+import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
-  const {
-    categories = [],
-    categoryGroups = [],
-    timeOptions,
-    paycheque,
-  } = useLoaderData();
+  const theme = useTheme();
+  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
+  const { categories = [], categoryGroups = [] } = useLoaderData();
 
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(categories);
   const nextCategoryID = useRef(categories.length);
-
-  const [frequencyInput, setFrequencyInput] = useState(
-    timeOptions.find((option) => option.timeOpID === paycheque.timeOpID)
-      ?.timeOpLength || ""
-  );
-  const [paychequeInput, setPaychequeInput] = useState(
-    paycheque.categoryBudget || ""
-  );
-
-  const monthlyIncome = (frequencyInput / 12) * paychequeInput;
-  const totalBudgeted = tableData.reduce(
-    (acc, row) => (row?.categoryBudget || 0) + acc,
-    0
-  );
 
   useEffect(() => {
     setTableData(categories);
@@ -235,91 +211,16 @@ export function BudgetSettings() {
   return (
     <>
       <Grid container spacing={2} direction={"row-reverse"}>
-        <Grid item xs={12} md={3}>
-          <Stack
-            spacing={2}
-            sx={{
-              position: "sticky",
-              top: "100px",
-              zIndex: "speedDial-5",
-              backgroundColor: "background.default",
-            }}
-          >
-            <Box>
-              <Typography variant="h5">To Allocate in Budget</Typography>
-              <Typography
-                variant="h6"
-                sx={{
-                  color: getCurrencyColour(monthlyIncome - totalBudgeted),
-                  fontWeight: "bold",
-                }}
-              >
-                {currencyFormatter.format(monthlyIncome - totalBudgeted)}
-              </Typography>
-            </Box>
-            <div>
-              <Typography variant="h5">Monthly Income</Typography>
-              <Typography
-                variant="h6"
-                sx={{
-                  color: getCurrencyColour(monthlyIncome),
-                  fontWeight: "bold",
-                }}
-              >
-                {currencyFormatter.format(monthlyIncome)}
-              </Typography>
-            </div>
-
-            <TextField
-              id="pay-amount"
-              label="Avg Paycheque"
-              variant="filled"
-              fullWidth
-              value={paychequeInput}
-              onChange={(e) => setPaychequeInput(e.target.value)}
-              onBlur={(e) =>
-                apiCallUpdateCategory({
-                  categoryID: 1, //Available to budget ie paycheque
-                  categoryBudget: e.target.value,
-                })
-              }
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">$</InputAdornment>
-                ),
-              }}
-              inputProps={{
-                type: "number",
-                inputMode: "numeric",
-              }}
+        <Grid item xs={12} lg={3}>
+          {!isLarger && (
+            <BudgetSettingsSidebar
+              tableData={tableData}
+              apiCallUpdateCategory={apiCallUpdateCategory}
             />
-            <FormControl variant="filled" fullWidth>
-              <InputLabel id="Frequency-select-label">Frequency</InputLabel>
-              <Select
-                labelId="frequency-select-label"
-                id="frequency-select"
-                value={frequencyInput}
-                fullWidth
-                onChange={(e) => {
-                  setFrequencyInput(e.target.value);
-                  apiCallUpdateCategory({
-                    categoryID: 1, //Available to budget ie paycheque
-                    timeOpID: timeOptions.find(
-                      (option) => option.timeOpLength === e.target.value
-                    ).timeOpID,
-                  });
-                }}
-              >
-                {timeOptions.map((option) => (
-                  <MenuItem key={option.timeOpID} value={option.timeOpLength}>
-                    {option.timeOpName}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
+          )}
         </Grid>
-        <Grid item xs={12} md={9}>
+
+        <Grid item xs={12} lg={9}>
           <StripedDataGrid
             apiRef={apiRef}
             rows={tableData}
@@ -344,6 +245,14 @@ export function BudgetSettings() {
           />
         </Grid>
       </Grid>
+
+      <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
+        <Toolbar />
+        <BudgetSettingsSidebar
+          tableData={tableData}
+          apiCallUpdateCategory={apiCallUpdateCategory}
+        />
+      </Drawer>
 
       <Dialog
         open={openDeleteDialog}
