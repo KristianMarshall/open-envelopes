@@ -1,8 +1,8 @@
 //Layouts
 import MainLayout from "../Layout/MainLayout";
-import AccountBalanceLayout, {
-  loader as accountBalanceLoader,
-} from "../Layout/AccountBalanceLayout";
+import RightSidebarLayout, {
+  loader as rightSidebarLoader,
+} from "../Layout/RightSidebarLayout";
 import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
@@ -30,9 +30,9 @@ export const mainRoutes = [
     errorElement: <Error />,
     children: [
       {
-        loader: accountBalanceLoader,
+        loader: rightSidebarLoader,
         errorElement: <Error />,
-        element: <AccountBalanceLayout />,
+        element: <RightSidebarLayout />,
         children: [
           {
             index: true,

@@ -3,6 +3,8 @@ import ApiError from "./ApiError";
 const baseUrl =
   (import.meta.env.VITE_APP_BACKEND_URL || window.location.origin) + "/api/";
 
+const port = import.meta.env.VITE_APP_BACKEND_PORT;
+
 export const fetchWrapper = async ({
   method = "GET",
   url,
@@ -11,6 +13,10 @@ export const fetchWrapper = async ({
   additionalOptions,
 }) => {
   const _url = new URL(url, baseUrl);
+
+  if (port) {
+    _url.port = port;
+  }
 
   for (const param in searchParams) {
     if (searchParams[param])
