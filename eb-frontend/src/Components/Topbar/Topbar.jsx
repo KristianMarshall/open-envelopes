@@ -80,7 +80,6 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
                     ? "rotate(90deg) scale(1,1)"
                     : "rotate(90deg) scale(1,-1)",
                   transition: "transform 0.4s",
-                  //right: !isOpen && "0.5rem",
                 }}
               />
             </IconButton>

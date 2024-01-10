@@ -1,3 +1,4 @@
+/* eslint-disable */
 const { querySql, tableInsert } = require("./db");
 
 function getTransactionTableData(page, take) {
