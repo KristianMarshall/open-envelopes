@@ -11,7 +11,7 @@ import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
 import { dataGridCurrency } from "../../utils/common";
-import { Stack } from "@mui/system";
+import Grid from "@mui/material/Unstable_Grid2";
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();
@@ -108,7 +108,7 @@ export default function Dashboard() {
         )
       );
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -202,7 +202,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <Stack>
+    <Grid container>
       <MonthSelector />
       <StripedDataGrid
         apiRef={apiRef}
@@ -234,6 +234,6 @@ export default function Dashboard() {
           },
         }}
       />
-    </Stack>
+    </Grid>
   );
 }
