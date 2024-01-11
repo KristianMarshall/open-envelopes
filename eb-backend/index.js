@@ -17,12 +17,12 @@ const { default: helmet } = require("helmet");
 
 const app = express();
 const port = process.env.PORT;
-const corsOrigin = process.env.CORS_ORIGIN;
+const corsOrigin = process.env.CORS_ORIGIN.split(",");
 
 //Middleware
 app.use(compression({ filter: compressFilter }));
 
-app.use(cors({ origin: [corsOrigin], credentials: true }));
+app.use(cors({ origin: corsOrigin, credentials: true }));
 
 app.use(helmet());
 app.use(rateLimiter);
