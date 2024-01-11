@@ -24,7 +24,6 @@ export default function RightSidebar() {
       sx={{
         width: rightSidebarOpen ? drawerWidth : 0,
         flexShrink: 0,
-        zIndex: 1075,
         transition: theme.transitions.create("width", {
           easing: theme.transitions.easing.sharp,
           duration: theme.transitions.duration.leavingScreen,

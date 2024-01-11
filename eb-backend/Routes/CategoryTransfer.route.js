@@ -1,41 +1,34 @@
 const express = require("express");
 const router = express.Router();
-const { catTransferTable } = require("../db/queries/index.js");
+const { catTransferTable } = require("../db/queries");
+const ApiError = require("../utils/ApiError");
+const { asyncHandler } = require("../Middleware");
 
 router
   .route("/envelope-transfer")
-  .get(async (req, res, next) => {
-    try {
+  .get(
+    asyncHandler(async (req, res) => {
       const catTransfers = await catTransferTable.getCatTransfers(
         req.query.page && parseInt(req.query.page),
         req.query.take && parseInt(req.query.take)
       );
       res.send(catTransfers);
-    } catch (error) {
-      error.status = 400;
-      next(error);
-    }
-  })
-  .post(async (req, res, next) => {
-    try {
+    })
+  )
+  .post(
+    asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.createCatTransfer(req.body);
       res.send(catTransfer);
-    } catch (error) {
-      error.status = 400;
-      next(error);
-    }
-  })
-  .patch(async (req, res, next) => {
-    try {
+    })
+  )
+  .patch(
+    asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.updateCatTransfer(req.body);
       res.send(catTransfer);
-    } catch (error) {
-      error.status = 400;
-      next(error);
-    }
-  })
-  .delete(async (req, res, next) => {
-    try {
+    })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
       if (req.body.id === undefined || isNaN(req.body.id))
         throw new ApiError(400, "Invalid Category Transfer ID provided.");
 
@@ -45,30 +38,22 @@ router
         throw new ApiError(400, "Category Transfer not found.");
 
       res.send(result);
-    } catch (error) {
-      next(error);
-    }
-  });
+    })
+  );
 
 router
   .route("/envelope-transfer/autoTransfer")
-  .get(async (req, res, next) => {
-    try {
+  .get(
+    asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.autoCatTransfer();
       res.send(catTransfer);
-    } catch (error) {
-      error.status = 500;
-      next(error);
-    }
-  })
-  .post(async (req, res, next) => {
-    try {
+    })
+  )
+  .post(
+    asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.autoCatTransferInsert();
       res.send(catTransfer);
-    } catch (error) {
-      error.status = 500;
-      next(error);
-    }
-  });
+    })
+  );
 
 module.exports = router;

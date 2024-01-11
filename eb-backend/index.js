@@ -6,13 +6,26 @@ const cors = require("cors");
 const morgan = require("morgan");
 
 const routes = require("./Routes/index.js");
-const ApiError = require("./utils/ApiError.js");
+const compression = require("compression");
+const {
+  compressFilter,
+  rateLimiter,
+  apiKeyRestriction,
+  errorHandler,
+} = require("./Middleware");
+const { default: helmet } = require("helmet");
 
 const app = express();
 const port = process.env.PORT;
+const corsOrigin = process.env.CORS_ORIGIN;
 
-// Allow requests from all origins
-app.use(cors());
+//Middleware
+app.use(compression({ filter: compressFilter }));
+
+app.use(cors({ origin: [corsOrigin], credentials: true }));
+
+app.use(helmet());
+app.use(rateLimiter);
 
 // Use morgan to log requests in development environment only
 if (process.env.NODE_ENV === "development") {
@@ -24,51 +37,21 @@ if (process.env.NODE_ENV === "development") {
 // meaning only paths prefixed with "/api"
 // will cause this middleware to be invoked
 
-app.use("/api", function (req, res, next) {
-  var key = req.headers["x-api-key"];
-
-  // key isn't present
-  if (!key) return next(new ApiError(400, "api key required"));
-
-  // key is invalid
-  if (apiKeys.indexOf(key) === -1)
-    return next(new ApiError(401, "invalid api key"));
-
-  // all good, store req.key for route access
-  req.key = key;
-  next();
-});
-
-// map of valid api keys, typically mapped to
-// account info with some sort of database like redis.
-// api keys do _not_ serve as authentication, merely to
-// track API usage or help prevent malicious behavior etc.
-
-var apiKeys = ["foo", "bar", "baz"];
+app.use("/api", apiKeyRestriction);
 
 // we now can assume the api key is valid,
 
 // parse json request body
 app.use(express.json());
 
+// Added all of our routes
 for (const route in routes) {
   app.use("/api", routes[route]);
 }
 
-// middleware with an arity of 4 are considered
-// error handling middleware. When you next(err)
-// it will be passed through the defined middleware
-// in order, but ONLY those with an arity of 4, ignoring
-// regular middleware.
-app.use(function (err, req, res, next) {
-  console.error(err);
-  res.status(err.status || 500);
-  res.send({ error: err.message, errorCode: err.errorCode });
-});
+app.use(errorHandler);
 
-// 404 middleware. Since it's placed last
-// it will be the last middleware called, if all others
-// invoke next() and do not respond.
+// 404 middleware
 app.use(function (req, res) {
   res.status(404);
   res.send({ error: "Sorry, can't find that" });
