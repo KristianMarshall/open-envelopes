@@ -31,7 +31,10 @@
     {
       "name": "Start",
       "configurations": ["Frontend", "Backend"],
-      "stopAll": true
+      "stopAll": true,
+      "presentation": {
+        "order": 0
+      }
     }
   ]
 }
