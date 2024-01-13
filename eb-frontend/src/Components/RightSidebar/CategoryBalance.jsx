@@ -20,11 +20,18 @@ export default function CategoryBalance() {
                 primary={balanceFormatted}
                 primaryTypographyProps={{
                   color: getCurrencyColour(category.Balance),
+                  fontWeight: category.catGroupID === 1 && "fontWeightBold",
                 }}
               />
             }
           >
-            <ListItemText primary={category.Envelope} />
+            <ListItemText
+              primaryTypographyProps={{
+                fontWeight: category.catGroupID === 1 && "fontWeightBold",
+              }}
+            >
+              {category.Envelope}
+            </ListItemText>
           </ListItem>
         );
       })}
