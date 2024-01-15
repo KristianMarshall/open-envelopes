@@ -129,8 +129,9 @@ export function BudgetSettings() {
       if (error.errorCode === 10) {
         setSelectedRow(row);
         setOpenDeleteDialog(true);
+      } else {
+        console.warn(error);
       }
-      console.log(error);
     }
   }
 

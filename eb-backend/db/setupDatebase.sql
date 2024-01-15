@@ -38,6 +38,8 @@ CREATE TABLE account
 	accountID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	accountName			VARCHAR(255)	NOT NULL,
 	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0
+	accountDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0
+
 );
 
 CREATE TABLE vendor
@@ -192,7 +194,7 @@ ORDER BY transactionDate DESC, transactionID DESC;
 
 -- Account Balance View
 CREATE VIEW AccountBalance AS
-SELECT  SUM(transactionAmt) as balance, accountID, accountName
+SELECT  SUM(transactionAmt) as balance, a.accountID, accountName, accountDeleted, accountHidden
 FROM transaction t
 	JOIN category c
     ON t.categoryID = c.categoryID
@@ -202,11 +204,12 @@ FROM transaction t
     ON t.vendorID = v.vendorID
 WHERE transactionPending = 0
 GROUP BY a.accountID
+HAVING NOT a.accountDeleted = 1
 ORDER BY a.accountID;
 
 -- Account Pending Balance View
 CREATE VIEW AccountPendingBalance AS
-SELECT  SUM(transactionAmt) as balance, accountID, accountName
+SELECT  SUM(transactionAmt) as balance, accountID, accountName, accountDeleted, accountHidden
 FROM transaction t
 	JOIN category c
     ON t.categoryID = c.categoryID
@@ -215,6 +218,7 @@ FROM transaction t
     LEFT JOIN vendor v
     ON t.vendorID = v.vendorID
 GROUP BY a.accountID
+HAVING NOT a.accountDeleted = 1
 ORDER BY a.accountID;
 
 -- Category Transaction View
