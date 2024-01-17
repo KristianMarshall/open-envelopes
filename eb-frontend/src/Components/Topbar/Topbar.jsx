@@ -12,10 +12,14 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useLocation } from "react-router-dom";
 import { useContext } from "react";
 import { RightSidebarContext } from "../../Context";
+import { routes } from "../../Routes/routes";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
+  const location = useLocation();
+
   const { rightSidebarOpen, setRightSidebarOpen } =
     useContext(RightSidebarContext);
 
@@ -67,7 +71,9 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             {!darkMode ? <Brightness4 /> : <Brightness7 />}
           </IconButton>
         </Tooltip>
-        {
+        {[routes.Dashboard, routes.Transactions, routes.catTran].includes(
+          location.pathname
+        ) && (
           <Tooltip title="Toggle Envelope Sidebar" enterDelay={750}>
             <IconButton
               color="inherit"
@@ -84,7 +90,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
               />
             </IconButton>
           </Tooltip>
-        }
+        )}
       </Toolbar>
     </AppBar>
   );
