@@ -64,9 +64,8 @@ async function saveCatTransferRow(updatedRow, apiRef) {
 
     updatedRow.newRow = false;
     updatedRow.catTranID = response.insertId;
-    console.log(response);
   } else {
-    const response = await fetchWrapper({
+    await fetchWrapper({
       method: "PATCH",
       url: "envelope-transfer",
       body: {
@@ -75,7 +74,6 @@ async function saveCatTransferRow(updatedRow, apiRef) {
         newRow: undefined,
       },
     });
-    console.log(response);
   }
   return updatedRow;
 }

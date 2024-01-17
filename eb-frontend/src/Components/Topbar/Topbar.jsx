@@ -13,7 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useContext } from "react";
-import { RightSidebarContext } from "../RightSidebar";
+import { RightSidebarContext } from "../../Context";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   const { rightSidebarOpen, setRightSidebarOpen } =

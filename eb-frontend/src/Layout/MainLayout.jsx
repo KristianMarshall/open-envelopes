@@ -6,6 +6,8 @@ import {
   ThemeProvider,
   Toolbar,
   useMediaQuery,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
@@ -13,7 +15,7 @@ import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
 import { useMemo, useState } from "react";
 import { Container } from "@mui/system";
-import { RightSidebarContext } from "../Components/RightSidebar";
+import { RightSidebarContext, SnackBarContext } from "../Context";
 
 const mainTheme = {
   components: {
@@ -59,6 +61,7 @@ const mainTheme = {
 export default function MainLayout() {
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
   const [darkMode, setDarkMode] = useState(prefersDarkMode);
+  const [snackbar, setSnackbar] = useState(null);
 
   const theme = useMemo(
     () =>
@@ -91,28 +94,40 @@ export default function MainLayout() {
         <RightSidebarContext.Provider
           value={{ rightSidebarOpen, setRightSidebarOpen }}
         >
-          <CssBaseline />
-          <Box sx={{ display: "flex", width: "100%" }}>
-            <TopBar
-              sidebarOpen={sidebarOpen}
-              setSidebarOpen={setSidebarOpen}
-              darkMode={darkMode}
-              setDarkMode={setDarkMode}
-            />
-            <Sidebar
-              sidebarOpen={sidebarOpen}
-              setSidebarOpen={setSidebarOpen}
-            />
-            <Box
-              component="main"
-              sx={{ flexGrow: 1, px: { xs: 2, sm: 3 }, overflow: "auto" }}
-            >
-              <Container maxWidth="xl" disableGutters>
-                <Toolbar />
-                <Outlet />
-              </Container>
+          <SnackBarContext.Provider value={{ setSnackbar }}>
+            <CssBaseline />
+            <Box sx={{ display: "flex", width: "100%" }}>
+              <TopBar
+                sidebarOpen={sidebarOpen}
+                setSidebarOpen={setSidebarOpen}
+                darkMode={darkMode}
+                setDarkMode={setDarkMode}
+              />
+              <Sidebar
+                sidebarOpen={sidebarOpen}
+                setSidebarOpen={setSidebarOpen}
+              />
+              <Box
+                component="main"
+                sx={{ flexGrow: 1, px: { xs: 2, sm: 3 }, overflow: "auto" }}
+              >
+                <Container maxWidth="xl" disableGutters>
+                  <Toolbar />
+                  <Outlet />
+                </Container>
+              </Box>
             </Box>
-          </Box>
+            {!!snackbar && (
+              <Snackbar
+                open
+                anchorOrigin={{ vertical: "top", horizontal: "center" }}
+                onClose={() => setSnackbar(null)}
+                autoHideDuration={6000}
+              >
+                <Alert {...snackbar} onClose={() => setSnackbar(null)} />
+              </Snackbar>
+            )}
+          </SnackBarContext.Provider>
         </RightSidebarContext.Provider>
       </ThemeProvider>
     </LocalizationProvider>

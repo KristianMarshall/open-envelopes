@@ -1,6 +1,6 @@
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -12,9 +12,12 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { GridActionsCellItem, useGridApiRef } from "@mui/x-data-grid";
 import { Add, Delete } from "@mui/icons-material";
+import { dataGridCurrency } from "../../utils/common";
+import { SnackBarContext } from "../../Context";
 
 export function AccountSettings() {
   const { accounts = [] } = useLoaderData();
+  const { setSnackbar } = useContext(SnackBarContext);
   const apiRef = useGridApiRef();
   const nextAccountID = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
@@ -91,6 +94,16 @@ export function AccountSettings() {
       sortable: false,
       width: 150,
       editable: true,
+      valueFormatter: dataGridCurrency,
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value <= 0;
+        if (hasError)
+          setSnackbar({
+            children: "Amount must be greater than 0",
+            severity: "error",
+          });
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "accountHidden",

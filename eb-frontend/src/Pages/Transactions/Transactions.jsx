@@ -84,9 +84,8 @@ async function saveTransactionRow(updatedRow, apiRef) {
 
     updatedRow.newRow = false;
     updatedRow.transactionID = response.insertId;
-    console.log(response);
   } else {
-    const response = await fetchWrapper({
+    await fetchWrapper({
       method: "PATCH",
       url: "transaction",
       body: {
@@ -96,7 +95,6 @@ async function saveTransactionRow(updatedRow, apiRef) {
         newRow: undefined,
       },
     });
-    console.log(response);
   }
 
   return updatedRow;

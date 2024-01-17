@@ -2,7 +2,7 @@ import AccountBalance from "./AccountBalance";
 import CategoryBalance from "./CategoryBalance";
 import { useLocation } from "react-router-dom";
 import { useMediaQuery, useTheme, List, Toolbar, Drawer } from "@mui/material";
-import RightSidebarContext from "./RightSidebarContext";
+import { RightSidebarContext } from "../../Context";
 import { useContext } from "react";
 
 const drawerWidth = 300;
