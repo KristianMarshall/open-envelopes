@@ -201,23 +201,23 @@ ORDER BY transactionDate DESC, transactionID DESC;
 
 -- Account Balance View
 CREATE VIEW AccountBalance AS
-SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.accountDeleted, a.accountHidden
+SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.startTransactionID, a.endTransactionID, a.accountHidden
 FROM account a
     LEFT JOIN transaction t
     ON a.accountID = t.accountID
 WHERE t.transactionPending = 0 OR t.transactionPending IS NULL
 GROUP BY a.accountID
-HAVING a.endingTransactionID IS NULL
+HAVING a.endTransactionID IS NULL
 ORDER BY a.accountID;
 
 -- Account Pending Balance View
 CREATE VIEW AccountPendingBalance AS
-SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.accountDeleted, a.accountHidden
+SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.startTransactionID, a.endTransactionID, a.accountHidden
 FROM account a
     LEFT JOIN transaction t
     ON a.accountID = t.accountID
 GROUP BY a.accountID
-HAVING a.endingTransactionID IS NULL
+HAVING a.endTransactionID IS NULL
 ORDER BY a.accountID;
 
 -- Category Transaction View

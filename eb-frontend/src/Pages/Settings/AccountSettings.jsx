@@ -50,7 +50,11 @@ export function AccountSettings() {
   }
 
   async function deleteAccount(row, confirmed) {
-    if (row.pendingBalance !== 0 && !confirmed) {
+    if (
+      row.pendingBalance !== 0 &&
+      row.startingBalance !== row.pendingBalance &&
+      !confirmed
+    ) {
       setSelectedRow(row);
       setOpenDeleteDialog(true);
       return;

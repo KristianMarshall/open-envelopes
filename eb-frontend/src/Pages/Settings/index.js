@@ -42,7 +42,7 @@ export async function loader() {
 }
 
 export async function accountLoader() {
-  const accounts = await fetchWrapper({ url: "account/balance" });
+  const accounts = await fetchWrapper({ url: "account/settings" });
 
   return { accounts };
 }
