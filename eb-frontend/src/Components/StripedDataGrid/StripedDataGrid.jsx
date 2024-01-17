@@ -1,14 +1,7 @@
-import {
-  Alert,
-  Box,
-  Snackbar,
-  alpha,
-  styled,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Box, alpha, styled, useMediaQuery, useTheme } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { SnackBarContext } from "../../Context";
 
 const ODD_OPACITY = 0.2;
 
@@ -83,8 +76,8 @@ const calcTableWidth = (columns, visibilityModel) => {
 const StripedDataGrid = ({ ...props }) => {
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const { setSnackbar } = useContext(SnackBarContext);
 
-  const [snackbar, setSnackbar] = useState(null);
   const [tableWidth, setTableWidth] = useState(
     calcTableWidth(
       props.columns,
@@ -121,16 +114,6 @@ const StripedDataGrid = ({ ...props }) => {
           return classes.join(" ");
         }}
       />
-      {!!snackbar && (
-        <Snackbar
-          open
-          anchorOrigin={{ vertical: "top", horizontal: "center" }}
-          onClose={() => setSnackbar(null)}
-          autoHideDuration={6000}
-        >
-          <Alert {...snackbar} onClose={() => setSnackbar(null)} />
-        </Snackbar>
-      )}
     </Box>
   );
 };
