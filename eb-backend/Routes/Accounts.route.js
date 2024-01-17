@@ -40,4 +40,12 @@ router.get(
   })
 );
 
+router.get(
+  "/settings",
+  asyncHandler(async (req, res) => {
+    const accounts = await accountTable.getSettings();
+    res.send(accounts);
+  })
+);
+
 module.exports = router;
