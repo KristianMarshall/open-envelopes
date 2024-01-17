@@ -3,16 +3,37 @@ const router = express.Router();
 const { accountTable } = require("../db/queries/index.js");
 const { asyncHandler } = require("../Middleware");
 
-router.get(
-  "/account",
-  asyncHandler(async (req, res) => {
-    const accounts = await accountTable.getAccounts();
-    res.send(accounts);
-  })
-);
+router.use("/account", router);
+
+router
+  .route("/")
+  .get(
+    asyncHandler(async (req, res) => {
+      const accounts = await accountTable.getAccounts();
+      res.send(accounts);
+    })
+  )
+  .post(
+    asyncHandler(async (req, res) => {
+      const newAccount = await accountTable.createAccount(req.body);
+      res.send(newAccount);
+    })
+  )
+  .patch(
+    asyncHandler(async (req, res) => {
+      const updatedAccount = await accountTable.updateAccount(req.body);
+      res.send(updatedAccount);
+    })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      const deletedAccount = await accountTable.deleteAccount(req.body?.id);
+      res.send(deletedAccount);
+    })
+  );
 
 router.get(
-  "/accountBalance",
+  "/balance",
   asyncHandler(async (req, res) => {
     const accounts = await accountTable.getAccountBalance();
     res.send(accounts);

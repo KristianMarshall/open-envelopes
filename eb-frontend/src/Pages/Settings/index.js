@@ -41,6 +41,12 @@ export async function loader() {
   return { categories, categoryGroups, catGroupMap, timeOptions, paycheque };
 }
 
+export async function accountLoader() {
+  const accounts = await fetchWrapper({ url: "account/balance" });
+
+  return { accounts };
+}
+
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";

@@ -21,6 +21,7 @@ import {
   AccountSettings,
   VendorSettings,
   loader as budgetSettingsLoader,
+  accountLoader,
 } from "../Pages/Settings";
 
 export const mainRoutes = [
@@ -79,6 +80,7 @@ export const mainRoutes = [
           },
           {
             path: "accounts",
+            loader: accountLoader,
             errorElement: <Error />,
             element: <AccountSettings />,
           },

@@ -3,8 +3,10 @@ const router = express.Router();
 const { categoryTable } = require("../db/queries");
 const { asyncHandler } = require("../Middleware");
 
+router.use("/category", router);
+
 router
-  .route("/category")
+  .route("/")
   .get(
     asyncHandler(async (req, res) => {
       const categories = await categoryTable.getCategories();
@@ -31,7 +33,7 @@ router
   );
 
 router
-  .route("/category/group")
+  .route("/group")
   .get(
     asyncHandler(async (req, res) => {
       const categories = await categoryTable.getCategoryGroups();
