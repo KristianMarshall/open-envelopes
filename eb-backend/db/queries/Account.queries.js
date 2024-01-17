@@ -1,5 +1,6 @@
 const transactionTable = require("./Transaction.queries");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const { DateTime } = require("luxon");
 
 const accountTableName = "account";
 
@@ -18,9 +19,26 @@ function getAccountBalance() {
                    ON aB.accountID = aPB.accountID;`);
 }
 
-function createAccount(account) {
-  //TODO: starting balance transaction
-  return tableInsert(accountTableName, account);
+async function createAccount(account) {
+  //TODO surround with transaction
+  const balance = account.startingBalance;
+  delete account.startingBalance;
+  let result = await tableInsert(accountTableName, account);
+
+  const startTransaction = await transactionTable.createTransaction({
+    transactionDate: DateTime.now().toISO(),
+    transactionAmt: balance,
+    transactionMemo: `Starting balance`,
+    accountID: result.insertId,
+    categoryID: 1, //Available to Budget
+  });
+
+  result = await updateAccount({
+    accountID: result.insertId,
+    startTransactionID: startTransaction.insertId,
+  });
+
+  return result;
 }
 
 function updateAccount(account) {
@@ -37,8 +55,8 @@ async function deleteAccount(id) {
       const accounts = await getAccountBalance();
       const account = accounts.find((account) => account.accountID === id);
 
-      await transactionTable.createTransaction({
-        transactionDate: new Date().toISOString().split("T")[0],
+      const endTransaction = await transactionTable.createTransaction({
+        transactionDate: DateTime.now().toISO(),
         transactionAmt: -1 * account.pendingBalance,
         transactionMemo: `Balance moved to delete account`,
         accountID: id,
@@ -47,7 +65,7 @@ async function deleteAccount(id) {
 
       result = await updateAccount({
         accountID: id,
-        accountDeleted: true,
+        endTransactionID: endTransaction.insertId,
       });
     } else throw error;
   }

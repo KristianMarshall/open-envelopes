@@ -159,8 +159,8 @@ export function AccountSettings() {
         <DialogTitle id="alert-dialog-title">Account Has Balance</DialogTitle>
         <DialogContent>
           <DialogContentText id="alert-dialog-description">
-            This account currently has a balance. You must move the balance
-            before deleting the account or it will be removed from your
+            This account currently has a balance. You can either move the
+            balance before deleting the account or it will be removed from your
             &ldquo;Available to Budget&rdquo; envelope.
           </DialogContentText>
         </DialogContent>

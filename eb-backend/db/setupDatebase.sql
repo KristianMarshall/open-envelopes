@@ -36,9 +36,16 @@ CREATE TABLE category
 CREATE TABLE account
 (
 	accountID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
-	accountName			VARCHAR(255)	NOT NULL,
-	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0
-	accountDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0
+	accountName			VARCHAR(255)	NOT NULL 	UNIQUE,
+	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
+	startTransactionID 	MEDIUMINT,
+		CONSTRAINT	accountStart_fk_transaction
+		FOREIGN KEY(startTransactionID)				
+		REFERENCES transaction(transactionID),
+	endTransactionID 	MEDIUMINT,
+		CONSTRAINT	accountEnd_fk_transaction
+		FOREIGN KEY(endTransactionID)				
+		REFERENCES transaction(transactionID)
 
 );
 
@@ -194,31 +201,23 @@ ORDER BY transactionDate DESC, transactionID DESC;
 
 -- Account Balance View
 CREATE VIEW AccountBalance AS
-SELECT  SUM(transactionAmt) as balance, a.accountID, accountName, accountDeleted, accountHidden
-FROM transaction t
-	JOIN category c
-    ON t.categoryID = c.categoryID
-    JOIN account a
-    ON t.accountID = a.accountID
-    LEFT JOIN vendor v
-    ON t.vendorID = v.vendorID
-WHERE transactionPending = 0
+SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.accountDeleted, a.accountHidden
+FROM account a
+    LEFT JOIN transaction t
+    ON a.accountID = t.accountID
+WHERE t.transactionPending = 0 OR t.transactionPending IS NULL
 GROUP BY a.accountID
-HAVING NOT a.accountDeleted = 1
+HAVING a.endingTransactionID IS NULL
 ORDER BY a.accountID;
 
 -- Account Pending Balance View
 CREATE VIEW AccountPendingBalance AS
-SELECT  SUM(transactionAmt) as balance, accountID, accountName, accountDeleted, accountHidden
-FROM transaction t
-	JOIN category c
-    ON t.categoryID = c.categoryID
-    JOIN account a
-    ON t.accountID = a.accountID
-    LEFT JOIN vendor v
-    ON t.vendorID = v.vendorID
+SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.accountDeleted, a.accountHidden
+FROM account a
+    LEFT JOIN transaction t
+    ON a.accountID = t.accountID
 GROUP BY a.accountID
-HAVING NOT a.accountDeleted = 1
+HAVING a.endingTransactionID IS NULL
 ORDER BY a.accountID;
 
 -- Category Transaction View
