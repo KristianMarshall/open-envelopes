@@ -12,8 +12,8 @@ const routes = {
   root: "/",
   Testing: "testing",
   Dashboard: "/",
-  Transactions: "transactions",
-  catTran: "envelope-transfer",
+  Transactions: "/transactions",
+  catTran: "/envelope-transfer",
   accountReports: "reports/account",
   settings: "settings",
 };
