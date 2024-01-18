@@ -12,8 +12,8 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { GridActionsCellItem, useGridApiRef } from "@mui/x-data-grid";
 import { Add, Delete } from "@mui/icons-material";
-import { dataGridCurrency } from "../../utils/common";
 import { SnackBarContext } from "../../Context";
+import { currencyColumn } from "../../Components/CustomColumns";
 
 export function AccountSettings() {
   const { accounts = [] } = useLoaderData();
@@ -90,16 +90,13 @@ export function AccountSettings() {
     {
       field: "startingBalance",
       headerName: "Starting Balance",
-      type: "number",
-      sortable: false,
-      width: 150,
-      editable: true,
-      valueFormatter: dataGridCurrency,
+      ...currencyColumn,
       preProcessEditCellProps: (params) => {
-        const hasError = params.props.value <= 0;
+        const hasError =
+          isNaN(parseFloat(params.props.value)) || params.props.value <= 0;
         if (hasError)
           setSnackbar({
-            children: "Amount must be greater than 0",
+            children: "Amount must be a number and greater than 0",
             severity: "error",
           });
         return { ...params.props, error: hasError };

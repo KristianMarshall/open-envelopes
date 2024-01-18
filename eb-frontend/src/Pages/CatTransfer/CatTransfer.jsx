@@ -12,11 +12,8 @@ import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, Paid } from "@mui/icons-material";
 import { Alert, Button, Snackbar, Tooltip } from "@mui/material";
 import { useRef, useState } from "react";
-import {
-  currencyFormatter,
-  dataGridCurrency,
-  equalRow,
-} from "../../utils/common";
+import { currencyFormatter, equalRow } from "../../utils/common";
+import { currencyColumn } from "../../Components/CustomColumns";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 import { Stack } from "@mui/system";
@@ -154,15 +151,13 @@ export default function CatTransfer() {
     {
       field: "catTranAmt",
       headerName: "Amount",
-      type: "number",
-      width: 120,
-      editable: true,
-      valueFormatter: dataGridCurrency,
+      ...currencyColumn,
       preProcessEditCellProps: (params) => {
-        const hasError = params.props.value <= 0;
+        const hasError =
+          isNaN(parseFloat(params.props.value)) || params.props.value <= 0;
         if (hasError)
           setSnackbar({
-            children: "Amount must be greater than 0",
+            children: "Amount must be a number and greater than 0",
             severity: "error",
           });
         return { ...params.props, error: hasError };
