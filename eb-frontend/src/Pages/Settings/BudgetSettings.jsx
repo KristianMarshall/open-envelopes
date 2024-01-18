@@ -9,7 +9,7 @@ import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import { dataGridCurrency } from "../../utils/common";
+import { currencyColumn } from "../../Components/CustomColumns";
 import {
   Button,
   Dialog,
@@ -153,10 +153,11 @@ export function BudgetSettings() {
       field: "categoryBudget",
       headerName: "Monthly Budget",
       type: "number",
-      width: 130,
-      sortable: false,
-      editable: true,
-      valueFormatter: dataGridCurrency,
+      ...currencyColumn,
+      preProcessEditCellProps: (params) => {
+        const hasError = isNaN(parseFloat(params.props.value));
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "catGroupID",
