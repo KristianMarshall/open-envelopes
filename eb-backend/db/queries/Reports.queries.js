@@ -1,12 +1,9 @@
 const { querySql } = require("../db");
 
-function getAccountsData(monthDelta = 0) {
-  return querySql(
-    "call getAccountReport(CURDATE() - interval ? month)",
-    monthDelta
-  );
+function getAccountActivityReport(monthDelta = 0) {
+  return querySql("SELECT * FROM AccountActivityReport");
 }
 
 module.exports = {
-  getAccountsData,
+  getAccountActivityReport,
 };

@@ -18,7 +18,7 @@ function formatCurrency(value) {
 }
 
 export default function AccountReports() {
-  const { accountReports } = useLoaderData();
+  const { accountActivityReport } = useLoaderData();
 
   return (
     <>
@@ -26,13 +26,13 @@ export default function AccountReports() {
         <MonthSelector />
       </Stack>
       <ResponsiveChartContainer
-        dataset={accountReports}
+        dataset={accountActivityReport}
         minWidth={400}
         height={500} //TODO: make this responsive
         xAxis={[
           {
             id: "months",
-            dataKey: "month",
+            dataKey: "date",
             scaleType: "band",
             //valueFormatter: (value) => (value + 1).toString(),
           },
@@ -47,7 +47,7 @@ export default function AccountReports() {
         series={[
           {
             type: "bar",
-            dataKey: "Income",
+            dataKey: "income",
             stack: "A",
             label: "Income",
             color: "green",
@@ -55,7 +55,7 @@ export default function AccountReports() {
           },
           {
             type: "bar",
-            dataKey: "Expenses",
+            dataKey: "expenses",
             label: "Expenses",
             stack: "A",
             color: "red",
@@ -66,9 +66,9 @@ export default function AccountReports() {
             label: "Net",
             color: "yellow",
             valueFormatter: formatCurrency,
-            data: accountReports.map((month) =>
-              month.Income || month.Expenses
-                ? month.Income + month.Expenses
+            data: accountActivityReport.map((month) =>
+              month.income || month.expenses
+                ? month.income + month.expenses
                 : null
             ),
           },

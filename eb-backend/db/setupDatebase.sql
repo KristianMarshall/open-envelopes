@@ -275,24 +275,65 @@ FROM CategoryTotalBudgeted tB
     JOIN CategoryBalance cB
     ON tB.categoryID = cB.categoryID;
 
+-- Account Balance VIEW
+CREATE VIEW AccountBalanceReport AS
+SELECT  SUM(transactionAmt), 
+        CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-01') AS transactionMonthYear,
+        accountName
+FROM transaction t
+    JOIN account a
+    ON t.accountID = a.accountID
+GROUP BY accountName, transactionMonthYear;
+
+-- Account Activity VIEW
+CREATE VIEW AccountActivityReport AS
+SELECT expenses, income, incomeT.transactionMonthYear as "date"
+FROM
+	(SELECT SUM(transactionAmt) as expenses, 
+		CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-1') AS transactionMonthYear
+	FROM transaction
+	WHERE transactionAmt < 0 AND 
+		NOT categoryID = 2
+	GROUP BY transactionMonthYear) as expenseT
+JOIN
+	(SELECT SUM(transactionAmt) as income, 
+		CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-1') AS transactionMonthYear
+	FROM transaction
+	WHERE transactionAmt > 0 AND
+		NOT categoryID = 2
+	GROUP BY transactionMonthYear) as incomeT
+ON expenseT.transactionMonthYear = incomeT.transactionMonthYear
+ORDER BY incomeT.transactionMonthYear;
+
+-- //TODO: still working on this one
+CREATE VIEW TempTesting AS
+SELECT incomeT.accountID, 
+       SUM(expenses), 
+       SUM(income), 
+       incomeT.transactionMonthYear as "date"
+FROM
+	(SELECT SUM(transactionAmt) as expenses, 
+		    CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-01') AS transactionMonthYear,
+            accountID
+	FROM transaction
+	WHERE transactionAmt < 0 AND 
+		NOT categoryID = 2
+	GROUP BY accountID, transactionMonthYear) as expenseT
+JOIN
+	(SELECT SUM(transactionAmt) as income, 
+		    CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-01') AS transactionMonthYear,
+            accountID
+	FROM transaction
+	WHERE transactionAmt > 0 AND
+		NOT categoryID = 2
+	GROUP BY accountID, transactionMonthYear ) as incomeT
+ON expenseT.transactionMonthYear = incomeT.transactionMonthYear
+GROUP BY incomeT.accountID, incomeT.transactionMonthYear
+ORDER BY incomeT.transactionMonthYear, incomeT.accountID;
+
 -- Stored Procedures
 DELIMITER $$
 
-
--- Account Balance Ending on Date
-CREATE PROCEDURE AccountBalanceOnDate(date DATE)
-BEGIN
-SELECT  SUM(transactionAmt), accountName
-FROM transaction t
-	JOIN category c
-    ON t.categoryID = c.categoryID
-    JOIN account a
-    ON t.accountID = a.accountID
-    LEFT JOIN vendor v
-    ON t.vendorID = v.vendorID
-WHERE transactionDate <= date
-GROUP BY accountName;
-END$$
 
 -- Category Balance Ending on Date
 CREATE PROCEDURE CategoryBalanceOnDate(date DATE)
