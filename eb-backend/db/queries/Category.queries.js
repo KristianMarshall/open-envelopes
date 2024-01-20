@@ -10,6 +10,12 @@ function getCategories() {
                     ORDER BY catGroupID, categoryID;`);
 }
 
+function getCategoryBalance() {
+  return querySql(`SELECT c.categoryID, c.categoryName, Balance FROM CategoryBalance cB
+                    JOIN category c
+                    ON c.categoryID = cB.categoryID;`);
+}
+
 function createCategory(category) {
   return tableInsert(categoryTableName, category);
 }
@@ -69,6 +75,7 @@ function updateCategoryGroup(catGroup) {
 module.exports = {
   getCategories,
   getCategoryGroups,
+  getCategoryBalance,
   createCategory,
   updateCategory,
   deleteCategory,

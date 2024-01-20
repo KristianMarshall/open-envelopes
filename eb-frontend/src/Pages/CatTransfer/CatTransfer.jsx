@@ -87,6 +87,7 @@ async function deleteCatTransferRow(row, apiRef) {
 
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
+  const revalidator = useRevalidator();
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
 
@@ -240,9 +241,12 @@ export default function CatTransfer() {
         // checkboxSelection
         disableRowSelectionOnClick
         processRowUpdate={async (updatedRow, originalRow) => {
-          if (updatedRow.newRow || !equalRow(updatedRow, originalRow))
-            return await saveCatTransferRow(updatedRow, apiRef);
-          else return originalRow;
+          if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
+            const savedRow = await saveCatTransferRow(updatedRow, apiRef);
+            //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+            revalidator.revalidate();
+            return savedRow;
+          } else return originalRow;
         }}
         initialState={{
           sorting: {

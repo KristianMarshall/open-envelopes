@@ -30,7 +30,7 @@ export default function CategoryBalance() {
                 fontWeight: category.catGroupID === 1 && "fontWeightBold",
               }}
             >
-              {category.Envelope}
+              {category.categoryName}
             </ListItemText>
           </ListItem>
         );

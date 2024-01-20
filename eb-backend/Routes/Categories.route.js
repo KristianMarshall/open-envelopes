@@ -51,4 +51,12 @@ router
     })
   );
 
+router.get(
+  "/balance",
+  asyncHandler(async (req, res) => {
+    const categories = await categoryTable.getCategoryBalance();
+    res.send(categories);
+  })
+);
+
 module.exports = router;

@@ -31,6 +31,7 @@ export default function BudgetSettingsSidebar({
     (acc, row) => (row?.categoryBudget || 0) + acc,
     0
   );
+  const toAllocate = monthlyIncome - totalBudgeted;
 
   return (
     <Stack spacing={2} p={{ xs: 0, lg: 2 }} maxWidth={"25rem"}>
@@ -39,11 +40,11 @@ export default function BudgetSettingsSidebar({
         <Typography
           variant="h6"
           sx={{
-            color: getCurrencyColour(monthlyIncome - totalBudgeted),
+            color: getCurrencyColour(toAllocate),
             fontWeight: "bold",
           }}
         >
-          {currencyFormatter.format(monthlyIncome - totalBudgeted)}
+          {currencyFormatter.format(toAllocate)}
         </Typography>
       </Box>
       <div>
