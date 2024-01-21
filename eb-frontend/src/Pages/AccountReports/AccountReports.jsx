@@ -7,18 +7,20 @@ import {
   ResponsiveChartContainer,
   ChartsReferenceLine,
   ChartsTooltip,
+  BarChart,
 } from "@mui/x-charts";
 import { currencyFormatterNoCents } from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/MonthSelector";
 import { Stack } from "@mui/system";
+import { DateTime } from "luxon";
 
 function formatCurrency(value) {
   return currencyFormatterNoCents.format(value);
 }
 
 export default function AccountReports() {
-  const { accountActivityReport } = useLoaderData();
+  const { paddedAccountActivity, paddedAccountBalance } = useLoaderData();
 
   return (
     <>
@@ -26,7 +28,7 @@ export default function AccountReports() {
         <MonthSelector />
       </Stack>
       <ResponsiveChartContainer
-        dataset={accountActivityReport}
+        dataset={paddedAccountActivity}
         minWidth={400}
         height={500} //TODO: make this responsive
         xAxis={[
@@ -34,7 +36,7 @@ export default function AccountReports() {
             id: "months",
             dataKey: "date",
             scaleType: "band",
-            //valueFormatter: (value) => (value + 1).toString(),
+            valueFormatter: (value) => value.toFormat("LLL yyyy"),
           },
         ]}
         yAxis={[
@@ -66,7 +68,7 @@ export default function AccountReports() {
             label: "Net",
             color: "yellow",
             valueFormatter: formatCurrency,
-            data: accountActivityReport.map((month) =>
+            data: paddedAccountActivity.map((month) =>
               month.income || month.expenses
                 ? month.income + month.expenses
                 : null
@@ -83,6 +85,47 @@ export default function AccountReports() {
         <ChartsLegend />
         <ChartsReferenceLine y={0} />
       </ResponsiveChartContainer>
+      <BarChart
+        xAxis={[
+          {
+            id: "months",
+            dataKey: "date",
+            scaleType: "band",
+            valueFormatter: (value) =>
+              DateTime.fromISO(value).toFormat("LLL yyyy"),
+          },
+        ]}
+        yAxis={[
+          {
+            id: "dollars",
+            scaleType: "linear",
+            valueFormatter: formatCurrency,
+          },
+        ]}
+        dataset={paddedAccountBalance}
+        series={[
+          {
+            type: "bar",
+            dataKey: "1",
+            label: "Spending",
+            valueFormatter: formatCurrency,
+          },
+          {
+            type: "bar",
+            dataKey: "2",
+            label: "Savings",
+            valueFormatter: formatCurrency,
+          },
+          {
+            type: "bar",
+            dataKey: "3",
+            label: "Cash",
+            valueFormatter: formatCurrency,
+          },
+        ]}
+        minWidth={500}
+        height={500}
+      />
     </>
   );
 }

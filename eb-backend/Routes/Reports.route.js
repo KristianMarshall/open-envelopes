@@ -4,46 +4,39 @@ const { reports } = require("../db/queries");
 const { asyncHandler } = require("../Middleware");
 const { DateTime } = require("luxon");
 
+router.use("/reports", router);
+
 router.get(
-  "/reports/account",
+  "/account/activity",
   asyncHandler(async (req, res) => {
-    let monthDelta = parseInt(req.query.monthDelta);
+    const endDate = req.query.endDate
+      ? DateTime.fromISO(req.query.endDate)
+      : undefined;
 
     const accountActivityReport = await reports.getAccountActivityReport(
-      monthDelta || 0
+      endDate
     );
 
-    //TODO: temporary fix to show data in the table right now
-    let paddedAccountActivityReport = [];
-    let aaRIndex = accountActivityReport.length - 1;
-    paddedAccountActivityReport.push(accountActivityReport[aaRIndex--]);
+    res.send(accountActivityReport);
+  })
+);
 
-    for (let i = 1; i < 12; i++) {
-      let currentDate = DateTime.fromFormat(
-        accountActivityReport[aaRIndex].date,
-        "yyyy-M-d"
+router.get(
+  "/account/balance",
+  asyncHandler(async (req, res) => {
+    const endDate = req.query.endDate
+      ? DateTime.fromISO(req.query.endDate)
+      : undefined;
+
+    let accountBalanceReport;
+    if (!req.query.byAccount)
+      accountBalanceReport = await reports.getAccountBalanceReport(endDate);
+    else
+      accountBalanceReport = await reports.getAccountBalanceReportByAccount(
+        endDate
       );
-      let previousDate = DateTime.fromFormat(
-        accountActivityReport[aaRIndex + 1].date,
-        "yyyy-M-d"
-      );
 
-      if (currentDate.equals(previousDate.minus({ month: 1 })))
-        paddedAccountActivityReport.push(accountActivityReport[aaRIndex]);
-      else
-        paddedAccountActivityReport.push({
-          date: previousDate.minus({ month: 1 }).toISODate(),
-          expenses: 0,
-          income: 0,
-        });
-
-      aaRIndex--;
-      if (aaRIndex < 0) break;
-    }
-
-    res.send({
-      accountActivityReport: paddedAccountActivityReport,
-    });
+    res.send(accountBalanceReport);
   })
 );
 

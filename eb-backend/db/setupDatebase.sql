@@ -275,61 +275,54 @@ FROM CategoryTotalBudgeted tB
     JOIN CategoryBalance cB
     ON tB.categoryID = cB.categoryID;
 
--- Account Balance VIEW
-CREATE VIEW AccountBalanceReport AS
-SELECT  SUM(transactionAmt), 
-        CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-01') AS transactionMonthYear,
-        accountName
-FROM transaction t
-    JOIN account a
-    ON t.accountID = a.accountID
-GROUP BY accountName, transactionMonthYear;
-
--- Account Activity VIEW
+-- Account Activity Report VIEW
 CREATE VIEW AccountActivityReport AS
-SELECT expenses, income, incomeT.transactionMonthYear as "date"
+SELECT 
+    a.accountID,
+    DATE_FORMAT(t.transactionDate, '%Y-%m') AS transactionMonth,
+    SUM(CASE
+        WHEN t.transactionAmt > 0 THEN t.transactionAmt
+        ELSE 0
+    END) AS income,
+    SUM(CASE
+        WHEN t.transactionAmt < 0 THEN t.transactionAmt
+        ELSE 0
+    END) AS expenses
 FROM
-	(SELECT SUM(transactionAmt) as expenses, 
-		CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-1') AS transactionMonthYear
-	FROM transaction
-	WHERE transactionAmt < 0 AND 
-		NOT categoryID = 2
-	GROUP BY transactionMonthYear) as expenseT
-JOIN
-	(SELECT SUM(transactionAmt) as income, 
-		CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-1') AS transactionMonthYear
-	FROM transaction
-	WHERE transactionAmt > 0 AND
-		NOT categoryID = 2
-	GROUP BY transactionMonthYear) as incomeT
-ON expenseT.transactionMonthYear = incomeT.transactionMonthYear
-ORDER BY incomeT.transactionMonthYear;
+    account a
+        JOIN
+    transaction t ON a.accountID = t.accountID
+WHERE NOT t.categoryID = 2
+GROUP BY a.accountID , transactionMonth
+ORDER BY transactionMonth DESC, a.accountID;
 
--- //TODO: still working on this one
-CREATE VIEW TempTesting AS
-SELECT incomeT.accountID, 
-       SUM(expenses), 
-       SUM(income), 
-       incomeT.transactionMonthYear as "date"
-FROM
-	(SELECT SUM(transactionAmt) as expenses, 
-		    CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-01') AS transactionMonthYear,
-            accountID
-	FROM transaction
-	WHERE transactionAmt < 0 AND 
-		NOT categoryID = 2
-	GROUP BY accountID, transactionMonthYear) as expenseT
-JOIN
-	(SELECT SUM(transactionAmt) as income, 
-		    CONCAT(YEAR(transactionDate),'-',MONTH(transactionDate),'-01') AS transactionMonthYear,
-            accountID
-	FROM transaction
-	WHERE transactionAmt > 0 AND
-		NOT categoryID = 2
-	GROUP BY accountID, transactionMonthYear ) as incomeT
-ON expenseT.transactionMonthYear = incomeT.transactionMonthYear
-GROUP BY incomeT.accountID, incomeT.transactionMonthYear
-ORDER BY incomeT.transactionMonthYear, incomeT.accountID;
+-- Account Balance Report VIEW
+CREATE VIEW AccountBalanceReport AS
+SELECT 
+    accountID, 
+    transactionMonth,
+    SUM(monthlyBalance) OVER (
+        PARTITION BY accountID 
+        ORDER BY transactionMonth
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS accountBalance
+FROM (
+    SELECT 
+        a.accountID, 
+        DATE_FORMAT(t.transactionDate, '%Y-%m') AS transactionMonth,
+        SUM(t.transactionAmt) AS monthlyBalance
+    FROM 
+        account a
+    JOIN 
+        transaction t ON a.accountID = t.accountID
+	WHERE a.endTransactionID IS NULL
+    GROUP BY 
+        a.accountID, 
+        transactionMonth
+) AS monthlyActivity
+ORDER BY 
+    transactionMonth DESC,
+    accountID;
 
 -- Stored Procedures
 DELIMITER $$
@@ -497,31 +490,6 @@ ORDER BY catGroupID, categoryID;
 SELECT * FROM catGroup;
 END$$
 
--- Get 12 month Account Report Ending on the month passed
-CREATE PROCEDURE getAccountReport(monthDate DATE) 
-BEGIN
-SET @toDate = LAST_DAY(monthDate), @fromDate = DATE_SUB(monthDate, INTERVAL DAYOFMONTH(monthDate)-1 DAY)-INTERVAL 11 month;
-SELECT @toDate, @fromDate;
-SELECT months.month, Expenses, Income
-FROM months
-LEFT JOIN
-(SELECT SUM(transactionAmt) as Expenses, MONTH(transactionDate) as Month
-FROM transaction
-WHERE transactionAmt < 0 
-    AND NOT categoryID = 2
-    AND transactionDate BETWEEN @fromDate AND @toDate
-GROUP By Month) as e
-ON months.month = e.Month
-LEFT JOIN (SELECT SUM(transactionAmt) as Income, MONTH(transactionDate) as Month
-FROM transaction
-WHERE transactionAmt > 0 
-    AND NOT categoryID = 2
-	AND (NOT transactionMemo = "Start of Budget" OR transactionMemo IS NULL)
-    AND transactionDate BETWEEN @fromDate AND @toDate
-GROUP By Month) as i
-ON i.Month = months.month;
-END$$
 
--- //TODO: still need to add account Report that works by account id
 
 DELIMITER ;
