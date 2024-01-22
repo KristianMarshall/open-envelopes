@@ -13,9 +13,8 @@ router.get(
       ? DateTime.fromISO(req.query.endDate)
       : undefined;
 
-    const accountActivityReport = await reports.getAccountActivityReport(
-      endDate
-    );
+    const accountActivityReport =
+      await reports.getAccountActivityReportByAccount(endDate);
 
     res.send(accountActivityReport);
   })
@@ -28,13 +27,9 @@ router.get(
       ? DateTime.fromISO(req.query.endDate)
       : undefined;
 
-    let accountBalanceReport;
-    if (!req.query.byAccount)
-      accountBalanceReport = await reports.getAccountBalanceReport(endDate);
-    else
-      accountBalanceReport = await reports.getAccountBalanceReportByAccount(
-        endDate
-      );
+    const accountBalanceReport = await reports.getAccountBalanceReportByAccount(
+      endDate
+    );
 
     res.send(accountBalanceReport);
   })

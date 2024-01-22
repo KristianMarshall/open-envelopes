@@ -121,3 +121,69 @@ export const padDateArray = (
 
   return paddedData;
 };
+
+/**
+ * Combines the properties of an object into a new object, using a specified combine key and ID key.
+ * resulting in a new object with keys that are a combination of the original keys and the ID.
+ *
+ * @param {Object} obj - The object to combine.
+ * @param {string} idKey - The key representing the ID of the object.
+ * @param {Array<string>} [avoidKeys=[]] - the keys to avoid combining.
+ * @param {Object} [initObj={}] - The initial object to combine the properties into.
+ * @returns {Object} - The combined object.
+ *
+ * @example
+ * const obj = {
+ *   name: 'John',
+ *   age: 30,
+ *   id: 123
+ * };
+ *
+ * const combinedObj = combineObject(obj, 'id');
+ * // combinedObj = { name_123: 'John', age_123: 30 }
+ */
+export function combineObject(obj, idKey, avoidKeys = [], initObj = {}) {
+  for (const key in obj) {
+    if (![...avoidKeys, idKey].includes(key)) {
+      initObj[`${key}_${obj[idKey]}`] = obj[key];
+    }
+  }
+  return initObj;
+}
+
+/**
+ * Combines common objects in an array based on a specified combine key and ID key. Works nicely for combining data for charts.
+ *
+ * @param {Array} array - The array of objects to combine.
+ * @param {string} combineKey - The key to combine the objects on.
+ * @param {string} idKey - The key to identify the property's of the object once combined.
+ * @returns {Array} - The array of combined objects.
+ *
+ * @example
+ * const data = [
+ *   { id: 1, name: 'John', age: 25, department: 'HR' },
+ *   { id: 2, name: 'Jane', age: 30, department: 'HR'},
+ *   { id: 3, name: 'Anthony', age: 35, department: 'IT' },
+ *   { id: 4, name: 'Jake', age: 22, department: 'IT'}
+ * ];
+ *
+ * const combinedData = combineCommonObjects(data, 'department', 'id');
+ * // combinedData = [
+ * //   { name_1: 'John', age_1: 25, name_2: 'Jane', age_2: 30, department: 'HR' },
+ * //   { name_3: 'Anthony', age_3: 35, name_4: 'Jake', age_4: 22, department: 'IT' }
+ * // ]
+ */
+export function combineCommonObjects(array, combineKey, idKey) {
+  let lastObj = null;
+
+  return array.reduce((acc, obj) => {
+    if (lastObj && lastObj[combineKey] === obj[combineKey]) {
+      combineObject(obj, idKey, [combineKey], lastObj);
+    } else {
+      const newObj = combineObject(obj, idKey, [combineKey]);
+      lastObj = { ...newObj, [combineKey]: obj[combineKey] };
+      acc.push(lastObj);
+    }
+    return acc;
+  }, []);
+}

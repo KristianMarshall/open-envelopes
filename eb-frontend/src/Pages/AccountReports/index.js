@@ -1,9 +1,11 @@
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { padDateArray } from "../../utils/common";
+import { combineCommonObjects, padDateArray } from "../../utils/common";
 
 export async function loader({ request }) {
-  const endDate = new URL(request.url).searchParams.get("endDate");
+  const url = new URL(request.url);
+  const endDate = url.searchParams.get("endDate");
+  const stack = url.searchParams.get("stack") === "true";
 
   const [accountActivityReport, accountBalanceReport, accounts] =
     await Promise.all([
@@ -13,33 +15,24 @@ export async function loader({ request }) {
       }),
       fetchWrapper({
         url: "reports/account/balance",
-        searchParams: { endDate, byAccount: true },
+        searchParams: { endDate },
       }),
-      fetchWrapper({ url: "account" }),
+      fetchWrapper({ url: "account", searchParams: { filterDeleted: true } }),
     ]);
 
   const paddedAccountActivity = padDateArray(
-    accountActivityReport,
+    combineCommonObjects(accountActivityReport, "date", "accountID"),
     "date",
     endDate ? DateTime.fromISO(endDate) : DateTime.now().startOf("month")
   );
 
-  let paddedAccountBalance = accountBalanceReport
-    .map((account) => ({
-      [account.accountID]: account.accountBalance,
-      date: account.date,
-    }))
-    .reverse();
-  /* padDateArray(
-    accountBalanceReport.map((account) => ({
-      [account.accountID]: account.accountBalance,
-      date: account.date,
-    })),
+  const paddedAccountBalance = padDateArray(
+    combineCommonObjects(accountBalanceReport, "date", "accountID"),
     "date",
     endDate ? DateTime.fromISO(endDate) : DateTime.now().startOf("month")
-  ); */
+  );
 
-  return { paddedAccountActivity, paddedAccountBalance, accounts };
+  return { paddedAccountActivity, paddedAccountBalance, accounts, stack };
 }
 
 export { default } from "./AccountReports";

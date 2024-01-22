@@ -11,6 +11,15 @@ function getAccountActivityReport(endDate = DateTime.now()) {
   );
 }
 
+function getAccountActivityReportByAccount(endDate = DateTime.now()) {
+  return querySql(
+    `SELECT accountID, income, expenses, transactionMonth as "date" 
+     FROM AccountActivityReport
+     WHERE transactionMonth <= ?`,
+    [endDate.toISO()]
+  );
+}
+
 function getAccountBalanceReport(endDate = DateTime.now()) {
   return querySql(
     `SELECT SUM(accountBalance) as accountBalance, transactionMonth as "date" 
@@ -34,4 +43,5 @@ module.exports = {
   getAccountActivityReport,
   getAccountBalanceReport,
   getAccountBalanceReportByAccount,
+  getAccountActivityReportByAccount,
 };
