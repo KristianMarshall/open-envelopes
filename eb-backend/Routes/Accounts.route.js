@@ -9,7 +9,9 @@ router
   .route("/")
   .get(
     asyncHandler(async (req, res) => {
-      const accounts = await accountTable.getAccounts();
+      const accounts = await accountTable.getAccounts(
+        req.query?.filterDeleted === "true"
+      );
       res.send(accounts);
     })
   )

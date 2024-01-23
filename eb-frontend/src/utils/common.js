@@ -64,3 +64,142 @@ export const equalRow = (row1, row2) => {
   }
   return true;
 };
+
+/**
+ * Pads an array of data with null values to fill in missing dates. The array is expected to be sorted in descending order by date.
+ * @param {Array<Object>} data - An array of objects to be padded. one object for each date that has data.
+ * @param {string} dateKey - The key representing the date in each data object.
+ * @param {DateTime} endDay - The end date for padding.
+ * @param {Object} luxonLength - The length of time to pad, specified in Luxon format. defaults to { months: 12 }.
+ * @returns {Array<Object>} - The padded array of data.
+ */
+export const padDateArray = (
+  data,
+  dateKey,
+  endDay,
+  luxonLength = { months: 12 }
+) => {
+  let dataIndex = 0;
+  let paddedData = [];
+
+  // Iterate over the specified length of time
+  for (
+    let currentDate = endDay;
+    currentDate > endDay.minus(luxonLength);
+    // Increment the date by one day, month, or year based on the length of time specified
+    currentDate = currentDate.minus({ [Object.keys(luxonLength)[0]]: 1 })
+  ) {
+    //create blank padding data
+    let paddingData = {};
+    for (let key in data[0] || { [dateKey]: null }) {
+      if (key === dateKey) paddingData[key] = currentDate;
+      else paddingData[key] = null;
+    }
+
+    //if there is no more data to iterate over, push padding data
+    if (dataIndex < data.length) {
+      //TODO: need to check if date is > (or <) currentDate and increment index until it is not
+      //and it only works if there is only one data point per date
+
+      //Format the date to a DateTime object
+      const formattedData = {
+        ...data[dataIndex],
+        [dateKey]: data[dataIndex]?.[dateKey]
+          ? DateTime.fromISO(data[dataIndex]?.[dateKey])
+          : undefined,
+      };
+
+      //push the formatted data if the date matches the current date and increase index, otherwise push padding data
+      if (formattedData[dateKey].equals(currentDate)) {
+        paddedData.push(formattedData);
+        dataIndex++;
+      } else paddedData.push(paddingData);
+    } else paddedData.push(paddingData);
+  }
+
+  paddedData = paddedData.reverse();
+
+  return paddedData;
+};
+
+/**
+ * Combines the properties of an object into a new object, using a specified combine key and ID key.
+ * resulting in a new object with keys that are a combination of the original keys and the ID.
+ *
+ * @param {Object} obj - The object to combine.
+ * @param {string} idKey - The key representing the ID of the object.
+ * @param {Array<string>} [avoidKeys=[]] - the keys to avoid combining.
+ * @param {Object} [initObj={}] - The initial object to combine the properties into.
+ * @returns {Object} - The combined object.
+ *
+ * @example
+ * const obj = {
+ *   name: 'John',
+ *   age: 30,
+ *   id: 123
+ * };
+ *
+ * const combinedObj = combineObject(obj, 'id');
+ * // combinedObj = { name_123: 'John', age_123: 30 }
+ */
+export function combineObject(obj, idKey, avoidKeys = [], initObj = {}) {
+  for (const key in obj) {
+    if (![...avoidKeys, idKey].includes(key)) {
+      initObj[`${key}_${obj[idKey]}`] = obj[key];
+    }
+  }
+  return initObj;
+}
+
+/**
+ * Combines common objects in an array based on a specified combine key and ID key. Works nicely for combining data for charts.
+ *
+ * @param {Array} array - The array of objects to combine.
+ * @param {string} combineKey - The key to combine the objects on.
+ * @param {string} idKey - The key to identify the property's of the object once combined.
+ * @returns {Array} - The array of combined objects.
+ *
+ * @example
+ * const data = [
+ *   { id: 1, name: 'John', age: 25, department: 'HR' },
+ *   { id: 2, name: 'Jane', age: 30, department: 'HR'},
+ *   { id: 3, name: 'Anthony', age: 35, department: 'IT' },
+ *   { id: 4, name: 'Jake', age: 22, department: 'IT'}
+ * ];
+ *
+ * const combinedData = combineCommonObjects(data, 'department', 'id');
+ * // combinedData = [
+ * //   { name_1: 'John', age_1: 25, name_2: 'Jane', age_2: 30, department: 'HR' },
+ * //   { name_3: 'Anthony', age_3: 35, name_4: 'Jake', age_4: 22, department: 'IT' }
+ * // ]
+ */
+export function combineCommonObjects(array, combineKey, idKey) {
+  let lastObj = null;
+
+  return array.reduce((acc, obj) => {
+    if (lastObj && lastObj[combineKey] === obj[combineKey]) {
+      combineObject(obj, idKey, [combineKey], lastObj);
+    } else {
+      const newObj = combineObject(obj, idKey, [combineKey]);
+      lastObj = { ...newObj, [combineKey]: obj[combineKey] };
+      acc.push(lastObj);
+    }
+    return acc;
+  }, []);
+}
+
+export function updateSearchParamsNoNavigation(queryKey, queryValue) {
+  const currentSearchParams = new URLSearchParams(window.location.search);
+  const oldQuery = currentSearchParams.get(queryKey) ?? "";
+  if (queryValue === oldQuery) return;
+
+  if (queryValue) {
+    currentSearchParams.set(queryKey, queryValue);
+  } else {
+    currentSearchParams.delete(queryKey);
+  }
+  const newUrl = [window.location.pathname, currentSearchParams.toString()]
+    .filter(Boolean)
+    .join("?");
+  window.history.replaceState(null, "", newUrl);
+}
