@@ -31,7 +31,7 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 3000,
     host: true,
-    open: import.meta.env.VITE_APP_OPEN_BROWSER === "true",
+    open: import.meta?.env?.VITE_APP_OPEN_BROWSER === "true",
   },
   build: {
     sourcemap: true, //TODO: remove this for prod
