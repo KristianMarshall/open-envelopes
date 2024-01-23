@@ -37,8 +37,6 @@ export async function loader({ request }) {
 
   const accountMap = buildMap(accounts, "accountID");
 
-  //TODO verify accounts from url search params with accounts from backend and throw error if any are not found
-
   return {
     paddedAccountActivity,
     paddedAccountBalance,
