@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData, useSearchParams } from "react-router-dom";
 import {
   BarPlot,
   LinePlot,
@@ -9,23 +9,49 @@ import {
   ChartsTooltip,
   ChartsAxisHighlight,
 } from "@mui/x-charts";
-import { currencyFormatterNoCents } from "../../utils/common";
+import {
+  currencyFormatterNoCents,
+  updateSearchParamsNoNavigation,
+} from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/MonthSelector";
 import { Stack, useTheme } from "@mui/system";
 import { DateTime } from "luxon";
 import Grid from "@mui/material/Unstable_Grid2";
 import {
+  Checkbox,
   FormControl,
   FormControlLabel,
   InputLabel,
+  ListItemText,
   MenuItem,
+  OutlinedInput,
   Select,
   Switch,
 } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const maxPageWidth = 1200;
+const maxPageWidth = 1500;
+
+const highlightScope = {
+  highlighted: "series",
+  faded: "global",
+};
+
+const legendSettings = {
+  direction: "column",
+  position: {
+    horizontal: "right",
+    vertical: "top",
+  },
+  slotProps: {
+    legend: {
+      itemMarkWidth: 20,
+      itemMarkHeight: 6,
+      markGap: 10,
+    },
+  },
+};
 
 function formatCurrency(value) {
   return currencyFormatterNoCents.format(value);
@@ -33,11 +59,33 @@ function formatCurrency(value) {
 
 export default function AccountReports() {
   const theme = useTheme();
-  const { paddedAccountActivity, paddedAccountBalance, accounts, stack } =
+  const [searchParams] = useSearchParams();
+  const { paddedAccountActivity, paddedAccountBalance, accounts, accountMap } =
     useLoaderData();
 
-  const [accountSelect, setAccountSelect] = useState("");
-  const [stackSwitch, setStackSwitch] = useState(stack);
+  const urlFilterAccounts = searchParams
+    .get("accounts")
+    ?.split(",")
+    ?.map(Number);
+
+  const [accountSelect, setAccountSelect] = useState(
+    urlFilterAccounts || accounts.map((a) => a.accountID)
+  );
+  const [filteredAccounts, setFilteredAccounts] = useState([]);
+  const [stackSwitch, setStackSwitch] = useState(
+    searchParams.get("stack") === "true"
+  );
+
+  useEffect(() => {
+    let newFilteredAccounts;
+    if (accountSelect.length !== 0)
+      newFilteredAccounts = accounts.filter((account) =>
+        accountSelect.includes(account.accountID)
+      );
+    else newFilteredAccounts = accounts;
+
+    setFilteredAccounts(newFilteredAccounts);
+  }, [accountSelect, accounts]);
 
   return (
     <Grid container justifyContent="center">
@@ -55,25 +103,52 @@ export default function AccountReports() {
             control={
               <Switch
                 checked={stackSwitch}
-                onChange={(e) => setStackSwitch(e.target.checked)}
+                onChange={(e) => {
+                  setStackSwitch(e.target.checked);
+                  updateSearchParamsNoNavigation(
+                    "stack",
+                    e.target.checked ? true : undefined
+                  );
+                }}
               />
             }
             label="Stack"
           />
         </Stack>
-        <FormControl variant="outlined" sx={{ minWidth: 175 }}>
-          <InputLabel id="account-select-label">Account</InputLabel>
+        <FormControl variant="outlined" sx={{ minWidth: 225 }}>
+          <InputLabel id="account-select-label">Filter Accounts</InputLabel>
           <Select
             labelId="account-select-label"
             id="account-select"
+            multiple
+            autoWidth
             value={accountSelect}
-            label="Account"
-            onChange={(e) => setAccountSelect(e.target.value)}
+            label="Filter Accounts"
+            input={<OutlinedInput label="Tag" />}
+            renderValue={(selected) =>
+              selected.length === accounts.length
+                ? "All Accounts"
+                : selected
+                    .map((accountId) => accountMap[accountId].accountName)
+                    .join(", ")
+            }
+            onChange={(e) => {
+              setAccountSelect(e.target.value);
+
+              updateSearchParamsNoNavigation(
+                "accounts",
+                e.target.value === accounts.length
+                  ? undefined
+                  : e.target.value.join(",")
+              );
+            }}
           >
-            <MenuItem value="">All Accounts</MenuItem>
             {accounts.map((account) => (
               <MenuItem key={account.accountID} value={account.accountID}>
-                {account.accountName}
+                <Checkbox
+                  checked={accountSelect.indexOf(account.accountID) > -1}
+                />
+                <ListItemText primary={account.accountName} />
               </MenuItem>
             ))}
           </Select>
@@ -83,6 +158,7 @@ export default function AccountReports() {
       {
         <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
           <ResponsiveChartContainer
+            margin={{ right: 250 }}
             dataset={paddedAccountActivity}
             height={400} //TODO: make this responsive
             xAxis={[
@@ -101,21 +177,23 @@ export default function AccountReports() {
               },
             ]}
             series={[
-              ...accounts.map((account) => ({
+              ...filteredAccounts.map((account) => ({
                 type: "bar",
                 dataKey: `income_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Income`,
                 // color: "green",
                 valueFormatter: formatCurrency,
+                highlightScope,
               })),
-              ...accounts.map((account) => ({
+              ...filteredAccounts.map((account) => ({
                 type: "bar",
                 dataKey: `expenses_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Expenses`,
                 // color: "red",
                 valueFormatter: formatCurrency,
+                highlightScope,
               })),
               /* {
                 type: "line",
@@ -135,9 +213,9 @@ export default function AccountReports() {
 
             <ChartsXAxis label="Month" position="bottom" axisId="months" />
             <ChartsYAxis position="left" axisId="dollars" />
-            <ChartsTooltip />
+            <ChartsTooltip trigger="item" />
             <ChartsAxisHighlight x="band" />
-            <ChartsLegend />
+            <ChartsLegend {...legendSettings} />
             <ChartsReferenceLine
               y={0}
               lineStyle={{ stroke: theme.palette.grey[700] }}
@@ -147,6 +225,7 @@ export default function AccountReports() {
       }
       <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
         <ResponsiveChartContainer
+          margin={{ right: 250 }}
           dataset={paddedAccountBalance}
           height={400} //TODO: make this responsive
           xAxis={[
@@ -166,12 +245,13 @@ export default function AccountReports() {
             },
           ]}
           series={
-            accounts.map((account) => ({
+            filteredAccounts.map((account) => ({
               type: "bar",
               dataKey: `accountBalance_${account.accountID}`,
               stack: stackSwitch ? "A" : undefined,
               label: account.accountName,
               valueFormatter: formatCurrency,
+              highlightScope,
             })) || []
           }
         >
@@ -180,7 +260,15 @@ export default function AccountReports() {
           <ChartsYAxis position="left" axisId="dollars" />
           <ChartsTooltip />
           <ChartsAxisHighlight x="band" />
-          <ChartsLegend />
+          <ChartsLegend
+            {...legendSettings}
+            slotProps={{
+              legend: {
+                ...legendSettings.slotProps.legend,
+                padding: { right: 85 },
+              },
+            }}
+          />
           <ChartsReferenceLine
             y={0}
             lineStyle={{ stroke: theme.palette.grey[700] }}

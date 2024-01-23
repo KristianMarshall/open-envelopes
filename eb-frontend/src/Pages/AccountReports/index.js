@@ -1,11 +1,14 @@
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { combineCommonObjects, padDateArray } from "../../utils/common";
+import {
+  buildMap,
+  combineCommonObjects,
+  padDateArray,
+} from "../../utils/common";
 
 export async function loader({ request }) {
   const url = new URL(request.url);
   const endDate = url.searchParams.get("endDate");
-  const stack = url.searchParams.get("stack") === "true";
 
   const [accountActivityReport, accountBalanceReport, accounts] =
     await Promise.all([
@@ -32,7 +35,16 @@ export async function loader({ request }) {
     endDate ? DateTime.fromISO(endDate) : DateTime.now().startOf("month")
   );
 
-  return { paddedAccountActivity, paddedAccountBalance, accounts, stack };
+  const accountMap = buildMap(accounts, "accountID");
+
+  //TODO verify accounts from url search params with accounts from backend and throw error if any are not found
+
+  return {
+    paddedAccountActivity,
+    paddedAccountBalance,
+    accounts,
+    accountMap,
+  };
 }
 
 export { default } from "./AccountReports";
