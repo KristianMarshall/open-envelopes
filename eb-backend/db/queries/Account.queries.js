@@ -4,8 +4,9 @@ const { DateTime } = require("luxon");
 
 const accountTableName = "account";
 
-function getAccounts() {
-  return querySql(`SELECT * FROM ${accountTableName};`);
+function getAccounts(filterDeleted = false) {
+  return querySql(`SELECT * FROM ${accountTableName}
+  ${filterDeleted ? "WHERE endTransactionId IS NULL" : ""};`);
 }
 
 function getAccountBalance() {

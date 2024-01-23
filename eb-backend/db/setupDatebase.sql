@@ -275,24 +275,58 @@ FROM CategoryTotalBudgeted tB
     JOIN CategoryBalance cB
     ON tB.categoryID = cB.categoryID;
 
+-- Account Activity Report VIEW
+CREATE VIEW AccountActivityReport AS
+SELECT 
+    a.accountID,
+    DATE_FORMAT(t.transactionDate, '%Y-%m') AS transactionMonth,
+    SUM(CASE
+        WHEN t.transactionAmt > 0 THEN t.transactionAmt
+        ELSE 0
+    END) AS income,
+    SUM(CASE
+        WHEN t.transactionAmt < 0 THEN t.transactionAmt
+        ELSE 0
+    END) AS expenses
+FROM
+    account a
+        JOIN
+    transaction t ON a.accountID = t.accountID
+WHERE NOT t.categoryID = 2
+GROUP BY a.accountID , transactionMonth
+ORDER BY transactionMonth DESC, a.accountID;
+
+-- Account Balance Report VIEW
+CREATE VIEW AccountBalanceReport AS
+SELECT 
+    accountID, 
+    transactionMonth,
+    SUM(monthlyBalance) OVER (
+        PARTITION BY accountID 
+        ORDER BY transactionMonth
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS accountBalance
+FROM (
+    SELECT 
+        a.accountID, 
+        DATE_FORMAT(t.transactionDate, '%Y-%m') AS transactionMonth,
+        SUM(t.transactionAmt) AS monthlyBalance
+    FROM 
+        account a
+    JOIN 
+        transaction t ON a.accountID = t.accountID
+	WHERE a.endTransactionID IS NULL
+    GROUP BY 
+        a.accountID, 
+        transactionMonth
+) AS monthlyActivity
+ORDER BY 
+    transactionMonth DESC,
+    accountID;
+
 -- Stored Procedures
 DELIMITER $$
 
-
--- Account Balance Ending on Date
-CREATE PROCEDURE AccountBalanceOnDate(date DATE)
-BEGIN
-SELECT  SUM(transactionAmt), accountName
-FROM transaction t
-	JOIN category c
-    ON t.categoryID = c.categoryID
-    JOIN account a
-    ON t.accountID = a.accountID
-    LEFT JOIN vendor v
-    ON t.vendorID = v.vendorID
-WHERE transactionDate <= date
-GROUP BY accountName;
-END$$
 
 -- Category Balance Ending on Date
 CREATE PROCEDURE CategoryBalanceOnDate(date DATE)
@@ -456,31 +490,6 @@ ORDER BY catGroupID, categoryID;
 SELECT * FROM catGroup;
 END$$
 
--- Get 12 month Account Report Ending on the month passed
-CREATE PROCEDURE getAccountReport(monthDate DATE) 
-BEGIN
-SET @toDate = LAST_DAY(monthDate), @fromDate = DATE_SUB(monthDate, INTERVAL DAYOFMONTH(monthDate)-1 DAY)-INTERVAL 11 month;
-SELECT @toDate, @fromDate;
-SELECT months.month, Expenses, Income
-FROM months
-LEFT JOIN
-(SELECT SUM(transactionAmt) as Expenses, MONTH(transactionDate) as Month
-FROM transaction
-WHERE transactionAmt < 0 
-    AND NOT categoryID = 2
-    AND transactionDate BETWEEN @fromDate AND @toDate
-GROUP By Month) as e
-ON months.month = e.Month
-LEFT JOIN (SELECT SUM(transactionAmt) as Income, MONTH(transactionDate) as Month
-FROM transaction
-WHERE transactionAmt > 0 
-    AND NOT categoryID = 2
-	AND (NOT transactionMemo = "Start of Budget" OR transactionMemo IS NULL)
-    AND transactionDate BETWEEN @fromDate AND @toDate
-GROUP By Month) as i
-ON i.Month = months.month;
-END$$
 
--- //TODO: still need to add account Report that works by account id
 
 DELIMITER ;
