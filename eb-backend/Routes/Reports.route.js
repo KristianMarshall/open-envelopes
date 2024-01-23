@@ -1,23 +1,37 @@
 const express = require("express");
 const router = express.Router();
 const { reports } = require("../db/queries");
-const { rotateArray } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
+const { DateTime } = require("luxon");
+
+router.use("/reports", router);
 
 router.get(
-  "/reports/account",
+  "/account/activity",
   asyncHandler(async (req, res) => {
-    let monthDelta = parseInt(req.query.monthDelta);
+    const endDate = req.query.endDate
+      ? DateTime.fromISO(req.query.endDate)
+      : undefined;
 
-    const [dates, accountReports, results] = await reports.getAccountsData(
-      monthDelta || 0
+    const accountActivityReport =
+      await reports.getAccountActivityReportByAccount(endDate);
+
+    res.send(accountActivityReport);
+  })
+);
+
+router.get(
+  "/account/balance",
+  asyncHandler(async (req, res) => {
+    const endDate = req.query.endDate
+      ? DateTime.fromISO(req.query.endDate)
+      : undefined;
+
+    const accountBalanceReport = await reports.getAccountBalanceReportByAccount(
+      endDate
     );
 
-    //rotate array so that the current month is at the end
-    const rotateDelta = 11 - new Date(dates[0]["@toDate"]).getUTCMonth();
-    rotateArray(accountReports, rotateDelta);
-
-    res.send({ accountReports, dates, results });
+    res.send(accountBalanceReport);
   })
 );
 
