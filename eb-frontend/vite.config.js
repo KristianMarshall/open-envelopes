@@ -28,7 +28,11 @@ export default defineConfig(({ command }) => ({
   rules: {
     "react-refresh/only-export-components": "warn",
   },
-  server: { port: 3000, host: true },
+  server: {
+    port: 3000,
+    host: true,
+    open: import.meta.env.VITE_APP_OPEN_BROWSER === "true",
+  },
   build: {
     sourcemap: true, //TODO: remove this for prod
   },
