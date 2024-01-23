@@ -75,6 +75,9 @@ export default function AccountReports() {
   const [stackSwitch, setStackSwitch] = useState(
     searchParams.get("stack") === "true"
   );
+  const [legendSwitch, setLegendSwitch] = useState(
+    searchParams.get("legend") !== "false"
+  );
 
   useEffect(() => {
     let newFilteredAccounts;
@@ -93,28 +96,11 @@ export default function AccountReports() {
         item
         xs={12}
         justifyContent="flex-end"
-        alignItems="flex-end"
+        alignItems="center"
         gap={2}
-        sx={{ display: "flex" }}
+        sx={{ display: "flex", flexWrap: "wrap" }}
         maxWidth={{ xs: maxPageWidth }}
       >
-        <Stack direction="row" sx={{ height: "80%" }}>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={stackSwitch}
-                onChange={(e) => {
-                  setStackSwitch(e.target.checked);
-                  updateSearchParamsNoNavigation(
-                    "stack",
-                    e.target.checked ? true : undefined
-                  );
-                }}
-              />
-            }
-            label="Stack"
-          />
-        </Stack>
         <FormControl variant="outlined" sx={{ minWidth: 225 }}>
           <InputLabel id="account-select-label">Filter Accounts</InputLabel>
           <Select
@@ -153,12 +139,48 @@ export default function AccountReports() {
             ))}
           </Select>
         </FormControl>
+
+        <Stack direction="column">
+          <FormControlLabel
+            control={
+              <Switch
+                checked={stackSwitch}
+                onChange={(e) => {
+                  setStackSwitch(e.target.checked);
+                  updateSearchParamsNoNavigation(
+                    "stack",
+                    e.target.checked ? true : undefined
+                  );
+                }}
+              />
+            }
+            label="Stack"
+          />
+
+          <FormControlLabel
+            sx={{ marginRight: "unset" }}
+            control={
+              <Switch
+                checked={legendSwitch}
+                onChange={(e) => {
+                  setLegendSwitch(e.target.checked);
+                  updateSearchParamsNoNavigation(
+                    "legend",
+                    e.target.checked ? undefined : "false"
+                  );
+                }}
+              />
+            }
+            label="Legend"
+          />
+        </Stack>
+
         <MonthSelector />
       </Grid>
       {
         <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
           <ResponsiveChartContainer
-            margin={{ right: 250 }}
+            margin={{ right: legendSwitch ? 250 : 0 }}
             dataset={paddedAccountActivity}
             height={400} //TODO: make this responsive
             xAxis={[
@@ -215,7 +237,15 @@ export default function AccountReports() {
             <ChartsYAxis position="left" axisId="dollars" />
             <ChartsTooltip trigger="item" />
             <ChartsAxisHighlight x="band" />
-            <ChartsLegend {...legendSettings} />
+            <ChartsLegend
+              {...legendSettings}
+              slotProps={{
+                legend: {
+                  ...legendSettings.slotProps.legend,
+                  hidden: !legendSwitch,
+                },
+              }}
+            />
             <ChartsReferenceLine
               y={0}
               lineStyle={{ stroke: theme.palette.grey[700] }}
@@ -225,7 +255,7 @@ export default function AccountReports() {
       }
       <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
         <ResponsiveChartContainer
-          margin={{ right: 250 }}
+          margin={{ right: legendSwitch ? 250 : 0 }}
           dataset={paddedAccountBalance}
           height={400} //TODO: make this responsive
           xAxis={[
@@ -266,6 +296,7 @@ export default function AccountReports() {
               legend: {
                 ...legendSettings.slotProps.legend,
                 padding: { right: 85 },
+                hidden: !legendSwitch,
               },
             }}
           />

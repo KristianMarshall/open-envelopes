@@ -1,4 +1,4 @@
-import { Add, Delete } from "@mui/icons-material";
+import { Add, CallSplit, Delete } from "@mui/icons-material";
 import { Button } from "@mui/material";
 import {
   GridToolbarContainer,
@@ -26,9 +26,8 @@ import {
 import { DateTime } from "luxon";
 
 //TODO: move to stripedDataGrid
-function TableToolbar() {
+function TableToolbar({ nextTransactionID }) {
   const apiRef = useGridApiContext();
-  const nextTransactionID = useRef(0);
 
   return (
     <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
@@ -72,7 +71,10 @@ async function saveTransactionRow(updatedRow, apiRef) {
       url: "transaction",
       body: {
         ...updatedRow,
-        transactionDate: updatedRow.transactionDate.toISODate(),
+        transactionDate:
+          updatedRow.transactionDate instanceof DateTime
+            ? updatedRow.transactionDate.toISODate()
+            : updatedRow.transactionDate,
         vendorID: updatedRow.vendorID || undefined,
         newRow: undefined,
         transactionID: undefined,
@@ -91,7 +93,10 @@ async function saveTransactionRow(updatedRow, apiRef) {
       body: {
         ...updatedRow,
         vendorID: updatedRow.vendorID || undefined,
-        transactionDate: updatedRow.transactionDate.toISODate(),
+        transactionDate:
+          updatedRow.transactionDate instanceof DateTime
+            ? updatedRow.transactionDate.toISODate()
+            : updatedRow.transactionDate,
         newRow: undefined,
       },
     });
@@ -112,9 +117,48 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
   revalidator.revalidate();
 }
 
+async function splitTransactionRow(row, apiRef, nextTransactionID) {
+  const transactionTotal = row.transactionAmt;
+
+  const newMemo = row.transactionMemo?.includes("(split)")
+    ? row.transactionMemo
+    : (row.transactionMemo || "") + "(split)";
+
+  //Update original row with half the amount
+  row.transactionAmt = Number((row.transactionAmt / 2).toFixed(2));
+  row.transactionMemo = newMemo;
+  row.newRow = false;
+  apiRef.current.updateRows([row]);
+
+  //Create new split row with half the amount
+  let newRow = {
+    transactionID: nextTransactionID,
+    transactionDate: row.transactionDate,
+    transactionAmt: transactionTotal - row.transactionAmt,
+    categoryID: row.categoryID,
+    accountID: row.accountID,
+    vendorID: row.vendorID,
+    transactionPending: row.transactionPending,
+    transactionMemo: newMemo,
+    newRow: true,
+    skipRowEqualCheck: true,
+  };
+  apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+  apiRef.current.updateRows([newRow]);
+
+  //Start editing the new row
+  apiRef.current.startRowEditMode({
+    id: newRow.transactionID,
+    fieldToFocus: "categoryID",
+  });
+
+  saveTransactionRow(row, apiRef);
+}
+
 export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
+  const nextTransactionID = useRef(0);
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
 
@@ -190,6 +234,19 @@ export default function Transactions() {
       width: 45,
       getActions: (params) => [
         <GridActionsCellItem
+          icon={<CallSplit />}
+          key="split"
+          label="Split"
+          onClick={() => {
+            splitTransactionRow(
+              params.row,
+              apiRef,
+              nextTransactionID.current--
+            );
+          }}
+          showInMenu
+        />,
+        <GridActionsCellItem
           icon={<Delete />}
           key="delete"
           label="Delete"
@@ -212,6 +269,7 @@ export default function Transactions() {
       slotProps={{
         toolbar: {
           showQuickFilter: true,
+          nextTransactionID,
         },
       }}
       autoPageSize
@@ -221,12 +279,10 @@ export default function Transactions() {
       disableRowSelectionOnClick
       processRowUpdate={async (updatedRow, originalRow) => {
         if (
-          updatedRow.categoryID === "" ||
-          updatedRow.accountID === "" ||
-          !updatedRow.transactionAmt
-        )
-          throw new Error("new row");
-        if (!equalRow(updatedRow, originalRow)) {
+          updatedRow.skipRowEqualCheck ||
+          !equalRow(updatedRow, originalRow)
+        ) {
+          delete updatedRow.skipRowEqualCheck;
           const savedRow = await saveTransactionRow(updatedRow, apiRef);
           //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
           revalidator.revalidate();

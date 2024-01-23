@@ -1,39 +1,44 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { manifestConfig } from "./config/manifestConfig";
 
 // https://vitejs.dev/config/
-export default defineConfig(({ command }) => ({
-  plugins: [
-    react({
-      jsxImportSource: "@emotion/react",
-      babel: {
-        plugins: ["@emotion/babel-plugin"],
-      },
-    }),
-    VitePWA({
-      registerType: "prompt",
-      devOptions: {
-        enabled: command === "serve",
-      },
-      includeAssets: [
-        "favicon.ico",
-        "apple-touch-icon.png",
-        "safari-pinned-tab.svg",
-      ],
-      manifest: manifestConfig,
-    }),
-  ],
-  rules: {
-    "react-refresh/only-export-components": "warn",
-  },
-  server: {
-    port: 3000,
-    host: true,
-    open: import.meta?.env?.VITE_APP_OPEN_BROWSER === "true",
-  },
-  build: {
-    sourcemap: true, //TODO: remove this for prod
-  },
-}));
+export default defineConfig(({ command, mode }) => {
+  // eslint-disable-next-line no-undef
+  const env = loadEnv(mode, process.cwd());
+
+  return {
+    plugins: [
+      react({
+        jsxImportSource: "@emotion/react",
+        babel: {
+          plugins: ["@emotion/babel-plugin"],
+        },
+      }),
+      VitePWA({
+        registerType: "prompt",
+        devOptions: {
+          enabled: command === "serve",
+        },
+        includeAssets: [
+          "favicon.ico",
+          "apple-touch-icon.png",
+          "safari-pinned-tab.svg",
+        ],
+        manifest: manifestConfig,
+      }),
+    ],
+    rules: {
+      "react-refresh/only-export-components": "warn",
+    },
+    server: {
+      port: 3000,
+      host: true,
+      open: env?.VITE_APP_OPEN_BROWSER === "true",
+    },
+    /* build: {
+      sourcemap: true, //TODO not working for mui?
+    }, */
+  };
+});
