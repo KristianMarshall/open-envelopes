@@ -118,27 +118,39 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
 }
 
 async function splitTransactionRow(row, apiRef, nextTransactionID) {
-  const transactionTotal = row.transactionAmt;
+  const rowMode = apiRef.current.getRowMode(row.transactionID);
+  const currentRow =
+    rowMode === "edit"
+      ? apiRef.current.getRowWithUpdatedValues(row.transactionID)
+      : row;
 
-  const newMemo = row.transactionMemo?.includes("(split)")
-    ? row.transactionMemo
-    : (row.transactionMemo || "") + "(split)";
+  const transactionTotal = currentRow.transactionAmt;
+
+  const newMemo = currentRow.transactionMemo?.includes("(split)")
+    ? currentRow.transactionMemo
+    : (currentRow.transactionMemo || "") + "(split)";
+
+  if (rowMode === "edit")
+    await apiRef.current.stopRowEditMode({ id: currentRow.transactionID });
 
   //Update original row with half the amount
-  row.transactionAmt = Number((row.transactionAmt / 2).toFixed(2));
-  row.transactionMemo = newMemo;
-  row.newRow = false;
-  apiRef.current.updateRows([row]);
+  currentRow.transactionAmt = Number(
+    (currentRow.transactionAmt / 2).toFixed(2)
+  );
+  currentRow.transactionMemo = newMemo;
+  currentRow.newRow = false;
+  //TODO: screen doesn't update after this
+  await apiRef.current.updateRows([currentRow]);
 
   //Create new split row with half the amount
   let newRow = {
     transactionID: nextTransactionID,
-    transactionDate: row.transactionDate,
-    transactionAmt: transactionTotal - row.transactionAmt,
-    categoryID: row.categoryID,
-    accountID: row.accountID,
-    vendorID: row.vendorID,
-    transactionPending: row.transactionPending,
+    transactionDate: currentRow.transactionDate,
+    transactionAmt: transactionTotal - currentRow.transactionAmt,
+    categoryID: currentRow.categoryID,
+    accountID: currentRow.accountID,
+    vendorID: currentRow.vendorID,
+    transactionPending: currentRow.transactionPending,
     transactionMemo: newMemo,
     newRow: true,
     skipRowEqualCheck: true,
@@ -152,7 +164,7 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
     fieldToFocus: "categoryID",
   });
 
-  saveTransactionRow(row, apiRef);
+  saveTransactionRow(currentRow, apiRef);
 }
 
 export default function Transactions() {
