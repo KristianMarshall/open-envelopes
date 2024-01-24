@@ -26,7 +26,7 @@ export function AccountEditCell(props) {
       disableClearable
       value={accountMap[value]}
       onChange={(e, value) => handleChange(value)}
-      options={accounts}
+      options={accounts.filter((account) => account.endTransactionID === null)}
       getOptionLabel={(option) => option.accountName}
       getOptionKey={(option) => option.accountID}
       renderInput={(params) => (

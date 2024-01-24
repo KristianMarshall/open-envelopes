@@ -293,6 +293,8 @@ FROM
         JOIN
     transaction t ON a.accountID = t.accountID
 WHERE NOT t.categoryID = 2
+	AND (t.transactionID != a.startTransactionID OR a.startTransactionID IS NULL)
+    AND (t.transactionID != a.endTransactionID OR a.endTransactionID IS NULL)
 GROUP BY a.accountID , transactionMonth
 ORDER BY transactionMonth DESC, a.accountID;
 
