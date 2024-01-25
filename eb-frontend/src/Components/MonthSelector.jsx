@@ -5,54 +5,47 @@ import {
   KeyboardArrowLeft,
   KeyboardArrowRight,
 } from "@mui/icons-material";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DateCalendar } from "@mui/x-date-pickers";
-import { DateTime, Duration } from "luxon";
+import { DateTime } from "luxon";
 import { Box, Stack } from "@mui/system";
 
 function MonthSelector() {
   const submit = useSubmit();
-  const { monthDelta } = useLoaderData();
+  const { endDate } = useLoaderData();
   const [anchorEl, setAnchorEl] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(DateTime.local());
+  const currentDate = endDate ? DateTime.fromISO(endDate) : DateTime.now();
 
   const handleOneMonthChange = (delta) => {
-    submit({ monthDelta: (parseInt(monthDelta) || 0) + delta });
-  };
-
-  const handleDateChange = (newDate) => {
-    setSelectedDate(newDate);
     submit({
-      monthDelta: Math.floor(DateTime.local().diff(newDate, "months").months),
+      endDate: currentDate.plus({ months: delta }).toFormat("yyyy-MM"),
     });
   };
 
-  useEffect(() => {
-    setSelectedDate(
-      DateTime.local().minus(
-        Duration.fromObject({ months: parseInt(monthDelta) || 0 })
-      )
-    );
-  }, [monthDelta]);
+  const handleDateChange = (newDate) => {
+    submit({
+      endDate: newDate.toFormat("yyyy-MM"),
+    });
+  };
 
   return (
     <>
       <Box display="inline-flex" m={0.5}>
         <Stack alignItems="center" spacing={0.25}>
           <Typography variant="subtitle2">
-            {selectedDate.toLocaleString({ month: "long", year: "numeric" })}
+            {currentDate.toLocaleString({ month: "long", year: "numeric" })}
           </Typography>
           <ButtonGroup variant="outlined" aria-label="month select">
             <Button
               startIcon={<KeyboardArrowLeft />}
-              onClick={() => handleOneMonthChange(1)}
+              onClick={() => handleOneMonthChange(-1)}
             />
             <Button onClick={(e) => setAnchorEl(e.currentTarget)}>
               <CalendarToday fontSize="small" />
             </Button>
             <Button
               endIcon={<KeyboardArrowRight />}
-              onClick={() => handleOneMonthChange(-1)}
+              onClick={() => handleOneMonthChange(1)}
             />
           </ButtonGroup>
         </Stack>
@@ -70,9 +63,9 @@ function MonthSelector() {
           <DateCalendar
             views={["year", "month"]}
             openTo="month"
-            value={selectedDate}
+            value={currentDate}
             onChange={handleDateChange}
-            onMonthChange={() => setAnchorEl(null)}
+            // onMonthChange={() => setAnchorEl(null)}
           />
         </Popover>
       </Box>

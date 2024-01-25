@@ -37,8 +37,9 @@ export default defineConfig(({ command, mode }) => {
       host: true,
       open: env?.VITE_APP_OPEN_BROWSER === "true",
     },
-    /* build: {
-      sourcemap: true, //TODO not working for mui?
-    }, */
+    build: {
+      // sourcemap: true, //TODO not working for mui?
+      chunkSizeWarningLimit: 1000,
+    },
   };
 });

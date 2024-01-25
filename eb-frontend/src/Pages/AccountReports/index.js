@@ -26,13 +26,17 @@ export async function loader({ request }) {
   const paddedAccountActivity = padDateArray(
     combineCommonObjects(accountActivityReport, "date", "accountID"),
     "date",
-    endDate ? DateTime.fromISO(endDate) : DateTime.now().startOf("month")
+    endDate
+      ? DateTime.fromISO(endDate).startOf("month")
+      : DateTime.now().startOf("month")
   );
 
   const paddedAccountBalance = padDateArray(
     combineCommonObjects(accountBalanceReport, "date", "accountID"),
     "date",
-    endDate ? DateTime.fromISO(endDate) : DateTime.now().startOf("month")
+    endDate
+      ? DateTime.fromISO(endDate).startOf("month")
+      : DateTime.now().startOf("month")
   );
 
   const accountMap = buildMap(accounts, "accountID");
@@ -42,6 +46,7 @@ export async function loader({ request }) {
     paddedAccountBalance,
     accounts,
     accountMap,
+    endDate,
   };
 }
 
