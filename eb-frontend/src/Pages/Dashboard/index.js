@@ -1,11 +1,11 @@
 import { fetchWrapper } from "../../utils/api";
 
 export async function loader({ request }) {
-  const monthDelta = new URL(request.url).searchParams.get("monthDelta");
+  const endDate = new URL(request.url).searchParams.get("endDate");
 
   const [dates, dashboard, categoryGroups] = await fetchWrapper({
     url: "dashboard",
-    searchParams: { monthDelta },
+    searchParams: { endDate },
   });
 
   //Splices in category group headers into the data
@@ -29,7 +29,7 @@ export async function loader({ request }) {
   //create id for each row for easier reference
   dashboard.forEach((row, index) => (row.id = index));
 
-  return { dates, dashboard, categoryGroups, monthDelta };
+  return { dates, dashboard, categoryGroups, endDate };
 }
 
 export { default } from "./Dashboard";

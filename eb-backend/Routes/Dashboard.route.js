@@ -2,13 +2,16 @@ const express = require("express");
 const router = express.Router();
 const { dashboard } = require("../db/queries");
 const { asyncHandler } = require("../Middleware");
+const { DateTime } = require("luxon");
 
 router.get(
   "/dashboard",
   asyncHandler(async (req, res) => {
-    let monthDelta = parseInt(req.query.monthDelta);
+    const endDate = req.query.endDate
+      ? DateTime.fromISO(req.query.endDate)
+      : undefined;
 
-    const dashboardData = await dashboard.getDashboard(monthDelta || 0);
+    const dashboardData = await dashboard.getDashboard(endDate);
 
     res.send(dashboardData);
   })
