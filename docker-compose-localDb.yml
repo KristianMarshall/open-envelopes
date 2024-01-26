@@ -1,0 +1,57 @@
+services:
+  # Setup node container
+  backend:
+    build: ./eb-backend
+    depends_on:
+      - mysql
+    expose:
+      - ${BACKEND_PORT}
+    environment:
+      PORT: ${BACKEND_PORT}
+      NODE_ENV: ${NODE_ENV}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_HOST: mysql
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    ports:
+      - ${BACKEND_PORT}:${BACKEND_PORT}
+    # volumes:
+    #   - ./server/src:/srv/app/fr-shohin-admin-server/src
+    command: dumb-init yarn start
+  # Setup client container
+  frontend:
+    build: ./eb-frontend
+    depends_on:
+      - backend
+    environment:
+      - VITE_APP_PORT=${VITE_APP_PORT}
+      - VITE_APP_BACKEND_PORT=${BACKEND_PORT}
+      - VITE_APP_BACKEND_KEY=${VITE_APP_BACKEND_KEY}
+      - VITE_APP_OPEN_BROWSER="false"
+    expose:
+      - ${VITE_APP_PORT}
+    ports:
+      - ${VITE_APP_PORT}:${VITE_APP_PORT}
+    # volumes:
+    #   - ./envelope-budget:/app
+    links:
+      - backend
+    command: dumb-init yarn dev
+
+  # MySQL service
+  mysql:
+    image: mysql:latest
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      # MYSQL_USER: ${MYSQL_USER}
+      # MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - ${MYSQL_PORT}:3306
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
