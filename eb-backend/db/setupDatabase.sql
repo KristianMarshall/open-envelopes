@@ -101,7 +101,8 @@ CREATE TABLE migrations
 
 -- catGroupID, catGroupName
 INSERT INTO catGroup VALUES 
-(0, 'Built-in');
+(0, 'Built-in'),
+(0, 'No Group');
 
 -- timeOpID, timeOpName, timeOpLength
 INSERT INTO timeOptions VALUES

@@ -26,7 +26,7 @@ LEFT JOIN
 		on cT.toCategoryID = tC.categoryID
 	WHERE catTranDate >= DATE_FORMAT(CURDATE(), '%Y-%m-01') AND (NOT catTranMemo = "Extra" OR catTranMemo IS NULL)
 	GROUP BY categoryID
-		UNION
+		UNION ALL
 SELECT categoryID, SUM(catTranAmt)*-1 as Activity
 	FROM categoryTransfer cT
 		join category fC

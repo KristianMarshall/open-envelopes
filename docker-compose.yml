@@ -23,8 +23,9 @@ services:
     build: ./eb-frontend
     environment:
       - VITE_APP_PORT=${VITE_APP_PORT}
-      - VITE_APP_BACKEND_URL=${VITE_APP_BACKEND_URL}
+      - VITE_APP_BACKEND_PORT=${BACKEND_PORT}
       - VITE_APP_BACKEND_KEY=${VITE_APP_BACKEND_KEY}
+      - VITE_APP_OPEN_BROWSER="false"
     expose:
       - ${VITE_APP_PORT}
     ports:

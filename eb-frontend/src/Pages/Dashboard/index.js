@@ -20,7 +20,7 @@ export async function loader({ request }) {
   spliceLocation.forEach((catGroup, i) => {
     if (i === 0) return;
     dashboard.splice(catGroup.index + i - 1, 0, {
-      Envelope: categoryGroups[catGroup.catGroupID - 1].catGroupName,
+      Envelope: categoryGroups[catGroup.catGroupID - 1]?.catGroupName,
       catGroupID: catGroup.catGroupID,
       header: true,
     });

@@ -75,13 +75,16 @@ async function saveCatTransferRow(updatedRow, apiRef) {
   return updatedRow;
 }
 
-async function deleteCatTransferRow(row, apiRef) {
-  if (!row.newRow)
+async function deleteCatTransferRow(row, apiRef, revalidator) {
+  if (!row.newRow) {
     await fetchWrapper({
       method: "DELETE",
       url: "envelope-transfer",
       body: { id: row.catTranID },
     });
+    //TODO still bad
+    revalidator.revalidate();
+  }
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
@@ -213,7 +216,7 @@ export default function CatTransfer() {
           key="delete"
           label="Delete"
           onClick={() => {
-            deleteCatTransferRow(params.row, apiRef);
+            deleteCatTransferRow(params.row, apiRef, revalidator);
           }}
           showInMenu
         />,

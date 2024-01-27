@@ -49,7 +49,7 @@ HAVING a.endTransactionID IS NULL
 ORDER BY a.accountID;
 
 -- Category Transaction View
-DROP VIEW IF EXISTS CategoryTransactions;
+DROP VIEW IF EXISTS CategoryTransfers;
 CREATE VIEW CategoryTransfers AS
 SELECT catTranID, fromCategoryID, toCategoryID, catTranDate as "Date", catTranAmt as "Amount", fC.categoryName as "From Category",  tC.categoryName as "To Category", catTranMemo as "Memo"
 FROM categoryTransfer cT
@@ -78,7 +78,7 @@ FROM (	SELECT categoryID, SUM(catTranAmt) as Activity, tC.categoryName as Catego
 			join category tC
 			on cT.toCategoryID = tC.categoryID
 		GROUP BY Category, categoryID
-			UNION
+			UNION ALL
 		SELECT categoryID, SUM(catTranAmt)*-1 as Activity, fC.categoryName as Category
 		FROM categoryTransfer cT
 			join category fC
@@ -93,7 +93,7 @@ CREATE VIEW CategoryBalance AS
 SELECT categoryID, SUM(Activity) as Balance
 FROM	(SELECT categoryID, Activity
 		FROM CategoryActivity
-			UNION
+			UNION ALL
 		SELECT categoryID, Activity
 		FROM CategoryTotalBudgeted) as AlmostCategoryBalance
 GROUP BY categoryID;

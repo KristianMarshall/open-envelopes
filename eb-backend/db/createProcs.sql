@@ -1,6 +1,7 @@
 -- Stored Procedures
 
 -- Category Balance Ending on Date
+DROP PROCEDURE IF EXISTS CategoryBalanceOnDate;
 CREATE PROCEDURE CategoryBalanceOnDate(date DATE)
 BEGIN
 SELECT SUM(Activity) as Balance, Category
@@ -15,14 +16,14 @@ FROM	(SELECT  SUM(transactionAmt) as Activity, categoryName as Category
 		 WHERE NOT (t.categoryID = 2) 
 			AND transactionDate <= date
 		 GROUP BY Category
-				UNION
+				UNION ALL
 		SELECT SUM(catTranAmt) as Activity, tC.categoryName as Category
 		FROM categoryTransfer cT
 			join category tC
 			on cT.toCategoryID = tC.categoryID
 		WHERE catTranDate <= date
 		GROUP BY Category
-				UNION
+				UNION ALL
 		SELECT SUM(catTranAmt)*-1 as Activity, fC.categoryName as Category
 		FROM categoryTransfer cT
 			join category fC
@@ -34,6 +35,7 @@ GROUP BY Category;
 END;
 
 -- Total Spent Between Dates
+DROP PROCEDURE IF EXISTS SpentBetweenDates;
 CREATE PROCEDURE SpentBetweenDates(fromDate DATE, toDate DATE)
 BEGIN
 SELECT SUM(transactionAmt) as Spent
@@ -44,6 +46,7 @@ WHERE transactionAmt < 0
 END;
 
 -- Total Income Between Dates
+DROP PROCEDURE IF EXISTS IncomeBetweenDates;
 CREATE PROCEDURE IncomeBetweenDates(fromDate DATE, toDate DATE)
 BEGIN
 SELECT SUM(transactionAmt) as Income
@@ -54,6 +57,7 @@ WHERE transactionAmt > 0
 END;
 
 -- Category Activity Between Dates
+DROP PROCEDURE IF EXISTS CategoryActivityBetweenDates;
 CREATE PROCEDURE CategoryActivityBetweenDates(fromDate DATE, toDate DATE)
 BEGIN
 SELECT  t.categoryID, SUM(transactionAmt) as Activity
@@ -70,6 +74,7 @@ GROUP BY t.categoryID;
 END;
 
 -- Category Total Budgeted Between Dates //TODO: order should be on category id
+DROP PROCEDURE IF EXISTS CategoryTotalBudgetedBetweenDates;
 CREATE PROCEDURE CategoryTotalBudgetedBetweenDates(fromDate DATE, toDate DATE)
 BEGIN
 SELECT categoryID, SUM(Activity) AS "Total Budgeted", Category
@@ -79,7 +84,7 @@ FROM (	SELECT categoryID, SUM(catTranAmt) as Activity, tC.categoryName as Catego
 			on cT.toCategoryID = tC.categoryID
 		WHERE catTranDate BETWEEN fromDate AND toDate
 		GROUP BY Category, categoryID
-			UNION
+			UNION ALL
 		SELECT categoryID, SUM(catTranAmt)*-1 as Activity, fC.categoryName as Category
 		FROM categoryTransfer cT
 			join category fC
@@ -91,6 +96,7 @@ GROUP BY Category, categoryID;
 END;
 
 -- Dashboard Table at a given date 
+DROP PROCEDURE IF EXISTS getDashboardTable;
 CREATE PROCEDURE getDashboardTable(dateMonth DATE)
 BEGIN
 SET @toDate = LAST_DAY(dateMonth), @fromDate = DATE_SUB(dateMonth, INTERVAL DAYOFMONTH(dateMonth)-1 DAY);
@@ -118,7 +124,7 @@ FROM (	SELECT categoryID, SUM(catTranAmt) as Activity
 		on cT.toCategoryID = tC.categoryID
 	WHERE catTranDate BETWEEN @fromDate AND @toDate
 	GROUP BY categoryID
-		UNION
+		UNION ALL
 	SELECT categoryID, SUM(catTranAmt)*-1 as Activity
 	FROM categoryTransfer cT
 		join category fC
@@ -140,14 +146,14 @@ FROM	(SELECT  c.categoryID, SUM(transactionAmt) as Activity
 		 WHERE NOT (t.categoryID = 2) 
 			AND transactionDate <= @toDate
 		 GROUP BY c.categoryID
-				UNION
+				UNION ALL
 		SELECT  tC.categoryID, SUM(catTranAmt) as Activity
 		FROM categoryTransfer cT
 			join category tC
 			on cT.toCategoryID = tC.categoryID
 		WHERE catTranDate <= @toDate
 		GROUP BY tC.categoryID
-				UNION
+				UNION ALL
 		SELECT  fC.categoryID, SUM(catTranAmt)*-1 as Activity
 		FROM categoryTransfer cT
 			join category fC

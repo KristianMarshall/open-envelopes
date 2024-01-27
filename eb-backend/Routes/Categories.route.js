@@ -40,6 +40,12 @@ router
       res.send(categories);
     })
   )
+  .post(
+    asyncHandler(async (req, res) => {
+      const result = await categoryTable.createCategoryGroup(req.body);
+      res.send(result);
+    })
+  )
   .patch(
     asyncHandler(async (req, res, next) => {
       try {

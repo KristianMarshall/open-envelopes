@@ -68,6 +68,10 @@ async function deleteCategory({ id, moveBalance }) {
   return result;
 }
 
+function createCategoryGroup(catGroup) {
+  return tableInsert(categoryGroupTableName, catGroup);
+}
+
 function updateCategoryGroup(catGroup) {
   return tableUpdate(categoryGroupTableName, catGroup, "catGroupID");
 }
@@ -80,4 +84,5 @@ module.exports = {
   updateCategory,
   deleteCategory,
   updateCategoryGroup,
+  createCategoryGroup,
 };

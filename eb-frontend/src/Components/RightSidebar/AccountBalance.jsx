@@ -43,6 +43,11 @@ export default function AccountBalance() {
           </ListItem>
         );
       })}
+      {accounts.length === 0 && (
+        <ListItem>
+          <ListItemText>No accounts setup</ListItemText>
+        </ListItem>
+      )}
       <ListItem>
         <ListItemText />
       </ListItem>
