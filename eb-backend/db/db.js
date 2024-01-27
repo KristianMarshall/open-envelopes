@@ -1,7 +1,24 @@
-const mysql = require("mysql2");
+const mysql = require("mysql2/promise");
 const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
+
+const autoCatTransferSQL = fs
+  .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
+  .toString();
+
+const setupDatabaseSQL = fs
+  .readFileSync(path.join(__dirname, "setupDatabase.sql"))
+  .toString();
+
+const createViewsSQL = fs
+  .readFileSync(path.join(__dirname, "createViews.sql"))
+  .toString();
+
+const createProcsSQL = fs
+  .readFileSync(path.join(__dirname, "createProcs.sql"))
+  .toString()
+  .replace(/\r\n/g, "\n");
 
 const connectionInfo = {
   host: process.env.MYSQL_HOST,
@@ -19,11 +36,81 @@ const connectionInfo = {
   },
 };
 
-const pool = mysql.createPool(connectionInfo);
+let pool;
 
-const autoCatTransferSQL = fs
-  .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
-  .toString();
+const connectDatabase = async () => {
+  if (pool) return; // If already connected, return
+
+  try {
+    pool = mysql.createPool(connectionInfo);
+    const connection = await pool.getConnection();
+    console.log("Connected to MySQL");
+    connection.release(); // Release the connection back to the pool
+  } catch (err) {
+    if (err.code === "ER_BAD_DB_ERROR") await createSchema();
+
+    console.log("Waiting for MySQL to initialize...");
+    setTimeout(connectDatabase, 5000); // Try to connect again after 5 seconds
+  }
+
+  // Listen for SIGINT (Ctrl+C) and SIGTERM (docker stop)
+  process.on("SIGINT", closeDatabase).on("SIGTERM", closeDatabase);
+
+  let migrationsTable;
+  try {
+    const [result] = await querySql(`SELECT * from migrations`);
+    // eslint-disable-next-line no-unused-vars
+    migrationsTable = result;
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE") {
+      console.log("Setting up database...");
+
+      try {
+        await querySql(setupDatabaseSQL);
+        await querySql(createViewsSQL);
+        await querySql(createProcsSQL);
+      } catch (error) {
+        await querySql(`DROP DATABASE ${process.env.MYSQL_DATABASE}`);
+        throw error;
+      }
+
+      console.log("Database setup complete");
+    } else throw error;
+  }
+
+  //TODO Run migrations
+};
+
+async function closeDatabase() {
+  if (pool) {
+    try {
+      await pool.end();
+      console.log("Disconnected from MySQL");
+    } catch (err) {
+      console.error(err);
+    } finally {
+      process.exit(0);
+    }
+  }
+}
+
+async function createSchema() {
+  console.log("Creating schema...");
+  const connection = await mysql.createConnection({
+    ...connectionInfo,
+    database: null,
+  });
+
+  const sql = `CREATE DATABASE ${process.env.MYSQL_DATABASE};`;
+  try {
+    await connection.query(sql);
+    console.log("Schema created successfully");
+  } catch (err) {
+    console.error(err);
+  } finally {
+    await connection.end();
+  }
+}
 
 /**
  * Executes a SQL query on the MySQL database.
@@ -34,18 +121,10 @@ const autoCatTransferSQL = fs
  * @param {Array} values - An array of values to replace placeholders in the SQL query.
  * @returns {Promise<Object>} A Promise that resolves to the result of the query.
  */
-function querySql(sql, values) {
+async function querySql(sql, values) {
   let safeQuery = mysql.format(sql, values);
-  return new Promise((resolve, reject) => {
-    pool.query(safeQuery, (error, sqlResult) => {
-      if (error) {
-        console.error(error);
-        return reject(error);
-      }
-
-      return resolve(sqlResult);
-    });
-  });
+  const [sqlResult] = await pool.query(safeQuery);
+  return sqlResult;
 }
 
 /**
@@ -123,4 +202,5 @@ module.exports = {
   tableDelete,
   pool,
   autoCatTransferSQL,
+  connectDatabase,
 };

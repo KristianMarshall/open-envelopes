@@ -29,7 +29,7 @@ export async function loader() {
   });
   spliceLocation.forEach((catGroup, i) => {
     categories.splice(catGroup.index + i, 0, {
-      categoryName: catGroupMap[catGroup.catGroupID].catGroupName,
+      categoryName: catGroupMap[catGroup.catGroupID]?.catGroupName,
       catGroupID: catGroup.catGroupID,
       header: true,
     });

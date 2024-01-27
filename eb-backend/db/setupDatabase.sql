@@ -1,0 +1,118 @@
+CREATE TABLE catGroup
+(
+	catGroupID			MEDIUMINT 	NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	catGroupName		VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE timeOptions
+(
+	timeOpID		MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	timeOpName		VARCHAR(20) 	NOT NULL,
+	timeOpLength	MEDIUMINT		NOT NULL
+);
+
+CREATE TABLE category
+(
+	categoryID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	categoryName		VARCHAR(255) 	NOT NULL,
+	categoryHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
+	categoryDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0,
+	categoryBudget		DECIMAL(8 ,2)	DEFAULT 0,
+	timeOpID			MEDIUMINT,
+		CONSTRAINT	category_fk_timeOptions
+		FOREIGN KEY(timeOpID)				
+        REFERENCES timeOptions(timeOpID),
+	categoryDate		DATE,
+    catGroupID 			MEDIUMINT,
+		CONSTRAINT	category_fk_catGroups
+		FOREIGN KEY(catGroupID)				
+        REFERENCES catGroup(catGroupID)
+);
+
+CREATE TABLE account
+(
+	accountID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	accountName			VARCHAR(255)	NOT NULL 	UNIQUE,
+	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
+	startTransactionID 	MEDIUMINT,
+	endTransactionID 	MEDIUMINT -- constraint added after transaction table
+);
+
+CREATE TABLE vendor
+(
+	vendorID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	vendorName			VARCHAR(255)	NOT NULL
+);
+
+-- //TODO: Add users
+
+CREATE TABLE transaction
+(
+	transactionID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	transactionDate			DATE			NOT NULL,
+	transactionAmt			DECIMAL(8 ,2)	NOT NULL,
+    categoryID 				MEDIUMINT		NOT NULL,
+		CONSTRAINT	transaction_fk_category
+		FOREIGN KEY(categoryID)				
+        REFERENCES category(categoryID),
+	accountID 				MEDIUMINT		NOT NULL,
+		CONSTRAINT	transaction_fk_accounts
+		FOREIGN KEY(accountID)				
+        REFERENCES account(accountID),
+	vendorID 				MEDIUMINT,
+		CONSTRAINT	transaction_fk_vendor
+		FOREIGN KEY(vendorID)				
+        REFERENCES vendor(vendorID),
+	transactionMemo			VARCHAR(255),
+    transactionPending		BOOLEAN		NOT NULL	DEFAULT 0
+);
+
+ALTER TABLE account
+    ADD CONSTRAINT accountStart_fk_transaction
+    FOREIGN KEY(startTransactionID)                
+    REFERENCES transaction(transactionID),
+    ADD CONSTRAINT accountEnd_fk_transaction
+    FOREIGN KEY(endTransactionID)                
+    REFERENCES transaction(transactionID);
+
+CREATE TABLE categoryTransfer
+(
+	catTranID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	catTranDate			DATE			NOT NULL,
+	catTranAmt			DECIMAL(8 ,2)	NOT NULL,
+	fromCategoryID 		MEDIUMINT		NOT NULL,
+		CONSTRAINT	categoryTransfer_fk_category_from
+		FOREIGN KEY(fromCategoryID)				
+        REFERENCES category(categoryID),
+	toCategoryID 		MEDIUMINT		NOT NULL,
+		CONSTRAINT	categoryTransfer_fk_category_to
+		FOREIGN KEY(toCategoryID)				
+        REFERENCES category(categoryID),
+	catTranMemo			VARCHAR(255),
+	catTranAutoTran		TINYINT
+);
+
+CREATE TABLE migrations
+(
+	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	migrationName		VARCHAR(255)	NOT NULL,
+	migrationDate		DATE			NOT NULL
+);
+
+-- catGroupID, catGroupName
+INSERT INTO catGroup VALUES 
+(0, 'Built-in'),
+(0, 'No Group');
+
+-- timeOpID, timeOpName, timeOpLength
+INSERT INTO timeOptions VALUES
+(0, 'Yearly', 		1),
+(0, 'Monthly', 		12),
+(0, 'Bi-Weekly',	26),
+(0, 'Weekly', 		52),
+(0, 'Daily', 		365);
+
+-- categoryID, categoryName, categoryHidden, categoryDeleted, categoryBudget, categoryTime, categoryDate, catGroupID
+INSERT INTO category VALUES 
+(0, 'Available to Budget', 	DEFAULT, DEFAULT, 0,	 	 2, NULL, 1),
+(0, 'Account Transfer', 	DEFAULT, DEFAULT, NULL,	   NULL, NULL, 1);

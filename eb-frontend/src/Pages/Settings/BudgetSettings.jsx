@@ -1,6 +1,7 @@
 import {
   GridActionsCellItem,
   GridRowModes,
+  GridToolbarContainer,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import Grid from "@mui/material/Unstable_Grid2";
@@ -23,6 +24,29 @@ import {
   useTheme,
 } from "@mui/material";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
+
+function TableToolbar({ addCategory, addHeader }) {
+  return (
+    <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <Button
+        startIcon={<Add />}
+        onClick={() => {
+          addHeader();
+        }}
+      >
+        Add Group
+      </Button>
+      <Button
+        startIcon={<Add />}
+        onClick={() => {
+          addCategory(2); //No Group group
+        }}
+      >
+        Add Envelope
+      </Button>
+    </GridToolbarContainer>
+  );
+}
 
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
@@ -58,6 +82,24 @@ export function BudgetSettings() {
     setRowModesModel((oldModel) => ({
       ...oldModel,
       [newCategory.id]: {
+        mode: GridRowModes.Edit,
+        fieldToFocus: "categoryName",
+      },
+    }));
+  }
+  function addHeader() {
+    const newCatGroup = {
+      id: nextCategoryID.current++,
+      categoryName: "New Group",
+      newRow: true,
+      header: true,
+    };
+
+    setTableData([...tableData, newCatGroup]);
+
+    setRowModesModel((oldModel) => ({
+      ...oldModel,
+      [newCatGroup.id]: {
         mode: GridRowModes.Edit,
         fieldToFocus: "categoryName",
       },
@@ -154,6 +196,7 @@ export function BudgetSettings() {
       headerName: "Monthly Budget",
       type: "number",
       ...currencyColumn,
+      width: 150,
       preProcessEditCellProps: (params) => {
         const hasError = isNaN(parseFloat(params.props.value));
         return { ...params.props, error: hasError };
@@ -166,7 +209,7 @@ export function BudgetSettings() {
       valueOptions: categoryGroups,
       getOptionValue: (value) => value.catGroupID,
       getOptionLabel: (value) => value.catGroupName,
-      width: 130,
+      width: 150,
       sortable: false,
       editable: true,
       valueFormatter: () => {
@@ -178,7 +221,7 @@ export function BudgetSettings() {
       headerName: "Hidden",
       type: "boolean",
       sortable: false,
-      width: 50,
+      width: 75,
       editable: true,
     },
     {
@@ -233,6 +276,13 @@ export function BudgetSettings() {
             editMode="row"
             //checkboxSelection
             disableRowSelectionOnClick
+            slots={{ toolbar: TableToolbar }}
+            slotProps={{
+              toolbar: {
+                addCategory,
+                addHeader,
+              },
+            }}
             rowModesModel={rowModesModel}
             isCellEditable={(params) =>
               !params.row.header || params.field === "categoryName"

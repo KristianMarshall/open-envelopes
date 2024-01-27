@@ -1,6 +1,6 @@
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { useContext, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -12,12 +12,26 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { GridActionsCellItem, useGridApiRef } from "@mui/x-data-grid";
 import { Add, Delete } from "@mui/icons-material";
-import { SnackBarContext } from "../../Context";
 import { currencyColumn } from "../../Components/CustomColumns";
+import { GridToolbarContainer } from "@mui/x-data-grid";
+
+function TableToolbar({ addAccount }) {
+  return (
+    <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <Button
+        startIcon={<Add />}
+        onClick={() => {
+          addAccount();
+        }}
+      >
+        Add Account
+      </Button>
+    </GridToolbarContainer>
+  );
+}
 
 export function AccountSettings() {
   const { accounts = [] } = useLoaderData();
-  const { setSnackbar } = useContext(SnackBarContext);
   const apiRef = useGridApiRef();
   const nextAccountID = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
@@ -27,6 +41,19 @@ export function AccountSettings() {
     setSelectedRow(null);
     setOpenDeleteDialog(false);
   };
+
+  function addAccount() {
+    let newRow = {
+      accountID: nextAccountID.current--,
+      accountName: "New Account",
+      newRow: true,
+    };
+    apiRef.current.updateRows([newRow]);
+    apiRef.current.startRowEditMode({
+      id: newRow.accountID,
+      fieldToFocus: "accountName",
+    });
+  }
 
   async function updateAccount(updatedRow) {
     const response = await fetchWrapper({
@@ -91,14 +118,12 @@ export function AccountSettings() {
       field: "startingBalance",
       headerName: "Starting Balance",
       ...currencyColumn,
+      width: 150,
+      sortable: false,
       preProcessEditCellProps: (params) => {
         const hasError =
-          isNaN(parseFloat(params.props.value)) || params.props.value <= 0;
-        if (hasError)
-          setSnackbar({
-            children: "Amount must be a number and greater than 0",
-            severity: "error",
-          });
+          Boolean(params.props.value) &&
+          (isNaN(parseFloat(params.props.value)) || params.props.value <= 0);
         return { ...params.props, error: hasError };
       },
     },
@@ -131,23 +156,6 @@ export function AccountSettings() {
 
   return (
     <>
-      <Button
-        startIcon={<Add />}
-        onClick={() => {
-          let newRow = {
-            accountID: nextAccountID.current--,
-            accountName: "New Account",
-            newRow: true,
-          };
-          apiRef.current.updateRows([newRow]);
-          apiRef.current.startRowEditMode({
-            id: newRow.accountID,
-            fieldToFocus: "accountName",
-          });
-        }}
-      >
-        Add Account
-      </Button>
       <StripedDataGrid
         apiRef={apiRef}
         rows={accounts}
@@ -158,6 +166,8 @@ export function AccountSettings() {
         editMode="row"
         //checkboxSelection
         disableRowSelectionOnClick
+        slots={{ toolbar: TableToolbar }}
+        slotProps={{ toolbar: { addAccount } }}
         processRowUpdate={(updatedRow, originalRow) => {
           if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
             return updateAccount(updatedRow);

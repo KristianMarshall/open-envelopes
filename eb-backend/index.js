@@ -1,5 +1,6 @@
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
+const db = require("./db/db.js");
 
 const express = require("express");
 const cors = require("cors");
@@ -57,6 +58,12 @@ app.use(function (req, res) {
   res.send({ error: "Sorry, can't find that" });
 });
 
-app.listen(port, () => {
-  console.log(`listening on port ${port}`);
-});
+async function startServer() {
+  await db.connectDatabase();
+
+  app.listen(port, () => {
+    console.log(`listening on port ${port}`);
+  });
+}
+
+startServer();
