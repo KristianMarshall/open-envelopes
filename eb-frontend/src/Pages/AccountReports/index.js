@@ -23,13 +23,25 @@ export async function loader({ request }) {
       fetchWrapper({ url: "account", searchParams: { filterDeleted: true } }),
     ]);
 
-  const paddedAccountActivity = padDateArray(
+  let paddedAccountActivity = padDateArray(
     combineCommonObjects(accountActivityReport, "date", "accountID"),
     "date",
     endDate
       ? DateTime.fromISO(endDate).startOf("month")
       : DateTime.now().startOf("month")
   );
+
+  //add account net change
+  paddedAccountActivity = paddedAccountActivity.map((month) => {
+    month.net = 0;
+    for (const account in month)
+      if (
+        account !== "date" &&
+        ["income", "expenses"].includes(account.split("_")[0])
+      )
+        month.net += month[account];
+    return month;
+  });
 
   const paddedAccountBalance = padDateArray(
     combineCommonObjects(accountBalanceReport, "date", "accountID"),

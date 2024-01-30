@@ -8,6 +8,7 @@ import {
   ChartsReferenceLine,
   ChartsTooltip,
   ChartsAxisHighlight,
+  mangoFusionPalette,
 } from "@mui/x-charts";
 import {
   currencyFormatterNoCents,
@@ -32,6 +33,31 @@ import {
 import { useEffect, useState } from "react";
 
 const maxPageWidth = 1500;
+
+const colourPallette = {
+  income: [
+    // "#00441b",
+    "#006d2c",
+    "#238b45",
+    "#41ab5d",
+    "#74c476",
+    "#a1d99b",
+    "#c7e9c0",
+    "#e5f5e0",
+    "#f7fcf5",
+  ],
+  expenses: [
+    // "#67000d",
+    "#a50f15",
+    "#cb181d",
+    "#ef3b2c",
+    "#fb6a4a",
+    "#fc9272",
+    "#fcbba1",
+    "#fee0d2",
+    "#fff5f0",
+  ],
+};
 
 const highlightScope = {
   highlighted: "series",
@@ -199,35 +225,31 @@ export default function AccountReports() {
               },
             ]}
             series={[
-              ...filteredAccounts.map((account) => ({
+              ...filteredAccounts.map((account, index) => ({
                 type: "bar",
                 dataKey: `income_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Income`,
-                // color: "green",
+                color: colourPallette.income[index],
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
-              ...filteredAccounts.map((account) => ({
+              ...filteredAccounts.map((account, index) => ({
                 type: "bar",
                 dataKey: `expenses_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Expenses`,
-                // color: "red",
+                color: colourPallette.expenses[index],
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
-              /* {
+              {
                 type: "line",
                 label: "Net",
-                color: "yellow",
+                dataKey: "net",
+                color: "#F0A202",
                 valueFormatter: formatCurrency,
-                data: paddedAccountActivity.map((month) =>
-                  month.income || month.expenses
-                    ? month.income + month.expenses
-                    : null
-                ),
-              }, */
+              },
             ]}
           >
             <BarPlot />
@@ -257,6 +279,7 @@ export default function AccountReports() {
         <ResponsiveChartContainer
           margin={{ right: legendSwitch ? 250 : 0 }}
           dataset={paddedAccountBalance}
+          colors={mangoFusionPalette}
           height={400} //TODO: make this responsive
           xAxis={[
             {

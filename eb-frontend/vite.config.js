@@ -38,7 +38,7 @@ export default defineConfig(({ command, mode }) => {
       open: env?.VITE_APP_OPEN_BROWSER === "true",
     },
     build: {
-      // sourcemap: true, //TODO not working for mui?
+      sourcemap: command === "serve", //TODO not working for mui in prod?
       chunkSizeWarningLimit: 1000,
     },
   };
