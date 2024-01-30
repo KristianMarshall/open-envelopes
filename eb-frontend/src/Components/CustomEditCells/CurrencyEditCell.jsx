@@ -24,6 +24,19 @@ const CurrencyTooltip = styled(({ className, ...props }) => (
   },
 }));
 
+function getInputColour(value) {
+  let result = value;
+  if (result === "") return;
+  if (result[0] === "=") {
+    try {
+      result = parser.parse(result.slice(1));
+    } catch (e) {
+      return;
+    }
+  }
+  return result > 0 ? "success.light" : result < 0 ? "error.light" : undefined;
+}
+
 export function CurrencyEditCell(props) {
   const { id, value, field, error, hasFocus } = props;
   // const [inputMode, setInputMode] = useState("numeric"); // ["text", "numeric"]
@@ -107,6 +120,9 @@ export function CurrencyEditCell(props) {
           inputProps={{
             type: "text",
             inputMode: "numeric",
+            sx: {
+              color: getInputColour(currentValue),
+            },
             ref: inputRef,
           }}
           fullWidth

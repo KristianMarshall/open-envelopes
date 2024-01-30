@@ -3,7 +3,7 @@ import CategoryBalance from "./CategoryBalance";
 import { useLocation } from "react-router-dom";
 import { useMediaQuery, useTheme, List, Toolbar, Drawer } from "@mui/material";
 import { RightSidebarContext } from "../../Context";
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 
 const drawerWidth = 300;
 
@@ -14,6 +14,10 @@ export default function RightSidebar() {
 
   const { rightSidebarOpen, setRightSidebarOpen } =
     useContext(RightSidebarContext);
+
+  useEffect(() => {
+    setRightSidebarOpen(isBig);
+  }, [isBig, setRightSidebarOpen]);
 
   return (
     <Drawer
@@ -36,7 +40,7 @@ export default function RightSidebar() {
     >
       <Toolbar />
       <List dense>
-        <AccountBalance />
+        {isBig && <AccountBalance />}
         {location.pathname !== "/" && <CategoryBalance />}
       </List>
     </Drawer>
