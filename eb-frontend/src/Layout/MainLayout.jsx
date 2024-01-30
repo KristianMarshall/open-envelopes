@@ -13,7 +13,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
 import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Container } from "@mui/system";
 import { RightSidebarContext, SnackBarContext } from "../Context";
 
@@ -87,6 +87,10 @@ export default function MainLayout() {
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(isLarger);
+
+  useEffect(() => {
+    setSidebarOpen(isLarger);
+  }, [isLarger]);
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">

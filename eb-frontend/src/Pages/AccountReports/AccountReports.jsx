@@ -29,6 +29,7 @@ import {
   OutlinedInput,
   Select,
   Switch,
+  useMediaQuery,
 } from "@mui/material";
 import { useEffect, useState } from "react";
 
@@ -88,6 +89,7 @@ export default function AccountReports() {
   const [searchParams] = useSearchParams();
   const { paddedAccountActivity, paddedAccountBalance, accounts, accountMap } =
     useLoaderData();
+  const isLargerThanMd = useMediaQuery(theme.breakpoints.up("md"));
 
   const urlFilterAccounts = searchParams
     .get("accounts")
@@ -102,7 +104,9 @@ export default function AccountReports() {
     searchParams.get("stack") === "true"
   );
   const [legendSwitch, setLegendSwitch] = useState(
-    searchParams.get("legend") !== "false"
+    searchParams.get("legend") !== null
+      ? searchParams.get("legend") !== "false"
+      : isLargerThanMd
   );
 
   useEffect(() => {
@@ -192,7 +196,7 @@ export default function AccountReports() {
                   setLegendSwitch(e.target.checked);
                   updateSearchParamsNoNavigation(
                     "legend",
-                    e.target.checked ? undefined : "false"
+                    e.target.checked ? "true" : "false"
                   );
                 }}
               />
