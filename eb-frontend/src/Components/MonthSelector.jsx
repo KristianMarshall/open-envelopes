@@ -60,13 +60,18 @@ function MonthSelector() {
             horizontal: "left",
           }}
         >
-          <DateCalendar
-            views={["year", "month"]}
-            openTo="month"
-            value={currentDate}
-            onChange={handleDateChange}
-            // onMonthChange={() => setAnchorEl(null)}
-          />
+          <Stack>
+            <Button onClick={() => handleDateChange(DateTime.now())}>
+              Today
+            </Button>
+            <DateCalendar
+              views={["year", "month"]}
+              openTo="month"
+              value={currentDate}
+              onChange={handleDateChange}
+              // onMonthChange={() => setAnchorEl(null)}
+            />
+          </Stack>
         </Popover>
       </Box>
     </>

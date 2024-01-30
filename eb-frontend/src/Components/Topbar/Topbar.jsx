@@ -11,14 +11,19 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import { useLocation } from "react-router-dom";
 import { useContext } from "react";
 import { RightSidebarContext } from "../../Context";
 import { routes } from "../../Routes/routes";
+import { useTheme } from "@mui/system";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   const location = useLocation();
+  const theme = useTheme();
+  const isBig = useMediaQuery(theme.breakpoints.up("bg"));
+  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   const { rightSidebarOpen, setRightSidebarOpen } =
     useContext(RightSidebarContext);
@@ -32,7 +37,10 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
         <IconButton
           color="inherit"
           aria-label="toggle sidebar"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
+          onClick={() => {
+            setSidebarOpen(!sidebarOpen);
+            if (isSmall) setRightSidebarOpen(false);
+          }}
           edge="start"
           sx={{
             marginRight: 3,
@@ -71,14 +79,19 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             {!darkMode ? <Brightness4 /> : <Brightness7 />}
           </IconButton>
         </Tooltip>
-        {[routes.Dashboard, routes.Transactions, routes.catTran].includes(
-          location.pathname
-        ) && (
+        {[
+          isBig && routes.Dashboard, // Only show the toggle button on the dashboard when its past the big breakpoint
+          routes.Transactions,
+          routes.catTran,
+        ].includes(location.pathname) && (
           <Tooltip title="Toggle Envelope Sidebar" enterDelay={750}>
             <IconButton
               color="inherit"
               aria-label="toggle-right-sidebar"
-              onClick={() => setRightSidebarOpen(!rightSidebarOpen)}
+              onClick={() => {
+                setRightSidebarOpen(!rightSidebarOpen);
+                if (isSmall) setSidebarOpen(false);
+              }}
             >
               <ExpandLess
                 sx={{
