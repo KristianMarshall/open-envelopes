@@ -62,7 +62,7 @@ export default function AccountBalance() {
                       )
                     : undefined,
                 borderRadius: "0.5rem",
-                margin: "2px",
+                marginY: "2px",
               })}
               secondaryAction={
                 <ListItemText

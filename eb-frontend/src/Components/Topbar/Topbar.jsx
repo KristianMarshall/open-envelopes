@@ -30,7 +30,12 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
 
   return (
     <AppBar
-      sx={(theme) => ({ zIndex: theme.zIndex.drawer + 5 })}
+      sx={(theme) => ({
+        zIndex: theme.zIndex.drawer + 5,
+        backgroundColor: theme.palette.grey[900],
+        opacity: 0.9,
+        //backdropFilter: "blur(10px)", // TODO can get this to work because of stacking context?
+      })}
       position="fixed"
     >
       <Toolbar>
