@@ -9,6 +9,7 @@ import {
   ChartsTooltip,
   ChartsAxisHighlight,
   mangoFusionPalette,
+  MarkPlot,
 } from "@mui/x-charts";
 import {
   currencyFormatterNoCents,
@@ -247,18 +248,25 @@ export default function AccountReports() {
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
-              {
-                type: "line",
-                label: "Net",
-                dataKey: "net",
-                color: "#F0A202",
-                valueFormatter: formatCurrency,
-              },
+              ...(accounts.length === accountSelect.length
+                ? [
+                    {
+                      type: "line",
+                      label: "Net",
+                      dataKey: "net",
+                      color: "#F0A202",
+                      showMark: ({ value }) => {
+                        return value !== 0;
+                      },
+                      valueFormatter: formatCurrency,
+                    },
+                  ]
+                : []),
             ]}
           >
             <BarPlot />
             <LinePlot />
-
+            <MarkPlot />
             <ChartsXAxis label="Month" position="bottom" axisId="months" />
             <ChartsYAxis position="left" axisId="dollars" />
             <ChartsTooltip trigger="item" />
