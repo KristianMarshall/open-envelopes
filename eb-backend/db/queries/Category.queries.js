@@ -10,10 +10,12 @@ function getCategories() {
                     ORDER BY catGroupID, categoryID;`);
 }
 
-function getCategoryBalance() {
+function getCategoryBalance(filterHidden = false) {
   return querySql(`SELECT c.categoryID, c.categoryName, Balance FROM CategoryBalance cB
                     JOIN category c
-                    ON c.categoryID = cB.categoryID;`);
+                    ON c.categoryID = cB.categoryID
+                    ${filterHidden ? "WHERE c.categoryHidden = 0" : ""}
+                    ORDER BY c.CatGroupID, c.categoryID;`);
 }
 
 function createCategory(category) {

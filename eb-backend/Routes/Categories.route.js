@@ -60,7 +60,8 @@ router
 router.get(
   "/balance",
   asyncHandler(async (req, res) => {
-    const categories = await categoryTable.getCategoryBalance();
+    const filterHidden = req.query.filterHidden === "true";
+    const categories = await categoryTable.getCategoryBalance(filterHidden);
     res.send(categories);
   })
 );
