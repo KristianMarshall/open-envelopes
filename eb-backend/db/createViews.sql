@@ -96,6 +96,9 @@ FROM	(SELECT categoryID, Activity
 			UNION ALL
 		SELECT categoryID, Activity
 		FROM CategoryTotalBudgeted) as AlmostCategoryBalance
+JOIN category c
+ON c.categoryID = AlmostCategoryBalance.categoryID
+WHERE NOT (c.categoryDeleted = 1)
 GROUP BY categoryID;
 
 -- Dashboard VIEW
