@@ -1,6 +1,8 @@
 import { ListItem, ListItemText, Typography } from "@mui/material";
 import { useLoaderData } from "react-router-dom";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { Box } from "@mui/system";
+import LowBalanceWarning from "../LowBalanceWarning";
 
 export default function CategoryBalance() {
   const { categoryBalances } = useLoaderData();
@@ -16,13 +18,16 @@ export default function CategoryBalance() {
           <ListItem
             key={category.categoryID}
             secondaryAction={
-              <ListItemText
-                primary={balanceFormatted}
-                primaryTypographyProps={{
-                  color: getCurrencyColour(category.Balance),
-                  fontWeight: category.catGroupID === 1 && "fontWeightBold",
-                }}
-              />
+              <Box display="flex" alignItems="center">
+                {category.Balance < 0 && <LowBalanceWarning size="small" />}
+                <ListItemText
+                  primary={balanceFormatted}
+                  primaryTypographyProps={{
+                    color: getCurrencyColour(category.Balance),
+                    fontWeight: category.catGroupID === 1 && "fontWeightBold",
+                  }}
+                />
+              </Box>
             }
           >
             <ListItemText
