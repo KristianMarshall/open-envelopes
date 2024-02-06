@@ -1,0 +1,3 @@
+ALTER TABLE vendor
+ADD COLUMN vendorDeleted BOOLEAN NOT NULL DEFAULT 0,
+ADD UNIQUE (vendorName);
