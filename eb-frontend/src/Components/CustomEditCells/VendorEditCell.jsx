@@ -28,7 +28,7 @@ export function VendorEditCell(props) {
   const handleChange = async (vendor, reason) => {
     if (reason === "blur") return;
 
-    let value = vendor.vendorID;
+    let value = vendor?.vendorID;
 
     if (vendor && vendor.inputValue) {
       value = await createVendor(vendor.inputValue.trim());
@@ -54,7 +54,7 @@ export function VendorEditCell(props) {
       selectOnFocus
       value={vendorMap[value] || ""}
       onChange={(e, value, reason) => handleChange(value, reason)}
-      options={vendors}
+      options={vendors.filter((vendor) => !vendor.vendorDeleted)}
       groupBy={(option) =>
         /[0-9]/.test(option.vendorName[0])
           ? "0-9"

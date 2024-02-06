@@ -16,6 +16,18 @@ router
       const result = await vendorTable.createVendor(req.body);
       res.send(result);
     })
+  )
+  .patch(
+    asyncHandler(async (req, res) => {
+      const result = await vendorTable.updateVendor(req.body);
+      res.send(result);
+    })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      const result = await vendorTable.deleteVendor(req.body?.vendorID);
+      res.send(result);
+    })
   );
 
 module.exports = router;

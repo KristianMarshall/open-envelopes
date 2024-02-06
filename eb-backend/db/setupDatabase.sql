@@ -41,7 +41,8 @@ CREATE TABLE account
 CREATE TABLE vendor
 (
 	vendorID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
-	vendorName			VARCHAR(255)	NOT NULL
+	vendorName			VARCHAR(255)	NOT NULL	UNIQUE,
+	vendorDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0
 );
 
 -- //TODO: Add users
@@ -96,7 +97,12 @@ CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	migrationName		VARCHAR(255)	NOT NULL,
-	migrationDate		DATE			NOT NULL
+	migrationDate		TIMESTAMP 		NOT NULL	DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE schemaVersion (
+  version 		INT 		NOT NULL	PRIMARY KEY,
+  versionDate 	TIMESTAMP 	NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
 -- catGroupID, catGroupName

@@ -47,6 +47,12 @@ export async function accountLoader() {
   return { accounts };
 }
 
+export async function vendorLoader() {
+  let vendors = await fetchWrapper({ url: "vendor" });
+  vendors = vendors.filter((vendor) => !vendor.vendorDeleted);
+  return { vendors };
+}
+
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";

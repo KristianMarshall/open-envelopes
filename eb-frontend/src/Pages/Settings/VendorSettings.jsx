@@ -1,5 +1,154 @@
-import { Typography } from "@mui/material";
+import { useLoaderData } from "react-router-dom";
+import StripedDataGrid from "../../Components/StripedDataGrid";
+import { useRef } from "react";
+import { Button } from "@mui/material";
+import { fetchWrapper } from "../../utils/api";
+import {
+  GridActionsCellItem,
+  GridToolbarQuickFilter,
+  useGridApiRef,
+} from "@mui/x-data-grid";
+import { Add, Delete } from "@mui/icons-material";
+import { GridToolbarContainer } from "@mui/x-data-grid";
+
+function TableToolbar({ addVendor }) {
+  return (
+    <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <Button
+        startIcon={<Add />}
+        onClick={() => {
+          addVendor();
+        }}
+      >
+        Add Vendor
+      </Button>
+      <GridToolbarQuickFilter />
+    </GridToolbarContainer>
+  );
+}
 
 export function VendorSettings() {
-  return <Typography variant="h3">Vendor Settings</Typography>;
+  const { vendors = [] } = useLoaderData();
+  const apiRef = useGridApiRef();
+  const nextVendorID = useRef(0);
+
+  function addVendor() {
+    let newRow = {
+      vendorID: nextVendorID.current--,
+      newRow: true,
+    };
+    apiRef.current.updateRows([newRow]);
+    apiRef.current.startRowEditMode({
+      id: newRow.vendorID,
+      fieldToFocus: "vendorName",
+    });
+  }
+
+  async function updateVendor(updatedRow) {
+    const response = await fetchWrapper({
+      method: updatedRow.newRow ? "POST" : "PATCH",
+      url: "vendor",
+      body: {
+        ...updatedRow,
+        vendorID: updatedRow.newRow ? undefined : updatedRow.vendorID,
+        newRow: undefined,
+      },
+    });
+
+    if (updatedRow.newRow) {
+      updatedRow.newRow = false;
+      apiRef.current.updateRows([
+        { vendorID: updatedRow.vendorID, _action: "delete" },
+      ]);
+      updatedRow.vendorID = response.insertId;
+    }
+
+    return updatedRow;
+  }
+
+  async function deleteVendor(row) {
+    try {
+      if (!row.newRow)
+        await fetchWrapper({
+          method: "DELETE",
+          url: "vendor",
+          body: { vendorID: row.vendorID },
+        });
+      apiRef.current.updateRows([
+        { vendorID: row.vendorID, _action: "delete" },
+      ]);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
+  const columns = [
+    {
+      field: "vendorName",
+      headerName: "Vendor Name",
+      type: "string",
+      width: 150,
+      editable: true,
+      sortable: false,
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value === "";
+        return { ...params.props, error: hasError };
+      },
+    },
+    {
+      field: "newRow",
+      headerName: "New Row",
+      type: "boolean",
+      width: 50,
+      editable: false,
+    },
+    {
+      field: "Actions",
+      type: "actions",
+      width: 45,
+      getActions: (params) => {
+        return [
+          <GridActionsCellItem
+            icon={<Delete />}
+            key="delete"
+            label="Delete"
+            onClick={() => {
+              deleteVendor(params.row);
+            }}
+          />,
+        ];
+      },
+    },
+  ];
+
+  return (
+    <StripedDataGrid
+      apiRef={apiRef}
+      rows={vendors}
+      columns={columns}
+      getRowId={(row) => row.vendorID}
+      density="compact"
+      editMode="row"
+      //checkboxSelection
+      autoPageSize
+      disableRowSelectionOnClick
+      slots={{ toolbar: TableToolbar }}
+      slotProps={{ toolbar: { addVendor } }}
+      processRowUpdate={(updatedRow, originalRow) => {
+        if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+          return updateVendor(updatedRow);
+        } else return originalRow;
+      }}
+      initialState={{
+        sorting: {
+          sortModel: [{ field: "newRow", sort: "desc" }],
+        },
+        columns: {
+          columnVisibilityModel: {
+            newRow: false,
+          },
+        },
+      }}
+    />
+  );
 }
