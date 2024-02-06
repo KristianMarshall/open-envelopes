@@ -9,7 +9,7 @@ function getAccounts(filterDeleted = false) {
   ${filterDeleted ? "WHERE endTransactionId IS NULL" : ""};`);
 }
 
-function getAccountBalance() {
+function getAccountBalance(filterHidden = false) {
   return querySql(`SELECT aB.accountID, 
                           aB.accountName, 
                           aB.accountHidden,
@@ -17,7 +17,8 @@ function getAccountBalance() {
                           aPB.balance as pendingBalance 
                    FROM AccountBalance aB
                    JOIN AccountPendingBalance aPB
-                   ON aB.accountID = aPB.accountID;`);
+                   ON aB.accountID = aPB.accountID
+                   ${filterHidden ? "WHERE aB.accountHidden = 0" : ""};`);
 }
 
 function getSettings() {

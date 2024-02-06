@@ -22,6 +22,7 @@ import {
   VendorSettings,
   loader as budgetSettingsLoader,
   accountLoader,
+  vendorLoader,
 } from "../Pages/Settings";
 
 export const mainRoutes = [
@@ -87,6 +88,7 @@ export const mainRoutes = [
           {
             path: "vendors",
             errorElement: <Error />,
+            loader: vendorLoader,
             element: <VendorSettings />,
           },
         ],

@@ -45,7 +45,7 @@ export function AccountSettings() {
   function addAccount() {
     let newRow = {
       accountID: nextAccountID.current--,
-      accountName: "New Account",
+      accountName: "",
       newRow: true,
     };
     apiRef.current.updateRows([newRow]);
@@ -113,6 +113,10 @@ export function AccountSettings() {
       width: 150,
       editable: true,
       sortable: false,
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value === "";
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "startingBalance",
@@ -161,10 +165,9 @@ export function AccountSettings() {
         rows={accounts}
         columns={columns}
         getRowId={(row) => row.accountID}
-        autoHeight
         density="compact"
         editMode="row"
-        //checkboxSelection
+        autoPageSize
         disableRowSelectionOnClick
         slots={{ toolbar: TableToolbar }}
         slotProps={{ toolbar: { addAccount } }}
