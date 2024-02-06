@@ -37,7 +37,8 @@ router
 router.get(
   "/balance",
   asyncHandler(async (req, res) => {
-    const accounts = await accountTable.getAccountBalance();
+    const filterHidden = req.query.filterHidden === "true";
+    const accounts = await accountTable.getAccountBalance(filterHidden);
     res.send(accounts);
   })
 );
