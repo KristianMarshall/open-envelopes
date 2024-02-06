@@ -90,7 +90,7 @@ GROUP BY Category, categoryID;
 -- Category Balance VIEW
 DROP VIEW IF EXISTS CategoryBalance;
 CREATE VIEW CategoryBalance AS
-SELECT categoryID, SUM(Activity) as Balance
+SELECT c.categoryID, SUM(Activity) as Balance
 FROM	(SELECT categoryID, Activity
 		FROM CategoryActivity
 			UNION ALL
