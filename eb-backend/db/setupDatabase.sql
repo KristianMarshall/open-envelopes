@@ -104,8 +104,6 @@ CREATE TABLE schemaVersion (
   versionDate 	TIMESTAMP 	NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO schemaVersion (version) VALUES (1);
-
 -- catGroupID, catGroupName
 INSERT INTO catGroup VALUES 
 (0, 'Built-in'),

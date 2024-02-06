@@ -3,7 +3,7 @@ const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
 
-const schemaVersion = 2; //TODO revert to 1
+const schemaVersion = 1;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -43,7 +43,6 @@ let pool;
 const connectDatabase = async () => {
   if (pool) return; // If already connected, return
 
-  let migrationsTable;
   let schemaCreated = false;
   let dbSchemaVersion = schemaVersion;
 
@@ -66,79 +65,21 @@ const connectDatabase = async () => {
   process.on("SIGINT", closeDatabase).on("SIGTERM", closeDatabase);
 
   try {
-    const result = await querySql(
-      `SELECT * from migrations ORDER BY migrationID DESC`
-    );
     const dbSchemaVersionTable = await querySql(
       `SELECT * from schemaVersion ORDER BY version DESC`
     );
 
     if (dbSchemaVersionTable.length > 0)
       dbSchemaVersion = dbSchemaVersionTable[0].version;
-
-    migrationsTable = result;
   } catch (error) {
     if (error.code === "ER_NO_SUCH_TABLE") {
-      console.log("Setting up database...");
-
-      try {
-        await querySql(setupDatabaseSQL);
-        await querySql(createViewsSQL);
-        await querySql(createProcsSQL);
-      } catch (error) {
-        // If an error occurs, drop the database if it was created in this run
-        if (schemaCreated)
-          await querySql(`DROP DATABASE ${process.env.MYSQL_DATABASE}`);
-        throw error;
-      }
-
-      console.log("Database setup complete");
+      await setupDatabase(schemaCreated);
     } else throw error;
   }
 
+  // If the schema version is less than the current version, run migrations
   if (dbSchemaVersion < schemaVersion) {
-    console.log("Running migrations...");
-
-    //update the views and procs
-    await querySql(createViewsSQL);
-    await querySql(createProcsSQL);
-
-    //get a list of migration files and sort them
-    let migrationFiles = fs
-      .readdirSync(path.join(__dirname, "migrations"))
-      .sort();
-
-    //filter out migrations that have already been run
-    if (migrationsTable.length > 0)
-      migrationFiles = migrationFiles.filter(
-        (file) =>
-          file.endsWith(".sql") &&
-          parseInt(migrationsTable[0].migrationName.split("-")[0]) <
-            parseInt(file.split("-")[0])
-      );
-
-    //run each of the new migrations
-    for (const file of migrationFiles) {
-      const migrationSQL = fs
-        .readFileSync(path.join(__dirname, "migrations", file))
-        .toString();
-      console.log("Running migration", file);
-
-      //TODO add a try catch here
-      await querySql(migrationSQL);
-
-      //update the migrations table
-      await querySql(
-        `INSERT INTO migrations (migrationName) VALUES ('${file}')`
-      );
-    }
-
-    //Update the schema version
-    await querySql(
-      `INSERT INTO schemaVersion (version) VALUES (${schemaVersion})`
-    );
-
-    console.log("Migrations complete");
+    await runMigrations();
   }
 };
 
@@ -173,11 +114,93 @@ async function createSchema() {
   }
 }
 
+async function setupDatabase(schemaCreated) {
+  console.log("Setting up database...");
+
+  try {
+    await querySql(setupDatabaseSQL);
+    await querySql(createViewsSQL);
+    await querySql(createProcsSQL);
+
+    // Update the schema version
+    updateSchemaVersion(schemaVersion);
+
+    // Update the migrations table with the latest migration
+    let migrationFiles = fs
+      .readdirSync(path.join(__dirname, "migrations"))
+      .sort();
+
+    updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
+  } catch (error) {
+    // If an error occurs, drop the database if it was created in this run
+    if (schemaCreated)
+      await querySql(`DROP DATABASE ${process.env.MYSQL_DATABASE}`);
+    throw error;
+  }
+
+  console.log("Database setup complete");
+}
+
+async function runMigrations() {
+  console.log("Running migrations...");
+
+  const migrationsTable = await querySql(
+    `SELECT * from migrations ORDER BY migrationID DESC`
+  );
+
+  //update the views and procs
+  await querySql(createViewsSQL);
+  await querySql(createProcsSQL);
+
+  //get a list of migration files and sort them
+  let migrationFiles = fs
+    .readdirSync(path.join(__dirname, "migrations"))
+    .sort();
+
+  //filter out migrations that have already been run
+  if (migrationsTable.length > 0)
+    migrationFiles = migrationFiles.filter(
+      (file) =>
+        file.endsWith(".sql") &&
+        parseInt(migrationsTable[0].migrationName.split("-")[0]) <
+          parseInt(file.split("-")[0])
+    );
+
+  //run each of the new migrations
+  for (const file of migrationFiles) {
+    const migrationSQL = fs
+      .readFileSync(path.join(__dirname, "migrations", file))
+      .toString();
+    console.log("Running migration", file);
+
+    await querySql(migrationSQL);
+
+    //update the migrations table
+    updateMigrationTable(file);
+  }
+
+  //Update the schema version
+  updateSchemaVersion(schemaVersion);
+
+  console.log("Migrations complete");
+}
+
+async function updateSchemaVersion(schemaVersion) {
+  await querySql(
+    `INSERT INTO schemaVersion (version) VALUES (${schemaVersion})`
+  );
+}
+
+async function updateMigrationTable(migrationName) {
+  await querySql(
+    `INSERT INTO migrations (migrationName) VALUES ('${migrationName}')`
+  );
+}
+
 /**
  * Executes a SQL query on the MySQL database.
  *
  * @async
- * @function querySql
  * @param {string} sql - The SQL query to execute.
  * @param {Array} values - An array of values to replace placeholders in the SQL query.
  * @returns {Promise<Object>} A Promise that resolves to the result of the query.
