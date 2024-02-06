@@ -49,22 +49,22 @@ async function createAccount(account) {
   //TODO surround with transaction
   const balance = account.startingBalance;
   delete account.startingBalance;
-  let result = await tableInsert(accountTableName, account);
+  let insertResult = await tableInsert(accountTableName, account);
 
   if (balance && balance !== 0) {
     const startTransactionResult = await createStartTransaction(
       balance,
-      result.insertId
+      insertResult.insertId
     );
 
-    result = await updateAccount({
-      accountID: result.insertId,
+    await updateAccount({
+      accountID: insertResult.insertId,
       startingBalance: balance,
       startTransactionID: startTransactionResult.insertId,
     });
   }
 
-  return result;
+  return insertResult;
 }
 
 async function updateAccount(account) {

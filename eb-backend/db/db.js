@@ -129,8 +129,8 @@ async function setupDatabase(schemaCreated) {
     let migrationFiles = fs
       .readdirSync(path.join(__dirname, "migrations"))
       .sort();
-
-    updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
+    if (migrationFiles.length > 0)
+      updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
   } catch (error) {
     // If an error occurs, drop the database if it was created in this run
     if (schemaCreated)
