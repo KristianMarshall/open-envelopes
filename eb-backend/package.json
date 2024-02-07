@@ -13,7 +13,9 @@
     "helmet": "^7.1.0",
     "luxon": "^3.4.4",
     "morgan": "^1.10.0",
-    "mysql2": "^3.7.1"
+    "mysql2": "^3.7.1",
+    "passport": "^0.7.0",
+    "passport-fido2-webauthn": "^0.1.0"
   },
   "scripts": {
     "start": "nodemon -e js,sql,json index.js",

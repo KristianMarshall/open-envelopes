@@ -5,6 +5,9 @@ const db = require("./db/db.js");
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
+const PassportService = require("./Services/passport.service");
+const SessionChallengeStore =
+  require("passport-fido2-webauthn").SessionChallengeStore;
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
@@ -32,6 +35,12 @@ app.use(rateLimiter);
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
+
+// Passport
+const passportService = new PassportService();
+const store = new SessionChallengeStore();
+
+passportService.init(store);
 
 // here we validate the API key,
 // by mounting this middleware to /api

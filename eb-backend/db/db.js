@@ -3,7 +3,7 @@ const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
 
-const schemaVersion = 2;
+const schemaVersion = 3;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -198,6 +198,42 @@ async function updateMigrationTable(migrationName) {
 }
 
 /**
+ * Wraps a set of database operations in a transaction.
+ *
+ * @param {Function} callback - The callback function to execute within the transaction.
+ * The callback should be an async function that takes a connection as an argument.
+ * If the callback throws an error, the transaction is rolled back.
+ * If the callback completes successfully, the transaction is committed.
+ *
+ * @returns {Promise} A promise that resolves when the transaction has been committed,
+ * or rejects when the transaction has been rolled back.
+ *
+ * @throws {Error} If an error occurs during the transaction.
+ *
+ * @example
+ *
+ * await transactionWrapper(async (connection) => {
+ *   const [rows1] = await connection.execute('UPDATE table1 SET field1 = ? WHERE field2 = ?', ['value1', 'value2']);
+ *   const [rows2] = await connection.execute('UPDATE table2 SET field1 = ? WHERE field2 = ?', ['value3', 'value4']);
+ * });
+ */
+async function transactionWrapper(callback) {
+  const connection = await pool.getConnection();
+  await connection.beginTransaction();
+
+  try {
+    await callback(connection);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    console.error("Transaction has been rolled back.", error);
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+/**
  * Executes a SQL query on the MySQL database.
  *
  * @async
@@ -287,4 +323,5 @@ module.exports = {
   pool,
   autoCatTransferSQL,
   connectDatabase,
+  transactionWrapper,
 };

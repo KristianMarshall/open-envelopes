@@ -45,7 +45,27 @@ CREATE TABLE vendor
 	vendorDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0
 );
 
--- //TODO: Add users
+CREATE TABLE user
+(
+	userID			    MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	userFirstName		VARCHAR(255)	NOT NULL,
+	userLastName		VARCHAR(255)	NOT NULL,
+	email		        VARCHAR(255)	NOT NULL    UNIQUE,
+	handle 				BLOB,
+	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE publicKeyCredential
+(
+	publicKeyCredentialID		MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
+	userID						MEDIUMINT		NOT NULL,
+		CONSTRAINT	publicKeyCredential_fk_user
+		FOREIGN KEY(userID)				
+		REFERENCES user(userID),
+	externalID					VARCHAR(255)	NOT NULL,
+	publicKey					VARCHAR(1028)	NOT NULL,
+	createdAt					TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
+);
 
 CREATE TABLE transaction
 (
