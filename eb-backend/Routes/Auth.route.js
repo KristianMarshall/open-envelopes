@@ -1,25 +1,26 @@
 const express = require("express");
 const router = express.Router();
-const { accountTable } = require("../db/queries/index.js");
-const { asyncHandler } = require("../Middleware");
+const AuthService = require("../Services/auth.service.js");
+const auth = new AuthService();
 
-router.use("/login", router);
+const PassportService = require("../Services/passport.service");
+const SessionChallengeStore =
+  require("passport-fido2-webauthn").SessionChallengeStore;
 
-router
-  .route("/")
-  .get(
-    asyncHandler(async (req, res) => {
-      const accounts = await accountTable.getAccounts(
-        req.query?.filterDeleted === "true"
-      );
-      res.send(accounts);
-    })
-  )
-  .post(
-    asyncHandler(async (req, res) => {
-      const newAccount = await accountTable.createAccount(req.body);
-      res.send(newAccount);
-    })
-  );
+const passportService = new PassportService();
+const store = new SessionChallengeStore();
+
+passportService.init(store);
+
+router.post("/register/public-key/challenge", auth.createChallengeFrom(store));
+
+router.post(
+  "/login/public-key",
+  auth.passportCheck(),
+  auth.admitUser,
+  auth.denyUser
+);
+
+router.post("/logout", auth.logout);
 
 module.exports = router;

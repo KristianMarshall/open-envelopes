@@ -324,4 +324,5 @@ module.exports = {
   autoCatTransferSQL,
   connectDatabase,
   transactionWrapper,
+  connectionInfo,
 };

@@ -5,9 +5,14 @@ const db = require("./db/db.js");
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
-const PassportService = require("./Services/passport.service");
-const SessionChallengeStore =
-  require("passport-fido2-webauthn").SessionChallengeStore;
+const passport = require("passport");
+const session = require("express-session");
+const MySQLStore = require("express-mysql-session")(session);
+const { connectionInfo } = require("./db/db.js");
+const multer = require("multer");
+const cookieParser = require("cookie-parser");
+
+const authRoute = require("./Routes/Auth.route.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
@@ -31,16 +36,47 @@ app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(helmet());
 app.use(rateLimiter);
 
+app.use(multer().none());
+
+app.use(cookieParser());
+
+app.use(express.json());
+
 // Use morgan to log requests in development environment only
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
 
-// Passport
-const passportService = new PassportService();
-const store = new SessionChallengeStore();
+// Passport / session setup
 
-passportService.init(store);
+const sessionStore = new MySQLStore({
+  host: connectionInfo.host,
+  port: connectionInfo.port,
+  user: connectionInfo.user,
+  password: connectionInfo.password,
+  database: connectionInfo.database,
+  clearExpired: true,
+  checkExpirationInterval: 900000,
+});
+
+app.use(
+  session({
+    key: "session_cookie_name",
+    secret: process.env.SESSION_SECRET,
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      maxAge: 1000 * 60 * 60 * 24 * 7, // 1 week
+    },
+  })
+);
+
+app.use(passport.authenticate("session"));
+
+app.use(express.urlencoded({ extended: false }));
+
+app.use(authRoute);
 
 // here we validate the API key,
 // by mounting this middleware to /api
@@ -50,9 +86,6 @@ passportService.init(store);
 app.use("/api", apiKeyRestriction);
 
 // we now can assume the api key is valid,
-
-// parse json request body
-app.use(express.json());
 
 // Added all of our routes
 for (const route in routes) {

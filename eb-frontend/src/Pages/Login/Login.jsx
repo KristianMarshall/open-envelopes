@@ -11,6 +11,7 @@ import {
   Alert,
 } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
+import Register from "./attestation-register";
 
 export default function Login() {
   const [register, setRegister] = useState(false);
@@ -26,30 +27,23 @@ export default function Login() {
     }
   }, [isAuthenticated, history, location]); */
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setIsSubmitting(true);
-    /* try {
-      const res = await axios.post("/auth/login", {
-        email,
-        password,
-      });
-      if (res.status === 200) {
-        setIsAuthenticated(true);
-      } else {
-        setError("Something went wrong. Please try again later.");
-        setIsError(true);
-      }
-    } catch (error) {
-      setError("Something went wrong. Please try again later.");
-      setIsError(true);
-    } */
-    if (email === "") setError("Email is required");
-    else setError(null);
 
-    console.log("email: ", email);
+    if (email === "") {
+      setError("Email is required");
+      setIsSubmitting(false);
+
+      return;
+    } else setError(null);
+
+    const register = new Register();
+    await register.init(event);
+
     setIsSubmitting(false);
   };
+
   return (
     <Container component="main" maxWidth="xs">
       <CssBaseline />
