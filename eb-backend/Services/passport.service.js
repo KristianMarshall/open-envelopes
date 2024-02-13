@@ -47,7 +47,7 @@ class PassportService {
       return done(null, false, { message: "User not found. " });
 
     // Compare user record's handle to the handle we pass in
-    if (Buffer.compare(currentUser[0].userHandle, userHandle) != 0)
+    if (Buffer.compare(currentCredentials[0].userHandle, userHandle) != 0)
       return done(null, false, { message: "Handles do not match. " });
 
     // execute done callback function here
@@ -63,21 +63,20 @@ class PassportService {
       try {
         // Create new user using email and handle
         result = await querySql(
-          "INSERT INTO user (userEmail, userHandle) VALUES (?, ?);",
-          [user.name, user.id],
+          "INSERT INTO user (userEmail) VALUES (?);",
+          [user.name],
           connection
         );
       } catch (error) {
         // If user already exists, get the user's ID
         if (error.code === "ER_DUP_ENTRY") {
           const existingResult = await querySql(
-            "SELECT userID, userHandle FROM user WHERE userEmail = ?;",
+            "SELECT userID FROM user WHERE userEmail = ?;",
             [user.name],
             connection
           );
           if (existingResult.length > 0) {
             result.insertId = existingResult[0].userID;
-            user.id = existingResult[0].userHandle;
           } else throw error;
         } else throw error;
       }
@@ -89,8 +88,8 @@ class PassportService {
       // Create new public key credentials from user.id, the passed-in id,
       // and the passed-in publicKey
       result = await querySql(
-        "INSERT INTO publicKeyCredential (userID, externalID, publicKey) VALUES (?, ?, ?);",
-        [result.insertId, id, publicKey],
+        "INSERT INTO publicKeyCredential (userID, externalID, userHandle, publicKey) VALUES (?, ?, ?, ?);",
+        [result.insertId, id, user.id, publicKey],
         connection
       );
 
@@ -104,7 +103,6 @@ class PassportService {
       return done(null, {
         userID: result.insertId,
         userEmail: user.name,
-        userHandle: user.id,
       });
     } catch (error) {
       await connection.rollback();

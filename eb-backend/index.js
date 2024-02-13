@@ -16,12 +16,7 @@ const authRoute = require("./Routes/Auth.route.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
-const {
-  compressFilter,
-  rateLimiter,
-  apiKeyRestriction,
-  errorHandler,
-} = require("./Middleware");
+const { compressFilter, rateLimiter, errorHandler } = require("./Middleware");
 const { default: helmet } = require("helmet");
 
 const app = express();
@@ -76,20 +71,13 @@ app.use(passport.authenticate("session"));
 
 app.use(authRoute);
 
-// here we validate the API key,
-// by mounting this middleware to /api
-// meaning only paths prefixed with "/api"
-// will cause this middleware to be invoked
-
-// app.use("/api", apiKeyRestriction);
-
 app.use("/api", (req, res, next) => {
   req.isAuthenticated() ? next() : res.status(401).json("Unauthorized");
 });
 
-// we now can assume the api key is valid,
+// we now can assume the user is authenticated
 
-// Added all of our routes
+// Add all of our routes
 for (const route in routes) {
   app.use("/api", routes[route]);
 }

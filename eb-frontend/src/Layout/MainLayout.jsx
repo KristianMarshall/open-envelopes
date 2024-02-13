@@ -16,45 +16,7 @@ import Sidebar from "../Components/Sidebar/Sidebar";
 import { useEffect, useMemo, useState } from "react";
 import { Container } from "@mui/system";
 import { RightSidebarContext, SnackBarContext } from "../Context";
-
-const mainTheme = {
-  components: {
-    MuiCssBaseline: {
-      styleOverrides: {
-        body: {
-          //TODO: need to clean up scrollbar look and fix for mobile
-          scrollbarColor: "#6b6b6b #2b2b2b",
-          "&::-webkit-scrollbar, & *::-webkit-scrollbar": {
-            backgroundColor: "#2b2b2b",
-            width: 12,
-            height: 12,
-          },
-          "&::-webkit-scrollbar-thumb, & *::-webkit-scrollbar-thumb": {
-            borderRadius: 8,
-            backgroundColor: "#6b6b6b",
-            minHeight: 24,
-            border: "3px solid #2b2b2b",
-          },
-          "&::-webkit-scrollbar-thumb:focus, & *::-webkit-scrollbar-thumb:focus":
-            {
-              backgroundColor: "#959595",
-            },
-          "&::-webkit-scrollbar-thumb:active, & *::-webkit-scrollbar-thumb:active":
-            {
-              backgroundColor: "#959595",
-            },
-          "&::-webkit-scrollbar-thumb:hover, & *::-webkit-scrollbar-thumb:hover":
-            {
-              backgroundColor: "#959595",
-            },
-          "&::-webkit-scrollbar-corner, & *::-webkit-scrollbar-corner": {
-            backgroundColor: "#2b2b2b",
-          },
-        },
-      },
-    },
-  },
-};
+import mainTheme from "../Theme/MainTheme";
 
 //TODO: add titles like this https://stackoverflow.com/questions/70655186/is-it-possible-to-use-multiple-outlets-in-a-component-in-react-router-v6
 
@@ -66,16 +28,6 @@ export default function MainLayout() {
   const theme = useMemo(
     () =>
       createTheme({
-        breakpoints: {
-          values: {
-            xs: 0,
-            sm: 600,
-            md: 900,
-            lg: 1200,
-            bg: 1050,
-            xl: 1536,
-          },
-        },
         palette: {
           mode: darkMode ? "dark" : "light",
         },

@@ -51,7 +51,6 @@ CREATE TABLE user
 	userFirstName		VARCHAR(255),
 	userLastName		VARCHAR(255),
 	userEmail		    VARCHAR(255)	NOT NULL    UNIQUE,
-	userHandle 			BLOB,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -63,6 +62,7 @@ CREATE TABLE publicKeyCredential
 		FOREIGN KEY(userID)				
 		REFERENCES user(userID),
 	externalID					VARCHAR(255)	NOT NULL,
+	userHandle 			BLOB,
 	publicKey					VARCHAR(1028)	NOT NULL,
 	createdAt					TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
