@@ -233,6 +233,10 @@ async function transactionWrapper(callback) {
   }
 }
 
+function getPoolConnection() {
+  return pool.getConnection();
+}
+
 /**
  * Executes a SQL query on the MySQL database.
  *
@@ -320,7 +324,7 @@ module.exports = {
   tableInsert,
   tableUpdate,
   tableDelete,
-  pool,
+  getPoolConnection,
   autoCatTransferSQL,
   connectDatabase,
   transactionWrapper,

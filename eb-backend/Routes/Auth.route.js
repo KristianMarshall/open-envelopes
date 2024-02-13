@@ -12,15 +12,19 @@ const store = new SessionChallengeStore();
 
 passportService.init(store);
 
-router.post("/register/public-key/challenge", auth.createChallengeFrom(store));
-
 router.post(
-  "/login/public-key",
+  "/api/login/public-key",
   auth.passportCheck(),
   auth.admitUser,
   auth.denyUser
 );
+router.post("/api/login/public-key/challenge", auth.getChallengeFrom(store));
 
-router.post("/logout", auth.logout);
+router.get("/api/logout", auth.logout);
+
+router.post(
+  "/api/register/public-key/challenge",
+  auth.createChallengeFrom(store)
+);
 
 module.exports = router;

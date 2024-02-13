@@ -36,6 +36,9 @@ export default defineConfig(({ command, mode }) => {
       port: 3000,
       host: true,
       open: env?.VITE_APP_OPEN_BROWSER === "true",
+      /* proxy: {
+        "/api": "http://localhost:3003",
+      }, */
     },
     build: {
       sourcemap: command === "serve", //TODO not working for mui in prod?

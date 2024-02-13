@@ -1,8 +1,8 @@
 CREATE TABLE user
 (
 	userID			    MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
-	userFirstName		VARCHAR(255)	NOT NULL,
-	userLastName		VARCHAR(255)	NOT NULL,
+	userFirstName		VARCHAR(255),
+	userLastName		VARCHAR(255),
 	userEmail		    VARCHAR(255)	NOT NULL    UNIQUE,
 	userHandle 			BLOB,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP

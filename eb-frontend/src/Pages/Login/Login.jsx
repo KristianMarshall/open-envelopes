@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { /* useEffect, */ useState } from "react";
 
 import {
   Avatar,
@@ -12,6 +12,8 @@ import {
 } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import Register from "./attestation-register";
+import LoginApi from "./assertion-login";
+import { fetchWrapper } from "../../utils/api";
 
 export default function Login() {
   const [register, setRegister] = useState(false);
@@ -29,20 +31,29 @@ export default function Login() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setIsSubmitting(true);
 
-    if (email === "") {
-      setError("Email is required");
-      setIsSubmitting(false);
+    if (!register) {
+      const login = new LoginApi();
+      await login.init();
+    } else {
+      setIsSubmitting(true);
+      if (email === "") {
+        setError("Email is required");
+        setIsSubmitting(false);
 
-      return;
-    } else setError(null);
-
-    const register = new Register();
-    await register.init(event);
+        return;
+      } else setError(null);
+      const register = new Register();
+      await register.init(event);
+    }
 
     setIsSubmitting(false);
   };
+
+  /*   useEffect(() => {
+    const login = new LoginApi();
+    login.init();
+  }, []); */
 
   return (
     <Container component="main" maxWidth="xs">
@@ -78,7 +89,9 @@ export default function Login() {
             fullWidth
             label="Email Address"
             name="email"
-            autoComplete="email"
+            type="email"
+            id="email"
+            autoComplete={register ? "email" : "email webauthn"}
             autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -98,6 +111,13 @@ export default function Login() {
           color="primary"
         >
           {register ? "Sign in" : "Register"}
+        </Button>
+        <Button
+          onClick={async () => await fetchWrapper({ url: "logout" })}
+          variant="text"
+          color="primary"
+        >
+          logout
         </Button>
       </Box>
     </Container>

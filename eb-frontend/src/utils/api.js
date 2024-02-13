@@ -31,6 +31,7 @@ export const fetchWrapper = async ({
       "x-api-key": import.meta.env.VITE_APP_BACKEND_KEY,
     },
     body: body && JSON.stringify(body),
+    credentials: "include",
     ...additionalOptions,
   };
 

@@ -1,6 +1,6 @@
 const passport = require("passport");
 const WebAuthnStrategy = require("passport-fido2-webauthn");
-const { querySql, pool } = require("../db/db");
+const { querySql, getPoolConnection } = require("../db/db");
 
 class PassportService {
   init(store) {
@@ -53,16 +53,16 @@ class PassportService {
       return done(null, false, { message: "User not found. " });
 
     // Compare user record's handle to the handle we pass in
-    if (Buffer.compare(currentUser[0].handle, userHandle) != 0)
+    if (Buffer.compare(currentUser[0].userHandle, userHandle) != 0)
       return done(null, false, { message: "Handles do not match. " });
 
     // execute done callback function here
-    return done(null, currentCredentials[0], currentCredentials[0].public_key);
+    return done(null, currentCredentials[0], currentCredentials[0].publicKey);
   }
 
   // Register callback
   async register(user, id, publicKey, done) {
-    const connection = await pool.getConnection();
+    const connection = await getPoolConnection();
     await connection.beginTransaction();
     try {
       // Create new user using email and handle
@@ -71,7 +71,7 @@ class PassportService {
         [user.name, user.id]
       );
 
-      if (!result.insertId >= 0) {
+      if (!(result.insertId >= 0)) {
         return done(null, false, { message: "Could not create user. " });
       }
 
@@ -82,7 +82,7 @@ class PassportService {
         [result.insertId, id, publicKey]
       );
 
-      if (!result.insertId >= 0)
+      if (!(result.insertId >= 0))
         return done(null, false, { message: "Could not create public key. " });
 
       // If all goes well, we commit the changes from this transaction

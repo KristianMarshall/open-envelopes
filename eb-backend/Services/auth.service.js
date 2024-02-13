@@ -30,6 +30,15 @@ class AuthService {
     };
   }
 
+  getChallengeFrom(store) {
+    return (req, res, next) => {
+      store.challenge(req, (err, challenge) => {
+        if (err) return next(err);
+        res.json({ challenge: base64url.encode(challenge) });
+      });
+    };
+  }
+
   admitUser(req, res, _next) {
     res.json({ ok: true, destination: "/" });
   }
@@ -45,7 +54,7 @@ class AuthService {
   logout(req, res, next) {
     req.logout((err) => {
       if (err) return next(err);
-      res.redirect("/login");
+      res.json({ ok: true, destination: "/login" });
     });
   }
 }

@@ -16,9 +16,8 @@ export default class Register {
   async getChallenge(event) {
     const response = await fetchWrapper({
       method: "POST",
-      url: "/register/public-key/challenge",
+      url: "register/public-key/challenge",
       body: { email: event.target[0].value },
-      useApi: false,
     });
 
     return response;
@@ -81,9 +80,8 @@ export default class Register {
 
     const response = await fetchWrapper({
       method: "POST",
-      url: "/login/public-key",
+      url: "login/public-key",
       body: options,
-      useApi: false,
     });
 
     return response;

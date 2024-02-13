@@ -41,6 +41,7 @@ app.use(multer().none());
 app.use(cookieParser());
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 
 // Use morgan to log requests in development environment only
 if (process.env.NODE_ENV === "development") {
@@ -61,7 +62,6 @@ const sessionStore = new MySQLStore({
 
 app.use(
   session({
-    key: "session_cookie_name",
     secret: process.env.SESSION_SECRET,
     store: sessionStore,
     resave: false,
@@ -73,8 +73,6 @@ app.use(
 );
 
 app.use(passport.authenticate("session"));
-
-app.use(express.urlencoded({ extended: false }));
 
 app.use(authRoute);
 
