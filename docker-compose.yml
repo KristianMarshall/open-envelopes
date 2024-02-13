@@ -13,6 +13,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
+      SESSION_SECRET: ${SESSION_SECRET}
     ports:
       - ${BACKEND_PORT}:${BACKEND_PORT}
     # volumes:
