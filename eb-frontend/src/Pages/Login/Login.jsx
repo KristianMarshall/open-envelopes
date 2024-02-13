@@ -17,13 +17,15 @@ import { LockOutlined } from "@mui/icons-material";
 import LoginApi from "./assertion-login";
 import { useNavigate } from "react-router-dom";
 import mainTheme from "../../Theme/MainTheme";
+import Register from "./attestation-register";
 
 export default function Login() {
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
   const navigate = useNavigate();
   const login = useMemo(() => new LoginApi(), []);
   const [email, setEmail] = useState("");
-  const [error /* , setError */] = useState("");
+  const [register, setRegister] = useState(false);
+  const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const theme = useMemo(
@@ -40,9 +42,19 @@ export default function Login() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    setIsSubmitting(true);
+    if (!register) {
+      await login.init(navigate);
+    } else {
+      setIsSubmitting(true);
+      if (email === "") {
+        setError("Email is required");
+        setIsSubmitting(false);
 
-    await login.init(navigate);
+        return;
+      } else setError(null);
+      const register = new Register();
+      await register.init(event, navigate);
+    }
 
     setIsSubmitting(false);
   };
@@ -50,6 +62,11 @@ export default function Login() {
   useEffect(() => {
     login.init(navigate);
   }, [login, navigate]);
+
+  useEffect(() => {
+    if (register) login.abortPendingLogin();
+    else login.init(navigate);
+  }, [login, register, navigate]);
 
   return (
     <ThemeProvider theme={theme}>
@@ -79,7 +96,7 @@ export default function Login() {
             <LockOutlined />
           </Avatar>
           <Typography component="h1" variant="h5">
-            Sign In
+            {register ? "Register" : "Sign In"}
           </Typography>
           <Box
             component="form"
@@ -99,7 +116,7 @@ export default function Login() {
               name="email"
               type="email"
               id="email"
-              autoComplete={"email webauthn"}
+              autoComplete={register ? "email" : "email webauthn"}
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -111,6 +128,13 @@ export default function Login() {
               disabled={isSubmitting}
             >
               Submit
+            </Button>
+            <Button
+              onClick={() => setRegister(!register)}
+              variant="text"
+              color="primary"
+            >
+              {register ? "Sign in" : "Register"}
             </Button>
           </Box>
         </Box>

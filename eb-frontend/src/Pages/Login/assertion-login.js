@@ -1,12 +1,15 @@
 import base64url from "./base64url";
 import { fetchWrapper } from "../../utils/api";
 
+let abortController;
+
 export default class Login {
   static pendingLogin = false;
 
   async init(navigate) {
     if (Login.pendingLogin) return;
     Login.pendingLogin = true;
+    abortController = new AbortController();
     try {
       // 1. Check that conditional mediation is supported
       await this.checkConditionalMediationSupport();
@@ -43,9 +46,14 @@ export default class Login {
       publicKey: {
         challenge: base64url.decode(challengeResponse.challenge),
       },
+      signal: abortController.signal,
     };
     const credentials = await navigator.credentials.get(options);
     return credentials;
+  }
+
+  abortPendingLogin() {
+    abortController.abort("login aborted");
   }
 
   buildLoginOptionsWith(userCredentials) {
@@ -89,11 +97,3 @@ export default class Login {
     }
   }
 }
-
-/* window.addEventListener("load", async () => {
-  const login = new Login();
-
-  if (window.PublicKeyCredential) {
-    await login.init();
-  }
-}); */
