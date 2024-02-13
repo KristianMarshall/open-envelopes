@@ -2,7 +2,7 @@ import base64url from "./base64url";
 import { fetchWrapper } from "../../utils/api";
 
 export default class Login {
-  async init() {
+  async init(navigate) {
     // 1. Check that conditional mediation is supported
     await this.checkConditionalMediationSupport();
     // 2. Get challenge from server (Relying Party)
@@ -10,9 +10,9 @@ export default class Login {
     // 3. Use existing public key credential to authenticate user
     const credentials = await this.authenticateUserWith(challenge);
     // 4. Use public key credential to login user
-    const currentUser = await this.loginWith(credentials);
+    const loginResponse = await this.loginWith(credentials);
     // 5. Redirect to user's dashboard
-    this.redirect(currentUser);
+    this.redirect(loginResponse, navigate);
   }
   async checkConditionalMediationSupport() {
     const isCMA =
@@ -75,8 +75,10 @@ export default class Login {
 
     return response;
   }
-  redirect(currentUser) {
-    window.location.href = currentUser.destination;
+  redirect(loginResponse, navigate) {
+    if (loginResponse.success) {
+      navigate(loginResponse.destination);
+    }
   }
 }
 

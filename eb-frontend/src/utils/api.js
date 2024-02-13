@@ -54,6 +54,9 @@ export const fetchWrapper = async ({
       case 400:
         message += `${json.error}`;
         break;
+      case 401:
+        message += "Unauthorized";
+        break;
       default:
         break;
     }

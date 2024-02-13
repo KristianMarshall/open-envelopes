@@ -81,7 +81,11 @@ app.use(authRoute);
 // meaning only paths prefixed with "/api"
 // will cause this middleware to be invoked
 
-app.use("/api", apiKeyRestriction);
+// app.use("/api", apiKeyRestriction);
+
+app.use("/api", (req, res, next) => {
+  req.isAuthenticated() ? next() : res.status(401).json("Unauthorized");
+});
 
 // we now can assume the api key is valid,
 

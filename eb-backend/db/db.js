@@ -243,11 +243,12 @@ function getPoolConnection() {
  * @async
  * @param {string} sql - The SQL query to execute.
  * @param {Array} values - An array of values to replace placeholders in the SQL query.
+ * @param {Object} [connection=pool] - An optional connection or pool to use. If not provided, the default pool is used.
  * @returns {Promise<Object>} A Promise that resolves to the result of the query.
  */
-async function querySql(sql, values) {
+async function querySql(sql, values, connection = pool) {
   let safeQuery = mysql.format(sql, values);
-  const [sqlResult] = await pool.query(safeQuery);
+  const [sqlResult] = await connection.query(safeQuery);
   return sqlResult;
 }
 

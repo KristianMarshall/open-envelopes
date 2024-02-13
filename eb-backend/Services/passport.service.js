@@ -13,24 +13,18 @@ class PassportService {
   }
 
   useWebauthnStrategy(store) {
-    return new WebAuthnStrategy(
-      { store: store },
-      this.verify, // needs to be fleshed out
-      this.register // needs to be fleshed out
-    );
+    return new WebAuthnStrategy({ store: store }, this.verify, this.register);
   }
 
   serializeUserFn(user, done) {
     process.nextTick(() => {
-      //TODO verify this is the correct format for the user object
       done(null, { id: user.userID, email: user.userEmail });
     });
   }
 
   deserializeUserFn(user, done) {
     process.nextTick(() => {
-      //TODO verify this is the correct format for the user object
-      return done(null, user);
+      return done(null, { userID: user.id, userEmail: user.email });
     });
   }
 
@@ -65,11 +59,28 @@ class PassportService {
     const connection = await getPoolConnection();
     await connection.beginTransaction();
     try {
-      // Create new user using email and handle
-      let result = await querySql(
-        "INSERT INTO user (userEmail, userHandle) VALUES (?, ?);",
-        [user.name, user.id]
-      );
+      let result = {};
+      try {
+        // Create new user using email and handle
+        result = await querySql(
+          "INSERT INTO user (userEmail, userHandle) VALUES (?, ?);",
+          [user.name, user.id],
+          connection
+        );
+      } catch (error) {
+        // If user already exists, get the user's ID
+        if (error.code === "ER_DUP_ENTRY") {
+          const existingResult = await querySql(
+            "SELECT userID, userHandle FROM user WHERE userEmail = ?;",
+            [user.name],
+            connection
+          );
+          if (existingResult.length > 0) {
+            result.insertId = existingResult[0].userID;
+            user.id = existingResult[0].userHandle;
+          } else throw error;
+        } else throw error;
+      }
 
       if (!(result.insertId >= 0)) {
         return done(null, false, { message: "Could not create user. " });
@@ -79,7 +90,8 @@ class PassportService {
       // and the passed-in publicKey
       result = await querySql(
         "INSERT INTO publicKeyCredential (userID, externalID, publicKey) VALUES (?, ?, ?);",
-        [result.insertId, id, publicKey]
+        [result.insertId, id, publicKey],
+        connection
       );
 
       if (!(result.insertId >= 0))

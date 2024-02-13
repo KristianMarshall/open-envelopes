@@ -40,7 +40,11 @@ class AuthService {
   }
 
   admitUser(req, res, _next) {
-    res.json({ ok: true, destination: "/" });
+    res.json({
+      success: true,
+      destination: "/",
+      message: "User authenticated",
+    });
   }
 
   denyUser(err, req, res, next) {

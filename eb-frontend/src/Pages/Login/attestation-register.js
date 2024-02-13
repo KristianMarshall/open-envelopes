@@ -2,15 +2,15 @@ import { fetchWrapper } from "../../utils/api";
 import base64url from "./base64url";
 
 export default class Register {
-  async init(event) {
+  async init(event, navigate) {
     // 1. Get Challenge from server (Relying Party)
     const challenge = await this.getChallenge(event);
     // 2. Use challenge to create public key credential pair
     const credentials = await this.createPublicKeyPairWith(challenge);
     // 3. Send publicKey+challenge to server to create new user
-    const currentUser = await this.loginWith(credentials);
+    const loginResponse = await this.loginWith(credentials);
     // 4. Redirect to user's dashboard
-    this.redirect(currentUser);
+    this.redirect(loginResponse, navigate);
   }
 
   async getChallenge(event) {
@@ -87,7 +87,9 @@ export default class Register {
     return response;
   }
 
-  redirect(currentUser) {
-    window.location.href = currentUser.destination;
+  redirect(loginResponse, navigate) {
+    if (loginResponse.success) {
+      navigate(loginResponse.destination);
+    }
   }
 }

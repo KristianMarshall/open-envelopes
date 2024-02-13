@@ -1,4 +1,4 @@
-import { /* useEffect, */ useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Avatar,
@@ -14,8 +14,10 @@ import { LockOutlined } from "@mui/icons-material";
 import Register from "./attestation-register";
 import LoginApi from "./assertion-login";
 import { fetchWrapper } from "../../utils/api";
+import { useNavigate } from "react-router-dom";
 
 export default function Login() {
+  const navigate = useNavigate();
   const [register, setRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -34,7 +36,7 @@ export default function Login() {
 
     if (!register) {
       const login = new LoginApi();
-      await login.init();
+      await login.init(navigate);
     } else {
       setIsSubmitting(true);
       if (email === "") {
@@ -44,7 +46,7 @@ export default function Login() {
         return;
       } else setError(null);
       const register = new Register();
-      await register.init(event);
+      await register.init(event, navigate);
     }
 
     setIsSubmitting(false);
