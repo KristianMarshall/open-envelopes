@@ -53,15 +53,26 @@ export default function Login() {
 
   return (
     <ThemeProvider theme={theme}>
-      <Container component="main" maxWidth="xs">
+      <Container
+        component="main"
+        maxWidth="xs"
+        sx={{
+          height: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <CssBaseline />
         <Box
           sx={{
-            marginTop: 8,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             gap: 2,
+            backgroundColor: "grey.800", // This adds a background color
+            borderRadius: "20px", // This adds rounded corners
+            padding: "20px", // This adds some padding
           }}
         >
           <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>

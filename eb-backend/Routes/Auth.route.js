@@ -24,6 +24,9 @@ router.get("/api/logout", auth.logout);
 
 router.post(
   "/api/register/public-key/challenge",
+  (req, res, next) => {
+    req.isAuthenticated() ? next() : res.status(401).send("Unauthorized");
+  },
   auth.createChallengeFrom(store)
 );
 

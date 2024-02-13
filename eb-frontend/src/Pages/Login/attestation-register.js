@@ -13,11 +13,11 @@ export default class Register {
     this.redirect(loginResponse, navigate);
   }
 
-  async getChallenge(event) {
+  async getChallenge(/* event */) {
     const response = await fetchWrapper({
       method: "POST",
       url: "register/public-key/challenge",
-      body: { email: event.target[0].value },
+      // body: { email: event.target[0].value },
     });
 
     return response;
@@ -88,7 +88,7 @@ export default class Register {
   }
 
   redirect(loginResponse, navigate) {
-    if (loginResponse.success) {
+    if (loginResponse.success && navigate) {
       navigate(loginResponse.destination);
     }
   }
