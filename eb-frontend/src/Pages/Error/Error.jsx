@@ -1,8 +1,16 @@
-import { useRouteError } from "react-router-dom";
+import { useEffect } from "react";
+import { useRouteError, useNavigate } from "react-router-dom";
 
 export default function Error() {
   const error = useRouteError();
+  const navigate = useNavigate();
   console.error(error);
+
+  useEffect(() => {
+    if (error.status === 401) {
+      navigate("/login");
+    }
+  }, [error, navigate]);
 
   return (
     <div

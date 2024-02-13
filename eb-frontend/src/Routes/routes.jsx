@@ -16,6 +16,7 @@ const routes = {
   catTran: "/envelope-transfer",
   accountReports: "reports/account",
   settings: "settings",
+  login: "/login",
 };
 
 const sidebarRoutes = [

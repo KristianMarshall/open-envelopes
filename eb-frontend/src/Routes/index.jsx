@@ -24,10 +24,16 @@ import {
   accountLoader,
   vendorLoader,
 } from "../Pages/Settings";
+import { Login } from "../Pages/Login";
 
 export const mainRoutes = [
   {
-    path: "/",
+    path: routes.login,
+    errorElement: <Error />,
+    element: <Login />,
+  },
+  {
+    path: routes.root,
     element: <MainLayout />,
     errorElement: <Error />,
     children: [
