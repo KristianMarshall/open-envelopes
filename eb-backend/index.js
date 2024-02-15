@@ -23,6 +23,8 @@ const app = express();
 const port = process.env.PORT;
 const corsOrigin = process.env.CORS_ORIGIN.split(",");
 
+app.set("trust proxy", 1);
+
 //Middleware
 app.use(compression({ filter: compressFilter }));
 
