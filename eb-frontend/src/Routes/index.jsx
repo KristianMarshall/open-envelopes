@@ -1,5 +1,5 @@
 //Layouts
-import MainLayout from "../Layout/MainLayout";
+import { MainLayout, loader as mainLayoutLoader } from "../Layout";
 import RightSidebarLayout, {
   loader as rightSidebarLoader,
 } from "../Layout/RightSidebarLayout";
@@ -36,6 +36,7 @@ export const mainRoutes = [
     path: routes.root,
     element: <MainLayout />,
     errorElement: <Error />,
+    loader: mainLayoutLoader,
     children: [
       {
         loader: rightSidebarLoader,

@@ -6,7 +6,7 @@ let abortController;
 export default class Login {
   static pendingLogin = false;
 
-  async init(navigate) {
+  async init(loginSuccess) {
     if (Login.pendingLogin) return;
     Login.pendingLogin = true;
     abortController = new AbortController();
@@ -20,7 +20,7 @@ export default class Login {
       // 4. Use public key credential to login user
       const loginResponse = await this.loginWith(credentials);
       // 5. Redirect to user's dashboard
-      this.redirect(loginResponse, navigate);
+      this.redirect(loginResponse, loginSuccess);
     } finally {
       Login.pendingLogin = false;
     }
@@ -91,9 +91,9 @@ export default class Login {
 
     return response;
   }
-  redirect(loginResponse, navigate) {
+  redirect(loginResponse, loginSuccess) {
     if (loginResponse.success) {
-      navigate(loginResponse.destination);
+      loginSuccess();
     }
   }
 }

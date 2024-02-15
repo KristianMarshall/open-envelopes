@@ -1,11 +1,23 @@
-import { Logout, PersonAdd, Settings } from "@mui/icons-material";
+import {
+  Brightness4,
+  Brightness7,
+  Logout,
+  PersonAdd,
+  Settings,
+} from "@mui/icons-material";
 import { Menu, MenuItem, ListItemIcon } from "@mui/material";
-import { useNavigate } from "react-router-dom";
 import { fetchWrapper } from "../../utils/api";
 import Register from "../../Pages/Login/attestation-register";
+import { useContext } from "react";
+import { StateContext } from "../../Context";
 
-export default function AccountMenu({ anchorEl, setAnchorEl }) {
-  const navigate = useNavigate();
+export default function AccountMenu({
+  anchorEl,
+  setAnchorEl,
+  darkMode,
+  setDarkMode,
+}) {
+  const { setLoginOpen } = useContext(StateContext);
 
   const handleClose = () => {
     setAnchorEl(null);
@@ -14,7 +26,7 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
   const logout = () => {
     handleClose();
     fetchWrapper({ url: "logout" });
-    navigate("/login");
+    setLoginOpen(true);
   };
 
   const registerPasskey = () => {
@@ -30,6 +42,21 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
           <PersonAdd fontSize="small" />
         </ListItemIcon>
         Register Passkey
+      </MenuItem>
+      <MenuItem
+        onClick={() => {
+          handleClose();
+          setDarkMode(!darkMode);
+        }}
+      >
+        <ListItemIcon>
+          {!darkMode ? (
+            <Brightness4 fontSize="small" />
+          ) : (
+            <Brightness7 fontSize="small" />
+          )}
+        </ListItemIcon>
+        {`Toggle ${darkMode ? "Light" : "Dark"} Mode`}
       </MenuItem>
       <MenuItem onClick={handleClose}>
         <ListItemIcon>

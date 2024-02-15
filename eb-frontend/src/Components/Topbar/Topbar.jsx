@@ -1,7 +1,5 @@
 import {
   AccountCircle,
-  Brightness4,
-  Brightness7,
   DeveloperMode,
   ExpandLess,
   Menu as MenuIcon,
@@ -16,7 +14,7 @@ import {
 } from "@mui/material";
 import { useLocation } from "react-router-dom";
 import { useContext, useState } from "react";
-import { RightSidebarContext } from "../../Context";
+import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
@@ -28,8 +26,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [anchorEl, setAnchorEl] = useState(null);
-  const { rightSidebarOpen, setRightSidebarOpen } =
-    useContext(RightSidebarContext);
+  const { rightSidebarOpen, setRightSidebarOpen } = useContext(StateContext);
 
   return (
     <>
@@ -83,18 +80,6 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
           >
             <AccountCircle />
           </IconButton>
-          <Tooltip
-            title={`Toggle ${darkMode ? "Light" : "Dark"} Mode`}
-            enterDelay={750}
-          >
-            <IconButton
-              color="inherit"
-              aria-label="toggle dark mode"
-              onClick={() => setDarkMode(!darkMode)}
-            >
-              {!darkMode ? <Brightness4 /> : <Brightness7 />}
-            </IconButton>
-          </Tooltip>
           {[
             isBig && routes.Dashboard, // Only show the toggle button on the dashboard when its past the big breakpoint
             routes.Transactions,
@@ -122,7 +107,12 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
           )}
         </Toolbar>
       </AppBar>
-      <AccountMenu anchorEl={anchorEl} setAnchorEl={setAnchorEl} />
+      <AccountMenu
+        anchorEl={anchorEl}
+        setAnchorEl={setAnchorEl}
+        setDarkMode={setDarkMode}
+        darkMode={darkMode}
+      />
     </>
   );
 }

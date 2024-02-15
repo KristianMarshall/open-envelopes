@@ -1,49 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   Avatar,
   Button,
-  CssBaseline,
   TextField,
   Box,
   Typography,
-  Container,
   Alert,
-  useMediaQuery,
-  createTheme,
-  ThemeProvider,
+  Modal,
 } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import LoginApi from "./assertion-login";
-import { useNavigate } from "react-router-dom";
-import mainTheme from "../../Theme/MainTheme";
+import { useRevalidator } from "react-router-dom";
 import Register from "./attestation-register";
+import { Stack } from "@mui/system";
 
-export default function Login() {
-  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
-  const navigate = useNavigate();
+const style = {
+  position: "absolute",
+  top: "50%",
+  left: "50%",
+  transform: "translate(-50%, -50%)",
+  // width: 350,
+  bgcolor: "background.paper",
+  borderRadius: "3rem",
+  boxShadow: 24,
+  p: 4,
+};
+
+export default function Login({ open = true, setOpen }) {
+  const revalidator = useRevalidator();
   const login = useMemo(() => new LoginApi(), []);
   const [email, setEmail] = useState("");
   const [register, setRegister] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const theme = useMemo(
-    () =>
-      createTheme({
-        palette: {
-          mode: prefersDarkMode ? "dark" : "light",
-        },
-        ...mainTheme,
-      }),
-    [prefersDarkMode]
-  );
+  const loginSuccess = useCallback(() => {
+    setOpen(false);
+    revalidator.revalidate();
+  }, [setOpen, revalidator]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!register) {
-      await login.init(navigate);
+      await login.init(loginSuccess);
     } else {
       setIsSubmitting(true);
       if (email === "") {
@@ -53,43 +54,31 @@ export default function Login() {
         return;
       } else setError(null);
       const register = new Register();
-      await register.init(event, navigate);
+      await register.init(event, loginSuccess);
     }
 
     setIsSubmitting(false);
   };
 
   useEffect(() => {
-    login.init(navigate);
-  }, [login, navigate]);
+    if (open) login.init(loginSuccess);
+  }, [open, login, loginSuccess]);
 
   useEffect(() => {
     if (register) login.abortPendingLogin();
-    else login.init(navigate);
-  }, [login, register, navigate]);
+    else login.init(loginSuccess);
+  }, [login, register, loginSuccess]);
 
   return (
-    <ThemeProvider theme={theme}>
-      <Container
-        component="main"
-        maxWidth="xs"
-        sx={{
-          height: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <CssBaseline />
-        <Box
+    <Modal
+      slotProps={{ backdrop: { sx: { backdropFilter: "blur(4px)" } } }}
+      open={open}
+    >
+      <Box sx={style}>
+        <Stack
           sx={{
-            display: "flex",
-            flexDirection: "column",
             alignItems: "center",
             gap: 2,
-            backgroundColor: "grey.800", // This adds a background color
-            borderRadius: "20px", // This adds rounded corners
-            padding: "20px", // This adds some padding
           }}
         >
           <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
@@ -137,8 +126,8 @@ export default function Login() {
               {register ? "Sign in" : "Register"}
             </Button>
           </Box>
-        </Box>
-      </Container>
-    </ThemeProvider>
+        </Stack>
+      </Box>
+    </Modal>
   );
 }
