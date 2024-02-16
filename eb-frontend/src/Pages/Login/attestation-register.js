@@ -49,6 +49,7 @@ export default class Register {
         ],
         authenticatorSelection: {
           userVerification: "preferred",
+          requireResidentKey: true,
         },
       },
     };

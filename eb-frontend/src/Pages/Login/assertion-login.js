@@ -28,7 +28,7 @@ export default class Login {
   }
   async checkConditionalMediationSupport() {
     const isCMA =
-      await window.PublicKeyCredential.isConditionalMediationAvailable();
+      await window?.PublicKeyCredential?.isConditionalMediationAvailable();
     if (!isCMA) return;
   }
 
@@ -56,7 +56,7 @@ export default class Login {
     };
 
     try {
-      return await navigator.credentials.get(options);
+      return await navigator.credentials?.get(options);
     } catch (error) {
       console.error(error);
     }
