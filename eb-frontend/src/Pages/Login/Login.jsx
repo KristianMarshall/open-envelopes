@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   Avatar,
@@ -35,39 +35,31 @@ export default function Login({ open = true, setOpen }) {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loginSuccess = useCallback(() => {
-    setOpen(false);
+  const loginSuccess = useCallback(async () => {
     revalidator.revalidate();
+    setOpen(false);
   }, [setOpen, revalidator]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setIsSubmitting(true);
+
+    if (email === "") {
+      setError("Email or Username is required");
+      setIsSubmitting(false);
+
+      return;
+    } else setError(null);
 
     if (!register) {
-      await login.init(loginSuccess);
+      await login.init(event, loginSuccess);
     } else {
-      setIsSubmitting(true);
-      if (email === "") {
-        setError("Email is required");
-        setIsSubmitting(false);
-
-        return;
-      } else setError(null);
       const register = new Register();
       await register.init(event, loginSuccess);
     }
 
     setIsSubmitting(false);
   };
-
-  useEffect(() => {
-    if (open) login.init(loginSuccess);
-  }, [open, login, loginSuccess]);
-
-  useEffect(() => {
-    if (register) login.abortPendingLogin();
-    else login.init(loginSuccess);
-  }, [login, register, loginSuccess]);
 
   return (
     <Modal
@@ -101,11 +93,11 @@ export default function Login({ open = true, setOpen }) {
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
               fullWidth
-              label="Email Address"
+              label="Email or Username"
               name="email"
-              type="email"
+              type="text"
               id="email"
-              autoComplete={register ? "email" : "email webauthn"}
+              autoComplete={"email username"}
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}

@@ -6,7 +6,7 @@ let abortController;
 export default class Login {
   static pendingLogin = false;
 
-  async init(loginSuccess) {
+  async init(event, loginSuccess) {
     if (Login.pendingLogin) return;
     Login.pendingLogin = true;
     abortController = new AbortController();
@@ -14,9 +14,10 @@ export default class Login {
       // 1. Check that conditional mediation is supported
       await this.checkConditionalMediationSupport();
       // 2. Get challenge from server (Relying Party)
-      const challenge = await this.getChallenge();
+      const challenge = await this.getChallenge(event.target[0].value);
       // 3. Use existing public key credential to authenticate user
       const credentials = await this.authenticateUserWith(challenge);
+      if (!credentials) return;
       // 4. Use public key credential to login user
       const loginResponse = await this.loginWith(credentials);
       // 5. Redirect to user's dashboard
@@ -31,10 +32,11 @@ export default class Login {
     if (!isCMA) return;
   }
 
-  async getChallenge() {
+  async getChallenge(userEmail) {
     const response = await fetchWrapper({
       method: "POST",
       url: "login/public-key/challenge",
+      body: { email: userEmail },
     });
 
     return response;
@@ -42,14 +44,22 @@ export default class Login {
 
   async authenticateUserWith(challengeResponse) {
     const options = {
-      mediation: "conditional",
+      // mediation: "conditional",
       publicKey: {
+        allowCredentials: challengeResponse.allowedCredentials.map((cred) => ({
+          id: base64url.decode(cred),
+          type: "public-key",
+        })),
         challenge: base64url.decode(challengeResponse.challenge),
       },
       signal: abortController.signal,
     };
-    const credentials = await navigator.credentials.get(options);
-    return credentials;
+
+    try {
+      return await navigator.credentials.get(options);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   abortPendingLogin() {
