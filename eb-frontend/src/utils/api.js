@@ -1,7 +1,6 @@
 import ApiError from "./ApiError";
 
-const baseUrl =
-  (import.meta.env.VITE_APP_BACKEND_URL || window.location.origin) + "/api/";
+const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
 
@@ -11,8 +10,9 @@ export const fetchWrapper = async ({
   searchParams = {},
   body,
   additionalOptions,
+  useApi = true,
 }) => {
-  const _url = new URL(url, baseUrl);
+  const _url = new URL(url, useApi ? baseUrl + "/api/" : baseUrl);
 
   if (port) {
     _url.port = port;
@@ -31,6 +31,7 @@ export const fetchWrapper = async ({
       "x-api-key": import.meta.env.VITE_APP_BACKEND_KEY,
     },
     body: body && JSON.stringify(body),
+    credentials: "include",
     ...additionalOptions,
   };
 
@@ -52,6 +53,9 @@ export const fetchWrapper = async ({
       case 500:
       case 400:
         message += `${json.error}`;
+        break;
+      case 401:
+        message += "Unauthorized";
         break;
       default:
         break;

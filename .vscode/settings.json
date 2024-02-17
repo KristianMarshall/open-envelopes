@@ -1,3 +1,12 @@
 {
-  "cSpell.words": ["DATETIME", "hideable", "Luxon", "Procs", "Revalidator"]
+  "cSpell.words": [
+    "DATETIME",
+    "hideable",
+    "Luxon",
+    "Procs",
+    "resave",
+    "Revalidator",
+    "uuidv",
+    "webauthn"
+  ]
 }

@@ -13,6 +13,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
+      SESSION_SECRET: ${SESSION_SECRET}
     ports:
       - ${BACKEND_PORT}:${BACKEND_PORT}
     # volumes:
@@ -23,7 +24,7 @@ services:
     build: ./eb-frontend
     environment:
       - VITE_APP_PORT=${VITE_APP_PORT}
-      - VITE_APP_BACKEND_PORT=${BACKEND_PORT}
+      - VITE_APP_BACKEND_PORT=${FRONEND_BACKEND_PORT}
       - VITE_APP_BACKEND_KEY=${VITE_APP_BACKEND_KEY}
       - VITE_APP_OPEN_BROWSER="false"
     expose:
