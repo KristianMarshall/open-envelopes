@@ -1,4 +1,4 @@
-import { useLoaderData, useSearchParams } from "react-router-dom";
+import { useLoaderData, useSubmit } from "react-router-dom";
 import {
   BarPlot,
   LinePlot,
@@ -86,10 +86,20 @@ function formatCurrency(value) {
 }
 
 export default function AccountReports() {
+  const submit = useSubmit();
+  const searchParams = new URL(window.location.href).searchParams;
+
   const theme = useTheme();
-  const [searchParams] = useSearchParams();
-  const { paddedAccountActivity, paddedAccountBalance, accounts, accountMap } =
-    useLoaderData();
+  const {
+    paddedAccountActivity,
+    paddedAccountBalance,
+    accounts,
+    accountMap,
+    categories,
+    categoryMap,
+    urlFilterCategories,
+  } = useLoaderData();
+
   const isLargerThanMd = useMediaQuery(theme.breakpoints.up("md"));
 
   const urlFilterAccounts = searchParams
@@ -99,6 +109,9 @@ export default function AccountReports() {
 
   const [accountSelect, setAccountSelect] = useState(
     urlFilterAccounts || accounts.map((a) => a.accountID)
+  );
+  const [categorySelect, setCategorySelect] = useState(
+    urlFilterCategories || []
   );
   const [filteredAccounts, setFilteredAccounts] = useState([]);
   const [stackSwitch, setStackSwitch] = useState(
@@ -132,6 +145,42 @@ export default function AccountReports() {
         sx={{ display: "flex", flexWrap: "wrap" }}
         maxWidth={{ xs: maxPageWidth }}
       >
+        <FormControl variant="outlined" sx={{ minWidth: 225, maxWidth: 500 }}>
+          <InputLabel id="category-select-label">Filter Categories</InputLabel>
+          <Select
+            labelId="category-select-label"
+            id="category-select"
+            multiple
+            autoWidth
+            value={categorySelect}
+            label="Filter Categories"
+            input={<OutlinedInput label="Tag" />}
+            renderValue={(selected) =>
+              selected.length === 0
+                ? "All Categories"
+                : selected
+                    .map((categoryId) => categoryMap[categoryId]?.categoryName)
+                    .join(", ")
+            }
+            onChange={(e) => {
+              setCategorySelect(e.target.value);
+              if (e.target.value.length === 0)
+                searchParams.delete("filterCategories");
+              else
+                searchParams.set("filterCategories", e.target.value.join(","));
+              submit(searchParams);
+            }}
+          >
+            {categories.map((category) => (
+              <MenuItem key={category.categoryID} value={category.categoryID}>
+                <Checkbox
+                  checked={!(categorySelect.indexOf(category.categoryID) > -1)}
+                />
+                <ListItemText primary={category.categoryName} />
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
         <FormControl variant="outlined" sx={{ minWidth: 225 }}>
           <InputLabel id="account-select-label">Filter Accounts</InputLabel>
           <Select

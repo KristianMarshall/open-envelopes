@@ -9,18 +9,26 @@ import {
 export async function loader({ request }) {
   const url = new URL(request.url);
   const endDate = url.searchParams.get("endDate");
+  const urlFilterCategories = url.searchParams
+    .get("filterCategories")
+    ?.split(",")
+    ?.map(Number);
 
-  const [accountActivityReport, accountBalanceReport, accounts] =
+  const [accountActivityReport, accountBalanceReport, accounts, categories] =
     await Promise.all([
       fetchWrapper({
         url: "reports/account/activity",
-        searchParams: { endDate },
+        searchParams: { endDate, filterCategories: urlFilterCategories },
       }),
       fetchWrapper({
         url: "reports/account/balance",
         searchParams: { endDate },
       }),
       fetchWrapper({ url: "account", searchParams: { filterDeleted: true } }),
+      fetchWrapper({
+        url: "category",
+        searchParams: { filterDeleted: true },
+      }), //TODO add category filter deleted
     ]);
 
   let paddedAccountActivity = padDateArray(
@@ -51,7 +59,12 @@ export async function loader({ request }) {
       : DateTime.now().startOf("month")
   );
 
+  const filteredCategories = categories.filter(
+    (category) => category.categoryID !== 2 && !category.categoryDeleted
+  );
+
   const accountMap = buildMap(accounts, "accountID");
+  const categoryMap = buildMap(filteredCategories, "categoryID");
 
   return {
     paddedAccountActivity,
@@ -59,6 +72,9 @@ export async function loader({ request }) {
     accounts,
     accountMap,
     endDate,
+    categories: filteredCategories,
+    categoryMap,
+    urlFilterCategories,
   };
 }
 

@@ -13,8 +13,13 @@ router.get(
       ? DateTime.fromISO(req.query.endDate)
       : undefined;
 
+    const filterCategories = req.query.filterCategories;
+
     const accountActivityReport =
-      await reports.getAccountActivityReportByAccount(endDate);
+      await reports.getAccountActivityReportByAccount(
+        endDate,
+        filterCategories
+      );
 
     res.send(accountActivityReport);
   })
