@@ -1,22 +1,39 @@
 const { DateTime } = require("luxon");
 const { querySql } = require("../db");
 
-function getAccountActivityReport(endDate = DateTime.now()) {
-  return querySql(
-    `SELECT SUM(income) as income,SUM(expenses) as expenses, transactionMonth as "date" 
-     FROM AccountActivityReport
-     GROUP BY transactionMonth
-     HAVING date <= ?`,
-    [endDate.toISO()]
-  );
-}
+function getAccountActivityReportByAccount(
+  endDate = DateTime.now(),
+  filterCategories
+) {
+  const filterCategoriesSql = filterCategories?.split(",")?.map(Number) || [];
 
-function getAccountActivityReportByAccount(endDate = DateTime.now()) {
   return querySql(
-    `SELECT accountID, income, expenses, transactionMonth as "date" 
-     FROM AccountActivityReport
-     WHERE transactionMonth <= ?`,
-    [endDate.toISO()]
+    `SELECT 
+    a.accountID,
+    DATE_FORMAT(t.transactionDate, '%Y-%m') AS "date",
+    SUM(CASE
+        WHEN t.transactionAmt > 0 THEN t.transactionAmt
+        ELSE 0
+        END) AS income,
+    SUM(CASE
+        WHEN t.transactionAmt < 0 THEN t.transactionAmt
+        ELSE 0
+        END) AS expenses
+    FROM
+      account a
+        JOIN
+      transaction t ON a.accountID = t.accountID
+    WHERE NOT t.categoryID in (2${
+      filterCategoriesSql.length > 0
+        ? ", " + filterCategoriesSql?.map(() => "?").join(", ")
+        : ""
+    }) 
+      AND (t.transactionID != a.startTransactionID OR a.startTransactionID IS NULL)
+      AND (t.transactionID != a.endTransactionID OR a.endTransactionID IS NULL)
+    GROUP BY a.accountID , date
+    HAVING date <= ?
+    ORDER BY date DESC, a.accountID;`,
+    [...filterCategoriesSql, endDate.toISO()]
   );
 }
 
@@ -40,7 +57,6 @@ function getAccountBalanceReportByAccount(endDate = DateTime.now()) {
 }
 
 module.exports = {
-  getAccountActivityReport,
   getAccountBalanceReport,
   getAccountBalanceReportByAccount,
   getAccountActivityReportByAccount,

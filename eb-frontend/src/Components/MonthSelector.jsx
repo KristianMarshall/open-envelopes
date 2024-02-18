@@ -12,20 +12,22 @@ import { Box, Stack } from "@mui/system";
 
 function MonthSelector() {
   const submit = useSubmit();
+  const searchParams = new URL(window.location.href).searchParams;
   const { endDate } = useLoaderData();
   const [anchorEl, setAnchorEl] = useState(null);
   const currentDate = endDate ? DateTime.fromISO(endDate) : DateTime.now();
 
   const handleOneMonthChange = (delta) => {
-    submit({
-      endDate: currentDate.plus({ months: delta }).toFormat("yyyy-MM"),
-    });
+    searchParams.set(
+      "endDate",
+      currentDate.plus({ months: delta }).toFormat("yyyy-MM")
+    );
+    submit(searchParams);
   };
 
   const handleDateChange = (newDate) => {
-    submit({
-      endDate: newDate.toFormat("yyyy-MM"),
-    });
+    searchParams.set("endDate", newDate.toFormat("yyyy-MM"));
+    submit(searchParams);
   };
 
   return (
