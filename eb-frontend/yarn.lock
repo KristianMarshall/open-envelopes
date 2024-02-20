@@ -2132,9 +2132,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-data-grid@npm:^6.19.1":
-  version: 6.19.1
-  resolution: "@mui/x-data-grid@npm:6.19.1"
+"@mui/x-data-grid@npm:^6.19.4":
+  version: 6.19.4
+  resolution: "@mui/x-data-grid@npm:6.19.4"
   dependencies:
     "@babel/runtime": "npm:^7.23.2"
     "@mui/utils": "npm:^5.14.16"
@@ -2146,7 +2146,7 @@ __metadata:
     "@mui/system": ^5.4.1
     react: ^17.0.0 || ^18.0.0
     react-dom: ^17.0.0 || ^18.0.0
-  checksum: 0ba5768e1faab4bad48be50bb8345cdb170b89e2e0889407115e9d73e76a526d47e0d675065d6da686e9882c9b78a2260b348cbf6516dfb6aa97c49be0886d58
+  checksum: 2de403c7cadb9c34baed609afc500288c927518abf70f362eb8a45ac6161497aebb9f3b13e72e0192a6deb508c0db2ffb13d8ae09cece2e52490bd2b956179ed
   languageName: node
   linkType: hard
 
@@ -3439,7 +3439,7 @@ __metadata:
     "@mui/material": "npm:^5.15.6"
     "@mui/system": "npm:^5.15.6"
     "@mui/x-charts": "npm:^6.19.1"
-    "@mui/x-data-grid": "npm:^6.19.1"
+    "@mui/x-data-grid": "npm:^6.19.4"
     "@mui/x-date-pickers": "npm:^6.19.4"
     "@types/react": "npm:^18.2.48"
     "@types/react-dom": "npm:^18.2.18"
