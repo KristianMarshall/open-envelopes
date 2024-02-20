@@ -3455,7 +3455,7 @@ __metadata:
     react-dom: "npm:^18.2.0"
     react-router-dom: "npm:^6.21.3"
     vite: "npm:^5.1.3"
-    vite-plugin-pwa: "npm:^0.17.4"
+    vite-plugin-pwa: "npm:^0.19.0"
     workbox-build: "npm:^7.0.0"
     workbox-window: "npm:^7.0.0"
   languageName: unknown
@@ -6468,9 +6468,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite-plugin-pwa@npm:^0.17.4":
-  version: 0.17.4
-  resolution: "vite-plugin-pwa@npm:0.17.4"
+"vite-plugin-pwa@npm:^0.19.0":
+  version: 0.19.0
+  resolution: "vite-plugin-pwa@npm:0.19.0"
   dependencies:
     debug: "npm:^4.3.4"
     fast-glob: "npm:^3.3.2"
@@ -6478,10 +6478,14 @@ __metadata:
     workbox-build: "npm:^7.0.0"
     workbox-window: "npm:^7.0.0"
   peerDependencies:
+    "@vite-pwa/assets-generator": ^0.2.4
     vite: ^3.1.0 || ^4.0.0 || ^5.0.0
     workbox-build: ^7.0.0
     workbox-window: ^7.0.0
-  checksum: 092da93c53fac8f90028c9412ee647944b59dcd2dbdfabd5c2c4a344dd2e09b1abde66bb8c2dd85022ba0fa68e77f7a8fb67e2659199b4effe549c0d7c46f681
+  peerDependenciesMeta:
+    "@vite-pwa/assets-generator":
+      optional: true
+  checksum: fb6d24427469a29051abb2e76287eea495dc524187df70b3e3de81013728b9d28ed87bda1e5e61c4655c6da3143ea58e25a041839ab64818a6db19a34133aed4
   languageName: node
   linkType: hard
 
