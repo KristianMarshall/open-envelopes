@@ -6,7 +6,7 @@ import RightSidebarLayout, {
 import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
-import Testing, { loader as testingLoader } from "../Pages/Testing";
+import NetWorth, { loader as netWorthLoader } from "../Pages/NetWorth";
 import Dashboard, { loader as dashboardLoader } from "../Pages/Dashboard";
 import Transactions, {
   loader as transactionsLoader,
@@ -64,10 +64,10 @@ export const mainRoutes = [
         ],
       },
       {
-        path: routes.Testing,
-        loader: testingLoader,
+        path: routes.NetWorth,
+        loader: netWorthLoader,
         errorElement: <Error />,
-        element: <Testing />,
+        element: <NetWorth />,
       },
       {
         path: routes.accountReports,
