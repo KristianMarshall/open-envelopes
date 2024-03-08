@@ -90,8 +90,6 @@ async function closeDatabase() {
       console.log("Disconnected from MySQL");
     } catch (err) {
       console.error(err);
-    } finally {
-      process.exit(0);
     }
   }
 }
@@ -248,7 +246,19 @@ function getPoolConnection() {
  */
 async function querySql(sql, values, connection = pool) {
   let safeQuery = mysql.format(sql, values);
-  const [sqlResult] = await connection.query(safeQuery);
+  let sqlResult;
+  try {
+    [sqlResult] = await connection.query(safeQuery);
+  } catch (error) {
+    if (error.code === "ECONNREFUSED") {
+      console.error("Error: MySQL connection refused. Retrying...");
+      closeDatabase();
+      connectDatabase();
+    } else {
+      console.error("SQL Error: ", error);
+      throw error;
+    }
+  }
   return sqlResult;
 }
 
