@@ -41,12 +41,16 @@ const connectionInfo = {
 let pool;
 
 const connectDatabase = async () => {
-  if (pool) return; // If already connected, return
-
   let schemaCreated = false;
   let dbSchemaVersion = schemaVersion;
 
   try {
+    if (pool && !pool._closed) {
+      const connection = await pool.getConnection();
+      connection.release();
+      return; // If already connected, return
+    }
+
     pool = mysql.createPool(connectionInfo);
     const connection = await pool.getConnection();
     console.log("Connected to MySQL");
@@ -57,8 +61,9 @@ const connectDatabase = async () => {
       schemaCreated = true;
     }
 
-    console.log("Waiting for MySQL to initialize...");
+    console.log("Waiting for MySQL to initialize or reconnecting...");
     setTimeout(connectDatabase, 5000); // Try to connect again after 5 seconds
+    return;
   }
 
   // Listen for SIGINT (Ctrl+C) and SIGTERM (docker stop)
@@ -69,7 +74,7 @@ const connectDatabase = async () => {
       `SELECT * from schemaVersion ORDER BY version DESC`
     );
 
-    if (dbSchemaVersionTable.length > 0)
+    if (dbSchemaVersionTable?.length > 0)
       dbSchemaVersion = dbSchemaVersionTable[0].version;
   } catch (error) {
     if (error.code === "ER_NO_SUCH_TABLE") {
@@ -250,8 +255,8 @@ async function querySql(sql, values, connection = pool) {
   try {
     [sqlResult] = await connection.query(safeQuery);
   } catch (error) {
-    if (error.code === "ECONNREFUSED") {
-      console.error("Error: MySQL connection refused. Retrying...");
+    if (error.code === "ECONNREFUSED" || error.message === "Pool is closed.") {
+      console.error("Error: MySQL connection down. Retrying...");
       closeDatabase();
       connectDatabase();
     } else {
