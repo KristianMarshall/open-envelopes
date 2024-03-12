@@ -5,22 +5,32 @@ import {
   GridToolbarContainer,
   useGridApiRef,
 } from "@mui/x-data-grid";
-import { Add, Delete } from "@mui/icons-material";
+import { Add, Delete, Settings } from "@mui/icons-material";
 import { useRef } from "react";
 import { DateTime } from "luxon";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
+import { NetWorthEditCell } from "../../Components/CustomEditCells";
+import { fetchWrapper } from "../../utils/api";
 
-function TableToolbar({ addTransaction }) {
+function TableToolbar({ addTransaction, openSettings }) {
   return (
     <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <Button
+        startIcon={<Settings />}
+        onClick={() => {
+          openSettings();
+        }}
+      >
+        Settings
+      </Button>
       <Button
         startIcon={<Add />}
         onClick={() => {
           addTransaction();
         }}
       >
-        Add Transaction
+        Transaction
       </Button>
     </GridToolbarContainer>
   );
@@ -48,6 +58,28 @@ export default function NetWorth() {
     });
   }
 
+  async function updateTransaction(updatedRow) {
+    const response = await fetchWrapper({
+      method: updatedRow.newRow ? "POST" : "PATCH",
+      url: "networth",
+      body: {
+        ...updatedRow,
+        netWorthID: updatedRow.newRow ? undefined : updatedRow.netWorthID,
+        newRow: undefined,
+      },
+    });
+
+    if (updatedRow.newRow) {
+      updatedRow.newRow = false;
+      apiRef.current.updateRows([
+        { netWorthID: updatedRow.netWorthID, _action: "delete" },
+      ]);
+      updatedRow.netWorthID = response.insertId;
+    }
+
+    return updatedRow;
+  }
+
   const columns = [
     {
       field: "netWorthDate",
@@ -68,9 +100,10 @@ export default function NetWorth() {
       getOptionValue: (value) => value?.netWorthCatID || "",
       getOptionLabel: (value) => value.netWorthCatName,
       valueOptions: netWorthCategories,
+      renderEditCell: (params) => <NetWorthEditCell {...params} />,
     },
     {
-      field: "transactionMemo",
+      field: "netWorthMemo",
       headerName: "Memo",
       width: 180,
       editable: true,
@@ -108,7 +141,7 @@ export default function NetWorth() {
       slotProps={{ toolbar: { addTransaction } }}
       processRowUpdate={(updatedRow, originalRow) => {
         if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-          //return updateAccount(updatedRow);
+          return updateTransaction(updatedRow);
         } else return originalRow;
       }}
     />

@@ -1,4 +1,5 @@
 import { fetchWrapper } from "../../utils/api";
+import { buildMap } from "../../utils/common";
 
 export { default } from "./NetWorth";
 
@@ -8,5 +9,7 @@ export async function loader() {
     fetchWrapper({ url: "networth/category" }),
   ]);
 
-  return { netWorthTransactions, netWorthCategories };
+  const netWorthCategoryMap = buildMap(netWorthCategories, "netWorthCatID");
+
+  return { netWorthTransactions, netWorthCategories, netWorthCategoryMap };
 }
