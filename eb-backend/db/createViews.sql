@@ -169,3 +169,25 @@ FROM (SELECT
 ORDER BY 
     transactionMonth DESC,
     accountID;
+
+
+    -- Net Worth Report VIEW //TODO not working fully
+DROP VIEW IF EXISTS NetWorthReport;
+CREATE VIEW NetWorthReport AS
+SELECT 
+    nwC.netWorthCatID,
+    DATE_FORMAT(nw.netWorthDate, '%Y-%m') AS transactionMonth,
+    SUM(CASE
+        WHEN nw.netWorthAmt > 0 THEN nw.netWorthAmt
+        ELSE 0
+    END) AS assets,
+    SUM(CASE
+        WHEN nw.netWorthAmt < 0 THEN nw.netWorthAmt
+        ELSE 0
+    END) AS debts
+FROM
+    netWorthCategory nwC
+        JOIN
+    netWorth nw ON nw.netWorthCatID = nw.netWorthCatID
+GROUP BY nwC.netWorthCatID, transactionMonth
+ORDER BY transactionMonth DESC, nwC.netWorthCatID;

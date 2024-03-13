@@ -1,17 +1,80 @@
 import { useLoaderData } from "react-router-dom";
-import { Button } from "@mui/material";
+import { Button, FormControlLabel, Switch, useTheme } from "@mui/material";
 import {
   GridActionsCellItem,
   GridToolbarContainer,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { Add, Delete, Settings } from "@mui/icons-material";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { DateTime } from "luxon";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
 import { fetchWrapper } from "../../utils/api";
+import {
+  BarPlot,
+  ChartsAxisHighlight,
+  ChartsLegend,
+  ChartsReferenceLine,
+  ChartsTooltip,
+  ChartsXAxis,
+  ChartsYAxis,
+  LinePlot,
+  MarkPlot,
+  ResponsiveChartContainer,
+} from "@mui/x-charts";
+import {
+  currencyFormatterNoCents,
+  updateSearchParamsNoNavigation,
+} from "../../utils/common";
+
+const maxPageWidth = 1500;
+
+const colourPalette = {
+  income: [
+    // "#00441b",
+    "#006d2c",
+    "#238b45",
+    "#41ab5d",
+    "#74c476",
+    "#a1d99b",
+    "#c7e9c0",
+    "#e5f5e0",
+    "#f7fcf5",
+  ],
+  expenses: [
+    // "#67000d",
+    "#a50f15",
+    "#cb181d",
+    "#ef3b2c",
+    "#fb6a4a",
+    "#fc9272",
+    "#fcbba1",
+    "#fee0d2",
+    "#fff5f0",
+  ],
+};
+
+const highlightScope = {
+  highlighted: "series",
+  faded: "global",
+};
+
+const legendSettings = {
+  direction: "column",
+  position: {
+    horizontal: "right",
+    vertical: "top",
+  },
+  slotProps: {
+    legend: {
+      itemMarkWidth: 20,
+      itemMarkHeight: 6,
+      markGap: 10,
+    },
+  },
+};
 
 function TableToolbar({ addTransaction, openSettings }) {
   return (
@@ -36,11 +99,21 @@ function TableToolbar({ addTransaction, openSettings }) {
   );
 }
 
+function formatCurrency(value) {
+  return currencyFormatterNoCents.format(value);
+}
+
 export default function NetWorth() {
-  const { netWorthTransactions = [], netWorthCategories = [] } =
-    useLoaderData();
+  const theme = useTheme();
+  const {
+    netWorthTransactions = [],
+    netWorthCategories = [],
+    netWorthReport,
+  } = useLoaderData();
   const apiRef = useGridApiRef();
   const nextNetWorthTransactionID = useRef(0);
+  const [legendSwitch, setLegendSwitch] = useState(false);
+  const [stackSwitch, setStackSwitch] = useState(true);
 
   function addTransaction() {
     let newRow = {
@@ -128,22 +201,111 @@ export default function NetWorth() {
   ];
 
   return (
-    <StripedDataGrid
-      apiRef={apiRef}
-      rows={netWorthTransactions}
-      columns={columns}
-      getRowId={(row) => row.netWorthID}
-      density="compact"
-      editMode="row"
-      autoPageSize
-      disableRowSelectionOnClick
-      slots={{ toolbar: TableToolbar }}
-      slotProps={{ toolbar: { addTransaction } }}
-      processRowUpdate={(updatedRow, originalRow) => {
-        if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-          return updateTransaction(updatedRow);
-        } else return originalRow;
-      }}
-    />
+    <>
+      <FormControlLabel
+        sx={{ marginRight: "unset" }}
+        control={
+          <Switch
+            checked={legendSwitch}
+            onChange={(e) => {
+              setLegendSwitch(e.target.checked);
+              updateSearchParamsNoNavigation(
+                "legend",
+                e.target.checked ? "true" : "false"
+              );
+            }}
+          />
+        }
+        label="Legend"
+      />
+      <ResponsiveChartContainer
+        margin={{ right: legendSwitch ? 250 : 0 }}
+        dataset={netWorthReport}
+        height={400} //TODO: make this responsive
+        xAxis={[
+          {
+            id: "months",
+            dataKey: "date",
+            scaleType: "band",
+            valueFormatter: (value) => value.toFormat("LLL yyyy"),
+          },
+        ]}
+        yAxis={[
+          {
+            id: "dollars",
+            scaleType: "linear",
+            valueFormatter: formatCurrency,
+          },
+        ]}
+        series={[
+          ...netWorthCategories.map((category, index) => ({
+            type: "bar",
+            dataKey: `income_${category.netWorthCatID}`,
+            stack: stackSwitch ? "A" : category.netWorthCatID,
+            label: `${category.netWorthCatName} Income`,
+            color: colourPalette.income[index],
+            valueFormatter: formatCurrency,
+            highlightScope,
+          })),
+          ...netWorthCategories.map((category, index) => ({
+            type: "bar",
+            dataKey: `expenses_${category.netWorthCatID}`,
+            stack: stackSwitch ? "A" : category.netWorthCatID,
+            label: `${category.netWorthCatName} Expenses`,
+            color: colourPalette.expenses[index],
+            valueFormatter: formatCurrency,
+            highlightScope,
+          })),
+          {
+            type: "line",
+            label: "Net",
+            dataKey: "net",
+            color: "#F0A202",
+            showMark: ({ value }) => {
+              return value !== 0;
+            },
+            valueFormatter: formatCurrency,
+          },
+        ]}
+      >
+        <BarPlot />
+        <LinePlot />
+        <MarkPlot />
+        <ChartsXAxis label="Month" position="bottom" axisId="months" />
+        <ChartsYAxis position="left" axisId="dollars" />
+        <ChartsTooltip trigger="item" />
+        <ChartsAxisHighlight x="band" />
+        <ChartsLegend
+          {...legendSettings}
+          slotProps={{
+            legend: {
+              ...legendSettings.slotProps.legend,
+              hidden: !legendSwitch,
+            },
+          }}
+        />
+        <ChartsReferenceLine
+          y={0}
+          lineStyle={{ stroke: theme.palette.grey[700] }}
+        />
+      </ResponsiveChartContainer>
+      <StripedDataGrid
+        apiRef={apiRef}
+        rows={netWorthTransactions}
+        columns={columns}
+        getRowId={(row) => row.netWorthID}
+        density="compact"
+        editMode="row"
+        autoPageSize
+        disableRowSelectionOnClick
+        slots={{ toolbar: TableToolbar }}
+        slotProps={{ toolbar: { addTransaction } }}
+        processRowUpdate={(updatedRow, originalRow) => {
+          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+            return updateTransaction(updatedRow);
+          } else return originalRow;
+        }}
+      />
+    </>
   );
 }

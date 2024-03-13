@@ -36,7 +36,7 @@ import { useEffect, useState } from "react";
 
 const maxPageWidth = 1500;
 
-const colourPallette = {
+const colourPalette = {
   income: [
     // "#00441b",
     "#006d2c",
@@ -284,7 +284,7 @@ export default function AccountReports() {
                 dataKey: `income_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Income`,
-                color: colourPallette.income[index],
+                color: colourPalette.income[index],
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
@@ -293,7 +293,7 @@ export default function AccountReports() {
                 dataKey: `expenses_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Expenses`,
-                color: colourPallette.expenses[index],
+                color: colourPalette.expenses[index],
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
