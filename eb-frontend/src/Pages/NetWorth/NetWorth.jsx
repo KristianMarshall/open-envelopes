@@ -29,7 +29,7 @@ import {
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
 
-const maxPageWidth = 1500;
+// const maxPageWidth = 1500;
 
 const colourPalette = {
   income: [
@@ -108,11 +108,11 @@ export default function NetWorth() {
   const {
     netWorthTransactions = [],
     netWorthCategories = [],
-    netWorthReport,
+    paddedNetWorthReport,
   } = useLoaderData();
   const apiRef = useGridApiRef();
   const nextNetWorthTransactionID = useRef(0);
-  const [legendSwitch, setLegendSwitch] = useState(false);
+  const [legendSwitch, setLegendSwitch] = useState(true);
   const [stackSwitch, setStackSwitch] = useState(true);
 
   function addTransaction() {
@@ -220,7 +220,7 @@ export default function NetWorth() {
       />
       <ResponsiveChartContainer
         margin={{ right: legendSwitch ? 250 : 0 }}
-        dataset={netWorthReport}
+        dataset={paddedNetWorthReport}
         height={400} //TODO: make this responsive
         xAxis={[
           {
@@ -238,28 +238,34 @@ export default function NetWorth() {
           },
         ]}
         series={[
-          ...netWorthCategories.map((category, index) => ({
-            type: "bar",
-            dataKey: `income_${category.netWorthCatID}`,
-            stack: stackSwitch ? "A" : category.netWorthCatID,
-            label: `${category.netWorthCatName} Income`,
-            color: colourPalette.income[index],
-            valueFormatter: formatCurrency,
-            highlightScope,
-          })),
-          ...netWorthCategories.map((category, index) => ({
-            type: "bar",
-            dataKey: `expenses_${category.netWorthCatID}`,
-            stack: stackSwitch ? "A" : category.netWorthCatID,
-            label: `${category.netWorthCatName} Expenses`,
-            color: colourPalette.expenses[index],
-            valueFormatter: formatCurrency,
-            highlightScope,
-          })),
+          ...netWorthCategories.map((category, index) => {
+            if (["none", "debt"].includes(category.netWorthCatType)) return {};
+            return {
+              type: "bar",
+              dataKey: `assets_${category.netWorthCatID}`,
+              stack: stackSwitch ? "A" : category.netWorthCatID,
+              label: `${category.netWorthCatName} Asset`,
+              color: colourPalette.income[index],
+              valueFormatter: formatCurrency,
+              highlightScope,
+            };
+          }),
+          ...netWorthCategories.map((category, index) => {
+            if (["none", "asset"].includes(category.netWorthCatType)) return {};
+            return {
+              type: "bar",
+              dataKey: `debts_${category.netWorthCatID}`,
+              stack: stackSwitch ? "A" : category.netWorthCatID,
+              label: `${category.netWorthCatName} Debt`,
+              color: colourPalette.expenses[index],
+              valueFormatter: formatCurrency,
+              highlightScope,
+            };
+          }),
           {
             type: "line",
             label: "Net",
-            dataKey: "net",
+            dataKey: "netWorth",
             color: "#F0A202",
             showMark: ({ value }) => {
               return value !== 0;
