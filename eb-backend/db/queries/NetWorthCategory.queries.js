@@ -20,7 +20,8 @@ function getNetWorthCategory() {
       netWorthCategory nwC
     LEFT JOIN
       netWorth nw ON nwC.netWorthCatID = nw.netWorthCatID
-    GROUP BY nwC.netWorthCatID, nwC.netWorthCatName;`);
+    GROUP BY nwC.netWorthCatID, nwC.netWorthCatName
+    ORDER BY nwC.netWorthCatName;`);
 }
 
 function createNetWorthCategory(transaction) {

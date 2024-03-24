@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router-dom";
 import { Button, FormControlLabel, Switch, useTheme } from "@mui/material";
 import {
   GridActionsCellItem,
@@ -104,6 +104,7 @@ function formatCurrency(value) {
 }
 
 export default function NetWorth() {
+  let revalidator = useRevalidator();
   const theme = useTheme();
   const {
     netWorthTransactions = [],
@@ -124,6 +125,7 @@ export default function NetWorth() {
       netWorthMemo: "",
       newRow: true,
     };
+    apiRef.current.setSortModel([{ field: "netWorthDate", sort: "desc" }]);
     apiRef.current.updateRows([newRow]);
     apiRef.current.startRowEditMode({
       id: newRow.netWorthID,
@@ -149,8 +151,26 @@ export default function NetWorth() {
       ]);
       updatedRow.netWorthID = response.insertId;
     }
-
+    revalidator.revalidate();
     return updatedRow;
+  }
+
+  async function deleteTransaction(row) {
+    try {
+      if (!row.newRow)
+        await fetchWrapper({
+          method: "DELETE",
+          url: "networth",
+          body: { id: row.netWorthID },
+        });
+
+      apiRef.current.updateRows([
+        { netWorthID: row.netWorthID, _action: "delete" },
+      ]);
+      revalidator.revalidate();
+    } catch (error) {
+      console.warn(error);
+    }
   }
 
   const columns = [
@@ -185,14 +205,14 @@ export default function NetWorth() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (/* params */) => {
+      getActions: (params) => {
         return [
           <GridActionsCellItem
             icon={<Delete />}
             key="delete"
             label="Delete"
             onClick={() => {
-              //deleteAccount(params.row);
+              deleteTransaction(params.row);
             }}
           />,
         ];
@@ -238,9 +258,9 @@ export default function NetWorth() {
           },
         ]}
         series={[
-          ...netWorthCategories.map((category, index) => {
-            if (["none", "debt"].includes(category.netWorthCatType)) return {};
-            return {
+          ...netWorthCategories
+            .filter((cat) => ["none", "asset"].includes(cat.netWorthCatType))
+            .map((category, index) => ({
               type: "bar",
               dataKey: `assets_${category.netWorthCatID}`,
               stack: stackSwitch ? "A" : category.netWorthCatID,
@@ -248,11 +268,10 @@ export default function NetWorth() {
               color: colourPalette.income[index],
               valueFormatter: formatCurrency,
               highlightScope,
-            };
-          }),
-          ...netWorthCategories.map((category, index) => {
-            if (["none", "asset"].includes(category.netWorthCatType)) return {};
-            return {
+            })),
+          ...netWorthCategories
+            .filter((cat) => ["none", "debt"].includes(cat.netWorthCatType))
+            .map((category, index) => ({
               type: "bar",
               dataKey: `debts_${category.netWorthCatID}`,
               stack: stackSwitch ? "A" : category.netWorthCatID,
@@ -260,8 +279,7 @@ export default function NetWorth() {
               color: colourPalette.expenses[index],
               valueFormatter: formatCurrency,
               highlightScope,
-            };
-          }),
+            })),
           {
             type: "line",
             label: "Net",
@@ -306,6 +324,16 @@ export default function NetWorth() {
         disableRowSelectionOnClick
         slots={{ toolbar: TableToolbar }}
         slotProps={{ toolbar: { addTransaction } }}
+        initialState={{
+          sorting: {
+            sortModel: [{ field: "netWorthDate", sort: "desc" }],
+          },
+          columns: {
+            columnVisibilityModel: {
+              newRow: false,
+            },
+          },
+        }}
         processRowUpdate={(updatedRow, originalRow) => {
           if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
             return updateTransaction(updatedRow);
