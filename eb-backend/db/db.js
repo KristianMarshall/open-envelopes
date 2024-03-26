@@ -3,7 +3,7 @@ const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
 
-const schemaVersion = 3;
+const schemaVersion = 4;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -151,10 +151,6 @@ async function runMigrations() {
     `SELECT * from migrations ORDER BY migrationID DESC`
   );
 
-  //update the views and procs
-  await querySql(createViewsSQL);
-  await querySql(createProcsSQL);
-
   //get a list of migration files and sort them
   let migrationFiles = fs
     .readdirSync(path.join(__dirname, "migrations"))
@@ -181,6 +177,10 @@ async function runMigrations() {
     //update the migrations table
     updateMigrationTable(file);
   }
+
+  //update the views and procs
+  await querySql(createViewsSQL);
+  await querySql(createProcsSQL);
 
   //Update the schema version
   updateSchemaVersion(schemaVersion);
