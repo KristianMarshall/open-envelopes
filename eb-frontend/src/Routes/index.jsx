@@ -44,6 +44,12 @@ const vendorLoader = () =>
 import { routes } from "./routes";
 import { Login } from "../Pages/Login";
 
+function asyncResolver(loader) {
+  return (request) => {
+    return loader().then((res) => res(request));
+  };
+}
+
 export const mainRoutes = [
   {
     path: routes.login,
@@ -63,7 +69,7 @@ export const mainRoutes = [
         children: [
           {
             index: true,
-            loader: (request) => dashboardLoader().then((res) => res(request)),
+            loader: asyncResolver(dashboardLoader),
             errorElement: <Error />,
             element: (
               <React.Suspense fallback={<div>Loading...</div>}>
@@ -73,7 +79,7 @@ export const mainRoutes = [
           },
           {
             path: routes.Transactions,
-            loader: transactionsLoader,
+            loader: asyncResolver(transactionsLoader),
             errorElement: <Error />,
             element: (
               <React.Suspense fallback={<div>Loading...</div>}>

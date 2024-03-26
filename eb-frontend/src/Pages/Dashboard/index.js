@@ -2,7 +2,7 @@ import { fetchWrapper } from "../../utils/api";
 
 export async function loader({ request }) {
   const endDate = new URL(request.url).searchParams.get("endDate");
-  console.log("TESTING");
+
   const [dates, dashboard, categoryGroups] = await fetchWrapper({
     url: "dashboard",
     searchParams: { endDate },
