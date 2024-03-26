@@ -1,16 +1,16 @@
 // Icons
 import {
   Home,
-  BugReport,
   CurrencyExchange,
   ForwardToInbox,
   BarChart,
   Settings,
+  StackedBarChart,
 } from "@mui/icons-material";
 
 const routes = {
   root: "/",
-  Testing: "testing",
+  NetWorth: "networth",
   Dashboard: "/",
   Transactions: "/transactions",
   catTran: "/envelope-transfer",
@@ -36,9 +36,9 @@ const sidebarRoutes = [
     icon: <ForwardToInbox />,
   },
   {
-    name: "Testing",
-    path: routes.Testing,
-    icon: <BugReport />,
+    name: "Net Worth",
+    path: routes.NetWorth,
+    icon: <StackedBarChart sx={{ transform: "scaleX(-1)" }} />,
   },
   {
     name: "Account Reports",

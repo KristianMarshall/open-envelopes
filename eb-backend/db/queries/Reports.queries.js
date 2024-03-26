@@ -56,8 +56,18 @@ function getAccountBalanceReportByAccount(endDate = DateTime.now()) {
   );
 }
 
+function getNetWorthReport(endDate = DateTime.now()) {
+  return querySql(
+    `SELECT netWorthCatID, transactionMonth as "date", assets, debts, assets + debts as netWorth
+     FROM NetWorthReport
+     WHERE transactionMonth <= ?`,
+    [endDate.toISO()]
+  );
+}
+
 module.exports = {
   getAccountBalanceReport,
   getAccountBalanceReportByAccount,
   getAccountActivityReportByAccount,
+  getNetWorthReport,
 };

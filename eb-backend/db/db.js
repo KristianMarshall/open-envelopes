@@ -3,7 +3,7 @@ const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
 
-const schemaVersion = 3;
+const schemaVersion = 4;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
