@@ -1,3 +1,4 @@
+import React from "react";
 //Layouts
 import { MainLayout, loader as mainLayoutLoader } from "../Layout";
 import RightSidebarLayout, {
@@ -6,24 +7,41 @@ import RightSidebarLayout, {
 import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
-import NetWorth, { loader as netWorthLoader } from "../Pages/NetWorth";
-import Dashboard, { loader as dashboardLoader } from "../Pages/Dashboard";
-import Transactions, {
-  loader as transactionsLoader,
-} from "../Pages/Transactions";
-import AccountReports, {
-  loader as accountReportsLoader,
-} from "../Pages/AccountReports";
-import CatTransfer, { loader as catTranLoader } from "../Pages/CatTransfer";
+
+const NetWorth = React.lazy(() => import("../Pages/NetWorth"));
+const netWorthLoader = () =>
+  import("../Pages/NetWorth").then((module) => module.loader);
+
+const Dashboard = React.lazy(() => import("../Pages/Dashboard"));
+const dashboardLoader = () =>
+  import("../Pages/Dashboard").then((module) => module.loader);
+
+const Transactions = React.lazy(() => import("../Pages/Transactions"));
+const transactionsLoader = () =>
+  import("../Pages/Transactions").then((module) => module.loader);
+
+const AccountReports = React.lazy(() => import("../Pages/AccountReports"));
+const accountReportsLoader = () =>
+  import("../Pages/AccountReports").then((module) => module.loader);
+
+const CatTransfer = React.lazy(() => import("../Pages/CatTransfer"));
+const catTranLoader = () =>
+  import("../Pages/CatTransfer").then((module) => module.loader);
+
+const BudgetSettings = () =>
+  import("../Pages/Settings").then((module) => module.BudgetSettings);
+const AccountSettings = () =>
+  import("../Pages/Settings").then((module) => module.AccountSettings);
+const VendorSettings = () =>
+  import("../Pages/Settings").then((module) => module.VendorSettings);
+const budgetSettingsLoader = () =>
+  import("../Pages/Settings").then((module) => module.loader);
+const accountLoader = () =>
+  import("../Pages/Settings").then((module) => module.accountLoader);
+const vendorLoader = () =>
+  import("../Pages/Settings").then((module) => module.vendorLoader);
+
 import { routes } from "./routes";
-import {
-  BudgetSettings,
-  AccountSettings,
-  VendorSettings,
-  loader as budgetSettingsLoader,
-  accountLoader,
-  vendorLoader,
-} from "../Pages/Settings";
 import { Login } from "../Pages/Login";
 
 export const mainRoutes = [
@@ -45,21 +63,33 @@ export const mainRoutes = [
         children: [
           {
             index: true,
-            loader: dashboardLoader,
+            loader: (request) => dashboardLoader().then((res) => res(request)),
             errorElement: <Error />,
-            element: <Dashboard />,
+            element: (
+              <React.Suspense fallback={<div>Loading...</div>}>
+                <Dashboard />
+              </React.Suspense>
+            ),
           },
           {
             path: routes.Transactions,
             loader: transactionsLoader,
             errorElement: <Error />,
-            element: <Transactions />,
+            element: (
+              <React.Suspense fallback={<div>Loading...</div>}>
+                <Transactions />
+              </React.Suspense>
+            ),
           },
           {
             path: routes.catTran,
             loader: catTranLoader,
             errorElement: <Error />,
-            element: <CatTransfer />,
+            element: (
+              <React.Suspense fallback={<div>Loading...</div>}>
+                <CatTransfer />
+              </React.Suspense>
+            ),
           },
         ],
       },
@@ -67,13 +97,21 @@ export const mainRoutes = [
         path: routes.NetWorth,
         loader: netWorthLoader,
         errorElement: <Error />,
-        element: <NetWorth />,
+        element: (
+          <React.Suspense fallback={<div>Loading...</div>}>
+            <NetWorth />
+          </React.Suspense>
+        ),
       },
       {
         path: routes.accountReports,
         loader: accountReportsLoader,
         errorElement: <Error />,
-        element: <AccountReports />,
+        element: (
+          <React.Suspense fallback={<div>Loading...</div>}>
+            <AccountReports />
+          </React.Suspense>
+        ),
       },
       {
         path: routes.settings,
@@ -84,19 +122,31 @@ export const mainRoutes = [
             index: true,
             loader: budgetSettingsLoader,
             errorElement: <Error />,
-            element: <BudgetSettings />,
+            element: (
+              <React.Suspense fallback={<div>Loading...</div>}>
+                <BudgetSettings />
+              </React.Suspense>
+            ),
           },
           {
             path: "accounts",
             loader: accountLoader,
             errorElement: <Error />,
-            element: <AccountSettings />,
+            element: (
+              <React.Suspense fallback={<div>Loading...</div>}>
+                <AccountSettings />
+              </React.Suspense>
+            ),
           },
           {
             path: "vendors",
             errorElement: <Error />,
             loader: vendorLoader,
-            element: <VendorSettings />,
+            element: (
+              <React.Suspense fallback={<div>Loading...</div>}>
+                <VendorSettings />
+              </React.Suspense>
+            ),
           },
         ],
       },
