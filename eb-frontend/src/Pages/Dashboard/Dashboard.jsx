@@ -164,9 +164,9 @@ export default function Dashboard() {
       type: "number",
       width: 130,
       editable: false,
-      valueFormatter: (params) => {
-        if (!params.value) return params.value;
-        return categoryGroups[params.value - 1].catGroupName;
+      valueFormatter: (value) => {
+        if (!value) return value;
+        return categoryGroups[value - 1].catGroupName;
       },
     },
     {
