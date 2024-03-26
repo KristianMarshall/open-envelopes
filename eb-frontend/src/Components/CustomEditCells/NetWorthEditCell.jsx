@@ -44,8 +44,8 @@ export function NetWorthEditCell(props) {
   return (
     <Autocomplete
       id="networth-category-autocomplete-select"
-      //autoComplete //Don't seem to work?
-      //includeInputInList //Don't seem to work?
+      //autoComplete
+      //includeInputInList
       clearOnEscape
       autoHighlight
       fullWidth

@@ -1,5 +1,11 @@
 import { useLoaderData, useRevalidator } from "react-router-dom";
-import { Button, FormControlLabel, Switch, useTheme } from "@mui/material";
+import {
+  Button,
+  FormControlLabel,
+  Stack,
+  Switch,
+  useTheme,
+} from "@mui/material";
 import {
   GridActionsCellItem,
   GridToolbarContainer,
@@ -104,6 +110,7 @@ function formatCurrency(value) {
 }
 
 export default function NetWorth() {
+  const searchParams = new URL(window.location.href).searchParams;
   let revalidator = useRevalidator();
   const theme = useTheme();
   const {
@@ -113,8 +120,17 @@ export default function NetWorth() {
   } = useLoaderData();
   const apiRef = useGridApiRef();
   const nextNetWorthTransactionID = useRef(0);
-  const [legendSwitch, setLegendSwitch] = useState(true);
-  const [stackSwitch, setStackSwitch] = useState(true);
+  const [newRows, setNewRows] = useState([]);
+  const [legendSwitch, setLegendSwitch] = useState(
+    searchParams.get("legend") !== null
+      ? searchParams.get("legend") !== "false"
+      : true
+  );
+  const [stackSwitch, setStackSwitch] = useState(
+    searchParams.get("stack") !== null
+      ? searchParams.get("stack") !== "false"
+      : true
+  );
 
   function addTransaction() {
     let newRow = {
@@ -131,6 +147,7 @@ export default function NetWorth() {
       id: newRow.netWorthID,
       fieldToFocus: "netWorthAmt",
     });
+    setNewRows([...newRows, newRow]);
   }
 
   async function updateTransaction(updatedRow) {
@@ -146,6 +163,9 @@ export default function NetWorth() {
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
+      setNewRows(
+        newRows.filter((row) => row.netWorthID !== updatedRow.netWorthID)
+      );
       apiRef.current.updateRows([
         { netWorthID: updatedRow.netWorthID, _action: "delete" },
       ]);
@@ -163,6 +183,10 @@ export default function NetWorth() {
           url: "networth",
           body: { id: row.netWorthID },
         });
+      else
+        setNewRows(
+          newRows.filter((newRow) => newRow.netWorthID !== row.netWorthID)
+        );
 
       apiRef.current.updateRows([
         { netWorthID: row.netWorthID, _action: "delete" },
@@ -194,6 +218,10 @@ export default function NetWorth() {
       getOptionLabel: (value) => value.netWorthCatName,
       valueOptions: netWorthCategories,
       renderEditCell: (params) => <NetWorthEditCell {...params} />,
+      preProcessEditCellProps: (params) => {
+        const hasError = params.props.value === "";
+        return { ...params.props, error: hasError };
+      },
     },
     {
       field: "netWorthMemo",
@@ -222,22 +250,39 @@ export default function NetWorth() {
 
   return (
     <>
-      <FormControlLabel
-        sx={{ marginRight: "unset" }}
-        control={
-          <Switch
-            checked={legendSwitch}
-            onChange={(e) => {
-              setLegendSwitch(e.target.checked);
-              updateSearchParamsNoNavigation(
-                "legend",
-                e.target.checked ? "true" : "false"
-              );
-            }}
-          />
-        }
-        label="Legend"
-      />
+      <Stack direction="column">
+        <FormControlLabel
+          sx={{ marginRight: "unset" }}
+          control={
+            <Switch
+              checked={legendSwitch}
+              onChange={(e) => {
+                setLegendSwitch(e.target.checked);
+                updateSearchParamsNoNavigation(
+                  "legend",
+                  e.target.checked ? "true" : "false"
+                );
+              }}
+            />
+          }
+          label="Legend"
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={stackSwitch}
+              onChange={(e) => {
+                setStackSwitch(e.target.checked);
+                updateSearchParamsNoNavigation(
+                  "stack",
+                  e.target.checked ? undefined : "false"
+                );
+              }}
+            />
+          }
+          label="Stack"
+        />
+      </Stack>
       <ResponsiveChartContainer
         margin={{ right: legendSwitch ? 250 : 0 }}
         dataset={paddedNetWorthReport}
@@ -315,7 +360,7 @@ export default function NetWorth() {
       </ResponsiveChartContainer>
       <StripedDataGrid
         apiRef={apiRef}
-        rows={netWorthTransactions}
+        rows={[...netWorthTransactions, ...newRows]}
         columns={columns}
         getRowId={(row) => row.netWorthID}
         density="compact"
