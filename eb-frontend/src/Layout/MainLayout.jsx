@@ -13,7 +13,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
 import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Container } from "@mui/system";
 import { StateContext } from "../Context";
 import mainTheme from "../Theme/MainTheme";
@@ -76,7 +76,9 @@ export default function MainLayout() {
             >
               <Container maxWidth="xl" disableGutters>
                 <Toolbar />
-                <Outlet />
+                <Suspense fallback={<div>Loading...</div>}>
+                  <Outlet />
+                </Suspense>
               </Container>
             </Box>
           </Box>

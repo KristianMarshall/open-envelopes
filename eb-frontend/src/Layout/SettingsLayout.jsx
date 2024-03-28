@@ -1,4 +1,5 @@
 import { Tab, Tabs } from "@mui/material";
+import { Suspense } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
 export default function SettingsLayout() {
@@ -36,7 +37,9 @@ export default function SettingsLayout() {
           component={Link}
         />
       </Tabs>
-      <Outlet />
+      <Suspense fallback={<div>Loading...</div>}>
+        <Outlet />
+      </Suspense>
     </>
   );
 }

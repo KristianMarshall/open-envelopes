@@ -28,12 +28,21 @@ const CatTransfer = React.lazy(() => import("../Pages/CatTransfer"));
 const catTranLoader = () =>
   import("../Pages/CatTransfer").then((module) => module.loader);
 
-const BudgetSettings = () =>
-  import("../Pages/Settings").then((module) => module.BudgetSettings);
-const AccountSettings = () =>
-  import("../Pages/Settings").then((module) => module.AccountSettings);
-const VendorSettings = () =>
-  import("../Pages/Settings").then((module) => module.VendorSettings);
+const BudgetSettings = React.lazy(() =>
+  import("../Pages/Settings").then((module) => ({
+    default: module.BudgetSettings,
+  }))
+);
+const AccountSettings = React.lazy(() =>
+  import("../Pages/Settings").then((module) => ({
+    default: module.AccountSettings,
+  }))
+);
+const VendorSettings = React.lazy(() =>
+  import("../Pages/Settings").then((module) => ({
+    default: module.VendorSettings,
+  }))
+);
 const budgetSettingsLoader = () =>
   import("../Pages/Settings").then((module) => module.loader);
 const accountLoader = () =>
@@ -71,31 +80,19 @@ export const mainRoutes = [
             index: true,
             loader: asyncResolver(dashboardLoader),
             errorElement: <Error />,
-            element: (
-              <React.Suspense fallback={<div>Loading...</div>}>
-                <Dashboard />
-              </React.Suspense>
-            ),
+            element: <Dashboard />,
           },
           {
             path: routes.Transactions,
             loader: asyncResolver(transactionsLoader),
             errorElement: <Error />,
-            element: (
-              <React.Suspense fallback={<div>Loading...</div>}>
-                <Transactions />
-              </React.Suspense>
-            ),
+            element: <Transactions />,
           },
           {
             path: routes.catTran,
             loader: catTranLoader,
             errorElement: <Error />,
-            element: (
-              <React.Suspense fallback={<div>Loading...</div>}>
-                <CatTransfer />
-              </React.Suspense>
-            ),
+            element: <CatTransfer />,
           },
         ],
       },
@@ -103,21 +100,13 @@ export const mainRoutes = [
         path: routes.NetWorth,
         loader: netWorthLoader,
         errorElement: <Error />,
-        element: (
-          <React.Suspense fallback={<div>Loading...</div>}>
-            <NetWorth />
-          </React.Suspense>
-        ),
+        element: <NetWorth />,
       },
       {
         path: routes.accountReports,
         loader: accountReportsLoader,
         errorElement: <Error />,
-        element: (
-          <React.Suspense fallback={<div>Loading...</div>}>
-            <AccountReports />
-          </React.Suspense>
-        ),
+        element: <AccountReports />,
       },
       {
         path: routes.settings,
@@ -128,31 +117,19 @@ export const mainRoutes = [
             index: true,
             loader: budgetSettingsLoader,
             errorElement: <Error />,
-            element: (
-              <React.Suspense fallback={<div>Loading...</div>}>
-                <BudgetSettings />
-              </React.Suspense>
-            ),
+            element: <BudgetSettings />,
           },
           {
             path: "accounts",
             loader: accountLoader,
             errorElement: <Error />,
-            element: (
-              <React.Suspense fallback={<div>Loading...</div>}>
-                <AccountSettings />
-              </React.Suspense>
-            ),
+            element: <AccountSettings />,
           },
           {
             path: "vendors",
             errorElement: <Error />,
             loader: vendorLoader,
-            element: (
-              <React.Suspense fallback={<div>Loading...</div>}>
-                <VendorSettings />
-              </React.Suspense>
-            ),
+            element: <VendorSettings />,
           },
         ],
       },
