@@ -1321,6 +1321,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@babel/runtime@npm:^7.24.0":
+  version: 7.24.4
+  resolution: "@babel/runtime@npm:7.24.4"
+  dependencies:
+    regenerator-runtime: "npm:^0.14.0"
+  checksum: 10c0/785aff96a3aa8ff97f90958e1e8a7b1d47f793b204b47c6455eaadc3f694f48c97cd5c0a921fe3596d818e71f18106610a164fb0f1c71fd68c622a58269d537c
+  languageName: node
+  linkType: hard
+
 "@babel/template@npm:^7.22.15, @babel/template@npm:^7.23.9":
   version: 7.23.9
   resolution: "@babel/template@npm:7.23.9"
@@ -2101,21 +2110,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-data-grid@npm:^6.19.8":
-  version: 6.19.8
-  resolution: "@mui/x-data-grid@npm:6.19.8"
+"@mui/x-data-grid@npm:^7.1.1":
+  version: 7.1.1
+  resolution: "@mui/x-data-grid@npm:7.1.1"
   dependencies:
-    "@babel/runtime": "npm:^7.23.2"
-    "@mui/utils": "npm:^5.14.16"
-    clsx: "npm:^2.0.0"
+    "@babel/runtime": "npm:^7.24.0"
+    "@mui/system": "npm:^5.15.14"
+    "@mui/utils": "npm:^5.15.14"
+    clsx: "npm:^2.1.0"
     prop-types: "npm:^15.8.1"
     reselect: "npm:^4.1.8"
   peerDependencies:
-    "@mui/material": ^5.4.1
-    "@mui/system": ^5.4.1
+    "@mui/material": ^5.15.14
     react: ^17.0.0 || ^18.0.0
     react-dom: ^17.0.0 || ^18.0.0
-  checksum: 10c0/ef2543367a52b23fbf2721bda357c6aee1646abd0c3ad14b1529c75fd5c0c6a0c22a5b9b6ae7b323378ef38b81432cacf3fdcd7d8649787bf23b457c111efd1e
+  checksum: 10c0/e49ca6254eef36e8853a38b6149ad2bb30d5340ab696e2cdbb668e4afc305fe5bc9eb75f8453e5ff6af5f26244b42fc5feee20e942eb0b20c883aac09394c722
   languageName: node
   linkType: hard
 
@@ -3437,7 +3446,7 @@ __metadata:
     "@mui/material": "npm:^5.15.14"
     "@mui/system": "npm:^5.15.14"
     "@mui/x-charts": "npm:^6.19.8"
-    "@mui/x-data-grid": "npm:^6.19.8"
+    "@mui/x-data-grid": "npm:^7.1.1"
     "@mui/x-date-pickers": "npm:^6.19.8"
     "@types/react": "npm:^18.2.72"
     "@types/react-dom": "npm:^18.2.22"
