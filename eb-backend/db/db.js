@@ -2,6 +2,7 @@ const mysql = require("mysql2/promise");
 const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
+const { sendEvent } = require("../Routes/Events.route");
 
 const schemaVersion = 4;
 
@@ -287,6 +288,7 @@ async function tableInsert(table, data) {
 
   const result = await querySql(sql, values);
   console.log(result);
+  sendEvent({ type: "insert", table, data });
   return result;
 }
 
@@ -315,6 +317,7 @@ async function tableUpdate(table, data, idColumnName) {
 
   const result = await querySql(sql, [...values, id]);
   console.log(result);
+  sendEvent({ type: "update", table, data: { ...data, [idColumnName]: id } });
   return result;
 }
 
@@ -332,6 +335,7 @@ async function tableDelete(table, idColumnName, id) {
   const sql = `DELETE FROM ${table} WHERE ${mysql.escapeId(idColumnName)} = ?`;
   const result = await querySql(sql, [id]);
   console.log(result);
+  sendEvent({ type: "delete", table, id });
   return result;
 }
 
