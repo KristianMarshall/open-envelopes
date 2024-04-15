@@ -880,7 +880,7 @@ __metadata:
     dotenv: "npm:^16.4.5"
     eslint: "npm:^8.57.0"
     express: "npm:^4.19.2"
-    express-mysql-session: "npm:^3.0.0"
+    express-mysql-session: "npm:^3.0.1"
     express-rate-limit: "npm:^7.2.0"
     express-session: "npm:^1.18.0"
     helmet: "npm:^7.1.0"
@@ -1054,13 +1054,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"express-mysql-session@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "express-mysql-session@npm:3.0.0"
+"express-mysql-session@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "express-mysql-session@npm:3.0.1"
   dependencies:
     debug: "npm:4.3.4"
-    mysql2: "npm:3.2.0"
-  checksum: 10c0/ecd9ac17589a1d556c0e9ca9fa8374ba6102435ff925ae0bc143f4e4bfd99376bd70f33b49220425b0bd9ca241557934f3611b7951a8111e66f60c0c1b5b7f57
+    mysql2: "npm:3.9.4"
+  checksum: 10c0/c888bc527b14a8ff8032d578a96b21d100e36502e816e2675e6a57e3735be2ea0daff18d9bef56bf160fa07a5217f6aff8c61e134e18dd2f99eabbad9aadf651
   languageName: node
   linkType: hard
 
@@ -2109,19 +2109,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mysql2@npm:3.2.0":
-  version: 3.2.0
-  resolution: "mysql2@npm:3.2.0"
+"mysql2@npm:3.9.4":
+  version: 3.9.4
+  resolution: "mysql2@npm:3.9.4"
   dependencies:
     denque: "npm:^2.1.0"
     generate-function: "npm:^2.3.1"
     iconv-lite: "npm:^0.6.3"
     long: "npm:^5.2.1"
-    lru-cache: "npm:^7.14.1"
+    lru-cache: "npm:^8.0.0"
     named-placeholders: "npm:^1.1.3"
     seq-queue: "npm:^0.0.5"
     sqlstring: "npm:^2.3.2"
-  checksum: 10c0/086a1d1624bd9a7a9c4a08a1693aaa2a7654c5fc8db01b81aa18698b8f806ad9d40dfd94cdaf61aa0906162c337a8c301e10008085780654061644b98268ec82
+  checksum: 10c0/bdb3c3da705b7e7a20fbdfe982a38acff133dda571d05b35bcc8a2b39e0535f91e448d6afd4cda24aa87fda2dbe5ff1b6165186c4b6c2f1037b73ca1b0af09fb
   languageName: node
   linkType: hard
 
