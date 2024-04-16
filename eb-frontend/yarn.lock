@@ -1321,6 +1321,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@babel/runtime@npm:^7.24.0":
+  version: 7.24.4
+  resolution: "@babel/runtime@npm:7.24.4"
+  dependencies:
+    regenerator-runtime: "npm:^0.14.0"
+  checksum: 10c0/785aff96a3aa8ff97f90958e1e8a7b1d47f793b204b47c6455eaadc3f694f48c97cd5c0a921fe3596d818e71f18106610a164fb0f1c71fd68c622a58269d537c
+  languageName: node
+  linkType: hard
+
 "@babel/template@npm:^7.22.15, @babel/template@npm:^7.23.9":
   version: 7.23.9
   resolution: "@babel/template@npm:7.23.9"
@@ -1997,7 +2006,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/system@npm:^5.15.15":
+"@mui/system@npm:^5.15.14, @mui/system@npm:^5.15.15":
   version: 5.15.15
   resolution: "@mui/system@npm:5.15.15"
   dependencies:
@@ -2114,21 +2123,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-data-grid@npm:^6.19.10":
-  version: 6.19.10
-  resolution: "@mui/x-data-grid@npm:6.19.10"
+"@mui/x-data-grid@npm:^7.2.0":
+  version: 7.2.0
+  resolution: "@mui/x-data-grid@npm:7.2.0"
   dependencies:
-    "@babel/runtime": "npm:^7.23.2"
-    "@mui/utils": "npm:^5.14.16"
-    clsx: "npm:^2.0.0"
+    "@babel/runtime": "npm:^7.24.0"
+    "@mui/system": "npm:^5.15.14"
+    "@mui/utils": "npm:^5.15.14"
+    clsx: "npm:^2.1.0"
     prop-types: "npm:^15.8.1"
     reselect: "npm:^4.1.8"
   peerDependencies:
-    "@mui/material": ^5.4.1
-    "@mui/system": ^5.4.1
+    "@mui/material": ^5.15.14
     react: ^17.0.0 || ^18.0.0
     react-dom: ^17.0.0 || ^18.0.0
-  checksum: 10c0/1e53e3a2f04f844a758c71126b86c569db3e6ce9c94b5c6b4ee66ba112dd52b507d4570b3ee46f424876329e523cb0d7d11c9c916a840758c1083d0b8679ead8
+  checksum: 10c0/0ae80a4a5a9e731048508db526e22f468169afc3fcecceedb734195eb8f08cc440c3ab3538958ce7b5dd6595c753da61f3a83ed54cef91b3138d666b9a053677
   languageName: node
   linkType: hard
 
@@ -3450,7 +3459,7 @@ __metadata:
     "@mui/material": "npm:^5.15.15"
     "@mui/system": "npm:^5.15.15"
     "@mui/x-charts": "npm:^6.19.8"
-    "@mui/x-data-grid": "npm:^6.19.10"
+    "@mui/x-data-grid": "npm:^7.2.0"
     "@mui/x-date-pickers": "npm:^6.19.9"
     "@types/react": "npm:^18.2.79"
     "@types/react-dom": "npm:^18.2.25"
