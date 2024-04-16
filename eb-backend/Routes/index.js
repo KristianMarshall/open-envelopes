@@ -8,6 +8,7 @@ const reports = require("./Reports.route.js");
 const settings = require("./Settings.route.js");
 const netWorth = require("./NetWorth.route.js");
 const user = require("./User.route.js");
+const { router: events } = require("./Events.route.js");
 
 module.exports = {
   transactions,
@@ -20,4 +21,5 @@ module.exports = {
   settings,
   netWorth,
   user,
+  events,
 };

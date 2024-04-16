@@ -11,12 +11,17 @@ import { useLoaderData, useRevalidator } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, Paid } from "@mui/icons-material";
 import { Alert, Button, Snackbar, Tooltip } from "@mui/material";
-import { useRef, useState } from "react";
-import { currencyFormatter, equalRow } from "../../utils/common";
+import { useContext, useEffect, useRef, useState } from "react";
+import {
+  currencyFormatter,
+  equalRow,
+  removeFunctionFromArray,
+} from "../../utils/common";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 import { Stack } from "@mui/system";
+import { StateContext } from "../../Context";
 
 async function autoCatTrans() {
   const result = await fetchWrapper({
@@ -91,8 +96,27 @@ async function deleteCatTransferRow(row, apiRef, revalidator) {
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const revalidator = useRevalidator();
+  const stateContext = useContext(StateContext);
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+  const [tableData] = useState(catTransfer || []);
+
+  const updateTableFromEvent = (event) => {
+    if (event.table === "categoryTransfer")
+      apiRef.current.updateRows([event.data]);
+  };
+
+  //Add event listener to update table when new event is received
+  useEffect(() => {
+    stateContext.eventCallbacks.current.push(updateTableFromEvent);
+    return () => {
+      stateContext.eventCallbacks.current = removeFunctionFromArray(
+        stateContext.eventCallbacks.current,
+        updateTableFromEvent
+      );
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   //TODO: move to stripedDataGrid
   function TableToolbar() {
@@ -229,7 +253,7 @@ export default function CatTransfer() {
       <StripedDataGrid
         apiRef={apiRef}
         getRowId={(row) => row.catTranID}
-        rows={catTransfer || []}
+        rows={tableData}
         columns={columns}
         pageSizeOptions={[5]}
         slots={{ toolbar: TableToolbar }}

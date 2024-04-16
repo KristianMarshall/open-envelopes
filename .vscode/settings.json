@@ -7,6 +7,7 @@
     "Procs",
     "resave",
     "Revalidator",
+    "Tran",
     "uuidv",
     "webauthn"
   ]
