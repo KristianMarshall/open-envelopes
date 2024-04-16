@@ -11,9 +11,9 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { equalRow, removeFunctionFromArray } from "../../utils/common";
+import { equalRow } from "../../utils/common";
 import {
   dateColumn,
   categoryColumn,
@@ -24,7 +24,7 @@ import {
   VendorEditCell,
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
-import { StateContext } from "../../Context";
+import useSSEvents from "../../Hooks/useSSEvents";
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -172,25 +172,9 @@ export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const nextTransactionID = useRef(0);
-  const stateContext = useContext(StateContext);
+  useSSEvents(apiRef, "transaction");
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
-
-  const updateTableFromEvent = (event) => {
-    if (event.table === "transaction") apiRef.current.updateRows([event.data]);
-  };
-
-  //Add event listener to update table when new event is received
-  useEffect(() => {
-    stateContext.eventCallbacks.current.push(updateTableFromEvent);
-    return () => {
-      stateContext.eventCallbacks.current = removeFunctionFromArray(
-        stateContext.eventCallbacks.current,
-        updateTableFromEvent
-      );
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const columns = [
     {
