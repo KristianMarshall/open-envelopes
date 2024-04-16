@@ -6,8 +6,12 @@ const router = express.Router();
 let clients = [];
 
 router.get("/events", (req, res) => {
+  const allowedOrigins = process.env.CORS_ORIGIN.split(",");
+  const origin = req.headers.origin;
+  if (allowedOrigins.includes(origin))
+    res.setHeader("Access-Control-Allow-Origin", origin);
+
   res.set({
-    "Access-Control-Allow-Origin": "http://localhost:3000",
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
     Connection: "keep-alive",

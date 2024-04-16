@@ -177,8 +177,7 @@ export default function Transactions() {
   const [tableData] = useState(transactions || []);
 
   const updateTableFromEvent = (event) => {
-    //TODO only works for update
-    apiRef.current.updateRows([event.data]);
+    if (event.table === "transaction") apiRef.current.updateRows([event.data]);
   };
 
   //Add event listener to update table when new event is received

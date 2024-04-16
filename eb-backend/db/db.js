@@ -3,6 +3,7 @@ const { DateTime } = require("luxon");
 const fs = require("fs");
 const path = require("path");
 const { sendEvent } = require("../Routes/Events.route");
+const { tablePrimaryKeys } = require("./constants");
 
 const schemaVersion = 4;
 
@@ -288,7 +289,15 @@ async function tableInsert(table, data) {
 
   const result = await querySql(sql, values);
   console.log(result);
-  sendEvent({ type: "insert", table, data });
+  sendEvent({
+    type: "insert",
+    table,
+    data: {
+      ...data,
+      [tablePrimaryKeys[table]]: result.insertId,
+      newRow: false,
+    },
+  });
   return result;
 }
 
@@ -335,7 +344,11 @@ async function tableDelete(table, idColumnName, id) {
   const sql = `DELETE FROM ${table} WHERE ${mysql.escapeId(idColumnName)} = ?`;
   const result = await querySql(sql, [id]);
   console.log(result);
-  sendEvent({ type: "delete", table, id });
+  sendEvent({
+    type: "delete",
+    table,
+    data: { [idColumnName]: id, _action: "delete" },
+  });
   return result;
 }
 
