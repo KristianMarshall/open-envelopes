@@ -6,14 +6,14 @@ import {
   Typography,
   alpha,
 } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
+import { Await, useLoaderData } from "react-router-dom";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import {
   ExpandLess,
   WatchLater,
   WatchLaterOutlined,
 } from "@mui/icons-material";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 export default function AccountBalance() {
   const { accounts } = useLoaderData();
@@ -44,44 +44,54 @@ export default function AccountBalance() {
           </IconButton>
         </Tooltip>
       </ListItem>
-      {isOpen &&
-        accounts.map((account, index) => {
-          const balance = viewPending
-            ? account.pendingBalance
-            : account.balance;
-          const balanceFormatted = currencyFormatter.format(balance);
-          return (
-            <ListItem
-              key={account.accountID}
-              sx={(theme) => ({
-                backgroundColor:
-                  viewPending && account.pendingBalance !== account.balance
-                    ? alpha(
-                        theme.palette.warning.main,
-                        index % 2 === 0 ? 0.3 : 0.25
-                      )
-                    : undefined,
-                borderRadius: "0.5rem",
-                marginY: "2px",
-              })}
-              secondaryAction={
-                <ListItemText
-                  primary={balanceFormatted}
-                  primaryTypographyProps={{
-                    color: getCurrencyColour(balance),
-                  }}
-                />
-              }
-            >
-              <ListItemText primary={account.accountName} />
-            </ListItem>
-          );
-        })}
-      {accounts.length === 0 && (
-        <ListItem>
-          <ListItemText>No accounts setup</ListItemText>
-        </ListItem>
-      )}
+      <Suspense fallback={<ListItem>Loading...</ListItem>}>
+        <Await resolve={accounts}>
+          {(accounts) => (
+            <>
+              {isOpen &&
+                accounts.map((account, index) => {
+                  const balance = viewPending
+                    ? account.pendingBalance
+                    : account.balance;
+                  const balanceFormatted = currencyFormatter.format(balance);
+                  return (
+                    <ListItem
+                      key={account.accountID}
+                      sx={(theme) => ({
+                        backgroundColor:
+                          viewPending &&
+                          account.pendingBalance !== account.balance
+                            ? alpha(
+                                theme.palette.warning.main,
+                                index % 2 === 0 ? 0.3 : 0.25
+                              )
+                            : undefined,
+                        borderRadius: "0.5rem",
+                        marginY: "2px",
+                      })}
+                      secondaryAction={
+                        <ListItemText
+                          primary={balanceFormatted}
+                          primaryTypographyProps={{
+                            color: getCurrencyColour(balance),
+                          }}
+                        />
+                      }
+                    >
+                      <ListItemText primary={account.accountName} />
+                    </ListItem>
+                  );
+                })}
+              {accounts.length === 0 && (
+                <ListItem>
+                  <ListItemText>No accounts setup</ListItemText>
+                </ListItem>
+              )}
+            </>
+          )}
+        </Await>
+      </Suspense>
+      {/* Spacer */}
       <ListItem>
         <ListItemText />
       </ListItem>

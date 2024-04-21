@@ -1,3 +1,4 @@
+import { defer } from "react-router-dom";
 import { fetchWrapper } from "../../utils/api";
 import { buildMap } from "../../utils/common";
 
@@ -41,10 +42,10 @@ export async function loader() {
   return { categories, categoryGroups, catGroupMap, timeOptions, paycheque };
 }
 
-export async function accountLoader() {
-  const accounts = await fetchWrapper({ url: "account/settings" });
+export function accountLoader() {
+  const accounts = fetchWrapper({ url: "account/settings" });
 
-  return { accounts };
+  return defer({ accounts });
 }
 
 export async function vendorLoader() {

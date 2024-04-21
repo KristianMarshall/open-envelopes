@@ -1,6 +1,6 @@
-import { useLoaderData } from "react-router-dom";
+import { Await, useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -14,6 +14,7 @@ import { GridActionsCellItem, useGridApiRef } from "@mui/x-data-grid";
 import { Add, Delete } from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { GridToolbarContainer } from "@mui/x-data-grid";
+import LoadingSpinner from "../../Components/LoadingSpinner/LoadingSpinner";
 
 function TableToolbar({ addAccount }) {
   return (
@@ -31,7 +32,7 @@ function TableToolbar({ addAccount }) {
 }
 
 export function AccountSettings() {
-  const { accounts = [] } = useLoaderData();
+  const { accounts } = useLoaderData();
   const apiRef = useGridApiRef();
   const nextAccountID = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
@@ -160,23 +161,31 @@ export function AccountSettings() {
 
   return (
     <>
-      <StripedDataGrid
-        apiRef={apiRef}
-        rows={accounts}
-        columns={columns}
-        getRowId={(row) => row.accountID}
-        density="compact"
-        editMode="row"
-        autoPageSize
-        disableRowSelectionOnClick
-        slots={{ toolbar: TableToolbar }}
-        slotProps={{ toolbar: { addAccount } }}
-        processRowUpdate={(updatedRow, originalRow) => {
-          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            return updateAccount(updatedRow);
-          } else return originalRow;
-        }}
-      />
+      <Suspense fallback={<LoadingSpinner />}>
+        <Await resolve={accounts}>
+          {(accounts) => (
+            <StripedDataGrid
+              apiRef={apiRef}
+              rows={accounts}
+              columns={columns}
+              getRowId={(row) => row.accountID}
+              density="compact"
+              editMode="row"
+              autoPageSize
+              disableRowSelectionOnClick
+              slots={{ toolbar: TableToolbar }}
+              slotProps={{ toolbar: { addAccount } }}
+              processRowUpdate={(updatedRow, originalRow) => {
+                if (
+                  JSON.stringify(updatedRow) !== JSON.stringify(originalRow)
+                ) {
+                  return updateAccount(updatedRow);
+                } else return originalRow;
+              }}
+            />
+          )}
+        </Await>
+      </Suspense>
       <Dialog
         open={openDeleteDialog}
         onClose={handleClose}
