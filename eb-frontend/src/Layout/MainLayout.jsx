@@ -18,6 +18,7 @@ import { Container } from "@mui/system";
 import { StateContext } from "../Context";
 import mainTheme from "../Theme/MainTheme";
 import { Login } from "../Pages/Login";
+import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
@@ -79,7 +80,8 @@ export default function MainLayout() {
     return () => {
       eventSource.current.close();
     };
-  }, [revalidator]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
@@ -111,7 +113,7 @@ export default function MainLayout() {
             >
               <Container maxWidth="xl" disableGutters>
                 <Toolbar />
-                <Suspense fallback={<div>Loading...</div>}>
+                <Suspense fallback={<LoadingSpinner />}>
                   <Outlet />
                 </Suspense>
               </Container>

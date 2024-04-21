@@ -1,6 +1,7 @@
 import { Tab, Tabs } from "@mui/material";
 import { Suspense } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
 
 export default function SettingsLayout() {
   let location = useLocation();
@@ -37,7 +38,7 @@ export default function SettingsLayout() {
           component={Link}
         />
       </Tabs>
-      <Suspense fallback={<div>Loading...</div>}>
+      <Suspense fallback={<LoadingSpinner />}>
         <Outlet />
       </Suspense>
     </>

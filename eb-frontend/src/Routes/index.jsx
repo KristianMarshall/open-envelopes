@@ -1,4 +1,5 @@
-import React from "react";
+/* eslint-disable react-refresh/only-export-components */
+import { lazy } from "react";
 //Layouts
 import { MainLayout, loader as mainLayoutLoader } from "../Layout";
 import RightSidebarLayout, {
@@ -8,56 +9,50 @@ import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
 
-const NetWorth = React.lazy(() => import("../Pages/NetWorth"));
-const netWorthLoader = () =>
-  import("../Pages/NetWorth").then((module) => module.loader);
+const NetWorth = lazy(() => import("../Pages/NetWorth"));
+const netWorthLoader = (request) =>
+  import("../Pages/NetWorth").then((module) => module.loader(request));
 
-const Dashboard = React.lazy(() => import("../Pages/Dashboard"));
-const dashboardLoader = () =>
-  import("../Pages/Dashboard").then((module) => module.loader);
+const Dashboard = lazy(() => import("../Pages/Dashboard"));
+const dashboardLoader = (request) =>
+  import("../Pages/Dashboard").then((module) => module.loader(request));
 
-const Transactions = React.lazy(() => import("../Pages/Transactions"));
-const transactionsLoader = () =>
-  import("../Pages/Transactions").then((module) => module.loader);
+const Transactions = lazy(() => import("../Pages/Transactions"));
+const transactionsLoader = (request) =>
+  import("../Pages/Transactions").then((module) => module.loader(request));
 
-const AccountReports = React.lazy(() => import("../Pages/AccountReports"));
-const accountReportsLoader = () =>
-  import("../Pages/AccountReports").then((module) => module.loader);
+const AccountReports = lazy(() => import("../Pages/AccountReports"));
+const accountReportsLoader = (request) =>
+  import("../Pages/AccountReports").then((module) => module.loader(request));
 
-const CatTransfer = React.lazy(() => import("../Pages/CatTransfer"));
-const catTranLoader = () =>
-  import("../Pages/CatTransfer").then((module) => module.loader);
+const CatTransfer = lazy(() => import("../Pages/CatTransfer"));
+const catTranLoader = (request) =>
+  import("../Pages/CatTransfer").then((module) => module.loader(request));
 
-const BudgetSettings = React.lazy(() =>
+const BudgetSettings = lazy(() =>
   import("../Pages/Settings").then((module) => ({
     default: module.BudgetSettings,
   }))
 );
-const AccountSettings = React.lazy(() =>
+const AccountSettings = lazy(() =>
   import("../Pages/Settings").then((module) => ({
     default: module.AccountSettings,
   }))
 );
-const VendorSettings = React.lazy(() =>
+const VendorSettings = lazy(() =>
   import("../Pages/Settings").then((module) => ({
     default: module.VendorSettings,
   }))
 );
-const budgetSettingsLoader = () =>
-  import("../Pages/Settings").then((module) => module.loader);
-const accountLoader = () =>
-  import("../Pages/Settings").then((module) => module.accountLoader);
-const vendorLoader = () =>
-  import("../Pages/Settings").then((module) => module.vendorLoader);
+const budgetSettingsLoader = (request) =>
+  import("../Pages/Settings").then((module) => module.loader(request));
+const accountLoader = (request) =>
+  import("../Pages/Settings").then((module) => module.accountLoader(request));
+const vendorLoader = (request) =>
+  import("../Pages/Settings").then((module) => module.vendorLoader(request));
 
 import { routes } from "./routes";
 import { Login } from "../Pages/Login";
-
-function asyncResolver(loader) {
-  return (request) => {
-    return loader().then((res) => res(request));
-  };
-}
 
 export const mainRoutes = [
   {
@@ -78,13 +73,13 @@ export const mainRoutes = [
         children: [
           {
             index: true,
-            loader: asyncResolver(dashboardLoader),
+            loader: dashboardLoader,
             errorElement: <Error />,
             element: <Dashboard />,
           },
           {
             path: routes.Transactions,
-            loader: asyncResolver(transactionsLoader),
+            loader: transactionsLoader,
             errorElement: <Error />,
             element: <Transactions />,
           },
