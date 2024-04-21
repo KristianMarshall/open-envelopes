@@ -17,6 +17,7 @@ import { currencyColumn } from "../../Components/CustomColumns";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 import { Stack } from "@mui/system";
+import useSSEvents from "../../Hooks/useSSEvents";
 
 async function autoCatTrans() {
   const result = await fetchWrapper({
@@ -91,8 +92,10 @@ async function deleteCatTransferRow(row, apiRef, revalidator) {
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const revalidator = useRevalidator();
+  useSSEvents(apiRef, "categoryTransfer");
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+  const [tableData] = useState(catTransfer || []);
 
   //TODO: move to stripedDataGrid
   function TableToolbar() {
@@ -229,7 +232,7 @@ export default function CatTransfer() {
       <StripedDataGrid
         apiRef={apiRef}
         getRowId={(row) => row.catTranID}
-        rows={catTransfer || []}
+        rows={tableData}
         columns={columns}
         pageSizeOptions={[5]}
         slots={{ toolbar: TableToolbar }}

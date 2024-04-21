@@ -24,6 +24,7 @@ import {
   VendorEditCell,
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
+import useSSEvents from "../../Hooks/useSSEvents";
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -171,6 +172,7 @@ export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const nextTransactionID = useRef(0);
+  useSSEvents(apiRef, "transaction");
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
 
@@ -270,6 +272,7 @@ export default function Transactions() {
       ],
     },
   ];
+
   return (
     <StripedDataGrid
       apiRef={apiRef}

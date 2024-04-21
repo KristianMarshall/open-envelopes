@@ -1,4 +1,4 @@
-import { Outlet, useLoaderData } from "react-router-dom";
+import { Outlet, useLoaderData, useRevalidator } from "react-router-dom";
 import {
   Box,
   CssBaseline,
@@ -13,19 +13,27 @@ import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
 import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Container } from "@mui/system";
 import { StateContext } from "../Context";
 import mainTheme from "../Theme/MainTheme";
 import { Login } from "../Pages/Login";
 
+const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
+const port = import.meta.env.VITE_APP_BACKEND_PORT;
+
 //TODO: add titles like this https://stackoverflow.com/questions/70655186/is-it-possible-to-use-multiple-outlets-in-a-component-in-react-router-v6
 
 export default function MainLayout() {
+  const revalidator = useRevalidator();
+  let eventSource = useRef(null);
+  let eventCallbacks = useRef([]);
+
   const { userError } = useLoaderData();
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
   const [darkMode, setDarkMode] = useState(prefersDarkMode);
   const [snackbar, setSnackbar] = useState(null);
+  const [loginOpen, setLoginOpen] = useState(userError ? true : false);
 
   const theme = useMemo(
     () =>
@@ -37,15 +45,41 @@ export default function MainLayout() {
       }),
     [darkMode]
   );
-
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(isLarger);
-  const [loginOpen, setLoginOpen] = useState(userError ? true : false);
 
   useEffect(() => {
     setSidebarOpen(isLarger);
   }, [isLarger]);
+
+  useEffect(() => {
+    const _url = new URL("/api/events", baseUrl);
+
+    if (port) {
+      _url.port = port;
+    }
+
+    if (eventSource.current === null || eventSource.current?.readyState === 2) {
+      eventSource.current = new EventSource(_url.toString(), {
+        withCredentials: true,
+      });
+
+      eventSource.current.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        //For every event, call all the callbacks with the events data
+        eventCallbacks.current.forEach((callback) => callback(data));
+        revalidator.revalidate();
+      };
+
+      eventSource.current.onerror = (event) => {
+        console.error("EventSource failed:", event);
+      };
+    }
+    return () => {
+      eventSource.current.close();
+    };
+  }, [revalidator]);
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
@@ -56,6 +90,7 @@ export default function MainLayout() {
             setRightSidebarOpen,
             setSnackbar,
             setLoginOpen,
+            eventCallbacks,
           }}
         >
           <CssBaseline />

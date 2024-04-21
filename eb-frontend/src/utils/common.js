@@ -203,3 +203,14 @@ export function updateSearchParamsNoNavigation(queryKey, queryValue) {
     .join("?");
   window.history.replaceState(null, "", newUrl);
 }
+
+/**
+ * Removes a function from an array of functions.
+ *
+ * @param {Array<Function>} array - The array of functions.
+ * @param {Function} func - The function to remove.
+ * @returns {Array<Function>} - The array of functions with the specified function removed.
+ */
+export function removeFunctionFromArray(array, func) {
+  return array.filter((item) => item !== func);
+}
