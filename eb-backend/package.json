@@ -24,7 +24,7 @@
     "uuid": "^9.0.1"
   },
   "scripts": {
-    "start": "nodemon -e js,sql,json index.js",
+    "start": "nodemon -e js,sql,json,env -w .env -w . index.js",
     "lint": "eslint . --ext js --report-unused-disable-directives --max-warnings 0"
   },
   "devDependencies": {
