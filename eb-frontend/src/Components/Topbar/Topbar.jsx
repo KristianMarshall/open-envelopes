@@ -13,20 +13,20 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useLocation } from "react-router-dom";
+import StateContext from "../../Context/StateContext";
 import { useContext, useState } from "react";
-import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
 
-function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
+function TopBar() {
+  const { rightSidebar, dispatch } = useContext(StateContext);
   const location = useLocation();
   const theme = useTheme();
   const isBig = useMediaQuery(theme.breakpoints.up("bg"));
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [anchorEl, setAnchorEl] = useState(null);
-  const { rightSidebarOpen, setRightSidebarOpen } = useContext(StateContext);
 
   return (
     <>
@@ -45,8 +45,9 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             color="inherit"
             aria-label="toggle sidebar"
             onClick={() => {
-              setSidebarOpen(!sidebarOpen);
-              if (isSmall) setRightSidebarOpen(false);
+              dispatch({ type: "SET_SIDEBAR_OPEN" });
+              if (isSmall)
+                dispatch({ type: "SET_RIGHT_SIDEBAR_OPEN", payload: false });
             }}
             edge="start"
             sx={{
@@ -90,13 +91,14 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
                 color="inherit"
                 aria-label="toggle-right-sidebar"
                 onClick={() => {
-                  setRightSidebarOpen(!rightSidebarOpen);
-                  if (isSmall) setSidebarOpen(false);
+                  dispatch({ type: "SET_RIGHT_SIDEBAR_OPEN" });
+                  if (isSmall)
+                    dispatch({ type: "SET_SIDEBAR_OPEN", payload: false });
                 }}
               >
                 <ExpandLess
                   sx={{
-                    transform: rightSidebarOpen
+                    transform: rightSidebar.open
                       ? "rotate(90deg) scale(1,1)"
                       : "rotate(90deg) scale(1,-1)",
                     transition: "transform 0.4s",
@@ -107,12 +109,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
           )}
         </Toolbar>
       </AppBar>
-      <AccountMenu
-        anchorEl={anchorEl}
-        setAnchorEl={setAnchorEl}
-        setDarkMode={setDarkMode}
-        darkMode={darkMode}
-      />
+      <AccountMenu anchorEl={anchorEl} setAnchorEl={setAnchorEl} />
     </>
   );
 }

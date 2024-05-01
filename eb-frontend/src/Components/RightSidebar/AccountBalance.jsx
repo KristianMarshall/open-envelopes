@@ -2,11 +2,11 @@ import {
   IconButton,
   ListItem,
   ListItemText,
+  Skeleton,
   Tooltip,
   Typography,
   alpha,
 } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import {
   ExpandLess,
@@ -14,9 +14,12 @@ import {
   WatchLaterOutlined,
 } from "@mui/icons-material";
 import { useState } from "react";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 export default function AccountBalance() {
-  const { accounts } = useLoaderData();
+  const {
+    rightSidebar: { accounts },
+  } = useProvidedState();
   const [viewPending, setViewPending] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
 
@@ -45,7 +48,7 @@ export default function AccountBalance() {
         </Tooltip>
       </ListItem>
       {isOpen &&
-        accounts.map((account, index) => {
+        (accounts?.map((account, index) => {
           const balance = viewPending
             ? account.pendingBalance
             : account.balance;
@@ -76,8 +79,15 @@ export default function AccountBalance() {
               <ListItemText primary={account.accountName} />
             </ListItem>
           );
-        })}
-      {accounts.length === 0 && (
+        }) ||
+          Array(3)
+            .fill()
+            .map((_, index) => (
+              <ListItem key={index}>
+                <ListItemText primary={<Skeleton variant="text" />} />
+              </ListItem>
+            )))}
+      {accounts?.length === 0 && (
         <ListItem>
           <ListItemText>No accounts setup</ListItemText>
         </ListItem>

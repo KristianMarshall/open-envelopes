@@ -9,15 +9,10 @@ import { Menu, MenuItem, ListItemIcon } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import Register from "../../Pages/Login/attestation-register";
 import { useContext } from "react";
-import { StateContext } from "../../Context";
+import StateContext from "../../Context/StateContext";
 
-export default function AccountMenu({
-  anchorEl,
-  setAnchorEl,
-  darkMode,
-  setDarkMode,
-}) {
-  const { setLoginOpen } = useContext(StateContext);
+export default function AccountMenu({ anchorEl, setAnchorEl }) {
+  const { setLoginOpen, theme } = useContext(StateContext);
 
   const handleClose = () => {
     setAnchorEl(null);
@@ -46,17 +41,17 @@ export default function AccountMenu({
       <MenuItem
         onClick={() => {
           handleClose();
-          setDarkMode(!darkMode);
+          theme.setDarkMode(!theme.darkMode);
         }}
       >
         <ListItemIcon>
-          {!darkMode ? (
+          {!theme.darkMode ? (
             <Brightness4 fontSize="small" />
           ) : (
             <Brightness7 fontSize="small" />
           )}
         </ListItemIcon>
-        {`Toggle ${darkMode ? "Light" : "Dark"} Mode`}
+        {`Toggle ${theme.darkMode ? "Light" : "Dark"} Mode`}
       </MenuItem>
       <MenuItem onClick={handleClose}>
         <ListItemIcon>

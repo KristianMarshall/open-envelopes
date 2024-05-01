@@ -1,18 +1,20 @@
-import { ListItem, ListItemText, Typography } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
+import { ListItem, ListItemText, Skeleton, Typography } from "@mui/material";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import { Box } from "@mui/system";
 import LowBalanceWarning from "../LowBalanceWarning";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 export default function CategoryBalance() {
-  const { categoryBalances } = useLoaderData();
+  const {
+    rightSidebar: { categoryBalances },
+  } = useProvidedState();
 
   return (
     <>
       <ListItem>
         <Typography variant="h5">Envelopes</Typography>
       </ListItem>
-      {categoryBalances.map((category) => {
+      {categoryBalances?.map((category) => {
         const balanceFormatted = currencyFormatter.format(category.Balance);
         return (
           <ListItem
@@ -39,7 +41,14 @@ export default function CategoryBalance() {
             </ListItemText>
           </ListItem>
         );
-      })}
+      }) ||
+        Array(5)
+          .fill()
+          .map((_, index) => (
+            <ListItem key={index}>
+              <ListItemText primary={<Skeleton variant="text" />} />
+            </ListItem>
+          ))}
     </>
   );
 }

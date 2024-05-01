@@ -8,6 +8,8 @@ import {
 } from "@mui/material";
 import { sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
+import { setSidebarOpen } from "../../Actions/Sidebar.actions";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 const drawerWidth = 240;
 
@@ -51,7 +53,8 @@ const Drawer = styled(MuiDrawer, {
     }),
 }));
 
-export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
+export default function Sidebar() {
+  const { sidebar, dispatch } = useProvidedState();
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
@@ -62,9 +65,9 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
   return (
     <Drawer
       variant={isSmall ? "temporary" : "permanent"}
-      open={sidebarOpen}
+      open={sidebar.open}
       isSmall={isSmall}
-      onClose={() => setSidebarOpen(false)}
+      onClose={() => setSidebarOpen(false)(dispatch)}
       // onMouseEnter={() => onMouseOverSidebar(true)}
       // onMouseLeave={() => onMouseOverSidebar(false)}
     >
@@ -78,8 +81,8 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
               sidebarRoute={sidebarRoute}
               key={index}
               isSmall={isSmall}
-              setSidebarOpen={setSidebarOpen}
-              sidebarOpen={sidebarOpen}
+              setSidebarOpen={(newState) => setSidebarOpen(newState)(dispatch)}
+              sidebarOpen={sidebar.open}
             />
           ))}
       </List>
@@ -92,8 +95,8 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
               sidebarRoute={sidebarRoute}
               key={index}
               isSmall={isSmall}
-              setSidebarOpen={setSidebarOpen}
-              sidebarOpen={sidebarOpen}
+              setSidebarOpen={(newState) => setSidebarOpen(newState)(dispatch)}
+              sidebarOpen={sidebar.open}
             />
           ))}
       </List>

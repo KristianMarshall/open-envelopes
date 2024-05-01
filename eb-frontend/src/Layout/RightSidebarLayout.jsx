@@ -1,7 +1,7 @@
 import { Outlet } from "react-router-dom";
-import RightSidebar from "../../Components/RightSidebar";
+import RightSidebar from "../Components/RightSidebar";
 import { Box, useTheme } from "@mui/system";
-import AccountBalance from "../../Components/RightSidebar/AccountBalance";
+import AccountBalance from "../Components/RightSidebar/AccountBalance";
 import { List, useMediaQuery } from "@mui/material";
 
 export default function AccountBalanceLayout() {

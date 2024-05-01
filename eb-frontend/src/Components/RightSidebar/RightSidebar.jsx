@@ -2,8 +2,12 @@ import AccountBalance from "./AccountBalance";
 import CategoryBalance from "./CategoryBalance";
 import { useLocation } from "react-router-dom";
 import { useMediaQuery, useTheme, List, Toolbar, Drawer } from "@mui/material";
-import { StateContext } from "../../Context";
-import { useContext, useEffect } from "react";
+import { useEffect } from "react";
+import {
+  setRightSidebarOpen,
+  fetchRightSidebar,
+} from "../../Actions/RightSidebar.actions";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 const drawerWidth = 300;
 
@@ -12,20 +16,24 @@ export default function RightSidebar() {
   let location = useLocation();
   const isBig = useMediaQuery(theme.breakpoints.up("bg"));
 
-  const { rightSidebarOpen, setRightSidebarOpen } = useContext(StateContext);
+  const { dispatch, rightSidebar } = useProvidedState();
 
   useEffect(() => {
-    setRightSidebarOpen(isBig);
-  }, [isBig, setRightSidebarOpen]);
+    if (rightSidebar.fetching === undefined) fetchRightSidebar()(dispatch);
+  }, []);
+
+  useEffect(() => {
+    setRightSidebarOpen(isBig)(dispatch);
+  }, [dispatch, isBig]);
 
   return (
     <Drawer
       variant={!isBig ? "temporary" : "persistent"}
       anchor="right"
-      open={rightSidebarOpen}
-      onClose={() => setRightSidebarOpen(false)}
+      open={rightSidebar.open}
+      onClose={() => setRightSidebarOpen(false)(dispatch)}
       sx={{
-        width: rightSidebarOpen ? drawerWidth : 0,
+        width: rightSidebar.open ? drawerWidth : 0,
         flexShrink: 0,
         transition: theme.transitions.create("width", {
           easing: theme.transitions.easing.sharp,

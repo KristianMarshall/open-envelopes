@@ -3,9 +3,7 @@ import { routes } from "./routes";
 import { Login } from "../Pages/Login";
 //Layouts
 import { MainLayout, loader as mainLayoutLoader } from "../Layout";
-import RightSidebarLayout, {
-  loader as rightSidebarLoader,
-} from "../Layout/RightSidebarLayout";
+import RightSidebarLayout from "../Layout/RightSidebarLayout";
 import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
@@ -23,7 +21,6 @@ export const mainRoutes = [
     loader: mainLayoutLoader,
     children: [
       {
-        loader: rightSidebarLoader,
         errorElement: <Error />,
         element: <RightSidebarLayout />,
         children: [

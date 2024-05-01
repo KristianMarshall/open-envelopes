@@ -1,9 +1,9 @@
-import { useContext, useEffect } from "react";
-import { StateContext } from "../Context";
+import { useEffect } from "react";
 import { removeFunctionFromArray } from "../utils/common";
+import useProvidedState from "./useProvidedState";
 
 export default function useSSEvents(tableApiRef, eventName) {
-  const stateContext = useContext(StateContext);
+  const { eventCallbacks } = useProvidedState();
 
   const updateTableFromEvent = (event) => {
     if (event.table === eventName) tableApiRef.current.updateRows([event.data]);
@@ -11,10 +11,10 @@ export default function useSSEvents(tableApiRef, eventName) {
 
   //Add event listener to update table when new event is received
   useEffect(() => {
-    stateContext.eventCallbacks.current.push(updateTableFromEvent);
+    eventCallbacks.current.push(updateTableFromEvent);
     return () => {
-      stateContext.eventCallbacks.current = removeFunctionFromArray(
-        stateContext.eventCallbacks.current,
+      eventCallbacks.current = removeFunctionFromArray(
+        eventCallbacks.current,
         updateTableFromEvent
       );
     };

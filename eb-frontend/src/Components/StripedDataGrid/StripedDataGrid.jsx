@@ -1,7 +1,7 @@
 import { Box, alpha, styled, useMediaQuery, useTheme } from "@mui/material";
 import { DataGrid, gridClasses } from "@mui/x-data-grid";
 import { useContext, useState } from "react";
-import { StateContext } from "../../Context";
+import StateContext from "../../Context/StateContext";
 
 const ODD_OPACITY = 0.2;
 
