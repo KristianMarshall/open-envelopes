@@ -1,4 +1,3 @@
-import { useLoaderData, useSubmit } from "react-router-dom";
 import { Button, ButtonGroup, Popover, Typography } from "@mui/material";
 import {
   CalendarToday,
@@ -9,25 +8,23 @@ import { useState } from "react";
 import { DateCalendar } from "@mui/x-date-pickers";
 import { DateTime } from "luxon";
 import { Box, Stack } from "@mui/system";
+import { updateSearchParamsNoNavigation } from "../utils/common";
 
-function MonthSelector() {
-  const submit = useSubmit();
-  const searchParams = new URL(window.location.href).searchParams;
-  const { endDate } = useLoaderData();
+function MonthSelector({ endDate, onChange }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const currentDate = endDate ? DateTime.fromISO(endDate) : DateTime.now();
 
   const handleOneMonthChange = (delta) => {
-    searchParams.set(
+    updateSearchParamsNoNavigation(
       "endDate",
       currentDate.plus({ months: delta }).toFormat("yyyy-MM")
     );
-    submit(searchParams);
+    onChange(currentDate.plus({ months: delta }));
   };
 
   const handleDateChange = (newDate) => {
-    searchParams.set("endDate", newDate.toFormat("yyyy-MM"));
-    submit(searchParams);
+    updateSearchParamsNoNavigation("endDate", newDate.toFormat("yyyy-MM"));
+    onChange(newDate);
   };
 
   return (

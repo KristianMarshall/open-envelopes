@@ -1,9 +1,10 @@
 import { useGridApiContext } from "@mui/x-data-grid";
 import { TextField } from "@mui/material";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
-import { useLoaderData, useRevalidator } from "react-router-dom";
+import { useRevalidator } from "react-router-dom";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 const filter = createFilterOptions({ trim: true });
 
@@ -21,7 +22,9 @@ async function createVendor(newVendorName) {
 
 export function VendorEditCell(props) {
   const { id, value, field, error } = props;
-  const { vendorMap, vendors } = useLoaderData();
+  const {
+    transactions: { vendorMap, vendors },
+  } = useProvidedState();
   let revalidator = useRevalidator();
   const apiRef = useGridApiContext();
 

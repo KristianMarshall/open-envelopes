@@ -1,7 +1,12 @@
-import { fetchWrapper } from "../../utils/api";
+import { fetchWrapper } from "../utils/api";
 
-export async function loader({ request }) {
-  const endDate = new URL(request.url).searchParams.get("endDate");
+export const actionTypes = {
+  DASHBOARD_FETCHING: "DASHBOARD_FETCHING",
+  DASHBOARD_FETCHED: "DASHBOARD_FETCHED",
+};
+
+export const fetchDashboard = (endDate) => async (dispatch) => {
+  dispatch({ type: actionTypes.DASHBOARD_FETCHING });
 
   const [dates, dashboard, categoryGroups] = await fetchWrapper({
     url: "dashboard",
@@ -29,7 +34,8 @@ export async function loader({ request }) {
   //create id for each row for easier reference
   dashboard.forEach((row, index) => (row.id = index));
 
-  return { dates, dashboard, categoryGroups, endDate };
-}
-
-export { default } from "./Dashboard";
+  dispatch({
+    type: actionTypes.DASHBOARD_FETCHED,
+    payload: { dates, dashboard, categoryGroups, endDate },
+  });
+};

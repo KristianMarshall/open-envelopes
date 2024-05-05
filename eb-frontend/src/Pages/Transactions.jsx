@@ -9,22 +9,24 @@ import {
   useGridApiRef,
   GridActionsCellItem,
 } from "@mui/x-data-grid";
-import { fetchWrapper } from "../../utils/api";
-import { useLoaderData, useRevalidator } from "react-router-dom";
-import { useRef, useState } from "react";
-import StripedDataGrid from "../../Components/StripedDataGrid";
-import { equalRow } from "../../utils/common";
+import { useEffect, useRef } from "react";
+import StripedDataGrid from "../Components/StripedDataGrid";
+import { equalRow } from "../utils/common";
 import {
   dateColumn,
   categoryColumn,
   currencyColumn,
-} from "../../Components/CustomColumns";
-import {
-  AccountEditCell,
-  VendorEditCell,
-} from "../../Components/CustomEditCells";
+} from "../Components/CustomColumns";
+import { AccountEditCell, VendorEditCell } from "../Components/CustomEditCells";
 import { DateTime } from "luxon";
-import useSSEvents from "../../Hooks/useSSEvents";
+import useSSEvents from "../Hooks/useSSEvents";
+import useProvidedState from "../Hooks/useProvidedState";
+import {
+  addTransaction,
+  deleteTransaction,
+  fetchTransactions,
+  updateTransaction,
+} from "../Actions/Transaction.actions";
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -64,117 +66,91 @@ function TableToolbar({ nextTransactionID }) {
   );
 }
 
-async function saveTransactionRow(updatedRow, apiRef) {
-  //newRow true = newly created row. newRow false = existing row but updated
-  if (updatedRow.newRow) {
-    const response = await fetchWrapper({
-      method: "POST",
-      url: "transaction",
-      body: {
-        ...updatedRow,
-        transactionDate:
-          updatedRow.transactionDate instanceof DateTime
-            ? updatedRow.transactionDate.toISODate()
-            : updatedRow.transactionDate,
-        vendorID: updatedRow.vendorID || undefined,
-        newRow: undefined,
-        transactionID: undefined,
-      },
-    });
-
-    //delete temp row
-    apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
-
-    updatedRow.newRow = false;
-    updatedRow.transactionID = response.insertId;
-  } else {
-    await fetchWrapper({
-      method: "PATCH",
-      url: "transaction",
-      body: {
-        ...updatedRow,
-        vendorID: updatedRow.vendorID || undefined,
-        transactionDate:
-          updatedRow.transactionDate instanceof DateTime
-            ? updatedRow.transactionDate.toISODate()
-            : updatedRow.transactionDate,
-        newRow: undefined,
-      },
-    });
-  }
-
-  return updatedRow;
-}
-
-async function deleteTransactionRow(row, apiRef, revalidator) {
-  if (!row.newRow)
-    await fetchWrapper({
-      method: "DELETE",
-      url: "transaction",
-      body: { id: row.transactionID },
-    });
-  apiRef.current.updateRows([{ ...row, _action: "delete" }]);
-  //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
-  revalidator.revalidate();
-}
-
-async function splitTransactionRow(row, apiRef, nextTransactionID) {
-  const rowMode = apiRef.current.getRowMode(row.transactionID);
-  const currentRow =
-    rowMode === "edit"
-      ? apiRef.current.getRowWithUpdatedValues(row.transactionID)
-      : row;
-
-  const transactionTotal = currentRow.transactionAmt;
-
-  const newMemo = currentRow.transactionMemo?.includes("(split)")
-    ? currentRow.transactionMemo
-    : (currentRow.transactionMemo || "") + "(split)";
-
-  if (rowMode === "edit")
-    await apiRef.current.stopRowEditMode({ id: currentRow.transactionID });
-
-  //Update original row with half the amount
-  currentRow.transactionAmt = Number(
-    (currentRow.transactionAmt / 2).toFixed(2)
-  );
-  currentRow.transactionMemo = newMemo;
-  currentRow.newRow = false;
-  //TODO: screen doesn't update after this
-  await apiRef.current.updateRows([currentRow]);
-
-  //Create new split row with half the amount
-  let newRow = {
-    transactionID: nextTransactionID,
-    transactionDate: currentRow.transactionDate,
-    transactionAmt: transactionTotal - currentRow.transactionAmt,
-    categoryID: currentRow.categoryID,
-    accountID: currentRow.accountID,
-    vendorID: currentRow.vendorID,
-    transactionPending: currentRow.transactionPending,
-    transactionMemo: newMemo,
-    newRow: true,
-    skipRowEqualCheck: true,
-  };
-  apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
-  apiRef.current.updateRows([newRow]);
-
-  //Start editing the new row
-  apiRef.current.startRowEditMode({
-    id: newRow.transactionID,
-    fieldToFocus: "categoryID",
-  });
-
-  saveTransactionRow(currentRow, apiRef);
-}
-
 export default function Transactions() {
-  const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const nextTransactionID = useRef(0);
   useSSEvents(apiRef, "transaction");
-  const { transactions, accounts, categories, vendors } = useLoaderData();
-  const [tableData] = useState(transactions || []);
+  const {
+    transactions: {
+      transactions = [],
+      accounts = [],
+      categories = [],
+      vendors = [],
+      fetching,
+    },
+    dispatch,
+  } = useProvidedState();
+
+  useEffect(() => {
+    if (fetching === undefined) fetchTransactions()(dispatch);
+  }, []);
+
+  async function saveTransactionRow(updatedRow, originalRow) {
+    //newRow true = newly created row. newRow false = existing row but updated
+    if (updatedRow.newRow) {
+      const insertId = await addTransaction(updatedRow)(dispatch);
+
+      //delete temp row
+      apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
+
+      updatedRow.newRow = false;
+      updatedRow.transactionID = insertId;
+    } else {
+      await updateTransaction(updatedRow, originalRow)(dispatch);
+    }
+
+    return updatedRow;
+  }
+
+  async function splitTransactionRow(row, apiRef, nextTransactionID) {
+    const rowMode = apiRef.current.getRowMode(row.transactionID);
+    const currentRow =
+      rowMode === "edit"
+        ? apiRef.current.getRowWithUpdatedValues(row.transactionID)
+        : row;
+
+    const transactionTotal = currentRow.transactionAmt;
+
+    const newMemo = currentRow.transactionMemo?.includes("(split)")
+      ? currentRow.transactionMemo
+      : (currentRow.transactionMemo || "") + "(split)";
+
+    if (rowMode === "edit")
+      await apiRef.current.stopRowEditMode({ id: currentRow.transactionID });
+
+    //Update original row with half the amount
+    currentRow.transactionAmt = Number(
+      (currentRow.transactionAmt / 2).toFixed(2)
+    );
+    currentRow.transactionMemo = newMemo;
+    currentRow.newRow = false;
+    //TODO: screen doesn't update after this
+    await apiRef.current.updateRows([currentRow]);
+
+    //Create new split row with half the amount
+    let newRow = {
+      transactionID: nextTransactionID,
+      transactionDate: currentRow.transactionDate,
+      transactionAmt: transactionTotal - currentRow.transactionAmt,
+      categoryID: currentRow.categoryID,
+      accountID: currentRow.accountID,
+      vendorID: currentRow.vendorID,
+      transactionPending: currentRow.transactionPending,
+      transactionMemo: newMemo,
+      newRow: true,
+      skipRowEqualCheck: true,
+    };
+    apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+    apiRef.current.updateRows([newRow]);
+
+    //Start editing the new row
+    apiRef.current.startRowEditMode({
+      id: newRow.transactionID,
+      fieldToFocus: "categoryID",
+    });
+
+    saveTransactionRow(currentRow);
+  }
 
   const columns = [
     {
@@ -265,7 +241,7 @@ export default function Transactions() {
           key="delete"
           label="Delete"
           onClick={() => {
-            deleteTransactionRow(params.row, apiRef, revalidator);
+            deleteTransaction(params.row)(dispatch);
           }}
           showInMenu
         />,
@@ -277,7 +253,7 @@ export default function Transactions() {
     <StripedDataGrid
       apiRef={apiRef}
       getRowId={(row) => row.transactionID}
-      rows={tableData}
+      rows={transactions}
       columns={columns}
       //pageSizeOptions={[5]}
       slots={{ toolbar: TableToolbar }}
@@ -298,10 +274,8 @@ export default function Transactions() {
           !equalRow(updatedRow, originalRow)
         ) {
           delete updatedRow.skipRowEqualCheck;
-          const savedRow = await saveTransactionRow(updatedRow, apiRef);
-          //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
-          revalidator.revalidate();
-          return savedRow;
+          const newUpdate = await saveTransactionRow(updatedRow, originalRow);
+          return newUpdate;
         } else return originalRow;
       }}
       initialState={{

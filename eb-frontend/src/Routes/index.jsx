@@ -29,7 +29,7 @@ export const mainRoutes = [
             errorElement: <Error />,
             async lazy() {
               const module = await import("../Pages/Dashboard");
-              return { Component: module.default, loader: module.loader };
+              return { Component: module.default };
             },
           },
           {
@@ -37,7 +37,7 @@ export const mainRoutes = [
             errorElement: <Error />,
             async lazy() {
               const module = await import("../Pages/Transactions");
-              return { Component: module.default, loader: module.loader };
+              return { Component: module.default };
             },
           },
           {

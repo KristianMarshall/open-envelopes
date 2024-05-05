@@ -1,10 +1,12 @@
 import { useGridApiContext } from "@mui/x-data-grid";
 import { Autocomplete, TextField } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 export function AccountEditCell(props) {
   const { id, value, field, error } = props;
-  const { accountMap, accounts } = useLoaderData();
+  const {
+    transactions: { accountMap, accounts },
+  } = useProvidedState();
   const apiRef = useGridApiContext();
 
   const handleChange = async (value) => {

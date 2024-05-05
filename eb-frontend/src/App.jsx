@@ -29,8 +29,6 @@ export default function App() {
 
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
 
-  //TODO need to setup a useEffect for changes in breakpoints to update the sidebar
-
   return (
     <StateProvider
       initialState={{
@@ -40,6 +38,8 @@ export default function App() {
         rightSidebar: {
           open: isLarger,
         },
+        dashboard: {},
+        transactions: {},
         theme: {
           darkMode,
           setDarkMode, //TODO find a better way to handle this

@@ -1,13 +1,15 @@
 import { useGridApiContext } from "@mui/x-data-grid";
 import { Autocomplete, TextField, createFilterOptions } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
+import useProvidedState from "../../Hooks/useProvidedState";
 
 const filterOptions = createFilterOptions();
 
 export function CategoryEditCell(props) {
   const { id, value, field, error } = props;
-  const { categories, categoryMap, categoryGroupMap } = useLoaderData();
+  const {
+    transactions: { categories, categoryMap, categoryGroupMap }, //TODO move these into the global state
+  } = useProvidedState();
   const apiRef = useGridApiContext();
 
   const handleChange = async (value) => {

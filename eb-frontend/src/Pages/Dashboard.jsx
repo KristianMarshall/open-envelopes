@@ -4,27 +4,36 @@ import {
   GridToolbar,
   useGridApiRef,
 } from "@mui/x-data-grid";
-import { fetchWrapper } from "../../utils/api";
-import { useLoaderData } from "react-router-dom";
-import StripedDataGrid from "../../Components/StripedDataGrid";
+import { fetchWrapper } from "../utils/api";
+import StripedDataGrid from "../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import MonthSelector from "../../Components/MonthSelector";
-import { dataGridCurrency } from "../../utils/common";
+import MonthSelector from "../Components/MonthSelector";
+import { dataGridCurrency } from "../utils/common";
 import Grid from "@mui/material/Unstable_Grid2";
+import useProvidedState from "../Hooks/useProvidedState";
+import { fetchDashboard } from "../Actions/Dashboard.actions";
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();
-  const { /* dates, */ dashboard = [], categoryGroups = [] } = useLoaderData();
+  const {
+    dashboard: { dashboard = [], categoryGroups = [], endDate, fetching },
+    dispatch,
+  } = useProvidedState();
 
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryID = useRef(dashboard.length);
 
   useEffect(() => {
+    if (fetching === undefined) fetchDashboard(endDate)(dispatch);
+  }, []);
+
+  useEffect(() => {
     setTableData(dashboard);
   }, [dashboard]);
 
+  //TODO need to be moved to actions
   function addCategory(catGroupID) {
     const newCategory = {
       id: nextCategoryID.current++,
@@ -203,7 +212,10 @@ export default function Dashboard() {
 
   return (
     <Grid container>
-      <MonthSelector />
+      <MonthSelector
+        endDate={endDate}
+        onChange={(newDate) => fetchDashboard(newDate)(dispatch)}
+      />
       <StripedDataGrid
         apiRef={apiRef}
         rows={tableData}
