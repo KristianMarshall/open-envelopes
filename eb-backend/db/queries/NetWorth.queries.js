@@ -6,16 +6,16 @@ function getNetWorth() {
   return querySql(`SELECT * FROM ${tableName}`);
 }
 
-function createNetWorthTransaction(transaction) {
-  return tableInsert(tableName, transaction);
+function createNetWorthTransaction(transaction, triggeringSessionID) {
+  return tableInsert(tableName, transaction, triggeringSessionID);
 }
 
-function updateNetWorthTransaction(transaction) {
-  return tableUpdate(tableName, transaction, "netWorthID");
+function updateNetWorthTransaction(transaction, triggeringSessionID) {
+  return tableUpdate(tableName, transaction, "netWorthID", triggeringSessionID);
 }
 
-function deleteNetWorthTransaction(id) {
-  return tableDelete(tableName, "netWorthID", id);
+function deleteNetWorthTransaction(id, triggeringSessionID) {
+  return tableDelete(tableName, "netWorthID", id, triggeringSessionID);
 }
 
 module.exports = {

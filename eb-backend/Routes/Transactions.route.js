@@ -17,13 +17,19 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const result = await transactionTable.createTransaction(req.body);
+      const result = await transactionTable.createTransaction(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const result = await transactionTable.updateTransaction(req.body);
+      const result = await transactionTable.updateTransaction(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
@@ -32,7 +38,10 @@ router
       if (req.body.id === undefined || isNaN(req.body.id))
         throw new ApiError(400, "Invalid transaction ID provided.");
 
-      const result = await transactionTable.deleteTransaction(req.body.id);
+      const result = await transactionTable.deleteTransaction(
+        req.body.id,
+        req.sessionID
+      );
 
       if (result.affectedRows === 0)
         throw new ApiError(400, "Transaction not found.");
