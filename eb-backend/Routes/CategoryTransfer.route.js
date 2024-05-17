@@ -17,13 +17,19 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const catTransfer = await catTransferTable.createCatTransfer(req.body);
+      const catTransfer = await catTransferTable.createCatTransfer(
+        req.body,
+        req.sessionID
+      );
       res.send(catTransfer);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const catTransfer = await catTransferTable.updateCatTransfer(req.body);
+      const catTransfer = await catTransferTable.updateCatTransfer(
+        req.body,
+        req.sessionID
+      );
       res.send(catTransfer);
     })
   )
@@ -32,7 +38,10 @@ router
       if (req.body.id === undefined || isNaN(req.body.id))
         throw new ApiError(400, "Invalid Category Transfer ID provided.");
 
-      const result = await catTransferTable.deleteCatTransfer(req.body.id);
+      const result = await catTransferTable.deleteCatTransfer(
+        req.body.id,
+        req.sessionID
+      );
 
       if (result.affectedRows === 0)
         throw new ApiError(400, "Category Transfer not found.");

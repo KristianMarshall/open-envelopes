@@ -36,64 +36,89 @@ function getSettings() {
                       ON aB.startTransactionID = t.transactionID;`);
 }
 
-function createStartTransaction(balance, accountID) {
-  return transactionTable.createTransaction({
-    transactionDate: DateTime.now().toISO(),
-    transactionAmt: balance,
-    transactionMemo: `Starting balance`,
-    accountID,
-    categoryID: 1, //Available to Budget
-  });
+function createStartTransaction(balance, accountID, triggeringSessionID) {
+  return transactionTable.createTransaction(
+    {
+      transactionDate: DateTime.now().toISO(),
+      transactionAmt: balance,
+      transactionMemo: `Starting balance`,
+      accountID,
+      categoryID: 1, //Available to Budget
+    },
+    triggeringSessionID
+  );
 }
 
-async function createAccount(account) {
+async function createAccount(account, triggeringSessionID) {
   //TODO surround with transaction
   const balance = account.startingBalance;
   delete account.startingBalance;
-  let insertResult = await tableInsert(accountTableName, account);
+  let insertResult = await tableInsert(
+    accountTableName,
+    account,
+    triggeringSessionID
+  );
 
   if (balance && balance !== 0) {
     const startTransactionResult = await createStartTransaction(
       balance,
-      insertResult.insertId
+      insertResult.insertId,
+      triggeringSessionID
     );
 
-    await updateAccount({
-      accountID: insertResult.insertId,
-      startingBalance: balance,
-      startTransactionID: startTransactionResult.insertId,
-    });
+    await updateAccount(
+      {
+        accountID: insertResult.insertId,
+        startingBalance: balance,
+        startTransactionID: startTransactionResult.insertId,
+      },
+      triggeringSessionID
+    );
   }
 
   return insertResult;
 }
 
-async function updateAccount(account) {
+async function updateAccount(account, triggeringSessionID) {
   const balance = account.startingBalance;
   delete account.startingBalance;
 
   if (balance && balance !== 0) {
     if (account.startTransactionID) {
-      transactionTable.updateTransaction({
-        transactionID: account.startTransactionID,
-        transactionAmt: balance,
-      });
+      transactionTable.updateTransaction(
+        {
+          transactionID: account.startTransactionID,
+          transactionAmt: balance,
+        },
+        triggeringSessionID
+      );
     } else {
       const startTransaction = await createStartTransaction(
         balance,
-        account.accountID
+        account.accountID,
+        triggeringSessionID
       );
       account.startTransactionID = startTransaction.insertId;
     }
   }
 
-  return tableUpdate(accountTableName, account, "accountID");
+  return tableUpdate(
+    accountTableName,
+    account,
+    "accountID",
+    triggeringSessionID
+  );
 }
 
-async function deleteAccount(id) {
+async function deleteAccount(id, triggeringSessionID) {
   let result;
   try {
-    result = await tableDelete(accountTableName, "accountID", id);
+    result = await tableDelete(
+      accountTableName,
+      "accountID",
+      id,
+      triggeringSessionID
+    );
   } catch (error) {
     // if the account is referenced by a transaction other then the start transaction, set the account end transaction to remove the balance from the budget
     if (error.code === "ER_ROW_IS_REFERENCED_2") {
@@ -110,29 +135,39 @@ async function deleteAccount(id) {
 
       //if there are more then 1 transactions, create an end transaction and update the account
       if (accountTransactions.length > 1) {
-        const endTransaction = await transactionTable.createTransaction({
-          transactionDate: DateTime.now().toISO(),
-          transactionAmt: -1 * account.pendingBalance,
-          transactionMemo: `Account deleted`,
-          accountID: id,
-          categoryID: 1, //Available to Budget
-        });
+        const endTransaction = await transactionTable.createTransaction(
+          {
+            transactionDate: DateTime.now().toISO(),
+            transactionAmt: -1 * account.pendingBalance,
+            transactionMemo: `Account deleted`,
+            accountID: id,
+            categoryID: 1, //Available to Budget
+          },
+          triggeringSessionID
+        );
 
-        result = await updateAccount({
-          accountID: id,
-          endTransactionID: endTransaction.insertId,
-        });
+        result = await updateAccount(
+          {
+            accountID: id,
+            endTransactionID: endTransaction.insertId,
+          },
+          triggeringSessionID
+        );
         //if the only transaction is the start transaction delete it and try deleting the account again
       } else if (
         accountTransactions[0].transactionID === account.startTransactionID
       ) {
-        await updateAccount({
-          accountID: id,
-          startTransactionID: null,
-        });
+        await updateAccount(
+          {
+            accountID: id,
+            startTransactionID: null,
+          },
+          triggeringSessionID
+        );
 
         await transactionTable.deleteTransaction(
-          accountTransactions[0].transactionID
+          accountTransactions[0].transactionID,
+          triggeringSessionID
         );
 
         result = await deleteAccount(id);

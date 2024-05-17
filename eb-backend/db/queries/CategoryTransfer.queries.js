@@ -28,16 +28,16 @@ function getCatTransfers(page, take) {
   return querySql(query, values);
 }
 
-function createCatTransfer(catTransfer) {
-  return tableInsert(tableName, catTransfer);
+function createCatTransfer(catTransfer, triggeringSessionID) {
+  return tableInsert(tableName, catTransfer, triggeringSessionID);
 }
 
-function updateCatTransfer(catTransfer) {
-  return tableUpdate(tableName, catTransfer, "catTranID");
+function updateCatTransfer(catTransfer, triggeringSessionID) {
+  return tableUpdate(tableName, catTransfer, "catTranID", triggeringSessionID);
 }
 
-function deleteCatTransfer(id) {
-  return tableDelete(tableName, "catTranID", id);
+function deleteCatTransfer(id, triggeringSessionID) {
+  return tableDelete(tableName, "catTranID", id, triggeringSessionID);
 }
 
 async function autoCatTransfer() {
