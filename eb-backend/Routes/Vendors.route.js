@@ -13,19 +13,22 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const result = await vendorTable.createVendor(req.body);
+      const result = await vendorTable.createVendor(req.body, req.sessionID);
       res.send(result);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const result = await vendorTable.updateVendor(req.body);
+      const result = await vendorTable.updateVendor(req.body, req.sessionID);
       res.send(result);
     })
   )
   .delete(
     asyncHandler(async (req, res) => {
-      const result = await vendorTable.deleteVendor(req.body?.vendorID);
+      const result = await vendorTable.deleteVendor(
+        req.body?.vendorID,
+        req.sessionID
+      );
       res.send(result);
     })
   );

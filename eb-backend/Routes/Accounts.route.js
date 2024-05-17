@@ -17,19 +17,28 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const newAccount = await accountTable.createAccount(req.body);
+      const newAccount = await accountTable.createAccount(
+        req.body,
+        req.sessionID
+      );
       res.send(newAccount);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const updatedAccount = await accountTable.updateAccount(req.body);
+      const updatedAccount = await accountTable.updateAccount(
+        req.body,
+        req.sessionID
+      );
       res.send(updatedAccount);
     })
   )
   .delete(
     asyncHandler(async (req, res) => {
-      const deletedAccount = await accountTable.deleteAccount(req.body?.id);
+      const deletedAccount = await accountTable.deleteAccount(
+        req.body?.id,
+        req.sessionID
+      );
       res.send(deletedAccount);
     })
   );

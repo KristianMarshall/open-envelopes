@@ -24,16 +24,21 @@ function getNetWorthCategory() {
     ORDER BY nwC.netWorthCatName;`);
 }
 
-function createNetWorthCategory(transaction) {
-  return tableInsert(tableName, transaction);
+function createNetWorthCategory(transaction, triggeringSessionID) {
+  return tableInsert(tableName, transaction, triggeringSessionID);
 }
 
-function updateNetWorthCategory(transaction) {
-  return tableUpdate(tableName, transaction, "netWorthCatID");
+function updateNetWorthCategory(transaction, triggeringSessionID) {
+  return tableUpdate(
+    tableName,
+    transaction,
+    "netWorthCatID",
+    triggeringSessionID
+  );
 }
 
-function deleteNetWorthCategory(id) {
-  return tableDelete(tableName, "netWorthCatID", id);
+function deleteNetWorthCategory(id, triggeringSessionID) {
+  return tableDelete(tableName, "netWorthCatID", id, triggeringSessionID);
 }
 
 module.exports = {
