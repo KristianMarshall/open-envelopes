@@ -1398,6 +1398,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@babel/runtime@npm:^7.24.5":
+  version: 7.24.6
+  resolution: "@babel/runtime@npm:7.24.6"
+  dependencies:
+    regenerator-runtime: "npm:^0.14.0"
+  checksum: 10c0/224ad205de33ea28979baaec89eea4c4d4e9482000dd87d15b97859365511cdd4d06517712504024f5d33a5fb9412f9b91c96f1d923974adf9359e1575cde049
+  languageName: node
+  linkType: hard
+
 "@babel/template@npm:^7.22.15, @babel/template@npm:^7.23.9":
   version: 7.23.9
   resolution: "@babel/template@npm:7.23.9"
@@ -2142,7 +2151,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/system@npm:^5.15.15":
+"@mui/system@npm:^5.15.14, @mui/system@npm:^5.15.15":
   version: 5.15.15
   resolution: "@mui/system@npm:5.15.15"
   dependencies:
@@ -2259,21 +2268,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-data-grid@npm:^6.19.11":
-  version: 6.19.11
-  resolution: "@mui/x-data-grid@npm:6.19.11"
+"@mui/x-data-grid@npm:^7.5.1":
+  version: 7.5.1
+  resolution: "@mui/x-data-grid@npm:7.5.1"
   dependencies:
-    "@babel/runtime": "npm:^7.23.2"
-    "@mui/utils": "npm:^5.14.16"
-    clsx: "npm:^2.0.0"
+    "@babel/runtime": "npm:^7.24.5"
+    "@mui/system": "npm:^5.15.14"
+    "@mui/utils": "npm:^5.15.14"
+    clsx: "npm:^2.1.1"
     prop-types: "npm:^15.8.1"
     reselect: "npm:^4.1.8"
   peerDependencies:
-    "@mui/material": ^5.4.1
-    "@mui/system": ^5.4.1
+    "@mui/material": ^5.15.14
     react: ^17.0.0 || ^18.0.0
     react-dom: ^17.0.0 || ^18.0.0
-  checksum: 10c0/883e23963dcc326c14525421470d4b14b80ad5b57c0e81744196c1e7e50d8ca3c5a1e3d9b33197bc98a29342a0a0db0fca13d8ed8291341b95435f5b2b040278
+  checksum: 10c0/27ac4b292dab55a755a816f608ba76d237027d141e7111148f5212ecd699ad246636e7a3552b5f5b8217c63de0faf6960d13d96f78edb9b8de8a6d05069600dd
   languageName: node
   linkType: hard
 
@@ -3317,6 +3326,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"clsx@npm:^2.1.1":
+  version: 2.1.1
+  resolution: "clsx@npm:2.1.1"
+  checksum: 10c0/c4c8eb865f8c82baab07e71bfa8897c73454881c4f99d6bc81585aecd7c441746c1399d08363dc096c550cceaf97bd4ce1e8854e1771e9998d9f94c4fe075839
+  languageName: node
+  linkType: hard
+
 "color-convert@npm:^1.9.0":
   version: 1.9.3
   resolution: "color-convert@npm:1.9.3"
@@ -3653,7 +3669,7 @@ __metadata:
     "@mui/material": "npm:^5.15.15"
     "@mui/system": "npm:^5.15.15"
     "@mui/x-charts": "npm:^6.19.8"
-    "@mui/x-data-grid": "npm:^6.19.11"
+    "@mui/x-data-grid": "npm:^7.5.1"
     "@mui/x-date-pickers": "npm:^6.19.9"
     "@types/react": "npm:^18.3.1"
     "@types/react-dom": "npm:^18.3.0"
