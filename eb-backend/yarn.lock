@@ -881,7 +881,7 @@ __metadata:
     eslint: "npm:^8.57.0"
     express: "npm:^4.19.2"
     express-mysql-session: "npm:^3.0.2"
-    express-rate-limit: "npm:^7.2.0"
+    express-rate-limit: "npm:^7.3.0"
     express-session: "npm:^1.18.0"
     helmet: "npm:^7.1.0"
     luxon: "npm:^3.4.4"
@@ -1064,12 +1064,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"express-rate-limit@npm:^7.2.0":
-  version: 7.2.0
-  resolution: "express-rate-limit@npm:7.2.0"
+"express-rate-limit@npm:^7.3.0":
+  version: 7.3.0
+  resolution: "express-rate-limit@npm:7.3.0"
   peerDependencies:
     express: 4 || 5 || ^5.0.0-beta.1
-  checksum: 10c0/5b3d047d14b6de40fea355be8313ea205b4c7ddaa167c3683779038b8a203a62d4d0a995b1f0bb6fc540abfd5923ac9af905d2cf748fc28af1cb24aefd6c718c
+  checksum: 10c0/ca37754fccd88560d23d46d1a33f3846c19cdc6731230ed16415e12b9c5a56e544aaa28be70a573e809ea66a90306597a49d23ab19fc10b360b1720991e7c936
   languageName: node
   linkType: hard
 
