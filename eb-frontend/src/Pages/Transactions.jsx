@@ -71,18 +71,14 @@ export default function Transactions() {
   const nextTransactionID = useRef(0);
   useSSEvents(apiRef, "transaction");
   const {
-    transactions: {
-      transactions = [],
-      accounts = [],
-      categories = [],
-      vendors = [],
-      fetching,
-    },
+    transactions: { transactions = [], accounts = [], vendors = [], fetching },
+    categories: { categories = [] },
     dispatch,
   } = useProvidedState();
 
   useEffect(() => {
     if (fetching === undefined) fetchTransactions()(dispatch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function saveTransactionRow(updatedRow, originalRow) {

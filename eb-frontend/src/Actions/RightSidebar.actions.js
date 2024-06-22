@@ -22,7 +22,7 @@ export const fetchRightSidebar = () => async (dispatch) => {
   const [accounts, categoryBalances] = await Promise.all([
     fetchWrapper({
       url: "account/balance",
-      searchParams: { filterHidden: true },
+      searchParams: { filterHidden: false },
     }),
     fetchWrapper({
       url: "category/balance",

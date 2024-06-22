@@ -40,6 +40,9 @@ export default function App() {
         },
         dashboard: {},
         transactions: {},
+        catTransfer: {},
+        categories: {},
+        history: [],
         theme: {
           darkMode,
           setDarkMode, //TODO find a better way to handle this

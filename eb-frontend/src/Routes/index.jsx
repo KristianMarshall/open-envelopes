@@ -45,7 +45,7 @@ export const mainRoutes = [
             errorElement: <Error />,
             async lazy() {
               const module = await import("../Pages/CatTransfer");
-              return { Component: module.default, loader: module.loader };
+              return { Component: module.default };
             },
           },
         ],

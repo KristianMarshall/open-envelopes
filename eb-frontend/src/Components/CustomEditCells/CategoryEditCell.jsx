@@ -8,7 +8,11 @@ const filterOptions = createFilterOptions();
 export function CategoryEditCell(props) {
   const { id, value, field, error } = props;
   const {
-    transactions: { categories, categoryMap, categoryGroupMap }, //TODO move these into the global state
+    categories: {
+      categories = [],
+      categoryMap = [],
+      categoryGroupMap = [],
+    } = {},
   } = useProvidedState();
   const apiRef = useGridApiContext();
 

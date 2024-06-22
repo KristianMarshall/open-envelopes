@@ -1,5 +1,6 @@
 import { actionTypes } from "../Actions/RightSidebar.actions";
 import { actionTypes as transactionActionTypes } from "../Actions/Transaction.actions";
+import { actionTypes as catTranActionTypes } from "../Actions/CatTransfer.actions";
 
 export default function rightSidebarReducer(state, action) {
   switch (action.type) {
@@ -134,6 +135,72 @@ export default function rightSidebarReducer(state, action) {
             return {
               ...categoryBalance,
               Balance: categoryBalance.Balance - action.payload.transactionAmt,
+            };
+          }
+          return categoryBalance;
+        }),
+      };
+    case catTranActionTypes.CAT_TRANSFER_CREATED:
+      return {
+        ...state,
+        categoryBalances: state.categoryBalances.map((categoryBalance) => {
+          if (categoryBalance.categoryID === action.payload.fromCategoryID) {
+            return {
+              ...categoryBalance,
+              Balance: categoryBalance.Balance - action.payload.catTranAmt,
+            };
+          } else if (
+            categoryBalance.categoryID === action.payload.toCategoryID
+          ) {
+            return {
+              ...categoryBalance,
+              Balance: categoryBalance.Balance + action.payload.catTranAmt,
+            };
+          }
+          return categoryBalance;
+        }),
+      };
+    case catTranActionTypes.CAT_TRANSFER_DELETED:
+      return {
+        ...state,
+        categoryBalances: state.categoryBalances.map((categoryBalance) => {
+          if (categoryBalance.categoryID === action.payload.fromCategoryID) {
+            return {
+              ...categoryBalance,
+              Balance: categoryBalance.Balance + action.payload.catTranAmt,
+            };
+          } else if (
+            categoryBalance.categoryID === action.payload.toCategoryID
+          ) {
+            return {
+              ...categoryBalance,
+              Balance: categoryBalance.Balance - action.payload.catTranAmt,
+            };
+          }
+          return categoryBalance;
+        }),
+      };
+    case catTranActionTypes.CAT_TRANSFER_UPDATED:
+      return {
+        ...state,
+        categoryBalances: state.categoryBalances.map((categoryBalance) => {
+          if (categoryBalance.categoryID === action.payload.fromCategoryID) {
+            return {
+              ...categoryBalance,
+              Balance:
+                categoryBalance.Balance +
+                action.payload.original.catTranAmt -
+                action.payload.updated.catTranAmt,
+            };
+          } else if (
+            categoryBalance.categoryID === action.payload.toCategoryID
+          ) {
+            return {
+              ...categoryBalance,
+              Balance:
+                categoryBalance.Balance +
+                action.payload.updated.catTranAmt -
+                action.payload.original.catTranAmt,
             };
           }
           return categoryBalance;

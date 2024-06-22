@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../utils/api";
 import { buildMap } from "../utils/common";
+import { fetchCategories } from "./Category.actions";
 
 export const actionTypes = {
   TRANSACTION_FETCHING: "TRANSACTION_FETCHING",
@@ -12,18 +13,14 @@ export const actionTypes = {
 
 export const fetchTransactions = () => async (dispatch) => {
   dispatch({ type: actionTypes.TRANSACTION_FETCHING });
+  fetchCategories()(dispatch);
 
-  const [transactions, accounts, categories, vendors, categoryGroups] =
-    await Promise.all([
-      fetchWrapper({ url: "transaction" }),
-      fetchWrapper({ url: "account" }),
-      fetchWrapper({ url: "category" }),
-      fetchWrapper({ url: "vendor" }),
-      fetchWrapper({ url: "category/group" }),
-    ]);
+  const [transactions, accounts, vendors] = await Promise.all([
+    fetchWrapper({ url: "transaction" }),
+    fetchWrapper({ url: "account" }),
+    fetchWrapper({ url: "vendor" }),
+  ]);
 
-  const categoryMap = buildMap(categories, "categoryID");
-  const categoryGroupMap = buildMap(categoryGroups, "catGroupID");
   const accountMap = buildMap(accounts, "accountID");
   const vendorMap = buildMap(vendors, "vendorID");
 
@@ -33,12 +30,8 @@ export const fetchTransactions = () => async (dispatch) => {
       transactions,
       accounts,
       accountMap,
-      categories,
-      categoryMap,
       vendors,
       vendorMap,
-      categoryGroups,
-      categoryGroupMap,
     },
   });
 };
