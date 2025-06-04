@@ -1,7 +1,7 @@
 {
   "name": "envelope-budget",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --debug hmr",
@@ -10,35 +10,35 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@emotion/babel-plugin": "^11.11.0",
-    "@emotion/react": "^11.11.4",
-    "@emotion/styled": "^11.11.5",
-    "@fontsource/roboto": "^5.0.13",
-    "@mui/icons-material": "^5.15.15",
-    "@mui/material": "^5.15.15",
-    "@mui/system": "^5.15.15",
+    "@emotion/babel-plugin": "^11.13.5",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@fontsource/roboto": "^5.2.5",
+    "@mui/icons-material": "^5.17.1",
+    "@mui/material": "^5.17.1",
+    "@mui/system": "^5.17.1",
     "@mui/x-charts": "^6.19.8",
-    "@mui/x-data-grid": "^6.19.11",
-    "@mui/x-date-pickers": "^6.19.9",
+    "@mui/x-data-grid": "^6.20.4",
+    "@mui/x-date-pickers": "^6.20.2",
     "base64url": "^3.0.1",
     "fast-formula-parser": "^1.0.19",
-    "luxon": "^3.4.4",
+    "luxon": "^3.6.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.23.0"
+    "react-router-dom": "^6.30.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.1",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.2.1",
-    "eslint": "^8.57.0",
-    "eslint-plugin-react": "^7.34.1",
+    "@types/react": "^18.3.23",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.5.1",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^4.6.2",
-    "eslint-plugin-react-refresh": "^0.4.6",
-    "vite": "^5.2.10",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "vite": "^5.4.19",
     "vite-plugin-pwa": "^0.19.8",
-    "workbox-build": "^7.1.0",
-    "workbox-window": "^7.1.0"
+    "workbox-build": "^7.3.0",
+    "workbox-window": "^7.3.0"
   },
   "packageManager": "yarn@4.1.1"
 }

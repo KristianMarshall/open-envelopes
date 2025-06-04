@@ -35,6 +35,11 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port: 3000,
       host: true,
+      allowedHosts: [
+        "localhost",
+        "devbudget.ourhippocampus.ca",
+        "budget.ourhippocampus.ca",
+      ],
       open: env?.VITE_APP_OPEN_BROWSER === "true",
       /* proxy: {
         "/api": "http://localhost:3003",

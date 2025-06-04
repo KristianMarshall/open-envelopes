@@ -18,6 +18,7 @@ import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
+import packageInfo from "../../../package.json";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   const location = useLocation();
@@ -72,6 +73,17 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
                 <DeveloperMode />
               </>
             )}
+            <Typography
+              variant="caption"
+              sx={{
+                textAlign: "center",
+                p: 1,
+                opacity: 0.7,
+                mt: "auto",
+              }}
+            >
+              v{packageInfo.version}
+            </Typography>
           </Typography>
           <IconButton
             color="inherit"
