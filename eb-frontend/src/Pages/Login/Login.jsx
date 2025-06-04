@@ -97,7 +97,7 @@ export default function Login({ open = true, setOpen }) {
               name="email"
               type="text"
               id="email"
-              autoComplete={"email username"}
+              autoComplete={"given-name"}
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
