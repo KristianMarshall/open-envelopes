@@ -18,7 +18,7 @@ router.get("/events", (req, res) => {
   });
   res.flushHeaders();
 
-  clients.push(res);
+  clients.push({ res, sessionID: req.sessionID });
 
   // If the client closes the connection, stop sending events
   req.on("close", () => {
@@ -26,11 +26,12 @@ router.get("/events", (req, res) => {
   });
 });
 
-const sendEvent = (event) => {
+const sendEvent = (event, triggeringSessionID) => {
   clients.forEach((client) => {
+    if (client.sessionID === triggeringSessionID) return;
     console.log("Sending event to client");
-    client.write(`data: ${JSON.stringify(event)}\n\n`);
-    client.flush();
+    client.res.write(`data: ${JSON.stringify(event)}\n\n`);
+    client.res.flush();
   });
 };
 

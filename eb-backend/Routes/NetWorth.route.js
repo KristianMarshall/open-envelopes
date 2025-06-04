@@ -14,13 +14,19 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const result = await netWorthTable.createNetWorthTransaction(req.body);
+      const result = await netWorthTable.createNetWorthTransaction(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const result = await netWorthTable.updateNetWorthTransaction(req.body);
+      const result = await netWorthTable.updateNetWorthTransaction(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
@@ -29,7 +35,10 @@ router
       if (req.body.id === undefined || isNaN(req.body.id))
         throw new ApiError(400, "Invalid net worth transaction ID provided.");
 
-      const result = await netWorthTable.deleteNetWorthTransaction(req.body.id);
+      const result = await netWorthTable.deleteNetWorthTransaction(
+        req.body.id,
+        req.sessionID
+      );
 
       if (result.affectedRows === 0)
         throw new ApiError(400, "Net worth transaction not found.");

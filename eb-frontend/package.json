@@ -13,32 +13,32 @@
     "@emotion/babel-plugin": "^11.11.0",
     "@emotion/react": "^11.11.4",
     "@emotion/styled": "^11.11.5",
-    "@fontsource/roboto": "^5.0.12",
+    "@fontsource/roboto": "^5.0.13",
     "@mui/icons-material": "^5.15.15",
     "@mui/material": "^5.15.15",
     "@mui/system": "^5.15.15",
     "@mui/x-charts": "^6.19.8",
-    "@mui/x-data-grid": "^6.19.10",
+    "@mui/x-data-grid": "^6.19.11",
     "@mui/x-date-pickers": "^6.19.9",
     "base64url": "^3.0.1",
     "fast-formula-parser": "^1.0.19",
     "luxon": "^3.4.4",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.22.3"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.23.0"
   },
   "devDependencies": {
-    "@types/react": "^18.2.79",
-    "@types/react-dom": "^18.2.25",
+    "@types/react": "^18.3.1",
+    "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.2.1",
     "eslint": "^8.57.0",
     "eslint-plugin-react": "^7.34.1",
-    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-react-refresh": "^0.4.6",
-    "vite": "^5.2.9",
+    "vite": "^5.2.10",
     "vite-plugin-pwa": "^0.19.8",
-    "workbox-build": "^7.0.0",
-    "workbox-window": "^7.0.0"
+    "workbox-build": "^7.1.0",
+    "workbox-window": "^7.1.0"
   },
   "packageManager": "yarn@4.1.1"
 }

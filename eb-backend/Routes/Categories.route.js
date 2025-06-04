@@ -15,19 +15,28 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const result = await categoryTable.createCategory(req.body);
+      const result = await categoryTable.createCategory(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const result = await categoryTable.updateCategory(req.body);
+      const result = await categoryTable.updateCategory(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
   .delete(
     asyncHandler(async (req, res) => {
-      const result = await categoryTable.deleteCategory(req.body);
+      const result = await categoryTable.deleteCategory(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   );
@@ -42,14 +51,20 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const result = await categoryTable.createCategoryGroup(req.body);
+      const result = await categoryTable.createCategoryGroup(
+        req.body,
+        req.sessionID
+      );
       res.send(result);
     })
   )
   .patch(
     asyncHandler(async (req, res, next) => {
       try {
-        const result = await categoryTable.updateCategoryGroup(req.body);
+        const result = await categoryTable.updateCategoryGroup(
+          req.body,
+          req.sessionID
+        );
         res.send(result);
       } catch (error) {
         next(error);

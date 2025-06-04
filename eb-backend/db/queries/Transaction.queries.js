@@ -22,16 +22,21 @@ function getTransactions(page, take) {
   return querySql(query, values);
 }
 
-function createTransaction(transaction) {
-  return tableInsert(tableName, transaction);
+function createTransaction(transaction, triggeringSessionID) {
+  return tableInsert(tableName, transaction, triggeringSessionID);
 }
 
-function updateTransaction(transaction) {
-  return tableUpdate(tableName, transaction, "transactionID");
+function updateTransaction(transaction, triggeringSessionID) {
+  return tableUpdate(
+    tableName,
+    transaction,
+    "transactionID",
+    triggeringSessionID
+  );
 }
 
-function deleteTransaction(id) {
-  return tableDelete(tableName, "transactionID", id);
+function deleteTransaction(id, triggeringSessionID) {
+  return tableDelete(tableName, "transactionID", id, triggeringSessionID);
 }
 
 module.exports = {
