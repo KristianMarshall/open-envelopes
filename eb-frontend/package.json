@@ -18,7 +18,7 @@
     "@mui/material": "^5.17.1",
     "@mui/system": "^5.17.1",
     "@mui/x-charts": "^6.19.8",
-    "@mui/x-data-grid": "^6.20.4",
+    "@mui/x-data-grid": "^8.11.1",
     "@mui/x-date-pickers": "^6.20.2",
     "base64url": "^3.0.1",
     "fast-formula-parser": "^1.0.19",
