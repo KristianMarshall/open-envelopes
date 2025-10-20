@@ -19,7 +19,7 @@
     "@mui/system": "^5.17.1",
     "@mui/x-charts": "^6.19.8",
     "@mui/x-data-grid": "^6.20.4",
-    "@mui/x-date-pickers": "^6.20.2",
+    "@mui/x-date-pickers": "^8.14.1",
     "base64url": "^3.0.1",
     "fast-formula-parser": "^1.0.19",
     "luxon": "^3.6.1",
