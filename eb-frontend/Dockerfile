@@ -2,7 +2,7 @@ FROM node:20-bullseye AS build
 
 # Prepare app directory and install dependencies
 WORKDIR /app
-COPY package.json yarn.lock .yarnrc.yml .yarn ./
+COPY package.json yarn.lock .yarnrc.yml ./
 RUN corepack enable && yarn install --frozen-lockfile
 
 # Copy the rest of the source and produce the production build
