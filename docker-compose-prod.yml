@@ -21,12 +21,9 @@ services:
     command: dumb-init yarn start
   # Setup client container
   prod-frontend:
-    image: lscr.io/linuxserver/nginx
-    expose:
-      - 880
+    build:
+      context: ./eb-frontend
     ports:
       - 880:80
-    volumes:
-      - /mnt/user/appdata/nginx:/config
-    links:
+    depends_on:
       - prod-backend

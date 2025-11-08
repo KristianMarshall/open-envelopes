@@ -1,16 +1,22 @@
-FROM node:20-bullseye
+FROM node:20-bullseye AS build
 
-RUN apt-get update && apt-get install -y --no-install-recommends dumb-init
-
-# Create app directory
+# Prepare app directory and install dependencies
 WORKDIR /app
+COPY package.json yarn.lock .yarnrc.yml ./
+RUN corepack enable && yarn install --frozen-lockfile
 
-# Bundle app source
+# Copy the rest of the source and produce the production build
 COPY . .
+RUN yarn build
 
-#enable newer yarn version
-RUN corepack enable
+FROM nginx:1.27-alpine
 
-RUN yarn install
+RUN apk add --no-cache dumb-init
 
-CMD [ "dumb-init", "yarn", "dev" ]
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["nginx", "-g", "daemon off;"]
