@@ -1,7 +1,7 @@
 SET 
 	@numOfPaycheques = IFNULL((
 		SELECT catTranAutoTran FROM categoryTransfer 
-		WHERE month(catTranDate) = month(CURDATE()) AND (NOT catTranAutoTran IS NULL)
+		WHERE month(catTranDate) = month(CURDATE()) AND year(catTranDate) = year(CURDATE()) AND (NOT catTranAutoTran IS NULL)
 		ORDER BY catTranDate DESC, catTranID DESC
 		LIMIT 1
 	), 0);
