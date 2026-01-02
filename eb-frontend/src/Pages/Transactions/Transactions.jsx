@@ -27,10 +27,17 @@ import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
 
 const TRANSACTION_SORT_MODEL = [{ field: "sortOrder", sort: "desc" }];
-const DATE_SORT_SCALE = 1e13; // keeps priority buckets separate from date value
+// 1e13 ms ≈ 317 years, far larger than any realistic date span, so priority tiers never overlap
+const DATE_SORT_SCALE = 1e13;
 const PENDING_PRIORITY = 2;
 const NEW_ROW_PRIORITY = 1;
 const DEFAULT_PRIORITY = 0;
+
+const parseTransactionDate = (row) => {
+  if (row?.transactionDate instanceof DateTime) return row.transactionDate;
+  const parsed = DateTime.fromISO(row?.transactionDate || "");
+  return parsed.isValid ? parsed : null;
+};
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -198,11 +205,8 @@ export default function Transactions() {
           : isNew
           ? NEW_ROW_PRIORITY
           : DEFAULT_PRIORITY;
-        const dateValue =
-          params.row?.transactionDate instanceof DateTime
-            ? params.row.transactionDate
-            : DateTime.fromISO(params.row?.transactionDate || "");
-        const safeDate = dateValue?.isValid ? dateValue.toMillis() : 0;
+        const dateValue = parseTransactionDate(params.row);
+        const safeDate = dateValue ? dateValue.toMillis() : 0;
         return priority * DATE_SORT_SCALE + safeDate;
       },
       sortable: true,
