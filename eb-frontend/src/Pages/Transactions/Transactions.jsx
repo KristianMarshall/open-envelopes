@@ -27,6 +27,7 @@ import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
 
 const TRANSACTION_SORT_MODEL = [{ field: "sortOrder", sort: "desc" }];
+const DATE_SORT_SCALE = 1e13; // keeps priority buckets separate from date value
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -193,8 +194,9 @@ export default function Transactions() {
         const date =
           params.row?.transactionDate instanceof DateTime
             ? params.row.transactionDate.toMillis()
-            : new Date(params.row?.transactionDate).getTime();
-        return priority * 1e13 + (Number.isFinite(date) ? date : 0);
+            : Date.parse(params.row?.transactionDate);
+        const safeDate = Number.isFinite(date) ? date : 0;
+        return priority * DATE_SORT_SCALE + safeDate;
       },
       sortable: true,
       filterable: false,
