@@ -192,7 +192,7 @@ export default function Transactions() {
 
   useEffect(() => {
     apiRef.current.setSortModel(TRANSACTION_SORT_MODEL);
-  }, [apiRef, TRANSACTION_SORT_MODEL]);
+  }, [apiRef]);
 
   const columns = [
     {
@@ -214,7 +214,7 @@ export default function Transactions() {
       filterable: false,
       hideable: false,
       disableColumnMenu: true,
-      width: 0,
+      width: 0, // kept hidden via columnVisibilityModel
     },
     {
       field: "transactionDate",
