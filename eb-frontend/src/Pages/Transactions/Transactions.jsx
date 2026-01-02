@@ -27,11 +27,12 @@ import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
 
 const TRANSACTION_SORT_MODEL = [{ field: "sortOrder", sort: "desc" }];
-// 1e13 ms ≈ 317 years, far larger than any realistic date span, so priority tiers never overlap
+// 1e13 ms ≈ 317 years; spacing priorities by this amount keeps date offsets from altering priority tiers
 const DATE_SORT_SCALE = 1e13;
 const PENDING_PRIORITY = 2;
 const NEW_ROW_PRIORITY = 1;
 const DEFAULT_PRIORITY = 0;
+const UNKNOWN_DATE_VALUE = Number.MIN_SAFE_INTEGER;
 
 const parseTransactionDate = (row) => {
   if (row?.transactionDate instanceof DateTime) return row.transactionDate;
@@ -191,7 +192,7 @@ export default function Transactions() {
 
   useEffect(() => {
     apiRef.current.setSortModel(TRANSACTION_SORT_MODEL);
-  }, [apiRef]);
+  }, [apiRef, TRANSACTION_SORT_MODEL]);
 
   const columns = [
     {
@@ -206,7 +207,7 @@ export default function Transactions() {
           ? NEW_ROW_PRIORITY
           : DEFAULT_PRIORITY;
         const dateValue = parseTransactionDate(params.row);
-        const safeDate = dateValue ? dateValue.toMillis() : 0;
+        const safeDate = dateValue ? dateValue.toMillis() : UNKNOWN_DATE_VALUE;
         return priority * DATE_SORT_SCALE + safeDate;
       },
       sortable: true,
