@@ -28,6 +28,9 @@ import useSSEvents from "../../Hooks/useSSEvents";
 
 const TRANSACTION_SORT_MODEL = [{ field: "sortOrder", sort: "desc" }];
 const DATE_SORT_SCALE = 1e13; // keeps priority buckets separate from date value
+const PENDING_PRIORITY = 2;
+const NEW_ROW_PRIORITY = 1;
+const DEFAULT_PRIORITY = 0;
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -189,12 +192,14 @@ export default function Transactions() {
       headerName: "Sort Order",
       valueGetter: (params) => {
         const priority =
-          (Number(params.row?.transactionPending) ? 2 : 0) +
-          (params.row?.newRow ? 1 : 0);
+          (Number(params.row?.transactionPending)
+            ? PENDING_PRIORITY
+            : DEFAULT_PRIORITY) +
+          (params.row?.newRow ? NEW_ROW_PRIORITY : DEFAULT_PRIORITY);
         const date =
           params.row?.transactionDate instanceof DateTime
             ? params.row.transactionDate.toMillis()
-            : Date.parse(params.row?.transactionDate);
+            : DateTime.fromISO(params.row?.transactionDate || "").toMillis();
         const safeDate = Number.isFinite(date) ? date : 0;
         return priority * DATE_SORT_SCALE + safeDate;
       },
