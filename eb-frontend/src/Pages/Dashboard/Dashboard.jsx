@@ -11,7 +11,7 @@ import { Add, Delete } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
 import { dataGridCurrency } from "../../utils/common";
-import Grid from "@mui/material/Unstable_Grid2";
+import Grid from "@mui/material/Grid";
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();

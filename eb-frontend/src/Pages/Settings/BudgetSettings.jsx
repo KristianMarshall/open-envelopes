@@ -4,7 +4,7 @@ import {
   GridToolbarContainer,
   useGridApiRef,
 } from "@mui/x-data-grid";
-import Grid from "@mui/material/Unstable_Grid2";
+import Grid from "@mui/material/Grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";

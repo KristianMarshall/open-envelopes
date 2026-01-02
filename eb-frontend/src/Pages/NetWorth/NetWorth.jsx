@@ -28,7 +28,7 @@ import {
   ChartsYAxis,
   LinePlot,
   MarkPlot,
-  ResponsiveChartContainer,
+  ChartContainer,
 } from "@mui/x-charts";
 import {
   currencyFormatterNoCents,
@@ -283,7 +283,7 @@ export default function NetWorth() {
           label="Stack"
         />
       </Stack>
-      <ResponsiveChartContainer
+      <ChartContainer
         margin={{ right: legendSwitch ? 250 : 0 }}
         dataset={paddedNetWorthReport}
         height={400} //TODO: make this responsive
@@ -357,7 +357,7 @@ export default function NetWorth() {
           y={0}
           lineStyle={{ stroke: theme.palette.grey[700] }}
         />
-      </ResponsiveChartContainer>
+      </ChartContainer>
       <StripedDataGrid
         apiRef={apiRef}
         rows={[...netWorthTransactions, ...newRows]}

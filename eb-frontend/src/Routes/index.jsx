@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import { routes } from "./routes";
 import { Login } from "../Pages/Login";
 //Layouts

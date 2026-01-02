@@ -4,7 +4,7 @@ import {
   LinePlot,
   ChartsXAxis,
   ChartsYAxis,
-  ResponsiveChartContainer,
+  ChartContainer,
   ChartsReferenceLine,
   ChartsTooltip,
   ChartsAxisHighlight,
@@ -19,7 +19,7 @@ import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/MonthSelector";
 import { Stack, useTheme } from "@mui/system";
 import { DateTime } from "luxon";
-import Grid from "@mui/material/Unstable_Grid2";
+import Grid from "@mui/material/Grid";
 import {
   Checkbox,
   FormControl,
@@ -259,7 +259,7 @@ export default function AccountReports() {
       </Grid>
       {
         <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
-          <ResponsiveChartContainer
+          <ChartContainer
             margin={{ right: legendSwitch ? 250 : 0 }}
             dataset={paddedAccountActivity}
             height={400} //TODO: make this responsive
@@ -333,11 +333,11 @@ export default function AccountReports() {
               y={0}
               lineStyle={{ stroke: theme.palette.grey[700] }}
             />
-          </ResponsiveChartContainer>
+          </ChartContainer>
         </Grid>
       }
       <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
-        <ResponsiveChartContainer
+        <ChartContainer
           margin={{ right: legendSwitch ? 250 : 0 }}
           dataset={paddedAccountBalance}
           colors={mangoFusionPalette}
@@ -388,7 +388,7 @@ export default function AccountReports() {
             y={0}
             lineStyle={{ stroke: theme.palette.grey[700] }}
           />
-        </ResponsiveChartContainer>
+        </ChartContainer>
       </Grid>
     </Grid>
   );
