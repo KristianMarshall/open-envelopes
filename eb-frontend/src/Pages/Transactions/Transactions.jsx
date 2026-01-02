@@ -184,7 +184,7 @@ export default function Transactions() {
 
   useEffect(() => {
     apiRef.current.setSortModel(TRANSACTION_SORT_MODEL);
-  }, []);
+  }, [apiRef]);
 
   const columns = [
     {
@@ -193,10 +193,11 @@ export default function Transactions() {
       valueGetter: (params) => {
         const isPending = Boolean(params.row?.transactionPending);
         const isNew = Boolean(params.row?.newRow);
-        const priority = Math.max(
-          isPending ? PENDING_PRIORITY : DEFAULT_PRIORITY,
-          isNew ? NEW_ROW_PRIORITY : DEFAULT_PRIORITY
-        );
+        const priority = isPending
+          ? PENDING_PRIORITY
+          : isNew
+          ? NEW_ROW_PRIORITY
+          : DEFAULT_PRIORITY;
         const dateValue =
           params.row?.transactionDate instanceof DateTime
             ? params.row.transactionDate
