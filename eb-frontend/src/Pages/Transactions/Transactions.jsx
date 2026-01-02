@@ -192,15 +192,15 @@ export default function Transactions() {
       headerName: "Sort Order",
       valueGetter: (params) => {
         const priority =
-          (Number(params.row?.transactionPending)
+          (params.row?.transactionPending
             ? PENDING_PRIORITY
             : DEFAULT_PRIORITY) +
           (params.row?.newRow ? NEW_ROW_PRIORITY : DEFAULT_PRIORITY);
-        const date =
+        const dateValue =
           params.row?.transactionDate instanceof DateTime
-            ? params.row.transactionDate.toMillis()
-            : DateTime.fromISO(params.row?.transactionDate || "").toMillis();
-        const safeDate = Number.isFinite(date) ? date : 0;
+            ? params.row.transactionDate
+            : DateTime.fromISO(params.row?.transactionDate || "");
+        const safeDate = dateValue?.isValid ? dateValue.toMillis() : 0;
         return priority * DATE_SORT_SCALE + safeDate;
       },
       sortable: true,
