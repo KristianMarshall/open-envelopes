@@ -11,7 +11,7 @@ import {
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
 import {
@@ -25,6 +25,8 @@ import {
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
+
+const TRANSACTION_SORT_MODEL = [{ field: "sortOrder", sort: "desc" }];
 
 //TODO: move to stripedDataGrid
 function TableToolbar({ nextTransactionID }) {
@@ -48,7 +50,7 @@ function TableToolbar({ nextTransactionID }) {
               transactionPending: 0,
               newRow: true,
             };
-            apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+            apiRef.current.setSortModel(TRANSACTION_SORT_MODEL);
             apiRef.current.updateRows([newRow]);
             apiRef.current.startRowEditMode({
               id: newRow.transactionID,
@@ -156,7 +158,7 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
     newRow: true,
     skipRowEqualCheck: true,
   };
-  apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+  apiRef.current.setSortModel(TRANSACTION_SORT_MODEL);
   apiRef.current.updateRows([newRow]);
 
   //Start editing the new row
@@ -176,7 +178,30 @@ export default function Transactions() {
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
 
+  useEffect(() => {
+    apiRef.current.setSortModel(TRANSACTION_SORT_MODEL);
+  }, [apiRef]);
+
   const columns = [
+    {
+      field: "sortOrder",
+      headerName: "Sort Order",
+      valueGetter: (params) => {
+        const priority =
+          (Number(params.row?.transactionPending) ? 2 : 0) +
+          (params.row?.newRow ? 1 : 0);
+        const date =
+          params.row?.transactionDate instanceof DateTime
+            ? params.row.transactionDate.toMillis()
+            : new Date(params.row?.transactionDate).getTime();
+        return priority * 1e13 + (Number.isFinite(date) ? date : 0);
+      },
+      sortable: true,
+      filterable: false,
+      hideable: false,
+      disableColumnMenu: true,
+      width: 0,
+    },
     {
       field: "transactionDate",
       headerName: "Date",
@@ -304,12 +329,14 @@ export default function Transactions() {
           return savedRow;
         } else return originalRow;
       }}
+      sortModel={TRANSACTION_SORT_MODEL}
       initialState={{
         sorting: {
-          sortModel: [{ field: "newRow", sort: "desc" }],
+          sortModel: TRANSACTION_SORT_MODEL,
         },
         columns: {
           columnVisibilityModel: {
+            sortOrder: false,
             newRow: false,
           },
         },
