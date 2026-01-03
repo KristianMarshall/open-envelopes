@@ -212,9 +212,7 @@ export function BudgetSettings() {
       width: 150,
       sortable: false,
       editable: true,
-      valueFormatter: () => {
-        return "";
-      },
+      valueFormatter: () => "",
     },
     {
       field: "categoryHidden",

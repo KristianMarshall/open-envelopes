@@ -5,13 +5,13 @@ export const dateColumn = {
   type: "date",
   width: 150,
   editable: true,
-  valueGetter: (params) => {
-    if (!params.value) return params.value;
-    return DateTime.fromISO(params.value);
+  valueGetter: (value) => {
+    if (!value) return value;
+    return DateTime.fromISO(value);
   },
-  valueFormatter: (params) => {
-    if (!params.value) return params.value;
-    return params.value.toLocaleString({
+  valueFormatter: (value) => {
+    if (!value) return value;
+    return value.toLocaleString({
       weekday: "short",
       month: "short",
       day: "2-digit",
