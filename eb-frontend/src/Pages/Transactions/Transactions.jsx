@@ -35,7 +35,9 @@ import {
 import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
 
-async function saveTransactionRow(updatedRow, apiRef) {
+const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
+
+async function saveTransactionRow(updatedRow) {
   //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
     const response = await fetchWrapper({
@@ -50,11 +52,9 @@ async function saveTransactionRow(updatedRow, apiRef) {
         vendorID: updatedRow.vendorID || undefined,
         newRow: undefined,
         transactionID: undefined,
+        gridRowID: undefined,
       },
     });
-
-    //delete temp row
-    apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
 
     updatedRow.newRow = false;
     updatedRow.transactionID = response.insertId;
@@ -70,6 +70,7 @@ async function saveTransactionRow(updatedRow, apiRef) {
             ? updatedRow.transactionDate.toISODate()
             : updatedRow.transactionDate,
         newRow: undefined,
+        gridRowID: undefined,
       },
     });
   }
@@ -90,10 +91,11 @@ async function deleteTransactionRow(row, apiRef, revalidator) {
 }
 
 async function splitTransactionRow(row, apiRef, nextTransactionID) {
-  const rowMode = apiRef.current.getRowMode(row.transactionID);
+  const gridRowID = getTransactionGridRowId(row);
+  const rowMode = apiRef.current.getRowMode(gridRowID);
   const currentRow =
     rowMode === "edit"
-      ? apiRef.current.getRowWithUpdatedValues(row.transactionID)
+      ? apiRef.current.getRowWithUpdatedValues(gridRowID)
       : row;
 
   const transactionTotal = currentRow.transactionAmt;
@@ -103,7 +105,9 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
     : (currentRow.transactionMemo || "") + "(split)";
 
   if (rowMode === "edit")
-    await apiRef.current.stopRowEditMode({ id: currentRow.transactionID });
+    await apiRef.current.stopRowEditMode({
+      id: getTransactionGridRowId(currentRow),
+    });
 
   //Update original row with half the amount
   currentRow.transactionAmt = Number(
@@ -117,6 +121,7 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
   //Create new split row with half the amount
   let newRow = {
     transactionID: nextTransactionID,
+    gridRowID: nextTransactionID,
     transactionDate: currentRow.transactionDate,
     transactionAmt: transactionTotal - currentRow.transactionAmt,
     categoryID: currentRow.categoryID,
@@ -136,7 +141,7 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
     fieldToFocus: "categoryID",
   });
 
-  saveTransactionRow(currentRow, apiRef);
+  saveTransactionRow(currentRow);
 }
 
 function TransactionsToolbar({ onAddRow }) {
@@ -191,13 +196,15 @@ export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const nextTransactionID = useRef(0);
-  useSSEvents(apiRef, "transaction");
+  useSSEvents(apiRef, "transaction", "transactionID");
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
 
   const handleAddRow = () => {
+    const transactionID = nextTransactionID.current--;
     const newRow = {
-      transactionID: nextTransactionID.current--,
+      transactionID,
+      gridRowID: transactionID,
       transactionDate: DateTime.now(),
       categoryID: "",
       accountID: "",
@@ -314,7 +321,7 @@ export default function Transactions() {
     <Box>
       <StripedDataGrid
         apiRef={apiRef}
-        getRowId={(row) => row.transactionID}
+        getRowId={getTransactionGridRowId}
         rows={tableData}
         columns={columns}
         autoPageSize
@@ -343,7 +350,7 @@ export default function Transactions() {
             !equalRow(updatedRow, originalRow)
           ) {
             delete updatedRow.skipRowEqualCheck;
-            const savedRow = await saveTransactionRow(updatedRow, apiRef);
+            const savedRow = await saveTransactionRow(updatedRow);
             //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
             revalidator.revalidate();
             return savedRow;

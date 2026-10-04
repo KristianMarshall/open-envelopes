@@ -16,7 +16,6 @@ import {
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/MonthSelector";
 import { Stack, useTheme } from "@mui/system";
-import { DateTime } from "luxon";
 import Grid from "@mui/material/Grid";
 import {
   Checkbox,
@@ -120,7 +119,7 @@ export default function AccountReports() {
       paddedAccountActivity.map((row) =>
         Object.fromEntries(
           Object.entries(row).map(([key, value]) => {
-            if (key === "date") return [key, value];
+            if (key === "date") return [key, value.toFormat("LLL yyyy")];
             if (value === null || value === undefined) return [key, 0];
             if (typeof value === "number" && !Number.isFinite(value))
               return [key, 0];
@@ -136,7 +135,7 @@ export default function AccountReports() {
       paddedAccountBalance.map((row) =>
         Object.fromEntries(
           Object.entries(row).map(([key, value]) => {
-            if (key === "date") return [key, value];
+            if (key === "date") return [key, value.toFormat("LLL yyyy")];
             if (value === null || value === undefined) return [key, 0];
             if (typeof value === "number" && !Number.isFinite(value))
               return [key, 0];
@@ -281,9 +280,9 @@ export default function AccountReports() {
             xAxis={[
               {
                 id: "months",
-                dataKey: "date",
+                data: sanitizedAccountActivity.map((row) => row.date),
                 scaleType: "band",
-                valueFormatter: (value) => value.toFormat("LLL yyyy"),
+                height: 56,
               },
             ]}
             yAxis={[
@@ -291,6 +290,7 @@ export default function AccountReports() {
                 id: "dollars",
                 scaleType: "linear",
                 valueFormatter: formatCurrency,
+                width: 80,
               },
             ]}
             series={[
@@ -329,9 +329,9 @@ export default function AccountReports() {
             <ChartsWrapper
               legendDirection="vertical"
               legendPosition={{ horizontal: "end", vertical: "top" }}
-              hideLegend={!legendSwitch}
+              // hideLegend={!legendSwitch}
             >
-              <ChartsLegend direction="vertical" />
+              {legendSwitch && <ChartsLegend direction="vertical" />}
               <ChartsSurface>
                 <BarPlot />
                 <LinePlot />
@@ -363,10 +363,9 @@ export default function AccountReports() {
             xAxis={[
               {
                 id: "months",
-                dataKey: "date",
+                data: sanitizedAccountBalance.map((row) => row.date),
                 scaleType: "band",
-                valueFormatter: (value) =>
-                  DateTime.fromISO(value).toFormat("LLL yyyy"),
+                height: 56,
               },
             ]}
             yAxis={[
@@ -374,6 +373,7 @@ export default function AccountReports() {
                 id: "dollars",
                 scaleType: "linear",
                 valueFormatter: formatCurrency,
+                width: 80,
               },
             ]}
             series={
@@ -390,12 +390,14 @@ export default function AccountReports() {
             <ChartsWrapper
               legendDirection="vertical"
               legendPosition={{ horizontal: "end", vertical: "top" }}
-              hideLegend={!legendSwitch}
+              // hideLegend={!legendSwitch}
             >
-              <ChartsLegend
-                direction="vertical"
-                slotProps={{ legend: { padding: { right: 85 } } }}
-              />
+              {legendSwitch && (
+                <ChartsLegend
+                  direction="vertical"
+                  slotProps={{ legend: { padding: { right: 85 } } }}
+                />
+              )}
               <ChartsSurface>
                 <BarPlot />
                 <ChartsXAxis label="Month" position="bottom" axisId="months" />

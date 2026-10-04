@@ -40,6 +40,7 @@ async function insertCatTransferRow(
   nextId,
   newRow = {
     catTranID: nextId,
+    gridRowID: nextId,
     catTranDate: DateTime.now(),
     fromCategoryID: 1, //Available to Budget
     toCategoryID: "",
@@ -48,10 +49,10 @@ async function insertCatTransferRow(
 ) {
   apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
   apiRef.current.updateRows([newRow]);
-  apiRef.current.startRowEditMode({ id: newRow.catTranID });
+  apiRef.current.startRowEditMode({ id: newRow.gridRowID ?? newRow.catTranID });
 }
 
-async function saveCatTransferRow(updatedRow, apiRef) {
+async function saveCatTransferRow(updatedRow) {
   //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
     const response = await fetchWrapper({
@@ -62,11 +63,9 @@ async function saveCatTransferRow(updatedRow, apiRef) {
         catTranDate: updatedRow.catTranDate.toISODate(),
         newRow: undefined,
         catTranID: undefined,
+        gridRowID: undefined,
       },
     });
-
-    //delete temp row
-    apiRef.current.updateRows([{ ...updatedRow, _action: "delete" }]);
 
     updatedRow.newRow = false;
     updatedRow.catTranID = response.insertId;
@@ -78,6 +77,7 @@ async function saveCatTransferRow(updatedRow, apiRef) {
         ...updatedRow,
         catTranDate: updatedRow.catTranDate.toISODate(),
         newRow: undefined,
+        gridRowID: undefined,
       },
     });
   }
@@ -100,7 +100,7 @@ async function deleteCatTransferRow(row, apiRef, revalidator) {
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const revalidator = useRevalidator();
-  useSSEvents(apiRef, "categoryTransfer");
+  useSSEvents(apiRef, "categoryTransfer", "catTranID");
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
   const [density, setDensity] = useState("compact");
@@ -271,7 +271,7 @@ export default function CatTransfer() {
     <>
       <StripedDataGrid
         apiRef={apiRef}
-        getRowId={(row) => row.catTranID}
+        getRowId={(row) => row.gridRowID ?? row.catTranID}
         rows={tableData}
         columns={columns}
         showToolbar
@@ -284,7 +284,7 @@ export default function CatTransfer() {
         disableRowSelectionOnClick
         processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
-            const savedRow = await saveCatTransferRow(updatedRow, apiRef);
+            const savedRow = await saveCatTransferRow(updatedRow);
             //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
             revalidator.revalidate();
             return savedRow;

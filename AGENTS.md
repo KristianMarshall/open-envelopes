@@ -90,17 +90,39 @@ const response = await fetchWrapper({
 
 ### DataGrid
 
-- MUI X DataGrid v8 with custom columns from `Components/CustomColumns/`
+- Current UI dependencies are Material UI 7.3.11 and MUI X 8.29.3 (confirm `package.json` and `yarn.lock` before applying version-specific guidance).
+- Use MUI X Data Grid v8 with custom columns from `Components/CustomColumns/`
 - Custom edit cells in `Components/CustomEditCells/`
 - Use `StripedDataGrid` wrapper for striped rows
 - Auto-update via `useSSEvents` hook with `tableApiRef.current.updateRows()`
+- Pass `showToolbar` whenever a grid should display its toolbar, including when providing a custom `slots.toolbar`.
+- Compose custom toolbars with X `Toolbar` and `ToolbarButton`; use `ToolbarButton` for toolbar actions so keyboard roving focus works. When rendering a Material `Button`, spread the render props and call its supplied `onClick` before the action handler.
+- Use the v8 `QuickFilter`, `QuickFilterTrigger`, `QuickFilterControl`, and `QuickFilterClear` components instead of deprecated `GridToolbarQuickFilter`. Keep filters collapsed by default when matching the compact search-icon control. Give the trigger, input, and clear button accessible names.
+- When customizing `QuickFilterControl`, render Material `TextField` through its `render` prop and map the control ref to `inputRef`; putting the ref on the TextField root does not focus the input. Forward Quick Filter `slotProps` and put the input's accessible name in `slotProps.htmlInput`.
+- Use `ExportCsv` for CSV export. MUI X v8 removed the density selector from the default toolbar; for a custom density control, use the grid's `density` value with a controlled selection component.
+- `getActions` is deprecated in MUI X 8.19+. Define action columns with `renderCell` and wrap `GridActionsCellItem` children in `GridActionsCell`.
+- Keep non-primitive Data Grid props stable. In particular, define static `columns` outside the component or memoize dynamic definitions with stable dependencies; recreating columns can cause unnecessary renders and reset column widths or order. Keep `slots` and `initialState` stable where practical.
+- Material UI v7's `@mui/material/Grid` is the current Grid API: use `size={{ xs: 12, lg: 3 }}` rather than legacy `item xs={12} lg={3}`. Put layout styling such as `gap`, `alignItems`, and `maxWidth` in `sx`. Import `GridLegacy` only when maintaining an intentional legacy layout.
+- References: [Toolbar](https://v8.mui.com/x/react-data-grid/components/toolbar/), [Quick Filter](https://v8.mui.com/x/react-data-grid/components/quick-filter/), [Data Grid performance](https://v8.mui.com/x/react-data-grid/performance/), [Grid migration](https://v7.mui.com/material-ui/migration/upgrade-to-grid-v2/).
 
-### MUI Text Fields and Slots
+### MUI X Charts
+
+- In MUI X Charts v8, `ChartContainer` is deprecated; use `ChartsContainer` when all children are SVG chart elements.
+- `ChartsLegend` is an HTML component. When a chart includes a legend, compose `ChartsDataProvider`, `ChartsWrapper`, `ChartsLegend`, and `ChartsSurface`, keeping the legend inside the provider but outside the SVG surface. Use `ChartsWrapper`'s `legendPosition`, `legendDirection`, and `hideLegend` for layout.
+- `ChartsLegend.direction` accepts `"horizontal"` or `"vertical"`; it is not a CSS `flex-direction` value. Long horizontal legends can consume the chart's drawing width, so check the SVG's rendered dimensions.
+- A responsive chart needs a parent with intrinsic dimensions; otherwise provide `width` and `height`. Treat MUI's missing chart width/height console errors as layout defects, not harmless warnings.
+- Reference: [Charts composition](https://v8.mui.com/x/react-charts/composition/).
+
+### MUI 7 Text Fields and Slots
 
 - For `TextField`, pass input-component props through `slotProps.input` and native input attributes through `slotProps.htmlInput`. Avoid the deprecated `InputProps`, `inputProps`, and `InputLabelProps` props.
 - In the installed MUI 7 Autocomplete API, `renderInput` params still use `InputProps`, `InputLabelProps`, and `inputProps`. Destructure and map them to `TextField.slotProps.input`, `TextField.slotProps.inputLabel`, and `TextField.slotProps.htmlInput`, preserving refs, event handlers, and adornments.
 - Customize a Date Picker's TextField through picker `slotProps.textField`; use nested TextField `slotProps` for input customization.
-- References: [TextField migration](https://mui.com/material-ui/migration/migrating-from-deprecated-apis/), [Autocomplete custom input](https://mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://mui.com/x/react-date-pickers/custom-field/).
+- For `ListItemText`, use `slotProps.primary` and `slotProps.secondary` instead of `primaryTypographyProps` and `secondaryTypographyProps`.
+- `Tooltip` accepts `title`, not typography props. For aligned or otherwise styled tooltip copy, pass a `Typography` element as `title` rather than forwarding typography props to the trigger.
+- Icon-only controls need an accessible name via `aria-label` (for example, month navigation and quick-filter trigger/clear buttons).
+- With React 18 and Material UI v7, keep `react-is` aligned with the React version. This workspace pins `react-is` to `18.3.1` using Yarn `resolutions` to avoid React element validation mismatches.
+- References: [MUI v7 upgrade guide](https://v7.mui.com/material-ui/migration/upgrade-to-v7/), [TextField migration](https://v7.mui.com/material-ui/migration/migrating-from-deprecated-apis/), [Autocomplete custom input](https://v7.mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://v8.mui.com/x/react-date-pickers/custom-field/).
 
 ### Database
 
