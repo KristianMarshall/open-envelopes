@@ -14,25 +14,18 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       SESSION_SECRET: ${SESSION_SECRET}
-    ports:
-      - ${BACKEND_PORT}:${BACKEND_PORT}
-    # volumes:
-    #   - ./server/src:/srv/app/fr-shohin-admin-server/src
-    command: dumb-init yarn start
   # Setup client container
   frontend:
-    build: ./eb-frontend
+    build:
+      context: ./eb-frontend
+      args:
+        VITE_APP_BACKEND_URL: ""
+        VITE_APP_BACKEND_PORT: ""
+        VITE_APP_BACKEND_KEY: ${VITE_APP_BACKEND_KEY}
     environment:
-      - VITE_APP_PORT=${VITE_APP_PORT}
-      - VITE_APP_BACKEND_PORT=${FRONEND_BACKEND_PORT}
-      - VITE_APP_BACKEND_KEY=${VITE_APP_BACKEND_KEY}
-      - VITE_APP_OPEN_BROWSER="false"
-    expose:
-      - ${VITE_APP_PORT}
+      BACKEND_PORT: ${BACKEND_PORT}
+      NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
     ports:
-      - ${VITE_APP_PORT}:${VITE_APP_PORT}
-    # volumes:
-    #   - ./envelope-budget:/app
-    links:
+      - "${VITE_APP_PORT}:80"
+    depends_on:
       - backend
-    command: dumb-init yarn dev
