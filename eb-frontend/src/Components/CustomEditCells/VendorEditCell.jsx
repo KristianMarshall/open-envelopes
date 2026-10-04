@@ -1,9 +1,10 @@
 import { useGridApiContext } from "@mui/x-data-grid";
-import { TextField } from "@mui/material";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
+import AutocompleteEditTextField from "./AutocompleteEditTextField";
+import autocompleteEditCellSx from "./autocompleteEditCellSx";
 
 const filter = createFilterOptions({ trim: true });
 
@@ -48,18 +49,23 @@ export function VendorEditCell(props) {
       //includeInputInList //Don't seem to work?
       clearOnEscape
       autoHighlight
+      size="small"
       fullWidth
       freeSolo
       clearOnBlur
       selectOnFocus
       value={vendorMap[value] || ""}
+      isOptionEqualToValue={(option, value) => {
+        if (typeof value === "string") return option.vendorName === value;
+        return option.vendorID === value?.vendorID;
+      }}
       onChange={(e, value, reason) => handleChange(value, reason)}
       options={vendors.filter((vendor) => !vendor.vendorDeleted)}
-      groupBy={(option) =>
-        /[0-9]/.test(option.vendorName[0])
-          ? "0-9"
-          : option.vendorName[0].toUpperCase()
-      }
+      groupBy={(option) => {
+        const firstChar = option?.vendorName?.trim()?.[0];
+        if (!firstChar) return "Other";
+        return /[0-9]/.test(firstChar) ? "0-9" : firstChar.toUpperCase();
+      }}
       getOptionKey={(option) => option.vendorID}
       getOptionLabel={(option) => {
         if (typeof option === "string") {
@@ -72,11 +78,24 @@ export function VendorEditCell(props) {
         // Regular option
         return option.vendorName;
       }}
-      renderInput={(params) => {
-        params.inputProps.spellCheck = true;
-        return <TextField {...params} error={error} label="Vendor" />;
+      renderInput={(params) => (
+        <AutocompleteEditTextField
+          params={params}
+          ariaLabel="Vendor"
+          htmlInputProps={{ spellCheck: true }}
+          variant="standard"
+          size="small"
+          error={error}
+        />
+      )}
+      renderOption={(props, option) => {
+        const { key, ...optionProps } = props;
+        return (
+          <li key={key} {...optionProps}>
+            {option.vendorName}
+          </li>
+        );
       }}
-      renderOption={(props, option) => <li {...props}>{option.vendorName}</li>}
       renderGroup={(params) => (
         <li key={params.key}>
           <GroupHeader>{params.group}</GroupHeader>
@@ -91,7 +110,7 @@ export function VendorEditCell(props) {
         // Suggest the creation of a new value
         const isExisting = options.some(
           (option) =>
-            trimInputValue.toLowerCase() === option.vendorName.toLowerCase()
+            trimInputValue.toLowerCase() === option.vendorName.toLowerCase(),
         );
         if (trimInputValue !== "" && !isExisting) {
           filtered.push({
@@ -101,6 +120,14 @@ export function VendorEditCell(props) {
         }
 
         return filtered;
+      }}
+      sx={autocompleteEditCellSx}
+      slotProps={{
+        listbox: {
+          sx: {
+            fontSize: "0.875rem",
+          },
+        },
       }}
     />
   );

@@ -1,7 +1,9 @@
 import { useGridApiContext } from "@mui/x-data-grid";
-import { Autocomplete, TextField, createFilterOptions } from "@mui/material";
+import { Autocomplete, createFilterOptions } from "@mui/material";
 import { useLoaderData } from "react-router-dom";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
+import AutocompleteEditTextField from "./AutocompleteEditTextField";
+import autocompleteEditCellSx from "./autocompleteEditCellSx";
 
 const filterOptions = createFilterOptions();
 
@@ -24,17 +26,28 @@ export function CategoryEditCell(props) {
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
+      openOnFocus
       autoHighlight
+      size="small"
       fullWidth
       disableClearable
       value={categoryMap[value]}
+      isOptionEqualToValue={(option, value) =>
+        option.categoryID === value?.categoryID
+      }
       onChange={(e, value) => handleChange(value)}
       options={categories}
       groupBy={(option) => option.catGroupID}
       getOptionLabel={(option) => option.categoryName}
       getOptionKey={(option) => option.categoryID}
       renderInput={(params) => (
-        <TextField {...params} error={error} label="Envelope" />
+        <AutocompleteEditTextField
+          params={params}
+          ariaLabel="Envelope"
+          variant="standard"
+          size="small"
+          error={error}
+        />
       )}
       renderGroup={(params) => (
         <li key={params.key}>
@@ -46,9 +59,10 @@ export function CategoryEditCell(props) {
       )}
       filterOptions={(options, params) =>
         filterOptions(options, params).filter(
-          (option) => option.categoryDeleted !== 1
+          (option) => option.categoryDeleted !== 1,
         )
       }
+      sx={autocompleteEditCellSx}
     />
   );
 }

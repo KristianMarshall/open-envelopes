@@ -60,7 +60,7 @@ export function CurrencyEditCell(props) {
         value,
       });
     },
-    [apiRef, id, field, currentValue]
+    [apiRef, id, field, currentValue],
   );
 
   const handleKeyPress = useCallback(
@@ -76,7 +76,7 @@ export function CurrencyEditCell(props) {
           handleChange(currentValue);
       }
     },
-    [currentValue, handleChange]
+    [currentValue, handleChange],
   );
 
   useEffect(() => {
@@ -109,21 +109,33 @@ export function CurrencyEditCell(props) {
       >
         <TextField
           autoComplete="off"
+          variant="standard"
+          size="small"
           value={currentValue}
           onBlur={(e) => handleChange(e.target.value)}
           onChange={(e) => setCurrentValue(e.target.value)}
           error={error}
-          label="Currency Input"
-          InputProps={{
-            startAdornment: <InputAdornment position="start">$</InputAdornment>,
-          }}
-          inputProps={{
-            type: "text",
-            inputMode: "numeric",
-            sx: {
-              color: getInputColour(currentValue),
+          inputRef={inputRef}
+          slotProps={{
+            input: {
+              disableUnderline: true,
+              startAdornment: (
+                <InputAdornment position="start">$</InputAdornment>
+              ),
+              sx: {
+                "& .MuiInputBase-input": {
+                  color: getInputColour(currentValue),
+                  textAlign: "right",
+                  paddingRight: "10px",
+                  paddingTop: "5px",
+                },
+              },
             },
-            ref: inputRef,
+            htmlInput: {
+              "aria-label": "Amount",
+              type: "text",
+              inputMode: "numeric",
+            },
           }}
           fullWidth
         />

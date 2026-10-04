@@ -1,9 +1,9 @@
 import { useGridApiContext } from "@mui/x-data-grid";
-import { TextField } from "@mui/material";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
+import AutocompleteEditTextField from "./AutocompleteEditTextField";
 
 const filter = createFilterOptions({ trim: true });
 
@@ -44,6 +44,7 @@ export function NetWorthEditCell(props) {
   return (
     <Autocomplete
       id="networth-category-autocomplete-select"
+      size="small"
       //autoComplete
       //includeInputInList
       clearOnEscape
@@ -53,15 +54,19 @@ export function NetWorthEditCell(props) {
       clearOnBlur
       selectOnFocus
       value={netWorthCategoryMap[value] || ""}
+      isOptionEqualToValue={(option, value) => {
+        if (typeof value === "string") return option.netWorthCatName === value;
+        return option.netWorthCatID === value?.netWorthCatID;
+      }}
       onChange={(e, value, reason) => handleChange(value, reason)}
       options={netWorthCategories.filter(
-        (netWorthCategory) => !netWorthCategory.netWorthCatDeleted
+        (netWorthCategory) => !netWorthCategory.netWorthCatDeleted,
       )}
-      groupBy={(option) =>
-        /[0-9]/.test(option.netWorthCatName[0])
-          ? "0-9"
-          : option.netWorthCatName[0].toUpperCase()
-      }
+      groupBy={(option) => {
+        const firstChar = option?.netWorthCatName?.trim()?.[0];
+        if (!firstChar) return "Other";
+        return /[0-9]/.test(firstChar) ? "0-9" : firstChar.toUpperCase();
+      }}
       getOptionKey={(option) => option.netWorthCatID}
       getOptionLabel={(option) => {
         if (typeof option === "string") {
@@ -74,13 +79,27 @@ export function NetWorthEditCell(props) {
         // Regular option
         return option.netWorthCatName;
       }}
-      renderInput={(params) => {
-        params.inputProps.spellCheck = true;
-        return <TextField {...params} error={error} label="Category" />;
-      }}
-      renderOption={(props, option) => (
-        <li {...props}>{option.netWorthCatName}</li>
+      renderInput={(params) => (
+        <AutocompleteEditTextField
+          params={params}
+          ariaLabel="Category"
+          htmlInputProps={{ spellCheck: true }}
+          inputSlotProps={{ disableUnderline: true }}
+          size="small"
+          error={error}
+          placeholder="Category"
+          variant="standard"
+          fullWidth
+        />
       )}
+      renderOption={(props, option) => {
+        const { key, ...optionProps } = props;
+        return (
+          <li key={key} {...optionProps}>
+            {option.netWorthCatName}
+          </li>
+        );
+      }}
       renderGroup={(params) => (
         <li key={params.key}>
           <GroupHeader>{params.group}</GroupHeader>
@@ -96,7 +115,7 @@ export function NetWorthEditCell(props) {
         const isExisting = options.some(
           (option) =>
             trimInputValue.toLowerCase() ===
-            option.netWorthCatName.toLowerCase()
+            option.netWorthCatName.toLowerCase(),
         );
         if (trimInputValue !== "" && !isExisting) {
           filtered.push({

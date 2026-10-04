@@ -11,10 +11,6 @@ import {
   mangoFusionPalette,
   MarkPlot,
 } from "@mui/x-charts";
-import {
-  currencyFormatterNoCents,
-  updateSearchParamsNoNavigation,
-} from "../../utils/common";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/MonthSelector";
 import { Stack, useTheme } from "@mui/system";
@@ -32,13 +28,16 @@ import {
   Switch,
   useMediaQuery,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  currencyFormatterNoCents,
+  updateSearchParamsNoNavigation,
+} from "../../utils/common";
 
 const maxPageWidth = 1500;
 
 const colourPalette = {
   income: [
-    // "#00441b",
     "#006d2c",
     "#238b45",
     "#41ab5d",
@@ -49,7 +48,6 @@ const colourPalette = {
     "#f7fcf5",
   ],
   expenses: [
-    // "#67000d",
     "#a50f15",
     "#cb181d",
     "#ef3b2c",
@@ -61,34 +59,23 @@ const colourPalette = {
   ],
 };
 
-const highlightScope = {
-  highlighted: "series",
-  faded: "global",
-};
+const highlightScope = { highlighted: "series", faded: "global" };
 
-const legendSettings = {
-  direction: "column",
-  position: {
-    horizontal: "right",
-    vertical: "top",
-  },
-  slotProps: {
-    legend: {
-      itemMarkWidth: 20,
-      itemMarkHeight: 6,
-      markGap: 10,
-    },
+const legendSlotProps = {
+  legend: {
+    direction: "column",
+    position: { horizontal: "right", vertical: "top" },
   },
 };
 
-function formatCurrency(value) {
-  return currencyFormatterNoCents.format(value);
-}
+const formatCurrency = (value) => currencyFormatterNoCents.format(value);
 
 export default function AccountReports() {
   const submit = useSubmit();
-  const searchParams = new URL(window.location.href).searchParams;
-
+  const searchParams = useMemo(
+    () => new URL(window.location.href).searchParams,
+    [],
+  );
   const theme = useTheme();
   const {
     paddedAccountActivity,
@@ -108,31 +95,62 @@ export default function AccountReports() {
     ?.map(Number);
 
   const [accountSelect, setAccountSelect] = useState(
-    urlFilterAccounts || accounts.map((a) => a.accountID)
+    urlFilterAccounts || accounts.map((a) => a.accountID),
   );
   const [categorySelect, setCategorySelect] = useState(
-    urlFilterCategories || []
+    urlFilterCategories || [],
   );
   const [filteredAccounts, setFilteredAccounts] = useState([]);
   const [stackSwitch, setStackSwitch] = useState(
-    searchParams.get("stack") === "true"
+    searchParams.get("stack") === "true",
   );
   const [legendSwitch, setLegendSwitch] = useState(
     searchParams.get("legend") !== null
       ? searchParams.get("legend") !== "false"
-      : isLargerThanMd
+      : isLargerThanMd,
   );
 
   useEffect(() => {
-    let newFilteredAccounts;
-    if (accountSelect.length !== 0)
-      newFilteredAccounts = accounts.filter((account) =>
-        accountSelect.includes(account.accountID)
+    if (accountSelect.length !== 0) {
+      setFilteredAccounts(
+        accounts.filter((account) => accountSelect.includes(account.accountID)),
       );
-    else newFilteredAccounts = accounts;
-
-    setFilteredAccounts(newFilteredAccounts);
+    } else {
+      setFilteredAccounts(accounts);
+    }
   }, [accountSelect, accounts]);
+
+  const sanitizedAccountActivity = useMemo(
+    () =>
+      paddedAccountActivity.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([key, value]) => {
+            if (key === "date") return [key, value];
+            if (value === null || value === undefined) return [key, 0];
+            if (typeof value === "number" && !Number.isFinite(value))
+              return [key, 0];
+            return [key, value];
+          }),
+        ),
+      ),
+    [paddedAccountActivity],
+  );
+
+  const sanitizedAccountBalance = useMemo(
+    () =>
+      paddedAccountBalance.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([key, value]) => {
+            if (key === "date") return [key, value];
+            if (value === null || value === undefined) return [key, 0];
+            if (typeof value === "number" && !Number.isFinite(value))
+              return [key, 0];
+            return [key, value];
+          }),
+        ),
+      ),
+    [paddedAccountBalance],
+  );
 
   return (
     <Grid container justifyContent="center">
@@ -205,7 +223,7 @@ export default function AccountReports() {
                 "accounts",
                 e.target.value === accounts.length
                   ? undefined
-                  : e.target.value.join(",")
+                  : e.target.value.join(","),
               );
             }}
           >
@@ -229,7 +247,7 @@ export default function AccountReports() {
                   setStackSwitch(e.target.checked);
                   updateSearchParamsNoNavigation(
                     "stack",
-                    e.target.checked ? true : undefined
+                    e.target.checked ? true : undefined,
                   );
                 }}
               />
@@ -246,7 +264,7 @@ export default function AccountReports() {
                   setLegendSwitch(e.target.checked);
                   updateSearchParamsNoNavigation(
                     "legend",
-                    e.target.checked ? "true" : "false"
+                    e.target.checked ? "true" : "false",
                   );
                 }}
               />
@@ -257,12 +275,13 @@ export default function AccountReports() {
 
         <MonthSelector />
       </Grid>
-      {
+
+      {filteredAccounts.length > 0 && sanitizedAccountActivity.length > 0 ? (
         <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
           <ChartContainer
             margin={{ right: legendSwitch ? 250 : 0 }}
-            dataset={paddedAccountActivity}
-            height={400} //TODO: make this responsive
+            dataset={sanitizedAccountActivity}
+            height={400}
             xAxis={[
               {
                 id: "months",
@@ -304,9 +323,7 @@ export default function AccountReports() {
                       label: "Net",
                       dataKey: "net",
                       color: "#F0A202",
-                      showMark: ({ value }) => {
-                        return value !== 0;
-                      },
+                      showMark: ({ value }) => value !== 0,
                       valueFormatter: formatCurrency,
                     },
                   ]
@@ -321,10 +338,66 @@ export default function AccountReports() {
             <ChartsTooltip trigger="item" />
             <ChartsAxisHighlight x="band" />
             <ChartsLegend
-              {...legendSettings}
+              slotProps={{
+                legend: { ...legendSlotProps.legend, hidden: !legendSwitch },
+              }}
+            />
+            <ChartsReferenceLine
+              y={0}
+              lineStyle={{ stroke: theme.palette.grey[700] }}
+            />
+          </ChartContainer>
+        </Grid>
+      ) : (
+        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
+          <p>No account activity data to display.</p>
+        </Grid>
+      )}
+
+      {filteredAccounts.length > 0 && sanitizedAccountBalance.length > 0 ? (
+        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
+          <ChartContainer
+            margin={{ right: legendSwitch ? 250 : 0 }}
+            dataset={sanitizedAccountBalance}
+            colors={mangoFusionPalette}
+            height={400}
+            xAxis={[
+              {
+                id: "months",
+                dataKey: "date",
+                scaleType: "band",
+                valueFormatter: (value) =>
+                  DateTime.fromISO(value).toFormat("LLL yyyy"),
+              },
+            ]}
+            yAxis={[
+              {
+                id: "dollars",
+                scaleType: "linear",
+                valueFormatter: formatCurrency,
+              },
+            ]}
+            series={
+              filteredAccounts.map((account) => ({
+                type: "bar",
+                dataKey: `accountBalance_${account.accountID}`,
+                stack: stackSwitch ? "A" : undefined,
+                label: account.accountName,
+                valueFormatter: formatCurrency,
+                highlightScope,
+              })) || []
+            }
+          >
+            <BarPlot />
+            <ChartsXAxis label="Month" position="bottom" axisId="months" />
+            <ChartsYAxis position="left" axisId="dollars" />
+            <ChartsTooltip />
+            <ChartsAxisHighlight x="band" />
+            <ChartsLegend
               slotProps={{
                 legend: {
-                  ...legendSettings.slotProps.legend,
+                  ...legendSlotProps.legend,
+                  padding: { right: 85 },
                   hidden: !legendSwitch,
                 },
               }}
@@ -335,61 +408,11 @@ export default function AccountReports() {
             />
           </ChartContainer>
         </Grid>
-      }
-      <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
-        <ChartContainer
-          margin={{ right: legendSwitch ? 250 : 0 }}
-          dataset={paddedAccountBalance}
-          colors={mangoFusionPalette}
-          height={400} //TODO: make this responsive
-          xAxis={[
-            {
-              id: "months",
-              dataKey: "date",
-              scaleType: "band",
-              valueFormatter: (value) =>
-                DateTime.fromISO(value).toFormat("LLL yyyy"),
-            },
-          ]}
-          yAxis={[
-            {
-              id: "dollars",
-              scaleType: "linear",
-              valueFormatter: formatCurrency,
-            },
-          ]}
-          series={
-            filteredAccounts.map((account) => ({
-              type: "bar",
-              dataKey: `accountBalance_${account.accountID}`,
-              stack: stackSwitch ? "A" : undefined,
-              label: account.accountName,
-              valueFormatter: formatCurrency,
-              highlightScope,
-            })) || []
-          }
-        >
-          <BarPlot />
-          <ChartsXAxis label="Month" position="bottom" axisId="months" />
-          <ChartsYAxis position="left" axisId="dollars" />
-          <ChartsTooltip />
-          <ChartsAxisHighlight x="band" />
-          <ChartsLegend
-            {...legendSettings}
-            slotProps={{
-              legend: {
-                ...legendSettings.slotProps.legend,
-                padding: { right: 85 },
-                hidden: !legendSwitch,
-              },
-            }}
-          />
-          <ChartsReferenceLine
-            y={0}
-            lineStyle={{ stroke: theme.palette.grey[700] }}
-          />
-        </ChartContainer>
-      </Grid>
+      ) : (
+        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
+          <p>No account balance data to display.</p>
+        </Grid>
+      )}
     </Grid>
   );
 }

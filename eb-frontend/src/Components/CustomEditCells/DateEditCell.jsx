@@ -15,9 +15,26 @@ export function DateEditCell(props) {
 
   return (
     <DesktopDatePicker
-      label="Controlled picker"
-      value={value}
+      value={value || null}
       onChange={handleChange}
+      slotProps={{
+        textField: {
+          variant: "standard",
+          size: "small",
+          fullWidth: true,
+          slotProps: {
+            input: { disableUnderline: true },
+            htmlInput: { "aria-label": "Date" },
+          },
+        },
+      }}
+      sx={{
+        width: 1,
+        "& .MuiPickersSectionList-root": {
+          paddingLeft: "9px",
+          paddingTop: "5px",
+        },
+      }}
     />
   );
 }

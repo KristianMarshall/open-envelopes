@@ -67,18 +67,10 @@ const highlightScope = {
   faded: "global",
 };
 
-const legendSettings = {
-  direction: "column",
-  position: {
-    horizontal: "right",
-    vertical: "top",
-  },
-  slotProps: {
-    legend: {
-      itemMarkWidth: 20,
-      itemMarkHeight: 6,
-      markGap: 10,
-    },
+const legendSlotProps = {
+  legend: {
+    direction: "column",
+    position: { horizontal: "right", vertical: "top" },
   },
 };
 
@@ -124,12 +116,24 @@ export default function NetWorth() {
   const [legendSwitch, setLegendSwitch] = useState(
     searchParams.get("legend") !== null
       ? searchParams.get("legend") !== "false"
-      : true
+      : true,
   );
   const [stackSwitch, setStackSwitch] = useState(
     searchParams.get("stack") !== null
       ? searchParams.get("stack") !== "false"
-      : true
+      : true,
+  );
+
+  const sanitizedNetWorthReport = (paddedNetWorthReport || []).map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([key, value]) => {
+        if (key === "date") return [key, value];
+        if (value === null || value === undefined) return [key, 0];
+        if (typeof value === "number" && !Number.isFinite(value))
+          return [key, 0];
+        return [key, value];
+      }),
+    ),
   );
 
   function addTransaction() {
@@ -164,7 +168,7 @@ export default function NetWorth() {
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
       setNewRows(
-        newRows.filter((row) => row.netWorthID !== updatedRow.netWorthID)
+        newRows.filter((row) => row.netWorthID !== updatedRow.netWorthID),
       );
       apiRef.current.updateRows([
         { netWorthID: updatedRow.netWorthID, _action: "delete" },
@@ -185,7 +189,7 @@ export default function NetWorth() {
         });
       else
         setNewRows(
-          newRows.filter((newRow) => newRow.netWorthID !== row.netWorthID)
+          newRows.filter((newRow) => newRow.netWorthID !== row.netWorthID),
         );
 
       apiRef.current.updateRows([
@@ -260,7 +264,7 @@ export default function NetWorth() {
                 setLegendSwitch(e.target.checked);
                 updateSearchParamsNoNavigation(
                   "legend",
-                  e.target.checked ? "true" : "false"
+                  e.target.checked ? "true" : "false",
                 );
               }}
             />
@@ -275,7 +279,7 @@ export default function NetWorth() {
                 setStackSwitch(e.target.checked);
                 updateSearchParamsNoNavigation(
                   "stack",
-                  e.target.checked ? undefined : "false"
+                  e.target.checked ? undefined : "false",
                 );
               }}
             />
@@ -285,7 +289,7 @@ export default function NetWorth() {
       </Stack>
       <ChartContainer
         margin={{ right: legendSwitch ? 250 : 0 }}
-        dataset={paddedNetWorthReport}
+        dataset={sanitizedNetWorthReport}
         height={400} //TODO: make this responsive
         xAxis={[
           {
@@ -345,10 +349,9 @@ export default function NetWorth() {
         <ChartsTooltip trigger="item" />
         <ChartsAxisHighlight x="band" />
         <ChartsLegend
-          {...legendSettings}
           slotProps={{
             legend: {
-              ...legendSettings.slotProps.legend,
+              ...legendSlotProps.legend,
               hidden: !legendSwitch,
             },
           }}

@@ -20,16 +20,16 @@ export default function BudgetSettingsSidebar({
 
   const [frequencyInput, setFrequencyInput] = useState(
     timeOptions.find((option) => option.timeOpID === paycheque.timeOpID)
-      ?.timeOpLength || ""
+      ?.timeOpLength || "",
   );
   const [paychequeInput, setPaychequeInput] = useState(
-    paycheque.categoryBudget || ""
+    paycheque.categoryBudget || "",
   );
 
   const monthlyIncome = (frequencyInput / 12) * paychequeInput;
   const totalBudgeted = tableData.reduce(
     (acc, row) => (row?.categoryBudget || 0) + acc,
-    0
+    0,
   );
   const toAllocate = monthlyIncome - totalBudgeted;
 
@@ -73,12 +73,14 @@ export default function BudgetSettingsSidebar({
             categoryBudget: e.target.value,
           })
         }
-        InputProps={{
-          startAdornment: <InputAdornment position="start">$</InputAdornment>,
-        }}
-        inputProps={{
-          type: "number",
-          inputMode: "numeric",
+        slotProps={{
+          input: {
+            startAdornment: <InputAdornment position="start">$</InputAdornment>,
+          },
+          htmlInput: {
+            type: "number",
+            inputMode: "numeric",
+          },
         }}
       />
       <FormControl variant="filled" fullWidth>
@@ -93,7 +95,7 @@ export default function BudgetSettingsSidebar({
             apiCallUpdateCategory({
               categoryID: 1, //Available to budget ie paycheque
               timeOpID: timeOptions.find(
-                (option) => option.timeOpLength === e.target.value
+                (option) => option.timeOpLength === e.target.value,
               ).timeOpID,
             });
           }}

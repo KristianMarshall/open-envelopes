@@ -32,13 +32,13 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
       "&:hover, &.Mui-hovered": {
         backgroundColor: alpha(
           theme.palette.primary.main,
-          ODD_OPACITY + theme.palette.action.hoverOpacity
+          ODD_OPACITY + theme.palette.action.hoverOpacity,
         ),
         // Reset on touch devices, it doesn't add specificity
         "@media (hover: none)": {
           backgroundColor: alpha(
             theme.palette.primary.main,
-            ODD_OPACITY + theme.palette.action.selectedOpacity
+            ODD_OPACITY + theme.palette.action.selectedOpacity,
           ),
         },
       },
@@ -81,8 +81,8 @@ const StripedDataGrid = ({ ...props }) => {
   const [tableWidth, setTableWidth] = useState(
     calcTableWidth(
       props.columns,
-      props?.initialState?.columns?.columnVisibilityModel
-    )
+      props?.initialState?.columns?.columnVisibilityModel,
+    ),
   );
 
   return (
@@ -105,7 +105,7 @@ const StripedDataGrid = ({ ...props }) => {
         getRowClassName={(params) => {
           let classes = [];
           classes.push(
-            params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
+            params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd",
           );
           //TODO: move these into their actual files. maybe as that might break the ordering
           if (params.row.header) classes.push("header");

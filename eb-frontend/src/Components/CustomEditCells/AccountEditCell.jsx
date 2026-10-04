@@ -1,6 +1,8 @@
 import { useGridApiContext } from "@mui/x-data-grid";
-import { Autocomplete, TextField } from "@mui/material";
+import { Autocomplete } from "@mui/material";
 import { useLoaderData } from "react-router-dom";
+import AutocompleteEditTextField from "./AutocompleteEditTextField";
+import autocompleteEditCellSx from "./autocompleteEditCellSx";
 
 export function AccountEditCell(props) {
   const { id, value, field, error } = props;
@@ -18,6 +20,7 @@ export function AccountEditCell(props) {
   return (
     <Autocomplete
       id="account-autocomplete-select"
+      size="small"
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
@@ -25,13 +28,23 @@ export function AccountEditCell(props) {
       fullWidth
       disableClearable
       value={accountMap[value]}
+      isOptionEqualToValue={(option, value) =>
+        option.accountID === value?.accountID
+      }
       onChange={(e, value) => handleChange(value)}
       options={accounts.filter((account) => account.endTransactionID === null)}
       getOptionLabel={(option) => option.accountName}
       getOptionKey={(option) => option.accountID}
       renderInput={(params) => (
-        <TextField {...params} error={error} label="Account" />
+        <AutocompleteEditTextField
+          params={params}
+          ariaLabel="Account"
+          variant="standard"
+          size="small"
+          error={error}
+        />
       )}
+      sx={autocompleteEditCellSx}
     />
   );
 }

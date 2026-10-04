@@ -1,13 +1,21 @@
-import { Add, CallSplit, Delete } from "@mui/icons-material";
-import { Button } from "@mui/material";
 import {
-  GridToolbarContainer,
-  GridToolbarDensitySelector,
-  GridToolbarExport,
-  GridToolbarQuickFilter,
-  useGridApiContext,
+  Add,
+  CallSplit,
+  Delete,
+  ViewColumn,
+  FilterList,
+  FileDownload,
+} from "@mui/icons-material";
+import { Box, Button } from "@mui/material";
+import {
   useGridApiRef,
   GridActionsCellItem,
+  Toolbar,
+  ToolbarButton,
+  ColumnsPanelTrigger,
+  FilterPanelTrigger,
+  ExportCsv,
+  GridToolbarQuickFilter,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
@@ -25,44 +33,6 @@ import {
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
-
-//TODO: move to stripedDataGrid
-function TableToolbar({ nextTransactionID }) {
-  const apiRef = useGridApiContext();
-
-  return (
-    <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
-      <div>
-        <GridToolbarDensitySelector />
-        <GridToolbarExport />
-        <Button
-          startIcon={<Add />}
-          size="small"
-          onClick={() => {
-            let newRow = {
-              transactionID: nextTransactionID.current--,
-              transactionDate: DateTime.now(),
-              categoryID: "",
-              accountID: "",
-              vendorID: "",
-              transactionPending: 0,
-              newRow: true,
-            };
-            apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
-            apiRef.current.updateRows([newRow]);
-            apiRef.current.startRowEditMode({
-              id: newRow.transactionID,
-              fieldToFocus: "transactionAmt",
-            });
-          }}
-        >
-          add row
-        </Button>
-      </div>
-      <GridToolbarQuickFilter />
-    </GridToolbarContainer>
-  );
-}
 
 async function saveTransactionRow(updatedRow, apiRef) {
   //newRow true = newly created row. newRow false = existing row but updated
@@ -136,7 +106,7 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
 
   //Update original row with half the amount
   currentRow.transactionAmt = Number(
-    (currentRow.transactionAmt / 2).toFixed(2)
+    (currentRow.transactionAmt / 2).toFixed(2),
   );
   currentRow.transactionMemo = newMemo;
   currentRow.newRow = false;
@@ -168,6 +138,50 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
   saveTransactionRow(currentRow, apiRef);
 }
 
+function TransactionsToolbar({ onAddRow }) {
+  return (
+    <Toolbar sx={{ gap: 1, px: 1 }}>
+      <ToolbarButton
+        render={(props) => (
+          <Button
+            {...props}
+            startIcon={<Add />}
+            size="small"
+            onClick={(event) => {
+              props.onClick?.(event);
+              onAddRow();
+            }}
+          >
+            add row
+          </Button>
+        )}
+      />
+      <ColumnsPanelTrigger
+        render={(props) => (
+          <ToolbarButton {...props} aria-label="Columns">
+            <ViewColumn fontSize="small" />
+          </ToolbarButton>
+        )}
+      />
+      <FilterPanelTrigger
+        render={(props) => (
+          <ToolbarButton {...props} aria-label="Filters">
+            <FilterList fontSize="small" />
+          </ToolbarButton>
+        )}
+      />
+      <ExportCsv
+        render={(props) => (
+          <ToolbarButton {...props} aria-label="Export CSV">
+            <FileDownload fontSize="small" />
+          </ToolbarButton>
+        )}
+      />
+      <GridToolbarQuickFilter sx={{ marginLeft: "auto" }} />
+    </Toolbar>
+  );
+}
+
 export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
@@ -175,6 +189,24 @@ export default function Transactions() {
   useSSEvents(apiRef, "transaction");
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
+
+  const handleAddRow = () => {
+    const newRow = {
+      transactionID: nextTransactionID.current--,
+      transactionDate: DateTime.now(),
+      categoryID: "",
+      accountID: "",
+      vendorID: "",
+      transactionPending: 0,
+      newRow: true,
+    };
+    apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+    apiRef.current.updateRows([newRow]);
+    apiRef.current.startRowEditMode({
+      id: newRow.transactionID,
+      fieldToFocus: "transactionAmt",
+    });
+  };
 
   const columns = [
     {
@@ -255,7 +287,7 @@ export default function Transactions() {
             splitTransactionRow(
               params.row,
               apiRef,
-              nextTransactionID.current--
+              nextTransactionID.current--,
             );
           }}
           showInMenu
@@ -274,46 +306,56 @@ export default function Transactions() {
   ];
 
   return (
-    <StripedDataGrid
-      apiRef={apiRef}
-      getRowId={(row) => row.transactionID}
-      rows={tableData}
-      columns={columns}
-      //pageSizeOptions={[5]}
-      slots={{ toolbar: TableToolbar }}
-      slotProps={{
-        toolbar: {
-          showQuickFilter: true,
-          nextTransactionID,
-        },
-      }}
-      autoPageSize
-      density="compact"
-      editMode="row"
-      //checkboxSelection
-      disableRowSelectionOnClick
-      processRowUpdate={async (updatedRow, originalRow) => {
-        if (
-          updatedRow.skipRowEqualCheck ||
-          !equalRow(updatedRow, originalRow)
-        ) {
-          delete updatedRow.skipRowEqualCheck;
-          const savedRow = await saveTransactionRow(updatedRow, apiRef);
-          //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
-          revalidator.revalidate();
-          return savedRow;
-        } else return originalRow;
-      }}
-      initialState={{
-        sorting: {
-          sortModel: [{ field: "newRow", sort: "desc" }],
-        },
-        columns: {
-          columnVisibilityModel: {
-            newRow: false,
+    <Box>
+      <StripedDataGrid
+        apiRef={apiRef}
+        getRowId={(row) => row.transactionID}
+        rows={tableData}
+        columns={columns}
+        autoPageSize
+        density="compact"
+        editMode="row"
+        disableRowSelectionOnClick
+        sx={{
+          '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
+            {
+              paddingLeft: "9px",
+              paddingRight: "9px",
+            },
+        }}
+        slots={{
+          toolbar: TransactionsToolbar,
+        }}
+        slotProps={{
+          toolbar: {
+            onAddRow: handleAddRow,
           },
-        },
-      }}
-    />
+        }}
+        showToolbar
+        processRowUpdate={async (updatedRow, originalRow) => {
+          if (
+            updatedRow.skipRowEqualCheck ||
+            !equalRow(updatedRow, originalRow)
+          ) {
+            delete updatedRow.skipRowEqualCheck;
+            const savedRow = await saveTransactionRow(updatedRow, apiRef);
+            //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+            revalidator.revalidate();
+            return savedRow;
+          } else return originalRow;
+        }}
+        initialState={{
+          sorting: {
+            sortModel: [{ field: "newRow", sort: "desc" }],
+          },
+          columns: {
+            columnVisibilityModel: {
+              newRow: false,
+            },
+          },
+          density: "comfortable",
+        }}
+      />
+    </Box>
   );
 }

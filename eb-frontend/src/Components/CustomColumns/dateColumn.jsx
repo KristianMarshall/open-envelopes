@@ -7,6 +7,7 @@ export const dateColumn = {
   editable: true,
   valueGetter: (value) => {
     if (!value) return value;
+    if (DateTime.isDateTime(value)) return value;
     return DateTime.fromISO(value);
   },
   valueFormatter: (value) => {
