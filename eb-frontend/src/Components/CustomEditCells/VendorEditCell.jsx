@@ -21,7 +21,7 @@ async function createVendor(newVendorName) {
 }
 
 export function VendorEditCell(props) {
-  const { id, value, field, error } = props;
+  const { id, value, field, error, hasFocus } = props;
   const { vendorMap, vendors } = useLoaderData();
   let revalidator = useRevalidator();
   const apiRef = useGridApiContext();
@@ -82,6 +82,7 @@ export function VendorEditCell(props) {
         <AutocompleteEditTextField
           params={params}
           ariaLabel="Vendor"
+          hasFocus={hasFocus}
           htmlInputProps={{ spellCheck: true }}
           variant="standard"
           size="small"

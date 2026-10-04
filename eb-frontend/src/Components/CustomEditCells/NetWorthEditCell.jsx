@@ -20,7 +20,7 @@ async function createNetWorthCategory(newCategoryName) {
 }
 
 export function NetWorthEditCell(props) {
-  const { id, value, field, error } = props;
+  const { id, value, field, error, hasFocus } = props;
   const { netWorthCategoryMap, netWorthCategories } = useLoaderData();
   let revalidator = useRevalidator();
   const apiRef = useGridApiContext();
@@ -83,6 +83,7 @@ export function NetWorthEditCell(props) {
         <AutocompleteEditTextField
           params={params}
           ariaLabel="Category"
+          hasFocus={hasFocus}
           htmlInputProps={{ spellCheck: true }}
           inputSlotProps={{ disableUnderline: true }}
           size="small"

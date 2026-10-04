@@ -45,6 +45,10 @@ export function CurrencyEditCell(props) {
   const apiRef = useGridApiContext();
   const inputRef = useRef(null);
 
+  useEffect(() => {
+    if (hasFocus) inputRef.current?.focus();
+  }, [hasFocus]);
+
   const handleChange = useCallback(
     async (value) => {
       if (currentValue[0] === "=") {

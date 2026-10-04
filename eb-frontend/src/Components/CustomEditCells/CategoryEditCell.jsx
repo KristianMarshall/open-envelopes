@@ -8,7 +8,7 @@ import autocompleteEditCellSx from "./autocompleteEditCellSx";
 const filterOptions = createFilterOptions();
 
 export function CategoryEditCell(props) {
-  const { id, value, field, error } = props;
+  const { id, value, field, error, hasFocus } = props;
   const { categories, categoryMap, categoryGroupMap } = useLoaderData();
   const apiRef = useGridApiContext();
 
@@ -44,6 +44,7 @@ export function CategoryEditCell(props) {
         <AutocompleteEditTextField
           params={params}
           ariaLabel="Envelope"
+          hasFocus={hasFocus}
           variant="standard"
           size="small"
           error={error}

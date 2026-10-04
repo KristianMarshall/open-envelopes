@@ -5,7 +5,7 @@ import AutocompleteEditTextField from "./AutocompleteEditTextField";
 import autocompleteEditCellSx from "./autocompleteEditCellSx";
 
 export function AccountEditCell(props) {
-  const { id, value, field, error } = props;
+  const { id, value, field, error, hasFocus } = props;
   const { accountMap, accounts } = useLoaderData();
   const apiRef = useGridApiContext();
 
@@ -39,6 +39,7 @@ export function AccountEditCell(props) {
         <AutocompleteEditTextField
           params={params}
           ariaLabel="Account"
+          hasFocus={hasFocus}
           variant="standard"
           size="small"
           error={error}
