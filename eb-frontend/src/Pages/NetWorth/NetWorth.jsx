@@ -7,8 +7,10 @@ import {
   useTheme,
 } from "@mui/material";
 import {
+  GridActionsCell,
   GridActionsCellItem,
-  GridToolbarContainer,
+  Toolbar,
+  ToolbarButton,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { Add, Delete, Settings } from "@mui/icons-material";
@@ -28,7 +30,9 @@ import {
   ChartsYAxis,
   LinePlot,
   MarkPlot,
-  ChartContainer,
+  ChartsDataProvider,
+  ChartsSurface,
+  ChartsWrapper,
 } from "@mui/x-charts";
 import {
   currencyFormatterNoCents,
@@ -67,33 +71,38 @@ const highlightScope = {
   faded: "global",
 };
 
-const legendSlotProps = {
-  legend: {
-    direction: "column",
-    position: { horizontal: "right", vertical: "top" },
-  },
-};
-
 function TableToolbar({ addTransaction, openSettings }) {
   return (
-    <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <Button
-        startIcon={<Settings />}
-        onClick={() => {
-          openSettings();
-        }}
-      >
-        Settings
-      </Button>
-      <Button
-        startIcon={<Add />}
-        onClick={() => {
-          addTransaction();
-        }}
-      >
-        Transaction
-      </Button>
-    </GridToolbarContainer>
+    <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <ToolbarButton
+        render={(props) => (
+          <Button
+            {...props}
+            startIcon={<Settings />}
+            onClick={(event) => {
+              props.onClick?.(event);
+              openSettings();
+            }}
+          >
+            Settings
+          </Button>
+        )}
+      />
+      <ToolbarButton
+        render={(props) => (
+          <Button
+            {...props}
+            startIcon={<Add />}
+            onClick={(event) => {
+              props.onClick?.(event);
+              addTransaction();
+            }}
+          >
+            Transaction
+          </Button>
+        )}
+      />
+    </Toolbar>
   );
 }
 
@@ -237,18 +246,18 @@ export default function NetWorth() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (params) => {
-        return [
+      renderCell: (params) => (
+        <GridActionsCell {...params}>
           <GridActionsCellItem
             icon={<Delete />}
-            key="delete"
             label="Delete"
             onClick={() => {
               deleteTransaction(params.row);
             }}
-          />,
-        ];
-      },
+          />
+          ,
+        </GridActionsCell>
+      ),
     },
   ];
 
@@ -287,8 +296,7 @@ export default function NetWorth() {
           label="Stack"
         />
       </Stack>
-      <ChartContainer
-        margin={{ right: legendSwitch ? 250 : 0 }}
+      <ChartsDataProvider
         dataset={sanitizedNetWorthReport}
         height={400} //TODO: make this responsive
         xAxis={[
@@ -341,26 +349,27 @@ export default function NetWorth() {
           },
         ]}
       >
-        <BarPlot />
-        <LinePlot />
-        <MarkPlot />
-        <ChartsXAxis label="Month" position="bottom" axisId="months" />
-        <ChartsYAxis position="left" axisId="dollars" />
-        <ChartsTooltip trigger="item" />
-        <ChartsAxisHighlight x="band" />
-        <ChartsLegend
-          slotProps={{
-            legend: {
-              ...legendSlotProps.legend,
-              hidden: !legendSwitch,
-            },
-          }}
-        />
-        <ChartsReferenceLine
-          y={0}
-          lineStyle={{ stroke: theme.palette.grey[700] }}
-        />
-      </ChartContainer>
+        <ChartsWrapper
+          legendDirection="vertical"
+          legendPosition={{ horizontal: "end", vertical: "top" }}
+          hideLegend={!legendSwitch}
+        >
+          <ChartsLegend direction="vertical" />
+          <ChartsSurface>
+            <BarPlot />
+            <LinePlot />
+            <MarkPlot />
+            <ChartsXAxis label="Month" position="bottom" axisId="months" />
+            <ChartsYAxis position="left" axisId="dollars" />
+            <ChartsTooltip trigger="item" />
+            <ChartsAxisHighlight x="band" />
+            <ChartsReferenceLine
+              y={0}
+              lineStyle={{ stroke: theme.palette.grey[700] }}
+            />
+          </ChartsSurface>
+        </ChartsWrapper>
+      </ChartsDataProvider>
       <StripedDataGrid
         apiRef={apiRef}
         rows={[...netWorthTransactions, ...newRows]}
@@ -370,6 +379,7 @@ export default function NetWorth() {
         editMode="row"
         autoPageSize
         disableRowSelectionOnClick
+        showToolbar
         slots={{ toolbar: TableToolbar }}
         slotProps={{ toolbar: { addTransaction } }}
         initialState={{

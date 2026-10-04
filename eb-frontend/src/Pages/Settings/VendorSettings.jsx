@@ -4,26 +4,37 @@ import { useRef } from "react";
 import { Button } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import {
+  GridActionsCell,
   GridActionsCellItem,
-  GridToolbarQuickFilter,
+  Toolbar,
+  ToolbarButton,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { Add, Delete } from "@mui/icons-material";
-import { GridToolbarContainer } from "@mui/x-data-grid";
+import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 
 function TableToolbar({ addVendor }) {
   return (
-    <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <Button
-        startIcon={<Add />}
-        onClick={() => {
-          addVendor();
-        }}
-      >
-        Add Vendor
-      </Button>
-      <GridToolbarQuickFilter />
-    </GridToolbarContainer>
+    <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <ToolbarButton
+        render={(props) => (
+          <Button
+            {...props}
+            startIcon={<Add />}
+            onClick={(event) => {
+              props.onClick?.(event);
+              addVendor();
+            }}
+          >
+            Add Vendor
+          </Button>
+        )}
+      />
+      <DataGridQuickFilter
+        label="Search vendors"
+        clearLabel="Clear vendor search"
+      />
+    </Toolbar>
   );
 }
 
@@ -106,18 +117,17 @@ export function VendorSettings() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (params) => {
-        return [
+      renderCell: (params) => (
+        <GridActionsCell {...params}>
           <GridActionsCellItem
             icon={<Delete />}
-            key="delete"
             label="Delete"
             onClick={() => {
               deleteVendor(params.row);
             }}
-          />,
-        ];
-      },
+          />
+        </GridActionsCell>
+      ),
     },
   ];
 
@@ -132,6 +142,7 @@ export function VendorSettings() {
       //checkboxSelection
       autoPageSize
       disableRowSelectionOnClick
+      showToolbar
       slots={{ toolbar: TableToolbar }}
       slotProps={{ toolbar: { addVendor } }}
       processRowUpdate={(updatedRow, originalRow) => {

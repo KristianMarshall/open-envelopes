@@ -1,7 +1,9 @@
 import {
+  GridActionsCell,
   GridActionsCellItem,
   GridRowModes,
-  GridToolbarContainer,
+  Toolbar as DataGridToolbar,
+  ToolbarButton,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import Grid from "@mui/material/Grid";
@@ -19,7 +21,7 @@ import {
   DialogContentText,
   DialogTitle,
   Drawer,
-  Toolbar,
+  Toolbar as MaterialToolbar,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
@@ -27,24 +29,36 @@ import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 
 function TableToolbar({ addCategory, addHeader }) {
   return (
-    <GridToolbarContainer sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <Button
-        startIcon={<Add />}
-        onClick={() => {
-          addHeader();
-        }}
-      >
-        Add Group
-      </Button>
-      <Button
-        startIcon={<Add />}
-        onClick={() => {
-          addCategory(2); //No Group group
-        }}
-      >
-        Add Envelope
-      </Button>
-    </GridToolbarContainer>
+    <DataGridToolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <ToolbarButton
+        render={(props) => (
+          <Button
+            {...props}
+            startIcon={<Add />}
+            onClick={(event) => {
+              props.onClick?.(event);
+              addHeader();
+            }}
+          >
+            Add Group
+          </Button>
+        )}
+      />
+      <ToolbarButton
+        render={(props) => (
+          <Button
+            {...props}
+            startIcon={<Add />}
+            onClick={(event) => {
+              props.onClick?.(event);
+              addCategory(2);
+            }}
+          >
+            Add Envelope
+          </Button>
+        )}
+      />
+    </DataGridToolbar>
   );
 }
 
@@ -74,7 +88,7 @@ export function BudgetSettings() {
     };
 
     const newRowIndex = tableData.findIndex(
-      (row) => row.catGroupID === catGroupID && !row.header
+      (row) => row.catGroupID === catGroupID && !row.header,
     );
 
     setTableData(tableData.toSpliced(newRowIndex, 0, newCategory));
@@ -135,8 +149,8 @@ export function BudgetSettings() {
       tableData.toSpliced(
         tableData.findIndex((row) => row.id === updatedRow.id),
         1,
-        updatedRow
-      )
+        updatedRow,
+      ),
     );
     return updatedRow;
   }
@@ -164,8 +178,8 @@ export function BudgetSettings() {
       setTableData(
         tableData.toSpliced(
           tableData.findIndex((r) => r.id === row.id),
-          1
-        )
+          1,
+        ),
       );
     } catch (error) {
       if (error.errorCode === 10) {
@@ -226,35 +240,32 @@ export function BudgetSettings() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (params) => {
-        if (params.row.header)
-          return [
+      renderCell: (params) => (
+        <GridActionsCell {...params}>
+          {params.row.header ? (
             <GridActionsCellItem
               icon={<Add />}
-              key="add"
               label="Envelope"
               onClick={() => addCategory(params.row.catGroupID)}
-            />,
-          ];
-        else
-          return [
+            />
+          ) : (
             <GridActionsCellItem
               icon={<Delete />}
-              key="delete"
               label="Delete"
               onClick={() => {
                 deleteCategory(params.row);
               }}
-            />,
-          ];
-      },
+            />
+          )}
+        </GridActionsCell>
+      ),
     },
   ];
 
   return (
     <>
       <Grid container spacing={2} direction={"row-reverse"}>
-        <Grid item xs={12} lg={3}>
+        <Grid size={{ xs: 12, lg: 3 }}>
           {!isLarger && (
             <BudgetSettingsSidebar
               tableData={tableData}
@@ -263,7 +274,7 @@ export function BudgetSettings() {
           )}
         </Grid>
 
-        <Grid item xs={12} lg={9}>
+        <Grid size={{ xs: 12, lg: 9 }}>
           <StripedDataGrid
             apiRef={apiRef}
             rows={tableData}
@@ -274,6 +285,7 @@ export function BudgetSettings() {
             editMode="row"
             //checkboxSelection
             disableRowSelectionOnClick
+            showToolbar
             slots={{ toolbar: TableToolbar }}
             slotProps={{
               toolbar: {
@@ -297,7 +309,7 @@ export function BudgetSettings() {
       </Grid>
 
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
-        <Toolbar />
+        <MaterialToolbar />
         <BudgetSettingsSidebar
           tableData={tableData}
           apiCallUpdateCategory={apiCallUpdateCategory}

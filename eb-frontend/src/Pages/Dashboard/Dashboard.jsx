@@ -1,7 +1,7 @@
 import {
+  GridActionsCell,
   GridActionsCellItem,
   GridRowModes,
-  GridToolbar,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
@@ -35,7 +35,7 @@ export default function Dashboard() {
     };
 
     const newRowIndex = tableData.findIndex(
-      (row) => row.catGroupID === catGroupID && !row.header
+      (row) => row.catGroupID === catGroupID && !row.header,
     );
 
     setTableData(tableData.toSpliced(newRowIndex, 0, newCategory));
@@ -73,8 +73,8 @@ export default function Dashboard() {
       tableData.toSpliced(
         tableData.findIndex((row) => row.id === updatedRow.id),
         1,
-        updatedRow
-      )
+        updatedRow,
+      ),
     );
     return updatedRow;
   }
@@ -104,8 +104,8 @@ export default function Dashboard() {
       setTableData(
         tableData.toSpliced(
           tableData.findIndex((r) => r.id === row.id),
-          1
-        )
+          1,
+        ),
       );
     } catch (error) {
       console.error(error);
@@ -173,30 +173,29 @@ export default function Dashboard() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (params) => {
-        if (params.id <= 1) return [];
-        if (params.row.header)
-          return [
-            <GridActionsCellItem
-              icon={<Add />}
-              key="add"
-              label="Envelope"
-              onClick={() => addCategory(params.row.catGroupID)}
-              showInMenu
-            />,
-          ];
-        else
-          return [
-            <GridActionsCellItem
-              icon={<Delete />}
-              key="delete"
-              label="Delete"
-              onClick={() => {
-                deleteCategory(params.row);
-              }}
-              showInMenu
-            />,
-          ];
+      renderCell: (params) => {
+        if (params.id <= 1) return null;
+        return (
+          <GridActionsCell {...params}>
+            {params.row.header ? (
+              <GridActionsCellItem
+                icon={<Add />}
+                label="Envelope"
+                onClick={() => addCategory(params.row.catGroupID)}
+                showInMenu
+              />
+            ) : (
+              <GridActionsCellItem
+                icon={<Delete />}
+                label="Delete"
+                onClick={() => {
+                  deleteCategory(params.row);
+                }}
+                showInMenu
+              />
+            )}
+          </GridActionsCell>
+        );
       },
     },
   ];
@@ -208,12 +207,7 @@ export default function Dashboard() {
         apiRef={apiRef}
         rows={tableData}
         columns={columns}
-        slots={{ toolbar: GridToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
-          },
-        }}
+        showToolbar
         //autoPageSize
         autoHeight
         density="compact"

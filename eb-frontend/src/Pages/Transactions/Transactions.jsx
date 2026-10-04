@@ -9,19 +9,20 @@ import {
 import { Box, Button } from "@mui/material";
 import {
   useGridApiRef,
+  GridActionsCell,
   GridActionsCellItem,
   Toolbar,
   ToolbarButton,
   ColumnsPanelTrigger,
   FilterPanelTrigger,
   ExportCsv,
-  GridToolbarQuickFilter,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import { useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
+import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import {
   dateColumn,
   categoryColumn,
@@ -177,7 +178,11 @@ function TransactionsToolbar({ onAddRow }) {
           </ToolbarButton>
         )}
       />
-      <GridToolbarQuickFilter sx={{ marginLeft: "auto" }} />
+      <DataGridQuickFilter
+        label="Search transactions"
+        clearLabel="Clear transaction search"
+        sx={{ marginLeft: "auto" }}
+      />
     </Toolbar>
   );
 }
@@ -278,30 +283,30 @@ export default function Transactions() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (params) => [
-        <GridActionsCellItem
-          icon={<CallSplit />}
-          key="split"
-          label="Split"
-          onClick={() => {
-            splitTransactionRow(
-              params.row,
-              apiRef,
-              nextTransactionID.current--,
-            );
-          }}
-          showInMenu
-        />,
-        <GridActionsCellItem
-          icon={<Delete />}
-          key="delete"
-          label="Delete"
-          onClick={() => {
-            deleteTransactionRow(params.row, apiRef, revalidator);
-          }}
-          showInMenu
-        />,
-      ],
+      renderCell: (params) => (
+        <GridActionsCell {...params}>
+          <GridActionsCellItem
+            icon={<CallSplit />}
+            label="Split"
+            onClick={() => {
+              splitTransactionRow(
+                params.row,
+                apiRef,
+                nextTransactionID.current--,
+              );
+            }}
+            showInMenu
+          />
+          <GridActionsCellItem
+            icon={<Delete />}
+            label="Delete"
+            onClick={() => {
+              deleteTransactionRow(params.row, apiRef, revalidator);
+            }}
+            showInMenu
+          />
+        </GridActionsCell>
+      ),
     },
   ];
 

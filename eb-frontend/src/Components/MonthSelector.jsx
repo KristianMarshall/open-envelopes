@@ -20,7 +20,7 @@ function MonthSelector() {
   const handleOneMonthChange = (delta) => {
     searchParams.set(
       "endDate",
-      currentDate.plus({ months: delta }).toFormat("yyyy-MM")
+      currentDate.plus({ months: delta }).toFormat("yyyy-MM"),
     );
     submit(searchParams);
   };
@@ -39,13 +39,18 @@ function MonthSelector() {
           </Typography>
           <ButtonGroup variant="outlined" aria-label="month select">
             <Button
+              aria-label="Previous month"
               startIcon={<KeyboardArrowLeft />}
               onClick={() => handleOneMonthChange(-1)}
             />
-            <Button onClick={(e) => setAnchorEl(e.currentTarget)}>
+            <Button
+              aria-label="Choose month"
+              onClick={(e) => setAnchorEl(e.currentTarget)}
+            >
               <CalendarToday fontSize="small" />
             </Button>
             <Button
+              aria-label="Next month"
               endIcon={<KeyboardArrowRight />}
               onClick={() => handleOneMonthChange(1)}
             />

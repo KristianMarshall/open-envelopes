@@ -4,12 +4,14 @@ import {
   LinePlot,
   ChartsXAxis,
   ChartsYAxis,
-  ChartContainer,
+  ChartsDataProvider,
   ChartsReferenceLine,
   ChartsTooltip,
   ChartsAxisHighlight,
   mangoFusionPalette,
   MarkPlot,
+  ChartsSurface,
+  ChartsWrapper,
 } from "@mui/x-charts";
 import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
 import MonthSelector from "../../Components/MonthSelector";
@@ -60,13 +62,6 @@ const colourPalette = {
 };
 
 const highlightScope = { highlighted: "series", faded: "global" };
-
-const legendSlotProps = {
-  legend: {
-    direction: "column",
-    position: { horizontal: "right", vertical: "top" },
-  },
-};
 
 const formatCurrency = (value) => currencyFormatterNoCents.format(value);
 
@@ -155,13 +150,15 @@ export default function AccountReports() {
   return (
     <Grid container justifyContent="center">
       <Grid
-        item
-        xs={12}
-        justifyContent="flex-end"
-        alignItems="center"
-        gap={2}
-        sx={{ display: "flex", flexWrap: "wrap" }}
-        maxWidth={{ xs: maxPageWidth }}
+        size={12}
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 2,
+          maxWidth: maxPageWidth,
+        }}
       >
         <FormControl variant="outlined" sx={{ minWidth: 225, maxWidth: 500 }}>
           <InputLabel id="category-select-label">Filter Categories</InputLabel>
@@ -192,7 +189,7 @@ export default function AccountReports() {
             {categories.map((category) => (
               <MenuItem key={category.categoryID} value={category.categoryID}>
                 <Checkbox
-                  checked={!(categorySelect.indexOf(category.categoryID) > -1)}
+                  checked={categorySelect.includes(category.categoryID)}
                 />
                 <ListItemText primary={category.categoryName} />
               </MenuItem>
@@ -277,9 +274,8 @@ export default function AccountReports() {
       </Grid>
 
       {filteredAccounts.length > 0 && sanitizedAccountActivity.length > 0 ? (
-        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
-          <ChartContainer
-            margin={{ right: legendSwitch ? 250 : 0 }}
+        <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
+          <ChartsDataProvider
             dataset={sanitizedAccountActivity}
             height={400}
             xAxis={[
@@ -330,34 +326,37 @@ export default function AccountReports() {
                 : []),
             ]}
           >
-            <BarPlot />
-            <LinePlot />
-            <MarkPlot />
-            <ChartsXAxis label="Month" position="bottom" axisId="months" />
-            <ChartsYAxis position="left" axisId="dollars" />
-            <ChartsTooltip trigger="item" />
-            <ChartsAxisHighlight x="band" />
-            <ChartsLegend
-              slotProps={{
-                legend: { ...legendSlotProps.legend, hidden: !legendSwitch },
-              }}
-            />
-            <ChartsReferenceLine
-              y={0}
-              lineStyle={{ stroke: theme.palette.grey[700] }}
-            />
-          </ChartContainer>
+            <ChartsWrapper
+              legendDirection="vertical"
+              legendPosition={{ horizontal: "end", vertical: "top" }}
+              hideLegend={!legendSwitch}
+            >
+              <ChartsLegend direction="vertical" />
+              <ChartsSurface>
+                <BarPlot />
+                <LinePlot />
+                <MarkPlot />
+                <ChartsXAxis label="Month" position="bottom" axisId="months" />
+                <ChartsYAxis position="left" axisId="dollars" />
+                <ChartsTooltip trigger="item" />
+                <ChartsAxisHighlight x="band" />
+                <ChartsReferenceLine
+                  y={0}
+                  lineStyle={{ stroke: theme.palette.grey[700] }}
+                />
+              </ChartsSurface>
+            </ChartsWrapper>
+          </ChartsDataProvider>
         </Grid>
       ) : (
-        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
+        <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
           <p>No account activity data to display.</p>
         </Grid>
       )}
 
       {filteredAccounts.length > 0 && sanitizedAccountBalance.length > 0 ? (
-        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
-          <ChartContainer
-            margin={{ right: legendSwitch ? 250 : 0 }}
+        <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
+          <ChartsDataProvider
             dataset={sanitizedAccountBalance}
             colors={mangoFusionPalette}
             height={400}
@@ -388,28 +387,31 @@ export default function AccountReports() {
               })) || []
             }
           >
-            <BarPlot />
-            <ChartsXAxis label="Month" position="bottom" axisId="months" />
-            <ChartsYAxis position="left" axisId="dollars" />
-            <ChartsTooltip />
-            <ChartsAxisHighlight x="band" />
-            <ChartsLegend
-              slotProps={{
-                legend: {
-                  ...legendSlotProps.legend,
-                  padding: { right: 85 },
-                  hidden: !legendSwitch,
-                },
-              }}
-            />
-            <ChartsReferenceLine
-              y={0}
-              lineStyle={{ stroke: theme.palette.grey[700] }}
-            />
-          </ChartContainer>
+            <ChartsWrapper
+              legendDirection="vertical"
+              legendPosition={{ horizontal: "end", vertical: "top" }}
+              hideLegend={!legendSwitch}
+            >
+              <ChartsLegend
+                direction="vertical"
+                slotProps={{ legend: { padding: { right: 85 } } }}
+              />
+              <ChartsSurface>
+                <BarPlot />
+                <ChartsXAxis label="Month" position="bottom" axisId="months" />
+                <ChartsYAxis position="left" axisId="dollars" />
+                <ChartsTooltip />
+                <ChartsAxisHighlight x="band" />
+                <ChartsReferenceLine
+                  y={0}
+                  lineStyle={{ stroke: theme.palette.grey[700] }}
+                />
+              </ChartsSurface>
+            </ChartsWrapper>
+          </ChartsDataProvider>
         </Grid>
       ) : (
-        <Grid item xs={12} maxWidth={{ xs: maxPageWidth }}>
+        <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
           <p>No account balance data to display.</p>
         </Grid>
       )}

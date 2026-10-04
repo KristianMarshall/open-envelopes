@@ -58,7 +58,7 @@ export default function AccountBalance() {
                   viewPending && account.pendingBalance !== account.balance
                     ? alpha(
                         theme.palette.warning.main,
-                        index % 2 === 0 ? 0.3 : 0.25
+                        index % 2 === 0 ? 0.3 : 0.25,
                       )
                     : undefined,
                 borderRadius: "0.5rem",
@@ -67,8 +67,8 @@ export default function AccountBalance() {
               secondaryAction={
                 <ListItemText
                   primary={balanceFormatted}
-                  primaryTypographyProps={{
-                    color: getCurrencyColour(balance),
+                  slotProps={{
+                    primary: { color: getCurrencyColour(balance) },
                   }}
                 />
               }

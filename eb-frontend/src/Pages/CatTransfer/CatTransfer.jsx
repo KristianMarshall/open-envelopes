@@ -1,16 +1,23 @@
 import {
+  ExportCsv,
+  GridActionsCell,
   GridActionsCellItem,
-  GridToolbarContainer,
-  GridToolbarDensitySelector,
-  GridToolbarExport,
-  GridToolbarQuickFilter,
+  Toolbar,
+  ToolbarButton,
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { Add, Delete, Paid } from "@mui/icons-material";
-import { Alert, Button, Snackbar, Tooltip } from "@mui/material";
+import { Add, Delete, FileDownload, Paid } from "@mui/icons-material";
+import {
+  Alert,
+  Button,
+  MenuItem,
+  Select,
+  Snackbar,
+  Tooltip,
+} from "@mui/material";
 import { useRef, useState } from "react";
 import { currencyFormatter, equalRow } from "../../utils/common";
 import { currencyColumn } from "../../Components/CustomColumns";
@@ -18,6 +25,7 @@ import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 import { Stack } from "@mui/system";
 import useSSEvents from "../../Hooks/useSSEvents";
+import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 
 async function autoCatTrans() {
   const result = await fetchWrapper({
@@ -36,7 +44,7 @@ async function insertCatTransferRow(
     fromCategoryID: 1, //Available to Budget
     toCategoryID: "",
     newRow: true,
-  }
+  },
 ) {
   apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
   apiRef.current.updateRows([newRow]);
@@ -95,6 +103,7 @@ export default function CatTransfer() {
   useSSEvents(apiRef, "categoryTransfer");
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+  const [density, setDensity] = useState("compact");
   const [tableData] = useState(catTransfer || []);
 
   //TODO: move to stripedDataGrid
@@ -103,49 +112,79 @@ export default function CatTransfer() {
     const nextCatTranID = useRef(0);
 
     return (
-      <GridToolbarContainer sx={{ justifyContent: "space-between" }}>
+      <Toolbar sx={{ justifyContent: "space-between" }}>
         <Stack direction="row" spacing={1.5}>
-          <GridToolbarDensitySelector />
-          <GridToolbarExport />
-          <Button
-            startIcon={<Add />}
+          <Select
             size="small"
-            onClick={() =>
-              insertCatTransferRow(apiRef, nextCatTranID.current--)
-            }
+            value={density}
+            aria-label="Row density"
+            onChange={(event) => setDensity(event.target.value)}
           >
-            add row
-          </Button>
+            <MenuItem value="compact">Compact</MenuItem>
+            <MenuItem value="standard">Standard</MenuItem>
+            <MenuItem value="comfortable">Comfortable</MenuItem>
+          </Select>
+          <ExportCsv
+            render={(props) => (
+              <ToolbarButton {...props} aria-label="Export CSV">
+                <FileDownload fontSize="small" />
+              </ToolbarButton>
+            )}
+          />
+          <ToolbarButton
+            render={(props) => (
+              <Button
+                {...props}
+                startIcon={<Add />}
+                size="small"
+                onClick={(event) => {
+                  props.onClick?.(event);
+                  insertCatTransferRow(apiRef, nextCatTranID.current--);
+                }}
+              >
+                Add row
+              </Button>
+            )}
+          />
           <Tooltip
             placement="top"
             title={
               autoTransferTotal > 0
                 ? `Requires ${currencyFormatter.format(
-                    autoTransferTotal
+                    autoTransferTotal,
                   )} in Available to Budget`
                 : "No transfers to make"
             }
             arrow
           >
-            <Button
-              startIcon={<Paid />}
-              size="small"
-              onClick={async () => {
-                const result = await autoCatTrans();
-                if (result.affectedRows === 0)
-                  setSnackbar({
-                    children: "No transfers to make",
-                    severity: "info",
-                  });
-                else revalidator.revalidate();
-              }}
-            >
-              Got Paid
-            </Button>
+            <ToolbarButton
+              render={(props) => (
+                <Button
+                  {...props}
+                  startIcon={<Paid />}
+                  size="small"
+                  onClick={async (event) => {
+                    props.onClick?.(event);
+                    const result = await autoCatTrans();
+                    if (result.affectedRows === 0)
+                      setSnackbar({
+                        children: "No transfers to make",
+                        severity: "info",
+                      });
+                    else revalidator.revalidate();
+                  }}
+                >
+                  Got Paid
+                </Button>
+              )}
+            />
           </Tooltip>
         </Stack>
-        <GridToolbarQuickFilter />
-      </GridToolbarContainer>
+        <DataGridQuickFilter
+          label="Search transfers"
+          clearLabel="Clear transfer search"
+        />
+      </Toolbar>
     );
   }
 
@@ -213,17 +252,18 @@ export default function CatTransfer() {
       field: "Actions",
       type: "actions",
       width: 45,
-      getActions: (params) => [
-        <GridActionsCellItem
-          icon={<Delete />}
-          key="delete"
-          label="Delete"
-          onClick={() => {
-            deleteCatTransferRow(params.row, apiRef, revalidator);
-          }}
-          showInMenu
-        />,
-      ],
+      renderCell: (params) => (
+        <GridActionsCell {...params}>
+          <GridActionsCellItem
+            icon={<Delete />}
+            label="Delete"
+            onClick={() => {
+              deleteCatTransferRow(params.row, apiRef, revalidator);
+            }}
+            showInMenu
+          />
+        </GridActionsCell>
+      ),
     },
   ];
 
@@ -234,15 +274,11 @@ export default function CatTransfer() {
         getRowId={(row) => row.catTranID}
         rows={tableData}
         columns={columns}
+        showToolbar
         pageSizeOptions={[5]}
         slots={{ toolbar: TableToolbar }}
-        slotProps={{
-          toolbar: {
-            showQuickFilter: true,
-          },
-        }}
         autoPageSize
-        density="compact"
+        density={density}
         editMode="row"
         // checkboxSelection
         disableRowSelectionOnClick

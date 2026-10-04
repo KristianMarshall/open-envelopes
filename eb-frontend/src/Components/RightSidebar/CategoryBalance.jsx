@@ -6,7 +6,6 @@ import LowBalanceWarning from "../LowBalanceWarning";
 
 export default function CategoryBalance() {
   const { categoryBalances } = useLoaderData();
-
   return (
     <>
       <ListItem>
@@ -22,17 +21,21 @@ export default function CategoryBalance() {
                 {category.Balance < 0 && <LowBalanceWarning size="small" />}
                 <ListItemText
                   primary={balanceFormatted}
-                  primaryTypographyProps={{
-                    color: getCurrencyColour(category.Balance),
-                    fontWeight: category.catGroupID === 1 && "fontWeightBold",
+                  slotProps={{
+                    primary: {
+                      color: getCurrencyColour(category.Balance),
+                      fontWeight: category.catGroupID === 1 && "fontWeightBold",
+                    },
                   }}
                 />
               </Box>
             }
           >
             <ListItemText
-              primaryTypographyProps={{
-                fontWeight: category.catGroupID === 1 && "fontWeightBold",
+              slotProps={{
+                primary: {
+                  fontWeight: category.catGroupID === 1 && "fontWeightBold",
+                },
               }}
             >
               {category.categoryName}
