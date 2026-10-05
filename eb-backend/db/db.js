@@ -5,7 +5,7 @@ const path = require("path");
 const { sendEvent } = require("../Routes/Events.route");
 const { tablePrimaryKeys } = require("./constants");
 
-const schemaVersion = 4;
+const schemaVersion = 5;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))

@@ -5,6 +5,7 @@
   "author": "Kristian Marshall",
   "license": "MIT",
   "dependencies": {
+    "@simplewebauthn/server": "^14",
     "base64url": "^3.0.1",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",

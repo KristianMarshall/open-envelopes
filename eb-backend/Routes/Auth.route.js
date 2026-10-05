@@ -2,9 +2,10 @@ const express = require("express");
 const router = express.Router();
 const AuthService = require("../Services/auth.service.js");
 const auth = new AuthService();
+const PasskeyService = require("../Services/passkey.service");
+const passkeys = new PasskeyService();
 
 const PassportService = require("../Services/passport.service");
-const { querySql } = require("../db/db.js");
 const SessionChallengeStore =
   require("passport-fido2-webauthn").SessionChallengeStore;
 
@@ -20,18 +21,11 @@ router.post(
   auth.denyUser
 );
 router.post("/api/login/public-key/challenge", auth.getChallengeFrom(store));
+router.post("/api/login/passkey/options", passkeys.authenticationOptions);
+router.post("/api/login/passkey/verify", passkeys.verifyAuthentication);
+router.post("/api/register/passkey/options", passkeys.registrationOptions);
+router.post("/api/register/passkey/verify", passkeys.verifyRegistration);
 
 router.get("/api/logout", auth.logout);
-
-router.post(
-  "/api/register/public-key/challenge",
-  async (req, res, next) => {
-    const results = await querySql("SELECT count(*) as count FROM user;");
-
-    if (results[0].count === 0 || req.isAuthenticated()) next();
-    else res.status(401).send("Unauthorized");
-  },
-  auth.createChallengeFrom(store)
-);
 
 module.exports = router;

@@ -1,0 +1,5 @@
+ALTER TABLE publicKeyCredential
+	MODIFY COLUMN publicKey VARCHAR(1028) NULL,
+	ADD COLUMN webAuthnPublicKey BLOB NULL,
+	ADD COLUMN signatureCounter INT UNSIGNED NOT NULL DEFAULT 0,
+	ADD COLUMN transports JSON NULL;

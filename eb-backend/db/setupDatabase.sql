@@ -63,7 +63,10 @@ CREATE TABLE publicKeyCredential
 		REFERENCES user(userID),
 	externalID					VARCHAR(255)	NOT NULL,
 	userHandle 			BLOB,
-	publicKey					VARCHAR(1028)	NOT NULL,
+	publicKey					VARCHAR(1028),
+	webAuthnPublicKey			BLOB,
+	signatureCounter			INT UNSIGNED	NOT NULL	DEFAULT 0,
+	transports					JSON,
 	createdAt					TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 

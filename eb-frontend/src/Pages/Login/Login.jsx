@@ -51,14 +51,18 @@ export default function Login({ open = true, setOpen }) {
       return;
     } else setError(null);
 
-    if (!register) {
-      await login.init(event, loginSuccess);
-    } else {
-      const register = new Register();
-      await register.init(event, loginSuccess);
+    try {
+      if (!register) {
+        await login.init(event, loginSuccess);
+      } else {
+        const passkeyRegistration = new Register();
+        await passkeyRegistration.init(event, loginSuccess);
+      }
+    } catch (submitError) {
+      setError(submitError.message);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
   };
 
   return (

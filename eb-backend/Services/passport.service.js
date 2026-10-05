@@ -47,11 +47,14 @@ class PassportService {
       return done(null, false, { message: "User not found. " });
 
     // Compare user record's handle to the handle we pass in
-    if (Buffer.compare(currentCredentials[0].userHandle, userHandle) != 0)
+    if (
+      !userHandle ||
+      Buffer.compare(currentCredentials[0].userHandle, userHandle) !== 0
+    )
       return done(null, false, { message: "Handles do not match. " });
 
     // execute done callback function here
-    return done(null, currentCredentials[0], currentCredentials[0].publicKey);
+    return done(null, currentUser[0], currentCredentials[0].publicKey);
   }
 
   // Register callback
@@ -84,12 +87,13 @@ class PassportService {
       if (!(result.insertId >= 0)) {
         return done(null, false, { message: "Could not create user. " });
       }
+      const userID = result.insertId;
 
       // Create new public key credentials from user.id, the passed-in id,
       // and the passed-in publicKey
       result = await querySql(
         "INSERT INTO publicKeyCredential (userID, externalID, userHandle, publicKey) VALUES (?, ?, ?, ?);",
-        [result.insertId, id, user.id, publicKey],
+        [userID, id, user.id, publicKey],
         connection
       );
 
@@ -101,7 +105,7 @@ class PassportService {
 
       // Once complete, invoke done() callback with new user record
       return done(null, {
-        userID: result.insertId,
+        userID,
         userEmail: user.name,
       });
     } catch (error) {

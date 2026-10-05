@@ -17,7 +17,7 @@ export default function AccountMenu({
   darkMode,
   setDarkMode,
 }) {
-  const { setLoginOpen } = useContext(StateContext);
+  const { setLoginOpen, setSnackbar } = useContext(StateContext);
 
   const handleClose = () => {
     setAnchorEl(null);
@@ -29,10 +29,14 @@ export default function AccountMenu({
     setLoginOpen(true);
   };
 
-  const registerPasskey = () => {
+  const registerPasskey = async () => {
     handleClose();
-    const register = new Register();
-    register.init();
+    try {
+      await new Register().init();
+      setSnackbar({ severity: "success", children: "Passkey registered" });
+    } catch (error) {
+      setSnackbar({ severity: "error", children: error.message });
+    }
   };
 
   return (

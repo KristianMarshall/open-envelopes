@@ -1,5 +1,6 @@
 import base64url from "./base64url";
 import { fetchWrapper } from "../../utils/api";
+import { startAuthentication } from "@simplewebauthn/browser";
 
 let abortController;
 
@@ -11,25 +12,38 @@ export default class Login {
     Login.pendingLogin = true;
     abortController = new AbortController();
     try {
-      // 1. Check that conditional mediation is supported
-      await this.checkConditionalMediationSupport();
-      // 2. Get challenge from server (Relying Party)
-      const challenge = await this.getChallenge(event.target[0].value);
-      // 3. Use existing public key credential to authenticate user
-      const credentials = await this.authenticateUserWith(challenge);
-      if (!credentials) return;
-      // 4. Use public key credential to login user
-      const loginResponse = await this.loginWith(credentials);
-      // 5. Redirect to user's dashboard
+      const email = event.target[0].value;
+      const options = await this.getPasskeyOptions(email);
+      let loginResponse;
+
+      if (options.legacy) {
+        const challenge = await this.getChallenge(email);
+        const credential = await this.authenticateUserWith(challenge);
+        if (!credential) return;
+        loginResponse = await this.loginWithLegacyCredential(credential);
+      } else {
+        const credential = await startAuthentication({
+          optionsJSON: options.options,
+        });
+        loginResponse = await fetchWrapper({
+          method: "POST",
+          url: "login/passkey/verify",
+          body: credential,
+        });
+      }
+
       this.redirect(loginResponse, loginSuccess);
     } finally {
       Login.pendingLogin = false;
     }
   }
-  async checkConditionalMediationSupport() {
-    const isCMA =
-      await window?.PublicKeyCredential?.isConditionalMediationAvailable();
-    if (!isCMA) return;
+
+  async getPasskeyOptions(email) {
+    return fetchWrapper({
+      method: "POST",
+      url: "login/passkey/options",
+      body: { email },
+    });
   }
 
   async getChallenge(userEmail) {
@@ -90,16 +104,12 @@ export default class Login {
     return body;
   }
 
-  async loginWith(userCredentials) {
-    const options = this.buildLoginOptionsWith(userCredentials);
-
-    const response = await fetchWrapper({
+  async loginWithLegacyCredential(userCredentials) {
+    return fetchWrapper({
       method: "POST",
       url: "login/public-key",
-      body: options,
+      body: this.buildLoginOptionsWith(userCredentials),
     });
-
-    return response;
   }
   redirect(loginResponse, loginSuccess) {
     if (loginResponse.success) {
