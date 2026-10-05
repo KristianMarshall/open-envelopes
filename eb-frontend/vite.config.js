@@ -17,7 +17,7 @@ export default defineConfig(({ command, mode }) => {
         },
       }),
       VitePWA({
-        registerType: "prompt",
+        registerType: "autoUpdate",
         devOptions: {
           enabled: command === "serve",
         },
@@ -41,9 +41,9 @@ export default defineConfig(({ command, mode }) => {
         "budget.ourhippocampus.ca",
       ],
       open: env?.VITE_APP_OPEN_BROWSER === "true",
-      /* proxy: {
+      proxy: {
         "/api": "http://localhost:3003",
-      }, */
+      },
     },
     build: {
       sourcemap: command === "serve", //TODO not working for mui in prod?
