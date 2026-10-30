@@ -113,8 +113,12 @@ class PasskeyService {
         expectedOrigin: allowedOrigins,
         expectedRPID: rpID,
       });
-    } catch (_error) {
-      throw new ApiError(400, "Invalid passkey registration response");
+    } catch (error) {
+      console.error("Passkey registration verification failed:", error);
+      throw new ApiError(
+        400,
+        `Invalid passkey registration response: ${error.message}`
+      );
     }
 
     if (!verification.verified || !verification.registrationInfo) {
