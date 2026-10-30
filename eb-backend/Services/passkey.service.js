@@ -112,6 +112,7 @@ class PasskeyService {
         expectedChallenge: pending.challenge,
         expectedOrigin: allowedOrigins,
         expectedRPID: rpID,
+        requireUserVerification: false,
       });
     } catch (error) {
       console.error("Passkey registration verification failed:", error);
