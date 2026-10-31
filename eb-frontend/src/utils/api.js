@@ -55,7 +55,8 @@ export const fetchWrapper = async ({
         message += `${json.error}`;
         break;
       case 401:
-        message += "Unauthorized";
+        // The auth gate sends no message; passkey errors explain themselves
+        message += json.error || "Unauthorized";
         break;
       default:
         break;

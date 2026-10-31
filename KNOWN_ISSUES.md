@@ -6,9 +6,6 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Functional
 
-- **Every 401 shows as "401: Unauthorized".** `fetchWrapper` replaces the
-  server's message for 401s, hiding e.g. "Sign in before registering another
-  passkey" when registration is closed.
 - **Closed event streams are never dropped.** `Events.route.js` removes a
   client on `close` with `client !== res`, but `clients` holds
   `{ res, sessionID }` objects, so every connection stays in the list and

@@ -38,8 +38,8 @@ test("registration is closed once an account exists", async ({ page }) => {
   await page.getByLabel("Email or Username").fill("someone-else@example.com");
   await page.getByRole("button", { name: "Submit" }).click();
 
-  // The server says "Sign in before registering another passkey", but the
-  // client shows every 401 as a generic message
-  await expect(page.getByRole("alert").filter({ hasText: "401" })).toHaveText("401: Unauthorized");
+  await expect(page.getByRole("alert").filter({ hasText: "401" })).toHaveText(
+    "401: Sign in before registering another passkey",
+  );
   await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
 });
