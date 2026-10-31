@@ -29,6 +29,8 @@ async function addVirtualAuthenticator(page) {
 // counter that hasn't increased, so save again after every sign-in.
 async function savePasskey({ cdp, authenticatorId }) {
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+  // .auth is gitignored, so it doesn't exist in a fresh checkout
+  fs.mkdirSync(path.dirname(CREDENTIAL_FILE), { recursive: true });
   fs.writeFileSync(CREDENTIAL_FILE, JSON.stringify(credentials[0]));
 }
 
