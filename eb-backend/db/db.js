@@ -41,35 +41,51 @@ const connectionInfo = {
 };
 
 let pool;
+let shutdownHandlersRegistered = false;
 
 const connectDatabase = async () => {
   let schemaCreated = false;
   let dbSchemaVersion = schemaVersion;
 
-  try {
-    if (pool && !pool._closed) {
+  if (pool && !pool._closed) {
+    try {
       const connection = await pool.getConnection();
       connection.release();
       return; // If already connected, return
+    } catch (_err) {
+      await closeDatabase(); // Reconnect below with a fresh pool
     }
-
-    pool = mysql.createPool(connectionInfo);
-    const connection = await pool.getConnection();
-    console.log("Connected to MySQL");
-    connection.release(); // Release the connection back to the pool
-  } catch (err) {
-    if (err.code === "ER_BAD_DB_ERROR") {
-      await createSchema();
-      schemaCreated = true;
-    }
-
-    console.log("Waiting for MySQL to initialize or reconnecting...");
-    setTimeout(connectDatabase, 5000); // Try to connect again after 5 seconds
-    return;
   }
 
-  // Listen for SIGINT (Ctrl+C) and SIGTERM (docker stop)
-  process.on("SIGINT", closeDatabase).on("SIGTERM", closeDatabase);
+  // Retry until MySQL is reachable, creating the database if it doesn't exist.
+  // Each failed pool is discarded so the next attempt connects to the new
+  // database and falls through to the setup/migration checks below.
+  for (;;) {
+    try {
+      pool = mysql.createPool(connectionInfo);
+      const connection = await pool.getConnection();
+      console.log("Connected to MySQL");
+      connection.release(); // Release the connection back to the pool
+      break;
+    } catch (err) {
+      await pool.end().catch(() => {});
+
+      if (err.code === "ER_BAD_DB_ERROR") {
+        await createSchema();
+        schemaCreated = true;
+      }
+
+      console.log("Waiting for MySQL to initialize or reconnecting...");
+      await new Promise((resolve) => setTimeout(resolve, 5000)); // Try to connect again after 5 seconds
+    }
+  }
+
+  // Listen for SIGINT (Ctrl+C) and SIGTERM (docker stop) once, even if this
+  // runs again on reconnect
+  if (!shutdownHandlersRegistered) {
+    process.once("SIGINT", shutdown).once("SIGTERM", shutdown);
+    shutdownHandlersRegistered = true;
+  }
 
   try {
     const dbSchemaVersionTable = await querySql(
@@ -99,6 +115,11 @@ async function closeDatabase() {
       console.error(err);
     }
   }
+}
+
+async function shutdown() {
+  await closeDatabase();
+  process.exit(0);
 }
 
 async function createSchema() {

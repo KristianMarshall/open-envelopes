@@ -55,6 +55,8 @@ const sessionStore = new MySQLStore({
   database: connectionInfo.database,
   clearExpired: true,
   checkExpirationInterval: 900000,
+  // Created in startServer, once the database is guaranteed to exist
+  createDatabaseTable: false,
 });
 
 app.use(
@@ -94,6 +96,7 @@ app.use(function (req, res) {
 
 async function startServer() {
   await db.connectDatabase();
+  await sessionStore.createDatabaseTable();
 
   app.listen(port, () => {
     console.log(`listening on port ${port}`);
