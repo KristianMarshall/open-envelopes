@@ -4,7 +4,7 @@
 
 **Backend (eb-backend):**
 
-- `yarn install` - Install dependencies
+- `yarn install` - Install dependencies (Yarn 4.1.0)
 - `yarn start` - Run dev server with nodemon (watches .js, .sql, .json, .env)
 - `yarn lint` - Run ESLint (exits on warnings)
 
@@ -34,7 +34,7 @@
 - ESLint enforces style with `--max-warnings 0` (no warnings allowed)
 - Backend: `eslint:recommended`, `no-unused-vars` (prefix unused args with `_`)
 - Frontend: `eslint:recommended` + React plugins, `react/prop-types` disabled
-- Console: only `console.warn` and `console.error` allowed
+- Console (frontend only): only `console.warn` and `console.error` allowed; the backend has no `no-console` rule
 - Arrow functions preferred for callbacks
 
 ### Type Handling
@@ -84,9 +84,9 @@ const response = await fetchWrapper({
 
 ### SSE (Server-Sent Events)
 
-- Backend: Emit events with `sendEvent(tableName, data, triggeringSessionID)` after mutations
-- Frontend: Use `useSSEvents(tableApiRef, tableName)` hook for DataGrid auto-updates
-- Events skip triggering session to avoid echo; triggers router revalidation
+- Backend: `tableInsert()`, `tableUpdate()`, and `tableDelete()` in `db/db.js` emit events automatically via `sendEvent(event, triggeringSessionID)`, where `event` is `{ type, table, data }`. Routes pass `req.sessionID` through to query functions rather than calling `sendEvent` directly
+- Frontend: Use `useSSEvents(tableApiRef, tableName, entityIdField)` for DataGrid auto-updates; the optional `entityIdField` (e.g. `"transactionID"`) matches incoming rows to existing ones to preserve their `gridRowID`
+- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering session to avoid echo, and every received event triggers router revalidation
 
 ### DataGrid
 
@@ -127,21 +127,24 @@ const response = await fetchWrapper({
 ### Database
 
 - MySQL via `mysql2` with pooling
-- Migrations: Numbered SQL files in `db/migrations/` - increment `schemaVersion` in `db.js`
+- Migrations: Numbered SQL files in `db/migrations/` (e.g. `005-description.sql`) - also increment `schemaVersion` in `db.js`, which only gates whether migrations run. Applied migrations are tracked by filename number in the `migrations` table, and views/procedures are recreated after migrations run
 - Auto-creates schema, views, procedures on first connect
 - Use `transactionWrapper()` for multi-query operations
 
 ### Authentication
 
-- WebAuthn via `passport-fido2-webauthn` for passwordless auth
+- Passkeys via `@simplewebauthn/server` (`Services/passkey.service.js`) and `@simplewebauthn/browser` (`Pages/Login/`)
+- Legacy credentials fall back to `passport-fido2-webauthn` when the passkey options response returns `legacy: true`; Passport also manages the session (`req.login`)
 - MySQL-backed sessions with 1-week cookie max-age
 - All `/api/*` routes gated by `req.isAuthenticated()` middleware
-- Public routes: `/login` and `/register` in `Auth.route.js`
+- Public routes in `Auth.route.js` (mounted before the auth gate): `/api/login/passkey/{options,verify}`, `/api/register/passkey/{options,verify}`, legacy `/api/login/public-key` and `/api/login/public-key/challenge`, and `/api/logout`
+- `Middleware/apiKeyRestriction.js` exists but is not mounted; the frontend's `x-api-key` header is currently unchecked
 
 ### Environment Variables
 
-**Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging
-**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`
+**Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging; optional `WEBAUTHN_RP_ID` (defaults to the first `CORS_ORIGIN` hostname) and `WEBAUTHN_RP_NAME` (defaults to `Envelope Budget`)
+**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`
+**Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.)
 
 ### File Organization
 
@@ -150,7 +153,7 @@ eb-backend/
   Routes/           - Express route definitions
   db/queries/       - Database query modules (mirror Routes/)
   Middleware/       - Express middleware
-  Services/         - Business logic (auth, passport)
+  Services/         - Business logic (auth, passkey, passport)
   utils/            - Utilities (ApiError, common.js)
 
 eb-frontend/
@@ -160,16 +163,18 @@ eb-frontend/
     Routes/         - Route definitions and loaders
     Context/        - React context providers
     Hooks/          - Custom React hooks
-    Layout/         - Layout components
+    Layout/         - Layout components (MainLayout owns the SSE connection)
+    Theme/          - MUI theme
+    Assets/         - Static images
     utils/          - Utilities (api.js, common.js)
 ```
 
 ### When Adding Features
 
-1. **Backend**: Create route in `Routes/`, matching queries in `db/queries/`, emit SSE events
+1. **Backend**: Create route in `Routes/` (export it from `Routes/index.js`), matching queries in `db/queries/` (export from `db/queries/index.js`); use the `table*()` helpers with `req.sessionID` so SSE events are emitted
 2. **Frontend**: Create page in `Pages/`, add route in `Routes/`, use `fetchWrapper` for API calls
 3. **Components**: Follow MUI patterns, use existing custom columns/edit cells as templates
-4. **Testing**: Add Playwright tests in `tests/` directory when implementing features
+4. **Testing**: There is no automated test suite yet; verify changes manually and with `yarn lint`
 
 ### Code Quality
 
