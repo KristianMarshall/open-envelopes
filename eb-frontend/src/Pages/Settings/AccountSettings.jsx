@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { useRef, useState } from "react";
 import {

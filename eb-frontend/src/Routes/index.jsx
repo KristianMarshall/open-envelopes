@@ -8,17 +8,21 @@ import RightSidebarLayout, {
 import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
+import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
 
 export const mainRoutes = [
   {
     path: routes.login,
     errorElement: <Error />,
+    HydrateFallback: LoadingSpinner,
     element: <Login />,
   },
   {
     path: routes.root,
     element: <MainLayout />,
     errorElement: <Error />,
+    // Shown while the initial loaders run (was RouterProvider fallbackElement)
+    HydrateFallback: LoadingSpinner,
     loader: mainLayoutLoader,
     children: [
       {

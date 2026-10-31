@@ -12,7 +12,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { use, useState } from "react";
 import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";

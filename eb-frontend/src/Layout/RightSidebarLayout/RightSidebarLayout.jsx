@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet } from "react-router";
 import RightSidebar from "../../Components/RightSidebar";
 import { Box, useTheme } from "@mui/system";
 import AccountBalance from "../../Components/RightSidebar/AccountBalance";

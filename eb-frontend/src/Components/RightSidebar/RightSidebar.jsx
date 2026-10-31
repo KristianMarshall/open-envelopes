@@ -1,6 +1,6 @@
 import AccountBalance from "./AccountBalance";
 import CategoryBalance from "./CategoryBalance";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useMediaQuery, useTheme, List, Toolbar, Drawer } from "@mui/material";
 import { StateContext } from "../../Context";
 import { use, useEffect } from "react";

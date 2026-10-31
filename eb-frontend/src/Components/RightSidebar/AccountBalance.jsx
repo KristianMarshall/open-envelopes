@@ -6,7 +6,7 @@ import {
   Typography,
   alpha,
 } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import {
   ExpandLess,

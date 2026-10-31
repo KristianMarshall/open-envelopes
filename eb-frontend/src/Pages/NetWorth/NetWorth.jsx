@@ -1,4 +1,4 @@
-import { useLoaderData, useRevalidator } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router";
 import {
   Button,
   FormControlLabel,

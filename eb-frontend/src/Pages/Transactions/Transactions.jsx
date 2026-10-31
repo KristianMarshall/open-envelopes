@@ -18,7 +18,7 @@ import {
   ExportCsv,
 } from "@mui/x-data-grid";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData, useRevalidator } from "react-router-dom";
+import { useLoaderData, useRevalidator } from "react-router";
 import { useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";

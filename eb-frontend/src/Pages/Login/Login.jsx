@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import LoginApi from "./assertion-login";
-import { useRevalidator } from "react-router-dom";
+import { useRevalidator } from "react-router";
 import Register from "./attestation-register";
 import { Stack } from "@mui/system";
 

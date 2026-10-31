@@ -5,7 +5,7 @@ import {
   ListItemText,
   Tooltip,
 } from "@mui/material";
-import { NavLink } from "react-router-dom";
+import { NavLink } from "react-router";
 
 export default function SidebarLink({
   sidebarRoute,

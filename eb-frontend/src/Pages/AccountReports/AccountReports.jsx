@@ -1,4 +1,4 @@
-import { useLoaderData, useSubmit } from "react-router-dom";
+import { useLoaderData, useSubmit } from "react-router";
 import {
   BarPlot,
   LinePlot,

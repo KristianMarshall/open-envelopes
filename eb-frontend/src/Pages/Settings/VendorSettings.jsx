@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { useRef } from "react";
 import { Button } from "@mui/material";

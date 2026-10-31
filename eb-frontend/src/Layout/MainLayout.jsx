@@ -1,4 +1,4 @@
-import { Outlet, useLoaderData, useRevalidator } from "react-router-dom";
+import { Outlet, useLoaderData, useRevalidator } from "react-router";
 import {
   Box,
   CssBaseline,

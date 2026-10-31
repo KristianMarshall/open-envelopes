@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { Box, Stack } from "@mui/system";
 import { useState } from "react";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 
 export default function BudgetSettingsSidebar({

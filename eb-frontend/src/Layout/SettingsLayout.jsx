@@ -1,5 +1,5 @@
 import { Tab, Tabs } from "@mui/material";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router";
 
 export default function SettingsLayout() {
   let location = useLocation();

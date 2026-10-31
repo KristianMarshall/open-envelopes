@@ -1,5 +1,5 @@
 import { ListItem, ListItemText, Typography } from "@mui/material";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import { Box } from "@mui/system";
 import LowBalanceWarning from "../LowBalanceWarning";
