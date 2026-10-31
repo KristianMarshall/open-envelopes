@@ -27,6 +27,9 @@ import { Stack } from "@mui/system";
 import useSSEvents from "../../Hooks/useSSEvents";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 
+// Stable fallback, so the grid doesn't reset its rows on every render
+const NO_ROWS = [];
+
 async function autoCatTrans() {
   const result = await fetchWrapper({
     method: "POST",
@@ -97,6 +100,94 @@ async function deleteCatTransferRow(row, apiRef, revalidator) {
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
 }
 
+//TODO: move to stripedDataGrid
+function TableToolbar({
+  apiRef,
+  density,
+  onDensityChange,
+  autoTransferTotal,
+  setSnackbar,
+}) {
+  const revalidator = useRevalidator();
+  const nextCatTranIDRef = useRef(0);
+
+  return (
+    <Toolbar sx={{ justifyContent: "space-between" }}>
+      <Stack direction="row" spacing={1.5}>
+        <Select
+          size="small"
+          value={density}
+          aria-label="Row density"
+          onChange={(event) => onDensityChange(event.target.value)}
+        >
+          <MenuItem value="compact">Compact</MenuItem>
+          <MenuItem value="standard">Standard</MenuItem>
+          <MenuItem value="comfortable">Comfortable</MenuItem>
+        </Select>
+        <ExportCsv
+          render={(props) => (
+            <ToolbarButton {...props} aria-label="Export CSV">
+              <FileDownload fontSize="small" />
+            </ToolbarButton>
+          )}
+        />
+        <ToolbarButton
+          render={(props) => (
+            <Button
+              {...props}
+              startIcon={<Add />}
+              size="small"
+              onClick={(event) => {
+                props.onClick?.(event);
+                insertCatTransferRow(apiRef, nextCatTranIDRef.current--);
+              }}
+            >
+              Add row
+            </Button>
+          )}
+        />
+        <Tooltip
+          placement="top"
+          title={
+            autoTransferTotal > 0
+              ? `Requires ${currencyFormatter.format(
+                  autoTransferTotal,
+                )} in Available to Budget`
+              : "No transfers to make"
+          }
+          arrow
+        >
+          <ToolbarButton
+            render={(props) => (
+              <Button
+                {...props}
+                startIcon={<Paid />}
+                size="small"
+                onClick={async (event) => {
+                  props.onClick?.(event);
+                  const result = await autoCatTrans();
+                  if (result.affectedRows === 0)
+                    setSnackbar({
+                      children: "No transfers to make",
+                      severity: "info",
+                    });
+                  else revalidator.revalidate();
+                }}
+              >
+                Got Paid
+              </Button>
+            )}
+          />
+        </Tooltip>
+      </Stack>
+      <DataGridQuickFilter
+        label="Search transfers"
+        clearLabel="Clear transfer search"
+      />
+    </Toolbar>
+  );
+}
+
 export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const revalidator = useRevalidator();
@@ -104,90 +195,6 @@ export default function CatTransfer() {
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
   const [density, setDensity] = useState("compact");
-  const [tableData] = useState(catTransfer || []);
-
-  //TODO: move to stripedDataGrid
-  // eslint-disable-next-line @eslint-react/no-nested-component-definitions -- see KNOWN_ISSUES.md
-  function TableToolbar() {
-    const revalidator = useRevalidator();
-    const nextCatTranIDRef = useRef(0);
-
-    return (
-      <Toolbar sx={{ justifyContent: "space-between" }}>
-        <Stack direction="row" spacing={1.5}>
-          <Select
-            size="small"
-            value={density}
-            aria-label="Row density"
-            onChange={(event) => setDensity(event.target.value)}
-          >
-            <MenuItem value="compact">Compact</MenuItem>
-            <MenuItem value="standard">Standard</MenuItem>
-            <MenuItem value="comfortable">Comfortable</MenuItem>
-          </Select>
-          <ExportCsv
-            render={(props) => (
-              <ToolbarButton {...props} aria-label="Export CSV">
-                <FileDownload fontSize="small" />
-              </ToolbarButton>
-            )}
-          />
-          <ToolbarButton
-            render={(props) => (
-              <Button
-                {...props}
-                startIcon={<Add />}
-                size="small"
-                onClick={(event) => {
-                  props.onClick?.(event);
-                  insertCatTransferRow(apiRef, nextCatTranIDRef.current--);
-                }}
-              >
-                Add row
-              </Button>
-            )}
-          />
-          <Tooltip
-            placement="top"
-            title={
-              autoTransferTotal > 0
-                ? `Requires ${currencyFormatter.format(
-                    autoTransferTotal,
-                  )} in Available to Budget`
-                : "No transfers to make"
-            }
-            arrow
-          >
-            <ToolbarButton
-              render={(props) => (
-                <Button
-                  {...props}
-                  startIcon={<Paid />}
-                  size="small"
-                  onClick={async (event) => {
-                    props.onClick?.(event);
-                    const result = await autoCatTrans();
-                    if (result.affectedRows === 0)
-                      setSnackbar({
-                        children: "No transfers to make",
-                        severity: "info",
-                      });
-                    else revalidator.revalidate();
-                  }}
-                >
-                  Got Paid
-                </Button>
-              )}
-            />
-          </Tooltip>
-        </Stack>
-        <DataGridQuickFilter
-          label="Search transfers"
-          clearLabel="Clear transfer search"
-        />
-      </Toolbar>
-    );
-  }
 
   const columns = [
     {
@@ -273,11 +280,20 @@ export default function CatTransfer() {
       <StripedDataGrid
         apiRef={apiRef}
         getRowId={(row) => row.gridRowID ?? row.catTranID}
-        rows={tableData}
+        rows={catTransfer ?? NO_ROWS}
         columns={columns}
         showToolbar
         pageSizeOptions={[5]}
         slots={{ toolbar: TableToolbar }}
+        slotProps={{
+          toolbar: {
+            apiRef,
+            density,
+            onDensityChange: setDensity,
+            autoTransferTotal,
+            setSnackbar,
+          },
+        }}
         autoPageSize
         density={density}
         editMode="row"

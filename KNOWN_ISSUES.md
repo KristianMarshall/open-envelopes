@@ -6,10 +6,6 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Functional
 
-- **Got Paid's transfers don't appear until reload.** `CatTransfer.jsx` copies
-  the loader data into state once (`useState(catTransfer)`), so revalidation
-  doesn't refresh the grid, and SSE skips the session that made the change.
-  Test: "Got Paid shows the new transfers without reloading".
 - **Live updates don't start after signing in through the login dialog.**
   `MainLayout` opens the `EventSource` once on mount; while logged out it gets
   a 401, which EventSource never retries. Reloading fixes it.
@@ -59,12 +55,7 @@ logic, so they were left for a separate change with the tests as a safety net.
     `accountSelect` and `accounts`.
   - `MainLayout.jsx`: `sidebarOpen` follows the `lg` breakpoint.
   - `Dashboard.jsx`, `BudgetSettings.jsx`: the grid's rows are resynced from
-    loader data. `CatTransfer.jsx` lacks this, causing the Got Paid bug above,
-    so fix them together.
-- `@eslint-react/no-nested-component-definitions`: `CatTransfer.jsx` defines
-  `TableToolbar` inside the page, so it's a new component type on every render
-  (remounting the toolbar). Move it out and pass values through
-  `slotProps.toolbar`, as `Transactions.jsx` does.
+    loader data.
 
 ## Stale files
 

@@ -148,11 +148,9 @@ test("deleting a transaction restores the balances", async ({ page }) => {
   await expect(sidebarItem(page, "Dining Out")).toContainText("$253.37");
 });
 
-// Known bug: the grid copies its rows into state once, so after Got Paid the
-// new transfers only appear on reload. Marked as expected to fail; Playwright
-// reports it once it's fixed. The next test checks what was saved.
+// Got Paid inserts without an SSE event; the grid picks up the new transfers
+// from the revalidated loader data. The next test checks what was saved.
 test("Got Paid shows the new transfers without reloading", async ({ page }) => {
-  test.fail();
   await page.goto("/envelope-transfer");
   await expect(page.getByText(/of 25$/)).toBeVisible();
 
