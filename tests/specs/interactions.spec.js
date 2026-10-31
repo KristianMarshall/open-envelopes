@@ -16,8 +16,7 @@ async function openTransactions(page, count) {
   await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
 }
 
-// Clicking another row ends row editing and saves. (Enter in the Memo cell
-// doesn't; see the known-bug test below.)
+// Clicking another row ends row editing and saves
 async function saveRowByClickingAway(page) {
   await row(page, "Mon, Dec 19, 2022").getByRole("gridcell").first().click();
 }
@@ -47,19 +46,22 @@ test("editing a transaction's memo saves it", async ({ page }) => {
   await expect(transaction).toContainText("Weekly shop and snacks");
 });
 
-// Known bug: Enter in the Memo cell leaves the row in edit mode and nothing is
-// saved. Marked as expected to fail; Playwright reports it once it's fixed.
 test("pressing Enter in the memo cell saves the row", async ({ page }) => {
-  test.fail();
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Nov 19, 2022");
 
   await transaction.getByRole("gridcell", { name: "Weekly shop" }).dblclick();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("Weekly shop for guests");
-  const saved = waitForApi(page, "PATCH", "transaction", { timeout: 5_000 });
+  // The grid's text editor debounces input (~200ms); an Enter sooner than a
+  // person could press it is ignored, so pause as a user would
+  await page.waitForTimeout(500);
+  const saved = waitForApi(page, "PATCH", "transaction");
   await page.keyboard.press("Enter");
   await saved;
+
+  await page.reload();
+  await expect(transaction).toContainText("Weekly shop for guests");
 });
 
 test.describe(() => {

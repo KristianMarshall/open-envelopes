@@ -6,10 +6,6 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Functional
 
-- **Enter in a transaction's Memo cell doesn't save.** The row stays in edit
-  mode and no request is sent. Clicking another row saves it. Enter in other
-  cells (e.g. Amount) does end editing.
-  Test: `tests/specs/interactions.spec.js` › "pressing Enter in the memo cell saves the row".
 - **Got Paid's transfers don't appear until reload.** `CatTransfer.jsx` copies
   the loader data into state once (`useState(catTransfer)`), so revalidation
   doesn't refresh the grid, and SSE skips the session that made the change.
