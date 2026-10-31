@@ -29,7 +29,7 @@ import {
   Switch,
   useMediaQuery,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   currencyFormatterNoCents,
   updateSearchParamsNoNavigation,
@@ -94,7 +94,6 @@ export default function AccountReports() {
   const [categorySelect, setCategorySelect] = useState(
     urlFilterCategories || [],
   );
-  const [filteredAccounts, setFilteredAccounts] = useState([]);
   const [stackSwitch, setStackSwitch] = useState(
     searchParams.get("stack") === "true",
   );
@@ -104,16 +103,15 @@ export default function AccountReports() {
       : isLargerThanMd,
   );
 
-  useEffect(() => {
-    if (accountSelect.length !== 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state; see KNOWN_ISSUES.md
-      setFilteredAccounts(
-        accounts.filter((account) => accountSelect.includes(account.accountID)),
-      );
-    } else {
-      setFilteredAccounts(accounts);
-    }
-  }, [accountSelect, accounts]);
+  const filteredAccounts = useMemo(
+    () =>
+      accountSelect.length !== 0
+        ? accounts.filter((account) =>
+            accountSelect.includes(account.accountID),
+          )
+        : accounts,
+    [accountSelect, accounts],
+  );
 
   const sanitizedAccountActivity = useMemo(
     () =>
