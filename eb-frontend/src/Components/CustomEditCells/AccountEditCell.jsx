@@ -27,7 +27,7 @@ export function AccountEditCell(props) {
       autoHighlight
       fullWidth
       disableClearable
-      value={accountMap[value]}
+      value={accountMap[value] ?? null}
       isOptionEqualToValue={(option, value) =>
         option.accountID === value?.accountID
       }

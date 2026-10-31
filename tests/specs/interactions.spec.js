@@ -64,48 +64,39 @@ test("pressing Enter in the memo cell saves the row", async ({ page }) => {
   await expect(transaction).toContainText("Weekly shop for guests");
 });
 
-test.describe(() => {
-  // Known bug, logged by MUI in development builds: a new row's
-  // Envelope/Account/Vendor autocompletes start uncontrolled (value
-  // undefined) and become controlled once an option is picked
-  test.use({
-    allowedProblems: /changing the uncontrolled value state of Autocomplete/,
-  });
+test("adding a transaction updates account and envelope balances", async ({ page }) => {
+  await openTransactions(page, 34);
+  await page.getByRole("button", { name: "add row" }).click();
 
-  test("adding a transaction updates account and envelope balances", async ({ page }) => {
-    await openTransactions(page, 34);
-    await page.getByRole("button", { name: "add row" }).click();
+  // The header row is in its own rowgroup, so match the first row with cells
+  const newRow = page
+    .getByRole("grid")
+    .getByRole("row")
+    .filter({ has: page.getByRole("gridcell") })
+    .first();
+  await expect(newRow.getByRole("spinbutton", { name: "Day" })).toHaveText("20");
+  // Amounts accept formulas (fast-formula-parser); the tooltip previews the result
+  await newRow.getByRole("textbox", { name: "Amount" }).click();
+  await page.keyboard.type("=-20-5.5");
+  await expect(page.getByRole("tooltip")).toHaveText("-$25.50");
+  for (const [field, option] of [
+    ["Envelope", "Dining Out"],
+    ["Account", "Cash"],
+    ["Vendor", "Lakeside Bistro"],
+  ]) {
+    await newRow.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
+    await page.getByRole("option", { name: option, exact: true }).click();
+  }
+  await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Coffee");
+  const created = waitForApi(page, "POST", "transaction");
+  await saveRowByClickingAway(page);
+  await created;
 
-    // The header row is in its own rowgroup, so match the first row with cells
-    const newRow = page
-      .getByRole("grid")
-      .getByRole("row")
-      .filter({ has: page.getByRole("gridcell") })
-      .first();
-    await expect(newRow.getByRole("spinbutton", { name: "Day" })).toHaveText("20");
-    // Amounts accept formulas (fast-formula-parser); the tooltip previews the result
-    await newRow.getByRole("textbox", { name: "Amount" }).click();
-    await page.keyboard.type("=-20-5.5");
-    await expect(page.getByRole("tooltip")).toHaveText("-$25.50");
-    for (const [field, option] of [
-      ["Envelope", "Dining Out"],
-      ["Account", "Cash"],
-      ["Vendor", "Lakeside Bistro"],
-    ]) {
-      await newRow.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
-      await page.getByRole("option", { name: option, exact: true }).click();
-    }
-    await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Coffee");
-    const created = waitForApi(page, "POST", "transaction");
-    await saveRowByClickingAway(page);
-    await created;
-
-    await page.reload();
-    await expect(page.getByText(/of 35$/)).toBeVisible();
-    await expect(row(page, "Tue, Dec 20, 2022 -\\$25\\.50 Dining Out Cash Lakeside Bistro Coffee no")).toBeVisible();
-    await expect(sidebarItem(page, "Cash")).toContainText("$25.82");
-    await expect(sidebarItem(page, "Dining Out")).toContainText("$227.87");
-  });
+  await page.reload();
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022 -\\$25\\.50 Dining Out Cash Lakeside Bistro Coffee no")).toBeVisible();
+  await expect(sidebarItem(page, "Cash")).toContainText("$25.82");
+  await expect(sidebarItem(page, "Dining Out")).toContainText("$227.87");
 });
 
 test("searching filters transactions", async ({ page }) => {

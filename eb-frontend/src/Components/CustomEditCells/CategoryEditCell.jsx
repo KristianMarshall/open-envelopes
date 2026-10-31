@@ -31,7 +31,7 @@ export function CategoryEditCell(props) {
       size="small"
       fullWidth
       disableClearable
-      value={categoryMap[value]}
+      value={categoryMap[value] ?? null}
       isOptionEqualToValue={(option, value) =>
         option.categoryID === value?.categoryID
       }
