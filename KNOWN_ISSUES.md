@@ -18,8 +18,3 @@ Captured as-is in the baseline screenshots.
 - **Signed-out pages show an error behind the sign-in dialog.** The page
   loaders get 401s, so the error page ("Oops! ... 401: Unauthorized") renders
   under the dialog until signing in revalidates (see the sign-in screenshot).
-
-## Stale files
-
-- `eb-backend/db/createTestData.sql` no longer matches the schema (e.g.
-  `category` has an extra column). The tests use `tests/fixtures/seed.sql`.
