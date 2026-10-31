@@ -48,7 +48,6 @@ logic, so they were left for a separate change with the tests as a safety net.
 
 - `react-hooks/set-state-in-effect`: state set from an effect instead of
   derived during render.
-  - `CurrencyEditCell.jsx`: `result` could be a `useMemo` of `currentValue`.
   - `AccountReports.jsx`: `filteredAccounts` could be a `useMemo` of
     `accountSelect` and `accounts`.
   - `MainLayout.jsx`: `sidebarOpen` follows the `lg` breakpoint.

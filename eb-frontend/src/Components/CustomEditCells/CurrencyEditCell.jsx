@@ -6,7 +6,7 @@ import {
   Tooltip,
   tooltipClasses,
 } from "@mui/material";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import FormulaParser from "fast-formula-parser";
 import { currencyFormatter } from "../../utils/common";
 import { styled } from "@mui/system";
@@ -41,8 +41,16 @@ function getInputColour(value) {
 export function CurrencyEditCell(props) {
   const { id, value, field, error, hasFocus } = props;
   // const [inputMode, setInputMode] = useState("numeric"); // ["text", "numeric"]
-  const [result, setResult] = useState(null);
   const [currentValue, setCurrentValue] = useState(value || "");
+  // The formula's value, previewed in the tooltip
+  const result = useMemo(() => {
+    if (currentValue[0] !== "=") return null;
+    try {
+      return parser.parse(currentValue.slice(1));
+    } catch {
+      return null;
+    }
+  }, [currentValue]);
   const apiRef = useGridApiContext();
   const inputRef = useRef(null);
 
@@ -93,24 +101,12 @@ export function CurrencyEditCell(props) {
     };
   }, [handleKeyPress]);
 
-  useEffect(() => {
-    if (currentValue[0] === "=") {
-      try {
-        const result = parser.parse(currentValue.slice(1));
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state; see KNOWN_ISSUES.md
-        setResult(result);
-      } catch {
-        setResult(null);
-      }
-    }
-  }, [currentValue]);
-
   return (
     <>
       {/* TextField doesn't put the Tooltip's props on the element its ref
           reaches, so wrap it in an element that does */}
       <CurrencyTooltip
-        open={result !== null && hasFocus && currentValue[0] === "="}
+        open={result !== null && hasFocus}
         title={currencyFormatter.format(result)}
         placement="top"
         arrow
