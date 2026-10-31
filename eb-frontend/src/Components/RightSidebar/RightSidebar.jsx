@@ -3,7 +3,7 @@ import CategoryBalance from "./CategoryBalance";
 import { useLocation } from "react-router-dom";
 import { useMediaQuery, useTheme, List, Toolbar, Drawer } from "@mui/material";
 import { StateContext } from "../../Context";
-import { useContext, useEffect } from "react";
+import { use, useEffect } from "react";
 
 const drawerWidth = 300;
 
@@ -12,7 +12,7 @@ export default function RightSidebar() {
   let location = useLocation();
   const isBig = useMediaQuery(theme.breakpoints.up("bg"));
 
-  const { rightSidebarOpen, setRightSidebarOpen } = useContext(StateContext);
+  const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
 
   useEffect(() => {
     setRightSidebarOpen(isBig);

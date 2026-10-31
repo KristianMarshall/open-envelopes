@@ -1,9 +1,9 @@
-import { useContext, useEffect } from "react";
+import { use, useEffect } from "react";
 import { StateContext } from "../Context";
 import { removeFunctionFromArray } from "../utils/common";
 
 export default function useSSEvents(tableApiRef, eventName, entityIdField) {
-  const stateContext = useContext(StateContext);
+  const stateContext = use(StateContext);
 
   const updateTableFromEvent = (event) => {
     if (event.table !== eventName) return;

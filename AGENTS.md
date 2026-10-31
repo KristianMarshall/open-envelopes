@@ -84,7 +84,7 @@ const response = await fetchWrapper({
 - `useState` for local state, `useLoaderData` for route data
 - `useEffect` for side effects (include dependency array)
 - `useRef` for DataGrid API refs and non-rendering values
-- Minimal `StateContext` for global UI state only
+- Minimal `StateContext` for global UI state only; read it with React 19's `use(StateContext)` and render `<StateContext value={...}>` as the provider
 - Cleanup in useEffect return (e.g., SSE listeners)
 
 ### Backend Routes & Queries
@@ -131,7 +131,7 @@ const response = await fetchWrapper({
 - For `ListItemText`, use `slotProps.primary` and `slotProps.secondary` instead of `primaryTypographyProps` and `secondaryTypographyProps`.
 - `Tooltip` accepts `title`, not typography props. For aligned or otherwise styled tooltip copy, pass a `Typography` element as `title` rather than forwarding typography props to the trigger.
 - Icon-only controls need an accessible name via `aria-label` (for example, month navigation and quick-filter trigger/clear buttons).
-- With React 18 and Material UI v7, keep `react-is` aligned with the React version. This workspace pins `react-is` to `18.3.1` using Yarn `resolutions` to avoid React element validation mismatches.
+- Keep `react-is` aligned with the exact React version. This workspace pins `react-is` to `19.3.1` (matching React 19.3.1) using Yarn `resolutions` to avoid React element validation mismatches; update the pin whenever React changes.
 - References: [MUI v7 upgrade guide](https://v7.mui.com/material-ui/migration/upgrade-to-v7/), [TextField migration](https://v7.mui.com/material-ui/migration/migrating-from-deprecated-apis/), [Autocomplete custom input](https://v7.mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://v8.mui.com/x/react-date-pickers/custom-field/).
 
 ### Database

@@ -13,7 +13,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useLocation } from "react-router-dom";
-import { useContext, useState } from "react";
+import { use, useState } from "react";
 import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
@@ -27,7 +27,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [anchorEl, setAnchorEl] = useState(null);
-  const { rightSidebarOpen, setRightSidebarOpen } = useContext(StateContext);
+  const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
 
   return (
     <>

@@ -8,7 +8,7 @@ import {
 import { Menu, MenuItem, ListItemIcon } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import Register from "../../Pages/Login/attestation-register";
-import { useContext } from "react";
+import { use } from "react";
 import { StateContext } from "../../Context";
 
 export default function AccountMenu({
@@ -17,7 +17,7 @@ export default function AccountMenu({
   darkMode,
   setDarkMode,
 }) {
-  const { setLoginOpen, setSnackbar } = useContext(StateContext);
+  const { setLoginOpen, setSnackbar } = use(StateContext);
 
   const handleClose = () => {
     setAnchorEl(null);

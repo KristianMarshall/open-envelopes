@@ -86,7 +86,7 @@ export default function MainLayout() {
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
       <ThemeProvider theme={theme}>
-        <StateContext.Provider
+        <StateContext
           value={{
             rightSidebarOpen,
             setRightSidebarOpen,
@@ -128,7 +128,7 @@ export default function MainLayout() {
             </Snackbar>
           )}
           <Login open={loginOpen} setOpen={setLoginOpen} />
-        </StateContext.Provider>
+        </StateContext>
       </ThemeProvider>
     </LocalizationProvider>
   );
