@@ -48,10 +48,12 @@ export default function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(isLarger);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs with the breakpoint; see KNOWN_ISSUES.md
+  // Follow the breakpoint: reset when it is crossed, otherwise the user's toggle wins
+  const [prevIsLarger, setPrevIsLarger] = useState(isLarger);
+  if (prevIsLarger !== isLarger) {
+    setPrevIsLarger(isLarger);
     setSidebarOpen(isLarger);
-  }, [isLarger]);
+  }
 
   // The server refuses the stream while signed out, and EventSource doesn't
   // retry refused connections, so open it only while signed in. The login
