@@ -160,18 +160,27 @@ test("Got Paid made the month's second auto transfer", async ({ page }) => {
   );
 });
 
-test("adding a net worth entry saves it", async ({ page }) => {
-  await page.goto("/networth");
-  await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
-  await page.getByRole("button", { name: "Transaction", exact: true }).click();
+// A figure from the row above the net worth chart
+const figure = (page, name) => page.getByRole("group", { name, exact: true });
+// The chart legend is the only list on the page
+const legendItems = (page) => page.getByRole("main").getByRole("list").getByRole("listitem");
+const toolbarButton = (page, name) => page.getByRole("toolbar").getByRole("button", { name });
+const newEntryRow = (page) =>
+  page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
 
-  const newRow = page
-    .getByRole("grid")
-    .getByRole("row")
-    .filter({ has: page.getByRole("gridcell") })
-    .first();
-  await newRow.getByRole("textbox", { name: "Amount" }).fill("1000");
-  await newRow.getByRole("combobox", { name: "Category" }).fill("Inv");
+async function openNetWorth(page, path = "/networth") {
+  await page.goto(path);
+  await expect(page.getByRole("grid")).toBeVisible();
+}
+
+test("adding a net worth entry saves it", async ({ page }) => {
+  await openNetWorth(page);
+  await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
+  await page.getByRole("button", { name: "Add entry" }).click();
+
+  const newRow = newEntryRow(page);
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("44000");
+  await newRow.getByRole("combobox", { name: "Item" }).fill("Inv");
   await page.getByRole("option", { name: "Investments", exact: true }).click();
   await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Bonus");
   // The text editor debounces input; pause as a user would before Enter
@@ -180,11 +189,204 @@ test("adding a net worth entry saves it", async ({ page }) => {
   await page.keyboard.press("Enter");
   await created;
   await expect(page.getByText(/1–14 of 14$/)).toBeVisible();
-  await expect(row(page, "Tue, Dec 20, 2022 \\$1,000\\.00 Investments Bonus")).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022 \\$44,000\\.00 Investments Bonus")).toBeVisible();
 
   await page.reload();
   await expect(page.getByText(/1–14 of 14$/)).toBeVisible();
-  await expect(row(page, "Tue, Dec 20, 2022 \\$1,000\\.00 Investments Bonus")).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022 \\$44,000\\.00 Investments Bonus")).toBeVisible();
+  // An entry is the item's balance, so it replaces the $43,420.80 rather than
+  // adding to it: net worth rises by $579.20, from $195,016.44
+  await expect(figure(page, "Net worth")).toContainText("$195,595.64");
+  await expect(figure(page, "Assets")).toContainText("$522,990.64");
+});
+
+test("saving an entry that can't be saved explains why", async ({ page }) => {
+  await openNetWorth(page);
+  await page.getByRole("button", { name: "Add entry" }).click();
+  const newRow = newEntryRow(page);
+
+  // Pressing Enter in the amount saves the row, as in the memo cell
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("abc");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Enter the amount as a number.");
+
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("250");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Choose an asset or liability for this entry.");
+  // Still being edited, so the person can fix it
+  await expect(newRow.getByRole("combobox", { name: "Item" })).toBeVisible();
+});
+
+test("entering 0 records a sale, and the entry can be edited and deleted", async ({ page }) => {
+  await openNetWorth(page);
+  await page.getByRole("button", { name: "Add entry" }).click();
+  const newRow = newEntryRow(page);
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("0");
+  await newRow.getByRole("combobox", { name: "Item" }).fill("Savings B");
+  await page.getByRole("option", { name: "Savings Bonds", exact: true }).click();
+  await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Cashed in");
+  await page.waitForTimeout(500);
+  const created = waitForApi(page, "POST", "networth");
+  await page.keyboard.press("Enter");
+  await created;
+  const sale = row(page, "Tue, Dec 20, 2022 \\$0\\.00 Savings Bonds Cashed in");
+  await expect(sale).toBeVisible();
+
+  // The latest balance is 0, so December loses the $2,500 from $195,595.64
+  await expect(figure(page, "Net worth")).toContainText("$193,095.64");
+  await expect(figure(page, "Assets")).toContainText("$520,490.64");
+
+  // 0 is a value rather than a blank, so editing the entry shows it
+  await sale.getByRole("gridcell", { name: "$0.00" }).dblclick();
+  await expect(page.locator(".MuiDataGrid-row--editing").getByRole("textbox", { name: "Amount" })).toHaveValue("0");
+  await page.keyboard.press("Escape");
+
+  // Deleting the entry brings the $2,500 back
+  const deleted = waitForApi(page, "DELETE", "networth");
+  await sale.getByRole("button", { name: "Delete" }).click();
+  await deleted;
+  await expect(sale).toHaveCount(0);
+  await expect(figure(page, "Net worth")).toContainText("$195,595.64");
+});
+
+test("an entry dated in a gap carries forward until the next entry", async ({ page }) => {
+  // Student Loan was $12,000 in March and $10,500 in August, so June still
+  // shows March's amount. June's net worth is Savings Bonds $2,500 less that
+  // loan: -$9,500.00
+  await openNetWorth(page, "/networth?endDate=2022-06");
+  await expect(page.getByRole("heading", { name: "June 2022" })).toBeVisible();
+  await expect(figure(page, "Net worth")).toContainText("-$9,500.00");
+
+  await page.getByRole("button", { name: "Add entry" }).click();
+  const newRow = newEntryRow(page);
+  await newRow.getByRole("spinbutton", { name: "Day" }).click();
+  await page.keyboard.type("15052022");
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("11000");
+  await newRow.getByRole("combobox", { name: "Item" }).fill("Stud");
+  await page.getByRole("option", { name: "Student Loan", exact: true }).click();
+  await newRow.getByRole("gridcell").nth(3).getByRole("textbox").click();
+  const created = waitForApi(page, "POST", "networth");
+  await page.keyboard.press("Enter");
+  await created;
+  await expect(row(page, "Sun, May 15, 2022 \\$11,000\\.00 owed Student Loan")).toBeVisible();
+
+  // The May entry repeats through June and July, then August's takes over
+  await page.reload();
+  await expect(figure(page, "Net worth")).toContainText("-$8,500.00");
+  const report = await (await page.request.get("/api/reports/networthReport?endDate=2022-12")).json();
+  const studentLoan = (month) => report.months.find(({ date }) => date === month).values["item-6"];
+  expect(["2022-02", "2022-03", "2022-04", "2022-05", "2022-06", "2022-07", "2022-08"].map(studentLoan)).toEqual([
+    null, -12000, -12000, -11000, -11000, -11000, -10500,
+  ]);
+});
+
+test("a new liability can be created from the item list", async ({ page }) => {
+  await openNetWorth(page);
+  await page.getByRole("button", { name: "Add entry" }).click();
+  const newRow = newEntryRow(page);
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("8000");
+  await newRow.getByRole("combobox", { name: "Item" }).fill("Boat");
+  await expect(page.getByRole("option")).toHaveText(['"Boat" as an asset', '"Boat" as a liability']);
+  const createdItem = waitForApi(page, "POST", "networth/category");
+  await page.getByRole("option", { name: '"Boat" as a liability' }).click();
+  await createdItem;
+  await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Dealer");
+  await page.waitForTimeout(500);
+  const created = waitForApi(page, "POST", "networth");
+  await page.keyboard.press("Enter");
+  await created;
+  await expect(row(page, "Tue, Dec 20, 2022 \\$8,000\\.00 owed Boat Dealer")).toBeVisible();
+
+  // $8,000 more owed lowers net worth from $195,595.64
+  await page.reload();
+  await expect(figure(page, "Net worth")).toContainText("$187,595.64");
+  await expect(legendItems(page).filter({ hasText: "Boat (owed)" })).toBeVisible();
+});
+
+test("settings add, rename, hide and delete assets and liabilities", async ({ page }) => {
+  await openNetWorth(page);
+  await toolbarButton(page, "Settings").click();
+  const dialog = page.getByRole("dialog", { name: "Net worth settings" });
+  const item = (name) => dialog.getByRole("group", { name, exact: true });
+
+  // Boat was created as a liability; make it an asset, then back, and rename it
+  await item("Boat").getByRole("button", { name: "Asset" }).click();
+  await expect(item("Boat").getByRole("button", { name: "Asset" })).toHaveAttribute("aria-pressed", "true");
+  const renamed = waitForApi(page, "PATCH", "networth/category");
+  await item("Boat").getByRole("textbox", { name: "Name" }).fill("Boat Loan");
+  await item("Boat").getByRole("textbox", { name: "Name" }).press("Enter");
+  await renamed;
+  await item("Boat Loan").getByRole("button", { name: "Liability" }).click();
+  await expect(item("Boat Loan").getByRole("button", { name: "Liability" })).toHaveAttribute("aria-pressed", "true");
+
+  // Add one more item from the dialog
+  await dialog.getByRole("textbox", { name: "New name" }).fill("Cottage");
+  const added = waitForApi(page, "POST", "networth/category");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await added;
+  await expect(item("Cottage")).toBeVisible();
+
+  // Hidden items are left out of the item list for new entries, with
+  // assets listed before liabilities
+  await item("Savings Bonds").getByRole("switch", { name: "Hidden" }).click();
+  await expect(item("Savings Bonds").getByRole("switch", { name: "Hidden" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await newEntryRow(page).getByRole("combobox", { name: "Item" }).click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Cottage",
+    "Home",
+    "Investments",
+    "Boat Loan",
+    "Mortgage",
+    "Student Loan",
+  ]);
+  await page.keyboard.press("Escape");
+  await page.reload();
+
+  // Unhide it again and delete the items. Boat Loan has an entry, which stops
+  // being listed or counted, so net worth returns to $195,595.64
+  await toolbarButton(page, "Settings").click();
+  await item("Savings Bonds").getByRole("switch", { name: "Hidden" }).click();
+  await expect(item("Savings Bonds").getByRole("switch", { name: "Hidden" })).not.toBeChecked();
+  for (const name of ["Cottage", "Boat Loan"]) {
+    await dialog.getByRole("button", { name: `Delete ${name}` }).click();
+    const deleted = waitForApi(page, "DELETE", "networth/category");
+    await page.getByRole("dialog", { name: `Delete ${name}?` }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(item(name)).toHaveCount(0);
+  }
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(figure(page, "Net worth")).toContainText("$195,595.64");
+  await expect(row(page, "Tue, Dec 20, 2022 \\$8,000\\.00 owed Boat")).toHaveCount(0);
+});
+
+test("switching a budget account off in settings leaves it out of net worth", async ({ page }) => {
+  await openNetWorth(page);
+  await expect(figure(page, "Net worth")).toContainText("$195,595.64");
+  await expect(legendItems(page).filter({ hasText: /^Savings$/ })).toHaveCount(1);
+
+  await toolbarButton(page, "Settings").click();
+  const dialog = page.getByRole("dialog", { name: "Net worth settings" });
+  const saved = waitForApi(page, "PATCH", "account");
+  await dialog.getByRole("switch", { name: "Savings", exact: true }).click();
+  await saved;
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // Savings held $10,500.00
+  await expect(figure(page, "Net worth")).toContainText("$185,095.64");
+  await expect(legendItems(page).filter({ hasText: /^Savings$/ })).toHaveCount(0);
+  await page.reload();
+  await expect(figure(page, "Net worth")).toContainText("$185,095.64");
+
+  // Switch it back on: the account counts again
+  await toolbarButton(page, "Settings").click();
+  const restored = waitForApi(page, "PATCH", "account");
+  await dialog.getByRole("switch", { name: "Savings", exact: true }).click();
+  await restored;
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(figure(page, "Net worth")).toContainText("$195,595.64");
+  await expect(legendItems(page).filter({ hasText: /^Savings$/ })).toHaveCount(1);
 });
 
 // A second session for the test user. The server doesn't echo events back to

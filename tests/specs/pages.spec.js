@@ -100,16 +100,57 @@ test("envelope transfer lists transfers and the pending auto transfer", async ({
   await expectSnapshots(page, "envelope-transfer");
 });
 
-test("net worth charts each category and lists entries", async ({ page }) => {
+// A figure from the row above the net worth chart
+const figure = (page, name) => page.getByRole("group", { name, exact: true });
+// The chart legend is the only list on the page
+const legendItems = (page) => page.getByRole("main").getByRole("list").getByRole("listitem");
+
+test("net worth charts accounts, assets and liabilities, and lists the entries", async ({ page }) => {
   await page.goto("/networth");
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
   await expectChartsRendered(page, 1);
-  for (const series of ["Home Asset", "Investments Asset", "Mortgage Debt", "Net"])
-    await expect(page.getByRole("main").getByText(series, { exact: true })).toBeVisible();
+
+  // December's figures. Today is Dec 20, so entries up to Dec 15 count.
+  // - Budget accounts count their balance on Dec 31, without the pending
+  //   charge: Chequing $10,990.64, Savings $10,500.00 and Old Credit Card
+  //   -$195.00 (hidden, still counted). Cash ($51.32) is switched off.
+  // - Assets: Home $455,000.00, Investments $43,420.80, Savings Bonds
+  //   $2,500.00 (last updated in 2021, so it carries forward) and Old Car $0
+  //   (sold in October). Defunct Fund is deleted and not counted.
+  // - Owed: Mortgage $316,700.00 and Student Loan $10,500.00 (last updated in
+  //   August, so it carries forward).
+  // Assets are $522,411.44 (10,990.64 + 10,500 + 455,000 + 43,420.80 + 2,500),
+  // liabilities $327,395.00 (195 + 316,700 + 10,500), and net worth the
+  // difference.
+  await expect(figure(page, "Net worth")).toContainText("$195,016.44");
+  await expect(figure(page, "Assets")).toContainText("$522,411.44");
+  await expect(figure(page, "Liabilities")).toContainText("$327,395.00");
+
+  // Accounts, then items by name; liabilities are labelled as owed
+  await expect(legendItems(page)).toHaveText([
+    "Chequing",
+    "Savings",
+    "Old Credit Card",
+    "Home",
+    "Investments",
+    "Mortgage (owed)",
+    "Old Car",
+    "Savings Bonds",
+    "Student Loan (owed)",
+    "Net",
+  ]);
+  await expect(legendItems(page).filter({ hasText: /^Cash$/ }), "account switched off").toHaveCount(0);
+  await expect(page.getByText("Defunct Fund"), "deleted item").toHaveCount(0);
 
   const firstRow = firstDataRow(page);
   await expect(firstRow).toContainText("$455,000.00");
   await expect(firstRow).toContainText("Appraisal");
+  // A liability's entry is the amount owed: shown positive, in red, as owed
+  const mortgage = row(page, "Thu, Dec 15, 2022 \\$316,700\\.00 owed Mortgage");
+  await expect(mortgage).toBeVisible();
+  await expect(mortgage.getByRole("gridcell", { name: "$316,700.00 owed" })).toHaveClass(/negative/);
+  await expect(firstRow.getByRole("gridcell", { name: "$455,000.00" })).toHaveClass(/positive/);
+  await expect(row(page, "Mon, Oct 31, 2022 \\$0\\.00 Old Car Sold"), "hidden item is still listed").toBeVisible();
 
   await expectSnapshots(page, "net-worth");
 });
@@ -145,6 +186,13 @@ test("net worth month selector moves the chart back in time", async ({ page }) =
   await expect(chart(page)).toContainText("Dec 2021");
   await expect(chart(page)).toContainText("Nov 2022");
   await expect(chart(page)).not.toContainText("Dec 2022");
+  // November: Chequing $10,470.64, Savings $10,500.00, Old Credit Card
+  // -$195.00, Home $450,000.00 (September's entry carries forward),
+  // Investments $40,875.25, Savings Bonds $2,500.00, Mortgage -$317,800.00 and
+  // Student Loan -$10,500.00. Assets $514,345.89, liabilities $328,495.00.
+  await expect(figure(page, "Net worth")).toContainText("$185,850.89");
+  await expect(figure(page, "Assets")).toContainText("$514,345.89");
+  await expect(figure(page, "Liabilities")).toContainText("$328,495.00");
 
   await page.getByRole("button", { name: "Next month" }).click();
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();

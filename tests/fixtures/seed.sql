@@ -12,11 +12,12 @@
 -- over two paycheques a month
 UPDATE category SET timeOpID = 3, categoryBudget = 2100.00 WHERE categoryID = 1;
 
-INSERT INTO account (accountID, accountName, accountHidden) VALUES
-(1, 'Chequing', 0),
-(2, 'Savings', 0),
-(3, 'Cash', 0),
-(4, 'Old Credit Card', 1);
+-- Cash is left out of net worth; every other account counts, hidden or not
+INSERT INTO account (accountID, accountName, accountHidden, accountInNetWorth) VALUES
+(1, 'Chequing', 0, 1),
+(2, 'Savings', 0, 1),
+(3, 'Cash', 0, 0),
+(4, 'Old Credit Card', 1, 1);
 
 INSERT INTO catGroup (catGroupID, catGroupName) VALUES
 (3, 'Housing'),
@@ -110,24 +111,34 @@ INSERT INTO categoryTransfer (catTranDate, catTranAmt, fromCategoryID, toCategor
 -- A one-off move between envelopes
 ('2022-11-20',   30.00, 5, 6, 'Extra', NULL);
 
-INSERT INTO netWorthCategory (netWorthCatID, netWorthCatName, netWorthCatHidden, netWorthCatDeleted) VALUES
-(1, 'Home',        0, 0),
-(2, 'Mortgage',    0, 0),
-(3, 'Investments', 0, 0),
-(4, 'Old Car',     1, 0);
+-- Assets and liabilities entered by hand. Hidden Old Car was sold in October
+-- and Defunct Fund is deleted, so its entry is kept but never shown or counted
+INSERT INTO netWorthCategory (netWorthCatID, netWorthCatName, netWorthCatType, netWorthCatHidden, netWorthCatDeleted) VALUES
+(1, 'Home',          'asset',     0, 0),
+(2, 'Mortgage',      'liability', 0, 0),
+(3, 'Investments',   'asset',     0, 0),
+(4, 'Old Car',       'asset',     1, 0),
+(5, 'Savings Bonds', 'asset',     0, 0),
+(6, 'Student Loan',  'liability', 0, 0),
+(7, 'Defunct Fund',  'asset',     0, 1);
 
--- Point-in-time values; the NetWorthReport view sums them per category per month
+-- Each entry is the item's balance on its date (a liability's is what is
+-- owed) and counts until the next entry, so a month without one repeats the
+-- last: Home and Mortgage skip October, Savings Bonds were last updated before
+-- the year began and Student Loan only changes in March and August. The
+-- Old Car's 0 records its sale
 INSERT INTO netWorth (netWorthDate, netWorthAmt, netWorthMemo, netWorthCatID) VALUES
-('2022-09-30',  450000.00, 'Appraisal',     1),
-('2022-10-31',  450000.00, NULL,            1),
-('2022-11-30',  452000.00, NULL,            1),
-('2022-12-15',  455000.00, 'Appraisal',     1),
-('2022-09-30', -320000.00, NULL,            2),
-('2022-10-31', -318900.00, NULL,            2),
-('2022-11-30', -317800.00, NULL,            2),
-('2022-12-15', -316700.00, NULL,            2),
-('2022-09-30',   41250.00, NULL,            3),
-('2022-10-31',   42010.50, NULL,            3),
-('2022-11-30',   40875.25, NULL,            3),
-('2022-12-15',   43420.80, 'Year end',      3),
-('2022-09-30',    6000.00, 'Sold in October', 4);
+('2022-09-30', 450000.00, 'Appraisal',  1),
+('2022-12-15', 455000.00, 'Appraisal',  1),
+('2022-09-30', 320000.00, NULL,         2),
+('2022-11-30', 317800.00, NULL,         2),
+('2022-12-15', 316700.00, NULL,         2),
+('2022-09-30',  41250.00, NULL,         3),
+('2022-11-30',  40875.25, NULL,         3),
+('2022-12-15',  43420.80, 'Year end',   3),
+('2022-09-30',   6000.00, 'Valued',     4),
+('2022-10-31',      0.00, 'Sold',       4),
+('2021-06-30',   2500.00, 'Bought',     5),
+('2022-03-31',  12000.00, NULL,         6),
+('2022-08-31',  10500.00, NULL,         6),
+('2022-09-30',  99999.00, NULL,         7);
