@@ -6,57 +6,19 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Functional
 
-- **Closed event streams are never dropped.** `Events.route.js` removes a
-  client on `close` with `client !== res`, but `clients` holds
-  `{ res, sessionID }` objects, so every connection stays in the list and
-  later events are written to closed responses.
-- **Logging out leaves the event stream open.** `AccountMenu`'s logout
-  doesn't revalidate, so `MainLayout` keeps its `EventSource` and the
-  signed-out tab still receives events. Signing back in keeps that stream,
-  whose old session ID no longer matches, so the user's own changes are
-  echoed back to them.
-
-## Console errors (development builds only)
-
-Allowed via `allowedProblems` in the "adding a transaction" test.
-
-- **New-row autocompletes:** the Envelope, Account and Vendor edit cells start
-  uncontrolled (value `undefined`) and become controlled when an option is
-  picked, so MUI logs "A component is changing the uncontrolled value state of
-  Autocomplete to be controlled".
+- **An expired session doesn't sign the user out.** Only logging out opens
+  the login dialog and closes the event stream. When the session expires
+  (cookies last a week), API calls fail with 401 errors, the stream stays
+  open, and no sign-in prompt appears until a reload.
 
 ## Display and accessibility
 
 Captured as-is in the baseline screenshots.
 
-- **Error page:** unknown URLs and route errors show a bare, unstyled "Oops!"
-  page outside the app layout, with no link back to the dashboard.
 - **Net Worth chart:** y-axis labels are truncated (`$60…`), the x-axis has no
   month labels, and the Net line isn't visible.
-- **Got Paid button:** its Tooltip text replaces the accessible name, so screen
-  readers announce "Requires $1,050.00 in Available to Budget" rather than
-  "Got Paid".
-- **Budget settings Frequency select:** the label isn't associated with the
-  select (no `labelId`), so it has no accessible name. (Before Material UI 9
-  its name was the selected value, e.g. "Bi-Weekly".)
-
-## Lint suppressions to refactor
-
-ESLint 10 with `eslint-plugin-react-hooks` 7 and `@eslint-react` flags these.
-Each has an `eslint-disable-next-line` pointing here; fixing changes component
-logic, so they were left for a separate change with the tests as a safety net.
-
-- `react-hooks/set-state-in-effect`: state set from an effect instead of
-  derived during render.
-  - `AccountReports.jsx`: `filteredAccounts` could be a `useMemo` of
-    `accountSelect` and `accounts`.
-  - `MainLayout.jsx`: `sidebarOpen` follows the `lg` breakpoint.
-  - `Dashboard.jsx`, `BudgetSettings.jsx`: the grid's rows are resynced from
-    loader data.
 
 ## Stale files
 
 - `eb-backend/db/createTestData.sql` no longer matches the schema (e.g.
   `category` has an extra column). The tests use `tests/fixtures/seed.sql`.
-- `docker-compose-localDb.yml` runs `yarn dev` for the frontend, but the
-  frontend image now only contains nginx and the built files.
