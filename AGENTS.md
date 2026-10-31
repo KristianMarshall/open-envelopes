@@ -196,7 +196,7 @@ tests/
 - Import `test`/`expect` from `support/test.js`. It fails a test on uncaught page errors, any `console.error`, or an `/api` response of 400 or above. Use the `allowedProblems` regex option for expected ones and comment why.
 - Projects run in order on one worker: `setup` (seed, register the only user and save its passkey and session) → `pages` (read-only; key values, exact ARIA snapshot and screenshot per page) → `interactions` (edits; serial) and `login`.
 - Registration is closed once an account exists. For another session, import the saved passkey with `addSavedPasskey`, sign in, then `savePasskey` again so the signature counter keeps increasing.
-- Known app bugs are covered by tests marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and the comment.
+- Known app bugs are listed in `KNOWN_ISSUES.md`; those with tests are marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and update `KNOWN_ISSUES.md`.
 - Screenshots are per platform (`-linux.png`); ARIA snapshots are platform-independent. Review the diffs in the report before running `yarn test:update`.
 
 ### Code Quality
