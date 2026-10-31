@@ -45,4 +45,9 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, expect };
+// Mask for screenshots: the app title shows " - Development" in dev mode and
+// the release version. It fills the toolbar's free width, so the masked area
+// is the same size in dev and production builds.
+const appTitleMask = (page) => page.getByRole("banner").getByText(/^Envelope Budget/);
+
+module.exports = { test, expect, appTitleMask };

@@ -9,12 +9,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
-      react({
-        jsxImportSource: "@emotion/react",
-        babel: {
-          plugins: ["@emotion/babel-plugin"],
-        },
-      }),
+      react(),
       VitePWA({
         registerType: "autoUpdate",
         devOptions: {
@@ -28,9 +23,6 @@ export default defineConfig(({ command, mode }) => {
         manifest: manifestConfig,
       }),
     ],
-    rules: {
-      "react-refresh/only-export-components": "warn",
-    },
     server: {
       port: 3000,
       host: true,

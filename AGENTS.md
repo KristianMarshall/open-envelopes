@@ -19,6 +19,7 @@
 
 - `yarn install` then `yarn playwright install chromium` - One-time setup
 - `yarn test` - Start a throwaway MySQL, the backend and the Vite dev server, then run every test
+- `yarn test:preview` - Same tests against the production build (`vite build` + `vite preview`); run it after build-tooling or bundling changes
 - `yarn test:update` - Re-record screenshots and ARIA snapshots after an intentional UI change
 - `yarn report` - Open the HTML report (traces and screenshots for failures)
 

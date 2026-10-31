@@ -3,7 +3,7 @@
 // - an ARIA snapshot of the main content (every grid value, label and control)
 // - a full-page screenshot (layout and styling)
 // Refresh both after an intentional UI change with `yarn test:update`.
-const { test, expect } = require("../support/test");
+const { test, expect, appTitleMask } = require("../support/test");
 
 const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
 const chart = (page) => page.getByRole("main").getByRole("img").filter({ hasText: "Month" });
@@ -14,8 +14,7 @@ async function expectSnapshots(page, name) {
   // is read
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
-    // The app version changes on release, not because the UI changed
-    mask: [page.getByText(/^v\d+\.\d+\.\d+$/)],
+    mask: [appTitleMask(page)],
   });
   // Compared as exact text: toMatchAriaSnapshot generates regexes for numbers,
   // which would let a wrong balance through

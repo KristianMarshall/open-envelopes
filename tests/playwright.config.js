@@ -16,6 +16,16 @@ const {
 
 const frontendUrl = `http://localhost:${FRONTEND_PORT}`;
 
+// `yarn test` runs against the Vite dev server, where React and MUI report
+// development warnings. `yarn test:preview` builds the production bundle into
+// tests/.preview-dist and serves that instead.
+const previewDist = "../tests/.preview-dist";
+const frontendCommand =
+  process.env.TEST_FRONTEND === "preview"
+    ? `yarn vite build --outDir ${previewDist} --emptyOutDir && ` +
+      `yarn vite preview --outDir ${previewDist} --port ${FRONTEND_PORT} --strictPort`
+    : `yarn vite --port ${FRONTEND_PORT} --strictPort`;
+
 module.exports = defineConfig({
   testDir: ".",
   // Tests share one seeded database, so run them in a fixed order on one worker
@@ -100,11 +110,11 @@ module.exports = defineConfig({
       },
     },
     {
-      command: `yarn vite --port ${FRONTEND_PORT} --strictPort`,
+      command: frontendCommand,
       cwd: FRONTEND_DIR,
       url: frontendUrl,
       reuseExistingServer: false,
-      timeout: 60_000,
+      timeout: 120_000,
       stdout: "ignore",
       stderr: "pipe",
       env: {

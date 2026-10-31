@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
+    "test:preview": "TEST_FRONTEND=preview playwright test",
     "test:update": "playwright test --update-snapshots",
     "report": "playwright show-report"
   },
