@@ -133,8 +133,8 @@ export default function NetWorth() {
       : true,
   );
 
-  const sanitizedNetWorthReport = (paddedNetWorthReport || []).map((row) =>
-    Object.fromEntries(
+  const sanitizedNetWorthReport = (paddedNetWorthReport || []).map((row) => {
+    const sanitizedRow = Object.fromEntries(
       Object.entries(row).map(([key, value]) => {
         if (key === "date") return [key, value];
         if (value === null || value === undefined) return [key, 0];
@@ -142,8 +142,18 @@ export default function NetWorth() {
           return [key, 0];
         return [key, value];
       }),
-    ),
-  );
+    );
+    // The report's own netWorth_<id> is null whenever a category has only
+    // assets or only debts, so sum the assets and debts directly
+    sanitizedRow.netWorth = Object.entries(sanitizedRow).reduce(
+      (total, [key, value]) =>
+        key.startsWith("assets_") || key.startsWith("debts_")
+          ? total + value
+          : total,
+      0,
+    );
+    return sanitizedRow;
+  });
 
   function addTransaction() {
     let newRow = {
@@ -302,9 +312,10 @@ export default function NetWorth() {
         xAxis={[
           {
             id: "months",
-            dataKey: "date",
+            data: sanitizedNetWorthReport.map((row) => row.date),
             scaleType: "band",
             valueFormatter: (value) => value.toFormat("LLL yyyy"),
+            height: 56,
           },
         ]}
         yAxis={[
@@ -312,6 +323,7 @@ export default function NetWorth() {
             id: "dollars",
             scaleType: "linear",
             valueFormatter: formatCurrency,
+            width: 80,
           },
         ]}
         series={[

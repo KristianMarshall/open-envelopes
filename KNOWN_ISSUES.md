@@ -18,8 +18,6 @@ Captured as-is in the baseline screenshots.
 - **Signed-out pages show an error behind the sign-in dialog.** The page
   loaders get 401s, so the error page ("Oops! ... 401: Unauthorized") renders
   under the dialog until signing in revalidates (see the sign-in screenshot).
-- **Net Worth chart:** y-axis labels are truncated (`$60…`), the x-axis has no
-  month labels, and the Net line isn't visible.
 
 ## Stale files
 
