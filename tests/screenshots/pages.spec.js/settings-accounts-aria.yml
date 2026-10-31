@@ -1,0 +1,49 @@
+- main:
+  - tablist "settings nav tabs":
+    - tab "Budget Config"
+    - tab "Accounts" [selected]
+    - tab "Vendors"
+  - toolbar:
+    - button "Add Account"
+  - grid:
+    - row "Account Name Starting Balance Hidden":
+      - columnheader "Account Name"
+      - columnheader "Starting Balance"
+      - columnheader "Hidden"
+      - columnheader
+    - rowgroup:
+      - row "Chequing no":
+        - gridcell "Chequing"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Savings no":
+        - gridcell "Savings"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Cash no":
+        - gridcell "Cash"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Old Credit Card yes":
+        - gridcell "Old Credit Card"
+        - gridcell
+        - gridcell "yes":
+          - img "yes"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+  - paragraph: 1–4 of 4
+  - button "Go to previous page" [disabled]
+  - button "Go to next page" [disabled]

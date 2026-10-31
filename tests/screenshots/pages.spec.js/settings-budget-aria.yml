@@ -1,0 +1,120 @@
+- main:
+  - tablist "settings nav tabs":
+    - tab "Budget Config" [selected]
+    - tab "Accounts"
+    - tab "Vendors"
+  - toolbar:
+    - button "Add Group"
+    - button "Add Envelope"
+  - grid:
+    - row "Envelope Monthly Budget Category Group Hidden":
+      - columnheader "Envelope"
+      - columnheader "Monthly Budget"
+      - columnheader "Category Group"
+      - columnheader "Hidden"
+      - columnheader
+    - rowgroup:
+      - row "Housing no":
+        - gridcell "Housing"
+        - gridcell
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Envelope"
+      - row "Rent $1,200.00 no":
+        - gridcell "Rent"
+        - gridcell "$1,200.00"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Internet $80.00 no":
+        - gridcell "Internet"
+        - gridcell "$80.00"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Everyday no":
+        - gridcell "Everyday"
+        - gridcell
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Envelope"
+      - row "Groceries $450.00 no":
+        - gridcell "Groceries"
+        - gridcell "$450.00"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Dining Out $120.00 no":
+        - gridcell "Dining Out"
+        - gridcell "$120.00"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Old Hobby $0.00 yes":
+        - gridcell "Old Hobby"
+        - gridcell "$0.00"
+        - gridcell
+        - gridcell "yes":
+          - img "yes"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Savings Goals no":
+        - gridcell "Savings Goals"
+        - gridcell
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Envelope"
+      - row "Vacation $150.00 no":
+        - gridcell "Vacation"
+        - gridcell "$150.00"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Emergency Fund $100.00 no":
+        - gridcell "Emergency Fund"
+        - gridcell "$100.00"
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+  - paragraph: "Rows per page:"
+  - 'combobox "Rows per page: 100"': "100"
+  - paragraph: 1–10 of 10
+  - button "Go to previous page" [disabled]
+  - button "Go to next page" [disabled]
+  - heading "To Allocate in Budget" [level=5]
+  - heading "$2,450.00" [level=6]
+  - heading "Monthly Income" [level=5]
+  - heading "$4,550.00" [level=6]
+  - text: Avg Paycheque
+  - paragraph: $
+  - spinbutton "Avg Paycheque": "2100"
+  - text: Frequency
+  - combobox "Bi-Weekly"

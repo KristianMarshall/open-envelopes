@@ -1,0 +1,31 @@
+- main:
+  - text: Filter Categories
+  - combobox "Filter Categories"
+  - text: Filter Accounts
+  - combobox "Filter Accounts All Accounts": All Accounts
+  - switch "Stack"
+  - text: Stack
+  - switch "Legend" [checked]
+  - text: Legend
+  - heading "December 2022" [level=6]
+  - group "month select":
+    - button "Previous month"
+    - button "Choose month"
+    - button "Next month"
+  - list:
+    - listitem: Chequing Income
+    - listitem: Savings Income
+    - listitem: Cash Income
+    - listitem: Old Credit Card Income
+    - listitem: Chequing Expenses
+    - listitem: Savings Expenses
+    - listitem: Cash Expenses
+    - listitem: Old Credit Card Expenses
+    - listitem: Net
+  - img: Jan 2022 Feb 2022 Mar 2022 Apr 2022 May 2022 Jun 2022 Jul 2022 Aug 2022 Sep 2022 Oct 2022 Nov 2022 Dec 2022 Month -$2,000 $0 $2,000 $4,000 $6,000 $8,000 $10,000 $12,000 $14,000 $16,000
+  - list:
+    - listitem: Chequing
+    - listitem: Savings
+    - listitem: Cash
+    - listitem: Old Credit Card
+  - img: Jan 2022 Feb 2022 Mar 2022 Apr 2022 May 2022 Jun 2022 Jul 2022 Aug 2022 Sep 2022 Oct 2022 Nov 2022 Dec 2022 Month -$2,000 $0 $2,000 $4,000 $6,000 $8,000 $10,000 $12,000

@@ -42,7 +42,8 @@ export default defineConfig(({ command, mode }) => {
       ],
       open: env?.VITE_APP_OPEN_BROWSER === "true",
       proxy: {
-        "/api": "http://localhost:3003",
+        // eslint-disable-next-line no-undef
+        "/api": process.env.BACKEND_PROXY_TARGET || "http://localhost:3003",
       },
     },
     build: {

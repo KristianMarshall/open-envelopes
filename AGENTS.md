@@ -15,6 +15,13 @@
 - `yarn build` - Production build with Vite
 - `yarn lint` - Run ESLint (exits on warnings)
 
+**End-to-end tests (tests):** Playwright; needs Docker
+
+- `yarn install` then `yarn playwright install chromium` - One-time setup
+- `yarn test` - Start a throwaway MySQL, the backend and the Vite dev server, then run every test
+- `yarn test:update` - Re-record screenshots and ARIA snapshots after an intentional UI change
+- `yarn report` - Open the HTML report (traces and screenshots for failures)
+
 ## Code Style Guidelines
 
 ### Import Style
@@ -167,6 +174,12 @@ eb-frontend/
     Theme/          - MUI theme
     Assets/         - Static images
     utils/          - Utilities (api.js, common.js)
+
+tests/
+  specs/            - Playwright specs (pages, interactions, login)
+  support/          - Shared fixture, passkey helpers, fixed clock, config
+  fixtures/         - seed.sql test data
+  screenshots/      - Baseline screenshots and ARIA snapshots
 ```
 
 ### When Adding Features
@@ -174,7 +187,17 @@ eb-frontend/
 1. **Backend**: Create route in `Routes/` (export it from `Routes/index.js`), matching queries in `db/queries/` (export from `db/queries/index.js`); use the `table*()` helpers with `req.sessionID` so SSE events are emitted
 2. **Frontend**: Create page in `Pages/`, add route in `Routes/`, use `fetchWrapper` for API calls
 3. **Components**: Follow MUI patterns, use existing custom columns/edit cells as templates
-4. **Testing**: There is no automated test suite yet; verify changes manually and with `yarn lint`
+4. **Testing**: Run `yarn test` in `tests/`; extend the specs and `fixtures/seed.sql` for new pages or behavior
+
+### End-to-End Tests
+
+- `tests/playwright.config.js` starts a fresh in-memory MySQL container (`eb-test-mysql`, port 13306), the backend (13003) and the Vite dev server (13000), so tests can run alongside a dev environment. The dev server is used because React and MUI only report prop, key and deprecation problems in development builds.
+- "Today" is pinned to `TEST_NOW` (2022-12-20) in `support/config.cjs`: in the browser via `page.clock`, and in the backend via the `support/fixed-clock.cjs` preload (Luxon and MySQL `NOW()`/`CURDATE()`). `fixtures/seed.sql` is dated around it.
+- Import `test`/`expect` from `support/test.js`. It fails a test on uncaught page errors, any `console.error`, or an `/api` response of 400 or above. Use the `allowedProblems` regex option for expected ones and comment why.
+- Projects run in order on one worker: `setup` (seed, register the only user and save its passkey and session) → `pages` (read-only; key values, exact ARIA snapshot and screenshot per page) → `interactions` (edits; serial) and `login`.
+- Registration is closed once an account exists. For another session, import the saved passkey with `addSavedPasskey`, sign in, then `savePasskey` again so the signature counter keeps increasing.
+- Known app bugs are covered by tests marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and the comment.
+- Screenshots are per platform (`-linux.png`); ARIA snapshots are platform-independent. Review the diffs in the report before running `yarn test:update`.
 
 ### Code Quality
 

@@ -1,0 +1,119 @@
+// @ts-check
+const { defineConfig, devices } = require("@playwright/test");
+const {
+  BACKEND_DIR,
+  FRONTEND_DIR,
+  FRONTEND_PORT,
+  BACKEND_PORT,
+  MYSQL_PORT,
+  MYSQL_CONTAINER,
+  MYSQL_IMAGE,
+  MYSQL_PASSWORD,
+  MYSQL_DATABASE,
+  TEST_NOW,
+  STORAGE_STATE,
+} = require("./support/config.cjs");
+
+const frontendUrl = `http://localhost:${FRONTEND_PORT}`;
+
+module.exports = defineConfig({
+  testDir: ".",
+  // Tests share one seeded database, so run them in a fixed order on one worker
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: [["list"], ["html", { open: "never" }]],
+  timeout: 30_000,
+  // Text snapshots (ARIA trees) are platform independent
+  snapshotPathTemplate: "{testDir}/screenshots/{testFileName}/{arg}{ext}",
+  expect: {
+    // Font rendering differs between platforms, so screenshots are per platform
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.001,
+      pathTemplate: "{testDir}/screenshots/{testFileName}/{arg}-{platform}{ext}",
+    },
+  },
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: frontendUrl,
+    viewport: { width: 1440, height: 900 },
+    locale: "en-US",
+    timezoneId: "UTC",
+    colorScheme: "light",
+    // The PWA service worker is enabled in dev and would cache responses
+    serviceWorkers: "block",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "setup", testMatch: /global\.setup\.js/ },
+    {
+      // Read-only checks and screenshots run before anything edits the data
+      name: "pages",
+      testMatch: /pages\.spec\.js/,
+      dependencies: ["setup"],
+      use: { storageState: STORAGE_STATE },
+    },
+    {
+      name: "interactions",
+      testMatch: /interactions\.spec\.js/,
+      dependencies: ["pages"],
+      use: { storageState: STORAGE_STATE },
+    },
+    {
+      name: "login",
+      testMatch: /login\.spec\.js/,
+      dependencies: ["setup"],
+    },
+  ],
+  globalTeardown: "./support/teardown.cjs",
+  webServer: [
+    {
+      // Starts a fresh in-memory MySQL (replacing any left over from an
+      // interrupted run), then the backend, which only listens once the
+      // schema is set up. Playwright starts web servers before globalSetup,
+      // so the container can't be started there.
+      command:
+        `docker rm -f ${MYSQL_CONTAINER} >/dev/null 2>&1; ` +
+        `docker run -d --rm --name ${MYSQL_CONTAINER} -p ${MYSQL_PORT}:3306 ` +
+        `--tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=${MYSQL_PASSWORD} ${MYSQL_IMAGE} >/dev/null && ` +
+        "exec node -r ../tests/support/fixed-clock.cjs index.js",
+      cwd: BACKEND_DIR,
+      url: `http://localhost:${BACKEND_PORT}/api/user`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: {
+        TEST_NOW,
+        TZ: "UTC",
+        PORT: String(BACKEND_PORT),
+        NODE_ENV: "test",
+        CORS_ORIGIN: frontendUrl,
+        SESSION_SECRET: "eb-test-session-secret",
+        MYSQL_HOST: "127.0.0.1",
+        MYSQL_PORT: String(MYSQL_PORT),
+        MYSQL_USER: "root",
+        MYSQL_PASSWORD,
+        MYSQL_DATABASE,
+      },
+    },
+    {
+      command: `yarn vite --port ${FRONTEND_PORT} --strictPort`,
+      cwd: FRONTEND_DIR,
+      url: frontendUrl,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: {
+        BACKEND_PROXY_TARGET: `http://localhost:${BACKEND_PORT}`,
+        // Override eb-frontend/.env so API calls go through the dev proxy
+        VITE_APP_BACKEND_URL: "",
+        VITE_APP_BACKEND_PORT: "",
+        VITE_APP_OPEN_BROWSER: "false",
+      },
+    },
+  ],
+});

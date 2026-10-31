@@ -1,0 +1,32 @@
+- main:
+  - tablist "settings nav tabs":
+    - tab "Budget Config"
+    - tab "Accounts"
+    - tab "Vendors" [selected]
+  - toolbar:
+    - button "Add Vendor"
+    - button "Search"
+    - textbox "Search vendors"
+  - grid:
+    - row "Vendor Name":
+      - columnheader "Vendor Name"
+      - columnheader
+    - rowgroup:
+      - row "FreshMart":
+        - gridcell "FreshMart"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Lakeside Bistro":
+        - gridcell "Lakeside Bistro"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+      - row "Northwind Internet":
+        - gridcell "Northwind Internet"
+        - gridcell:
+          - menu:
+            - menuitem "Delete"
+  - paragraph: 1–3 of 3
+  - button "Go to previous page" [disabled]
+  - button "Go to next page" [disabled]

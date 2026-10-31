@@ -1,0 +1,215 @@
+// Edits through the UI, checked by reloading or via a second session. These
+// change the seeded data, so the project runs after "pages" and the tests run
+// in order, each starting from the previous one's state.
+const { test, expect } = require("../support/test");
+const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
+const { TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+
+test.describe.configure({ mode: "serial" });
+
+const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}`) });
+const sidebarItem = (page, name) =>
+  page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+
+async function openTransactions(page, count) {
+  await page.goto("/transactions");
+  await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
+}
+
+// Clicking another row ends row editing and saves. (Enter in the Memo cell
+// doesn't; see the known-bug test below.)
+async function saveRowByClickingAway(page) {
+  await row(page, "Mon, Dec 19, 2022").getByRole("gridcell").first().click();
+}
+
+function waitForApi(page, method, path, options) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === method &&
+      new URL(response.url()).pathname === `/api/${path}` &&
+      response.ok(),
+    options,
+  );
+}
+
+test("editing a transaction's memo saves it", async ({ page }) => {
+  await openTransactions(page, 34);
+  const transaction = row(page, "Sat, Dec 03, 2022");
+
+  await transaction.getByRole("gridcell", { name: "Weekly shop" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop and snacks");
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+
+  await page.reload();
+  await expect(transaction).toContainText("Weekly shop and snacks");
+});
+
+// Known bug: Enter in the Memo cell leaves the row in edit mode and nothing is
+// saved. Marked as expected to fail; Playwright reports it once it's fixed.
+test("pressing Enter in the memo cell saves the row", async ({ page }) => {
+  test.fail();
+  await openTransactions(page, 34);
+  const transaction = row(page, "Sat, Nov 19, 2022");
+
+  await transaction.getByRole("gridcell", { name: "Weekly shop" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop for guests");
+  const saved = waitForApi(page, "PATCH", "transaction", { timeout: 5_000 });
+  await page.keyboard.press("Enter");
+  await saved;
+});
+
+test.describe(() => {
+  // Known bugs, logged by MUI in development builds:
+  // - the Amount edit cell's Tooltip wraps a TextField, which applies focus
+  //   handlers to its inner input
+  // - a new row's Envelope/Account/Vendor autocompletes start uncontrolled
+  //   (value undefined) and become controlled once an option is picked
+  test.use({
+    allowedProblems:
+      /The `children` component of the Tooltip is not forwarding its props|changing the uncontrolled value state of Autocomplete/,
+  });
+
+  test("adding a transaction updates account and envelope balances", async ({ page }) => {
+    await openTransactions(page, 34);
+    await page.getByRole("button", { name: "add row" }).click();
+
+    const newRow = page.getByRole("grid").getByRole("rowgroup").getByRole("row").first();
+    await expect(newRow.getByRole("spinbutton", { name: "Day" })).toHaveText("20");
+    await newRow.getByRole("textbox", { name: "Amount" }).fill("-25.50");
+    for (const [field, option] of [
+      ["Envelope", "Dining Out"],
+      ["Account", "Cash"],
+      ["Vendor", "Lakeside Bistro"],
+    ]) {
+      await newRow.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
+      await page.getByRole("option", { name: option, exact: true }).click();
+    }
+    await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Coffee");
+    const created = waitForApi(page, "POST", "transaction");
+    await saveRowByClickingAway(page);
+    await created;
+
+    await page.reload();
+    await expect(page.getByText(/of 35$/)).toBeVisible();
+    await expect(row(page, "Tue, Dec 20, 2022 -\\$25\\.50 Dining Out Cash Lakeside Bistro Coffee no")).toBeVisible();
+    await expect(sidebarItem(page, "Cash")).toContainText("$25.82");
+    await expect(sidebarItem(page, "Dining Out")).toContainText("$227.87");
+  });
+});
+
+test("searching filters transactions", async ({ page }) => {
+  await openTransactions(page, 35);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("textbox", { name: "Search transactions" }).fill("Paycheque");
+  await expect(page.getByText(/1–7 of 7$/)).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Search transactions" }).fill("");
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+});
+
+test("exporting CSV downloads the transactions", async ({ page }) => {
+  await openTransactions(page, 35);
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const download = await downloadEvent;
+
+  expect(download.suggestedFilename()).toMatch(/\.csv$/);
+  const csv = require("fs").readFileSync(await download.path(), "utf8");
+  expect(csv.split("\n")[0]).toContain("Date");
+  expect(csv).toContain("Coffee");
+  expect(csv).toContain("Pending card charge");
+});
+
+test("deleting a transaction restores the balances", async ({ page }) => {
+  await openTransactions(page, 35);
+  await row(page, "Tue, Dec 20, 2022").getByRole("menuitem", { name: "more" }).click();
+  const deleted = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await deleted;
+
+  await page.reload();
+  await expect(page.getByText(/of 34$/)).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
+  await expect(sidebarItem(page, "Cash")).toContainText("$51.32");
+  await expect(sidebarItem(page, "Dining Out")).toContainText("$253.37");
+});
+
+// Known bug: the grid copies its rows into state once, so after Got Paid the
+// new transfers only appear on reload. Marked as expected to fail; Playwright
+// reports it once it's fixed. The next test checks what was saved.
+test("Got Paid shows the new transfers without reloading", async ({ page }) => {
+  test.fail();
+  await page.goto("/envelope-transfer");
+  await expect(page.getByText(/of 25$/)).toBeVisible();
+
+  const gotPaid = page.getByRole("button").filter({ hasText: "Got Paid" });
+  await gotPaid.click();
+  await expect(gotPaid).toHaveAccessibleName("No transfers to make");
+  await expect(page.getByText(/of 31$/)).toBeVisible();
+});
+
+test("Got Paid made the month's second auto transfer", async ({ page }) => {
+  await page.goto("/envelope-transfer");
+  await expect(page.getByText(/of 31$/)).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(6);
+  await expect(row(page, "Tue, Dec 20, 2022 \\$600\\.00 Available to Budget Rent Auto Transfer 2")).toBeVisible();
+  await expect(sidebarItem(page, "Available to Budget")).toContainText("$19,350.00");
+  await expect(sidebarItem(page, "Rent")).toContainText("$0.00");
+  await expect(page.getByRole("button").filter({ hasText: "Got Paid" })).toHaveAccessibleName(
+    "No transfers to make",
+  );
+});
+
+// A second session for the test user. The server doesn't echo events back to
+// the session that made a change, so the observer must sign in separately.
+async function openObserver(browser, { reloadAfterSignIn }) {
+  // newContext applies the project's options, saved session included, unless
+  // overridden with an empty one
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const observer = await context.newPage();
+  await observer.clock.setFixedTime(new Date(TEST_NOW));
+  const authenticator = await addSavedPasskey(observer);
+  await observer.goto("/transactions");
+  await submitLoginForm(observer, TEST_USER_EMAIL);
+  await savePasskey(authenticator);
+  if (reloadAfterSignIn) await observer.reload();
+  await expect(observer.getByText(/of 34$/)).toBeVisible();
+  return { context, observer };
+}
+
+async function editMemo(page, rowName, from, to) {
+  await row(page, rowName).getByRole("gridcell", { name: from, exact: true }).dblclick();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type(to);
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+}
+
+test("changes from another session appear without reloading", async ({ page, browser }) => {
+  const { context, observer } = await openObserver(browser, { reloadAfterSignIn: true });
+
+  await openTransactions(page, 34);
+  await editMemo(page, "Sat, Oct 22, 2022", "Farmers market", "Farmers market haul");
+
+  await expect(row(observer, "Sat, Oct 22, 2022")).toContainText("Farmers market haul");
+  await context.close();
+});
+
+// Known bug: the event stream opens once on page load. Before signing in it
+// gets a 401, which EventSource doesn't retry, so live updates only start
+// after a reload. Marked as expected to fail; Playwright reports it once fixed.
+test("live updates work straight after signing in", async ({ page, browser }) => {
+  test.fail();
+  const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
+
+  await openTransactions(page, 34);
+  await editMemo(page, "Fri, Nov 18, 2022", "Team lunch", "Team lunch and coffee");
+
+  await expect(row(observer, "Fri, Nov 18, 2022")).toContainText("Team lunch and coffee");
+  await context.close();
+});
