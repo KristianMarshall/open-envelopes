@@ -1,18 +1,25 @@
+import { use } from "react";
 import { useGridApiContext } from "@mui/x-data-grid";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import { useLoaderData, useRevalidator } from "react-router";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
+import { StateContext } from "../../Context";
 import AutocompleteEditTextField from "./AutocompleteEditTextField";
 
 const filter = createFilterOptions({ trim: true });
 
-async function createNetWorthCategory(newCategoryName) {
+const typeGroups = { asset: "Assets", liability: "Liabilities" };
+const typeNames = { asset: "an asset", liability: "a liability" };
+const newItemGroup = "Create new";
+
+async function createNetWorthCategory(newCategoryName, newCategoryType) {
   const response = await fetchWrapper({
     method: "POST",
     url: "networth/category",
     body: {
       netWorthCatName: newCategoryName,
+      netWorthCatType: newCategoryType,
     },
   });
 
@@ -24,6 +31,7 @@ export function NetWorthEditCell(props) {
   const { netWorthCategoryMap, netWorthCategories } = useLoaderData();
   let revalidator = useRevalidator();
   const apiRef = useGridApiContext();
+  const { setSnackbar } = use(StateContext);
 
   const handleChange = async (netWorthCategory, reason) => {
     if (reason === "blur") return;
@@ -31,7 +39,15 @@ export function NetWorthEditCell(props) {
     let value = netWorthCategory?.netWorthCatID;
 
     if (netWorthCategory && netWorthCategory.inputValue) {
-      value = await createNetWorthCategory(netWorthCategory.inputValue.trim());
+      try {
+        value = await createNetWorthCategory(
+          netWorthCategory.inputValue.trim(),
+          netWorthCategory.netWorthCatType,
+        );
+      } catch (error) {
+        setSnackbar({ severity: "error", children: error.message });
+        return;
+      }
       revalidator.revalidate();
     }
     await apiRef.current.setEditCellValue({
@@ -59,15 +75,26 @@ export function NetWorthEditCell(props) {
         return option.netWorthCatID === value?.netWorthCatID;
       }}
       onChange={(e, value, reason) => handleChange(value, reason)}
-      options={netWorthCategories.filter(
-        (netWorthCategory) => !netWorthCategory.netWorthCatDeleted,
-      )}
-      groupBy={(option) => {
-        const firstChar = option?.netWorthCatName?.trim()?.[0];
-        if (!firstChar) return "Other";
-        return /[0-9]/.test(firstChar) ? "0-9" : firstChar.toUpperCase();
-      }}
-      getOptionKey={(option) => option.netWorthCatID}
+      // Assets then liabilities, so that each group is contiguous. Hidden items
+      // are left out unless the entry already belongs to one.
+      options={netWorthCategories
+        .filter(
+          (netWorthCategory) =>
+            !netWorthCategory.netWorthCatDeleted &&
+            (!netWorthCategory.netWorthCatHidden ||
+              netWorthCategory.netWorthCatID === value),
+        )
+        .sort(
+          (a, b) =>
+            (a.netWorthCatType === "liability") -
+            (b.netWorthCatType === "liability"),
+        )}
+      groupBy={(option) =>
+        option.inputValue ? newItemGroup : typeGroups[option.netWorthCatType]
+      }
+      getOptionKey={(option) =>
+        option.netWorthCatID ?? `new-${option.netWorthCatType}`
+      }
       getOptionLabel={(option) => {
         if (typeof option === "string") {
           return option;
@@ -82,13 +109,13 @@ export function NetWorthEditCell(props) {
       renderInput={(params) => (
         <AutocompleteEditTextField
           params={params}
-          ariaLabel="Category"
+          ariaLabel="Item"
           hasFocus={hasFocus}
           htmlInputProps={{ spellCheck: true }}
           inputSlotProps={{ disableUnderline: true }}
           size="small"
           error={error}
-          placeholder="Category"
+          placeholder="Asset or liability"
           variant="standard"
           fullWidth
         />
@@ -112,17 +139,19 @@ export function NetWorthEditCell(props) {
 
         const { inputValue } = params;
         const trimInputValue = inputValue.trim();
-        // Suggest the creation of a new value
+        // Suggest the creation of a new value, as an asset or a liability
         const isExisting = options.some(
           (option) =>
             trimInputValue.toLowerCase() ===
             option.netWorthCatName.toLowerCase(),
         );
         if (trimInputValue !== "" && !isExisting) {
-          filtered.push({
-            inputValue,
-            netWorthCatName: `Add "${trimInputValue}"`,
-          });
+          for (const type of Object.keys(typeGroups))
+            filtered.push({
+              inputValue: trimInputValue,
+              netWorthCatType: type,
+              netWorthCatName: `"${trimInputValue}" as ${typeNames[type]}`,
+            });
         }
 
         return filtered;

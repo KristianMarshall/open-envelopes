@@ -5,6 +5,7 @@ import {
   FormControlLabel,
   Stack,
   Switch,
+  Typography,
   useTheme,
 } from "@mui/material";
 import {
@@ -15,13 +16,14 @@ import {
   useGridApiRef,
 } from "@mui/x-data-grid";
 import { Add, Delete, Settings } from "@mui/icons-material";
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
 import { fetchWrapper } from "../../utils/api";
+import NetWorthSettings from "./NetWorthSettings";
 import {
   BarPlot,
   ChartsAxisHighlight,
@@ -37,41 +39,77 @@ import {
   ChartsWrapper,
 } from "@mui/x-charts";
 import {
+  currencyFormatter,
   currencyFormatterNoCents,
+  dataGridCurrency,
+  getCurrencyColour,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
 
-// const maxPageWidth = 1500;
-
+// A hue family for each kind of series: budget accounts are blue, assets
+// green and liabilities red. Each series keeps its own shade (see
+// buildSeriesColours), and the cycle only repeats past six of one kind.
 const colourPalette = {
-  income: [
-    // "#00441b",
-    "#006d2c",
-    "#238b45",
-    "#41ab5d",
-    "#74c476",
-    "#a1d99b",
-    "#c7e9c0",
-    "#e5f5e0",
-    "#f7fcf5",
-  ],
-  expenses: [
-    // "#67000d",
-    "#a50f15",
-    "#cb181d",
-    "#ef3b2c",
-    "#fb6a4a",
-    "#fc9272",
-    "#fcbba1",
-    "#fee0d2",
-    "#fff5f0",
-  ],
+  account: ["#08519c", "#2171b5", "#4292c6", "#6baed6", "#9ecae1", "#c6dbef"],
+  asset: ["#006d2c", "#238b45", "#41ab5d", "#74c476", "#a1d99b", "#c7e9c0"],
+  liability: ["#a50f15", "#cb181d", "#ef3b2c", "#fb6a4a", "#fc9272", "#fcbba1"],
 };
 
 const highlightScope = {
   highlighted: "series",
   faded: "global",
 };
+
+const formatCurrency = (value) => currencyFormatterNoCents.format(value);
+
+const yAxis = [
+  {
+    id: "dollars",
+    scaleType: "linear",
+    valueFormatter: formatCurrency,
+    width: 80,
+  },
+];
+
+const gridInitialState = {
+  sorting: {
+    sortModel: [{ field: "netWorthDate", sort: "desc" }],
+  },
+  columns: {
+    columnVisibilityModel: {
+      newRow: false,
+    },
+  },
+};
+
+/**
+ * Gives every series a fixed shade of its family, by its position among all
+ * the accounts or items (not just the ones in view), so that moving between
+ * months doesn't repaint the chart.
+ */
+function buildSeriesColours(accounts, categories) {
+  const colours = {};
+  const assign = (keys, palette) =>
+    keys.forEach((key, index) => {
+      colours[key] = palette[index % palette.length];
+    });
+
+  const items = categories
+    .filter((category) => !category.netWorthCatDeleted)
+    .sort((a, b) => a.netWorthCatID - b.netWorthCatID);
+  const itemKeys = (type) =>
+    items
+      .filter((item) => (item.netWorthCatType === "liability") === type)
+      .map((item) => `item-${item.netWorthCatID}`);
+
+  assign(
+    accounts.map((account) => `account-${account.accountID}`),
+    colourPalette.account,
+  );
+  assign(itemKeys(false), colourPalette.asset);
+  assign(itemKeys(true), colourPalette.liability);
+  return colours;
+}
 
 function TableToolbar({ addTransaction, openSettings }) {
   return (
@@ -100,7 +138,7 @@ function TableToolbar({ addTransaction, openSettings }) {
               addTransaction();
             }}
           >
-            Transaction
+            Add entry
           </Button>
         )}
       />
@@ -108,22 +146,40 @@ function TableToolbar({ addTransaction, openSettings }) {
   );
 }
 
-function formatCurrency(value) {
-  return currencyFormatterNoCents.format(value);
+const gridSlots = { toolbar: TableToolbar };
+
+function Stat({ label, value, colour }) {
+  return (
+    <Box role="group" aria-label={label}>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {label}
+      </Typography>
+      <Typography
+        variant="h6"
+        component="p"
+        sx={{ color: colour, fontWeight: "bold" }}
+      >
+        {currencyFormatter.format(value)}
+      </Typography>
+    </Box>
+  );
 }
 
 export default function NetWorth() {
   const searchParams = new URL(window.location.href).searchParams;
-  let revalidator = useRevalidator();
+  const { revalidate } = useRevalidator();
   const theme = useTheme();
   const {
     netWorthTransactions = [],
     netWorthCategories = [],
-    paddedNetWorthReport,
+    netWorthCategoryMap,
+    accounts = [],
+    netWorthReport,
   } = useLoaderData();
   const apiRef = useGridApiRef();
   const nextNetWorthTransactionIDRef = useRef(0);
   const [newRows, setNewRows] = useState([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [legendSwitch, setLegendSwitch] = useState(
     searchParams.get("legend") !== null
       ? searchParams.get("legend") !== "false"
@@ -135,29 +191,68 @@ export default function NetWorth() {
       : true,
   );
 
-  const sanitizedNetWorthReport = (paddedNetWorthReport || []).map((row) => {
-    const sanitizedRow = Object.fromEntries(
-      Object.entries(row).map(([key, value]) => {
-        if (key === "date") return [key, value];
-        if (value === null || value === undefined) return [key, 0];
-        if (typeof value === "number" && !Number.isFinite(value))
-          return [key, 0];
-        return [key, value];
-      }),
-    );
-    // The report's own netWorth_<id> is null whenever a category has only
-    // assets or only debts, so sum the assets and debts directly
-    sanitizedRow.netWorth = Object.entries(sanitizedRow).reduce(
-      (total, [key, value]) =>
-        key.startsWith("assets_") || key.startsWith("debts_")
-          ? total + value
-          : total,
-      0,
-    );
-    return sanitizedRow;
-  });
+  const seriesColours = useMemo(
+    () => buildSeriesColours(accounts, netWorthCategories),
+    [accounts, netWorthCategories],
+  );
 
-  function addTransaction() {
+  // One row per month holding each series' value and the Net line
+  const dataset = useMemo(
+    () =>
+      netWorthReport.months.map((month) => ({
+        date: DateTime.fromISO(month.date).toFormat("LLL yyyy"),
+        net: month.net,
+        // An item with no entry yet has no value, which charts as 0
+        ...Object.fromEntries(
+          Object.entries(month.values).map(([key, value]) => [
+            key,
+            value ?? 0,
+          ]),
+        ),
+      })),
+    [netWorthReport],
+  );
+
+  const xAxis = useMemo(
+    () => [
+      {
+        id: "months",
+        data: dataset.map((row) => row.date),
+        scaleType: "band",
+        height: 56,
+      },
+    ],
+    [dataset],
+  );
+
+  const series = useMemo(
+    () => [
+      ...netWorthReport.series.map((item) => ({
+        type: "bar",
+        dataKey: item.key,
+        stack: stackSwitch ? "A" : item.key,
+        label: item.type === "liability" ? `${item.name} (owed)` : item.name,
+        color: seriesColours[item.key],
+        valueFormatter: formatCurrency,
+        highlightScope,
+      })),
+      {
+        type: "line",
+        label: "Net",
+        dataKey: "net",
+        color: "#F0A202",
+        showMark: ({ value }) => {
+          return value !== 0;
+        },
+        valueFormatter: formatCurrency,
+      },
+    ],
+    [netWorthReport, seriesColours, stackSwitch],
+  );
+
+  const currentMonth = netWorthReport.months.at(-1);
+
+  const addTransaction = useCallback(() => {
     let newRow = {
       netWorthID: nextNetWorthTransactionIDRef.current--,
       netWorthAmt: "",
@@ -172,112 +267,176 @@ export default function NetWorth() {
       id: newRow.netWorthID,
       fieldToFocus: "netWorthAmt",
     });
-    setNewRows([...newRows, newRow]);
-  }
+    setNewRows((rows) => [...rows, newRow]);
+  }, [apiRef, setNewRows]);
 
-  async function updateTransaction(updatedRow) {
-    const response = await fetchWrapper({
-      method: updatedRow.newRow ? "POST" : "PATCH",
-      url: "networth",
-      body: {
-        ...updatedRow,
-        // The API wants a plain date; a DateTime would be sent as a
-        // timestamp with an offset and could land on the wrong day
-        netWorthDate:
-          updatedRow.netWorthDate instanceof DateTime
-            ? updatedRow.netWorthDate.toISODate()
-            : updatedRow.netWorthDate,
-        netWorthID: updatedRow.newRow ? undefined : updatedRow.netWorthID,
-        newRow: undefined,
-      },
-    });
+  // Errors thrown here keep the row in edit mode and appear in the snackbar
+  // (StripedDataGrid's onProcessRowUpdateError)
+  const updateTransaction = useCallback(
+    async (updatedRow) => {
+      if (!updatedRow.netWorthDate) throw new Error("Choose a date.");
+      if (
+        updatedRow.netWorthAmt === null ||
+        updatedRow.netWorthAmt === "" ||
+        !Number.isFinite(Number(updatedRow.netWorthAmt))
+      )
+        throw new Error("Enter the amount as a number.");
+      if (!updatedRow.netWorthCatID)
+        throw new Error("Choose an asset or liability for this entry.");
 
-    if (updatedRow.newRow) {
-      updatedRow.newRow = false;
-      setNewRows(
-        newRows.filter((row) => row.netWorthID !== updatedRow.netWorthID),
-      );
-      apiRef.current.updateRows([
-        { netWorthID: updatedRow.netWorthID, _action: "delete" },
-      ]);
-      updatedRow.netWorthID = response.insertId;
-    }
-    revalidator.revalidate();
-    return updatedRow;
-  }
+      const temporaryID = updatedRow.netWorthID;
+      const response = await fetchWrapper({
+        method: updatedRow.newRow ? "POST" : "PATCH",
+        url: "networth",
+        body: {
+          ...updatedRow,
+          // The API wants a plain date; a DateTime would be sent as a
+          // timestamp with an offset and could land on the wrong day
+          netWorthDate:
+            updatedRow.netWorthDate instanceof DateTime
+              ? updatedRow.netWorthDate.toISODate()
+              : updatedRow.netWorthDate,
+          netWorthID: updatedRow.newRow ? undefined : updatedRow.netWorthID,
+          newRow: undefined,
+        },
+      });
 
-  async function deleteTransaction(row) {
-    try {
-      if (!row.newRow)
-        await fetchWrapper({
-          method: "DELETE",
-          url: "networth",
-          body: { id: row.netWorthID },
-        });
-      else
-        setNewRows(
-          newRows.filter((newRow) => newRow.netWorthID !== row.netWorthID),
+      if (updatedRow.newRow) {
+        updatedRow.newRow = false;
+        setNewRows((rows) =>
+          rows.filter((row) => row.netWorthID !== temporaryID),
         );
-
-      apiRef.current.updateRows([
-        { netWorthID: row.netWorthID, _action: "delete" },
-      ]);
-      revalidator.revalidate();
-    } catch (error) {
-      console.warn(error);
-    }
-  }
-
-  const columns = [
-    {
-      field: "netWorthDate",
-      headerName: "Date",
-      ...dateColumn,
+        apiRef.current.updateRows([
+          { netWorthID: temporaryID, _action: "delete" },
+        ]);
+        updatedRow.netWorthID = response.insertId;
+      }
+      revalidate();
+      return updatedRow;
     },
-    {
-      field: "netWorthAmt",
-      headerName: "Amount",
-      ...currencyColumn,
+    [apiRef, revalidate, setNewRows],
+  );
+
+  const deleteTransaction = useCallback(
+    async (row) => {
+      try {
+        if (!row.newRow)
+          await fetchWrapper({
+            method: "DELETE",
+            url: "networth",
+            body: { id: row.netWorthID },
+          });
+        else
+          setNewRows((rows) =>
+            rows.filter((newRow) => newRow.netWorthID !== row.netWorthID),
+          );
+
+        apiRef.current.updateRows([
+          { netWorthID: row.netWorthID, _action: "delete" },
+        ]);
+        revalidate();
+      } catch (error) {
+        console.warn(error);
+      }
     },
-    {
-      field: "netWorthCatID",
-      headerName: "Net Worth Category",
-      width: 150,
-      editable: true,
-      type: "singleSelect",
-      getOptionValue: (value) => value?.netWorthCatID || "",
-      getOptionLabel: (value) => value.netWorthCatName,
-      valueOptions: netWorthCategories,
-      renderEditCell: (params) => <NetWorthEditCell {...params} />,
-      preProcessEditCellProps: (params) => {
-        const hasError = params.props.value === "";
-        return { ...params.props, error: hasError };
+    [apiRef, revalidate, setNewRows],
+  );
+
+  const openSettings = useCallback(
+    () => setSettingsOpen(true),
+    [setSettingsOpen],
+  );
+  const closeSettings = useCallback(
+    () => setSettingsOpen(false),
+    [setSettingsOpen],
+  );
+
+  const columns = useMemo(() => {
+    const isLiability = (row) =>
+      netWorthCategoryMap[row.netWorthCatID]?.netWorthCatType === "liability";
+
+    return [
+      {
+        field: "netWorthDate",
+        headerName: "Date",
+        ...dateColumn,
       },
+      {
+        field: "netWorthAmt",
+        headerName: "Amount",
+        ...currencyColumn,
+        width: 160,
+        // An amount is a balance, so 0 is valid (sold or paid off); problems
+        // are reported when the row is saved
+        preProcessEditCellProps: undefined,
+        valueFormatter: (value, row) => {
+          const formatted = dataGridCurrency(value);
+          return formatted && value !== 0 && isLiability(row)
+            ? `${formatted} owed`
+            : formatted;
+        },
+        cellClassName: (params) => {
+          if (params.value === null || params.value === 0) return "";
+          // What is owed counts against net worth, so it shows as negative
+          return (params.value < 0) !== isLiability(params.row)
+            ? "negative"
+            : "positive";
+        },
+      },
+      {
+        field: "netWorthCatID",
+        headerName: "Item",
+        width: 170,
+        editable: true,
+        type: "singleSelect",
+        getOptionValue: (value) => value?.netWorthCatID || "",
+        getOptionLabel: (value) => value.netWorthCatName,
+        valueOptions: netWorthCategories,
+        renderEditCell: (params) => <NetWorthEditCell {...params} />,
+      },
+      {
+        field: "netWorthMemo",
+        headerName: "Memo",
+        width: 180,
+        editable: true,
+      },
+      {
+        field: "Actions",
+        type: "actions",
+        width: 45,
+        renderCell: (params) => (
+          <GridActionsCell {...params}>
+            <GridActionsCellItem
+              icon={<Delete />}
+              label="Delete"
+              onClick={() => {
+                deleteTransaction(params.row);
+              }}
+            />
+          </GridActionsCell>
+        ),
+      },
+    ];
+  }, [netWorthCategories, netWorthCategoryMap, deleteTransaction]);
+
+  const rows = useMemo(
+    () => [...netWorthTransactions, ...newRows],
+    [netWorthTransactions, newRows],
+  );
+
+  const gridSlotProps = useMemo(
+    () => ({ toolbar: { addTransaction, openSettings } }),
+    [addTransaction, openSettings],
+  );
+
+  const processRowUpdate = useCallback(
+    (updatedRow, originalRow) => {
+      if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
+        return updateTransaction(updatedRow);
+      } else return originalRow;
     },
-    {
-      field: "netWorthMemo",
-      headerName: "Memo",
-      width: 180,
-      editable: true,
-    },
-    {
-      field: "Actions",
-      type: "actions",
-      width: 45,
-      renderCell: (params) => (
-        <GridActionsCell {...params}>
-          <GridActionsCellItem
-            icon={<Delete />}
-            label="Delete"
-            onClick={() => {
-              deleteTransaction(params.row);
-            }}
-          />
-          ,
-        </GridActionsCell>
-      ),
-    },
-  ];
+    [updateTransaction],
+  );
 
   return (
     <>
@@ -285,11 +444,30 @@ export default function NetWorth() {
         sx={{
           display: "flex",
           flexWrap: "wrap",
-          justifyContent: "flex-end",
           alignItems: "center",
           gap: 2,
         }}
       >
+        <Stack
+          direction="row"
+          sx={{ flexWrap: "wrap", columnGap: 4, rowGap: 1, mr: "auto" }}
+        >
+          <Stat
+            label="Net worth"
+            value={currentMonth.net}
+            colour={getCurrencyColour(currentMonth.net)}
+          />
+          <Stat
+            label="Assets"
+            value={currentMonth.assets}
+            colour={getCurrencyColour(currentMonth.assets)}
+          />
+          <Stat
+            label="Liabilities"
+            value={-currentMonth.liabilities}
+            colour={getCurrencyColour(currentMonth.liabilities)}
+          />
+        </Stack>
         {/* alignItems stops the labels stretching to the full width, which
             made clicks anywhere along the top toggle the switches */}
         <Stack direction="column" sx={{ alignItems: "flex-start" }}>
@@ -328,59 +506,11 @@ export default function NetWorth() {
         <MonthSelector />
       </Box>
       <ChartsDataProvider
-        dataset={sanitizedNetWorthReport}
+        dataset={dataset}
         height={400} //TODO: make this responsive
-        xAxis={[
-          {
-            id: "months",
-            data: sanitizedNetWorthReport.map((row) => row.date),
-            scaleType: "band",
-            valueFormatter: (value) => value.toFormat("LLL yyyy"),
-            height: 56,
-          },
-        ]}
-        yAxis={[
-          {
-            id: "dollars",
-            scaleType: "linear",
-            valueFormatter: formatCurrency,
-            width: 80,
-          },
-        ]}
-        series={[
-          ...netWorthCategories
-            .filter((cat) => ["none", "asset"].includes(cat.netWorthCatType))
-            .map((category, index) => ({
-              type: "bar",
-              dataKey: `assets_${category.netWorthCatID}`,
-              stack: stackSwitch ? "A" : category.netWorthCatID,
-              label: `${category.netWorthCatName} Asset`,
-              color: colourPalette.income[index],
-              valueFormatter: formatCurrency,
-              highlightScope,
-            })),
-          ...netWorthCategories
-            .filter((cat) => ["none", "debt"].includes(cat.netWorthCatType))
-            .map((category, index) => ({
-              type: "bar",
-              dataKey: `debts_${category.netWorthCatID}`,
-              stack: stackSwitch ? "A" : category.netWorthCatID,
-              label: `${category.netWorthCatName} Debt`,
-              color: colourPalette.expenses[index],
-              valueFormatter: formatCurrency,
-              highlightScope,
-            })),
-          {
-            type: "line",
-            label: "Net",
-            dataKey: "netWorth",
-            color: "#F0A202",
-            showMark: ({ value }) => {
-              return value !== 0;
-            },
-            valueFormatter: formatCurrency,
-          },
-        ]}
+        xAxis={xAxis}
+        yAxis={yAxis}
+        series={series}
       >
         <ChartsWrapper
           legendDirection="vertical"
@@ -389,7 +519,16 @@ export default function NetWorth() {
         >
           <ChartsLegend direction="vertical" />
           <ChartsSurface>
-            <BarPlot />
+            {/* The surface-coloured outline separates stacked segments of
+                the same hue */}
+            <BarPlot
+              slotProps={{
+                bar: {
+                  stroke: theme.palette.background.default,
+                  strokeWidth: 1,
+                },
+              }}
+            />
             <LinePlot />
             <MarkPlot />
             <ChartsXAxis label="Month" position="bottom" axisId="months" />
@@ -403,9 +542,14 @@ export default function NetWorth() {
           </ChartsSurface>
         </ChartsWrapper>
       </ChartsDataProvider>
+      <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
+        Budget accounts are included automatically. Each asset and liability
+        keeps the value of its latest entry until you add a newer one, so enter
+        0 when something is sold or paid off.
+      </Typography>
       <StripedDataGrid
         apiRef={apiRef}
-        rows={[...netWorthTransactions, ...newRows]}
+        rows={rows}
         columns={columns}
         getRowId={(row) => row.netWorthID}
         density="compact"
@@ -413,24 +557,12 @@ export default function NetWorth() {
         autoPageSize
         disableRowSelectionOnClick
         showToolbar
-        slots={{ toolbar: TableToolbar }}
-        slotProps={{ toolbar: { addTransaction } }}
-        initialState={{
-          sorting: {
-            sortModel: [{ field: "netWorthDate", sort: "desc" }],
-          },
-          columns: {
-            columnVisibilityModel: {
-              newRow: false,
-            },
-          },
-        }}
-        processRowUpdate={(updatedRow, originalRow) => {
-          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            return updateTransaction(updatedRow);
-          } else return originalRow;
-        }}
+        slots={gridSlots}
+        slotProps={gridSlotProps}
+        initialState={gridInitialState}
+        processRowUpdate={processRowUpdate}
       />
+      <NetWorthSettings open={settingsOpen} onClose={closeSettings} />
     </>
   );
 }

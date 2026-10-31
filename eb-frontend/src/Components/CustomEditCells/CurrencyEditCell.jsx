@@ -41,7 +41,10 @@ function getInputColour(value) {
 export function CurrencyEditCell(props) {
   const { id, value, field, error, hasFocus } = props;
   // const [inputMode, setInputMode] = useState("numeric"); // ["text", "numeric"]
-  const [currentValue, setCurrentValue] = useState(value || "");
+  // 0 is a value (e.g. a paid-off balance), unlike null or ""
+  const [currentValue, setCurrentValue] = useState(
+    value || value === 0 ? value : "",
+  );
   // The formula's value, previewed in the tooltip
   const result = useMemo(() => {
     if (currentValue[0] !== "=") return null;

@@ -1,20 +1,16 @@
-import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import {
-  buildMap,
-  combineCommonObjects,
-  padDateArray,
-} from "../../utils/common";
+import { buildMap } from "../../utils/common";
 
 export { default } from "./NetWorth";
 
 export async function loader({ request }) {
   const url = new URL(request.url);
   const endDate = url.searchParams.get("endDate");
-  const [netWorthTransactions, netWorthCategories, netWorthReport] =
+  const [netWorthEntries, netWorthCategories, accounts, netWorthReport] =
     await Promise.all([
       fetchWrapper({ url: "networth" }),
       fetchWrapper({ url: "networth/category" }),
+      fetchWrapper({ url: "account" }),
       fetchWrapper({
         url: "reports/networthReport",
         searchParams: { endDate },
@@ -23,19 +19,15 @@ export async function loader({ request }) {
 
   const netWorthCategoryMap = buildMap(netWorthCategories, "netWorthCatID");
 
-  let paddedNetWorthReport = padDateArray(
-    combineCommonObjects(netWorthReport, "date", "netWorthCatID"),
-    "date",
-    endDate
-      ? DateTime.fromISO(endDate).startOf("month")
-      : DateTime.now().startOf("month"),
-  );
-
   return {
-    netWorthTransactions,
+    // Entries of deleted items are kept in the database but not listed
+    netWorthTransactions: netWorthEntries.filter(
+      (entry) => !netWorthCategoryMap[entry.netWorthCatID]?.netWorthCatDeleted,
+    ),
     netWorthCategories,
     netWorthCategoryMap,
-    paddedNetWorthReport,
+    accounts,
+    netWorthReport,
     endDate,
   };
 }
