@@ -8,23 +8,28 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
 import { dataGridCurrency } from "../../utils/common";
 import Grid from "@mui/material/Grid";
 
+// Stable fallback: a fresh [] each render would defeat the identity check below
+const NO_ROWS = [];
+
 export default function Dashboard() {
   const apiRef = useGridApiRef();
-  const { /* dates, */ dashboard = [], categoryGroups = [] } = useLoaderData();
+  const { /* dates, */ dashboard = NO_ROWS, categoryGroups = [] } = useLoaderData();
 
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryIDRef = useRef(dashboard.length);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- resyncs the grid with loader data; see KNOWN_ISSUES.md
+  // Resync the grid rows when the loader data changes (adjusting state during render)
+  const [prevLoaderRows, setPrevLoaderRows] = useState(dashboard);
+  if (prevLoaderRows !== dashboard) {
+    setPrevLoaderRows(dashboard);
     setTableData(dashboard);
-  }, [dashboard]);
+  }
 
   function addCategory(catGroupID) {
     const newCategory = {

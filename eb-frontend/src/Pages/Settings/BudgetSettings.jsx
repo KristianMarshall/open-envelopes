@@ -11,7 +11,7 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete } from "@mui/icons-material";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
 import {
   Button,
@@ -62,11 +62,14 @@ function TableToolbar({ addCategory, addHeader }) {
   );
 }
 
+// Stable fallback: a fresh [] each render would defeat the identity check below
+const NO_ROWS = [];
+
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
   const theme = useTheme();
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
-  const { categories = [], categoryGroups = [] } = useLoaderData();
+  const { categories = NO_ROWS, categoryGroups = [] } = useLoaderData();
 
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
@@ -74,10 +77,12 @@ export function BudgetSettings() {
   const [tableData, setTableData] = useState(categories);
   const nextCategoryIDRef = useRef(categories.length);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- resyncs the grid with loader data; see KNOWN_ISSUES.md
+  // Resync the grid rows when the loader data changes (adjusting state during render)
+  const [prevLoaderRows, setPrevLoaderRows] = useState(categories);
+  if (prevLoaderRows !== categories) {
+    setPrevLoaderRows(categories);
     setTableData(categories);
-  }, [categories]);
+  }
 
   function addCategory(catGroupID) {
     const newCategory = {
