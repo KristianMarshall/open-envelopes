@@ -1,5 +1,6 @@
 import { useLoaderData, useRevalidator } from "react-router";
 import {
+  Box,
   Button,
   FormControlLabel,
   Stack,
@@ -16,6 +17,7 @@ import {
 import { Add, Delete, Settings } from "@mui/icons-material";
 import { useRef, useState } from "react";
 import { DateTime } from "luxon";
+import MonthSelector from "../../Components/MonthSelector";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
@@ -179,6 +181,12 @@ export default function NetWorth() {
       url: "networth",
       body: {
         ...updatedRow,
+        // The API wants a plain date; a DateTime would be sent as a
+        // timestamp with an offset and could land on the wrong day
+        netWorthDate:
+          updatedRow.netWorthDate instanceof DateTime
+            ? updatedRow.netWorthDate.toISODate()
+            : updatedRow.netWorthDate,
         netWorthID: updatedRow.newRow ? undefined : updatedRow.netWorthID,
         newRow: undefined,
       },
@@ -273,39 +281,52 @@ export default function NetWorth() {
 
   return (
     <>
-      <Stack direction="column">
-        <FormControlLabel
-          sx={{ marginRight: "unset" }}
-          control={
-            <Switch
-              checked={legendSwitch}
-              onChange={(e) => {
-                setLegendSwitch(e.target.checked);
-                updateSearchParamsNoNavigation(
-                  "legend",
-                  e.target.checked ? "true" : "false",
-                );
-              }}
-            />
-          }
-          label="Legend"
-        />
-        <FormControlLabel
-          control={
-            <Switch
-              checked={stackSwitch}
-              onChange={(e) => {
-                setStackSwitch(e.target.checked);
-                updateSearchParamsNoNavigation(
-                  "stack",
-                  e.target.checked ? undefined : "false",
-                );
-              }}
-            />
-          }
-          label="Stack"
-        />
-      </Stack>
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 2,
+        }}
+      >
+        {/* alignItems stops the labels stretching to the full width, which
+            made clicks anywhere along the top toggle the switches */}
+        <Stack direction="column" sx={{ alignItems: "flex-start" }}>
+          <FormControlLabel
+            sx={{ marginRight: "unset" }}
+            control={
+              <Switch
+                checked={legendSwitch}
+                onChange={(e) => {
+                  setLegendSwitch(e.target.checked);
+                  updateSearchParamsNoNavigation(
+                    "legend",
+                    e.target.checked ? "true" : "false",
+                  );
+                }}
+              />
+            }
+            label="Legend"
+          />
+          <FormControlLabel
+            control={
+              <Switch
+                checked={stackSwitch}
+                onChange={(e) => {
+                  setStackSwitch(e.target.checked);
+                  updateSearchParamsNoNavigation(
+                    "stack",
+                    e.target.checked ? undefined : "false",
+                  );
+                }}
+              />
+            }
+            label="Stack"
+          />
+        </Stack>
+        <MonthSelector />
+      </Box>
       <ChartsDataProvider
         dataset={sanitizedNetWorthReport}
         height={400} //TODO: make this responsive

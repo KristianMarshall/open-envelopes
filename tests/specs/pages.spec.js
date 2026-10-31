@@ -114,6 +114,43 @@ test("net worth charts each category and lists entries", async ({ page }) => {
   await expectSnapshots(page, "net-worth");
 });
 
+test("net worth switches only respond to clicks on the switch and its label", async ({ page }) => {
+  await page.goto("/networth");
+  await expectChartsRendered(page, 1);
+  const legend = page.getByRole("main").getByText("Legend", { exact: true });
+  await expect(legend).toBeVisible();
+
+  const label = page.locator("label").filter({ has: page.getByRole("switch", { name: "Legend" }) });
+  expect((await label.boundingBox()).width).toBeLessThan(200);
+
+  // Clicking the empty space beside the switches leaves them alone
+  const box = await label.boundingBox();
+  await page.mouse.click(box.x + 400, box.y + box.height / 2);
+  await expect(page.getByRole("switch", { name: "Legend" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Stack" })).toBeChecked();
+  await legend.click();
+  await expect(page.getByRole("switch", { name: "Legend" })).not.toBeChecked();
+});
+
+test("net worth month selector moves the chart back in time", async ({ page }) => {
+  await page.goto("/networth");
+  await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+  await expectChartsRendered(page, 1);
+  await expect(chart(page)).toContainText("Jan 2022");
+  await expect(chart(page)).toContainText("Dec 2022");
+
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(page.getByRole("heading", { name: "November 2022" })).toBeVisible();
+  await expect(page).toHaveURL(/endDate=2022-11/);
+  await expect(chart(page)).toContainText("Dec 2021");
+  await expect(chart(page)).toContainText("Nov 2022");
+  await expect(chart(page)).not.toContainText("Dec 2022");
+
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+  await expect(chart(page)).toContainText("Dec 2022");
+});
+
 test("account reports chart a year of activity and balances", async ({ page }) => {
   await page.goto("/reports/account");
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();

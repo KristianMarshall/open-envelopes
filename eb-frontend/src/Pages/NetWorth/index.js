@@ -15,7 +15,10 @@ export async function loader({ request }) {
     await Promise.all([
       fetchWrapper({ url: "networth" }),
       fetchWrapper({ url: "networth/category" }),
-      fetchWrapper({ url: "reports/networthReport" }),
+      fetchWrapper({
+        url: "reports/networthReport",
+        searchParams: { endDate },
+      }),
     ]);
 
   const netWorthCategoryMap = buildMap(netWorthCategories, "netWorthCatID");
@@ -25,7 +28,7 @@ export async function loader({ request }) {
     "date",
     endDate
       ? DateTime.fromISO(endDate).startOf("month")
-      : DateTime.now().startOf("month")
+      : DateTime.now().startOf("month"),
   );
 
   return {

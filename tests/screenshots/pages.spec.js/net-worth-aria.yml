@@ -3,6 +3,11 @@
   - text: Legend
   - switch "Stack" [checked]
   - text: Stack
+  - heading "December 2022" [level=6]
+  - group "month select":
+    - button "Previous month"
+    - button "Choose month"
+    - button "Next month"
   - list:
     - listitem: Home Asset
     - listitem: Investments Asset

@@ -160,6 +160,33 @@ test("Got Paid made the month's second auto transfer", async ({ page }) => {
   );
 });
 
+test("adding a net worth entry saves it", async ({ page }) => {
+  await page.goto("/networth");
+  await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
+  await page.getByRole("button", { name: "Transaction", exact: true }).click();
+
+  const newRow = page
+    .getByRole("grid")
+    .getByRole("row")
+    .filter({ has: page.getByRole("gridcell") })
+    .first();
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("1000");
+  await newRow.getByRole("combobox", { name: "Category" }).fill("Inv");
+  await page.getByRole("option", { name: "Investments", exact: true }).click();
+  await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Bonus");
+  // The text editor debounces input; pause as a user would before Enter
+  await page.waitForTimeout(500);
+  const created = waitForApi(page, "POST", "networth");
+  await page.keyboard.press("Enter");
+  await created;
+  await expect(page.getByText(/1–14 of 14$/)).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022 \\$1,000\\.00 Investments Bonus")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText(/1–14 of 14$/)).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022 \\$1,000\\.00 Investments Bonus")).toBeVisible();
+});
+
 // A second session for the test user. The server doesn't echo events back to
 // the session that made a change, so the observer must sign in separately.
 async function openObserver(browser, { reloadAfterSignIn }) {
