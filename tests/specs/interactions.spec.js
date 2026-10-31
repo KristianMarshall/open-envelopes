@@ -65,14 +65,11 @@ test("pressing Enter in the memo cell saves the row", async ({ page }) => {
 });
 
 test.describe(() => {
-  // Known bugs, logged by MUI in development builds:
-  // - the Amount edit cell's Tooltip wraps a TextField, which applies focus
-  //   handlers to its inner input
-  // - a new row's Envelope/Account/Vendor autocompletes start uncontrolled
-  //   (value undefined) and become controlled once an option is picked
+  // Known bug, logged by MUI in development builds: a new row's
+  // Envelope/Account/Vendor autocompletes start uncontrolled (value
+  // undefined) and become controlled once an option is picked
   test.use({
-    allowedProblems:
-      /The `children` component of the Tooltip is not forwarding its props|changing the uncontrolled value state of Autocomplete/,
+    allowedProblems: /changing the uncontrolled value state of Autocomplete/,
   });
 
   test("adding a transaction updates account and envelope balances", async ({ page }) => {

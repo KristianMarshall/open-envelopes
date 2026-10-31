@@ -1,5 +1,6 @@
 import { useGridApiContext } from "@mui/x-data-grid";
 import {
+  Box,
   InputAdornment,
   TextField,
   Tooltip,
@@ -106,44 +107,48 @@ export function CurrencyEditCell(props) {
 
   return (
     <>
+      {/* TextField doesn't put the Tooltip's props on the element its ref
+          reaches, so wrap it in an element that does */}
       <CurrencyTooltip
         open={result !== null && hasFocus && currentValue[0] === "="}
         title={currencyFormatter.format(result)}
         placement="top"
         arrow
       >
-        <TextField
-          autoComplete="off"
-          variant="standard"
-          size="small"
-          value={currentValue}
-          onBlur={(e) => handleChange(e.target.value)}
-          onChange={(e) => setCurrentValue(e.target.value)}
-          error={error}
-          inputRef={inputRef}
-          slotProps={{
-            input: {
-              disableUnderline: true,
-              startAdornment: (
-                <InputAdornment position="start">$</InputAdornment>
-              ),
-              sx: {
-                "& .MuiInputBase-input": {
-                  color: getInputColour(currentValue),
-                  textAlign: "right",
-                  paddingRight: "10px",
-                  paddingTop: "5px",
+        <Box sx={{ width: "100%" }}>
+          <TextField
+            autoComplete="off"
+            variant="standard"
+            size="small"
+            value={currentValue}
+            onBlur={(e) => handleChange(e.target.value)}
+            onChange={(e) => setCurrentValue(e.target.value)}
+            error={error}
+            inputRef={inputRef}
+            slotProps={{
+              input: {
+                disableUnderline: true,
+                startAdornment: (
+                  <InputAdornment position="start">$</InputAdornment>
+                ),
+                sx: {
+                  "& .MuiInputBase-input": {
+                    color: getInputColour(currentValue),
+                    textAlign: "right",
+                    paddingRight: "10px",
+                    paddingTop: "5px",
+                  },
                 },
               },
-            },
-            htmlInput: {
-              "aria-label": "Amount",
-              type: "text",
-              inputMode: "numeric",
-            },
-          }}
-          fullWidth
-        />
+              htmlInput: {
+                "aria-label": "Amount",
+                type: "text",
+                inputMode: "numeric",
+              },
+            }}
+            fullWidth
+          />
+        </Box>
       </CurrencyTooltip>
     </>
   );

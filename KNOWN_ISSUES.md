@@ -18,12 +18,8 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Console errors (development builds only)
 
-Both are allowed via `allowedProblems` in the "adding a transaction" test.
+Allowed via `allowedProblems` in the "adding a transaction" test.
 
-- **Amount edit cell Tooltip:** `CurrencyEditCell` wraps a `TextField` in a
-  `Tooltip`; `TextField` applies focus handlers to its inner input, so MUI logs
-  "The `children` component of the Tooltip is not forwarding its props
-  correctly" when a new row focuses the Amount cell.
 - **New-row autocompletes:** the Envelope, Account and Vendor edit cells start
   uncontrolled (value `undefined`) and become controlled when an option is
   picked, so MUI logs "A component is changing the uncontrolled value state of
