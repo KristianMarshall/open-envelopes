@@ -2,6 +2,8 @@
 
 ## Build & Development Commands
 
+Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 need at least Node 22.22 / 20.19.
+
 **Backend (eb-backend):**
 
 - `yarn install` - Install dependencies (Yarn 4.1.0)

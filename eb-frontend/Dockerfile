@@ -15,7 +15,7 @@ ENV VITE_APP_BACKEND_PORT=${VITE_APP_BACKEND_PORT}
 ENV VITE_APP_BACKEND_KEY=${VITE_APP_BACKEND_KEY}
 RUN yarn build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 
 RUN apk add --no-cache dumb-init
 
