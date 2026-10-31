@@ -208,11 +208,9 @@ test("changes from another session appear without reloading", async ({ page, bro
   await context.close();
 });
 
-// Known bug: the event stream opens once on page load. Before signing in it
-// gets a 401, which EventSource doesn't retry, so live updates only start
-// after a reload. Marked as expected to fail; Playwright reports it once fixed.
+// The event stream opens once the layout loader sees a signed-in user, so
+// signing in through the dialog starts live updates without a reload
 test("live updates work straight after signing in", async ({ page, browser }) => {
-  test.fail();
   const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
 
   await openTransactions(page, 34);

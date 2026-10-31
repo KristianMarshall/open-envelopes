@@ -4,7 +4,7 @@ const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
 const { TEST_USER_EMAIL } = require("../support/config.cjs");
 
-test.use({ allowedProblems: /401|EventSource failed/ });
+test.use({ allowedProblems: /401/ });
 
 const dashboardHeading = (page) => page.getByRole("heading", { name: "December 2022" });
 

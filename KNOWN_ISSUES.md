@@ -6,13 +6,18 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Functional
 
-- **Live updates don't start after signing in through the login dialog.**
-  `MainLayout` opens the `EventSource` once on mount; while logged out it gets
-  a 401, which EventSource never retries. Reloading fixes it.
-  Test: "live updates work straight after signing in".
 - **Every 401 shows as "401: Unauthorized".** `fetchWrapper` replaces the
   server's message for 401s, hiding e.g. "Sign in before registering another
   passkey" when registration is closed.
+- **Closed event streams are never dropped.** `Events.route.js` removes a
+  client on `close` with `client !== res`, but `clients` holds
+  `{ res, sessionID }` objects, so every connection stays in the list and
+  later events are written to closed responses.
+- **Logging out leaves the event stream open.** `AccountMenu`'s logout
+  doesn't revalidate, so `MainLayout` keeps its `EventSource` and the
+  signed-out tab still receives events. Signing back in keeps that stream,
+  whose old session ID no longer matches, so the user's own changes are
+  echoed back to them.
 
 ## Console errors (development builds only)
 

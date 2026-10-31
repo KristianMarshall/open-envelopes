@@ -26,7 +26,6 @@ const port = import.meta.env.VITE_APP_BACKEND_PORT;
 
 export default function MainLayout() {
   const revalidator = useRevalidator();
-  let eventSourceRef = useRef(null);
   let eventCallbacksRef = useRef([]);
 
   const { userError } = useLoaderData();
@@ -54,34 +53,39 @@ export default function MainLayout() {
     setSidebarOpen(isLarger);
   }, [isLarger]);
 
+  // The server refuses the stream while signed out, and EventSource doesn't
+  // retry refused connections, so open it once the user is signed in. Signing
+  // in through the dialog revalidates the loader, which reruns this effect.
+  const signedIn = !userError;
   useEffect(() => {
+    if (!signedIn) return;
+
     const _url = new URL("/api/events", baseUrl);
 
     if (port) {
       _url.port = port;
     }
 
-    if (eventSourceRef.current === null || eventSourceRef.current?.readyState === 2) {
-      eventSourceRef.current = new EventSource(_url.toString(), {
-        withCredentials: true,
-      });
+    const eventSource = new EventSource(_url.toString(), {
+      withCredentials: true,
+    });
 
-      eventSourceRef.current.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        //For every event, call all the callbacks with the events data
-        eventCallbacksRef.current.forEach((callback) => callback(data));
-        revalidator.revalidate();
-      };
-
-      eventSourceRef.current.onerror = (event) => {
-        console.error("EventSource failed:", event);
-      };
-    }
-    return () => {
-      eventSourceRef.current.close();
+    eventSource.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      //For every event, call all the callbacks with the events data
+      eventCallbacksRef.current.forEach((callback) => callback(data));
+      revalidator.revalidate();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+    eventSource.onerror = (event) => {
+      console.error("EventSource failed:", event);
+    };
+
+    return () => {
+      eventSource.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- revalidator changes on every navigation; reconnecting would drop events
+  }, [signedIn]);
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
