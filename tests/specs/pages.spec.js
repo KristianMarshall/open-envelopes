@@ -3,19 +3,21 @@
 // - an ARIA snapshot of the main content (every grid value, label and control)
 // - a full-page screenshot (layout and styling)
 // Refresh both after an intentional UI change with `yarn test:update`.
-const { test, expect, appTitleMask } = require("../support/test");
+const { test, expect } = require("../support/test");
 
 const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
-const chart = (page) => page.getByRole("main").getByRole("img").filter({ hasText: "Month" });
+// The header row is in its own rowgroup, so match the first row with cells
+const firstDataRow = (page) =>
+  page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+// The chart SVG is aria-hidden; MUI X exposes it through a status region instead
+const chart = (page) =>
+  page.getByRole("main").getByRole("img", { includeHidden: true }).filter({ hasText: "Month" });
 
 async function expectSnapshots(page, name) {
   // The screenshot comes first: it waits for two identical captures, so the
   // grid has finished laying out (e.g. its actions column) before the ARIA tree
   // is read
-  await expect(page).toHaveScreenshot(`${name}.png`, {
-    fullPage: true,
-    mask: [appTitleMask(page)],
-  });
+  await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
   // Compared as exact text: toMatchAriaSnapshot generates regexes for numbers,
   // which would let a wrong balance through
   await expect(async () => {
@@ -41,7 +43,7 @@ test.describe("dashboard", () => {
     await expect(row(page, "Rent")).toContainText("-$600.00");
     await expect(row(page, "Groceries")).toContainText("$461.41");
     for (const group of ["Housing", "Everyday", "Savings Goals"])
-      await expect(page.getByRole("row", { name: group, exact: true })).toBeVisible();
+      await expect(row(page, group)).toBeVisible();
     await expect(row(page, "Old Hobby"), "hidden envelope").toHaveCount(0);
 
     // Right sidebar: account balances exclude the pending $42.18 charge
@@ -75,7 +77,7 @@ test("transactions lists every transaction, newest first", async ({ page }) => {
   await page.goto("/transactions");
   await expect(page.getByText(/of 34$/)).toBeVisible();
 
-  const firstRow = page.getByRole("grid").getByRole("rowgroup").getByRole("row").first();
+  const firstRow = firstDataRow(page);
   await expect(firstRow).toContainText("Dec 19, 2022");
   await expect(firstRow).toContainText("-$42.18");
   await expect(firstRow).toContainText("Lakeside Bistro");
@@ -105,7 +107,7 @@ test("net worth charts each category and lists entries", async ({ page }) => {
   for (const series of ["Home Asset", "Investments Asset", "Mortgage Debt", "Net"])
     await expect(page.getByRole("main").getByText(series, { exact: true })).toBeVisible();
 
-  const firstRow = page.getByRole("grid").getByRole("rowgroup").getByRole("row").first();
+  const firstRow = firstDataRow(page);
   await expect(firstRow).toContainText("$455,000.00");
   await expect(firstRow).toContainText("Appraisal");
 
@@ -158,11 +160,16 @@ test.describe("settings", () => {
   });
 });
 
-// Known bug: no route matches, so nothing renders. Marked as expected to
-// fail; Playwright reports it if a change starts showing the error page.
-test("unknown routes show the error page", async ({ page }) => {
-  test.fail();
-  await page.goto("/does-not-exist");
-  await expect(page.getByRole("main").or(page.locator("body"))).toContainText(/not found|404/i);
-  await expect(page).toHaveScreenshot("error-404.png", { fullPage: true });
+test.describe(() => {
+  // The error page console.errors the 404 route error object; its class name
+  // is minified differently per build, so allow any console.error here.
+  // Page errors and failed API calls still fail the test.
+  test.use({ allowedProblems: /^console\.error: / });
+
+  test("unknown routes show the error page", async ({ page }) => {
+    await page.goto("/does-not-exist");
+    await expect(page.getByRole("heading", { name: "Oops!" })).toBeVisible();
+    await expect(page.getByText("Not Found")).toBeVisible();
+    await expect(page).toHaveScreenshot("error-404.png", { fullPage: true });
+  });
 });

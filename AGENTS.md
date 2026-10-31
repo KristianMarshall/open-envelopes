@@ -101,28 +101,30 @@ const response = await fetchWrapper({
 
 ### DataGrid
 
-- Current UI dependencies are Material UI 7.3.11 and MUI X 8.29.3 (confirm `package.json` and `yarn.lock` before applying version-specific guidance).
-- Use MUI X Data Grid v8 with custom columns from `Components/CustomColumns/`
+- Current UI dependencies are Material UI 7.3.11 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance).
+- Use MUI X Data Grid v9 with custom columns from `Components/CustomColumns/`
 - Custom edit cells in `Components/CustomEditCells/`
 - Use `StripedDataGrid` wrapper for striped rows
 - Auto-update via `useSSEvents` hook with `tableApiRef.current.updateRows()`
 - Pass `showToolbar` whenever a grid should display its toolbar, including when providing a custom `slots.toolbar`.
 - Compose custom toolbars with X `Toolbar` and `ToolbarButton`; use `ToolbarButton` for toolbar actions so keyboard roving focus works. When rendering a Material `Button`, spread the render props and call its supplied `onClick` before the action handler.
-- Use the v8 `QuickFilter`, `QuickFilterTrigger`, `QuickFilterControl`, and `QuickFilterClear` components instead of deprecated `GridToolbarQuickFilter`. Keep filters collapsed by default when matching the compact search-icon control. Give the trigger, input, and clear button accessible names.
+- Use the `QuickFilter`, `QuickFilterTrigger`, `QuickFilterControl`, and `QuickFilterClear` components instead of deprecated `GridToolbarQuickFilter`. Keep filters collapsed by default when matching the compact search-icon control. Give the trigger, input, and clear button accessible names.
 - When customizing `QuickFilterControl`, render Material `TextField` through its `render` prop and map the control ref to `inputRef`; putting the ref on the TextField root does not focus the input. Forward Quick Filter `slotProps` and put the input's accessible name in `slotProps.htmlInput`.
-- Use `ExportCsv` for CSV export. MUI X v8 removed the density selector from the default toolbar; for a custom density control, use the grid's `density` value with a controlled selection component.
-- `getActions` is deprecated in MUI X 8.19+. Define action columns with `renderCell` and wrap `GridActionsCellItem` children in `GridActionsCell`.
+- Use `ExportCsv` for CSV export. The default toolbar has no density selector (removed in MUI X v8); for a custom density control, use the grid's `density` value with a controlled selection component.
+- `getActions` is deprecated (since MUI X 8.19). Define action columns with `renderCell` and wrap `GridActionsCellItem` children in `GridActionsCell`. Since v9, visible action items are plain buttons (role `button`), so their labels are part of the row's accessible name; only the "more" popup uses `menu`/`menuitem`.
+- Since v9 the column header row has its own `rowgroup`; to find the first data row, filter rows that contain a `gridcell`.
 - Keep non-primitive Data Grid props stable. In particular, define static `columns` outside the component or memoize dynamic definitions with stable dependencies; recreating columns can cause unnecessary renders and reset column widths or order. Keep `slots` and `initialState` stable where practical.
 - Material UI v7's `@mui/material/Grid` is the current Grid API: use `size={{ xs: 12, lg: 3 }}` rather than legacy `item xs={12} lg={3}`. Put layout styling such as `gap`, `alignItems`, and `maxWidth` in `sx`. Import `GridLegacy` only when maintaining an intentional legacy layout.
-- References: [Toolbar](https://v8.mui.com/x/react-data-grid/components/toolbar/), [Quick Filter](https://v8.mui.com/x/react-data-grid/components/quick-filter/), [Data Grid performance](https://v8.mui.com/x/react-data-grid/performance/), [Grid migration](https://v7.mui.com/material-ui/migration/upgrade-to-grid-v2/).
+- References: [Toolbar](https://mui.com/x/react-data-grid/components/toolbar/), [Quick Filter](https://mui.com/x/react-data-grid/components/quick-filter/), [Data Grid performance](https://mui.com/x/react-data-grid/performance/), [v9 migration](https://mui.com/x/migration/migration-data-grid-v8/), [Grid migration](https://v7.mui.com/material-ui/migration/upgrade-to-grid-v2/).
 
 ### MUI X Charts
 
-- In MUI X Charts v8, `ChartContainer` is deprecated; use `ChartsContainer` when all children are SVG chart elements.
+- Use the `Charts*` component names (`ChartsContainer`, `ChartsDataProvider`); the old `Chart*` names were removed in v9. Use `ChartsContainer` when all children are SVG chart elements.
+- Since v9 the chart SVG is `aria-hidden` (a `status` region handles keyboard navigation), line series' legend items show their mark shape, and the tooltip renders inside the chart container.
 - `ChartsLegend` is an HTML component. When a chart includes a legend, compose `ChartsDataProvider`, `ChartsWrapper`, `ChartsLegend`, and `ChartsSurface`, keeping the legend inside the provider but outside the SVG surface. Use `ChartsWrapper`'s `legendPosition`, `legendDirection`, and `hideLegend` for layout.
 - `ChartsLegend.direction` accepts `"horizontal"` or `"vertical"`; it is not a CSS `flex-direction` value. Long horizontal legends can consume the chart's drawing width, so check the SVG's rendered dimensions.
 - A responsive chart needs a parent with intrinsic dimensions; otherwise provide `width` and `height`. Treat MUI's missing chart width/height console errors as layout defects, not harmless warnings.
-- Reference: [Charts composition](https://v8.mui.com/x/react-charts/composition/).
+- References: [Charts composition](https://mui.com/x/react-charts/composition/), [v9 migration](https://mui.com/x/migration/migration-charts-v8/).
 
 ### MUI 7 Text Fields and Slots
 
@@ -133,7 +135,7 @@ const response = await fetchWrapper({
 - `Tooltip` accepts `title`, not typography props. For aligned or otherwise styled tooltip copy, pass a `Typography` element as `title` rather than forwarding typography props to the trigger.
 - Icon-only controls need an accessible name via `aria-label` (for example, month navigation and quick-filter trigger/clear buttons).
 - Keep `react-is` aligned with the exact React version. This workspace pins `react-is` to `19.3.1` (matching React 19.3.1) using Yarn `resolutions` to avoid React element validation mismatches; update the pin whenever React changes.
-- References: [MUI v7 upgrade guide](https://v7.mui.com/material-ui/migration/upgrade-to-v7/), [TextField migration](https://v7.mui.com/material-ui/migration/migrating-from-deprecated-apis/), [Autocomplete custom input](https://v7.mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://v8.mui.com/x/react-date-pickers/custom-field/).
+- References: [MUI v7 upgrade guide](https://v7.mui.com/material-ui/migration/upgrade-to-v7/), [TextField migration](https://v7.mui.com/material-ui/migration/migrating-from-deprecated-apis/), [Autocomplete custom input](https://v7.mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://mui.com/x/react-date-pickers/custom-field/). Picker `slotProps.textField` takes `PickersTextField` props, with input props nested under `slotProps.textField.slotProps`.
 
 ### Database
 
@@ -201,7 +203,7 @@ tests/
 - Projects run in order on one worker: `setup` (seed, register the only user and save its passkey and session) → `pages` (read-only; key values, exact ARIA snapshot and screenshot per page) → `interactions` (edits; serial) and `login`.
 - Registration is closed once an account exists. For another session, import the saved passkey with `addSavedPasskey`, sign in, then `savePasskey` again so the signature counter keeps increasing.
 - Known app bugs are listed in `KNOWN_ISSUES.md`; those with tests are marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and update `KNOWN_ISSUES.md`.
-- Screenshots are per platform (`-linux.png`); ARIA snapshots are platform-independent. Review the diffs in the report before running `yarn test:update`.
+- Screenshots are per platform (`-linux.png`) with a 20-pixel tolerance; ARIA snapshots are platform-independent. `support/screenshot.css` hides the app title (it differs between dev and production builds). Review the diffs in the report before running `yarn test:update`; a small icon change is only a few hundred pixels.
 
 ### Code Quality
 

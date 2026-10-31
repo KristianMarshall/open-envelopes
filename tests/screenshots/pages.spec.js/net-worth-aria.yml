@@ -9,124 +9,112 @@
     - listitem: Old Car Asset
     - listitem: Mortgage Debt
     - listitem: Net
-  - img: Month -$4… -$2… $0 $20… $40… $60…
+  - status
   - toolbar:
     - button "Settings"
     - button "Transaction"
   - grid:
-    - row "Date Sort Amount Net Worth Category Memo":
-      - columnheader "Date Sort":
-        - text: Date
-        - button "Sort"
-      - columnheader "Amount"
-      - columnheader "Net Worth Category"
-      - columnheader "Memo"
-      - columnheader
     - rowgroup:
-      - row "Thu, Dec 15, 2022 $455,000.00 Home Appraisal":
+      - row "Date Sort Amount Net Worth Category Memo":
+        - columnheader "Date Sort":
+          - text: Date
+          - button "Remove sorting from Date"
+        - columnheader "Amount"
+        - columnheader "Net Worth Category"
+        - columnheader "Memo"
+        - columnheader
+    - rowgroup:
+      - row "Thu, Dec 15, 2022 $455,000.00 Home Appraisal Delete":
         - gridcell "Thu, Dec 15, 2022"
         - gridcell "$455,000.00"
         - gridcell "Home"
         - gridcell "Appraisal"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Thu, Dec 15, 2022 -$316,700.00 Mortgage":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Thu, Dec 15, 2022 -$316,700.00 Mortgage Delete":
         - gridcell "Thu, Dec 15, 2022"
         - gridcell "-$316,700.00"
         - gridcell "Mortgage"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Thu, Dec 15, 2022 $43,420.80 Investments Year end":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Thu, Dec 15, 2022 $43,420.80 Investments Year end Delete":
         - gridcell "Thu, Dec 15, 2022"
         - gridcell "$43,420.80"
         - gridcell "Investments"
         - gridcell "Year end"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Wed, Nov 30, 2022 $452,000.00 Home":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Wed, Nov 30, 2022 $452,000.00 Home Delete":
         - gridcell "Wed, Nov 30, 2022"
         - gridcell "$452,000.00"
         - gridcell "Home"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Wed, Nov 30, 2022 -$317,800.00 Mortgage":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Wed, Nov 30, 2022 -$317,800.00 Mortgage Delete":
         - gridcell "Wed, Nov 30, 2022"
         - gridcell "-$317,800.00"
         - gridcell "Mortgage"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Wed, Nov 30, 2022 $40,875.25 Investments":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Wed, Nov 30, 2022 $40,875.25 Investments Delete":
         - gridcell "Wed, Nov 30, 2022"
         - gridcell "$40,875.25"
         - gridcell "Investments"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Mon, Oct 31, 2022 $450,000.00 Home":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Mon, Oct 31, 2022 $450,000.00 Home Delete":
         - gridcell "Mon, Oct 31, 2022"
         - gridcell "$450,000.00"
         - gridcell "Home"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Mon, Oct 31, 2022 -$318,900.00 Mortgage":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Mon, Oct 31, 2022 -$318,900.00 Mortgage Delete":
         - gridcell "Mon, Oct 31, 2022"
         - gridcell "-$318,900.00"
         - gridcell "Mortgage"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Mon, Oct 31, 2022 $42,010.50 Investments":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Mon, Oct 31, 2022 $42,010.50 Investments Delete":
         - gridcell "Mon, Oct 31, 2022"
         - gridcell "$42,010.50"
         - gridcell "Investments"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Fri, Sep 30, 2022 $450,000.00 Home Appraisal":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Fri, Sep 30, 2022 $450,000.00 Home Appraisal Delete":
         - gridcell "Fri, Sep 30, 2022"
         - gridcell "$450,000.00"
         - gridcell "Home"
         - gridcell "Appraisal"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Fri, Sep 30, 2022 -$320,000.00 Mortgage":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Fri, Sep 30, 2022 -$320,000.00 Mortgage Delete":
         - gridcell "Fri, Sep 30, 2022"
         - gridcell "-$320,000.00"
         - gridcell "Mortgage"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Fri, Sep 30, 2022 $41,250.00 Investments":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Fri, Sep 30, 2022 $41,250.00 Investments Delete":
         - gridcell "Fri, Sep 30, 2022"
         - gridcell "$41,250.00"
         - gridcell "Investments"
         - gridcell
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Fri, Sep 30, 2022 $6,000.00 Old Car Sold in October":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Fri, Sep 30, 2022 $6,000.00 Old Car Sold in October Delete":
         - gridcell "Fri, Sep 30, 2022"
         - gridcell "$6,000.00"
         - gridcell "Old Car"
         - gridcell "Sold in October"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
+        - gridcell "Delete":
+          - button "Delete"
   - paragraph: 1–13 of 13
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]

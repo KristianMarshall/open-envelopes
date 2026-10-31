@@ -8,25 +8,23 @@
     - button "Search"
     - textbox "Search vendors"
   - grid:
-    - row "Vendor Name":
-      - columnheader "Vendor Name"
-      - columnheader
     - rowgroup:
-      - row "FreshMart":
+      - row "Vendor Name":
+        - columnheader "Vendor Name"
+        - columnheader
+    - rowgroup:
+      - row "FreshMart Delete":
         - gridcell "FreshMart"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Lakeside Bistro":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Lakeside Bistro Delete":
         - gridcell "Lakeside Bistro"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Northwind Internet":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Northwind Internet Delete":
         - gridcell "Northwind Internet"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
+        - gridcell "Delete":
+          - button "Delete"
   - paragraph: 1–3 of 3
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]

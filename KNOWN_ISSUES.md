@@ -6,9 +6,6 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 
 ## Functional
 
-- **Unknown URLs show a blank page.** No route matches, React Router logs
-  `No routes matched location`, and nothing renders, not even the error page.
-  Test: `tests/specs/pages.spec.js` › "unknown routes show the error page".
 - **Enter in a transaction's Memo cell doesn't save.** The row stays in edit
   mode and no request is sent. Clicking another row saves it. Enter in other
   cells (e.g. Amount) does end editing.
@@ -42,6 +39,8 @@ Both are allowed via `allowedProblems` in the "adding a transaction" test.
 
 Captured as-is in the baseline screenshots.
 
+- **Error page:** unknown URLs and route errors show a bare, unstyled "Oops!"
+  page outside the app layout, with no link back to the dashboard.
 - **Net Worth chart:** y-axis labels are truncated (`$60…`), the x-axis has no
   month labels, and the Net line isn't visible.
 - **Got Paid button:** its Tooltip text replaces the accessible name, so screen

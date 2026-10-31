@@ -1,6 +1,6 @@
 // Passkey sign-in through the real UI, using Chromium's virtual authenticator
 // with the test user's saved passkey. Starts logged out, so 401s are expected.
-const { test, expect, appTitleMask } = require("../support/test");
+const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
 const { TEST_USER_EMAIL } = require("../support/config.cjs");
 
@@ -12,7 +12,7 @@ test("sign in, log out and sign back in with a passkey", async ({ page }) => {
   const authenticator = await addSavedPasskey(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
-  await expect(page).toHaveScreenshot("sign-in.png", { mask: [appTitleMask(page)] });
+  await expect(page).toHaveScreenshot("sign-in.png");
 
   await submitLoginForm(page, TEST_USER_EMAIL);
   await expect(dashboardHeading(page)).toBeVisible();

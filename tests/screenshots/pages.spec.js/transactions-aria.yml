@@ -7,17 +7,18 @@
     - button "Search"
     - textbox "Search transactions"
   - grid:
-    - row "Date Amount Envelope Account Vendor Memo Pending":
-      - columnheader "Date"
-      - columnheader "Amount"
-      - columnheader "Envelope"
-      - columnheader "Account"
-      - columnheader "Vendor"
-      - columnheader "Memo"
-      - columnheader "Pending"
-      - columnheader
     - rowgroup:
-      - row "Mon, Dec 19, 2022 -$42.18 Dining Out Chequing Lakeside Bistro Pending card charge yes":
+      - row "Date Amount Envelope Account Vendor Memo Pending":
+        - columnheader "Date"
+        - columnheader "Amount"
+        - columnheader "Envelope"
+        - columnheader "Account"
+        - columnheader "Vendor"
+        - columnheader "Memo"
+        - columnheader "Pending"
+        - columnheader
+    - rowgroup:
+      - row "Mon, Dec 19, 2022 -$42.18 Dining Out Chequing Lakeside Bistro Pending card charge yes more":
         - gridcell "Mon, Dec 19, 2022"
         - gridcell "-$42.18"
         - gridcell "Dining Out"
@@ -26,10 +27,9 @@
         - gridcell "Pending card charge"
         - gridcell "yes":
           - img "yes"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Dec 17, 2022 -$161.12 Groceries Chequing FreshMart Holiday baking no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Dec 17, 2022 -$161.12 Groceries Chequing FreshMart Holiday baking no more":
         - gridcell "Sat, Dec 17, 2022"
         - gridcell "-$161.12"
         - gridcell "Groceries"
@@ -38,10 +38,9 @@
         - gridcell "Holiday baking"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Fri, Dec 09, 2022 $2,100.00 Available to Budget Chequing Paycheque no":
+        - gridcell "more":
+          - button "more"
+      - row "Fri, Dec 09, 2022 $2,100.00 Available to Budget Chequing Paycheque no more":
         - gridcell "Fri, Dec 09, 2022"
         - gridcell "$2,100.00"
         - gridcell "Available to Budget"
@@ -50,10 +49,9 @@
         - gridcell "Paycheque"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Mon, Dec 05, 2022 -$80.00 Internet Chequing Northwind Internet no":
+        - gridcell "more":
+          - button "more"
+      - row "Mon, Dec 05, 2022 -$80.00 Internet Chequing Northwind Internet no more":
         - gridcell "Mon, Dec 05, 2022"
         - gridcell "-$80.00"
         - gridcell "Internet"
@@ -62,10 +60,9 @@
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Dec 03, 2022 -$138.88 Groceries Chequing FreshMart Weekly shop no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Dec 03, 2022 -$138.88 Groceries Chequing FreshMart Weekly shop no more":
         - gridcell "Sat, Dec 03, 2022"
         - gridcell "-$138.88"
         - gridcell "Groceries"
@@ -74,10 +71,9 @@
         - gridcell "Weekly shop"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Thu, Dec 01, 2022 -$1,200.00 Rent Chequing December rent no":
+        - gridcell "more":
+          - button "more"
+      - row "Thu, Dec 01, 2022 -$1,200.00 Rent Chequing December rent no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "-$1,200.00"
         - gridcell "Rent"
@@ -86,10 +82,9 @@
         - gridcell "December rent"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Nov 26, 2022 $500.00 Account Transfer Savings Move to savings no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Nov 26, 2022 $500.00 Account Transfer Savings Move to savings no more":
         - gridcell "Sat, Nov 26, 2022"
         - gridcell "$500.00"
         - gridcell "Account Transfer"
@@ -98,10 +93,9 @@
         - gridcell "Move to savings"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Nov 26, 2022 -$500.00 Account Transfer Chequing Move to savings no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Nov 26, 2022 -$500.00 Account Transfer Chequing Move to savings no more":
         - gridcell "Sat, Nov 26, 2022"
         - gridcell "-$500.00"
         - gridcell "Account Transfer"
@@ -110,10 +104,9 @@
         - gridcell "Move to savings"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Fri, Nov 25, 2022 $2,100.00 Available to Budget Chequing Paycheque no":
+        - gridcell "more":
+          - button "more"
+      - row "Fri, Nov 25, 2022 $2,100.00 Available to Budget Chequing Paycheque no more":
         - gridcell "Fri, Nov 25, 2022"
         - gridcell "$2,100.00"
         - gridcell "Available to Budget"
@@ -122,10 +115,9 @@
         - gridcell "Paycheque"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Nov 19, 2022 -$126.34 Groceries Chequing FreshMart Weekly shop no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Nov 19, 2022 -$126.34 Groceries Chequing FreshMart Weekly shop no more":
         - gridcell "Sat, Nov 19, 2022"
         - gridcell "-$126.34"
         - gridcell "Groceries"
@@ -134,10 +126,9 @@
         - gridcell "Weekly shop"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Fri, Nov 18, 2022 -$61.40 Dining Out Chequing Lakeside Bistro Team lunch no":
+        - gridcell "more":
+          - button "more"
+      - row "Fri, Nov 18, 2022 -$61.40 Dining Out Chequing Lakeside Bistro Team lunch no more":
         - gridcell "Fri, Nov 18, 2022"
         - gridcell "-$61.40"
         - gridcell "Dining Out"
@@ -146,10 +137,9 @@
         - gridcell "Team lunch"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Fri, Nov 11, 2022 $2,100.00 Available to Budget Chequing Paycheque no":
+        - gridcell "more":
+          - button "more"
+      - row "Fri, Nov 11, 2022 $2,100.00 Available to Budget Chequing Paycheque no more":
         - gridcell "Fri, Nov 11, 2022"
         - gridcell "$2,100.00"
         - gridcell "Available to Budget"
@@ -158,10 +148,9 @@
         - gridcell "Paycheque"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Nov 05, 2022 -$155.60 Groceries Chequing FreshMart Weekly shop no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Nov 05, 2022 -$155.60 Groceries Chequing FreshMart Weekly shop no more":
         - gridcell "Sat, Nov 05, 2022"
         - gridcell "-$155.60"
         - gridcell "Groceries"
@@ -170,10 +159,9 @@
         - gridcell "Weekly shop"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Nov 05, 2022 -$80.00 Internet Chequing Northwind Internet no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Nov 05, 2022 -$80.00 Internet Chequing Northwind Internet no more":
         - gridcell "Sat, Nov 05, 2022"
         - gridcell "-$80.00"
         - gridcell "Internet"
@@ -182,10 +170,9 @@
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Tue, Nov 01, 2022 -$1,200.00 Rent Chequing November rent no":
+        - gridcell "more":
+          - button "more"
+      - row "Tue, Nov 01, 2022 -$1,200.00 Rent Chequing November rent no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "-$1,200.00"
         - gridcell "Rent"
@@ -194,10 +181,9 @@
         - gridcell "November rent"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Fri, Oct 28, 2022 $2,100.00 Available to Budget Chequing Paycheque no":
+        - gridcell "more":
+          - button "more"
+      - row "Fri, Oct 28, 2022 $2,100.00 Available to Budget Chequing Paycheque no more":
         - gridcell "Fri, Oct 28, 2022"
         - gridcell "$2,100.00"
         - gridcell "Available to Budget"
@@ -206,10 +192,9 @@
         - gridcell "Paycheque"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Sat, Oct 22, 2022 -$109.93 Groceries Cash FreshMart Farmers market no":
+        - gridcell "more":
+          - button "more"
+      - row "Sat, Oct 22, 2022 -$109.93 Groceries Cash FreshMart Farmers market no more":
         - gridcell "Sat, Oct 22, 2022"
         - gridcell "-$109.93"
         - gridcell "Groceries"
@@ -218,10 +203,9 @@
         - gridcell "Farmers market"
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
-      - row "Fri, Oct 21, 2022 -$38.75 Dining Out Cash Lakeside Bistro no":
+        - gridcell "more":
+          - button "more"
+      - row "Fri, Oct 21, 2022 -$38.75 Dining Out Cash Lakeside Bistro no more":
         - gridcell "Fri, Oct 21, 2022"
         - gridcell "-$38.75"
         - gridcell "Dining Out"
@@ -230,9 +214,8 @@
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "more"
+        - gridcell "more":
+          - button "more"
   - paragraph: 1–18 of 34
   - button "Go to previous page" [disabled]
   - button "Go to next page"

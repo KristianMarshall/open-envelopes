@@ -1,0 +1,14 @@
+/*
+ * Applied to every toHaveScreenshot (see playwright.config.js).
+ *
+ * The app title shows " - Development" (with an icon) in dev builds and the
+ * release version, so it is hidden. Its box keeps a fixed size (it fills the
+ * toolbar's free width) so the rest of the toolbar lays out identically in dev
+ * and production builds.
+ */
+header .MuiTypography-h6 {
+  visibility: hidden;
+  height: 32px !important;
+  line-height: 32px !important;
+  overflow: hidden;
+}

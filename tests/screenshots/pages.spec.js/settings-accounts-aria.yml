@@ -6,44 +6,41 @@
   - toolbar:
     - button "Add Account"
   - grid:
-    - row "Account Name Starting Balance Hidden":
-      - columnheader "Account Name"
-      - columnheader "Starting Balance"
-      - columnheader "Hidden"
-      - columnheader
     - rowgroup:
-      - row "Chequing no":
+      - row "Account Name Starting Balance Hidden":
+        - columnheader "Account Name"
+        - columnheader "Starting Balance"
+        - columnheader "Hidden"
+        - columnheader
+    - rowgroup:
+      - row "Chequing no Delete":
         - gridcell "Chequing"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Savings no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Savings no Delete":
         - gridcell "Savings"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Cash no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Cash no Delete":
         - gridcell "Cash"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Old Credit Card yes":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Old Credit Card yes Delete":
         - gridcell "Old Credit Card"
         - gridcell
         - gridcell "yes":
           - img "yes"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
+        - gridcell "Delete":
+          - button "Delete"
   - paragraph: 1–4 of 4
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]

@@ -7,103 +7,94 @@
     - button "Add Group"
     - button "Add Envelope"
   - grid:
-    - row "Envelope Monthly Budget Category Group Hidden":
-      - columnheader "Envelope"
-      - columnheader "Monthly Budget"
-      - columnheader "Category Group"
-      - columnheader "Hidden"
-      - columnheader
     - rowgroup:
-      - row "Housing no":
+      - row "Envelope Monthly Budget Category Group Hidden":
+        - columnheader "Envelope"
+        - columnheader "Monthly Budget"
+        - columnheader "Category Group"
+        - columnheader "Hidden"
+        - columnheader
+    - rowgroup:
+      - row "Housing no Envelope":
         - gridcell "Housing"
         - gridcell
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Envelope"
-      - row "Rent $1,200.00 no":
+        - gridcell "Envelope":
+          - button "Envelope"
+      - row "Rent $1,200.00 no Delete":
         - gridcell "Rent"
         - gridcell "$1,200.00"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Internet $80.00 no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Internet $80.00 no Delete":
         - gridcell "Internet"
         - gridcell "$80.00"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Everyday no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Everyday no Envelope":
         - gridcell "Everyday"
         - gridcell
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Envelope"
-      - row "Groceries $450.00 no":
+        - gridcell "Envelope":
+          - button "Envelope"
+      - row "Groceries $450.00 no Delete":
         - gridcell "Groceries"
         - gridcell "$450.00"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Dining Out $120.00 no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Dining Out $120.00 no Delete":
         - gridcell "Dining Out"
         - gridcell "$120.00"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Old Hobby $0.00 yes":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Old Hobby $0.00 yes Delete":
         - gridcell "Old Hobby"
         - gridcell "$0.00"
         - gridcell
         - gridcell "yes":
           - img "yes"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Savings Goals no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Savings Goals no Envelope":
         - gridcell "Savings Goals"
         - gridcell
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Envelope"
-      - row "Vacation $150.00 no":
+        - gridcell "Envelope":
+          - button "Envelope"
+      - row "Vacation $150.00 no Delete":
         - gridcell "Vacation"
         - gridcell "$150.00"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
-      - row "Emergency Fund $100.00 no":
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Emergency Fund $100.00 no Delete":
         - gridcell "Emergency Fund"
         - gridcell "$100.00"
         - gridcell
         - gridcell "no":
           - img "no"
-        - gridcell:
-          - menu:
-            - menuitem "Delete"
+        - gridcell "Delete":
+          - button "Delete"
   - paragraph: "Rows per page:"
   - 'combobox "Rows per page: 100"': "100"
   - paragraph: 1–10 of 10

@@ -77,7 +77,12 @@ test.describe(() => {
     await openTransactions(page, 34);
     await page.getByRole("button", { name: "add row" }).click();
 
-    const newRow = page.getByRole("grid").getByRole("rowgroup").getByRole("row").first();
+    // The header row is in its own rowgroup, so match the first row with cells
+    const newRow = page
+      .getByRole("grid")
+      .getByRole("row")
+      .filter({ has: page.getByRole("gridcell") })
+      .first();
     await expect(newRow.getByRole("spinbutton", { name: "Day" })).toHaveText("20");
     // Amounts accept formulas (fast-formula-parser); the tooltip previews the result
     await newRow.getByRole("textbox", { name: "Amount" }).click();
@@ -129,7 +134,7 @@ test("exporting CSV downloads the transactions", async ({ page }) => {
 
 test("deleting a transaction restores the balances", async ({ page }) => {
   await openTransactions(page, 35);
-  await row(page, "Tue, Dec 20, 2022").getByRole("menuitem", { name: "more" }).click();
+  await row(page, "Tue, Dec 20, 2022").getByRole("button", { name: "more" }).click();
   const deleted = waitForApi(page, "DELETE", "transaction");
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await deleted;

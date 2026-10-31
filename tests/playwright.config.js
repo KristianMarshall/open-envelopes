@@ -40,7 +40,10 @@ module.exports = defineConfig({
   expect: {
     // Font rendering differs between platforms, so screenshots are per platform
     toHaveScreenshot: {
-      maxDiffPixelRatio: 0.001,
+      // Renders are deterministic, so keep this tight; a ratio of the full
+      // page let a changed legend icon through
+      maxDiffPixels: 20,
+      stylePath: "./support/screenshot.css",
       pathTemplate: "{testDir}/screenshots/{testFileName}/{arg}-{platform}{ext}",
     },
   },
