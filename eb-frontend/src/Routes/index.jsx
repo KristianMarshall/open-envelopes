@@ -112,6 +112,17 @@ export const mainRoutes = [
           },
         ],
       },
+      {
+        // Unknown URLs render the error page inside the layout
+        path: "*",
+        errorElement: <Error />,
+        loader: () => {
+          throw new Response("Not Found", {
+            status: 404,
+            statusText: "Not Found",
+          });
+        },
+      },
     ],
   },
 ];

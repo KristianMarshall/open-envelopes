@@ -160,16 +160,19 @@ test.describe("settings", () => {
   });
 });
 
-test.describe(() => {
-  // The error page console.errors the 404 route error object; its class name
-  // is minified differently per build, so allow any console.error here.
-  // Page errors and failed API calls still fail the test.
-  test.use({ allowedProblems: /^console\.error: / });
+test("unknown routes show the error page in the app layout", async ({
+  page,
+}) => {
+  await page.goto("/does-not-exist");
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+  await expect(page.getByText("Sorry, we couldn't find that page.")).toBeVisible();
+  await expect(page).toHaveScreenshot("error-404.png", { fullPage: true });
 
-  test("unknown routes show the error page", async ({ page }) => {
-    await page.goto("/does-not-exist");
-    await expect(page.getByRole("heading", { name: "Oops!" })).toBeVisible();
-    await expect(page.getByText("Not Found")).toBeVisible();
-    await expect(page).toHaveScreenshot("error-404.png", { fullPage: true });
-  });
+  await page.getByRole("link", { name: "Back to the dashboard" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeHidden();
 });
