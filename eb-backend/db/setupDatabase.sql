@@ -34,6 +34,7 @@ CREATE TABLE account
 	accountID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	accountName			VARCHAR(255)	NOT NULL 	UNIQUE,
 	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
+	accountInNetWorth	BOOLEAN 		NOT NULL 	DEFAULT 1,
 	startTransactionID 	MEDIUMINT,
 	endTransactionID 	MEDIUMINT -- constraint added after transaction table
 );
@@ -120,6 +121,7 @@ CREATE TABLE netWorthCategory
 (
 	netWorthCatID		MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	netWorthCatName		VARCHAR(255)	NOT NULL,
+	netWorthCatType		ENUM('asset', 'liability')	NOT NULL	DEFAULT 'asset',
 	netWorthCatHidden	BOOLEAN 		NOT NULL 	DEFAULT 0,
 	netWorthCatDeleted	BOOLEAN 		NOT NULL 	DEFAULT 0
 );
@@ -128,7 +130,7 @@ CREATE TABLE netWorth
 (
 	netWorthID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	netWorthDate		DATE			NOT NULL,
-	netWorthAmt			DECIMAL(8 ,2)	NOT NULL,
+	netWorthAmt			DECIMAL(12, 2)	NOT NULL,
 	netWorthMemo		VARCHAR(255),
 	netWorthCatID 		MEDIUMINT		NOT NULL,
 		CONSTRAINT	netWorth_fk_netWorthCategory

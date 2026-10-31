@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { reports } = require("../db/queries");
 const { asyncHandler } = require("../Middleware");
+const ApiError = require("../utils/ApiError");
 const { DateTime } = require("luxon");
 
 router.use("/reports", router);
@@ -45,8 +46,10 @@ router.get(
   "/networthReport",
   asyncHandler(async (req, res) => {
     const endDate = req.query.endDate
-      ? DateTime.fromISO(req.query.endDate)
+      ? DateTime.fromISO(String(req.query.endDate))
       : undefined;
+    if (endDate && !endDate.isValid)
+      throw new ApiError(400, "Invalid end date provided.");
 
     const netWorthReport = await reports.getNetWorthReport(endDate);
 

@@ -1,8 +1,19 @@
 const transactionTable = require("./Transaction.queries");
+const ApiError = require("../../utils/ApiError");
+const { toBoolean } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 const { DateTime } = require("luxon");
 
 const accountTableName = "account";
+
+// accountInNetWorth switches whether the account counts towards net worth
+function validateAccountInNetWorth(account) {
+  if (account.accountInNetWorth === undefined) return;
+  const inNetWorth = toBoolean(account.accountInNetWorth);
+  if (inNetWorth === undefined)
+    throw new ApiError(400, "accountInNetWorth must be true or false.");
+  account.accountInNetWorth = inNetWorth;
+}
 
 function getAccounts(filterDeleted = false) {
   return querySql(`SELECT * FROM ${accountTableName}
@@ -50,6 +61,7 @@ function createStartTransaction(balance, accountID, triggeringSessionID) {
 }
 
 async function createAccount(account, triggeringSessionID) {
+  validateAccountInNetWorth(account);
   //TODO surround with transaction
   const balance = account.startingBalance;
   delete account.startingBalance;
@@ -80,6 +92,7 @@ async function createAccount(account, triggeringSessionID) {
 }
 
 async function updateAccount(account, triggeringSessionID) {
+  validateAccountInNetWorth(account);
   const balance = account.startingBalance;
   delete account.startingBalance;
 

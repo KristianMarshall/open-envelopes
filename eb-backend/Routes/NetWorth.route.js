@@ -58,7 +58,8 @@ router
   .post(
     asyncHandler(async (req, res) => {
       const result = await netWorthCategoryTable.createNetWorthCategory(
-        req.body
+        req.body,
+        req.sessionID
       );
       res.send(result);
     })
@@ -66,7 +67,8 @@ router
   .patch(
     asyncHandler(async (req, res) => {
       const result = await netWorthCategoryTable.updateNetWorthCategory(
-        req.body
+        req.body,
+        req.sessionID
       );
       res.send(result);
     })
@@ -77,7 +79,8 @@ router
         throw new ApiError(400, "Invalid net worth category ID provided.");
 
       const result = await netWorthCategoryTable.deleteNetWorthCategory(
-        req.body?.id
+        req.body?.id,
+        req.sessionID
       );
 
       if (result.affectedRows === 0)

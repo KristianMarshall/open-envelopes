@@ -56,13 +56,149 @@ function getAccountBalanceReportByAccount(endDate = DateTime.now()) {
   );
 }
 
-function getNetWorthReport(endDate = DateTime.now()) {
-  return querySql(
-    `SELECT netWorthCatID, transactionMonth as "date", assets, debts, assets + debts as netWorth
-     FROM NetWorthReport
-     WHERE transactionMonth <= ?`,
-    [endDate.toISO()]
-  );
+// The net worth chart shows this many months, ending with the requested one
+const NET_WORTH_MONTHS = 12;
+
+const toCents = (amount) => Math.round(amount * 100);
+
+/**
+ * Builds the net worth report: a series for each budget account and for each
+ * asset or liability item, and every series' signed contribution to net worth
+ * in each month of the window.
+ *
+ * - A budget account's value is its balance at the end of the month: the sum
+ *   of its non-pending transactions dated on or before the month's last day.
+ *   Closed accounts count until they close.
+ * - An item's value is its latest entry dated on or before the month's last
+ *   day (or today, in the current month). Entries are snapshots, so a month
+ *   without one carries the previous entry forward, and an item with no entry
+ *   yet is null. Liabilities count as negative.
+ * - Series that are 0 or null in every month are left out.
+ *
+ * Amounts are added up in cents so that decimals don't drift.
+ *
+ * @param {DateTime} endDate - Any day in the last month to report on.
+ * @returns {Promise<{series: Object[], months: Object[]}>}
+ */
+async function getNetWorthReport(endDate = DateTime.now()) {
+  const now = DateTime.now();
+  const lastMonth = endDate.startOf("month");
+  const months = Array.from({ length: NET_WORTH_MONTHS }, (_, index) => {
+    const start = lastMonth.minus({ months: NET_WORTH_MONTHS - 1 - index });
+    return {
+      date: start.toFormat("yyyy-MM"),
+      // Entries dated after today don't count yet
+      cutoff: start.hasSame(now, "month")
+        ? now.toISODate()
+        : start.endOf("month").toISODate(),
+    };
+  });
+  const rangeEnd = lastMonth.endOf("month").toISODate();
+
+  const [accounts, accountMonthly, items, entries] = await Promise.all([
+    querySql(
+      `SELECT accountID, accountName
+       FROM account
+       WHERE accountInNetWorth = 1
+       ORDER BY accountID;`
+    ),
+    querySql(
+      `SELECT accountID,
+              DATE_FORMAT(transactionDate, '%Y-%m') AS month,
+              SUM(transactionAmt) AS amount
+       FROM transaction
+       WHERE transactionPending = 0 AND transactionDate <= ?
+       GROUP BY accountID, month
+       ORDER BY accountID, month;`,
+      [rangeEnd]
+    ),
+    querySql(
+      `SELECT netWorthCatID, netWorthCatName, netWorthCatType
+       FROM netWorthCategory
+       WHERE netWorthCatDeleted = 0
+       ORDER BY netWorthCatName, netWorthCatID;`
+    ),
+    querySql(
+      `SELECT nw.netWorthCatID, nw.netWorthDate, nw.netWorthAmt
+       FROM netWorth nw
+         JOIN netWorthCategory nwC
+         ON nwC.netWorthCatID = nw.netWorthCatID
+       WHERE nwC.netWorthCatDeleted = 0 AND nw.netWorthDate <= ?
+       ORDER BY nw.netWorthDate, nw.netWorthID;`,
+      [rangeEnd]
+    ),
+  ]);
+
+  // Every series with its value in cents for each month
+  const allSeries = [
+    ...accounts.map((account) => {
+      const monthly = accountMonthly.filter(
+        (row) => row.accountID === account.accountID
+      );
+      let next = 0;
+      let balance = 0;
+      return {
+        series: {
+          key: `account-${account.accountID}`,
+          source: "account",
+          id: account.accountID,
+          name: account.accountName,
+        },
+        values: months.map(({ date }) => {
+          while (next < monthly.length && monthly[next].month <= date)
+            balance += toCents(monthly[next++].amount);
+          return balance;
+        }),
+      };
+    }),
+    ...items.map((item) => {
+      const itemEntries = entries.filter(
+        (entry) => entry.netWorthCatID === item.netWorthCatID
+      );
+      const sign = item.netWorthCatType === "liability" ? -1 : 1;
+      let next = 0;
+      let latest = null;
+      return {
+        series: {
+          key: `item-${item.netWorthCatID}`,
+          source: "item",
+          id: item.netWorthCatID,
+          name: item.netWorthCatName,
+          type: item.netWorthCatType,
+        },
+        values: months.map(({ cutoff }) => {
+          while (
+            next < itemEntries.length &&
+            itemEntries[next].netWorthDate <= cutoff
+          )
+            latest = toCents(itemEntries[next++].netWorthAmt) * sign;
+          return latest;
+        }),
+      };
+    }),
+  ].filter(({ values }) => values.some((cents) => cents));
+
+  return {
+    series: allSeries.map(({ series }) => series),
+    months: months.map(({ date }, index) => {
+      let assets = 0;
+      let liabilities = 0;
+      const values = {};
+      for (const { series, values: seriesValues } of allSeries) {
+        const cents = seriesValues[index];
+        values[series.key] = cents === null ? null : cents / 100;
+        if (cents > 0) assets += cents;
+        else if (cents < 0) liabilities += cents;
+      }
+      return {
+        date,
+        values,
+        assets: assets / 100,
+        liabilities: liabilities / 100,
+        net: (assets + liabilities) / 100,
+      };
+    }),
+  };
 }
 
 module.exports = {
