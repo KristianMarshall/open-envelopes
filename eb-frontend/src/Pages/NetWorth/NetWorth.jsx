@@ -120,7 +120,7 @@ export default function NetWorth() {
     paddedNetWorthReport,
   } = useLoaderData();
   const apiRef = useGridApiRef();
-  const nextNetWorthTransactionID = useRef(0);
+  const nextNetWorthTransactionIDRef = useRef(0);
   const [newRows, setNewRows] = useState([]);
   const [legendSwitch, setLegendSwitch] = useState(
     searchParams.get("legend") !== null
@@ -147,7 +147,7 @@ export default function NetWorth() {
 
   function addTransaction() {
     let newRow = {
-      netWorthID: nextNetWorthTransactionID.current--,
+      netWorthID: nextNetWorthTransactionIDRef.current--,
       netWorthAmt: "",
       netWorthCatID: "",
       netWorthDate: DateTime.now(),

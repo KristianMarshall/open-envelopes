@@ -107,9 +107,10 @@ export default function CatTransfer() {
   const [tableData] = useState(catTransfer || []);
 
   //TODO: move to stripedDataGrid
+  // eslint-disable-next-line @eslint-react/no-nested-component-definitions -- see KNOWN_ISSUES.md
   function TableToolbar() {
     const revalidator = useRevalidator();
-    const nextCatTranID = useRef(0);
+    const nextCatTranIDRef = useRef(0);
 
     return (
       <Toolbar sx={{ justifyContent: "space-between" }}>
@@ -139,7 +140,7 @@ export default function CatTransfer() {
                 size="small"
                 onClick={(event) => {
                   props.onClick?.(event);
-                  insertCatTransferRow(apiRef, nextCatTranID.current--);
+                  insertCatTransferRow(apiRef, nextCatTranIDRef.current--);
                 }}
               >
                 Add row

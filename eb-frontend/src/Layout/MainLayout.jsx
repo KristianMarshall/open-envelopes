@@ -26,8 +26,8 @@ const port = import.meta.env.VITE_APP_BACKEND_PORT;
 
 export default function MainLayout() {
   const revalidator = useRevalidator();
-  let eventSource = useRef(null);
-  let eventCallbacks = useRef([]);
+  let eventSourceRef = useRef(null);
+  let eventCallbacksRef = useRef([]);
 
   const { userError } = useLoaderData();
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
@@ -50,6 +50,7 @@ export default function MainLayout() {
   const [rightSidebarOpen, setRightSidebarOpen] = useState(isLarger);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs with the breakpoint; see KNOWN_ISSUES.md
     setSidebarOpen(isLarger);
   }, [isLarger]);
 
@@ -60,24 +61,24 @@ export default function MainLayout() {
       _url.port = port;
     }
 
-    if (eventSource.current === null || eventSource.current?.readyState === 2) {
-      eventSource.current = new EventSource(_url.toString(), {
+    if (eventSourceRef.current === null || eventSourceRef.current?.readyState === 2) {
+      eventSourceRef.current = new EventSource(_url.toString(), {
         withCredentials: true,
       });
 
-      eventSource.current.onmessage = (event) => {
+      eventSourceRef.current.onmessage = (event) => {
         const data = JSON.parse(event.data);
         //For every event, call all the callbacks with the events data
-        eventCallbacks.current.forEach((callback) => callback(data));
+        eventCallbacksRef.current.forEach((callback) => callback(data));
         revalidator.revalidate();
       };
 
-      eventSource.current.onerror = (event) => {
+      eventSourceRef.current.onerror = (event) => {
         console.error("EventSource failed:", event);
       };
     }
     return () => {
-      eventSource.current.close();
+      eventSourceRef.current.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -91,7 +92,7 @@ export default function MainLayout() {
             setRightSidebarOpen,
             setSnackbar,
             setLoginOpen,
-            eventCallbacks,
+            eventCallbacks: eventCallbacksRef,
           }}
         >
           <CssBaseline />

@@ -25,10 +25,12 @@
   },
   "scripts": {
     "start": "nodemon -e js,sql,json,env -w .env -w . index.js",
-    "lint": "eslint . --ext js --report-unused-disable-directives --max-warnings 0"
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
-    "eslint": "^8.57.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.14.0",
+    "globals": "^17.13.0",
     "nodemon": "^3.1.14"
   },
   "resolutions": {

@@ -19,15 +19,16 @@ export default function Dashboard() {
 
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
-  const nextCategoryID = useRef(dashboard.length);
+  const nextCategoryIDRef = useRef(dashboard.length);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resyncs the grid with loader data; see KNOWN_ISSUES.md
     setTableData(dashboard);
   }, [dashboard]);
 
   function addCategory(catGroupID) {
     const newCategory = {
-      id: nextCategoryID.current++,
+      id: nextCategoryIDRef.current++,
       catGroupID,
       categoryBudget: 0,
       Envelope: "New Envelope",

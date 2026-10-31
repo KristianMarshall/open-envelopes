@@ -72,15 +72,16 @@ export function BudgetSettings() {
   const [selectedRow, setSelectedRow] = useState();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(categories);
-  const nextCategoryID = useRef(categories.length);
+  const nextCategoryIDRef = useRef(categories.length);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resyncs the grid with loader data; see KNOWN_ISSUES.md
     setTableData(categories);
   }, [categories]);
 
   function addCategory(catGroupID) {
     const newCategory = {
-      id: nextCategoryID.current++,
+      id: nextCategoryIDRef.current++,
       catGroupID,
       categoryBudget: 0,
       categoryName: "New Envelope",
@@ -103,7 +104,7 @@ export function BudgetSettings() {
   }
   function addHeader() {
     const newCatGroup = {
-      id: nextCategoryID.current++,
+      id: nextCategoryIDRef.current++,
       categoryName: "New Group",
       newRow: true,
       header: true,

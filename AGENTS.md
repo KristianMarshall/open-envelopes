@@ -39,8 +39,10 @@
 ### Formatting
 
 - ESLint enforces style with `--max-warnings 0` (no warnings allowed)
-- Backend: `eslint:recommended`, `no-unused-vars` (prefix unused args with `_`)
-- Frontend: `eslint:recommended` + React plugins, `react/prop-types` disabled
+- ESLint 10 flat config in each package's `eslint.config.js`
+- Backend: `@eslint/js` recommended, `no-unused-vars` (prefix unused args and caught errors with `_`)
+- Frontend: `@eslint/js` recommended + `@eslint-react/eslint-plugin` + `eslint-plugin-react-hooks` 7 (official hooks rules; `@eslint-react`'s duplicates are turned off) + `eslint-plugin-react-refresh`. `@eslint-react` needs `typescript` installed, pinned to 6.x because TypeScript 7 changed the JS API it uses
+- Unused `eslint-disable` comments are errors; give each one a `-- reason`
 - Console (frontend only): only `console.warn` and `console.error` allowed; the backend has no `no-console` rule
 - Arrow functions preferred for callbacks
 

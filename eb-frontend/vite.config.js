@@ -5,7 +5,6 @@ import { manifestConfig } from "./config/manifestConfig";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command, mode }) => {
-  // eslint-disable-next-line no-undef
   const env = loadEnv(mode, process.cwd());
 
   return {
@@ -42,7 +41,6 @@ export default defineConfig(({ command, mode }) => {
       ],
       open: env?.VITE_APP_OPEN_BROWSER === "true",
       proxy: {
-        // eslint-disable-next-line no-undef
         "/api": process.env.BACKEND_PROXY_TARGET || "http://localhost:3003",
       },
     },

@@ -106,6 +106,7 @@ export default function AccountReports() {
 
   useEffect(() => {
     if (accountSelect.length !== 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state; see KNOWN_ISSUES.md
       setFilteredAccounts(
         accounts.filter((account) => accountSelect.includes(account.accountID)),
       );

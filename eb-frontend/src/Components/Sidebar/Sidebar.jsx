@@ -73,10 +73,10 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       <List>
         {sidebarRoutes
           .filter((sidebarRoute) => !sidebarRoute.location)
-          .map((sidebarRoute, index) => (
+          .map((sidebarRoute) => (
             <SidebarLink
               sidebarRoute={sidebarRoute}
-              key={index}
+              key={sidebarRoute.path}
               isSmall={isSmall}
               setSidebarOpen={setSidebarOpen}
               sidebarOpen={sidebarOpen}
@@ -87,10 +87,10 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       <List sx={{ marginTop: "auto" }}>
         {sidebarRoutes
           .filter((sidebarRoute) => sidebarRoute.location === "bottom")
-          .map((sidebarRoute, index) => (
+          .map((sidebarRoute) => (
             <SidebarLink
               sidebarRoute={sidebarRoute}
-              key={index}
+              key={sidebarRoute.path}
               isSmall={isSmall}
               setSidebarOpen={setSidebarOpen}
               sidebarOpen={sidebarOpen}

@@ -195,13 +195,13 @@ function TransactionsToolbar({ onAddRow }) {
 export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
-  const nextTransactionID = useRef(0);
+  const nextTransactionIDRef = useRef(0);
   useSSEvents(apiRef, "transaction", "transactionID");
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
 
   const handleAddRow = () => {
-    const transactionID = nextTransactionID.current--;
+    const transactionID = nextTransactionIDRef.current--;
     const newRow = {
       transactionID,
       gridRowID: transactionID,
@@ -299,7 +299,7 @@ export default function Transactions() {
               splitTransactionRow(
                 params.row,
                 apiRef,
-                nextTransactionID.current--,
+                nextTransactionIDRef.current--,
               );
             }}
             showInMenu

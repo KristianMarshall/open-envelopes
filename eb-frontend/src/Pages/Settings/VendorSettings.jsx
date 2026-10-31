@@ -41,11 +41,11 @@ function TableToolbar({ addVendor }) {
 export function VendorSettings() {
   const { vendors = [] } = useLoaderData();
   const apiRef = useGridApiRef();
-  const nextVendorID = useRef(0);
+  const nextVendorIDRef = useRef(0);
 
   function addVendor() {
     let newRow = {
-      vendorID: nextVendorID.current--,
+      vendorID: nextVendorIDRef.current--,
       newRow: true,
     };
     apiRef.current.updateRows([newRow]);

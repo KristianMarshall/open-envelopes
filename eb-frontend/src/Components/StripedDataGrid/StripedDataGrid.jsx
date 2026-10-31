@@ -78,7 +78,7 @@ const StripedDataGrid = ({ ...props }) => {
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
   const { setSnackbar } = useContext(StateContext);
 
-  const [tableWidth, setTableWidth] = useState(
+  const [tableWidth, setTableWidth] = useState(() =>
     calcTableWidth(
       props.columns,
       props?.initialState?.columns?.columnVisibilityModel,

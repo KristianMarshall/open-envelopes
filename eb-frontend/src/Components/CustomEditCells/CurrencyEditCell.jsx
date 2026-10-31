@@ -30,7 +30,7 @@ function getInputColour(value) {
   if (result[0] === "=") {
     try {
       result = parser.parse(result.slice(1));
-    } catch (e) {
+    } catch {
       return;
     }
   }
@@ -54,7 +54,7 @@ export function CurrencyEditCell(props) {
       if (currentValue[0] === "=") {
         try {
           value = parser.parse(value.slice(1));
-        } catch (e) {
+        } catch {
           value = NaN;
         }
       }
@@ -96,8 +96,9 @@ export function CurrencyEditCell(props) {
     if (currentValue[0] === "=") {
       try {
         const result = parser.parse(currentValue.slice(1));
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state; see KNOWN_ISSUES.md
         setResult(result);
-      } catch (e) {
+      } catch {
         setResult(null);
       }
     }

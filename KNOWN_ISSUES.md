@@ -50,6 +50,26 @@ Captured as-is in the baseline screenshots.
 - **Budget settings Frequency select:** the label isn't associated with the
   select, so its accessible name is the selected value (e.g. "Bi-Weekly").
 
+## Lint suppressions to refactor
+
+ESLint 10 with `eslint-plugin-react-hooks` 7 and `@eslint-react` flags these.
+Each has an `eslint-disable-next-line` pointing here; fixing changes component
+logic, so they were left for a separate change with the tests as a safety net.
+
+- `react-hooks/set-state-in-effect`: state set from an effect instead of
+  derived during render.
+  - `CurrencyEditCell.jsx`: `result` could be a `useMemo` of `currentValue`.
+  - `AccountReports.jsx`: `filteredAccounts` could be a `useMemo` of
+    `accountSelect` and `accounts`.
+  - `MainLayout.jsx`: `sidebarOpen` follows the `lg` breakpoint.
+  - `Dashboard.jsx`, `BudgetSettings.jsx`: the grid's rows are resynced from
+    loader data. `CatTransfer.jsx` lacks this, causing the Got Paid bug above,
+    so fix them together.
+- `@eslint-react/no-nested-component-definitions`: `CatTransfer.jsx` defines
+  `TableToolbar` inside the page, so it's a new component type on every render
+  (remounting the toolbar). Move it out and pass values through
+  `slotProps.toolbar`, as `Transactions.jsx` does.
+
 ## Stale files
 
 - `eb-backend/db/createTestData.sql` no longer matches the schema (e.g.

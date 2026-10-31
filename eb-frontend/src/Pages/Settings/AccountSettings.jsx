@@ -44,7 +44,7 @@ function TableToolbar({ addAccount }) {
 export function AccountSettings() {
   const { accounts = [] } = useLoaderData();
   const apiRef = useGridApiRef();
-  const nextAccountID = useRef(0);
+  const nextAccountIDRef = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
 
@@ -55,7 +55,7 @@ export function AccountSettings() {
 
   function addAccount() {
     let newRow = {
-      accountID: nextAccountID.current--,
+      accountID: nextAccountIDRef.current--,
       accountName: "",
       newRow: true,
     };
