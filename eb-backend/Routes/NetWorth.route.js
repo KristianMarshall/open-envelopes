@@ -32,11 +32,11 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body.id === undefined || isNaN(req.body.id))
+      if (req.body?.id === undefined || isNaN(req.body?.id))
         throw new ApiError(400, "Invalid net worth transaction ID provided.");
 
       const result = await netWorthTable.deleteNetWorthTransaction(
-        req.body.id,
+        req.body?.id,
         req.sessionID
       );
 
@@ -73,11 +73,11 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body.id === undefined || isNaN(req.body.id))
+      if (req.body?.id === undefined || isNaN(req.body?.id))
         throw new ApiError(400, "Invalid net worth category ID provided.");
 
       const result = await netWorthCategoryTable.deleteNetWorthCategory(
-        req.body.id
+        req.body?.id
       );
 
       if (result.affectedRows === 0)

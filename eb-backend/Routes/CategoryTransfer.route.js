@@ -35,11 +35,11 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body.id === undefined || isNaN(req.body.id))
+      if (req.body?.id === undefined || isNaN(req.body?.id))
         throw new ApiError(400, "Invalid Category Transfer ID provided.");
 
       const result = await catTransferTable.deleteCatTransfer(
-        req.body.id,
+        req.body?.id,
         req.sessionID
       );
 

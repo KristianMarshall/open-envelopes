@@ -1,5 +1,4 @@
 const base64url = require("base64url");
-const uuid = require("uuid").v4;
 const crypto = require("crypto");
 
 const passport = require("passport");
@@ -11,36 +10,6 @@ class AuthService {
       failureMessage: true,
       failWithError: true,
     });
-  }
-
-  createChallengeFrom(store) {
-    return async (req, res, next) => {
-      if (!req.body.email) {
-        const result = await querySql("SELECT * FROM user WHERE userID = ?", [
-          req.user.userID,
-        ]);
-        if (result.length === 0) {
-          return next(new Error("User not found"));
-        }
-        req.body.email = result[0].userEmail;
-      }
-
-      const user = {
-        id: uuid({}, Buffer.alloc(16)),
-        name: req.body.email,
-      };
-
-      store.challenge(req, { user: user }, (err, challenge) => {
-        if (err) return next(err);
-
-        user.id = base64url.encode(user.id);
-
-        res.json({
-          user: user,
-          challenge: base64url.encode(challenge),
-        });
-      });
-    };
   }
 
   getChallengeFrom(store) {

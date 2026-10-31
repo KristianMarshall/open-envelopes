@@ -11,7 +11,8 @@ function asyncHandler(fn) {
 // regular middleware.
 function errorHandler(err, _req, res, _next) {
   console.error(err);
-  res.status(err?.status || 500);
+  // Express 5 throws on anything that isn't a valid integer status code
+  res.status(Number.isInteger(err?.status) ? err.status : 500);
   res.send({ error: err.message, errorCode: err?.errorCode });
 }
 
