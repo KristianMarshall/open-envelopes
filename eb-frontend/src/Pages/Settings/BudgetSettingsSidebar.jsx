@@ -84,7 +84,7 @@ export default function BudgetSettingsSidebar({
         }}
       />
       <FormControl variant="filled" fullWidth>
-        <InputLabel id="Frequency-select-label">Frequency</InputLabel>
+        <InputLabel id="frequency-select-label">Frequency</InputLabel>
         <Select
           labelId="frequency-select-label"
           id="frequency-select"

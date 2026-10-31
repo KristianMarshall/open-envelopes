@@ -108,4 +108,4 @@
   - paragraph: $
   - spinbutton "Avg Paycheque": "2100"
   - text: Frequency
-  - combobox: Bi-Weekly
+  - combobox "Frequency": Bi-Weekly
