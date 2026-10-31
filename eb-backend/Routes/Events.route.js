@@ -22,7 +22,7 @@ router.get("/events", (req, res) => {
 
   // If the client closes the connection, stop sending events
   req.on("close", () => {
-    clients = clients.filter((client) => client !== res);
+    clients = clients.filter((client) => client.res !== res);
   });
 });
 
