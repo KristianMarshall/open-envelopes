@@ -79,7 +79,10 @@ test.describe(() => {
 
     const newRow = page.getByRole("grid").getByRole("rowgroup").getByRole("row").first();
     await expect(newRow.getByRole("spinbutton", { name: "Day" })).toHaveText("20");
-    await newRow.getByRole("textbox", { name: "Amount" }).fill("-25.50");
+    // Amounts accept formulas (fast-formula-parser); the tooltip previews the result
+    await newRow.getByRole("textbox", { name: "Amount" }).click();
+    await page.keyboard.type("=-20-5.5");
+    await expect(page.getByRole("tooltip")).toHaveText("-$25.50");
     for (const [field, option] of [
       ["Envelope", "Dining Out"],
       ["Account", "Cash"],

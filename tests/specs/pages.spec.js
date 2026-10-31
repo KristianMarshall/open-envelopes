@@ -9,14 +9,19 @@ const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}\\
 const chart = (page) => page.getByRole("main").getByRole("img").filter({ hasText: "Month" });
 
 async function expectSnapshots(page, name) {
-  // Compared as exact text: toMatchAriaSnapshot generates regexes for numbers,
-  // which would let a wrong balance through
-  expect(await page.getByRole("main").ariaSnapshot()).toMatchSnapshot(`${name}-aria.yml`);
+  // The screenshot comes first: it waits for two identical captures, so the
+  // grid has finished laying out (e.g. its actions column) before the ARIA tree
+  // is read
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     // The app version changes on release, not because the UI changed
     mask: [page.getByText(/^v\d+\.\d+\.\d+$/)],
   });
+  // Compared as exact text: toMatchAriaSnapshot generates regexes for numbers,
+  // which would let a wrong balance through
+  await expect(async () => {
+    expect(await page.getByRole("main").ariaSnapshot()).toMatchSnapshot(`${name}-aria.yml`);
+  }).toPass({ timeout: 5_000 });
 }
 
 async function expectChartsRendered(page, count) {
