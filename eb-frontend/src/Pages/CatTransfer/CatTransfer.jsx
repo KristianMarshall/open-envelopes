@@ -148,6 +148,7 @@ function TableToolbar({
         />
         <Tooltip
           placement="top"
+          describeChild
           title={
             autoTransferTotal > 0
               ? `Requires ${currencyFormatter.format(

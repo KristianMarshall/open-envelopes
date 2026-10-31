@@ -92,8 +92,8 @@ test("envelope transfer lists transfers and the pending auto transfer", async ({
   await expect(row(page, "Thu, Dec 01, 2022")).toHaveCount(6);
 
   // Second paycheque of the month: the other half of each December budget.
-  // The tooltip text replaces the button's accessible name.
-  await expect(page.getByRole("button").filter({ hasText: "Got Paid" })).toHaveAccessibleName(
+  // The tooltip text describes the button; its name stays "Got Paid".
+  await expect(page.getByRole("button", { name: "Got Paid" })).toHaveAccessibleDescription(
     "Requires $1,050.00 in Available to Budget",
   );
 

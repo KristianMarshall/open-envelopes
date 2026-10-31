@@ -142,9 +142,9 @@ test("Got Paid shows the new transfers without reloading", async ({ page }) => {
   await page.goto("/envelope-transfer");
   await expect(page.getByText(/of 25$/)).toBeVisible();
 
-  const gotPaid = page.getByRole("button").filter({ hasText: "Got Paid" });
+  const gotPaid = page.getByRole("button", { name: "Got Paid" });
   await gotPaid.click();
-  await expect(gotPaid).toHaveAccessibleName("No transfers to make");
+  await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
   await expect(page.getByText(/of 31$/)).toBeVisible();
 });
 
@@ -155,7 +155,7 @@ test("Got Paid made the month's second auto transfer", async ({ page }) => {
   await expect(row(page, "Tue, Dec 20, 2022 \\$600\\.00 Available to Budget Rent Auto Transfer 2")).toBeVisible();
   await expect(sidebarItem(page, "Available to Budget")).toContainText("$19,350.00");
   await expect(sidebarItem(page, "Rent")).toContainText("$0.00");
-  await expect(page.getByRole("button").filter({ hasText: "Got Paid" })).toHaveAccessibleName(
+  await expect(page.getByRole("button", { name: "Got Paid" })).toHaveAccessibleDescription(
     "No transfers to make",
   );
 });
