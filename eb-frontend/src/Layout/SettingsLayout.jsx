@@ -22,18 +22,21 @@ export default function SettingsLayout() {
           label="Budget Config"
           to={"/settings"}
           component={Link}
+          nativeButton={false}
         />
         <Tab
           value={"/settings/accounts"}
           label="Accounts"
           to={"accounts"}
           component={Link}
+          nativeButton={false}
         />
         <Tab
           value={"/settings/vendors"}
           label="Vendors"
           to={"vendors"}
           component={Link}
+          nativeButton={false}
         />
       </Tabs>
       <Outlet />

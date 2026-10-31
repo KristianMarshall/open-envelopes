@@ -2,7 +2,7 @@
   - text: Filter Categories
   - combobox "Filter Categories"
   - text: Filter Accounts
-  - combobox "Filter Accounts All Accounts": All Accounts
+  - combobox "Filter Accounts": All Accounts
   - switch "Stack"
   - text: Stack
   - switch "Legend" [checked]

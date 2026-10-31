@@ -17,14 +17,17 @@ export default function CategoryBalance() {
           <ListItem
             key={category.categoryID}
             secondaryAction={
-              <Box display="flex" alignItems="center">
+              <Box sx={{ display: "flex", alignItems: "center" }}>
                 {category.Balance < 0 && <LowBalanceWarning size="small" />}
                 <ListItemText
                   primary={balanceFormatted}
                   slotProps={{
                     primary: {
-                      color: getCurrencyColour(category.Balance),
-                      fontWeight: category.catGroupID === 1 && "fontWeightBold",
+                      sx: {
+                        color: getCurrencyColour(category.Balance),
+                        fontWeight:
+                          category.catGroupID === 1 ? "fontWeightBold" : undefined,
+                      },
                     },
                   }}
                 />
@@ -34,7 +37,10 @@ export default function CategoryBalance() {
             <ListItemText
               slotProps={{
                 primary: {
-                  fontWeight: category.catGroupID === 1 && "fontWeightBold",
+                  sx: {
+                    fontWeight:
+                      category.catGroupID === 1 ? "fontWeightBold" : undefined,
+                  },
                 },
               }}
             >

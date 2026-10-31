@@ -1,6 +1,6 @@
 - main:
   - toolbar:
-    - combobox: Compact
+    - combobox "Row density": Compact
     - button "Export CSV"
     - button "Add row"
     - button "Requires $1,050.00 in Available to Budget": Got Paid

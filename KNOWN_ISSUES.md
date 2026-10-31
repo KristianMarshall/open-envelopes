@@ -47,7 +47,8 @@ Captured as-is in the baseline screenshots.
   readers announce "Requires $1,050.00 in Available to Budget" rather than
   "Got Paid".
 - **Budget settings Frequency select:** the label isn't associated with the
-  select, so its accessible name is the selected value (e.g. "Bi-Weekly").
+  select (no `labelId`), so it has no accessible name. (Before Material UI 9
+  its name was the selected value, e.g. "Bi-Weekly".)
 
 ## Lint suppressions to refactor
 

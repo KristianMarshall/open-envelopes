@@ -34,7 +34,7 @@ export default function BudgetSettingsSidebar({
   const toAllocate = monthlyIncome - totalBudgeted;
 
   return (
-    <Stack spacing={2} p={{ xs: 0, lg: 2 }} maxWidth={"25rem"}>
+    <Stack spacing={2} sx={{ p: { xs: 0, lg: 2 }, maxWidth: "25rem" }}>
       <Box>
         <Typography variant="h5">To Allocate in Budget</Typography>
         <Typography

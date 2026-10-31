@@ -131,9 +131,9 @@ test.describe("settings", () => {
     await page.goto("/settings");
     await expect(row(page, "Rent")).toContainText("$1,200.00");
     await expect(row(page, "Old Hobby"), "hidden envelopes are still listed").toBeVisible();
-    // The Frequency label isn't associated with its select, so the selected
-    // value is the select's accessible name
-    await expect(page.getByRole("combobox", { name: "Bi-Weekly" })).toBeVisible();
+    // The Frequency label isn't associated with its select, so it has no
+    // accessible name (see KNOWN_ISSUES.md); find it by its value
+    await expect(page.getByRole("combobox").filter({ hasText: "Bi-Weekly" })).toBeVisible();
     await expect(page.getByLabel("Avg Paycheque")).toHaveValue("2100");
     // $2,100 × 26 / 12 = $4,550 a month, less $2,100 of monthly budgets
     await expect(page.getByText("$4,550.00")).toBeVisible();

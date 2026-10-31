@@ -101,7 +101,7 @@
         - gridcell "more":
           - button "more"
   - paragraph: "Rows per page:"
-  - 'combobox "Rows per page: 100"': "100"
+  - combobox "Rows per page:": "100"
   - paragraph: 1–10 of 10
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]

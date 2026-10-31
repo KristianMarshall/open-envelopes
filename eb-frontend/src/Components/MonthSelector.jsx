@@ -32,8 +32,8 @@ function MonthSelector() {
 
   return (
     <>
-      <Box display="inline-flex" m={0.5}>
-        <Stack alignItems="center" spacing={0.25}>
+      <Box sx={{ display: "inline-flex", m: 0.5 }}>
+        <Stack spacing={0.25} sx={{ alignItems: "center" }}>
           <Typography variant="subtitle2">
             {currentDate.toLocaleString({ month: "long", year: "numeric" })}
           </Typography>

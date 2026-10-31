@@ -101,7 +101,7 @@ const response = await fetchWrapper({
 
 ### DataGrid
 
-- Current UI dependencies are Material UI 7.3.11 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance).
+- Current UI dependencies are Material UI 9.5.0 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance).
 - Use MUI X Data Grid v9 with custom columns from `Components/CustomColumns/`
 - Custom edit cells in `Components/CustomEditCells/`
 - Use `StripedDataGrid` wrapper for striped rows
@@ -114,7 +114,7 @@ const response = await fetchWrapper({
 - `getActions` is deprecated (since MUI X 8.19). Define action columns with `renderCell` and wrap `GridActionsCellItem` children in `GridActionsCell`. Since v9, visible action items are plain buttons (role `button`), so their labels are part of the row's accessible name; only the "more" popup uses `menu`/`menuitem`.
 - Since v9 the column header row has its own `rowgroup`; to find the first data row, filter rows that contain a `gridcell`.
 - Keep non-primitive Data Grid props stable. In particular, define static `columns` outside the component or memoize dynamic definitions with stable dependencies; recreating columns can cause unnecessary renders and reset column widths or order. Keep `slots` and `initialState` stable where practical.
-- Material UI v7's `@mui/material/Grid` is the current Grid API: use `size={{ xs: 12, lg: 3 }}` rather than legacy `item xs={12} lg={3}`. Put layout styling such as `gap`, `alignItems`, and `maxWidth` in `sx`. Import `GridLegacy` only when maintaining an intentional legacy layout.
+- `@mui/material/Grid` is the current Grid API: use `size={{ xs: 12, lg: 3 }}` rather than legacy `item xs={12} lg={3}`. Put layout styling such as `gap`, `alignItems`, and `maxWidth` in `sx`. Grid no longer accepts `direction="column"` (v9); stack vertically with `Stack`. Import `GridLegacy` only when maintaining an intentional legacy layout.
 - References: [Toolbar](https://mui.com/x/react-data-grid/components/toolbar/), [Quick Filter](https://mui.com/x/react-data-grid/components/quick-filter/), [Data Grid performance](https://mui.com/x/react-data-grid/performance/), [v9 migration](https://mui.com/x/migration/migration-data-grid-v8/), [Grid migration](https://v7.mui.com/material-ui/migration/upgrade-to-grid-v2/).
 
 ### MUI X Charts
@@ -126,16 +126,20 @@ const response = await fetchWrapper({
 - A responsive chart needs a parent with intrinsic dimensions; otherwise provide `width` and `height`. Treat MUI's missing chart width/height console errors as layout defects, not harmless warnings.
 - References: [Charts composition](https://mui.com/x/react-charts/composition/), [v9 migration](https://mui.com/x/migration/migration-charts-v8/).
 
-### MUI 7 Text Fields and Slots
+### Material UI 9 Components, Text Fields and Slots
 
-- For `TextField`, pass input-component props through `slotProps.input` and native input attributes through `slotProps.htmlInput`. Avoid the deprecated `InputProps`, `inputProps`, and `InputLabelProps` props.
-- In the installed MUI 7 Autocomplete API, `renderInput` params still use `InputProps`, `InputLabelProps`, and `inputProps`. Destructure and map them to `TextField.slotProps.input`, `TextField.slotProps.inputLabel`, and `TextField.slotProps.htmlInput`, preserving refs, event handlers, and adornments.
+- Material UI 9 removed system props. Styling props such as `mt`, `p`, `display`, `alignItems`, `justifyContent`, `maxWidth` or `fontWeight` must go in `sx` on `Box`, `Stack`, `Typography`, `Grid`, `Link` and `DialogContentText`; otherwise they reach the DOM (React warns) and are ignored. This includes Typography props passed through slots, such as `ListItemText` `slotProps.primary`.
+- `Typography`'s `color` prop takes a palette name (e.g. `"success"`) or a CSS color. Theme paths such as `"success.light"` (returned by `getCurrencyColour`) only resolve inside `sx`.
+- Button-like components (`Button`, `IconButton`, `ListItemButton`, `MenuItem`, `Tab`, ...) rendered with `component={Link}` or another non-button element need `nativeButton={false}`. `Tab` must be inside `Tabs`, and `MenuItem` inside `Menu`/`MenuList`/`Select`, or they throw.
+
+- For `TextField`, pass input-component props through `slotProps.input` and native input attributes through `slotProps.htmlInput`. The old `InputProps`, `inputProps`, and `InputLabelProps` props were removed in v9.
+- Since v9, Autocomplete `renderInput` params provide `slotProps.input`, `slotProps.inputLabel`, and `slotProps.htmlInput` (no more `InputProps`/`inputProps`/`InputLabelProps`). Merge them into the TextField's `slotProps`, preserving refs, event handlers, and adornments, as `AutocompleteEditTextField` does.
 - Customize a Date Picker's TextField through picker `slotProps.textField`; use nested TextField `slotProps` for input customization.
 - For `ListItemText`, use `slotProps.primary` and `slotProps.secondary` instead of `primaryTypographyProps` and `secondaryTypographyProps`.
 - `Tooltip` accepts `title`, not typography props. For aligned or otherwise styled tooltip copy, pass a `Typography` element as `title` rather than forwarding typography props to the trigger.
 - Icon-only controls need an accessible name via `aria-label` (for example, month navigation and quick-filter trigger/clear buttons).
 - Keep `react-is` aligned with the exact React version. This workspace pins `react-is` to `19.3.1` (matching React 19.3.1) using Yarn `resolutions` to avoid React element validation mismatches; update the pin whenever React changes.
-- References: [MUI v7 upgrade guide](https://v7.mui.com/material-ui/migration/upgrade-to-v7/), [TextField migration](https://v7.mui.com/material-ui/migration/migrating-from-deprecated-apis/), [Autocomplete custom input](https://v7.mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://mui.com/x/react-date-pickers/custom-field/). Picker `slotProps.textField` takes `PickersTextField` props, with input props nested under `slotProps.textField.slotProps`.
+- References: [Material UI v9 upgrade guide](https://mui.com/material-ui/migration/upgrade-to-v9/), [Autocomplete custom input](https://mui.com/material-ui/react-autocomplete/#custom-input), [Date Picker custom field](https://mui.com/x/react-date-pickers/custom-field/). Picker `slotProps.textField` takes `PickersTextField` props, with input props nested under `slotProps.textField.slotProps`.
 
 ### Database
 

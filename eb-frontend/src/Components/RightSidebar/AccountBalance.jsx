@@ -68,7 +68,7 @@ export default function AccountBalance() {
                 <ListItemText
                   primary={balanceFormatted}
                   slotProps={{
-                    primary: { color: getCurrencyColour(balance) },
+                    primary: { sx: { color: getCurrencyColour(balance) } },
                   }}
                 />
               }

@@ -148,7 +148,7 @@ export default function AccountReports() {
   );
 
   return (
-    <Grid container justifyContent="center">
+    <Grid container sx={{ justifyContent: "center" }}>
       <Grid
         size={12}
         sx={{

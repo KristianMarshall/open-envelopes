@@ -96,7 +96,7 @@
         - gridcell "Delete":
           - button "Delete"
   - paragraph: "Rows per page:"
-  - 'combobox "Rows per page: 100"': "100"
+  - combobox "Rows per page:": "100"
   - paragraph: 1–10 of 10
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]
@@ -108,4 +108,4 @@
   - paragraph: $
   - spinbutton "Avg Paycheque": "2100"
   - text: Frequency
-  - combobox "Bi-Weekly"
+  - combobox: Bi-Weekly

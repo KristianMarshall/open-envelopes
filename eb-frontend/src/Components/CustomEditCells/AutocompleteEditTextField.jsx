@@ -10,10 +10,13 @@ export default function AutocompleteEditTextField({
   ...textFieldProps
 }) {
   const inputRef = useRef(null);
+  // Material UI 9 passes the input props in TextField's slotProps shape
   const {
-    InputProps: autocompleteInputProps,
-    InputLabelProps: autocompleteInputLabelProps,
-    inputProps: autocompleteHtmlInputProps,
+    slotProps: {
+      input: autocompleteInputProps,
+      inputLabel: autocompleteInputLabelProps,
+      htmlInput: autocompleteHtmlInputProps,
+    } = {},
     ...autocompleteTextFieldProps
   } = params;
 
