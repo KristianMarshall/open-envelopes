@@ -54,9 +54,11 @@ export default function MainLayout() {
   }, [isLarger]);
 
   // The server refuses the stream while signed out, and EventSource doesn't
-  // retry refused connections, so open it once the user is signed in. Signing
-  // in through the dialog revalidates the loader, which reruns this effect.
-  const signedIn = !userError;
+  // retry refused connections, so open it only while signed in. The login
+  // dialog is open exactly while signed out (on load or after logging out),
+  // so logging out closes the stream and signing in opens one for the new
+  // session.
+  const signedIn = !userError && !loginOpen;
   useEffect(() => {
     if (!signedIn) return;
 

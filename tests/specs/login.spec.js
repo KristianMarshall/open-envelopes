@@ -10,12 +10,19 @@ const dashboardHeading = (page) => page.getByRole("heading", { name: "December 2
 
 test("sign in, log out and sign back in with a passkey", async ({ page }) => {
   const authenticator = await addSavedPasskey(page);
+  const streamRequests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/events") streamRequests.push(request);
+  });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
   await expect(page).toHaveScreenshot("sign-in.png");
+  // No event stream while signed out
+  expect(streamRequests).toHaveLength(0);
 
   await submitLoginForm(page, TEST_USER_EMAIL);
   await expect(dashboardHeading(page)).toBeVisible();
+  await expect.poll(() => streamRequests.length).toBe(1);
 
   await page.getByRole("button", { name: "account of current user" }).click();
   await page.getByRole("menuitem", { name: "Logout" }).click();
@@ -23,6 +30,8 @@ test("sign in, log out and sign back in with a passkey", async ({ page }) => {
 
   await submitLoginForm(page, TEST_USER_EMAIL);
   await expect(dashboardHeading(page)).toBeVisible();
+  // Signing back in opens a fresh stream for the new session
+  await expect.poll(() => streamRequests.length).toBe(2);
   await savePasskey(authenticator);
 
   // The session survives a reload

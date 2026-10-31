@@ -23,10 +23,15 @@ export default function AccountMenu({
     setAnchorEl(null);
   };
 
-  const logout = () => {
+  const logout = async () => {
     handleClose();
-    fetchWrapper({ url: "logout" });
-    setLoginOpen(true);
+    try {
+      // Wait for the session to end so signing in again can't race it
+      await fetchWrapper({ url: "logout" });
+      setLoginOpen(true);
+    } catch (error) {
+      setSnackbar({ severity: "error", children: error.message });
+    }
   };
 
   const registerPasskey = async () => {
