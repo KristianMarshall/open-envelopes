@@ -122,23 +122,23 @@ INSERT INTO netWorthCategory (netWorthCatID, netWorthCatName, netWorthCatType, n
 (6, 'Student Loan',  'liability', 0, 0),
 (7, 'Defunct Fund',  'asset',     0, 1);
 
--- Each entry is the item's balance on its date (a liability's is what is
--- owed) and counts until the next entry, so a month without one repeats the
--- last: Home and Mortgage skip October, Savings Bonds were last updated before
--- the year began and Student Loan only changes in March and August. The
--- Old Car's 0 records its sale
+-- Each entry is the item's signed balance on its date (a liability's is
+-- negative, as what is owed) and counts until the next entry, so a month
+-- without one repeats the last: Home and Mortgage skip October, Savings Bonds
+-- were last updated before the year began and Student Loan only changes in
+-- March and August. The Old Car's 0 records its sale
 INSERT INTO netWorth (netWorthDate, netWorthAmt, netWorthMemo, netWorthCatID) VALUES
-('2022-09-30', 450000.00, 'Appraisal',  1),
-('2022-12-15', 455000.00, 'Appraisal',  1),
-('2022-09-30', 320000.00, NULL,         2),
-('2022-11-30', 317800.00, NULL,         2),
-('2022-12-15', 316700.00, NULL,         2),
-('2022-09-30',  41250.00, NULL,         3),
-('2022-11-30',  40875.25, NULL,         3),
-('2022-12-15',  43420.80, 'Year end',   3),
-('2022-09-30',   6000.00, 'Valued',     4),
-('2022-10-31',      0.00, 'Sold',       4),
-('2021-06-30',   2500.00, 'Bought',     5),
-('2022-03-31',  12000.00, NULL,         6),
-('2022-08-31',  10500.00, NULL,         6),
-('2022-09-30',  99999.00, NULL,         7);
+('2022-09-30',  450000.00, 'Appraisal', 1),
+('2022-12-15',  455000.00, 'Appraisal', 1),
+('2022-09-30', -320000.00, NULL,        2),
+('2022-11-30', -317800.00, NULL,        2),
+('2022-12-15', -316700.00, NULL,        2),
+('2022-09-30',   41250.00, NULL,        3),
+('2022-11-30',   40875.25, NULL,        3),
+('2022-12-15',   43420.80, 'Year end',  3),
+('2022-09-30',    6000.00, 'Valued',    4),
+('2022-10-31',       0.00, 'Sold',      4),
+('2021-06-30',    2500.00, 'Bought',    5),
+('2022-03-31',  -12000.00, NULL,        6),
+('2022-08-31',  -10500.00, NULL,        6),
+('2022-09-30',   99999.00, NULL,        7);

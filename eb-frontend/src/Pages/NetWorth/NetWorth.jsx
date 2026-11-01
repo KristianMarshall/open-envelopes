@@ -82,6 +82,27 @@ const gridInitialState = {
 };
 
 /**
+ * Signs an entry's amount as the API does: an asset's is 0 or more and a
+ * liability's 0 or less, whichever sign was typed. A row whose amount or item
+ * isn't known yet is returned as it is, for the save to explain.
+ */
+function signRowAmount(row, netWorthCategoryMap) {
+  const type = netWorthCategoryMap[row.netWorthCatID]?.netWorthCatType;
+  const amount =
+    row.netWorthAmt === "" || row.netWorthAmt === null
+      ? NaN
+      : Number(row.netWorthAmt);
+  if (!type || !Number.isFinite(amount)) return row;
+
+  const magnitude = Math.abs(amount);
+  return {
+    ...row,
+    netWorthAmt:
+      type === "liability" && magnitude !== 0 ? -magnitude : magnitude,
+  };
+}
+
+/**
  * Gives every series a fixed shade of its family, by its position among all
  * the accounts or items (not just the ones in view), so that moving between
  * months doesn't repaint the chart.
@@ -350,11 +371,8 @@ export default function NetWorth() {
     [setSettingsOpen],
   );
 
-  const columns = useMemo(() => {
-    const isLiability = (row) =>
-      netWorthCategoryMap[row.netWorthCatID]?.netWorthCatType === "liability";
-
-    return [
+  const columns = useMemo(
+    () => [
       {
         field: "netWorthDate",
         headerName: "Date",
@@ -368,15 +386,6 @@ export default function NetWorth() {
         // An amount is a balance, so 0 is valid (sold or paid off); problems
         // are reported when the row is saved
         preProcessEditCellProps: undefined,
-        // The API stores what an item is worth or owes. The grid shows debts
-        // as negative, like the other pages, and the item's type decides the
-        // direction, so a liability counts as owed with or without a minus
-        valueGetter: (value, row) => (value && isLiability(row) ? -value : value),
-        valueSetter: (value, row) => ({
-          ...row,
-          netWorthAmt:
-            value === "" || value === null ? value : Math.abs(Number(value)),
-        }),
       },
       {
         field: "netWorthCatID",
@@ -411,8 +420,9 @@ export default function NetWorth() {
           </GridActionsCell>
         ),
       },
-    ];
-  }, [netWorthCategories, netWorthCategoryMap, deleteTransaction]);
+    ],
+    [netWorthCategories, deleteTransaction],
+  );
 
   const rows = useMemo(
     () => [...netWorthTransactions, ...newRows],
@@ -425,12 +435,24 @@ export default function NetWorth() {
   );
 
   const processRowUpdate = useCallback(
-    (updatedRow, originalRow) => {
-      if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-        return updateTransaction(updatedRow);
-      } else return originalRow;
+    (editedRow, originalRow) => {
+      // The date editor hands over a DateTime and the API a plain date; use
+      // the plain date so that an untouched date isn't a change
+      const updatedRow = DateTime.isDateTime(editedRow.netWorthDate)
+        ? { ...editedRow, netWorthDate: editedRow.netWorthDate.toISODate() }
+        : editedRow;
+      const original = JSON.stringify(originalRow);
+      if (JSON.stringify(updatedRow) === original) return originalRow;
+
+      // The API signs the amount by the item's type, whichever sign was
+      // typed. Do the same here, so the row shows what was saved straight
+      // away, and typing 8000 on a -8000 liability saves nothing.
+      const signedRow = signRowAmount(updatedRow, netWorthCategoryMap);
+      if (JSON.stringify(signedRow) === original) return originalRow;
+
+      return updateTransaction(signedRow);
     },
-    [updateTransaction],
+    [netWorthCategoryMap, updateTransaction],
   );
 
   return (

@@ -173,6 +173,23 @@ async function openNetWorth(page, path = "/networth") {
   await expect(page.getByRole("grid")).toBeVisible();
 }
 
+async function getJson(page, path) {
+  const response = await page.request.get(`/api/${path}`);
+  expect(response.ok()).toBe(true);
+  return response.json();
+}
+
+// The amounts the API holds for an item's entries, oldest first. Entries are
+// signed: an asset's are 0 or more and a liability's 0 or less.
+async function storedAmounts(page, itemName) {
+  const [items, entries] = await Promise.all([getJson(page, "networth/category"), getJson(page, "networth")]);
+  const { netWorthCatID } = items.find((item) => item.netWorthCatName === itemName);
+  return entries
+    .filter((entry) => entry.netWorthCatID === netWorthCatID)
+    .sort((a, b) => a.netWorthDate.localeCompare(b.netWorthDate) || a.netWorthID - b.netWorthID)
+    .map((entry) => entry.netWorthAmt);
+}
+
 test("adding a net worth entry saves it", async ({ page }) => {
   await openNetWorth(page);
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
@@ -270,6 +287,8 @@ test("an entry dated in a gap carries forward until the next entry", async ({ pa
   await created;
   // Typed without a minus sign, a liability still shows and counts as owed
   await expect(row(page, "Sun, May 15, 2022 -\\$11,000\\.00 Student Loan")).toBeVisible();
+  // and is stored negative, like the seeded March and August entries
+  expect(await storedAmounts(page, "Student Loan")).toEqual([-12000, -11000, -10500]);
 
   // The May entry repeats through June and July, then August's takes over
   await page.reload();
@@ -319,6 +338,146 @@ test("a new liability can be created from the item list", async ({ page }) => {
   await page.reload();
   await expect(row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer finance")).toBeVisible();
   await expect(figure(page, "Net worth")).toContainText("$187,595.64");
+  // Typed with a minus sign, it is stored as the one negative amount, not
+  // flipped to positive by either save
+  expect(await storedAmounts(page, "Boat")).toEqual([-8000]);
+});
+
+test("saving a liability row without changes sends nothing, and the amount typed either way stays owed", async ({
+  page,
+}) => {
+  await openNetWorth(page);
+  const patches = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") patches.push(request.url());
+  });
+  const boat = (amount) => row(page, `Tue, Dec 20, 2022 -\\$${amount}\\.00 Boat Dealer finance`);
+  const editing = page.locator(".MuiDataGrid-row--editing");
+
+  // Open the row and save it as it is
+  await boat("8,000").getByRole("gridcell", { name: "Dealer finance" }).dblclick();
+  await expect(editing.getByRole("textbox", { name: "Amount" })).toHaveValue("-8000");
+  await page.keyboard.press("Enter");
+  await expect(editing).toHaveCount(0);
+  await expect(boat("8,000")).toBeVisible();
+  expect(patches, "an unchanged row is not saved").toEqual([]);
+  expect(await storedAmounts(page, "Boat")).toEqual([-8000]);
+
+  // A debt is owed whichever sign is typed. Each $1,000 more owed lowers net
+  // worth by that much from $187,595.64.
+  let shown = "8,000";
+  for (const [typed, owed, owedAmount, netWorth] of [
+    ["9000", "9,000", 9000, "$186,595.64"],
+    ["-9500", "9,500", 9500, "$186,095.64"],
+    ["8000", "8,000", 8000, "$187,595.64"],
+  ]) {
+    await boat(shown).getByRole("gridcell", { name: "Dealer finance" }).dblclick();
+    await editing.getByRole("textbox", { name: "Amount" }).fill(typed);
+    const updated = waitForApi(page, "PATCH", "networth");
+    await page.keyboard.press("Enter");
+    await updated;
+    shown = owed;
+    await expect(boat(shown)).toBeVisible();
+    await expect(figure(page, "Net worth")).toContainText(netWorth);
+    expect(await storedAmounts(page, "Boat")).toEqual([-owedAmount]);
+  }
+
+  // Typing the amount it already is, but positive, changes nothing
+  patches.length = 0;
+  await boat("8,000").getByRole("gridcell", { name: "-$8,000.00" }).dblclick();
+  await editing.getByRole("textbox", { name: "Amount" }).fill("8000");
+  await page.keyboard.press("Enter");
+  await expect(editing).toHaveCount(0);
+  await expect(boat("8,000")).toBeVisible();
+  expect(patches, "-8000 typed as 8000 is not a change").toEqual([]);
+});
+
+test("the API signs entries by their item's type, whichever sign is sent", async ({ page }) => {
+  const mortgage = (await getJson(page, "networth/category")).find((item) => item.netWorthCatName === "Mortgage");
+  const home = (await getJson(page, "networth/category")).find((item) => item.netWorthCatName === "Home");
+  const send = async (method, data) => {
+    const response = await page.request.fetch("/api/networth", { method, data });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const amountOf = async (id) =>
+    (await getJson(page, "networth")).find((entry) => entry.netWorthID === id).netWorthAmt;
+  const entry = { netWorthDate: "2022-12-01" };
+
+  // New entries: a liability owed 500 and an asset worth 700, each sent with
+  // the wrong sign
+  const owed = (await send("POST", { ...entry, netWorthAmt: 500, netWorthCatID: mortgage.netWorthCatID })).insertId;
+  const worth = (await send("POST", { ...entry, netWorthAmt: -700, netWorthCatID: home.netWorthCatID })).insertId;
+  expect(await amountOf(owed)).toBe(-500);
+  expect(await amountOf(worth)).toBe(700);
+
+  // A change to the amount alone is signed for the entry's current item
+  await send("PATCH", { netWorthID: owed, netWorthAmt: "900" });
+  expect(await amountOf(owed)).toBe(-900);
+  await send("PATCH", { netWorthID: worth, netWorthAmt: -300 });
+  expect(await amountOf(worth)).toBe(300);
+
+  // A change to the date alone leaves the amount as it is
+  await send("PATCH", { netWorthID: owed, netWorthDate: "2022-12-02" });
+  expect(await amountOf(owed)).toBe(-900);
+
+  // Moving an entry to an item of the other type re-signs its amount
+  await send("PATCH", { netWorthID: worth, netWorthCatID: mortgage.netWorthCatID });
+  expect(await amountOf(worth)).toBe(-300);
+  await send("PATCH", { netWorthID: worth, netWorthCatID: home.netWorthCatID, netWorthAmt: -250 });
+  expect(await amountOf(worth)).toBe(250);
+
+  // Zero is never negative
+  await send("PATCH", { netWorthID: owed, netWorthAmt: 0 });
+  expect(Object.is(await amountOf(owed), 0)).toBe(true);
+
+  await send("DELETE", { id: owed });
+  await send("DELETE", { id: worth });
+});
+
+test("changing an item's type re-signs its entries, in every open session", async ({ page, browser }) => {
+  // Another session has the page open. It gets no event for each entry, only
+  // one for the item, and reloads everything because of it.
+  const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
+  await openNetWorth(observer);
+  await openNetWorth(page);
+  const owed = "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer finance";
+  const worth = "Tue, Dec 20, 2022 \\$8,000\\.00 Boat Dealer finance";
+  await expect(row(observer, owed)).toBeVisible();
+
+  const setType = async (type) => {
+    await toolbarButton(page, "Settings").click();
+    const dialog = page.getByRole("dialog", { name: "Net worth settings" });
+    const saved = waitForApi(page, "PATCH", "networth/category");
+    await dialog.getByRole("group", { name: "Boat", exact: true }).getByRole("button", { name: type }).click();
+    await saved;
+    await dialog.getByRole("button", { name: "Close" }).click();
+  };
+
+  // As an asset, the $8,000 Boat entry is worth that rather than owed. Net
+  // worth rises by $16,000, from $187,595.64, and the $8,000 moves from
+  // liabilities (-$335,395.00) to assets ($522,990.64 + $8,000)
+  await setType("Asset");
+  expect(await storedAmounts(page, "Boat")).toEqual([8000]);
+  for (const view of [page, observer]) {
+    await expect(row(view, worth)).toBeVisible();
+    await expect(figure(view, "Net worth")).toContainText("$203,595.64");
+    await expect(figure(view, "Assets")).toContainText("$530,990.64");
+    await expect(figure(view, "Liabilities")).toContainText("-$327,395.00");
+  }
+
+  // Back to a liability: owed again
+  await setType("Liability");
+  expect(await storedAmounts(page, "Boat")).toEqual([-8000]);
+  for (const view of [page, observer]) {
+    await expect(row(view, owed)).toBeVisible();
+    await expect(figure(view, "Net worth")).toContainText("$187,595.64");
+    await expect(figure(view, "Liabilities")).toContainText("-$335,395.00");
+  }
+  await page.reload();
+  await expect(row(page, owed)).toBeVisible();
+  await expect(figure(page, "Net worth")).toContainText("$187,595.64");
+  await context.close();
 });
 
 test("settings add, rename, hide and delete assets and liabilities", async ({ page }) => {
