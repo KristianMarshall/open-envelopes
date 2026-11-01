@@ -1,3 +1,5 @@
+// Sets the MUI X license key (Premium only); keep it before the app's imports
+import "#mui-x/license";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { createBrowserRouter } from "react-router";

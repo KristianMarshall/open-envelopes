@@ -32,6 +32,9 @@ services:
         VITE_APP_BACKEND_URL: ""
         VITE_APP_BACKEND_PORT: ""
         VITE_APP_BACKEND_KEY: ${VITE_APP_BACKEND_KEY}
+        # premium or community; unset means premium
+        VITE_MUI_X_PLAN: ${VITE_MUI_X_PLAN:-}
+        VITE_MUI_LICENSE_KEY: ${VITE_MUI_LICENSE_KEY:-}
     environment:
       BACKEND_PORT: ${BACKEND_PORT}
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
