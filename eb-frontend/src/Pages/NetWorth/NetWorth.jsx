@@ -517,7 +517,8 @@ export default function NetWorth() {
           legendPosition={{ horizontal: "end", vertical: "top" }}
           hideLegend={!legendSwitch}
         >
-          <ChartsLegend direction="vertical" />
+          {/* hideLegend only changes the layout; the legend must also go */}
+          {legendSwitch && <ChartsLegend direction="vertical" />}
           <ChartsSurface>
             {/* The surface-coloured outline separates stacked segments of
                 the same hue */}

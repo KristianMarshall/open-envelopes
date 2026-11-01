@@ -155,7 +155,7 @@ test("net worth charts accounts, assets and liabilities, and lists the entries",
   await expectSnapshots(page, "net-worth");
 });
 
-test("net worth switches only respond to clicks on the switch and its label", async ({ page }) => {
+test("net worth Legend switch hides the legend and only responds to its own clicks", async ({ page }) => {
   await page.goto("/networth");
   await expectChartsRendered(page, 1);
   const legend = page.getByRole("main").getByText("Legend", { exact: true });
@@ -169,8 +169,10 @@ test("net worth switches only respond to clicks on the switch and its label", as
   await page.mouse.click(box.x + 400, box.y + box.height / 2);
   await expect(page.getByRole("switch", { name: "Legend" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Stack" })).toBeChecked();
+  await expect(legendItems(page).first()).toBeVisible();
   await legend.click();
   await expect(page.getByRole("switch", { name: "Legend" })).not.toBeChecked();
+  await expect(legendItems(page)).toHaveCount(0);
 });
 
 test("net worth month selector moves the chart back in time", async ({ page }) => {
