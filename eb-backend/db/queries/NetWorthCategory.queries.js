@@ -1,6 +1,13 @@
 const ApiError = require("../../utils/ApiError");
 const { toBoolean } = require("../../utils/common");
-const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const { sendEvent } = require("../../Routes/Events.route");
+const {
+  querySql,
+  tableInsert,
+  tableUpdate,
+  tableDelete,
+  transactionWrapper,
+} = require("../db");
 
 const tableName = "netWorthCategory";
 
@@ -78,6 +85,46 @@ async function updateNetWorthCategory(category, triggeringSessionID) {
     [id]
   );
   if (!existing) throw new ApiError(404, "Net worth category not found.");
+
+  // Entries are signed by their item's type (assets are 0 or more and
+  // liabilities 0 or less), so setting the type re-signs every entry, which
+  // changes none when the type stays the same. The type and the entries are
+  // saved together or not at all, and the type isn't compared with the old
+  // one beforehand because two quick changes could then undo each other.
+  if (valid.netWorthCatType !== undefined) {
+    let result;
+    await transactionWrapper(async (connection) => {
+      await querySql(
+        `UPDATE netWorth
+         SET netWorthAmt = ${
+           valid.netWorthCatType === "liability"
+             ? "-ABS(netWorthAmt)"
+             : "ABS(netWorthAmt)"
+         }
+         WHERE netWorthCatID = ?;`,
+        [id],
+        connection
+      );
+      result = await querySql(
+        `UPDATE ${tableName} SET ? WHERE netWorthCatID = ?;`,
+        [valid, id],
+        connection
+      );
+    });
+
+    // Announced after the commit, so that the pages that reload because of
+    // it see the re-signed entries. Every event makes the other sessions
+    // revalidate all of their data, entries included.
+    sendEvent(
+      {
+        type: "update",
+        table: tableName,
+        data: { ...valid, netWorthCatID: id },
+      },
+      triggeringSessionID
+    );
+    return result;
+  }
 
   return tableUpdate(
     tableName,

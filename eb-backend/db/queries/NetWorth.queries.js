@@ -12,17 +12,37 @@ function getNetWorth() {
 }
 
 /**
+ * Gives an amount the sign its item's type requires: an asset's balance is 0
+ * or more and a liability's is 0 or less, whichever sign was entered. Zero is
+ * never negative.
+ *
+ * @param {number} amount - The amount, of either sign.
+ * @param {"asset"|"liability"} type - The type of the item it belongs to.
+ * @returns {number} The signed amount.
+ */
+function signAmount(amount, type) {
+  const magnitude = Math.abs(amount);
+  return type === "liability" && magnitude !== 0 ? -magnitude : magnitude;
+}
+
+/**
  * Checks the fields of a net worth entry (an asset or liability item's balance
  * on a date) and returns only the ones the table has. A new entry needs a
  * date, an amount and an existing, undeleted item.
  *
+ * The amount is returned as entered; the caller signs it with `signAmount`
+ * once it knows the item's type.
+ *
  * @param {Object} entry - The request body.
  * @param {boolean} isNew - Whether the entry is being created.
- * @returns {Promise<Object>} The validated fields.
+ * @returns {Promise<{valid: Object, categoryType: ("asset"|"liability"|undefined)}>}
+ *   The validated fields, and the type of the item the entry names (undefined
+ *   when it doesn't name one).
  * @throws {ApiError} 400 when a field is invalid.
  */
 async function validateNetWorthEntry(entry, isNew) {
   const valid = {};
+  let categoryType;
 
   if (isNew || entry.netWorthDate !== undefined) {
     if (
@@ -59,7 +79,7 @@ async function validateNetWorthEntry(entry, isNew) {
     const categoryID = Number(entry.netWorthCatID);
     const [category] = Number.isInteger(categoryID)
       ? await querySql(
-          `SELECT netWorthCatID FROM netWorthCategory
+          `SELECT netWorthCatID, netWorthCatType FROM netWorthCategory
            WHERE netWorthCatID = ? AND netWorthCatDeleted = 0;`,
           [categoryID]
         )
@@ -67,17 +87,19 @@ async function validateNetWorthEntry(entry, isNew) {
     if (!category)
       throw new ApiError(400, "Choose an existing asset or liability.");
     valid.netWorthCatID = categoryID;
+    categoryType = category.netWorthCatType;
   }
 
-  return valid;
+  return { valid, categoryType };
 }
 
 async function createNetWorthTransaction(transaction, triggeringSessionID) {
-  return tableInsert(
-    tableName,
-    await validateNetWorthEntry(transaction ?? {}, true),
-    triggeringSessionID
+  const { valid, categoryType } = await validateNetWorthEntry(
+    transaction ?? {},
+    true
   );
+  valid.netWorthAmt = signAmount(valid.netWorthAmt, categoryType);
+  return tableInsert(tableName, valid, triggeringSessionID);
 }
 
 async function updateNetWorthTransaction(transaction, triggeringSessionID) {
@@ -85,15 +107,31 @@ async function updateNetWorthTransaction(transaction, triggeringSessionID) {
   if (!Number.isInteger(id) || id < 1)
     throw new ApiError(400, "Invalid net worth transaction ID provided.");
 
-  const valid = await validateNetWorthEntry(transaction, false);
+  const { valid, categoryType } = await validateNetWorthEntry(
+    transaction,
+    false
+  );
   if (Object.keys(valid).length === 0)
     throw new ApiError(400, "No net worth transaction fields to update.");
 
   const [existing] = await querySql(
-    `SELECT netWorthID FROM ${tableName} WHERE netWorthID = ?;`,
+    `SELECT nw.netWorthAmt, nwC.netWorthCatType
+     FROM ${tableName} nw
+       JOIN netWorthCategory nwC
+       ON nwC.netWorthCatID = nw.netWorthCatID
+     WHERE nw.netWorthID = ?;`,
     [id]
   );
   if (!existing) throw new ApiError(404, "Net worth transaction not found.");
+
+  // The sign follows the item's type, so a change to the amount is signed for
+  // the item the entry is in (or is moving to), and moving an entry to an item
+  // of the other type re-signs its stored amount
+  if (valid.netWorthAmt !== undefined || valid.netWorthCatID !== undefined)
+    valid.netWorthAmt = signAmount(
+      valid.netWorthAmt ?? existing.netWorthAmt,
+      categoryType ?? existing.netWorthCatType
+    );
 
   return tableUpdate(
     tableName,

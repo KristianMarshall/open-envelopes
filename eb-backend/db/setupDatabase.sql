@@ -130,7 +130,7 @@ CREATE TABLE netWorth
 (
 	netWorthID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
 	netWorthDate		DATE			NOT NULL,
-	netWorthAmt			DECIMAL(12, 2)	NOT NULL,
+	netWorthAmt			DECIMAL(12, 2)	NOT NULL, -- signed: 0 or more for an asset, 0 or less for a liability
 	netWorthMemo		VARCHAR(255),
 	netWorthCatID 		MEDIUMINT		NOT NULL,
 		CONSTRAINT	netWorth_fk_netWorthCategory

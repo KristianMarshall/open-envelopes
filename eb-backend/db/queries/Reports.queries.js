@@ -72,7 +72,8 @@ const toCents = (amount) => Math.round(amount * 100);
  * - An item's value is its latest entry dated on or before the month's last
  *   day (or today, in the current month). Entries are snapshots, so a month
  *   without one carries the previous entry forward, and an item with no entry
- *   yet is null. Liabilities count as negative.
+ *   yet is null. Entries are signed (a liability's are negative), so they
+ *   count as stored.
  * - Series that are 0 or null in every month are left out.
  *
  * Amounts are added up in cents so that decimals don't drift.
@@ -155,7 +156,6 @@ async function getNetWorthReport(endDate = DateTime.now()) {
       const itemEntries = entries.filter(
         (entry) => entry.netWorthCatID === item.netWorthCatID
       );
-      const sign = item.netWorthCatType === "liability" ? -1 : 1;
       let next = 0;
       let latest = null;
       return {
@@ -171,7 +171,7 @@ async function getNetWorthReport(endDate = DateTime.now()) {
             next < itemEntries.length &&
             itemEntries[next].netWorthDate <= cutoff
           )
-            latest = toCents(itemEntries[next++].netWorthAmt) * sign;
+            latest = toCents(itemEntries[next++].netWorthAmt);
           return latest;
         }),
       };
