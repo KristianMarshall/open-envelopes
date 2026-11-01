@@ -18,6 +18,10 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 - **Some inputs aren't validated.** The net worth `DELETE` routes accept
   `id: null` (`isNaN(null)` is false), and Account settings PATCHes the whole
   row, including fields like `endTransactionID`, without validation.
+- **The Dashboard's "Category Budget" column is always blank.** The
+  `Dashboard` SQL view has no budget column, so every row shows nothing and
+  editing the cell would save `undefined`.
+- **The account menu's "Settings" item only closes the menu.**
 - **Debug logging left in.** `tableInsert` in `db/db.js` logs every insert
   result, and `sendEvent` in `Events.route.js` logs once per client per event.
 
@@ -28,4 +32,10 @@ Captured as-is in the baseline screenshots.
 - **Signed-out pages show an error behind the sign-in dialog.** The page
   loaders get 401s, so the error page ("Oops! ... 401: Unauthorized") renders
   under the dialog until signing in revalidates (see the sign-in screenshot).
-- **Net Worth chart on a phone:** the legend takes most of the chart's width.
+- **Net Worth chart on a phone:** the legend takes most of the chart's width
+  (mobile audit item 17; the responsive layout check fails at 360-480px).
+- **The account list's collapse button has no accessible name.**
+- **Date edit cells use a different format from the date column.** Editing
+  shows `20/12/2022`; the column shows `Tue, Dec 20, 2022`.
+- **Accounts settings show a blank "Starting Balance" for every seeded
+  account.** Possibly just the test data; check against a real database.
