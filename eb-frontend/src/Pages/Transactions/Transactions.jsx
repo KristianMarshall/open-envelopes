@@ -5,9 +5,12 @@ import {
   ViewColumn,
   FilterList,
   FileDownload,
+  Undo,
+  Redo,
 } from "@mui/icons-material";
-import { Box, Button } from "@mui/material";
+import { Box, Button, Tooltip } from "@mui/material";
 import {
+  useGridApiContext,
   useGridApiRef,
   GridActionsCell,
   GridActionsCellItem,
@@ -17,9 +20,10 @@ import {
   FilterPanelTrigger,
   ExportCsv,
 } from "#mui-x/dataGrid";
+import { createTransactionHistoryHandlers } from "#mui-x/transactionHistory";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
@@ -53,6 +57,7 @@ async function saveTransactionRow(updatedRow) {
         newRow: undefined,
         transactionID: undefined,
         gridRowID: undefined,
+        id: undefined,
       },
     });
 
@@ -64,6 +69,7 @@ async function saveTransactionRow(updatedRow) {
       url: "transaction",
       body: {
         ...updatedRow,
+        id: undefined,
         vendorID: updatedRow.vendorID || undefined,
         transactionDate:
           updatedRow.transactionDate instanceof DateTime
@@ -78,14 +84,38 @@ async function saveTransactionRow(updatedRow) {
   return updatedRow;
 }
 
-async function deleteTransactionRow(row, apiRef, revalidator) {
-  if (!row.newRow)
-    await fetchWrapper({
-      method: "DELETE",
-      url: "transaction",
-      body: { id: row.transactionID },
-    });
-  apiRef.current.updateRows([{ ...row, _action: "delete" }]);
+async function restoreDeletedTransaction(row) {
+  await fetchWrapper({
+    method: "POST",
+    url: "transaction",
+    body: {
+      ...row,
+      transactionDate:
+        row.transactionDate instanceof DateTime
+          ? row.transactionDate.toISODate()
+          : row.transactionDate,
+      vendorID: row.vendorID || undefined,
+      newRow: undefined,
+      gridRowID: undefined,
+      id: undefined,
+      skipRowEqualCheck: undefined,
+    },
+  });
+}
+
+async function deleteSavedTransaction(transactionID) {
+  await fetchWrapper({
+    method: "DELETE",
+    url: "transaction",
+    body: { id: transactionID },
+  });
+}
+
+async function deleteTransactionRow(row, apiRef, revalidator, recordDelete) {
+  if (!row.newRow) await deleteSavedTransaction(row.transactionID);
+  recordDelete(row, () =>
+    apiRef.current.updateRows([{ ...row, _action: "delete" }]),
+  );
   //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
   revalidator.revalidate();
 }
@@ -183,6 +213,7 @@ function TransactionsToolbar({ onAddRow }) {
           </ToolbarButton>
         )}
       />
+      <UndoRedoButtons />
       <DataGridQuickFilter
         label="Search transactions"
         clearLabel="Clear transaction search"
@@ -192,9 +223,72 @@ function TransactionsToolbar({ onAddRow }) {
   );
 }
 
+function UndoRedoButtons() {
+  const apiRef = useGridApiContext();
+  const [historyState, setHistoryState] = useState({
+    enabled: false,
+    canUndo: false,
+    canRedo: false,
+  });
+
+  useEffect(() => {
+    const updateHistoryState = () => {
+      const history = apiRef.current.history;
+      setHistoryState({
+        enabled: Boolean(history),
+        canUndo: history?.canUndo() ?? false,
+        canRedo: history?.canRedo() ?? false,
+      });
+    };
+
+    updateHistoryState();
+    return apiRef.current.subscribeEvent("stateChange", updateHistoryState);
+  }, [apiRef]);
+
+  if (!historyState.enabled) return null;
+
+  return (
+    <>
+      <Tooltip title="Undo">
+        <span>
+          <ToolbarButton
+            aria-label="Undo"
+            disabled={!historyState.canUndo}
+            onClick={() => apiRef.current.history.undo()}
+          >
+            <Undo fontSize="small" />
+          </ToolbarButton>
+        </span>
+      </Tooltip>
+      <Tooltip title="Redo">
+        <span>
+          <ToolbarButton
+            aria-label="Redo"
+            disabled={!historyState.canRedo}
+            onClick={() => apiRef.current.history.redo()}
+          >
+            <Redo fontSize="small" />
+          </ToolbarButton>
+        </span>
+      </Tooltip>
+    </>
+  );
+}
+
 export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
+  const transactionHistory = useMemo(
+    () =>
+      createTransactionHistoryHandlers(
+        () => apiRef,
+        saveTransactionRow,
+        restoreDeletedTransaction,
+        deleteSavedTransaction,
+        () => revalidator.revalidate(),
+      ),
+    [apiRef, revalidator],
+  );
   const nextTransactionIDRef = useRef(0);
   useSSEvents(apiRef, "transaction", "transactionID");
   const { transactions, accounts, categories, vendors } = useLoaderData();
@@ -308,7 +402,12 @@ export default function Transactions() {
             icon={<Delete />}
             label="Delete"
             onClick={() => {
-              deleteTransactionRow(params.row, apiRef, revalidator);
+              deleteTransactionRow(
+                params.row,
+                apiRef,
+                revalidator,
+                transactionHistory.recordDelete,
+              );
             }}
             showInMenu
           />
@@ -344,6 +443,7 @@ export default function Transactions() {
           },
         }}
         showToolbar
+        historyEventHandlers={transactionHistory.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (
             updatedRow.skipRowEqualCheck ||

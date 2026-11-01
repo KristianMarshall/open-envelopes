@@ -12,7 +12,7 @@ const { TEST_NOW, MUI_X_PLAN } = require("./config.cjs");
 // Dashboard: Premium's default toolbar adds undo, redo and pivot buttons.
 // To add one, list its name here and record the copy with
 // `TEST_MUI_X_PLAN=community yarn test:update`.
-const COMMUNITY_SNAPSHOTS = new Set(["dashboard"]);
+const COMMUNITY_SNAPSHOTS = new Set(["dashboard", "transactions"]);
 const snapshotName = (name) =>
   MUI_X_PLAN === "community" && COMMUNITY_SNAPSHOTS.has(name) ? `${name}-community` : name;
 

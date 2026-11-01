@@ -3,7 +3,7 @@
 // in order, each starting from the previous one's state.
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
-const { TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { TEST_NOW, TEST_USER_EMAIL, MUI_X_PLAN } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -44,6 +44,58 @@ test("editing a transaction's memo saves it", async ({ page }) => {
 
   await page.reload();
   await expect(transaction).toContainText("Weekly shop and snacks");
+});
+
+test("undoing and redoing a transaction memo edit restores the row", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 34);
+  const transaction = row(page, "Sat, Nov 19, 2022");
+
+  await transaction.getByRole("gridcell", { name: "Weekly shop" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop with undo");
+  const edited = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await edited;
+  await expect(transaction).toContainText("Weekly shop with undo");
+
+  const undoButton = page.getByRole("button", { name: "Undo" });
+  await expect(undoButton).toBeEnabled();
+  const undone = waitForApi(page, "PATCH", "transaction");
+  await undoButton.click();
+  await undone;
+  await expect(transaction).toContainText("Weekly shop");
+
+  const redoButton = page.getByRole("button", { name: "Redo" });
+  await expect(redoButton).toBeEnabled();
+  const redone = waitForApi(page, "PATCH", "transaction");
+  await redoButton.click();
+  await redone;
+  await expect(transaction).toContainText("Weekly shop with undo");
+
+  const restored = waitForApi(page, "PATCH", "transaction");
+  await undoButton.click();
+  await restored;
+  await expect(transaction).toContainText("Weekly shop");
+
+  await transaction.getByRole("gridcell", { name: "Weekly shop" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop after undo");
+  const editedAgain = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" &&
+      new URL(response.url()).pathname === "/api/transaction",
+  );
+  await saveRowByClickingAway(page);
+  const editResponse = await editedAgain;
+  expect(editResponse.status(), await editResponse.text()).toBe(200);
+  await expect(transaction).toContainText("Weekly shop after undo");
+
+  const finalUndo = waitForApi(page, "PATCH", "transaction");
+  await undoButton.click();
+  await finalUndo;
+  await expect(transaction).toContainText("Weekly shop");
 });
 
 test("pressing Enter in the memo cell saves the row", async ({ page }) => {
@@ -128,6 +180,17 @@ test("deleting a transaction restores the balances", async ({ page }) => {
   const deleted = waitForApi(page, "DELETE", "transaction");
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await deleted;
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
+
+  const restored = waitForApi(page, "POST", "transaction");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await restored;
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(1);
+
+  const deletedAgain = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await deletedAgain;
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByText(/of 34$/)).toBeVisible();
