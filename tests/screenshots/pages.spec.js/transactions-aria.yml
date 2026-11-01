@@ -1,5 +1,7 @@
 - main:
   - toolbar:
+    - button "Undo" [disabled]
+    - button "Redo" [disabled]
     - button "add row"
     - button "Columns"
     - button "Filters"
