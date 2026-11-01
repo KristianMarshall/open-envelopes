@@ -18,7 +18,8 @@ const { TEST_NOW, MUI_X_PLAN } = require("./config.cjs");
 // Dashboard: Premium's default toolbar adds undo, redo and pivot buttons.
 // The responsive month-picker, account-menu and navigation shots show the Dashboard too.
 // Transactions: Premium adds undo and redo buttons to its toolbar (the
-// responsive envelope drawer and add-row shots are taken on Transactions too).
+// responsive add-row and closed envelope drawer shots show it too; the open
+// drawer covers it).
 // To add one, list its name here and record the copy with
 // `TEST_MUI_X_PLAN=community yarn test:update`.
 const COMMUNITY_SNAPSHOTS = new Set([
@@ -29,7 +30,6 @@ const COMMUNITY_SNAPSHOTS = new Set([
   "nav-collapsed",
   "transactions",
   "transactions-add-row",
-  "envelopes-open",
   "envelopes-closed",
 ]);
 const snapshotName = (name) =>
