@@ -182,15 +182,18 @@ test("deleting a transaction restores the balances", async ({ page }) => {
   await deleted;
   await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
 
-  const restored = waitForApi(page, "POST", "transaction");
-  await page.getByRole("button", { name: "Undo" }).click();
-  await restored;
-  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(1);
+  // Undo/redo is Premium-only
+  if (MUI_X_PLAN === "premium") {
+    const restored = waitForApi(page, "POST", "transaction");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await restored;
+    await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(1);
 
-  const deletedAgain = waitForApi(page, "DELETE", "transaction");
-  await page.getByRole("button", { name: "Redo" }).click();
-  await deletedAgain;
-  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
+    const deletedAgain = waitForApi(page, "DELETE", "transaction");
+    await page.getByRole("button", { name: "Redo" }).click();
+    await deletedAgain;
+    await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
+  }
 
   await page.reload();
   await expect(page.getByText(/of 34$/)).toBeVisible();

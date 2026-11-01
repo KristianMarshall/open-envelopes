@@ -1,11 +1,11 @@
 - main:
   - toolbar:
-    - button "Undo" [disabled]
-    - button "Redo" [disabled]
     - button "add row"
     - button "Columns"
     - button "Filters"
     - button "Export CSV"
+    - button "Undo" [disabled]
+    - button "Redo" [disabled]
     - button "Search"
     - textbox "Search transactions"
   - grid:

@@ -232,13 +232,22 @@ function UndoRedoButtons() {
   });
 
   useEffect(() => {
+    // stateChange fires for every grid update (scrolling included), so only
+    // re-render when the history actually changes
     const updateHistoryState = () => {
       const history = apiRef.current.history;
-      setHistoryState({
+      const next = {
         enabled: Boolean(history),
         canUndo: history?.canUndo() ?? false,
         canRedo: history?.canRedo() ?? false,
-      });
+      };
+      setHistoryState((current) =>
+        current.enabled === next.enabled &&
+        current.canUndo === next.canUndo &&
+        current.canRedo === next.canRedo
+          ? current
+          : next,
+      );
     };
 
     updateHistoryState();

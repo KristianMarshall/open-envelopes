@@ -53,3 +53,5 @@ dist-ssr
 *.sln
 *.sw?
 
+# Claude Code agent worktrees
+.claude/worktrees/
