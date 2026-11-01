@@ -1,0 +1,176 @@
+// Screenshot baselines of every page and of the main overlays (navigation,
+// envelope balances, dialogs, a row in edit mode) on the author's three
+// screens: the Galaxy Z Fold 7 cover and inner screens as an installed app
+// (the full-screen heights), and a desktop browser. One "screens-<device>"
+// project each (support/devices.cjs).
+//
+// They record the layout as it is, defects included, so later layout work shows
+// up as a reviewable screenshot diff. Files are screenshots/<spec>/<device>/;
+// refresh them after an intentional change with `yarn test:update`.
+// Pages are captured full-page; overlays only show the screen, as the user sees them.
+//
+// Loading the app takes about 2s, so the page shots share one page per project
+// and move between pages by client-side navigation (see sharedPageTest). Those
+// tests close their dialogs and menus before they end. The shots that change
+// the app's own state (a toggled sidebar, a row in edit mode, being signed out)
+// each load it afresh.
+const { test, sharedPageTest, expect } = require("../support/test");
+const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
+
+const deviceOf = (testInfo) => testInfo.project.metadata.device;
+const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
+
+// Soft, so one changed overlay doesn't stop the rest of the test being compared
+function expectScreenshot(page, testInfo, name, options) {
+  return expect.soft(page).toHaveScreenshot([deviceOf(testInfo).name, `${name}.png`], options);
+}
+
+// Text snapshots only where the structure differs from the desktop's. Grids
+// are left out: only the columns in view are rendered, so their tree depends
+// on the screen.
+async function expectAria(locator, testInfo, name) {
+  await expect(async () => {
+    expect(await locator.ariaSnapshot()).toMatchSnapshot([deviceOf(testInfo).name, `${name}-aria.yml`]);
+  }).toPass({ timeout: 5_000 });
+}
+
+// Breakpoints in the app: the left sidebar starts open from 1200px and the
+// right one (envelope balances) from 1050px
+const LEFT_SIDEBAR_OPEN_FROM = 1200;
+const RIGHT_SIDEBAR_OPEN_FROM = 1050;
+// Under 600px the left sidebar is a drawer over the page
+const LEFT_SIDEBAR_IS_DRAWER_BELOW = 600;
+
+sharedPageTest("dashboard", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("dashboard"));
+  await expectScreenshot(page, testInfo, "dashboard", { fullPage: true });
+  // Below the right sidebar's breakpoint the account balances sit above the grid
+  if (device.width < RIGHT_SIDEBAR_OPEN_FROM)
+    await expectAria(page.getByRole("main").getByRole("list"), testInfo, "dashboard-accounts");
+
+  await press(page.getByRole("button", { name: "Choose month" }), device);
+  await expect(page.getByRole("button", { name: "Today" })).toBeVisible();
+  await expectScreenshot(page, testInfo, "month-picker");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Today" })).toBeHidden();
+
+  await press(page.getByRole("button", { name: "account of current user" }), device);
+  await expect(page.getByRole("menuitem", { name: "Logout" })).toBeVisible();
+  await expectScreenshot(page, testInfo, "account-menu");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "Logout" })).toBeHidden();
+});
+
+sharedPageTest("transactions", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("transactions"));
+  await expectScreenshot(page, testInfo, "transactions", { fullPage: true });
+});
+
+sharedPageTest("envelope-transfer", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("envelope-transfer"));
+  await expectScreenshot(page, testInfo, "envelope-transfer", { fullPage: true });
+});
+
+sharedPageTest("net-worth", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("net-worth"));
+  await expectScreenshot(page, testInfo, "net-worth", { fullPage: true });
+
+  await press(page.getByRole("main").getByRole("button", { name: "Settings" }), device);
+  const settings = page.getByRole("dialog", { name: "Net worth settings" });
+  await expect(settings).toBeVisible();
+  await expectScreenshot(page, testInfo, "net-worth-settings");
+
+  // Asking to delete an item only confirms; nothing is deleted
+  await press(settings.getByRole("button", { name: "Delete Home" }), device);
+  const confirm = page.getByRole("dialog", { name: "Delete Home?" });
+  await expect(confirm).toBeVisible();
+  await expectScreenshot(page, testInfo, "net-worth-delete-item");
+
+  await press(confirm.getByRole("button", { name: "Cancel" }), device);
+  await expect(confirm).toBeHidden();
+  await press(settings.getByRole("button", { name: "Close" }), device);
+  await expect(settings).toBeHidden();
+});
+
+sharedPageTest("account-reports", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("account-reports"));
+  await expectScreenshot(page, testInfo, "account-reports", { fullPage: true });
+});
+
+sharedPageTest("settings-budget", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("settings-budget"));
+  await expectScreenshot(page, testInfo, "settings-budget", { fullPage: true });
+});
+
+sharedPageTest("settings-accounts", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("settings-accounts"));
+  await expectScreenshot(page, testInfo, "settings-accounts", { fullPage: true });
+
+  // An account with a balance asks first; nothing is deleted
+  await press(row(page, "Chequing").getByRole("button", { name: "Delete" }), device);
+  const warning = page.getByRole("dialog", { name: "Account Has Balance" });
+  await expect(warning).toBeVisible();
+  await expectScreenshot(page, testInfo, "settings-accounts-delete-warning");
+  await press(warning.getByRole("button", { name: "Cancel" }), device);
+  await expect(warning).toBeHidden();
+});
+
+sharedPageTest("settings-vendors", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("settings-vendors"));
+  await expectScreenshot(page, testInfo, "settings-vendors", { fullPage: true });
+});
+
+sharedPageTest("error-404", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("error-404"));
+  await expectScreenshot(page, testInfo, "error-404", { fullPage: true });
+});
+
+test("navigation sidebar", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("dashboard"));
+
+  // Pressing the menu button flips the sidebar from its starting state
+  const startsOpen = device.width >= LEFT_SIDEBAR_OPEN_FROM;
+  await openNavigation(page, device);
+  await expectScreenshot(page, testInfo, startsOpen ? "nav-collapsed" : "nav-open");
+  if (device.width < LEFT_SIDEBAR_IS_DRAWER_BELOW)
+    await expectAria(page.locator(".MuiDrawer-paper"), testInfo, "nav-open");
+});
+
+test("envelope balances sidebar", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("transactions"));
+
+  // Open on wide screens, a drawer on narrow ones
+  const startsOpen = device.width >= RIGHT_SIDEBAR_OPEN_FROM;
+  const envelopes = page.getByRole("heading", { name: "Envelopes" });
+  await press(page.getByRole("button", { name: "toggle-right-sidebar" }), device);
+  if (startsOpen) await expect(envelopes).toBeHidden();
+  else await expect(envelopes).toBeVisible();
+  await expectScreenshot(page, testInfo, startsOpen ? "envelopes-closed" : "envelopes-open");
+});
+
+test("transactions row in edit mode", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("transactions"));
+
+  // A new row opens in edit mode without saving anything until it is left
+  await press(page.getByRole("button", { name: "add row" }), device);
+  await expect(page.getByRole("spinbutton", { name: "Day" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Amount" })).toBeFocused();
+  await expectScreenshot(page, testInfo, "transactions-add-row");
+});
+
+test.describe("signed out", () => {
+  // The page loaders get 401s until signing in
+  test.use({ storageState: { cookies: [], origins: [] }, allowedProblems: /401/ });
+
+  test("sign-in dialog", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
+    await expectScreenshot(page, testInfo, "sign-in");
+  });
+});

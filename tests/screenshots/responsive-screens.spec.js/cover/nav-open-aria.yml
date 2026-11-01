@@ -1,0 +1,27 @@
+- dialog:
+  - list:
+    - link "Dashboard":
+      - /url: /
+      - listitem:
+        - button "Dashboard"
+    - link "Transactions":
+      - /url: /transactions
+      - listitem:
+        - button "Transactions"
+    - link "Envelope Transfer":
+      - /url: /envelope-transfer
+      - listitem:
+        - button "Envelope Transfer"
+    - link "Net Worth":
+      - /url: /networth
+      - listitem:
+        - button "Net Worth"
+    - link "Account Reports":
+      - /url: /reports/account
+      - listitem:
+        - button "Account Reports"
+  - list:
+    - link "Settings":
+      - /url: /settings
+      - listitem:
+        - button "Settings"
