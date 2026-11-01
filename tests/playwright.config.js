@@ -14,8 +14,32 @@ const {
   STORAGE_STATE,
   MUI_X_PLAN,
 } = require("./support/config.cjs");
+const { DEVICES } = require("./support/devices.cjs");
 
 const frontendUrl = `http://localhost:${FRONTEND_PORT}`;
+
+// One project per screen size (support/devices.cjs). Every device runs the
+// layout checks; the author's three also get screenshot baselines. Like
+// "pages" they only read, so they run before "interactions" edits the data.
+const deviceProject = (prefix, testMatch, device) => ({
+  name: `${prefix}-${device.name}`,
+  testMatch,
+  dependencies: ["setup"],
+  metadata: { device },
+  use: {
+    storageState: STORAGE_STATE,
+    viewport: { width: device.width, height: device.height },
+    isMobile: device.touch,
+    hasTouch: device.touch,
+    deviceScaleFactor: 1,
+  },
+});
+const screenProjects = DEVICES.filter((device) => device.baseline).map((device) =>
+  deviceProject("screens", /responsive-screens\.spec\.js/, device),
+);
+const layoutProjects = DEVICES.map((device) =>
+  deviceProject("layout", /responsive-layout\.spec\.js/, device),
+);
 
 // `yarn test` runs against the Vite dev server, where React and MUI report
 // development warnings. `yarn test:preview` builds the production bundle into
@@ -69,10 +93,16 @@ module.exports = defineConfig({
       dependencies: ["setup"],
       use: { storageState: STORAGE_STATE },
     },
+    ...screenProjects,
+    ...layoutProjects,
     {
       name: "interactions",
       testMatch: /interactions\.spec\.js/,
-      dependencies: ["pages"],
+      dependencies: [
+        "pages",
+        ...screenProjects.map((project) => project.name),
+        ...layoutProjects.map((project) => project.name),
+      ],
       use: { storageState: STORAGE_STATE },
     },
     {

@@ -201,8 +201,8 @@ eb-frontend/
     utils/          - Utilities (api.js, common.js)
 
 tests/
-  specs/            - Playwright specs (pages, interactions, login)
-  support/          - Shared fixture, passkey helpers, fixed clock, config
+  specs/            - Playwright specs (pages, interactions, login, responsive layout and screens)
+  support/          - Shared fixture, passkey helpers, fixed clock, config, device sizes
   fixtures/         - seed.sql test data
   screenshots/      - Baseline screenshots and ARIA snapshots
 ```
@@ -220,6 +220,9 @@ tests/
 - "Today" is pinned to `TEST_NOW` (2022-12-20) in `support/config.cjs`: in the browser via `page.clock`, and in the backend via the `support/fixed-clock.cjs` preload (Luxon and MySQL `NOW()`/`CURDATE()`). `fixtures/seed.sql` is dated around it.
 - Import `test`/`expect` from `support/test.js`. It fails a test on uncaught page errors, any `console.error`, or an `/api` response of 400 or above. Use the `allowedProblems` regex option for expected ones and comment why.
 - Projects run in order on one worker: `setup` (seed, register the only user and save its passkey and session) → `pages` (read-only; key values, exact ARIA snapshot and screenshot per page) → `interactions` (edits; serial) and `login`.
+- Responsive coverage runs before `interactions`, one project per screen size from `support/devices.cjs` (touch sizes use `isMobile` and `hasTouch`; every project renders at a device pixel ratio of 1 because layout only depends on CSS pixels):
+  - `layout-<device>` (`specs/responsive-layout.spec.js`, all 11 sizes) checks that each page doesn't scroll sideways, that charts keep a usable size, and that every page is reachable from the navigation. Failing checks caused by a real layout defect are listed in `KNOWN_DEFECTS` at the top of the spec and run as `test.fail()`; remove the entry when a fix makes the check pass.
+  - `screens-<device>` (`specs/responsive-screens.spec.js`, cover 480×1120, inner 875×971 and desktop 1986×1127) holds screenshot baselines under `screenshots/responsive-screens.spec.js/<device>/` for every page and the main overlays (navigation, envelope balances, dialogs, a row in edit mode). Use `--project=layout-cover` or `--project=screens-cover` to run one size.
 - Registration is closed once an account exists. For another session, import the saved passkey with `addSavedPasskey`, sign in, then `savePasskey` again so the signature counter keeps increasing.
 - Known app bugs are listed in `KNOWN_ISSUES.md`; those with tests are marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and update `KNOWN_ISSUES.md`.
 - The tests run on the MUI X plan in `TEST_MUI_X_PLAN` (`premium` by default), which the config passes to Vite as `VITE_MUI_X_PLAN`, so `eb-frontend/.env` does not decide it; `VITE_MUI_LICENSE_KEY` is not overridden, and the tests pass with or without a key. Baselines are recorded on Premium. Snapshots that look different on Community are listed in `COMMUNITY_SNAPSHOTS` in `support/test.js` and have a `-community` copy (currently only `dashboard`, whose default toolbar gains undo, redo and pivot buttons on Premium); record it with `TEST_MUI_X_PLAN=community yarn test:update`. Pass snapshot names through `snapshotName()`.
