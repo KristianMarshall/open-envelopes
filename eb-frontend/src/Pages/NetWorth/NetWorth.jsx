@@ -41,7 +41,6 @@ import {
 import {
   currencyFormatter,
   currencyFormatterNoCents,
-  dataGridCurrency,
   getCurrencyColour,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
@@ -231,7 +230,7 @@ export default function NetWorth() {
         type: "bar",
         dataKey: item.key,
         stack: stackSwitch ? "A" : item.key,
-        label: item.type === "liability" ? `${item.name} (owed)` : item.name,
+        label: item.name,
         color: seriesColours[item.key],
         valueFormatter: formatCurrency,
         highlightScope,
@@ -369,19 +368,15 @@ export default function NetWorth() {
         // An amount is a balance, so 0 is valid (sold or paid off); problems
         // are reported when the row is saved
         preProcessEditCellProps: undefined,
-        valueFormatter: (value, row) => {
-          const formatted = dataGridCurrency(value);
-          return formatted && value !== 0 && isLiability(row)
-            ? `${formatted} owed`
-            : formatted;
-        },
-        cellClassName: (params) => {
-          if (params.value === null || params.value === 0) return "";
-          // What is owed counts against net worth, so it shows as negative
-          return (params.value < 0) !== isLiability(params.row)
-            ? "negative"
-            : "positive";
-        },
+        // The API stores what an item is worth or owes. The grid shows debts
+        // as negative, like the other pages, and the item's type decides the
+        // direction, so a liability counts as owed with or without a minus
+        valueGetter: (value, row) => (value && isLiability(row) ? -value : value),
+        valueSetter: (value, row) => ({
+          ...row,
+          netWorthAmt:
+            value === "" || value === null ? value : Math.abs(Number(value)),
+        }),
       },
       {
         field: "netWorthCatID",
@@ -464,7 +459,7 @@ export default function NetWorth() {
           />
           <Stat
             label="Liabilities"
-            value={-currentMonth.liabilities}
+            value={currentMonth.liabilities}
             colour={getCurrencyColour(currentMonth.liabilities)}
           />
         </Stack>
@@ -546,7 +541,8 @@ export default function NetWorth() {
       <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
         Budget accounts are included automatically. Each asset and liability
         keeps the value of its latest entry until you add a newer one, so enter
-        0 when something is sold or paid off.
+        0 when something is sold or paid off. Liabilities always count against
+        net worth, with or without a minus sign.
       </Typography>
       <StripedDataGrid
         apiRef={apiRef}

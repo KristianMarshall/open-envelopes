@@ -124,19 +124,19 @@ test("net worth charts accounts, assets and liabilities, and lists the entries",
   // difference.
   await expect(figure(page, "Net worth")).toContainText("$195,016.44");
   await expect(figure(page, "Assets")).toContainText("$522,411.44");
-  await expect(figure(page, "Liabilities")).toContainText("$327,395.00");
+  await expect(figure(page, "Liabilities")).toContainText("-$327,395.00");
 
-  // Accounts, then items by name; liabilities are labelled as owed
+  // Accounts, then items by name
   await expect(legendItems(page)).toHaveText([
     "Chequing",
     "Savings",
     "Old Credit Card",
     "Home",
     "Investments",
-    "Mortgage (owed)",
+    "Mortgage",
     "Old Car",
     "Savings Bonds",
-    "Student Loan (owed)",
+    "Student Loan",
     "Net",
   ]);
   await expect(legendItems(page).filter({ hasText: /^Cash$/ }), "account switched off").toHaveCount(0);
@@ -145,10 +145,10 @@ test("net worth charts accounts, assets and liabilities, and lists the entries",
   const firstRow = firstDataRow(page);
   await expect(firstRow).toContainText("$455,000.00");
   await expect(firstRow).toContainText("Appraisal");
-  // A liability's entry is the amount owed: shown positive, in red, as owed
-  const mortgage = row(page, "Thu, Dec 15, 2022 \\$316,700\\.00 owed Mortgage");
+  // A liability shows as negative, in red, like debts on the other pages
+  const mortgage = row(page, "Thu, Dec 15, 2022 -\\$316,700\\.00 Mortgage");
   await expect(mortgage).toBeVisible();
-  await expect(mortgage.getByRole("gridcell", { name: "$316,700.00 owed" })).toHaveClass(/negative/);
+  await expect(mortgage.getByRole("gridcell", { name: "-$316,700.00" })).toHaveClass(/negative/);
   await expect(firstRow.getByRole("gridcell", { name: "$455,000.00" })).toHaveClass(/positive/);
   await expect(row(page, "Mon, Oct 31, 2022 \\$0\\.00 Old Car Sold"), "hidden item is still listed").toBeVisible();
 
@@ -194,7 +194,7 @@ test("net worth month selector moves the chart back in time", async ({ page }) =
   // Student Loan -$10,500.00. Assets $514,345.89, liabilities $328,495.00.
   await expect(figure(page, "Net worth")).toContainText("$185,850.89");
   await expect(figure(page, "Assets")).toContainText("$514,345.89");
-  await expect(figure(page, "Liabilities")).toContainText("$328,495.00");
+  await expect(figure(page, "Liabilities")).toContainText("-$328,495.00");
 
   await page.getByRole("button", { name: "Next month" }).click();
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();

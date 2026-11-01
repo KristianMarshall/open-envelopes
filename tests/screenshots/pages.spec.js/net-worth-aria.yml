@@ -7,7 +7,7 @@
     - paragraph: $522,411.44
   - group "Liabilities":
     - paragraph: Liabilities
-    - paragraph: $327,395.00
+    - paragraph: "-$327,395.00"
   - switch "Legend" [checked]
   - text: Legend
   - switch "Stack" [checked]
@@ -23,13 +23,13 @@
     - listitem: Old Credit Card
     - listitem: Home
     - listitem: Investments
-    - listitem: Mortgage (owed)
+    - listitem: Mortgage
     - listitem: Old Car
     - listitem: Savings Bonds
-    - listitem: Student Loan (owed)
+    - listitem: Student Loan
     - listitem: Net
   - status
-  - paragraph: Budget accounts are included automatically. Each asset and liability keeps the value of its latest entry until you add a newer one, so enter 0 when something is sold or paid off.
+  - paragraph: Budget accounts are included automatically. Each asset and liability keeps the value of its latest entry until you add a newer one, so enter 0 when something is sold or paid off. Liabilities always count against net worth, with or without a minus sign.
   - toolbar:
     - button "Settings"
     - button "Add entry"
@@ -51,9 +51,9 @@
         - gridcell "Appraisal"
         - gridcell "Delete":
           - button "Delete"
-      - row "Thu, Dec 15, 2022 $316,700.00 owed Mortgage Delete":
+      - row "Thu, Dec 15, 2022 -$316,700.00 Mortgage Delete":
         - gridcell "Thu, Dec 15, 2022"
-        - gridcell "$316,700.00 owed"
+        - gridcell "-$316,700.00"
         - gridcell "Mortgage"
         - gridcell
         - gridcell "Delete":
@@ -65,9 +65,9 @@
         - gridcell "Year end"
         - gridcell "Delete":
           - button "Delete"
-      - row "Wed, Nov 30, 2022 $317,800.00 owed Mortgage Delete":
+      - row "Wed, Nov 30, 2022 -$317,800.00 Mortgage Delete":
         - gridcell "Wed, Nov 30, 2022"
-        - gridcell "$317,800.00 owed"
+        - gridcell "-$317,800.00"
         - gridcell "Mortgage"
         - gridcell
         - gridcell "Delete":
@@ -93,9 +93,9 @@
         - gridcell "Appraisal"
         - gridcell "Delete":
           - button "Delete"
-      - row "Fri, Sep 30, 2022 $320,000.00 owed Mortgage Delete":
+      - row "Fri, Sep 30, 2022 -$320,000.00 Mortgage Delete":
         - gridcell "Fri, Sep 30, 2022"
-        - gridcell "$320,000.00 owed"
+        - gridcell "-$320,000.00"
         - gridcell "Mortgage"
         - gridcell
         - gridcell "Delete":
@@ -114,16 +114,16 @@
         - gridcell "Valued"
         - gridcell "Delete":
           - button "Delete"
-      - row "Wed, Aug 31, 2022 $10,500.00 owed Student Loan Delete":
+      - row "Wed, Aug 31, 2022 -$10,500.00 Student Loan Delete":
         - gridcell "Wed, Aug 31, 2022"
-        - gridcell "$10,500.00 owed"
+        - gridcell "-$10,500.00"
         - gridcell "Student Loan"
         - gridcell
         - gridcell "Delete":
           - button "Delete"
-      - row "Thu, Mar 31, 2022 $12,000.00 owed Student Loan Delete":
+      - row "Thu, Mar 31, 2022 -$12,000.00 Student Loan Delete":
         - gridcell "Thu, Mar 31, 2022"
-        - gridcell "$12,000.00 owed"
+        - gridcell "-$12,000.00"
         - gridcell "Student Loan"
         - gridcell
         - gridcell "Delete":

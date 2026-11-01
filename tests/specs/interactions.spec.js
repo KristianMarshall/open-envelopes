@@ -268,7 +268,8 @@ test("an entry dated in a gap carries forward until the next entry", async ({ pa
   const created = waitForApi(page, "POST", "networth");
   await page.keyboard.press("Enter");
   await created;
-  await expect(row(page, "Sun, May 15, 2022 \\$11,000\\.00 owed Student Loan")).toBeVisible();
+  // Typed without a minus sign, a liability still shows and counts as owed
+  await expect(row(page, "Sun, May 15, 2022 -\\$11,000\\.00 Student Loan")).toBeVisible();
 
   // The May entry repeats through June and July, then August's takes over
   await page.reload();
@@ -284,7 +285,7 @@ test("a new liability can be created from the item list", async ({ page }) => {
   await openNetWorth(page);
   await page.getByRole("button", { name: "Add entry" }).click();
   const newRow = newEntryRow(page);
-  await newRow.getByRole("textbox", { name: "Amount" }).fill("8000");
+  await newRow.getByRole("textbox", { name: "Amount" }).fill("-8000");
   await newRow.getByRole("combobox", { name: "Item" }).fill("Boat");
   await expect(page.getByRole("option")).toHaveText(['"Boat" as an asset', '"Boat" as a liability']);
   const createdItem = waitForApi(page, "POST", "networth/category");
@@ -295,12 +296,29 @@ test("a new liability can be created from the item list", async ({ page }) => {
   const created = waitForApi(page, "POST", "networth");
   await page.keyboard.press("Enter");
   await created;
-  await expect(row(page, "Tue, Dec 20, 2022 \\$8,000\\.00 owed Boat Dealer")).toBeVisible();
+  await expect(row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer")).toBeVisible();
 
-  // $8,000 more owed lowers net worth from $195,595.64
+  // $8,000 more owed lowers net worth from $195,595.64; the minus sign doesn't
+  // make it count twice or the other way
   await page.reload();
   await expect(figure(page, "Net worth")).toContainText("$187,595.64");
-  await expect(legendItems(page).filter({ hasText: "Boat (owed)" })).toBeVisible();
+  await expect(legendItems(page).filter({ hasText: /^Boat$/ })).toBeVisible();
+
+  // Editing shows the amount as displayed, and saving another change keeps it
+  // owed
+  await row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer").getByRole("gridcell", { name: "Dealer" }).dblclick();
+  const editing = page.locator(".MuiDataGrid-row--editing");
+  await expect(editing.getByRole("textbox", { name: "Amount" })).toHaveValue("-8000");
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Dealer finance");
+  await page.waitForTimeout(500);
+  const updated = waitForApi(page, "PATCH", "networth");
+  await page.keyboard.press("Enter");
+  await updated;
+  await expect(row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer finance")).toBeVisible();
+  await page.reload();
+  await expect(row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer finance")).toBeVisible();
+  await expect(figure(page, "Net worth")).toContainText("$187,595.64");
 });
 
 test("settings add, rename, hide and delete assets and liabilities", async ({ page }) => {
@@ -358,7 +376,7 @@ test("settings add, rename, hide and delete assets and liabilities", async ({ pa
   }
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(figure(page, "Net worth")).toContainText("$195,595.64");
-  await expect(row(page, "Tue, Dec 20, 2022 \\$8,000\\.00 owed Boat")).toHaveCount(0);
+  await expect(row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat")).toHaveCount(0);
 });
 
 test("switching a budget account off in settings leaves it out of net worth", async ({ page }) => {
