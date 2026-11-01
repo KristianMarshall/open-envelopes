@@ -12,8 +12,8 @@ import {
   MarkPlot,
   ChartsSurface,
   ChartsWrapper,
-} from "@mui/x-charts";
-import { ChartsLegend } from "@mui/x-charts/ChartsLegend";
+  ChartsLegend,
+} from "#mui-x/charts";
 import MonthSelector from "../../Components/MonthSelector";
 import { Stack, useTheme } from "@mui/system";
 import Grid from "@mui/material/Grid";

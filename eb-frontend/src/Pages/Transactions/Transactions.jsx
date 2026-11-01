@@ -16,7 +16,7 @@ import {
   ColumnsPanelTrigger,
   FilterPanelTrigger,
   ExportCsv,
-} from "@mui/x-data-grid";
+} from "#mui-x/dataGrid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
 import { useRef, useState } from "react";

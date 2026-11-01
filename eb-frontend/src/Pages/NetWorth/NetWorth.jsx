@@ -14,7 +14,7 @@ import {
   Toolbar,
   ToolbarButton,
   useGridApiRef,
-} from "@mui/x-data-grid";
+} from "#mui-x/dataGrid";
 import { Add, Delete, Settings } from "@mui/icons-material";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
@@ -37,7 +37,7 @@ import {
   ChartsDataProvider,
   ChartsSurface,
   ChartsWrapper,
-} from "@mui/x-charts";
+} from "#mui-x/charts";
 import {
   currencyFormatter,
   currencyFormatterNoCents,

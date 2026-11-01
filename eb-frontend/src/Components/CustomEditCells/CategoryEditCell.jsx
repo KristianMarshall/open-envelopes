@@ -1,4 +1,4 @@
-import { useGridApiContext } from "@mui/x-data-grid";
+import { useGridApiContext } from "#mui-x/dataGrid";
 import { Autocomplete, createFilterOptions } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";

@@ -30,7 +30,7 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 ### Import Style
 
 **Backend (CommonJS):** `const { asyncHandler } = require("../Middleware");` - destructuring for local modules, require for third-party
-**Frontend (ES Modules):** `import { GridActionsCellItem } from "@mui/x-data-grid";` - named imports, group external then local
+**Frontend (ES Modules):** `import { GridActionsCellItem } from "#mui-x/dataGrid";` - named imports, group external then local. Import Data Grid, Date Picker and Charts pieces through `#mui-x/dataGrid`, `#mui-x/datePickers` and `#mui-x/charts` (see "MUI X plan" under DataGrid), never from `@mui/x-*` directly
 
 ### Naming Conventions
 
@@ -103,7 +103,17 @@ const response = await fetchWrapper({
 
 ### DataGrid
 
-- Current UI dependencies are Material UI 9.5.0 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance).
+- Current UI dependencies are Material UI 9.5.0 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance). All `@mui/x-*` packages must resolve to the same version (check `yarn why @mui/x-internals`); two copies of the grid break its context, so bump them together.
+- **MUI X plan:** `VITE_MUI_X_PLAN` is `premium` (the default when unset or empty) or `community`, and picks which MUI X packages the app uses: Data Grid Premium, Date Pickers Pro and Charts Premium, or the free Data Grid, Date Pickers and Charts. To switch, edit `VITE_MUI_X_PLAN` in `eb-frontend/.env` and restart `yarn dev` or rebuild; no code changes. Both sets of packages stay installed. The Playwright suite follows `TEST_MUI_X_PLAN` (see End-to-End Tests).
+  - `vite.config.js` aliases `#mui-x` to `src/MuiX/<plan>/`, which holds `dataGrid.js`, `datePickers.js`, `charts.js` and `license.js` for each plan. The other plan's modules are never in the module graph, so its packages are not bundled (the Community build has no Premium code).
+  - Import everything from those modules (`import { useGridApiRef } from "#mui-x/dataGrid"`), never from `@mui/x-data-grid`, `@mui/x-date-pickers` or `@mui/x-charts` directly. Each module re-exports the plan's whole package, so any export of the chosen package works.
+  - Premium's `DataGrid` export is a stub that throws; `#mui-x/dataGrid` exports `DataGridPremium` under the name `DataGrid`, so `StripedDataGrid` renders `DataGridPremium` on Premium and `DataGrid` on Community with no branching in the component.
+  - Premium-only props and components (list view, aggregation, row grouping, `ChartsDataProviderPremium`, ...) are only exported by the Premium modules and must not reach the Community components. If a feature needs them, branch on the plan (for example by adding a `plan.js` to both `src/MuiX/` folders) rather than passing them unconditionally.
+  - Pro and Premium grids do not paginate unless given `pagination`, while the Community grid always does; `StripedDataGrid` passes `pagination` so every grid keeps its footer (it is accepted and ignored on Community). Keep passing it, and the existing `autoPageSize` usages, as they are.
+  - Premium adds default UI that Community lacks, and the app keeps it for now: undo and redo buttons, a pivot button and an Excel entry in the export menu on the default toolbar (only the Dashboard grid uses it; grids with their own `slots.toolbar` are unchanged); draggable column headers (Community disables column reordering); and extra column menu items (pinning, row grouping, aggregation, pivot). The Dashboard screenshot and ARIA baselines are recorded on Premium for this reason, with `-community` copies (see End-to-End Tests).
+  - **License key:** set `VITE_MUI_LICENSE_KEY` (in `eb-frontend/.env`, never committed) and `src/MuiX/premium/license.js` calls `LicenseInfo.setLicenseKey()` before the first render; Community ignores it. Without a key Premium still works, but the grid shows a watermark and the console gets a `console.error` ("MUI X: Missing license key").
+  - In development the license check also sends an anonymous telemetry event to `x-telemetry.mui.com`; opt out with `muiXTelemetrySettings.disableTelemetry()` (exported by `@mui/x-license`) or `globalThis.__MUI_X_TELEMETRY_DISABLED__ = true`. The e2e fixture sets the global.
+  - The Premium build adds about 1.3 MB of JavaScript, mostly `exceljs`, which is only fetched for Excel export but is still precached by the service worker.
 - Use MUI X Data Grid v9 with custom columns from `Components/CustomColumns/`
 - Custom edit cells in `Components/CustomEditCells/`
 - Use `StripedDataGrid` wrapper for striped rows
@@ -121,6 +131,7 @@ const response = await fetchWrapper({
 
 ### MUI X Charts
 
+- Import charts from `#mui-x/charts` (the plan switch, see "MUI X plan" under DataGrid). On Premium it re-exports `@mui/x-charts-premium` plus the Community exports its entry point leaves out (`ChartsWrapper`, `ChartsContainer`, ...). `@mui/x-charts-premium` includes everything in `@mui/x-charts-pro`, but is not a strict superset of either entry point. Premium also keeps the Community `ChartsDataProvider`: `ChartsDataProviderPremium` drops the keyboard navigation plugin from its defaults, which removes the chart's `status` region and keyboard focus. Use it by name, and check keyboard navigation, where a chart needs Premium features.
 - Use the `Charts*` component names (`ChartsContainer`, `ChartsDataProvider`); the old `Chart*` names were removed in v9. Use `ChartsContainer` when all children are SVG chart elements.
 - Since v9 the chart SVG is `aria-hidden` (a `status` region handles keyboard navigation), line series' legend items show their mark shape, and the tooltip renders inside the chart container.
 - `ChartsLegend` is an HTML component. When a chart includes a legend, compose `ChartsDataProvider`, `ChartsWrapper`, `ChartsLegend`, and `ChartsSurface`, keeping the legend inside the provider but outside the SVG surface. Use `ChartsWrapper`'s `legendPosition`, `legendDirection`, and `hideLegend` for layout; `hideLegend` only changes the layout, so also stop rendering `ChartsLegend` to hide it.
@@ -162,8 +173,8 @@ const response = await fetchWrapper({
 ### Environment Variables
 
 **Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging; optional `WEBAUTHN_RP_ID` (defaults to the first `CORS_ORIGIN` hostname) and `WEBAUTHN_RP_NAME` (defaults to `Envelope Budget`)
-**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`
-**Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.)
+**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`; optional `VITE_MUI_X_PLAN` (`premium` or `community`, default `premium`; read when the dev server starts or the app builds, so restart or rebuild after changing it) and `VITE_MUI_LICENSE_KEY` (MUI X license key, used on Premium only; never commit one, and like any `VITE_` variable it ends up in the bundle)
+**Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.); they also pass `VITE_MUI_X_PLAN` and `VITE_MUI_LICENSE_KEY` to the frontend image build as build args (both optional)
 
 ### File Organization
 
@@ -183,6 +194,7 @@ eb-frontend/
     Context/        - React context providers
     Hooks/          - Custom React hooks
     Layout/         - Layout components (MainLayout owns the SSE connection)
+    MuiX/           - Per-plan MUI X modules (premium/, community/), imported as #mui-x/*
     Theme/          - MUI theme
     Assets/         - Static images
     utils/          - Utilities (api.js, common.js)

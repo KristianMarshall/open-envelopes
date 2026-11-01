@@ -16,7 +16,7 @@ import {
   Toolbar,
   ToolbarButton,
   useGridApiRef,
-} from "@mui/x-data-grid";
+} from "#mui-x/dataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
 

@@ -5,7 +5,7 @@ import {
   Toolbar as DataGridToolbar,
   ToolbarButton,
   useGridApiRef,
-} from "@mui/x-data-grid";
+} from "#mui-x/dataGrid";
 import Grid from "@mui/material/Grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router";

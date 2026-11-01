@@ -1,4 +1,4 @@
-import { useGridApiContext } from "@mui/x-data-grid";
+import { useGridApiContext } from "#mui-x/dataGrid";
 import { Autocomplete } from "@mui/material";
 import { useLoaderData } from "react-router";
 import AutocompleteEditTextField from "./AutocompleteEditTextField";

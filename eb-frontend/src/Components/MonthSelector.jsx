@@ -6,7 +6,7 @@ import {
   KeyboardArrowRight,
 } from "@mui/icons-material";
 import { useState } from "react";
-import { DateCalendar } from "@mui/x-date-pickers";
+import { DateCalendar } from "#mui-x/datePickers";
 import { DateTime } from "luxon";
 import { Box, Stack } from "@mui/system";
 

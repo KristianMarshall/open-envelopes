@@ -1,5 +1,5 @@
-import { DesktopDatePicker } from "@mui/x-date-pickers/DesktopDatePicker";
-import { useGridApiContext } from "@mui/x-data-grid";
+import { DesktopDatePicker } from "#mui-x/datePickers";
+import { useGridApiContext } from "#mui-x/dataGrid";
 import { useEffect, useRef } from "react";
 
 export function DateEditCell(props) {

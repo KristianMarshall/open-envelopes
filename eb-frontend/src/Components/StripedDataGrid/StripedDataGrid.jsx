@@ -1,5 +1,5 @@
 import { Box, alpha, styled, useMediaQuery, useTheme } from "@mui/material";
-import { DataGrid, gridClasses } from "@mui/x-data-grid";
+import { DataGrid, gridClasses } from "#mui-x/dataGrid";
 import { use, useState } from "react";
 import { StateContext } from "../../Context";
 
@@ -94,6 +94,9 @@ const StripedDataGrid = ({ ...props }) => {
       }}
     >
       <StripedDataGridTheme
+        // The Community grid always paginates (so `pagination` is accepted
+        // and changes nothing there), but Pro and Premium only do with it
+        pagination
         {...props}
         onProcessRowUpdateError={(params) => {
           if (params.message !== "new row")

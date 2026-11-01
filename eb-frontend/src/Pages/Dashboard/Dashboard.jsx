@@ -3,7 +3,7 @@ import {
   GridActionsCellItem,
   GridRowModes,
   useGridApiRef,
-} from "@mui/x-data-grid";
+} from "#mui-x/dataGrid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";

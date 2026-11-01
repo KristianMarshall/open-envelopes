@@ -6,7 +6,7 @@ import {
   QuickFilterControl,
   QuickFilterTrigger,
   ToolbarButton,
-} from "@mui/x-data-grid";
+} from "#mui-x/dataGrid";
 
 export default function DataGridQuickFilter({ label, clearLabel, sx }) {
   return (

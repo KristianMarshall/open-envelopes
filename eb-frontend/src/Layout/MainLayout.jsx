@@ -9,8 +9,7 @@ import {
   Snackbar,
   Alert,
 } from "@mui/material";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
+import { AdapterLuxon, LocalizationProvider } from "#mui-x/datePickers";
 import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
 import { useEffect, useMemo, useRef, useState } from "react";
