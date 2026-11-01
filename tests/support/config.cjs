@@ -4,10 +4,18 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "../..");
 
+// Which MUI X packages the app under test uses: "premium" (the default) or
+// "community" (TEST_MUI_X_PLAN=community, or `yarn test:community`). Passed to
+// Vite as VITE_MUI_X_PLAN, so eb-frontend/.env doesn't decide it.
+const MUI_X_PLAN = process.env.TEST_MUI_X_PLAN || "premium";
+if (!["premium", "community"].includes(MUI_X_PLAN))
+  throw new Error(`TEST_MUI_X_PLAN must be premium or community, not "${MUI_X_PLAN}"`);
+
 module.exports = {
   ROOT,
   BACKEND_DIR: path.join(ROOT, "eb-backend"),
   FRONTEND_DIR: path.join(ROOT, "eb-frontend"),
+  MUI_X_PLAN,
 
   FRONTEND_PORT: 13000,
   BACKEND_PORT: 13003,

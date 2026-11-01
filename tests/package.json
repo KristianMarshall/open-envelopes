@@ -4,6 +4,7 @@
   "scripts": {
     "test": "playwright test",
     "test:preview": "TEST_FRONTEND=preview playwright test",
+    "test:community": "TEST_MUI_X_PLAN=community playwright test",
     "test:update": "playwright test --update-snapshots",
     "report": "playwright show-report"
   },

@@ -1,0 +1,116 @@
+- main:
+  - heading "December 2022" [level=6]
+  - group "month select":
+    - button "Previous month"
+    - button "Choose month"
+    - button "Next month"
+  - toolbar:
+    - button "Columns"
+    - button "Filters"
+    - separator
+    - button "Export"
+    - separator
+    - button "Search"
+    - searchbox "Search…"
+  - grid:
+    - rowgroup:
+      - row "Envelope Balance Activity Total Budgeted Category Budget":
+        - columnheader "Envelope"
+        - columnheader "Balance"
+        - columnheader "Activity"
+        - columnheader "Total Budgeted"
+        - columnheader "Category Budget"
+        - columnheader
+    - rowgroup:
+      - row "Available to Budget $20,400.00 $2,100.00 -$1,050.00":
+        - gridcell "Available to Budget"
+        - gridcell "$20,400.00"
+        - gridcell "$2,100.00"
+        - gridcell "-$1,050.00"
+        - gridcell
+        - gridcell
+      - row "Housing":
+        - gridcell "Housing"
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell
+      - row "Rent -$600.00 -$1,200.00 $600.00 more":
+        - gridcell "Rent"
+        - gridcell "-$600.00"
+        - gridcell "-$1,200.00"
+        - gridcell "$600.00"
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Internet -$40.00 -$80.00 $40.00 more":
+        - gridcell "Internet"
+        - gridcell "-$40.00"
+        - gridcell "-$80.00"
+        - gridcell "$40.00"
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Everyday more":
+        - gridcell "Everyday"
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Groceries $461.41 -$300.00 $225.00 more":
+        - gridcell "Groceries"
+        - gridcell "$461.41"
+        - gridcell "-$300.00"
+        - gridcell "$225.00"
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Dining Out $253.37 -$42.18 $60.00 more":
+        - gridcell "Dining Out"
+        - gridcell "$253.37"
+        - gridcell "-$42.18"
+        - gridcell "$60.00"
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Savings Goals more":
+        - gridcell "Savings Goals"
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Vacation $525.00 $75.00 more":
+        - gridcell "Vacation"
+        - gridcell "$525.00"
+        - gridcell
+        - gridcell "$75.00"
+        - gridcell
+        - gridcell "more":
+          - button "more"
+      - row "Emergency Fund $350.00 $50.00 more":
+        - gridcell "Emergency Fund"
+        - gridcell "$350.00"
+        - gridcell
+        - gridcell "$50.00"
+        - gridcell
+        - gridcell "more":
+          - button "more"
+  - paragraph: "Rows per page:"
+  - combobox "Rows per page:": "100"
+  - paragraph: 1–10 of 10
+  - button "Go to previous page" [disabled]
+  - button "Go to next page" [disabled]
+  - list:
+    - listitem:
+      - heading "Accounts" [level=5]
+      - button "Pending"
+      - button
+    - listitem: Chequing $10,990.64
+    - listitem: Savings $10,500.00
+    - listitem: Cash $51.32
+    - listitem

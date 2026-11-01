@@ -22,6 +22,7 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 - `yarn install` then `yarn playwright install chromium` - One-time setup
 - `yarn test` - Start a throwaway MySQL, the backend and the Vite dev server, then run every test
 - `yarn test:preview` - Same tests against the production build (`vite build` + `vite preview`); run it after build-tooling or bundling changes
+- `yarn test:community` - Same tests with the app on the Community MUI X packages (`TEST_MUI_X_PLAN=community`); the default is Premium
 - `yarn test:update` - Re-record screenshots and ARIA snapshots after an intentional UI change
 - `yarn report` - Open the HTML report (traces and screenshots for failures)
 
@@ -221,6 +222,8 @@ tests/
 - Projects run in order on one worker: `setup` (seed, register the only user and save its passkey and session) → `pages` (read-only; key values, exact ARIA snapshot and screenshot per page) → `interactions` (edits; serial) and `login`.
 - Registration is closed once an account exists. For another session, import the saved passkey with `addSavedPasskey`, sign in, then `savePasskey` again so the signature counter keeps increasing.
 - Known app bugs are listed in `KNOWN_ISSUES.md`; those with tests are marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and update `KNOWN_ISSUES.md`.
+- The tests run on the MUI X plan in `TEST_MUI_X_PLAN` (`premium` by default), which the config passes to Vite as `VITE_MUI_X_PLAN`, so `eb-frontend/.env` does not decide it; `VITE_MUI_LICENSE_KEY` is not overridden, and the tests pass with or without a key. Baselines are recorded on Premium. Snapshots that look different on Community are listed in `COMMUNITY_SNAPSHOTS` in `support/test.js` and have a `-community` copy (currently only `dashboard`, whose default toolbar gains undo, redo and pivot buttons on Premium); record it with `TEST_MUI_X_PLAN=community yarn test:update`. Pass snapshot names through `snapshotName()`.
+- Without a license key, Premium logs the "MUI X: Missing license key" message with `console.error` and draws a watermark. `support/test.js` reports that one message as a warning (any other license problem still fails) and hides the watermark with an injected style (it has only inline styles, so it is matched by them), so ARIA snapshots and screenshots do not depend on the key. It also sets `__MUI_X_TELEMETRY_DISABLED__` so the development build does not post to x-telemetry.mui.com.
 - Screenshots are per platform (`-linux.png`) with a 20-pixel tolerance; ARIA snapshots are platform-independent. `support/screenshot.css` hides the app title (it differs between dev and production builds). Review the diffs in the report before running `yarn test:update`; a small icon change is only a few hundred pixels.
 
 ### Code Quality

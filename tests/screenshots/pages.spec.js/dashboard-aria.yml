@@ -5,8 +5,12 @@
     - button "Choose month"
     - button "Next month"
   - toolbar:
+    - button [disabled]
+    - button [disabled]
+    - separator
     - button "Columns"
     - button "Filters"
+    - button "Pivot"
     - separator
     - button "Export"
     - separator
