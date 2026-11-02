@@ -22,6 +22,9 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
   `Dashboard` SQL view has no budget column, so every row shows nothing and
   editing the cell would save `undefined`.
 - **The account menu's "Settings" item only closes the menu.**
+- **Moving an envelope to another group doesn't show until a refresh.** In
+  Settings > Budget Config, choosing a new Category Group saves, but the row
+  stays under its old group until the page is reloaded.
 - **Debug logging left in.** `tableInsert` in `db/db.js` logs every insert
   result, and `sendEvent` in `Events.route.js` logs once per client per event.
 
