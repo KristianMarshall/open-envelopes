@@ -98,6 +98,47 @@ test("undoing and redoing a transaction memo edit restores the row", async ({ pa
   await expect(transaction).toContainText("Weekly shop");
 });
 
+// Regression: a loader refresh from one undo or redo used to land while the
+// next edit was still saving. It made the grid fire columnsChange, MUI judged
+// the not-yet-saved edit stale and cleared the whole history, leaving Undo and
+// Redo disabled. Slow responses make the overlap certain instead of a race.
+test("an edit stays undoable while the API is slow", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+  test.setTimeout(120_000);
+  await page.route("**/api/**", async (route) => {
+    if (!/\/api\/(events|user)/.test(route.request().url())) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    await route.continue();
+  });
+
+  await openTransactions(page, 34);
+  const transaction = row(page, "Sat, Nov 19, 2022");
+  const memo = (text) => transaction.getByRole("gridcell", { name: text, exact: true });
+  const edit = async (text) => {
+    await transaction.getByRole("gridcell", { name: "Weekly shop" }).dblclick();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(text);
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await saveRowByClickingAway(page);
+    await saved;
+    await expect(memo(text)).toBeVisible();
+  };
+  const step = async (name, text) => {
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await page.getByRole("button", { name }).click({ timeout: 5000 });
+    await saved;
+    await expect(memo(text)).toBeVisible();
+  };
+
+  await edit("Weekly shop slow");
+  await step("Undo", "Weekly shop");
+  await step("Redo", "Weekly shop slow");
+  await step("Undo", "Weekly shop");
+  await edit("Weekly shop slow again");
+  await step("Undo", "Weekly shop");
+});
+
 test("pressing Enter in the memo cell saves the row", async ({ page }) => {
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Nov 19, 2022");
