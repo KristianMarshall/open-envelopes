@@ -7,8 +7,6 @@ import {
   Popover,
   Stack,
   Switch,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -25,6 +23,7 @@ import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
+import ChartOptions from "../../Components/ChartOptions";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
@@ -554,24 +553,12 @@ export default function NetWorth() {
               >
                 <InfoOutlined />
               </IconButton>
-              <ToggleButtonGroup
-                size="small"
-                color="primary"
-                aria-label="Chart options"
-                value={[
-                  ...(legendSwitch ? ["legend"] : []),
-                  ...(stackSwitch ? ["stack"] : []),
-                ]}
-                onChange={(_event, chosen) => {
-                  if (chosen.includes("legend") !== legendSwitch)
-                    changeLegend(!legendSwitch);
-                  if (chosen.includes("stack") !== stackSwitch)
-                    changeStack(!stackSwitch);
-                }}
-              >
-                <ToggleButton value="legend">Legend</ToggleButton>
-                <ToggleButton value="stack">Stack</ToggleButton>
-              </ToggleButtonGroup>
+              <ChartOptions
+                legend={legendSwitch}
+                stack={stackSwitch}
+                onLegendChange={changeLegend}
+                onStackChange={changeStack}
+              />
             </Stack>
             <MonthSelector />
           </Stack>

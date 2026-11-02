@@ -15,6 +15,7 @@ import {
   ChartsLegend,
 } from "#mui-x/charts";
 import MonthSelector from "../../Components/MonthSelector";
+import ChartOptions from "../../Components/ChartOptions";
 import { Box, Stack, useTheme } from "@mui/system";
 import Grid from "@mui/material/Grid";
 import {
@@ -114,6 +115,15 @@ export default function AccountReports() {
       ? searchParams.get("legend") !== "false"
       : isLargerThanMd,
   );
+
+  const changeStack = (checked) => {
+    setStackSwitch(checked);
+    updateSearchParamsNoNavigation("stack", checked ? true : undefined);
+  };
+  const changeLegend = (checked) => {
+    setLegendSwitch(checked);
+    updateSearchParamsNoNavigation("legend", checked ? "true" : "false");
+  };
 
   const filteredAccounts = useMemo(
     () =>
@@ -261,8 +271,9 @@ export default function AccountReports() {
           </Select>
         </FormControl>
 
-        {/* Under sm the switches and the month selector share one row below the
-            selects; from sm up the wrapper vanishes and they flow as before */}
+        {/* Under sm the chart options and the month selector share one row
+            below the selects; from sm up the wrapper vanishes and the switches
+            and month selector flow as before */}
         <Box
           sx={{
             display: { xs: "flex", sm: "contents" },
@@ -273,41 +284,37 @@ export default function AccountReports() {
             width: { xs: "100%", sm: "auto" },
           }}
         >
-          <Stack direction={{ xs: "row", sm: "column" }} sx={{ columnGap: 1 }}>
-            <FormControlLabel
-              sx={{ mr: { xs: 0, sm: 2 } }}
-              control={
-                <Switch
-                  checked={stackSwitch}
-                  onChange={(e) => {
-                    setStackSwitch(e.target.checked);
-                    updateSearchParamsNoNavigation(
-                      "stack",
-                      e.target.checked ? true : undefined,
-                    );
-                  }}
-                />
-              }
-              label="Stack"
+          {isSmall ? (
+            <ChartOptions
+              legend={legendSwitch}
+              stack={stackSwitch}
+              onLegendChange={changeLegend}
+              onStackChange={changeStack}
             />
+          ) : (
+            <Stack direction="column">
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={stackSwitch}
+                    onChange={(e) => changeStack(e.target.checked)}
+                  />
+                }
+                label="Stack"
+              />
 
-            <FormControlLabel
-              sx={{ marginRight: "unset" }}
-              control={
-                <Switch
-                  checked={legendSwitch}
-                  onChange={(e) => {
-                    setLegendSwitch(e.target.checked);
-                    updateSearchParamsNoNavigation(
-                      "legend",
-                      e.target.checked ? "true" : "false",
-                    );
-                  }}
-                />
-              }
-              label="Legend"
-            />
-          </Stack>
+              <FormControlLabel
+                sx={{ marginRight: "unset" }}
+                control={
+                  <Switch
+                    checked={legendSwitch}
+                    onChange={(e) => changeLegend(e.target.checked)}
+                  />
+                }
+                label="Legend"
+              />
+            </Stack>
+          )}
 
           <MonthSelector />
         </Box>

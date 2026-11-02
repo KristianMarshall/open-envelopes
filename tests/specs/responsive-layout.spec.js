@@ -187,14 +187,14 @@ test("account reports filters line up on a small screen", async ({ page }, testI
   const main = page.getByRole("main");
   const categories = await main.getByRole("combobox", { name: "Filter Categories" }).boundingBox();
   const accounts = await main.getByRole("combobox", { name: "Filter Accounts" }).boundingBox();
-  const stack = await main.getByRole("switch", { name: "Stack" }).boundingBox();
+  const options = await main.getByRole("group", { name: "Chart options" }).boundingBox();
   const prevMonth = await main.getByRole("button", { name: "Previous month" }).boundingBox();
   expect(accounts.x, "selects share a left edge").toBeCloseTo(categories.x, 0);
   expect(accounts.width, "selects share a width").toBeCloseTo(categories.width, 0);
   expect(categories.width, "selects fill the row").toBeGreaterThan(device.width - 64);
-  // The switches start at the same edge; the month selector follows on the right or the next row
-  expect(stack.x, "switches start at the filters' left edge").toBeLessThanOrEqual(categories.x + 16);
-  expect(prevMonth.y + prevMonth.height).toBeGreaterThan(stack.y);
+  // The chart options start at the same edge; the month selector follows on the right or the next row
+  expect(options.x, "chart options start at the filters' left edge").toBeLessThanOrEqual(categories.x + 16);
+  expect(prevMonth.y + prevMonth.height).toBeGreaterThan(options.y);
 
   const chart = chartSvgs(page).first();
   await expect(chart).toContainText("Jul 2022");
