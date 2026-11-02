@@ -25,6 +25,14 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 - **Account Reports' account filter can't detect "all accounts".** Its change
   handler compares `e.target.value === accounts.length`, but the value is an
   array, so the comparison is always false.
+- **An edit can sometimes not be undone (Transactions, Premium).** Now and
+  then the Undo and Redo buttons both go disabled straight after an edit, so
+  that edit can't be undone. The e2e test "undoing and redoing a transaction
+  memo edit restores the row" fails on its last Undo about one run in three
+  or four when other test runs load the machine. The likely cause is MUI's
+  history validation: it compares each recorded step with the grid's current
+  row on every rows/columns/pagination event, and clears the whole stack if
+  they differ, which can happen while the edit is still being saved.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
