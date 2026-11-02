@@ -1,11 +1,9 @@
 import { useLoaderData, useRevalidator } from "react-router";
 import {
   Box,
-  Button,
   IconButton,
   Popover,
   Stack,
-  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -14,7 +12,6 @@ import {
   GridActionsCell,
   GridActionsCellItem,
   Toolbar,
-  ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
@@ -22,6 +19,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
 import ChartOptions from "../../Components/ChartOptions";
+import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
@@ -144,45 +142,17 @@ function buildSeriesColours(accounts, categories) {
 }
 
 function TableToolbar({ addTransaction, openSettings }) {
-  const theme = useTheme();
-  // Icon-only buttons on a phone; the label stays as the accessible name
-  const iconOnly = useMediaQuery(theme.breakpoints.down("sm"));
-
-  const renderButton = (label, icon, action) => (props) =>
-    iconOnly ? (
-      <Tooltip title={label}>
-        <IconButton
-          {...props}
-          color="primary"
-          aria-label={label}
-          onClick={(event) => {
-            props.onClick?.(event);
-            action();
-          }}
-        >
-          {icon}
-        </IconButton>
-      </Tooltip>
-    ) : (
-      <Button
-        {...props}
-        startIcon={icon}
-        onClick={(event) => {
-          props.onClick?.(event);
-          action();
-        }}
-      >
-        {label}
-      </Button>
-    );
-
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: { xs: 0.5, sm: 2 } }}>
-      <ToolbarButton
-        render={renderButton("Settings", <Settings />, openSettings)}
+      <ToolbarActionButton
+        label="Settings"
+        Icon={Settings}
+        onClick={openSettings}
       />
-      <ToolbarButton
-        render={renderButton("Add entry", <Add />, addTransaction)}
+      <ToolbarActionButton
+        label="Add entry"
+        Icon={Add}
+        onClick={addTransaction}
       />
     </Toolbar>
   );
