@@ -99,6 +99,22 @@ async function createNetWorthTransaction(transaction, triggeringSessionID) {
     true
   );
   valid.netWorthAmt = signAmount(valid.netWorthAmt, categoryType);
+
+  // An entry can be created with its old ID, to bring back one that was
+  // deleted (undo of a delete, redo of an add)
+  if (transaction.netWorthID !== undefined && transaction.netWorthID !== null) {
+    const id = Number(transaction.netWorthID);
+    if (!Number.isInteger(id) || id < 1)
+      throw new ApiError(400, "Invalid net worth transaction ID provided.");
+    const [taken] = await querySql(
+      `SELECT netWorthID FROM ${tableName} WHERE netWorthID = ?;`,
+      [id]
+    );
+    if (taken)
+      throw new ApiError(400, "A net worth transaction with this ID exists.");
+    valid.netWorthID = id;
+  }
+
   return tableInsert(tableName, valid, triggeringSessionID);
 }
 
