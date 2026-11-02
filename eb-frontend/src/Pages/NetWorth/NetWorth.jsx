@@ -15,11 +15,14 @@ import {
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { use, useCallback, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
 import ChartOptions from "../../Components/ChartOptions";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
+import { StateContext } from "../../Context";
+import { useGridRowHistory } from "#mui-x/gridHistory";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
@@ -141,6 +144,33 @@ function buildSeriesColours(accounts, categories) {
   return colours;
 }
 
+// The API wants a plain date; a DateTime would be sent as a timestamp with an
+// offset and could land on the wrong day
+const toPlainDate = (date) =>
+  date instanceof DateTime ? date.toISODate() : date;
+
+// POSTs a new entry (or one brought back with its old ID) and PATCHes a saved
+// one. `row.newRow` marks a row that was never saved.
+function saveEntry(row, { method, keepID }) {
+  return fetchWrapper({
+    method,
+    url: "networth",
+    body: {
+      ...row,
+      netWorthDate: toPlainDate(row.netWorthDate),
+      netWorthID: keepID ? row.netWorthID : undefined,
+      newRow: undefined,
+    },
+  });
+}
+
+const deleteEntry = (row) =>
+  fetchWrapper({
+    method: "DELETE",
+    url: "networth",
+    body: { id: row.netWorthID },
+  });
+
 function TableToolbar({ addTransaction, openSettings }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: { xs: 0.5, sm: 2 } }}>
@@ -154,6 +184,7 @@ function TableToolbar({ addTransaction, openSettings }) {
         Icon={Add}
         onClick={addTransaction}
       />
+      <UndoRedoButtons />
     </Toolbar>
   );
 }
@@ -197,6 +228,21 @@ export default function NetWorth() {
     netWorthReport,
   } = useLoaderData();
   const apiRef = useGridApiRef();
+  const { setSnackbar } = use(StateContext);
+  // Undo/redo (Premium only): edits, added and deleted entries. The stored
+  // (signed) amount is what is recorded, so undo restores it exactly. Steps
+  // are recorded from processRowUpdate and deleteTransaction below
+  const history = useGridRowHistory(apiRef, {
+    getRowId: (row) => row.netWorthID,
+    isNewRow: (row) => Boolean(row.newRow),
+    ignoreFields: ["newRow"],
+    save: (row) => saveEntry(row, { method: "PATCH", keepID: true }),
+    restore: (row) => saveEntry(row, { method: "POST", keepID: true }),
+    remove: deleteEntry,
+    onChange: () => revalidate(),
+    onError: (error) =>
+      setSnackbar({ children: error.message, severity: "error" }),
+  });
   const nextNetWorthTransactionIDRef = useRef(0);
   const [newRows, setNewRows] = useState([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -227,10 +273,7 @@ export default function NetWorth() {
         net: month.net,
         // An item with no entry yet has no value, which charts as 0
         ...Object.fromEntries(
-          Object.entries(month.values).map(([key, value]) => [
-            key,
-            value ?? 0,
-          ]),
+          Object.entries(month.values).map(([key, value]) => [key, value ?? 0]),
         ),
       })),
     [netWorthReport, isSmall],
@@ -308,20 +351,9 @@ export default function NetWorth() {
         throw new Error("Choose an asset or liability for this entry.");
 
       const temporaryID = updatedRow.netWorthID;
-      const response = await fetchWrapper({
+      const response = await saveEntry(updatedRow, {
         method: updatedRow.newRow ? "POST" : "PATCH",
-        url: "networth",
-        body: {
-          ...updatedRow,
-          // The API wants a plain date; a DateTime would be sent as a
-          // timestamp with an offset and could land on the wrong day
-          netWorthDate:
-            updatedRow.netWorthDate instanceof DateTime
-              ? updatedRow.netWorthDate.toISODate()
-              : updatedRow.netWorthDate,
-          netWorthID: updatedRow.newRow ? undefined : updatedRow.netWorthID,
-          newRow: undefined,
-        },
+        keepID: !updatedRow.newRow,
       });
 
       if (updatedRow.newRow) {
@@ -343,17 +375,13 @@ export default function NetWorth() {
   const deleteTransaction = useCallback(
     async (row) => {
       try {
-        if (!row.newRow)
-          await fetchWrapper({
-            method: "DELETE",
-            url: "networth",
-            body: { id: row.netWorthID },
-          });
+        if (!row.newRow) await deleteEntry(row);
         else
           setNewRows((rows) =>
             rows.filter((newRow) => newRow.netWorthID !== row.netWorthID),
           );
 
+        history.recordDelete(row);
         apiRef.current.updateRows([
           { netWorthID: row.netWorthID, _action: "delete" },
         ]);
@@ -362,7 +390,7 @@ export default function NetWorth() {
         console.warn(error);
       }
     },
-    [apiRef, revalidate, setNewRows],
+    [apiRef, history, revalidate, setNewRows],
   );
 
   const openSettings = useCallback(
@@ -453,9 +481,12 @@ export default function NetWorth() {
       const signedRow = signRowAmount(updatedRow, netWorthCategoryMap);
       if (JSON.stringify(signedRow) === original) return originalRow;
 
-      return updateTransaction(signedRow);
+      return updateTransaction(signedRow).then((savedRow) => {
+        history.recordSave(savedRow, originalRow);
+        return savedRow;
+      });
     },
-    [netWorthCategoryMap, updateTransaction],
+    [history, netWorthCategoryMap, updateTransaction],
   );
 
   const changeLegend = (checked) => {
@@ -604,6 +635,7 @@ export default function NetWorth() {
         slots={gridSlots}
         slotProps={gridSlotProps}
         initialState={gridInitialState}
+        historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={processRowUpdate}
       />
       <NetWorthSettings open={settingsOpen} onClose={closeSettings} />
