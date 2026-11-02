@@ -31,10 +31,11 @@ const toISODate = (date) =>
 // Adds the transfers the grid doesn't have yet, e.g. the ones "Got Paid" made
 async function addNewTransfers(apiRef) {
   const transfers = await fetchWrapper({ url: "envelope-transfer" });
-  const newTransfers = transfers.filter(
-    (transfer) => !apiRef.current.getRow(transfer.catTranID),
-  );
-  apiRef.current.updateRows(newTransfers);
+  // One row per call: the Community grid can't update several rows at once
+  for (const transfer of transfers) {
+    if (!apiRef.current.getRow(transfer.catTranID))
+      apiRef.current.updateRows([transfer]);
+  }
 }
 
 async function autoCatTrans() {
