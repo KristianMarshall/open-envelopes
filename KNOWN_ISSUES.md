@@ -22,6 +22,9 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
   `Dashboard` SQL view has no budget column, so every row shows nothing and
   editing the cell would save `undefined`.
 - **The account menu's "Settings" item only closes the menu.**
+- **Account Reports' account filter can't detect "all accounts".** Its change
+  handler compares `e.target.value === accounts.length`, but the value is an
+  array, so the comparison is always false.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
@@ -38,6 +41,9 @@ Captured as-is in the baseline screenshots.
 - **Net Worth chart on a phone:** the legend takes most of the chart's width
   (mobile audit item 17; the responsive layout check fails at 360-480px).
 - **The account list's collapse button has no accessible name.**
+- **Account Reports' filter dropdowns use the wrong outline label.** Their
+  `OutlinedInput` is labelled "Tag" while the field label is "Filter ...", so
+  the gap in the outline may not fit the label.
 - **Date edit cells use a different format from the date column.** Editing
   shows `20/12/2022`; the column shows `Tue, Dec 20, 2022`.
 - **Accounts settings show a blank "Starting Balance" for every seeded
