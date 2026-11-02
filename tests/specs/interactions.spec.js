@@ -31,6 +31,27 @@ function waitForApi(page, method, path, options) {
   );
 }
 
+// Undo/redo helpers. The row of the seeded "Weekly shop" transaction is found
+// by its ID, which stays the same while its date, memo and so on are edited
+const shopRow = (page) => page.locator('[role="row"][data-id="25"]');
+
+async function startEditingShopRow(page) {
+  await shopRow(page).getByRole("gridcell").nth(5).dblclick();
+}
+
+async function chooseOption(page, scope, field, option) {
+  await scope.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+// Clicks Undo or Redo (or presses the shortcut) and waits for the API call it makes
+async function undoRedo(page, how, method = "PATCH") {
+  const saved = waitForApi(page, method, "transaction");
+  if (how === "Undo" || how === "Redo") await page.getByRole("button", { name: how }).click();
+  else await page.keyboard.press(how);
+  await saved;
+}
+
 test("editing a transaction's memo saves it", async ({ page }) => {
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Dec 03, 2022");
@@ -96,6 +117,223 @@ test("undoing and redoing a transaction memo edit restores the row", async ({ pa
   await undoButton.click();
   await finalUndo;
   await expect(transaction).toContainText("Weekly shop");
+});
+
+test("undo and redo cover every field of an edited transaction", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  const original = await shop.textContent();
+
+  await startEditingShopRow(page);
+  await shop.getByRole("textbox", { name: "Amount" }).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("-50");
+  await chooseOption(page, shop, "Envelope", "Dining Out");
+  await chooseOption(page, shop, "Account", "Cash");
+  await chooseOption(page, shop, "Vendor", "Lakeside Bistro");
+  await shop.getByRole("checkbox").check();
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+  const edited = await shop.textContent();
+  expect(edited).toContain("-$50.00");
+  expect(edited).toContain("Dining Out");
+  expect(edited).toContain("Cash");
+  expect(edited).toContain("Lakeside Bistro");
+
+  await undoRedo(page, "Undo");
+  await expect(shop).toHaveText(original);
+  await page.reload();
+  await expect(shop).toHaveText(original);
+
+  // The history starts again after a reload: edit once more to check redo
+  // against what the server holds
+  await startEditingShopRow(page);
+  await shop.getByRole("textbox", { name: "Amount" }).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("-50");
+  const savedAgain = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await savedAgain;
+  await undoRedo(page, "Undo");
+  await undoRedo(page, "Redo");
+  await expect(shop).toContainText("-$50.00");
+  await page.reload();
+  await expect(shop).toContainText("-$50.00");
+
+  // Put the seeded values back for the tests that follow
+  await startEditingShopRow(page);
+  await shop.getByRole("textbox", { name: "Amount" }).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("-126.34");
+  const restored = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await restored;
+  await expect(shop).toHaveText(original);
+});
+
+test("undo and redo cover a changed date", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  await expect(shop).toContainText("Sat, Nov 19, 2022");
+
+  await startEditingShopRow(page);
+  await shop.getByRole("spinbutton", { name: "Day" }).click();
+  await page.keyboard.type("15");
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+  await expect(shop).toContainText("Tue, Nov 15, 2022");
+
+  await undoRedo(page, "Undo");
+  await expect(shop).toContainText("Sat, Nov 19, 2022");
+  await undoRedo(page, "Redo");
+  await expect(shop).toContainText("Tue, Nov 15, 2022");
+  await page.reload();
+  await expect(shop).toContainText("Tue, Nov 15, 2022");
+
+  // Back to the seeded date (a new history after the reload)
+  await startEditingShopRow(page);
+  await shop.getByRole("spinbutton", { name: "Day" }).click();
+  await page.keyboard.type("19");
+  const restored = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await restored;
+  await expect(shop).toContainText("Sat, Nov 19, 2022");
+});
+
+test("several edits are undone and redone in order; opening a row without changing it records nothing", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  const memo = (text) => shop.getByRole("gridcell", { name: text, exact: true });
+  const editMemo = async (text) => {
+    await startEditingShopRow(page);
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(text);
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await saveRowByClickingAway(page);
+    await saved;
+    await expect(memo(text)).toBeVisible();
+  };
+
+  await editMemo("Weekly shop one");
+  await editMemo("Weekly shop two");
+
+  // Opening a row and leaving it as it was isn't a step
+  await startEditingShopRow(page);
+  await saveRowByClickingAway(page);
+  await expect(memo("Weekly shop two")).toBeVisible();
+
+  await undoRedo(page, "Undo");
+  await expect(memo("Weekly shop one")).toBeVisible();
+  await undoRedo(page, "Undo");
+  await expect(memo("Weekly shop")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoRedo(page, "Redo");
+  await expect(memo("Weekly shop one")).toBeVisible();
+  await undoRedo(page, "Redo");
+  await expect(memo("Weekly shop two")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
+
+  await page.reload();
+  await expect(memo("Weekly shop two")).toBeVisible();
+  // The history is empty after a reload, which is fine
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await editMemo("Weekly shop");
+});
+
+test("undo and redo work with the keyboard shortcuts", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  const memo = (text) => shop.getByRole("gridcell", { name: text, exact: true });
+
+  await startEditingShopRow(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop shortcut");
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+  await expect(memo("Weekly shop shortcut")).toBeVisible();
+
+  // In a field being edited, Ctrl+Z is the browser's own undo of the typing,
+  // not the grid's
+  await startEditingShopRow(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop typed");
+  const field = shop.getByRole("textbox").nth(1);
+  await expect(field).toHaveValue("Weekly shop typed");
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(field).not.toHaveValue("Weekly shop typed");
+  await page.keyboard.press("Escape");
+  await expect(memo("Weekly shop shortcut")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+
+  // Back on the grid (the cell that was clicked has focus)
+  await shop.getByRole("gridcell").first().click();
+  await undoRedo(page, "ControlOrMeta+Z");
+  await expect(memo("Weekly shop")).toBeVisible();
+  await undoRedo(page, "ControlOrMeta+Shift+Z");
+  await expect(memo("Weekly shop shortcut")).toBeVisible();
+  await undoRedo(page, "ControlOrMeta+Z");
+  await expect(memo("Weekly shop")).toBeVisible();
+  await undoRedo(page, "ControlOrMeta+Y");
+  await expect(memo("Weekly shop shortcut")).toBeVisible();
+  await undoRedo(page, "ControlOrMeta+Z");
+  await expect(memo("Weekly shop")).toBeVisible();
+
+  await page.reload();
+  await expect(memo("Weekly shop")).toBeVisible();
+});
+
+test.describe("when saving an undo fails", () => {
+  // The 500 this test provokes
+  test.use({ allowedProblems: /HTTP 500|status of 500/ });
+
+  test("an error is shown, nothing changes and the step can be retried", async ({ page }) => {
+    test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+    await openTransactions(page, 34);
+    const shop = shopRow(page);
+    const memo = (text) => shop.getByRole("gridcell", { name: text, exact: true });
+
+    await startEditingShopRow(page);
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("Weekly shop failing");
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await saveRowByClickingAway(page);
+    await saved;
+    await expect(memo("Weekly shop failing")).toBeVisible();
+
+    const failing = (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 500, json: { error: "Could not save" } })
+        : route.fallback();
+    await page.route("**/api/transaction", failing);
+    const failed = page.waitForResponse(
+      (response) => response.request().method() === "PATCH" && response.status() === 500,
+    );
+    await page.getByRole("button", { name: "Undo" }).click();
+    await failed;
+    await expect(page.getByRole("alert")).toContainText("Could not save");
+    // Neither the grid nor the server changed, and the step is still there
+    await expect(memo("Weekly shop failing")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
+
+    await page.unroute("**/api/transaction", failing);
+    await undoRedo(page, "Undo");
+    await expect(memo("Weekly shop")).toBeVisible();
+    await page.reload();
+    await expect(memo("Weekly shop")).toBeVisible();
+  });
 });
 
 // Regression: a loader refresh from one undo or redo used to land while the
@@ -213,6 +451,81 @@ test("exporting CSV downloads the transactions", async ({ page }) => {
   expect(csv.split("\n")[0]).toContain("Date");
   expect(csv).toContain("Coffee");
   expect(csv).toContain("Pending card charge");
+});
+
+test("undoing an added transaction deletes it and redoing creates it again", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 35);
+  await page.getByRole("button", { name: "add row" }).click();
+  const newRow = page
+    .getByRole("grid")
+    .getByRole("row")
+    .filter({ has: page.getByRole("gridcell") })
+    .first();
+  await newRow.getByRole("textbox", { name: "Amount" }).click();
+  await page.keyboard.type("-7");
+  await chooseOption(page, newRow, "Envelope", "Dining Out");
+  await chooseOption(page, newRow, "Account", "Cash");
+  await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Undo me");
+  const created = waitForApi(page, "POST", "transaction");
+  await saveRowByClickingAway(page);
+  await created;
+  await expect(page.getByText(/of 36$/)).toBeVisible();
+  const added = page.getByRole("row", { name: /Undo me/ });
+  await expect(added).toHaveCount(1);
+
+  await undoRedo(page, "Undo", "DELETE");
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+  await expect(added).toHaveCount(0);
+  await undoRedo(page, "Redo", "POST");
+  await expect(page.getByText(/of 36$/)).toBeVisible();
+  await expect(added).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByText(/of 36$/)).toBeVisible();
+
+  // Delete it for the tests that follow
+  await expect(added).toHaveCount(1);
+  await added.getByRole("button", { name: "more" }).click();
+  const deleted = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await deleted;
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+});
+
+test("a deleted transaction can be restored and edited, and the edit undone", async ({ page }) => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  await openTransactions(page, 35);
+  const shop = shopRow(page);
+  const memo = (text) => shop.getByRole("gridcell", { name: text, exact: true });
+  const original = await shop.textContent();
+
+  await shop.getByRole("button", { name: "more" }).click();
+  const deleted = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await deleted;
+  await expect(shop).toHaveCount(0);
+
+  await undoRedo(page, "Undo", "POST");
+  await expect(shop).toHaveText(original);
+
+  // Editing the restored row drops the (undone) delete from the history
+  await startEditingShopRow(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop restored");
+  const edited = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await edited;
+  await expect(memo("Weekly shop restored")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
+
+  await undoRedo(page, "Undo");
+  await expect(shop).toHaveText(original);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await page.reload();
+  await expect(shop).toHaveText(original);
+  await expect(page.getByText(/of 35$/)).toBeVisible();
 });
 
 test("deleting a transaction restores the balances", async ({ page }) => {
