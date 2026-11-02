@@ -12,6 +12,20 @@ export const currencyFormatterNoCents = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 0,
 });
 
+/**
+ * Short dollar amounts for chart axes: $0, $600k, $1.2M, -$400k. Whole
+ * dollars below a thousand; one decimal at most, dropped when it is zero.
+ */
+export const compactCurrencyFormatter = (value) => {
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+  const short = (amount, suffix) =>
+    `${sign}$${Number(amount.toFixed(1))}${suffix}`;
+  if (abs >= 1_000_000) return short(abs / 1_000_000, "M");
+  if (abs >= 1_000) return short(abs / 1_000, "k");
+  return `${abs === 0 ? "" : sign}$${Math.round(abs)}`;
+};
+
 export const dataGridCurrency = (value) => {
   if (value === undefined || value === null) return value;
   return currencyFormatter.format(value);
