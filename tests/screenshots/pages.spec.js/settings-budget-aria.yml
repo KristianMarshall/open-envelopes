@@ -3,6 +3,7 @@
     - tab "Budget Config" [selected]
     - tab "Accounts"
     - tab "Vendors"
+    - tab "Display"
   - toolbar:
     - button "Add Group"
     - button "Add Envelope"

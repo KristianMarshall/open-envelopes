@@ -1,6 +1,5 @@
 - main:
   - toolbar:
-    - combobox "Row density": Compact
     - button "Export CSV"
     - button "Add row"
     - button "Got Paid"

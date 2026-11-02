@@ -245,6 +245,42 @@ test.describe("settings", () => {
 
     await expectSnapshots(page, "settings-vendors");
   });
+
+  test("display sets the row density of every table, per device", async ({ page }) => {
+    // The height of the first data row
+    const rowHeight = async () => {
+      const box = await page
+        .getByRole("grid")
+        .getByRole("row")
+        .filter({ has: page.getByRole("gridcell") })
+        .first()
+        .boundingBox();
+      return box.height;
+    };
+
+    await page.goto("/settings/display");
+    const density = page.getByRole("combobox", { name: "Row density" });
+    await expect(density, "compact unless chosen otherwise").toHaveText("Compact");
+    await expectSnapshots(page, "settings-display");
+
+    await page.goto("/transactions");
+    await expect(page.getByRole("gridcell", { name: "Mon, Dec 19, 2022" })).toBeVisible();
+    const compact = await rowHeight();
+
+    await page.goto("/settings/display");
+    await density.click();
+    await page.getByRole("option", { name: "Comfortable" }).click();
+    await expect(density).toHaveText("Comfortable");
+
+    // It applies to every grid, and survives a reload (it is saved in the browser)
+    for (const path of ["/transactions", "/envelope-transfer", "/settings/vendors"]) {
+      await page.goto(path);
+      await expect(page.getByRole("grid").getByRole("gridcell").first()).toBeVisible();
+      expect(await rowHeight(), `row height on ${path}`).toBeGreaterThan(compact);
+    }
+    await page.goto("/settings/display");
+    await expect(density).toHaveText("Comfortable");
+  });
 });
 
 test("unknown routes show the error page in the app layout", async ({

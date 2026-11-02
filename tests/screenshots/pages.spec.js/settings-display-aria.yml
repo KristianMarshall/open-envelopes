@@ -1,0 +1,10 @@
+- main:
+  - tablist "settings nav tabs":
+    - tab "Budget Config"
+    - tab "Accounts"
+    - tab "Vendors"
+    - tab "Display" [selected]
+  - heading "Display" [level=2]
+  - text: Row density
+  - combobox "Row density": Compact
+  - paragraph: The height of the rows in every table. Saved on this device only.

@@ -26,23 +26,15 @@ const {
 // `pages` the pages (or navigation checks) it affects and `devices` the
 // project device names (support/devices.cjs). `audit` names the audit item the
 // fix belongs to.
-const KNOWN_DEFECTS = [
-  {
-    audit: "AUDIT #3 (right sidebar overlays the page)",
-    check: "overflow",
-    pages: ["transactions"],
-    devices: ["laptop"],
-    reason:
-      "the fixed 300px accounts and envelopes sidebar covers the grid's right side, and <main> scrolls sideways behind it",
-  },
-  {
-    audit: "AUDIT #20 (settings tabs run off the screen)",
-    check: "navigation",
-    pages: ["pages"],
-    devices: ["phone-360", "phone-390"],
-    reason: "the settings tabs don't scroll, so the Vendors tab is cut off",
-  },
-];
+// None left: items 17 and 20 are fixed, and item 3 is intended (below).
+const KNOWN_DEFECTS = [];
+
+// Not defects: the user decided these are intended.
+// AUDIT #3: from 1050px the accounts and envelopes panel opens by default and
+// overlays the right of the Transactions grid at laptop widths (1050 to about
+// 1500px). The user's decision is that this is intended: it only opens by
+// default when there's room, the content scrolls, and the panel can be closed.
+const INTENDED_OVERFLOW = [{ page: "transactions", device: "laptop" }];
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 
@@ -81,6 +73,10 @@ for (const pageDef of PAGES) {
   test(`${pageDef.name} doesn't scroll sideways`, async ({ page }, testInfo) => {
     const device = deviceOf(testInfo);
     expectKnownDefect("overflow", pageDef.name, device);
+    test.skip(
+      INTENDED_OVERFLOW.some((entry) => entry.page === pageDef.name && entry.device === device.name),
+      "the user decided the open envelope panel over the grid is intended (AUDIT #3)",
+    );
     await openPage(page, pageDef);
 
     const layout = await settledLayout(page);
@@ -216,6 +212,7 @@ test.describe("navigation", () => {
   const settingsTabs = [
     ["settings-accounts", "Accounts"],
     ["settings-vendors", "Vendors"],
+    ["settings-display", "Display"],
     ["settings-budget", "Budget Config"],
   ];
 
@@ -236,18 +233,22 @@ test.describe("navigation", () => {
 
     for (const [pageName, tabName] of settingsTabs) {
       const tab = page.getByRole("tab", { name: tabName });
-      // The tabs don't scroll, so a tab cut off by the edge of the tab bar
-      // can't be reached
-      const { tabRight, barRight } = await tab.evaluate((element) => ({
-        tabRight: element.getBoundingClientRect().right,
-        barRight: element.closest(".MuiTabs-scroller").getBoundingClientRect().right,
-      }));
-      expect(tabRight, `the "${tabName}" tab runs past the end of the tab bar`).toBeLessThanOrEqual(
-        barRight + 1,
-      );
+      // The tabs scroll when they don't fit, so pressing one scrolls it into
+      // view; it must then lie inside the tab bar rather than past its edge
       await press(tab, device);
       await expect.poll(() => new URL(page.url()).pathname).toBe(pageNamed(pageName).path);
       await pageNamed(pageName).ready(page);
+      await expect
+        .poll(
+          () =>
+            tab.evaluate((element) => {
+              const tabBox = element.getBoundingClientRect();
+              const barBox = element.closest(".MuiTabs-scroller").getBoundingClientRect();
+              return tabBox.left >= barBox.left - 1 && tabBox.right <= barBox.right + 1;
+            }),
+          { message: `the "${tabName}" tab runs past the end of the tab bar` },
+        )
+        .toBe(true);
     }
   });
 
@@ -278,5 +279,81 @@ test.describe("navigation", () => {
         await expect(heading).toBeHidden();
       }
     }
+  });
+});
+
+test.describe("top bar and toolbars", () => {
+  test("the app title fits the top bar", async ({ page }, testInfo) => {
+    const device = deviceOf(testInfo);
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
+    // screenshot.css hides this title in screenshots, so check it here
+    const title = page.locator("header .MuiTypography-h6");
+    const { clientWidth, scrollWidth, text } = await title.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      // The title's own text, without the version beside it
+      text: [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent)
+        .join("")
+        .trim(),
+    }));
+    expect(scrollWidth, "the title is cut off").toBeLessThanOrEqual(clientWidth);
+    // Below the sm breakpoint (600px) the name is shortened to make room. The
+    // development build adds " - Development" on wider screens only.
+    if (device.width < 600) expect(text).toBe("EB");
+    else expect(text).toMatch(/^Envelope Budget/);
+    // The logo and the version stay
+    await expect(title.getByText(/^v\d+\.\d+\.\d+/)).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("img", { name: "logo" })).toBeVisible();
+  });
+
+  // Grids with labelled toolbar buttons: below 600px they are icons (named by
+  // aria-label, with a tooltip) so the toolbar fits
+  for (const [pageName, buttons] of [
+    ["transactions", ["add row"]],
+    ["envelope-transfer", ["Add row", "Got Paid"]],
+    ["settings-budget", ["Add Group", "Add Envelope"]],
+    ["settings-accounts", ["Add Account"]],
+    ["settings-vendors", ["Add Vendor"]],
+  ]) {
+    test(`${pageName} toolbar fits and keeps its buttons`, async ({ page }, testInfo) => {
+      const device = deviceOf(testInfo);
+      await openPage(page, PAGES.find((pageDef) => pageDef.name === pageName));
+      const toolbar = page.getByRole("toolbar").first();
+      await expect(toolbar).toBeVisible();
+      for (const name of buttons)
+        await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+
+      // Nothing sticks out past the toolbar's right edge
+      const { edge, widest } = await toolbar.evaluate((element) => ({
+        edge: element.getBoundingClientRect().right,
+        widest: Math.max(
+          0,
+          ...[...element.querySelectorAll("button")].map((child) => child.getBoundingClientRect().right),
+        ),
+      }));
+      expect(widest, "a toolbar control runs past the toolbar").toBeLessThanOrEqual(edge + 1);
+
+      // Icon-only below 600px: the label is a tooltip, not text
+      const text = (await page.getByRole("button", { name: buttons[0], exact: true }).innerText()).trim();
+      if (device.width < 600) expect(text, "icon-only button").toBe("");
+      else expect(text.toLowerCase()).toBe(buttons[0].toLowerCase());
+    });
+  }
+
+  test("the vendors grid fills the width", async ({ page }) => {
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-vendors"));
+    const { gridWidth, availableWidth } = await page.getByRole("grid").evaluate((element) => {
+      const main = document.querySelector("main");
+      const style = getComputedStyle(main);
+      return {
+        gridWidth: element.getBoundingClientRect().width,
+        availableWidth: main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      };
+    });
+    // The Vendor Name column stretches, so the table is as wide as the page
+    // (the content is capped at the xl breakpoint's 1536px)
+    expect(gridWidth).toBeGreaterThanOrEqual(Math.min(availableWidth, 1536) - 2);
   });
 });

@@ -3,6 +3,7 @@
     - tab "Budget Config"
     - tab "Accounts"
     - tab "Vendors" [selected]
+    - tab "Display"
   - toolbar:
     - button "Add Vendor"
     - button "Search"

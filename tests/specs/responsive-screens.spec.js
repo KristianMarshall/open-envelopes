@@ -123,6 +123,11 @@ sharedPageTest("settings-vendors", async ({ page }, testInfo) => {
   await expectScreenshot(page, testInfo, "settings-vendors", { fullPage: true });
 });
 
+sharedPageTest("settings-display", async ({ page }, testInfo) => {
+  await openPage(page, pageDef("settings-display"));
+  await expectScreenshot(page, testInfo, "settings-display", { fullPage: true });
+});
+
 sharedPageTest("error-404", async ({ page }, testInfo) => {
   await openPage(page, pageDef("error-404"));
   await expectScreenshot(page, testInfo, "error-404", { fullPage: true });

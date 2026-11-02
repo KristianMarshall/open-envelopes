@@ -79,6 +79,14 @@ const PAGES = [
     },
   },
   {
+    name: "settings-display",
+    path: "/settings/display",
+    ready: async (page) => {
+      await expect(settingsTab(page, "Display")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Row density" })).toBeVisible();
+    },
+  },
+  {
     name: "error-404",
     path: "/does-not-exist",
     ready: (page) => expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible(),
