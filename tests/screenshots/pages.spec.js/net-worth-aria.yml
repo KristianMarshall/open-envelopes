@@ -32,6 +32,8 @@
   - toolbar:
     - button "Settings"
     - button "Add entry"
+    - button "Undo" [disabled]
+    - button "Redo" [disabled]
   - grid:
     - rowgroup:
       - row "Date Sort Amount Item Memo":

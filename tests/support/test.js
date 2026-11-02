@@ -33,6 +33,8 @@ const COMMUNITY_SNAPSHOTS = new Set([
   "transactions-add-row",
   "envelope-transfer",
   "envelopes-closed",
+  "net-worth",
+  "net-worth-settings",
 ]);
 const snapshotName = (name) =>
   MUI_X_PLAN === "community" && COMMUNITY_SNAPSHOTS.has(name) ? `${name}-community` : name;

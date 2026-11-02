@@ -1070,6 +1070,184 @@ test("changing an item's type re-signs its entries, in every open session", asyn
   await context.close();
 });
 
+test.describe("Net Worth undo and redo", () => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  // The Boat liability entry made above: -$8,000 owed, dated Dec 20, 2022
+  const boatRow = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const boatEntry = async (page) => {
+    const items = await getJson(page, "networth/category");
+    const { netWorthCatID } = items.find((item) => item.netWorthCatName === "Boat");
+    return (await getJson(page, "networth")).find((entry) => entry.netWorthCatID === netWorthCatID);
+  };
+  const storedEntry = async (page, id) => (await getJson(page, "networth")).find((entry) => entry.netWorthID === id);
+  const undoRedoNetWorth = async (page, how, method = "PATCH") => {
+    const saved = waitForApi(page, method, "networth");
+    await page.getByRole("button", { name: how }).click();
+    await saved;
+  };
+  const startEditing = (page, id) => boatRow(page, id).getByRole("gridcell").nth(3).dblclick();
+  const saveWithEnter = async (page, method = "PATCH") => {
+    // The text editor debounces input; pause as a user would before Enter
+    await page.waitForTimeout(500);
+    const saved = waitForApi(page, method, "networth");
+    await page.keyboard.press("Enter");
+    await saved;
+  };
+
+  test("undo and redo cover the memo and a liability's amount, keeping it owed", async ({ page }) => {
+    await openNetWorth(page);
+    const boat = await boatEntry(page);
+    expect(boat.netWorthAmt).toBe(-8000);
+    const entry = boatRow(page, boat.netWorthID);
+    const netWorth = figure(page, "Net worth");
+    await expect(netWorth).toContainText("$187,595.64");
+
+    // Typed as a positive number, the debt is stored negative: $1,000 more owed
+    await startEditing(page, boat.netWorthID);
+    await entry.getByRole("textbox", { name: "Amount" }).fill("9000");
+    await entry.getByRole("gridcell").nth(3).getByRole("textbox").fill("Dealer refinanced");
+    await saveWithEnter(page);
+    await expect(entry).toContainText("-$9,000.00");
+    await expect(entry).toContainText("Dealer refinanced");
+    await expect(netWorth).toContainText("$186,595.64");
+    expect((await storedEntry(page, boat.netWorthID)).netWorthAmt).toBe(-9000);
+
+    // One step undoes the whole edit, and the figures follow
+    await undoRedoNetWorth(page, "Undo");
+    await expect(entry).toContainText("-$8,000.00");
+    await expect(entry).toContainText("Dealer finance");
+    await expect(netWorth).toContainText("$187,595.64");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+
+    await undoRedoNetWorth(page, "Redo");
+    await expect(entry).toContainText("-$9,000.00");
+    await expect(netWorth).toContainText("$186,595.64");
+    expect((await storedEntry(page, boat.netWorthID)).netWorthAmt).toBe(-9000);
+    await page.reload();
+    await expect(entry).toContainText("Dealer refinanced");
+
+    // Leave the entry as it was found (a new history after the reload)
+    await startEditing(page, boat.netWorthID);
+    await entry.getByRole("textbox", { name: "Amount" }).fill("-8000");
+    await entry.getByRole("gridcell").nth(3).getByRole("textbox").fill("Dealer finance");
+    await saveWithEnter(page);
+    await expect(entry).toContainText("Dealer finance");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+  });
+
+  test("undo and redo cover the date and moving an entry to an asset, which flips its sign", async ({ page }) => {
+    await openNetWorth(page);
+    const boat = await boatEntry(page);
+    const entry = boatRow(page, boat.netWorthID);
+    await expect(entry).toContainText("Tue, Dec 20, 2022");
+
+    await startEditing(page, boat.netWorthID);
+    await entry.getByRole("spinbutton", { name: "Day" }).click();
+    await page.keyboard.type("19");
+    await entry.getByRole("combobox", { name: "Item" }).fill("Inv");
+    await page.getByRole("option", { name: "Investments", exact: true }).click();
+    const saved = waitForApi(page, "PATCH", "networth");
+    await page.keyboard.press("Enter");
+    await saved;
+    // As an asset the $8,000 is worth that, not owed
+    await expect(entry).toContainText("Mon, Dec 19, 2022");
+    await expect(entry).toContainText("$8,000.00 Investments");
+    await expect(entry).not.toContainText("-$8,000.00");
+    const moved = await storedEntry(page, boat.netWorthID);
+    expect(moved.netWorthAmt).toBe(8000);
+    expect(moved.netWorthDate).toBe("2022-12-19");
+
+    // Undo puts the date, the item and the owed (negative) amount back
+    await undoRedoNetWorth(page, "Undo");
+    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+    await expect(figure(page, "Net worth")).toContainText("$187,595.64");
+
+    await undoRedoNetWorth(page, "Redo");
+    await expect(entry).toContainText("Mon, Dec 19, 2022 $8,000.00 Investments");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(moved);
+
+    await undoRedoNetWorth(page, "Undo");
+    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat");
+    await page.reload();
+    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat Dealer finance");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+  });
+
+  test("undoing an added entry deletes it and redoing creates it again with the same ID", async ({ page }) => {
+    await openNetWorth(page);
+    const before = await getJson(page, "networth");
+    await page.getByRole("button", { name: "Add entry" }).click();
+    const newRow = newEntryRow(page);
+    await newRow.getByRole("textbox", { name: "Amount" }).fill("1234");
+    await newRow.getByRole("combobox", { name: "Item" }).fill("Inv");
+    await page.getByRole("option", { name: "Investments", exact: true }).click();
+    await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Undo me");
+    await saveWithEnter(page, "POST");
+    const added = row(page, "Tue, Dec 20, 2022 \\$1,234\\.00 Investments Undo me");
+    await expect(added).toBeVisible();
+    const created = (await getJson(page, "networth")).find((entry) => entry.netWorthMemo === "Undo me");
+    expect(await getJson(page, "networth")).toHaveLength(before.length + 1);
+    const withEntry = await figure(page, "Net worth").textContent();
+
+    await undoRedoNetWorth(page, "Undo", "DELETE");
+    await expect(added).toHaveCount(0);
+    expect(await getJson(page, "networth")).toEqual(before);
+    await expect(figure(page, "Net worth")).toContainText("$187,595.64");
+
+    await undoRedoNetWorth(page, "Redo", "POST");
+    await expect(added).toBeVisible();
+    expect(await storedEntry(page, created.netWorthID)).toEqual(created);
+    await expect(figure(page, "Net worth")).toHaveText(withEntry);
+
+    // Leave the data as it was
+    await undoRedoNetWorth(page, "Undo", "DELETE");
+    await expect(added).toHaveCount(0);
+    await page.reload();
+    await expect(added).toHaveCount(0);
+    expect(await getJson(page, "networth")).toEqual(before);
+  });
+
+  test("a deleted entry is restored with its ID and sign, and deleted again by redo", async ({ page }) => {
+    await openNetWorth(page);
+    const boat = await boatEntry(page);
+    const entry = boatRow(page, boat.netWorthID);
+    const before = await getJson(page, "networth");
+
+    const deleted = waitForApi(page, "DELETE", "networth");
+    await entry.getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(entry).toHaveCount(0);
+    // Boat's $8,000 is no longer owed
+    await expect(figure(page, "Net worth")).toContainText("$195,595.64");
+
+    await undoRedoNetWorth(page, "Undo", "POST");
+    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat Dealer finance");
+    await expect(figure(page, "Net worth")).toContainText("$187,595.64");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+    expect(await getJson(page, "networth")).toHaveLength(before.length);
+
+    await undoRedoNetWorth(page, "Redo", "DELETE");
+    await expect(entry).toHaveCount(0);
+    expect(await storedEntry(page, boat.netWorthID)).toBeUndefined();
+
+    await undoRedoNetWorth(page, "Undo", "POST");
+    await page.reload();
+    await expect(entry).toContainText("-$8,000.00");
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+  });
+
+  test("the API creates an entry under an old ID only while the ID is free", async ({ page }) => {
+    const boat = await boatEntry(page);
+    const response = await page.request.post("/api/networth", {
+      data: { ...boat, netWorthAmt: -1 },
+    });
+    expect(response.status()).toBe(400);
+    expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
+  });
+});
+
 test("settings add, rename, hide and delete assets and liabilities", async ({ page }) => {
   await openNetWorth(page);
   await toolbarButton(page, "Settings").click();
