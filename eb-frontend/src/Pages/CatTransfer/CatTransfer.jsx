@@ -6,6 +6,7 @@ import {
   ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
+import { useGridRowHistory } from "#mui-x/gridHistory";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
@@ -20,6 +21,12 @@ import { Stack } from "@mui/system";
 import useSSEvents from "../../Hooks/useSSEvents";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
+
+const getCatTransferRowId = (row) => row.gridRowID ?? row.catTranID;
+
+const toISODate = (date) =>
+  DateTime.isDateTime(date) ? date.toISODate() : date;
 
 // Stable fallback, so the grid doesn't reset its rows on every render
 const NO_ROWS = [];
@@ -57,7 +64,7 @@ async function saveCatTransferRow(updatedRow) {
       url: "envelope-transfer",
       body: {
         ...updatedRow,
-        catTranDate: updatedRow.catTranDate.toISODate(),
+        catTranDate: toISODate(updatedRow.catTranDate),
         newRow: undefined,
         catTranID: undefined,
         gridRowID: undefined,
@@ -72,7 +79,7 @@ async function saveCatTransferRow(updatedRow) {
       url: "envelope-transfer",
       body: {
         ...updatedRow,
-        catTranDate: updatedRow.catTranDate.toISODate(),
+        catTranDate: toISODate(updatedRow.catTranDate),
         newRow: undefined,
         gridRowID: undefined,
       },
@@ -81,13 +88,32 @@ async function saveCatTransferRow(updatedRow) {
   return updatedRow;
 }
 
-async function deleteCatTransferRow(row, apiRef, revalidator) {
+// Puts a deleted transfer back under its old ID (for undoing a delete)
+async function restoreCatTransferRow(row) {
+  await fetchWrapper({
+    method: "POST",
+    url: "envelope-transfer",
+    body: {
+      ...row,
+      catTranDate: toISODate(row.catTranDate),
+      newRow: undefined,
+      gridRowID: undefined,
+    },
+  });
+}
+
+async function deleteSavedCatTransfer(catTranID) {
+  await fetchWrapper({
+    method: "DELETE",
+    url: "envelope-transfer",
+    body: { id: catTranID },
+  });
+}
+
+async function deleteCatTransferRow(row, apiRef, revalidator, history) {
   if (!row.newRow) {
-    await fetchWrapper({
-      method: "DELETE",
-      url: "envelope-transfer",
-      body: { id: row.catTranID },
-    });
+    await deleteSavedCatTransfer(row.catTranID);
+    history.recordDelete(row);
     //TODO still bad
     revalidator.revalidate();
   }
@@ -138,6 +164,7 @@ function TableToolbar({ apiRef, autoTransferTotal, setSnackbar }) {
             else revalidator.revalidate();
           }}
         />
+        <UndoRedoButtons />
       </Stack>
       <DataGridQuickFilter
         label="Search transfers"
@@ -153,6 +180,19 @@ export default function CatTransfer() {
   useSSEvents(apiRef, "categoryTransfer", "catTranID");
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+  // Undo/redo (Premium only): edits, deletes and added rows. "Got Paid" adds
+  // several rows at once through SQL, so it isn't covered
+  const history = useGridRowHistory(apiRef, {
+    getRowId: getCatTransferRowId,
+    isNewRow: (row) => Boolean(row.newRow),
+    ignoreFields: ["newRow", "gridRowID"],
+    save: (row) => saveCatTransferRow({ ...row, newRow: false }),
+    restore: restoreCatTransferRow,
+    remove: (row) => deleteSavedCatTransfer(row.catTranID),
+    onChange: () => revalidator.revalidate(),
+    onError: (error) =>
+      setSnackbar({ children: error.message, severity: "error" }),
+  });
 
   const columns = [
     {
@@ -224,7 +264,7 @@ export default function CatTransfer() {
             icon={<Delete />}
             label="Delete"
             onClick={() => {
-              deleteCatTransferRow(params.row, apiRef, revalidator);
+              deleteCatTransferRow(params.row, apiRef, revalidator, history);
             }}
             showInMenu
           />
@@ -237,7 +277,7 @@ export default function CatTransfer() {
     <>
       <StripedDataGrid
         apiRef={apiRef}
-        getRowId={(row) => row.gridRowID ?? row.catTranID}
+        getRowId={getCatTransferRowId}
         rows={catTransfer ?? NO_ROWS}
         columns={columns}
         showToolbar
@@ -254,11 +294,13 @@ export default function CatTransfer() {
         editMode="row"
         // checkboxSelection
         disableRowSelectionOnClick
+        historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
             const savedRow = await saveCatTransferRow(updatedRow);
             //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
             revalidator.revalidate();
+            history.recordSave(savedRow, originalRow);
             return savedRow;
           } else return originalRow;
         }}
