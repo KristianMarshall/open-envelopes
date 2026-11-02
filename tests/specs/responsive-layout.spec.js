@@ -168,7 +168,7 @@ test("net worth on a small screen charts six months with the legend off until as
   expect(first.y, "legend is below the plot").toBeGreaterThan(plot.y);
   expect(second.y, "legend items share a row").toBeLessThan(first.y + first.height);
   const { chartWidth, plotWidth } = await chart.evaluate((element) => ({
-    chartWidth: element.closest('[class*="MuiChartsWrapper"]').getBoundingClientRect().width,
+    chartWidth: (element.closest('[class*="MuiChartsWrapper"]') ?? element.parentElement).getBoundingClientRect().width,
     plotWidth: element
       .querySelector('[class*="MuiChartsAxis-directionX"] [class*="MuiChartsAxis-line"]')
       .getBoundingClientRect().width,
