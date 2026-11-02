@@ -28,8 +28,14 @@ const getCatTransferRowId = (row) => row.gridRowID ?? row.catTranID;
 const toISODate = (date) =>
   DateTime.isDateTime(date) ? date.toISODate() : date;
 
-// Stable fallback, so the grid doesn't reset its rows on every render
-const NO_ROWS = [];
+// Adds the transfers the grid doesn't have yet, e.g. the ones "Got Paid" made
+async function addNewTransfers(apiRef) {
+  const transfers = await fetchWrapper({ url: "envelope-transfer" });
+  const newTransfers = transfers.filter(
+    (transfer) => !apiRef.current.getRow(transfer.catTranID),
+  );
+  apiRef.current.updateRows(newTransfers);
+}
 
 async function autoCatTrans() {
   const result = await fetchWrapper({
@@ -161,7 +167,10 @@ function TableToolbar({ apiRef, autoTransferTotal, setSnackbar }) {
                 children: "No transfers to make",
                 severity: "info",
               });
-            else revalidator.revalidate();
+            else {
+              await addNewTransfers(apiRef);
+              revalidator.revalidate();
+            }
           }}
         />
         <UndoRedoButtons />
@@ -180,6 +189,11 @@ export default function CatTransfer() {
   useSSEvents(apiRef, "categoryTransfer", "catTranID");
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+  // The rows are the loader's at first; after that the grid keeps them current
+  // (edits, SSE events, "Got Paid"). Following every loader refresh would
+  // replace them with a response that can be older than an undo, and the
+  // grid's undo history would discard its steps
+  const [tableData] = useState(catTransfer ?? []);
   // Undo/redo (Premium only): edits, deletes and added rows. "Got Paid" adds
   // several rows at once through SQL, so it isn't covered
   const history = useGridRowHistory(apiRef, {
@@ -278,7 +292,7 @@ export default function CatTransfer() {
       <StripedDataGrid
         apiRef={apiRef}
         getRowId={getCatTransferRowId}
-        rows={catTransfer ?? NO_ROWS}
+        rows={tableData}
         columns={columns}
         showToolbar
         pageSizeOptions={[5]}
