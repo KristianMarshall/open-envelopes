@@ -113,7 +113,9 @@ function TableToolbar({ apiRef, autoTransferTotal, setSnackbar }) {
           label="Add row"
           Icon={Add}
           size="small"
-          onClick={() => insertCatTransferRow(apiRef, nextCatTranIDRef.current--)}
+          onClick={() =>
+            insertCatTransferRow(apiRef, nextCatTranIDRef.current--)
+          }
         />
         <ToolbarActionButton
           label="Got Paid"

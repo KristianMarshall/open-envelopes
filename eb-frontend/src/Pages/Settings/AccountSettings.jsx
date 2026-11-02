@@ -23,7 +23,11 @@ import ToolbarActionButton from "../../Components/ToolbarActionButton";
 function TableToolbar({ addAccount }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <ToolbarActionButton label="Add Account" Icon={Add} onClick={addAccount} />
+      <ToolbarActionButton
+        label="Add Account"
+        Icon={Add}
+        onClick={addAccount}
+      />
     </Toolbar>
   );
 }
