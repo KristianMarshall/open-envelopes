@@ -102,7 +102,10 @@ async function createNetWorthTransaction(transaction, triggeringSessionID) {
 
   // An entry can be created with its old ID, to bring back one that was
   // deleted (undo of a delete, redo of an add)
-  if (transaction.netWorthID !== undefined && transaction.netWorthID !== null) {
+  if (
+    transaction.netWorthID !== undefined &&
+    transaction.netWorthID !== null
+  ) {
     const id = Number(transaction.netWorthID);
     if (!Number.isInteger(id) || id < 1)
       throw new ApiError(400, "Invalid net worth transaction ID provided.");
