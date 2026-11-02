@@ -14,29 +14,16 @@ import {
   GridActionsCell,
   GridActionsCellItem,
   Toolbar,
-  ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
+import ToolbarActionButton from "../../Components/ToolbarActionButton";
 
 function TableToolbar({ addAccount }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Add />}
-            onClick={(event) => {
-              props.onClick?.(event);
-              addAccount();
-            }}
-          >
-            Add Account
-          </Button>
-        )}
-      />
+      <ToolbarActionButton label="Add Account" Icon={Add} onClick={addAccount} />
     </Toolbar>
   );
 }
@@ -175,7 +162,6 @@ export function AccountSettings() {
         rows={accounts}
         columns={columns}
         getRowId={(row) => row.accountID}
-        density="compact"
         editMode="row"
         autoPageSize
         disableRowSelectionOnClick

@@ -1,35 +1,21 @@
 import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { useRef } from "react";
-import { Button } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
   GridActionsCellItem,
   Toolbar,
-  ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { Add, Delete } from "@mui/icons-material";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
+import ToolbarActionButton from "../../Components/ToolbarActionButton";
 
 function TableToolbar({ addVendor }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Add />}
-            onClick={(event) => {
-              props.onClick?.(event);
-              addVendor();
-            }}
-          >
-            Add Vendor
-          </Button>
-        )}
-      />
+      <ToolbarActionButton label="Add Vendor" Icon={Add} onClick={addVendor} />
       <DataGridQuickFilter
         label="Search vendors"
         clearLabel="Clear vendor search"
@@ -98,7 +84,8 @@ export function VendorSettings() {
       field: "vendorName",
       headerName: "Vendor Name",
       type: "string",
-      width: 150,
+      flex: 1,
+      minWidth: 150,
       editable: true,
       sortable: false,
       preProcessEditCellProps: (params) => {
@@ -137,7 +124,6 @@ export function VendorSettings() {
       rows={vendors}
       columns={columns}
       getRowId={(row) => row.vendorID}
-      density="compact"
       editMode="row"
       //checkboxSelection
       autoPageSize

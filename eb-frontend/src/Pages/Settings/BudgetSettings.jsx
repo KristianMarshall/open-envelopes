@@ -3,14 +3,13 @@ import {
   GridActionsCellItem,
   GridRowModes,
   Toolbar as DataGridToolbar,
-  ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import Grid from "@mui/material/Grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { Add, Delete } from "@mui/icons-material";
+import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
 import { useRef, useState } from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
 import {
@@ -26,37 +25,21 @@ import {
   useTheme,
 } from "@mui/material";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
+import ToolbarActionButton from "../../Components/ToolbarActionButton";
 
 function TableToolbar({ addCategory, addHeader }) {
   return (
     <DataGridToolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Add />}
-            onClick={(event) => {
-              props.onClick?.(event);
-              addHeader();
-            }}
-          >
-            Add Group
-          </Button>
-        )}
+      <ToolbarActionButton
+        label="Add Group"
+        Icon={Add}
+        compactIcon={CreateNewFolder}
+        onClick={addHeader}
       />
-      <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Add />}
-            onClick={(event) => {
-              props.onClick?.(event);
-              addCategory(2);
-            }}
-          >
-            Add Envelope
-          </Button>
-        )}
+      <ToolbarActionButton
+        label="Add Envelope"
+        Icon={Add}
+        onClick={() => addCategory(2)}
       />
     </DataGridToolbar>
   );
@@ -287,7 +270,6 @@ export function BudgetSettings() {
             columns={columns}
             //autoPageSize
             autoHeight
-            density="compact"
             editMode="row"
             //checkboxSelection
             disableRowSelectionOnClick

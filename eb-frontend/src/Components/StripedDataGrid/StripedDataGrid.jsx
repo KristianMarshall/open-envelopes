@@ -65,18 +65,21 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
 }));
 
 const calcTableWidth = (columns, visibilityModel) => {
+  const visibleColumns = columns.filter(
+    (column) => visibilityModel?.[column.field] !== false,
+  );
+  // A flex column stretches to fill the grid, so there is no total width to
+  // cap the table at
+  if (visibleColumns.some((column) => column.flex)) return undefined;
   return (
-    columns.reduce((sum, column) => {
-      if (visibilityModel?.[column.field] === false) return sum;
-      else return column.width + sum + 2;
-    }, 0) + "px"
+    visibleColumns.reduce((sum, column) => column.width + sum + 2, 0) + "px"
   );
 };
 
 const StripedDataGrid = ({ ...props }) => {
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
-  const { setSnackbar } = use(StateContext);
+  const { setSnackbar, density } = use(StateContext);
 
   const [tableWidth, setTableWidth] = useState(() =>
     calcTableWidth(
@@ -98,13 +101,17 @@ const StripedDataGrid = ({ ...props }) => {
         // and changes nothing there), but Pro and Premium only do with it
         pagination
         {...props}
+        // One setting (Settings > Display) for every table, so a page can't
+        // choose its own
+        density={density}
         onProcessRowUpdateError={(params) => {
           if (params.message !== "new row")
             setSnackbar({ children: params.message, severity: "error" });
         }}
-        onColumnVisibilityModelChange={(newModel) =>
-          setTableWidth(calcTableWidth(props.columns, newModel))
-        }
+        onColumnVisibilityModelChange={(newModel, details) => {
+          setTableWidth(calcTableWidth(props.columns, newModel));
+          props.onColumnVisibilityModelChange?.(newModel, details);
+        }}
         getRowClassName={(params) => {
           let classes = [];
           classes.push(

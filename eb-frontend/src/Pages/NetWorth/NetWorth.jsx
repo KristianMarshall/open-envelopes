@@ -627,7 +627,6 @@ export default function NetWorth() {
         rows={rows}
         columns={columns}
         getRowId={(row) => row.netWorthID}
-        density="compact"
         editMode="row"
         autoPageSize
         disableRowSelectionOnClick

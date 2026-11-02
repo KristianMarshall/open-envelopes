@@ -110,6 +110,14 @@ export const mainRoutes = [
               };
             },
           },
+          {
+            path: "display",
+            errorElement: <Error />,
+            async lazy() {
+              const module = await import("../Pages/Settings");
+              return { Component: module.DisplaySettings };
+            },
+          },
         ],
       },
       {

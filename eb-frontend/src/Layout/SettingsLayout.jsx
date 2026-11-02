@@ -8,6 +8,8 @@ export default function SettingsLayout() {
     <>
       <Tabs
         value={location.pathname}
+        variant="scrollable"
+        scrollButtons="auto"
         sx={{
           mb: 2,
           position: "sticky",
@@ -35,6 +37,13 @@ export default function SettingsLayout() {
           value={"/settings/vendors"}
           label="Vendors"
           to={"vendors"}
+          component={Link}
+          nativeButton={false}
+        />
+        <Tab
+          value={"/settings/display"}
+          label="Display"
+          to={"display"}
           component={Link}
           nativeButton={false}
         />

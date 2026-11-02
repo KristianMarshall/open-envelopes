@@ -56,3 +56,4 @@ export async function vendorLoader() {
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
+export { DisplaySettings } from "./DisplaySettings";

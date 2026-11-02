@@ -17,6 +17,7 @@ import { Container } from "@mui/system";
 import { StateContext } from "../Context";
 import mainTheme from "../Theme/MainTheme";
 import { Login } from "../Pages/Login";
+import useGridDensity from "../Hooks/useGridDensity";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
@@ -32,6 +33,7 @@ export default function MainLayout() {
   const [darkMode, setDarkMode] = useState(prefersDarkMode);
   const [snackbar, setSnackbar] = useState(null);
   const [loginOpen, setLoginOpen] = useState(userError ? true : false);
+  const [density, setDensity] = useGridDensity();
 
   const theme = useMemo(
     () =>
@@ -99,6 +101,8 @@ export default function MainLayout() {
             setRightSidebarOpen,
             setSnackbar,
             setLoginOpen,
+            density,
+            setDensity,
             eventCallbacks: eventCallbacksRef,
           }}
         >
@@ -120,7 +124,10 @@ export default function MainLayout() {
             >
               <Container maxWidth="xl" disableGutters>
                 <Toolbar />
-                <Outlet />
+                {/* A gap under the top bar on phones, where the content would otherwise touch it */}
+                <Box sx={{ pt: { xs: 1, sm: 0 } }}>
+                  <Outlet />
+                </Box>
               </Container>
             </Box>
           </Box>

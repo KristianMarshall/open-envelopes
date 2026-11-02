@@ -8,7 +8,7 @@ import {
   Undo,
   Redo,
 } from "@mui/icons-material";
-import { Box, Button, Tooltip } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
 import {
   useGridApiContext,
   useGridApiRef,
@@ -27,6 +27,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
+import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import {
   dateColumn,
   categoryColumn,
@@ -177,20 +178,11 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
 function TransactionsToolbar({ onAddRow }) {
   return (
     <Toolbar sx={{ gap: 1, px: 1 }}>
-      <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Add />}
-            size="small"
-            onClick={(event) => {
-              props.onClick?.(event);
-              onAddRow();
-            }}
-          >
-            add row
-          </Button>
-        )}
+      <ToolbarActionButton
+        label="add row"
+        Icon={Add}
+        size="small"
+        onClick={onAddRow}
       />
       <ColumnsPanelTrigger
         render={(props) => (
@@ -433,7 +425,6 @@ export default function Transactions() {
         rows={tableData}
         columns={columns}
         autoPageSize
-        density="compact"
         editMode="row"
         disableRowSelectionOnClick
         sx={{
@@ -474,7 +465,6 @@ export default function Transactions() {
               newRow: false,
             },
           },
-          density: "comfortable",
         }}
       />
     </Box>

@@ -216,7 +216,6 @@ export default function Dashboard() {
         showToolbar
         //autoPageSize
         autoHeight
-        density="compact"
         editMode="row"
         //checkboxSelection
         disableRowSelectionOnClick
