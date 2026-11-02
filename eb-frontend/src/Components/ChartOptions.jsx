@@ -1,9 +1,8 @@
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
 
 /**
- * Compact Legend and Stack toggles for a chart on a small screen, where the
- * switches used on wider screens take too much room. Each toggle reports its
- * new state through its own callback.
+ * Legend and Stack toggles for the charts on Net Worth and Account Reports.
+ * Each toggle reports its new state through its own callback.
  */
 export default function ChartOptions({
   legend,

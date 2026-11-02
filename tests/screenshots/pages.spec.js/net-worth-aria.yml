@@ -8,10 +8,9 @@
   - group "Liabilities":
     - paragraph: Liabilities
     - paragraph: "-$327,395.00"
-  - switch "Legend" [checked]
-  - text: Legend
-  - switch "Stack" [checked]
-  - text: Stack
+  - group "Chart options":
+    - button "Legend" [pressed]
+    - button "Stack" [pressed]
   - heading "December 2022" [level=6]
   - group "month select":
     - button "Previous month"

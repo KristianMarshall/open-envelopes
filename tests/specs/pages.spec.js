@@ -156,23 +156,24 @@ test("net worth charts accounts, assets and liabilities, and lists the entries",
   await expectSnapshots(page, "net-worth");
 });
 
-test("net worth Legend switch hides the legend and only responds to its own clicks", async ({ page }) => {
+test("net worth Legend toggle hides the legend and only responds to its own clicks", async ({ page }) => {
   await page.goto("/networth");
   await expectChartsRendered(page, 1);
-  const legend = page.getByRole("main").getByText("Legend", { exact: true });
-  await expect(legend).toBeVisible();
+  const options = page.getByRole("group", { name: "Chart options" });
+  const legend = options.getByRole("button", { name: "Legend" });
+  const stack = options.getByRole("button", { name: "Stack" });
+  await expect(legend).toHaveAttribute("aria-pressed", "true");
+  await expect(stack).toHaveAttribute("aria-pressed", "true");
 
-  const label = page.locator("label").filter({ has: page.getByRole("switch", { name: "Legend" }) });
-  expect((await label.boundingBox()).width).toBeLessThan(200);
-
-  // Clicking the empty space beside the switches leaves them alone
-  const box = await label.boundingBox();
-  await page.mouse.click(box.x + 400, box.y + box.height / 2);
-  await expect(page.getByRole("switch", { name: "Legend" })).toBeChecked();
-  await expect(page.getByRole("switch", { name: "Stack" })).toBeChecked();
+  // Clicking the empty space beside the toggles leaves them alone
+  const box = await options.boundingBox();
+  await page.mouse.click(box.x - 150, box.y + box.height / 2);
+  await expect(legend).toHaveAttribute("aria-pressed", "true");
+  await expect(stack).toHaveAttribute("aria-pressed", "true");
   await expect(legendItems(page).first()).toBeVisible();
+
   await legend.click();
-  await expect(page.getByRole("switch", { name: "Legend" })).not.toBeChecked();
+  await expect(legend).toHaveAttribute("aria-pressed", "false");
   await expect(legendItems(page)).toHaveCount(0);
 });
 

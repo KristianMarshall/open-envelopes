@@ -16,18 +16,16 @@ import {
 } from "#mui-x/charts";
 import MonthSelector from "../../Components/MonthSelector";
 import ChartOptions from "../../Components/ChartOptions";
-import { Box, Stack, useTheme } from "@mui/system";
+import { Box, useTheme } from "@mui/system";
 import Grid from "@mui/material/Grid";
 import {
   Checkbox,
   FormControl,
-  FormControlLabel,
   InputLabel,
   ListItemText,
   MenuItem,
   OutlinedInput,
   Select,
-  Switch,
   useMediaQuery,
 } from "@mui/material";
 import { useMemo, useState } from "react";
@@ -272,8 +270,8 @@ export default function AccountReports() {
         </FormControl>
 
         {/* Under sm the chart options and the month selector share one row
-            below the selects; from sm up the wrapper vanishes and the switches
-            and month selector flow as before */}
+            below the selects; from sm up the wrapper vanishes and they flow
+            beside the selects */}
         <Box
           sx={{
             display: { xs: "flex", sm: "contents" },
@@ -284,37 +282,12 @@ export default function AccountReports() {
             width: { xs: "100%", sm: "auto" },
           }}
         >
-          {isSmall ? (
-            <ChartOptions
-              legend={legendSwitch}
-              stack={stackSwitch}
-              onLegendChange={changeLegend}
-              onStackChange={changeStack}
-            />
-          ) : (
-            <Stack direction="column">
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={stackSwitch}
-                    onChange={(e) => changeStack(e.target.checked)}
-                  />
-                }
-                label="Stack"
-              />
-
-              <FormControlLabel
-                sx={{ marginRight: "unset" }}
-                control={
-                  <Switch
-                    checked={legendSwitch}
-                    onChange={(e) => changeLegend(e.target.checked)}
-                  />
-                }
-                label="Legend"
-              />
-            </Stack>
-          )}
+          <ChartOptions
+            legend={legendSwitch}
+            stack={stackSwitch}
+            onLegendChange={changeLegend}
+            onStackChange={changeStack}
+          />
 
           <MonthSelector />
         </Box>

@@ -2,11 +2,9 @@ import { useLoaderData, useRevalidator } from "react-router";
 import {
   Box,
   Button,
-  FormControlLabel,
   IconButton,
   Popover,
   Stack,
-  Switch,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -536,16 +534,19 @@ export default function NetWorth() {
             colour={getCurrencyColour(currentMonth.liabilities)}
           />
         </Stack>
-        {isSmall ? (
-          <Stack
-            direction="row"
-            sx={{
-              width: "100%",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+        {/* The info icon replaces the explanation under the chart on a phone */}
+        <Stack
+          direction="row"
+          sx={{
+            width: { xs: "100%", sm: "auto" },
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: { xs: 1, sm: 2 },
+          }}
+        >
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+            {isSmall && (
               <IconButton
                 aria-label="About these figures"
                 size="small"
@@ -553,43 +554,16 @@ export default function NetWorth() {
               >
                 <InfoOutlined />
               </IconButton>
-              <ChartOptions
-                legend={legendSwitch}
-                stack={stackSwitch}
-                onLegendChange={changeLegend}
-                onStackChange={changeStack}
-              />
-            </Stack>
-            <MonthSelector />
+            )}
+            <ChartOptions
+              legend={legendSwitch}
+              stack={stackSwitch}
+              onLegendChange={changeLegend}
+              onStackChange={changeStack}
+            />
           </Stack>
-        ) : (
-          <>
-            {/* alignItems stops the labels stretching to the full width,
-                which made clicks anywhere along the top toggle the switches */}
-            <Stack direction="column" sx={{ alignItems: "flex-start" }}>
-              <FormControlLabel
-                sx={{ marginRight: "unset" }}
-                control={
-                  <Switch
-                    checked={legendSwitch}
-                    onChange={(e) => changeLegend(e.target.checked)}
-                  />
-                }
-                label="Legend"
-              />
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={stackSwitch}
-                    onChange={(e) => changeStack(e.target.checked)}
-                  />
-                }
-                label="Stack"
-              />
-            </Stack>
-            <MonthSelector />
-          </>
-        )}
+          <MonthSelector />
+        </Stack>
       </Box>
       <Popover
         open={infoAnchor !== null}

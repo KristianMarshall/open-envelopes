@@ -3,10 +3,9 @@
   - combobox "Filter Categories"
   - text: Filter Accounts
   - combobox "Filter Accounts": All Accounts
-  - switch "Stack"
-  - text: Stack
-  - switch "Legend" [checked]
-  - text: Legend
+  - group "Chart options":
+    - button "Legend" [pressed]
+    - button "Stack"
   - heading "December 2022" [level=6]
   - group "month select":
     - button "Previous month"
