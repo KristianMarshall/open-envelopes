@@ -48,6 +48,13 @@ Captured as-is in the baseline screenshots.
   under the dialog until signing in revalidates (see the sign-in screenshot).
 - **Net Worth chart on a phone:** the legend takes most of the chart's width
   (mobile audit item 17; the responsive layout check fails at 360-480px).
+- **The balances panel sometimes slides the wrong way on the Fold's inner
+  screen.** On a real Galaxy Z Fold 7 inner display (875px wide, where the
+  accounts and envelopes panel is a drawer), it mostly slides out the wrong
+  way and sometimes slides in from the wrong side. It couldn't be reproduced
+  in Chromium's touch emulation at 875×971: frame captures showed the panel
+  entering and leaving on the right. One lead: `RightSidebar` sets a width and
+  a width transition on the temporary drawer's root as well as its paper.
 - **The account list's collapse button has no accessible name.**
 - **Account Reports' filter dropdowns use the wrong outline label.** Their
   `OutlinedInput` is labelled "Tag" while the field label is "Filter ...", so
