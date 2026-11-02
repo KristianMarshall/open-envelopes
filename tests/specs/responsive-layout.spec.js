@@ -36,13 +36,6 @@ const KNOWN_DEFECTS = [
       "the fixed 300px accounts and envelopes sidebar covers the grid's right side, and <main> scrolls sideways behind it",
   },
   {
-    audit: "AUDIT #17 (net worth chart legend crowds the plot)",
-    check: "charts",
-    pages: ["net-worth"],
-    devices: ["cover", "cover-tab", "phone-360", "phone-390"],
-    reason: "the legend beside the chart and the y axis leave the plot under 60% of its width",
-  },
-  {
     audit: "AUDIT #20 (settings tabs run off the screen)",
     check: "navigation",
     pages: ["pages"],
@@ -141,6 +134,74 @@ for (const pageDef of PAGES.filter((candidate) => candidate.charts)) {
   });
 }
 
+// Under the sm breakpoint (600px) the charts show six months and the legend is
+// off until switched on, then sits below the plot
+const SMALL_BELOW = 600;
+const pageNamed = (name) => PAGES.find((pageDef) => pageDef.name === name);
+
+test("net worth on a small screen charts six months with the legend off until asked", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  test.skip(device.width >= SMALL_BELOW, "wide screens chart twelve months with the legend on");
+  await openPage(page, pageNamed("net-worth"));
+  const chart = chartSvgs(page).first();
+
+  // Today is Dec 20, 2022: July to December
+  const months = ["Jul 2022", "Aug 2022", "Sep 2022", "Oct 2022", "Nov 2022", "Dec 2022"];
+  // Labels thin out when they don't fit, as at 360px; the first one stays
+  if (device.width >= 440) await expect(chart).toContainText(months.join(""));
+  else await expect(chart).toContainText(months[0]);
+  await expect(chart).not.toContainText("Jun 2022");
+  const legendItems = page.getByRole("main").getByRole("list").getByRole("listitem");
+  await expect(legendItems).toHaveCount(0);
+  // The y axis uses short amounts, the figures keep cents
+  await expect(chart).toContainText(/\$\d+(\.\d)?[kM]/);
+  await expect(chart).not.toContainText("$100,000");
+
+  // Switching the legend on puts it below the plot, in rows rather than a column
+  const legendButton = page.getByRole("button", { name: "Legend", exact: true });
+  await press(legendButton, device);
+  await expect(legendButton).toHaveAttribute("aria-pressed", "true");
+  await expect(legendItems.first()).toBeVisible();
+  const plot = await chart.locator('[class*="MuiChartsAxis-directionX"] [class*="MuiChartsAxis-line"]').boundingBox();
+  const first = await legendItems.first().boundingBox();
+  const second = await legendItems.nth(1).boundingBox();
+  expect(first.y, "legend is below the plot").toBeGreaterThan(plot.y);
+  expect(second.y, "legend items share a row").toBeLessThan(first.y + first.height);
+  const { chartWidth, plotWidth } = await chart.evaluate((element) => ({
+    chartWidth: element.closest('[class*="MuiChartsWrapper"]').getBoundingClientRect().width,
+    plotWidth: element
+      .querySelector('[class*="MuiChartsAxis-directionX"] [class*="MuiChartsAxis-line"]')
+      .getBoundingClientRect().width,
+  }));
+  expect(plotWidth / chartWidth, "the legend doesn't take the plot's width").toBeGreaterThanOrEqual(0.6);
+
+  await press(legendButton, device);
+  await expect(legendItems).toHaveCount(0);
+});
+
+test("account reports filters line up on a small screen", async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  test.skip(device.width >= SMALL_BELOW, "wide screens keep the filters in one right-aligned bar");
+  await openPage(page, pageNamed("account-reports"));
+
+  const main = page.getByRole("main");
+  const categories = await main.getByRole("combobox", { name: "Filter Categories" }).boundingBox();
+  const accounts = await main.getByRole("combobox", { name: "Filter Accounts" }).boundingBox();
+  const stack = await main.getByRole("switch", { name: "Stack" }).boundingBox();
+  const prevMonth = await main.getByRole("button", { name: "Previous month" }).boundingBox();
+  expect(accounts.x, "selects share a left edge").toBeCloseTo(categories.x, 0);
+  expect(accounts.width, "selects share a width").toBeCloseTo(categories.width, 0);
+  expect(categories.width, "selects fill the row").toBeGreaterThan(device.width - 64);
+  // The switches start at the same edge; the month selector follows on the right or the next row
+  expect(stack.x, "switches start at the filters' left edge").toBeLessThanOrEqual(categories.x + 16);
+  expect(prevMonth.y + prevMonth.height).toBeGreaterThan(stack.y);
+
+  const chart = chartSvgs(page).first();
+  await expect(chart).toContainText("Jul 2022");
+  await expect(chart).not.toContainText("Jun 2022");
+  await expect(main.getByRole("list").getByRole("listitem")).toHaveCount(0);
+});
+
 test.describe("navigation", () => {
   // The sidebar's pages, in an order that always changes page. The settings
   // page comes last because it has tabs of its own.
@@ -157,7 +218,6 @@ test.describe("navigation", () => {
     ["settings-vendors", "Vendors"],
     ["settings-budget", "Budget Config"],
   ];
-  const pageNamed = (name) => PAGES.find((pageDef) => pageDef.name === name);
 
   test("every page is reachable from the sidebar and the settings tabs", async ({ page }, testInfo) => {
     test.setTimeout(60_000);

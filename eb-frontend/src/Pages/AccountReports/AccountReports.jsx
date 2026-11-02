@@ -15,7 +15,7 @@ import {
   ChartsLegend,
 } from "#mui-x/charts";
 import MonthSelector from "../../Components/MonthSelector";
-import { Stack, useTheme } from "@mui/system";
+import { Box, Stack, useTheme } from "@mui/system";
 import Grid from "@mui/material/Grid";
 import {
   Checkbox,
@@ -31,6 +31,7 @@ import {
 } from "@mui/material";
 import { useMemo, useState } from "react";
 import {
+  compactCurrencyFormatter,
   currencyFormatterNoCents,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
@@ -64,6 +65,11 @@ const highlightScope = { highlighted: "series", faded: "global" };
 
 const formatCurrency = (value) => currencyFormatterNoCents.format(value);
 
+// On a phone the charts show the last six months and are shorter
+const smallMonthCount = 6;
+const chartHeight = 400;
+const smallChartHeight = 300;
+
 export default function AccountReports() {
   const submit = useSubmit();
   const searchParams = useMemo(
@@ -82,6 +88,12 @@ export default function AccountReports() {
   } = useLoaderData();
 
   const isLargerThanMd = useMediaQuery(theme.breakpoints.up("md"));
+  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const legendDirection = isSmall ? "horizontal" : "vertical";
+  const legendPosition = isSmall
+    ? { horizontal: "center", vertical: "bottom" }
+    : { horizontal: "end", vertical: "top" };
+  const chartHeightNow = isSmall ? smallChartHeight : chartHeight;
 
   const urlFilterAccounts = searchParams
     .get("accounts")
@@ -115,7 +127,10 @@ export default function AccountReports() {
 
   const sanitizedAccountActivity = useMemo(
     () =>
-      paddedAccountActivity.map((row) =>
+      (isSmall
+        ? paddedAccountActivity.slice(-smallMonthCount)
+        : paddedAccountActivity
+      ).map((row) =>
         Object.fromEntries(
           Object.entries(row).map(([key, value]) => {
             if (key === "date") return [key, value.toFormat("LLL yyyy")];
@@ -126,12 +141,15 @@ export default function AccountReports() {
           }),
         ),
       ),
-    [paddedAccountActivity],
+    [paddedAccountActivity, isSmall],
   );
 
   const sanitizedAccountBalance = useMemo(
     () =>
-      paddedAccountBalance.map((row) =>
+      (isSmall
+        ? paddedAccountBalance.slice(-smallMonthCount)
+        : paddedAccountBalance
+      ).map((row) =>
         Object.fromEntries(
           Object.entries(row).map(([key, value]) => {
             if (key === "date") return [key, value.toFormat("LLL yyyy")];
@@ -142,7 +160,7 @@ export default function AccountReports() {
           }),
         ),
       ),
-    [paddedAccountBalance],
+    [paddedAccountBalance, isSmall],
   );
 
   return (
@@ -152,13 +170,13 @@ export default function AccountReports() {
         sx={{
           display: "flex",
           flexWrap: "wrap",
-          justifyContent: "flex-end",
+          justifyContent: { xs: "flex-start", sm: "flex-end" },
           alignItems: "center",
           gap: 2,
           maxWidth: maxPageWidth,
         }}
       >
-        <FormControl variant="outlined" sx={{ minWidth: 225, maxWidth: 500 }}>
+        <FormControl variant="outlined" sx={{ minWidth: { sm: 225 }, maxWidth: { sm: 500 }, width: { xs: "100%", sm: "auto" } }}>
           <InputLabel id="category-select-label">Filter Categories</InputLabel>
           <Select
             labelId="category-select-label"
@@ -194,7 +212,7 @@ export default function AccountReports() {
             ))}
           </Select>
         </FormControl>
-        <FormControl variant="outlined" sx={{ minWidth: 225 }}>
+        <FormControl variant="outlined" sx={{ minWidth: { sm: 225 }, width: { xs: "100%", sm: "auto" } }}>
           <InputLabel id="account-select-label">Filter Accounts</InputLabel>
           <Select
             labelId="account-select-label"
@@ -233,8 +251,21 @@ export default function AccountReports() {
           </Select>
         </FormControl>
 
-        <Stack direction="column">
+        {/* Under sm the switches and the month selector share one row below the
+            selects; from sm up the wrapper vanishes and they flow as before */}
+        <Box
+          sx={{
+            display: { xs: "flex", sm: "contents" },
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 2,
+            width: { xs: "100%", sm: "auto" },
+          }}
+        >
+        <Stack direction={{ xs: "row", sm: "column" }} sx={{ columnGap: 1 }}>
           <FormControlLabel
+            sx={{ mr: { xs: 0, sm: 2 } }}
             control={
               <Switch
                 checked={stackSwitch}
@@ -269,13 +300,14 @@ export default function AccountReports() {
         </Stack>
 
         <MonthSelector />
+        </Box>
       </Grid>
 
       {filteredAccounts.length > 0 && sanitizedAccountActivity.length > 0 ? (
         <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
           <ChartsDataProvider
             dataset={sanitizedAccountActivity}
-            height={400}
+            height={chartHeightNow}
             xAxis={[
               {
                 id: "months",
@@ -288,8 +320,8 @@ export default function AccountReports() {
               {
                 id: "dollars",
                 scaleType: "linear",
-                valueFormatter: formatCurrency,
-                width: 80,
+                valueFormatter: compactCurrencyFormatter,
+                width: 56,
               },
             ]}
             series={[
@@ -326,11 +358,11 @@ export default function AccountReports() {
             ]}
           >
             <ChartsWrapper
-              legendDirection="vertical"
-              legendPosition={{ horizontal: "end", vertical: "top" }}
+              legendDirection={legendDirection}
+              legendPosition={legendPosition}
               // hideLegend={!legendSwitch}
             >
-              {legendSwitch && <ChartsLegend direction="vertical" />}
+              {legendSwitch && <ChartsLegend direction={legendDirection} />}
               <ChartsSurface>
                 <BarPlot />
                 <LinePlot />
@@ -358,7 +390,7 @@ export default function AccountReports() {
           <ChartsDataProvider
             dataset={sanitizedAccountBalance}
             colors={mangoFusionPalette}
-            height={400}
+            height={chartHeightNow}
             xAxis={[
               {
                 id: "months",
@@ -371,8 +403,8 @@ export default function AccountReports() {
               {
                 id: "dollars",
                 scaleType: "linear",
-                valueFormatter: formatCurrency,
-                width: 80,
+                valueFormatter: compactCurrencyFormatter,
+                width: 56,
               },
             ]}
             series={
@@ -387,14 +419,16 @@ export default function AccountReports() {
             }
           >
             <ChartsWrapper
-              legendDirection="vertical"
-              legendPosition={{ horizontal: "end", vertical: "top" }}
+              legendDirection={legendDirection}
+              legendPosition={legendPosition}
               // hideLegend={!legendSwitch}
             >
               {legendSwitch && (
                 <ChartsLegend
-                  direction="vertical"
-                  slotProps={{ legend: { padding: { right: 85 } } }}
+                  direction={legendDirection}
+                  slotProps={{
+                    legend: { padding: { right: isSmall ? 0 : 85 } },
+                  }}
                 />
               )}
               <ChartsSurface>
