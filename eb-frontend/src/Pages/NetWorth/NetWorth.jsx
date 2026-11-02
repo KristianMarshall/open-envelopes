@@ -3,9 +3,15 @@ import {
   Box,
   Button,
   FormControlLabel,
+  IconButton,
+  Popover,
   Stack,
   Switch,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
+  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import {
@@ -15,7 +21,7 @@ import {
   ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
-import { Add, Delete, Settings } from "@mui/icons-material";
+import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
@@ -39,6 +45,7 @@ import {
   ChartsWrapper,
 } from "#mui-x/charts";
 import {
+  compactCurrencyFormatter,
   currencyFormatter,
   currencyFormatterNoCents,
   getCurrencyColour,
@@ -65,10 +72,18 @@ const yAxis = [
   {
     id: "dollars",
     scaleType: "linear",
-    valueFormatter: formatCurrency,
-    width: 80,
+    valueFormatter: compactCurrencyFormatter,
+    width: 56,
   },
 ];
+
+// On a phone the chart shows the last six months and is shorter
+const smallMonthCount = 6;
+const chartHeight = 400;
+const smallChartHeight = 300;
+
+const explanation =
+  "Budget accounts are included automatically. Each asset and liability keeps the value of its latest entry until you add a newer one, so enter 0 when something is sold or paid off. Liabilities always count against net worth, with or without a minus sign.";
 
 const gridInitialState = {
   sorting: {
@@ -132,35 +147,43 @@ function buildSeriesColours(accounts, categories) {
 }
 
 function TableToolbar({ addTransaction, openSettings }) {
+  const theme = useTheme();
+  // Icon-only buttons on a phone; the label stays as the accessible name
+  const iconOnly = useMediaQuery(theme.breakpoints.down("sm"));
+
+  const renderButton = (label, icon, action) => (props) =>
+    iconOnly ? (
+      <Tooltip title={label}>
+        <IconButton
+          {...props}
+          color="primary"
+          aria-label={label}
+          onClick={(event) => {
+            props.onClick?.(event);
+            action();
+          }}
+        >
+          {icon}
+        </IconButton>
+      </Tooltip>
+    ) : (
+      <Button
+        {...props}
+        startIcon={icon}
+        onClick={(event) => {
+          props.onClick?.(event);
+          action();
+        }}
+      >
+        {label}
+      </Button>
+    );
+
   return (
-    <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+    <Toolbar sx={{ justifyContent: "flex-end", gap: { xs: 0.5, sm: 2 } }}>
+      <ToolbarButton render={renderButton("Settings", <Settings />, openSettings)} />
       <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Settings />}
-            onClick={(event) => {
-              props.onClick?.(event);
-              openSettings();
-            }}
-          >
-            Settings
-          </Button>
-        )}
-      />
-      <ToolbarButton
-        render={(props) => (
-          <Button
-            {...props}
-            startIcon={<Add />}
-            onClick={(event) => {
-              props.onClick?.(event);
-              addTransaction();
-            }}
-          >
-            Add entry
-          </Button>
-        )}
+        render={renderButton("Add entry", <Add />, addTransaction)}
       />
     </Toolbar>
   );
@@ -170,14 +193,20 @@ const gridSlots = { toolbar: TableToolbar };
 
 function Stat({ label, value, colour }) {
   return (
-    <Box role="group" aria-label={label}>
+    <Box role="group" aria-label={label} sx={{ minWidth: 0 }}>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {label}
       </Typography>
       <Typography
         variant="h6"
         component="p"
-        sx={{ color: colour, fontWeight: "bold" }}
+        sx={{
+          color: colour,
+          fontWeight: "bold",
+          // Three figures share one row on a phone
+          fontSize: { xs: "0.9rem", sm: "1.25rem" },
+          whiteSpace: "nowrap",
+        }}
       >
         {currencyFormatter.format(value)}
       </Typography>
@@ -189,6 +218,8 @@ export default function NetWorth() {
   const searchParams = new URL(window.location.href).searchParams;
   const { revalidate } = useRevalidator();
   const theme = useTheme();
+  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const [infoAnchor, setInfoAnchor] = useState(null);
   const {
     netWorthTransactions = [],
     netWorthCategories = [],
@@ -203,7 +234,7 @@ export default function NetWorth() {
   const [legendSwitch, setLegendSwitch] = useState(
     searchParams.get("legend") !== null
       ? searchParams.get("legend") !== "false"
-      : true,
+      : !isSmall,
   );
   const [stackSwitch, setStackSwitch] = useState(
     searchParams.get("stack") !== null
@@ -219,7 +250,10 @@ export default function NetWorth() {
   // One row per month holding each series' value and the Net line
   const dataset = useMemo(
     () =>
-      netWorthReport.months.map((month) => ({
+      (isSmall
+        ? netWorthReport.months.slice(-smallMonthCount)
+        : netWorthReport.months
+      ).map((month) => ({
         date: DateTime.fromISO(month.date).toFormat("LLL yyyy"),
         net: month.net,
         // An item with no entry yet has no value, which charts as 0
@@ -230,7 +264,7 @@ export default function NetWorth() {
           ]),
         ),
       })),
-    [netWorthReport],
+    [netWorthReport, isSmall],
   );
 
   const xAxis = useMemo(
@@ -455,6 +489,15 @@ export default function NetWorth() {
     [netWorthCategoryMap, updateTransaction],
   );
 
+  const changeLegend = (checked) => {
+    setLegendSwitch(checked);
+    updateSearchParamsNoNavigation("legend", checked ? "true" : "false");
+  };
+  const changeStack = (checked) => {
+    setStackSwitch(checked);
+    updateSearchParamsNoNavigation("stack", checked ? undefined : "false");
+  };
+
   return (
     <>
       <Box
@@ -462,12 +505,19 @@ export default function NetWorth() {
           display: "flex",
           flexWrap: "wrap",
           alignItems: "center",
-          gap: 2,
+          gap: { xs: 1, sm: 2 },
         }}
       >
         <Stack
           direction="row"
-          sx={{ flexWrap: "wrap", columnGap: 4, rowGap: 1, mr: "auto" }}
+          sx={{
+            flexWrap: { sm: "wrap" },
+            columnGap: { xs: 2, sm: 4 },
+            rowGap: 1,
+            mr: { sm: "auto" },
+            width: { xs: "100%", sm: "auto" },
+            justifyContent: { xs: "space-between", sm: "flex-start" },
+          }}
         >
           <Stat
             label="Net worth"
@@ -485,57 +535,101 @@ export default function NetWorth() {
             colour={getCurrencyColour(currentMonth.liabilities)}
           />
         </Stack>
-        {/* alignItems stops the labels stretching to the full width, which
-            made clicks anywhere along the top toggle the switches */}
-        <Stack direction="column" sx={{ alignItems: "flex-start" }}>
-          <FormControlLabel
-            sx={{ marginRight: "unset" }}
-            control={
-              <Switch
-                checked={legendSwitch}
-                onChange={(e) => {
-                  setLegendSwitch(e.target.checked);
-                  updateSearchParamsNoNavigation(
-                    "legend",
-                    e.target.checked ? "true" : "false",
-                  );
+        {isSmall ? (
+          <Stack
+            direction="row"
+            sx={{
+              width: "100%",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+              <IconButton
+                aria-label="About these figures"
+                size="small"
+                onClick={(event) => setInfoAnchor(event.currentTarget)}
+              >
+                <InfoOutlined />
+              </IconButton>
+              <ToggleButtonGroup
+                size="small"
+                color="primary"
+                aria-label="Chart options"
+                value={[
+                  ...(legendSwitch ? ["legend"] : []),
+                  ...(stackSwitch ? ["stack"] : []),
+                ]}
+                onChange={(_event, chosen) => {
+                  if (chosen.includes("legend") !== legendSwitch)
+                    changeLegend(!legendSwitch);
+                  if (chosen.includes("stack") !== stackSwitch)
+                    changeStack(!stackSwitch);
                 }}
+              >
+                <ToggleButton value="legend">Legend</ToggleButton>
+                <ToggleButton value="stack">Stack</ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
+            <MonthSelector />
+          </Stack>
+        ) : (
+          <>
+            {/* alignItems stops the labels stretching to the full width,
+                which made clicks anywhere along the top toggle the switches */}
+            <Stack direction="column" sx={{ alignItems: "flex-start" }}>
+              <FormControlLabel
+                sx={{ marginRight: "unset" }}
+                control={
+                  <Switch
+                    checked={legendSwitch}
+                    onChange={(e) => changeLegend(e.target.checked)}
+                  />
+                }
+                label="Legend"
               />
-            }
-            label="Legend"
-          />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={stackSwitch}
-                onChange={(e) => {
-                  setStackSwitch(e.target.checked);
-                  updateSearchParamsNoNavigation(
-                    "stack",
-                    e.target.checked ? undefined : "false",
-                  );
-                }}
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={stackSwitch}
+                    onChange={(e) => changeStack(e.target.checked)}
+                  />
+                }
+                label="Stack"
               />
-            }
-            label="Stack"
-          />
-        </Stack>
-        <MonthSelector />
+            </Stack>
+            <MonthSelector />
+          </>
+        )}
       </Box>
+      <Popover
+        open={infoAnchor !== null}
+        anchorEl={infoAnchor}
+        onClose={() => setInfoAnchor(null)}
+        slotProps={{ paper: { sx: { maxWidth: 320, p: 2 } } }}
+      >
+        <Typography variant="body2">{explanation}</Typography>
+      </Popover>
       <ChartsDataProvider
         dataset={dataset}
-        height={400} //TODO: make this responsive
+        height={isSmall ? smallChartHeight : chartHeight}
         xAxis={xAxis}
         yAxis={yAxis}
         series={series}
       >
         <ChartsWrapper
-          legendDirection="vertical"
-          legendPosition={{ horizontal: "end", vertical: "top" }}
+          legendDirection={isSmall ? "horizontal" : "vertical"}
+          legendPosition={
+            isSmall
+              ? { horizontal: "center", vertical: "bottom" }
+              : { horizontal: "end", vertical: "top" }
+          }
           hideLegend={!legendSwitch}
         >
           {/* hideLegend only changes the layout; the legend must also go */}
-          {legendSwitch && <ChartsLegend direction="vertical" />}
+          {legendSwitch && (
+            <ChartsLegend direction={isSmall ? "horizontal" : "vertical"} />
+          )}
           <ChartsSurface>
             {/* The surface-coloured outline separates stacked segments of
                 the same hue */}
@@ -560,12 +654,11 @@ export default function NetWorth() {
           </ChartsSurface>
         </ChartsWrapper>
       </ChartsDataProvider>
-      <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
-        Budget accounts are included automatically. Each asset and liability
-        keeps the value of its latest entry until you add a newer one, so enter
-        0 when something is sold or paid off. Liabilities always count against
-        net worth, with or without a minus sign.
-      </Typography>
+      {!isSmall && (
+        <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
+          {explanation}
+        </Typography>
+      )}
       <StripedDataGrid
         apiRef={apiRef}
         rows={rows}

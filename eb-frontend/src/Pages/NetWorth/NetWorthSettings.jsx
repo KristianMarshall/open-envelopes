@@ -16,6 +16,8 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
 import { StateContext } from "../../Context";
@@ -104,6 +106,10 @@ function ItemRow({ item, onChange, onDelete }) {
  */
 export default function NetWorthSettings({ open, onClose }) {
   const { netWorthCategories, accounts } = useLoaderData();
+  const theme = useTheme();
+  // Full screen on a phone; the title and the Close button stay in view while
+  // the content scrolls between them
+  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
   const { revalidate } = useRevalidator();
   const { setSnackbar } = use(StateContext);
 
@@ -202,6 +208,7 @@ export default function NetWorthSettings({ open, onClose }) {
       <Dialog
         open={open}
         onClose={onClose}
+        fullScreen={fullScreen}
         fullWidth
         maxWidth="sm"
         aria-labelledby="net-worth-settings-title"
