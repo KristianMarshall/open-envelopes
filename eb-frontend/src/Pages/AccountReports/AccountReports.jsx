@@ -176,7 +176,14 @@ export default function AccountReports() {
           maxWidth: maxPageWidth,
         }}
       >
-        <FormControl variant="outlined" sx={{ minWidth: { sm: 225 }, maxWidth: { sm: 500 }, width: { xs: "100%", sm: "auto" } }}>
+        <FormControl
+          variant="outlined"
+          sx={{
+            minWidth: { sm: 225 },
+            maxWidth: { sm: 500 },
+            width: { xs: "100%", sm: "auto" },
+          }}
+        >
           <InputLabel id="category-select-label">Filter Categories</InputLabel>
           <Select
             labelId="category-select-label"
@@ -212,7 +219,10 @@ export default function AccountReports() {
             ))}
           </Select>
         </FormControl>
-        <FormControl variant="outlined" sx={{ minWidth: { sm: 225 }, width: { xs: "100%", sm: "auto" } }}>
+        <FormControl
+          variant="outlined"
+          sx={{ minWidth: { sm: 225 }, width: { xs: "100%", sm: "auto" } }}
+        >
           <InputLabel id="account-select-label">Filter Accounts</InputLabel>
           <Select
             labelId="account-select-label"
@@ -263,43 +273,43 @@ export default function AccountReports() {
             width: { xs: "100%", sm: "auto" },
           }}
         >
-        <Stack direction={{ xs: "row", sm: "column" }} sx={{ columnGap: 1 }}>
-          <FormControlLabel
-            sx={{ mr: { xs: 0, sm: 2 } }}
-            control={
-              <Switch
-                checked={stackSwitch}
-                onChange={(e) => {
-                  setStackSwitch(e.target.checked);
-                  updateSearchParamsNoNavigation(
-                    "stack",
-                    e.target.checked ? true : undefined,
-                  );
-                }}
-              />
-            }
-            label="Stack"
-          />
+          <Stack direction={{ xs: "row", sm: "column" }} sx={{ columnGap: 1 }}>
+            <FormControlLabel
+              sx={{ mr: { xs: 0, sm: 2 } }}
+              control={
+                <Switch
+                  checked={stackSwitch}
+                  onChange={(e) => {
+                    setStackSwitch(e.target.checked);
+                    updateSearchParamsNoNavigation(
+                      "stack",
+                      e.target.checked ? true : undefined,
+                    );
+                  }}
+                />
+              }
+              label="Stack"
+            />
 
-          <FormControlLabel
-            sx={{ marginRight: "unset" }}
-            control={
-              <Switch
-                checked={legendSwitch}
-                onChange={(e) => {
-                  setLegendSwitch(e.target.checked);
-                  updateSearchParamsNoNavigation(
-                    "legend",
-                    e.target.checked ? "true" : "false",
-                  );
-                }}
-              />
-            }
-            label="Legend"
-          />
-        </Stack>
+            <FormControlLabel
+              sx={{ marginRight: "unset" }}
+              control={
+                <Switch
+                  checked={legendSwitch}
+                  onChange={(e) => {
+                    setLegendSwitch(e.target.checked);
+                    updateSearchParamsNoNavigation(
+                      "legend",
+                      e.target.checked ? "true" : "false",
+                    );
+                  }}
+                />
+              }
+              label="Legend"
+            />
+          </Stack>
 
-        <MonthSelector />
+          <MonthSelector />
         </Box>
       </Grid>
 

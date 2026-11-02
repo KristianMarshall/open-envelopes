@@ -181,7 +181,9 @@ function TableToolbar({ addTransaction, openSettings }) {
 
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: { xs: 0.5, sm: 2 } }}>
-      <ToolbarButton render={renderButton("Settings", <Settings />, openSettings)} />
+      <ToolbarButton
+        render={renderButton("Settings", <Settings />, openSettings)}
+      />
       <ToolbarButton
         render={renderButton("Add entry", <Add />, addTransaction)}
       />
