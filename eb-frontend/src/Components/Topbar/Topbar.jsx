@@ -50,9 +50,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
               if (isSmall) setRightSidebarOpen(false);
             }}
             edge="start"
-            sx={{
-              marginRight: 3,
-            }}
+            sx={{ mr: { xs: 0.5, sm: 3 } }}
           >
             <MenuIcon />
           </IconButton>
@@ -62,22 +60,26 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             alt="logo"
             width="30"
             height="30"
-            style={{ margin: ".5rem", marginBottom: "1rem" }}
+            style={{
+              margin: isSmall ? ".25rem" : ".5rem",
+              marginBottom: "1rem",
+            }}
           />
 
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-            Envelope Budget
+            {/* Short name below sm: the full one doesn't fit beside the icons */}
+            {isSmall ? "EB" : "Envelope Budget"}
             {import.meta.env.MODE === "development" && (
               <>
-                {" - Development "}
-                <DeveloperMode />
+                {!isSmall && " - Development "}
+                <DeveloperMode sx={{ ml: isSmall ? 0.5 : 0 }} />
               </>
             )}
             <Typography
               variant="caption"
               sx={{
                 textAlign: "center",
-                p: 1,
+                p: { xs: 0.5, sm: 1 },
                 opacity: 0.7,
                 mt: "auto",
               }}
