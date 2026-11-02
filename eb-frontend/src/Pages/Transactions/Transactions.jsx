@@ -5,12 +5,9 @@ import {
   ViewColumn,
   FilterList,
   FileDownload,
-  Undo,
-  Redo,
 } from "@mui/icons-material";
-import { Box, Tooltip } from "@mui/material";
+import { Box } from "@mui/material";
 import {
-  useGridApiContext,
   useGridApiRef,
   GridActionsCell,
   GridActionsCellItem,
@@ -20,12 +17,13 @@ import {
   FilterPanelTrigger,
   ExportCsv,
 } from "#mui-x/dataGrid";
-import { createTransactionHistoryHandlers } from "#mui-x/transactionHistory";
+import { useGridRowHistory } from "#mui-x/gridHistory";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import {
@@ -39,6 +37,7 @@ import {
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
+import { StateContext } from "../../Context";
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
 
@@ -112,11 +111,10 @@ async function deleteSavedTransaction(transactionID) {
   });
 }
 
-async function deleteTransactionRow(row, apiRef, revalidator, recordDelete) {
+async function deleteTransactionRow(row, apiRef, revalidator, history) {
   if (!row.newRow) await deleteSavedTransaction(row.transactionID);
-  recordDelete(row, () =>
-    apiRef.current.updateRows([{ ...row, _action: "delete" }]),
-  );
+  history.recordDelete(row);
+  apiRef.current.updateRows([{ ...row, _action: "delete" }]);
   //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
   revalidator.revalidate();
 }
@@ -215,81 +213,23 @@ function TransactionsToolbar({ onAddRow }) {
   );
 }
 
-function UndoRedoButtons() {
-  const apiRef = useGridApiContext();
-  const [historyState, setHistoryState] = useState({
-    enabled: false,
-    canUndo: false,
-    canRedo: false,
-  });
-
-  useEffect(() => {
-    // stateChange fires for every grid update (scrolling included), so only
-    // re-render when the history actually changes
-    const updateHistoryState = () => {
-      const history = apiRef.current.history;
-      const next = {
-        enabled: Boolean(history),
-        canUndo: history?.canUndo() ?? false,
-        canRedo: history?.canRedo() ?? false,
-      };
-      setHistoryState((current) =>
-        current.enabled === next.enabled &&
-        current.canUndo === next.canUndo &&
-        current.canRedo === next.canRedo
-          ? current
-          : next,
-      );
-    };
-
-    updateHistoryState();
-    return apiRef.current.subscribeEvent("stateChange", updateHistoryState);
-  }, [apiRef]);
-
-  if (!historyState.enabled) return null;
-
-  return (
-    <>
-      <Tooltip title="Undo">
-        <span>
-          <ToolbarButton
-            aria-label="Undo"
-            disabled={!historyState.canUndo}
-            onClick={() => apiRef.current.history.undo()}
-          >
-            <Undo fontSize="small" />
-          </ToolbarButton>
-        </span>
-      </Tooltip>
-      <Tooltip title="Redo">
-        <span>
-          <ToolbarButton
-            aria-label="Redo"
-            disabled={!historyState.canRedo}
-            onClick={() => apiRef.current.history.redo()}
-          >
-            <Redo fontSize="small" />
-          </ToolbarButton>
-        </span>
-      </Tooltip>
-    </>
-  );
-}
-
 export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
-  const transactionHistory = useMemo(
-    () =>
-      createTransactionHistoryHandlers(
-        () => apiRef,
-        saveTransactionRow,
-        restoreDeletedTransaction,
-        deleteSavedTransaction,
-        () => revalidator.revalidate(),
-      ),
-    [apiRef, revalidator],
-  );
+  const { setSnackbar } = use(StateContext);
+  // Undo/redo (Premium only): edits, deletes and added rows. Steps are
+  // recorded from processRowUpdate and the delete action below
+  const history = useGridRowHistory(apiRef, {
+    getRowId: getTransactionGridRowId,
+    isNewRow: (row) => Boolean(row.newRow),
+    ignoreFields: ["newRow", "skipRowEqualCheck", "gridRowID", "id"],
+    save: (row) => saveTransactionRow({ ...row, newRow: false }),
+    restore: restoreDeletedTransaction,
+    remove: (row) => deleteSavedTransaction(row.transactionID),
+    onChange: () => revalidator.revalidate(),
+    onError: (error) =>
+      setSnackbar({ children: error.message, severity: "error" }),
+  });
   const nextTransactionIDRef = useRef(0);
   useSSEvents(apiRef, "transaction", "transactionID");
   const { transactions, accounts, categories, vendors } = useLoaderData();
@@ -407,7 +347,7 @@ export default function Transactions() {
                 params.row,
                 apiRef,
                 revalidator,
-                transactionHistory.recordDelete,
+                history,
               );
             }}
             showInMenu
@@ -443,7 +383,7 @@ export default function Transactions() {
           },
         }}
         showToolbar
-        historyEventHandlers={transactionHistory.historyEventHandlers}
+        historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (
             updatedRow.skipRowEqualCheck ||
@@ -453,6 +393,7 @@ export default function Transactions() {
             const savedRow = await saveTransactionRow(updatedRow);
             //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
             revalidator.revalidate();
+            history.recordSave(savedRow, originalRow);
             return savedRow;
           } else return originalRow;
         }}
