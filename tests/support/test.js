@@ -20,6 +20,7 @@ const { TEST_NOW, MUI_X_PLAN } = require("./config.cjs");
 // Transactions: Premium adds undo and redo buttons to its toolbar (the
 // responsive add-row and closed envelope drawer shots show it too; the open
 // drawer covers it).
+// Envelope transfer: Premium adds undo and redo buttons to its toolbar.
 // To add one, list its name here and record the copy with
 // `TEST_MUI_X_PLAN=community yarn test:update`.
 const COMMUNITY_SNAPSHOTS = new Set([
@@ -30,6 +31,7 @@ const COMMUNITY_SNAPSHOTS = new Set([
   "nav-collapsed",
   "transactions",
   "transactions-add-row",
+  "envelope-transfer",
   "envelopes-closed",
 ]);
 const snapshotName = (name) =>

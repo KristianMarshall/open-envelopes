@@ -556,6 +556,148 @@ test("deleting a transaction restores the balances", async ({ page }) => {
   await expect(sidebarItem(page, "Dining Out")).toContainText("$253.37");
 });
 
+// Undo and redo on the Envelope Transfer grid. They run before "Got Paid", so
+// the seeded 25 transfers are there, and each leaves the data as it found it.
+test.describe("Envelope Transfer undo and redo", () => {
+  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
+
+  // The seeded Dec 1 transfer to Emergency Fund, the first row of the grid
+  const transferRow = (page) => page.locator('[role="row"][data-id="24"]');
+  const ORIGINAL = "Thu, Dec 01, 2022$50.00Available to BudgetEmergency FundAuto Transfer 1";
+  const rowText = async (locator) => (await locator.getByRole("gridcell").allTextContents()).slice(0, 5).join("");
+  const storedTransfers = async (page) => getJson(page, "envelope-transfer");
+  const storedTransfer = async (page, id) =>
+    (await storedTransfers(page)).find((transfer) => transfer.catTranID === id);
+
+  async function openTransfers(page, count) {
+    await page.goto("/envelope-transfer");
+    await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
+  }
+
+  // Clicking another row ends row editing and saves
+  async function saveTransfer(page, method = "PATCH") {
+    const saved = waitForApi(page, method, "envelope-transfer");
+    await page.locator('[role="row"][data-id="23"]').getByRole("gridcell").first().click();
+    await saved;
+  }
+
+  async function undoRedoTransfer(page, how, method = "PATCH") {
+    const saved = waitForApi(page, method, "envelope-transfer");
+    await page.getByRole("button", { name: how }).click();
+    await saved;
+  }
+
+  async function deleteTransfer(page, locator) {
+    await locator.getByRole("button", { name: "more" }).click();
+    const deleted = waitForApi(page, "DELETE", "envelope-transfer");
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await deleted;
+  }
+
+  test("undo and redo cover every field of an edited transfer", async ({ page }) => {
+    await openTransfers(page, 25);
+    const transfer = transferRow(page);
+    await expect.poll(() => rowText(transfer)).toBe(ORIGINAL);
+    const before = await storedTransfer(page, 24);
+
+    await transfer.getByRole("gridcell").nth(4).dblclick();
+    await transfer.getByRole("spinbutton", { name: "Day" }).click();
+    await page.keyboard.type("15");
+    await transfer.getByRole("textbox", { name: "Amount" }).click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("75");
+    await transfer.getByRole("combobox", { name: "Envelope" }).first().fill("Groc");
+    await page.getByRole("option", { name: "Groceries", exact: true }).click();
+    await transfer.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
+    await page.getByRole("option", { name: "Vacation", exact: true }).click();
+    await transfer.getByRole("gridcell").nth(4).getByRole("textbox").fill("Edited memo");
+    await saveTransfer(page);
+    const edited = "Thu, Dec 15, 2022$75.00GroceriesVacationEdited memo";
+    await expect.poll(() => rowText(transfer)).toBe(edited);
+    const afterEdit = await storedTransfer(page, 24);
+    expect(afterEdit).toMatchObject({ catTranAmt: 75, fromCategoryID: 5, toCategoryID: 7, catTranMemo: "Edited memo" });
+
+    await undoRedoTransfer(page, "Undo");
+    await expect.poll(() => rowText(transfer)).toBe(ORIGINAL);
+    expect(await storedTransfer(page, 24)).toEqual(before);
+
+    await undoRedoTransfer(page, "Redo");
+    await expect.poll(() => rowText(transfer)).toBe(edited);
+    expect(await storedTransfer(page, 24)).toEqual(afterEdit);
+
+    await undoRedoTransfer(page, "Undo");
+    await expect.poll(() => rowText(transfer)).toBe(ORIGINAL);
+    await page.reload();
+    await expect.poll(() => rowText(transferRow(page))).toBe(ORIGINAL);
+    expect(await storedTransfer(page, 24)).toEqual(before);
+  });
+
+  test("undo and redo of an added transfer", async ({ page }) => {
+    await openTransfers(page, 25);
+    await page.getByRole("button", { name: "Add row" }).click();
+    const newRow = page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+    await newRow.getByRole("textbox", { name: "Amount" }).click();
+    await page.keyboard.type("12.5");
+    await newRow.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
+    await page.getByRole("option", { name: "Vacation", exact: true }).click();
+    await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Undo me");
+    const created = waitForApi(page, "POST", "envelope-transfer");
+    await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
+    await created;
+    await expect(page.getByText(/of 26$/)).toBeVisible();
+    const added = page.getByRole("row", { name: /Undo me/ });
+    await expect(added).toHaveCount(1);
+    const addedID = (await storedTransfers(page)).find((transfer) => transfer.catTranMemo === "Undo me").catTranID;
+
+    await undoRedoTransfer(page, "Undo", "DELETE");
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+    await expect(added).toHaveCount(0);
+    expect(await storedTransfer(page, addedID)).toBeUndefined();
+
+    // Redo creates it again with the same ID
+    await undoRedoTransfer(page, "Redo", "POST");
+    await expect(page.getByText(/of 26$/)).toBeVisible();
+    await expect(added).toHaveCount(1);
+    expect(await storedTransfer(page, addedID)).toMatchObject({
+      catTranAmt: 12.5,
+      toCategoryID: 7,
+      catTranMemo: "Undo me",
+    });
+    await page.reload();
+    await expect(page.getByText(/of 26$/)).toBeVisible();
+
+    // Delete it again for the tests that follow
+    await deleteTransfer(page, added);
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+  });
+
+  test("undo of a deleted transfer brings it back with its ID and redo deletes it again", async ({ page }) => {
+    await openTransfers(page, 25);
+    const transfer = transferRow(page);
+    const before = await storedTransfer(page, 24);
+
+    await deleteTransfer(page, transfer);
+    await expect(transfer).toHaveCount(0);
+    await expect(page.getByText(/of 24$/)).toBeVisible();
+
+    await undoRedoTransfer(page, "Undo", "POST");
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+    await expect.poll(() => rowText(transfer)).toBe(ORIGINAL);
+    expect(await storedTransfer(page, 24)).toEqual(before);
+
+    await undoRedoTransfer(page, "Redo", "DELETE");
+    await expect(transfer).toHaveCount(0);
+    expect(await storedTransfer(page, 24)).toBeUndefined();
+
+    await undoRedoTransfer(page, "Undo", "POST");
+    await expect.poll(() => rowText(transfer)).toBe(ORIGINAL);
+    await page.reload();
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+    await expect.poll(() => rowText(transferRow(page))).toBe(ORIGINAL);
+    expect(await storedTransfer(page, 24)).toEqual(before);
+  });
+});
+
 // Got Paid inserts without an SSE event; the grid picks up the new transfers
 // from the revalidated loader data. The next test checks what was saved.
 test("Got Paid shows the new transfers without reloading", async ({ page }) => {

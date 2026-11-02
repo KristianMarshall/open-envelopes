@@ -3,6 +3,8 @@
     - button "Export CSV"
     - button "Add row"
     - button "Got Paid"
+    - button "Undo" [disabled]
+    - button "Redo" [disabled]
     - button "Search"
     - textbox "Search transfers"
   - grid:
