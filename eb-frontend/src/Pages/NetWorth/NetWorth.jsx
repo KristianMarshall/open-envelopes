@@ -258,15 +258,13 @@ export default function NetWorth() {
   useEffect(() => {
     if (appliedCategoriesKeyRef.current === categoriesKey) return;
     appliedCategoriesKeyRef.current = categoriesKey;
-    // Entries of a deleted item are no longer in the loader's rows
-    const loaderIDs = new Set(
-      netWorthTransactions.map((row) => row.netWorthID),
-    );
-    const removed = apiRef.current
+    // setRows (not updateRows, which Community limits to one row) also drops
+    // the entries of a deleted item; rows being added are kept
+    const unsavedRows = apiRef.current
       .getAllRowIds()
-      .filter((id) => !loaderIDs.has(id) && !apiRef.current.getRow(id)?.newRow)
-      .map((id) => ({ netWorthID: id, _action: "delete" }));
-    apiRef.current.updateRows([...netWorthTransactions, ...removed]);
+      .map((id) => apiRef.current.getRow(id))
+      .filter((row) => row?.newRow);
+    apiRef.current.setRows([...netWorthTransactions, ...unsavedRows]);
   }, [apiRef, categoriesKey, netWorthTransactions]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [legendSwitch, setLegendSwitch] = useState(
