@@ -28,6 +28,11 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
+- **Rows deleted in another session stay in an open grid until a reload.**
+  `useSSEvents` applies insert and update events but ignores deletes. The
+  Transactions, Envelope Transfer and Net Worth grids keep their own rows
+  (so a late loader refresh can't undo an undo), so nothing else removes the
+  row. Handling `delete` events in `useSSEvents` would fix all three.
 - **Debug logging left in.** `tableInsert` in `db/db.js` logs every insert
   result, and `sendEvent` in `Events.route.js` logs once per client per event.
 
