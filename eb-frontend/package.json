@@ -48,7 +48,8 @@
     "workbox-window": "^7.4.1"
   },
   "resolutions": {
-    "react-is": "19.3.1"
+    "react-is": "19.3.1",
+    "rollup": "npm:@rollup/wasm-node@4.67.2"
   },
   "packageManager": "yarn@4.18.1"
 }
