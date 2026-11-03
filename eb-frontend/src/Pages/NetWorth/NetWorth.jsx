@@ -15,13 +15,14 @@ import {
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
-import { use, useCallback, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
 import ChartOptions from "../../Components/ChartOptions";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import { StateContext } from "../../Context";
+import useSSEvents from "../../Hooks/useSSEvents";
 import { useGridRowHistory } from "#mui-x/gridHistory";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
@@ -244,7 +245,29 @@ export default function NetWorth() {
       setSnackbar({ children: error.message, severity: "error" }),
   });
   const nextNetWorthTransactionIDRef = useRef(0);
-  const [newRows, setNewRows] = useState([]);
+  useSSEvents(apiRef, "netWorth", "netWorthID");
+  // The grid's rows are the loader's at first. After that the grid keeps them
+  // current itself (edits, undo, SSE events): following every loader refresh
+  // would replace them with a response that can be older than an undo, and the
+  // grid's undo history would discard its steps. Only when the items change
+  // (a new type re-signs entries without an event per entry) are the loader's
+  // rows applied, leaving rows being added alone.
+  const [tableData] = useState(netWorthTransactions);
+  const categoriesKey = JSON.stringify(netWorthCategories);
+  const appliedCategoriesKeyRef = useRef(categoriesKey);
+  useEffect(() => {
+    if (appliedCategoriesKeyRef.current === categoriesKey) return;
+    appliedCategoriesKeyRef.current = categoriesKey;
+    // Entries of a deleted item are no longer in the loader's rows
+    const loaderIDs = new Set(
+      netWorthTransactions.map((row) => row.netWorthID),
+    );
+    const removed = apiRef.current
+      .getAllRowIds()
+      .filter((id) => !loaderIDs.has(id) && !apiRef.current.getRow(id)?.newRow)
+      .map((id) => ({ netWorthID: id, _action: "delete" }));
+    apiRef.current.updateRows([...netWorthTransactions, ...removed]);
+  }, [apiRef, categoriesKey, netWorthTransactions]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [legendSwitch, setLegendSwitch] = useState(
     searchParams.get("legend") !== null
@@ -333,8 +356,7 @@ export default function NetWorth() {
       id: newRow.netWorthID,
       fieldToFocus: "netWorthAmt",
     });
-    setNewRows((rows) => [...rows, newRow]);
-  }, [apiRef, setNewRows]);
+  }, [apiRef]);
 
   // Errors thrown here keep the row in edit mode and appear in the snackbar
   // (StripedDataGrid's onProcessRowUpdateError)
@@ -358,28 +380,24 @@ export default function NetWorth() {
 
       if (updatedRow.newRow) {
         updatedRow.newRow = false;
-        setNewRows((rows) =>
-          rows.filter((row) => row.netWorthID !== temporaryID),
-        );
         apiRef.current.updateRows([
           { netWorthID: temporaryID, _action: "delete" },
         ]);
         updatedRow.netWorthID = response.insertId;
+        // The saved row must be in the grid under its new ID before the
+        // history records it, which checks that the row exists
+        apiRef.current.updateRows([updatedRow]);
       }
       revalidate();
       return updatedRow;
     },
-    [apiRef, revalidate, setNewRows],
+    [apiRef, revalidate],
   );
 
   const deleteTransaction = useCallback(
     async (row) => {
       try {
         if (!row.newRow) await deleteEntry(row);
-        else
-          setNewRows((rows) =>
-            rows.filter((newRow) => newRow.netWorthID !== row.netWorthID),
-          );
 
         history.recordDelete(row);
         apiRef.current.updateRows([
@@ -390,7 +408,7 @@ export default function NetWorth() {
         console.warn(error);
       }
     },
-    [apiRef, history, revalidate, setNewRows],
+    [apiRef, history, revalidate],
   );
 
   const openSettings = useCallback(
@@ -453,11 +471,6 @@ export default function NetWorth() {
       },
     ],
     [netWorthCategories, deleteTransaction],
-  );
-
-  const rows = useMemo(
-    () => [...netWorthTransactions, ...newRows],
-    [netWorthTransactions, newRows],
   );
 
   const gridSlotProps = useMemo(
@@ -625,7 +638,7 @@ export default function NetWorth() {
       )}
       <StripedDataGrid
         apiRef={apiRef}
-        rows={rows}
+        rows={tableData}
         columns={columns}
         getRowId={(row) => row.netWorthID}
         editMode="row"

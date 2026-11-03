@@ -1147,31 +1147,36 @@ test.describe("Net Worth undo and redo", () => {
     await page.keyboard.type("19");
     await entry.getByRole("combobox", { name: "Item" }).fill("Inv");
     await page.getByRole("option", { name: "Investments", exact: true }).click();
+    await entry.getByRole("gridcell").nth(3).getByRole("textbox").click();
     const saved = waitForApi(page, "PATCH", "networth");
     await page.keyboard.press("Enter");
     await saved;
     // As an asset the $8,000 is worth that, not owed
     await expect(entry).toContainText("Mon, Dec 19, 2022");
-    await expect(entry).toContainText("$8,000.00 Investments");
+    await expect(entry).toContainText("$8,000.00Investments");
     await expect(entry).not.toContainText("-$8,000.00");
+    // The page refreshes its figures after a save; undoing before that lands
+    // would be undone by the stale refresh. The $8,000 is no longer owed, and as an
+    // asset dated before the Dec 20 Bonus entry it is not Investments' latest balance.
+    await expect(figure(page, "Net worth")).toContainText("$195,595.64");
     const moved = await storedEntry(page, boat.netWorthID);
     expect(moved.netWorthAmt).toBe(8000);
     expect(moved.netWorthDate).toBe("2022-12-19");
 
     // Undo puts the date, the item and the owed (negative) amount back
     await undoRedoNetWorth(page, "Undo");
-    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat");
+    await expect(entry).toContainText("Tue, Dec 20, 2022-$8,000.00Boat");
     expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
     await expect(figure(page, "Net worth")).toContainText("$187,595.64");
 
     await undoRedoNetWorth(page, "Redo");
-    await expect(entry).toContainText("Mon, Dec 19, 2022 $8,000.00 Investments");
+    await expect(entry).toContainText("Mon, Dec 19, 2022$8,000.00Investments");
     expect(await storedEntry(page, boat.netWorthID)).toEqual(moved);
 
     await undoRedoNetWorth(page, "Undo");
-    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat");
+    await expect(entry).toContainText("Tue, Dec 20, 2022-$8,000.00Boat");
     await page.reload();
-    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat Dealer finance");
+    await expect(entry).toContainText("Tue, Dec 20, 2022-$8,000.00BoatDealer finance");
     expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
   });
 
@@ -1189,6 +1194,8 @@ test.describe("Net Worth undo and redo", () => {
     await expect(added).toBeVisible();
     const created = (await getJson(page, "networth")).find((entry) => entry.netWorthMemo === "Undo me");
     expect(await getJson(page, "networth")).toHaveLength(before.length + 1);
+    // The page refreshes its figures after a save; wait for that before undoing
+    await expect(figure(page, "Net worth")).not.toContainText("$187,595.64");
     const withEntry = await figure(page, "Net worth").textContent();
 
     await undoRedoNetWorth(page, "Undo", "DELETE");
@@ -1223,7 +1230,7 @@ test.describe("Net Worth undo and redo", () => {
     await expect(figure(page, "Net worth")).toContainText("$195,595.64");
 
     await undoRedoNetWorth(page, "Undo", "POST");
-    await expect(entry).toContainText("Tue, Dec 20, 2022 -$8,000.00 Boat Dealer finance");
+    await expect(entry).toContainText("Tue, Dec 20, 2022-$8,000.00BoatDealer finance");
     await expect(figure(page, "Net worth")).toContainText("$187,595.64");
     expect(await storedEntry(page, boat.netWorthID)).toEqual(boat);
     expect(await getJson(page, "networth")).toHaveLength(before.length);
