@@ -698,15 +698,43 @@ test.describe("Envelope Transfer undo and redo", () => {
   });
 });
 
-// Got Paid inserts without an SSE event; the grid picks up the new transfers
-// from the revalidated loader data. The next test checks what was saved.
+// Got Paid inserts without an SSE event; the grid fetches the transfers and
+// adds the ones it doesn't show. The next test checks what was saved.
 test("Got Paid shows the new transfers without reloading", async ({ page }) => {
   await page.goto("/envelope-transfer");
   await expect(page.getByText(/of 25$/)).toBeVisible();
 
+  // A transfer added in the grid keeps its temporary grid ID, so Got Paid must
+  // not add it a second time. "Extra" transfers don't count towards the
+  // auto transfer amounts.
+  await page.getByRole("button", { name: "Add row" }).click();
+  const newRow = page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+  await newRow.getByRole("textbox", { name: "Amount" }).click();
+  await page.keyboard.type("5");
+  await newRow.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
+  await page.getByRole("option", { name: "Vacation", exact: true }).click();
+  await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Extra");
+  const created = waitForApi(page, "POST", "envelope-transfer");
+  await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
+  await created;
+  await expect(page.getByText(/of 26$/)).toBeVisible();
+
   const gotPaid = page.getByRole("button", { name: "Got Paid" });
   await gotPaid.click();
   await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
+  await expect(page.getByText(/of 32$/)).toBeVisible();
+  // (the seed has an older "Extra" transfer too)
+  const extra = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("gridcell", { name: "$5.00", exact: true }) })
+    .filter({ has: page.getByRole("gridcell", { name: "Extra", exact: true }) });
+  await expect(extra).toHaveCount(1);
+
+  // Remove it again for the next test
+  await extra.getByRole("button", { name: "more" }).click();
+  const deleted = waitForApi(page, "DELETE", "envelope-transfer");
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await deleted;
   await expect(page.getByText(/of 31$/)).toBeVisible();
 });
 
