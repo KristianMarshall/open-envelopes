@@ -4,22 +4,9 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { manifestConfig } from "./config/manifestConfig";
 
-const MUI_X_PLANS = ["premium", "community"];
-
 // https://vitejs.dev/config/
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd());
-
-  // VITE_MUI_X_PLAN picks the MUI X packages the app uses; unset or empty
-  // (as docker-compose passes it) means premium. The app imports them through
-  // "#mui-x/...", which resolves to src/MuiX/<plan>/, so the other plan's
-  // packages never enter the build.
-  const muiXPlan = env.VITE_MUI_X_PLAN || "premium";
-  if (!MUI_X_PLANS.includes(muiXPlan)) {
-    throw new Error(
-      `VITE_MUI_X_PLAN must be one of ${MUI_X_PLANS.join(", ")}, not "${muiXPlan}"`,
-    );
-  }
 
   return {
     plugins: [
@@ -39,9 +26,8 @@ export default defineConfig(({ command, mode }) => {
     ],
     resolve: {
       alias: {
-        "#mui-x": fileURLToPath(
-          new URL(`./src/MuiX/${muiXPlan}`, import.meta.url),
-        ),
+        // The app imports MUI X through "#mui-x/..." (src/MuiX/)
+        "#mui-x": fileURLToPath(new URL("./src/MuiX", import.meta.url)),
       },
     },
     server: {

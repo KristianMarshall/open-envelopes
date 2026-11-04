@@ -10,34 +10,7 @@
 // checks that move around the app by client-side navigation (see openPage in
 // support/responsive.js) instead of loading it afresh every time.
 const { test: base, expect } = require("@playwright/test");
-const { TEST_NOW, MUI_X_PLAN } = require("./config.cjs");
-
-// Baselines are recorded on Premium, the default plan. These snapshots render
-// differently on Community, so they also have a "-community" copy, used when
-// running with TEST_MUI_X_PLAN=community; every other baseline is shared.
-// Dashboard: Premium's default toolbar adds undo, redo and pivot buttons.
-// The responsive month-picker, account-menu and navigation shots show the Dashboard too.
-// Transactions: Premium adds undo and redo buttons to its toolbar (the
-// responsive add-row and closed envelope drawer shots show it too; the open
-// drawer covers it).
-// Envelope transfer: Premium adds undo and redo buttons to its toolbar.
-// To add one, list its name here and record the copy with
-// `TEST_MUI_X_PLAN=community yarn test:update`.
-const COMMUNITY_SNAPSHOTS = new Set([
-  "dashboard",
-  "month-picker",
-  "account-menu",
-  "nav-open",
-  "nav-collapsed",
-  "transactions",
-  "transactions-add-row",
-  "envelope-transfer",
-  "envelopes-closed",
-  "net-worth",
-  "net-worth-settings",
-]);
-const snapshotName = (name) =>
-  MUI_X_PLAN === "community" && COMMUNITY_SNAPSHOTS.has(name) ? `${name}-community` : name;
+const { TEST_NOW } = require("./config.cjs");
 
 // MUI X Premium without a license key logs this with console.error (a
 // warning in spirit) once per package, and draws a watermark over the grids
@@ -165,4 +138,4 @@ const sharedPageTest = base.extend({
   },
 });
 
-module.exports = { test, sharedPageTest, expect, snapshotName };
+module.exports = { test, sharedPageTest, expect };

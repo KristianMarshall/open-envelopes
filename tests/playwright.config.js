@@ -12,7 +12,6 @@ const {
   MYSQL_DATABASE,
   TEST_NOW,
   STORAGE_STATE,
-  MUI_X_PLAN,
 } = require("./support/config.cjs");
 const { DEVICES } = require("./support/devices.cjs");
 
@@ -157,9 +156,7 @@ module.exports = defineConfig({
         VITE_APP_BACKEND_URL: "",
         VITE_APP_BACKEND_PORT: "",
         VITE_APP_OPEN_BROWSER: "false",
-        // Premium unless TEST_MUI_X_PLAN=community; not eb-frontend/.env's choice.
         // VITE_MUI_LICENSE_KEY is left alone: tests pass with or without a key
-        VITE_MUI_X_PLAN: MUI_X_PLAN,
       },
     },
   ],

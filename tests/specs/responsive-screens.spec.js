@@ -14,7 +14,7 @@
 // tests close their dialogs and menus before they end. The shots that change
 // the app's own state (a toggled sidebar, a row in edit mode, being signed out)
 // each load it afresh.
-const { test, sharedPageTest, expect, snapshotName } = require("../support/test");
+const { test, sharedPageTest, expect } = require("../support/test");
 const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
@@ -22,7 +22,7 @@ const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
 
 // Soft, so one changed overlay doesn't stop the rest of the test being compared
 function expectScreenshot(page, testInfo, name, options) {
-  return expect.soft(page).toHaveScreenshot([deviceOf(testInfo).name, `${snapshotName(name)}.png`], options);
+  return expect.soft(page).toHaveScreenshot([deviceOf(testInfo).name, `${name}.png`], options);
 }
 
 // Text snapshots only where the structure differs from the desktop's. Grids

@@ -22,7 +22,6 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 - `yarn install` then `yarn playwright install chromium` - One-time setup
 - `yarn test` - Start a throwaway MySQL, the backend and the Vite dev server, then run every test
 - `yarn test:preview` - Same tests against the production build (`vite build` + `vite preview`); run it after build-tooling or bundling changes
-- `yarn test:community` - Same tests on the Community MUI X packages; no longer maintained and may fail (see "MUI X plan" under DataGrid)
 - `yarn test:update` - Re-record screenshots and ARIA snapshots after an intentional UI change
 - `yarn report` - Open the HTML report (traces and screenshots for failures)
 
@@ -105,13 +104,12 @@ const response = await fetchWrapper({
 ### DataGrid
 
 - Current UI dependencies are Material UI 9.5.0 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance). All `@mui/x-*` packages must resolve to the same version (check `yarn why @mui/x-internals`); two copies of the grid break its context, so bump them together.
-- **MUI X plan:** the app uses MUI X Premium (Data Grid Premium, Date Pickers Pro and Charts Premium). Community support is no longer maintained: the `mui-x-community` branch keeps the last version where both plans worked (the `VITE_MUI_X_PLAN` switch, `yarn test:community`, the `-community` baselines); start from it if the app ever has to go back to the free packages.
-  - Use Premium-only features (formulas, aggregation, row grouping, list view, `ChartsDataProviderPremium`, ...) directly. Don't add Community fallbacks, no-op twins in `src/MuiX/community/`, `MUI_X_PLAN === "community"` skips or `-community` snapshots, and don't fix Community breakage. The Community leftovers still in the code (`src/MuiX/community/`, the `VITE_MUI_X_PLAN` switch, `yarn test:community`, the existing skips and `COMMUNITY_SNAPSHOTS`) may be removed rather than updated.
-  - `vite.config.js` aliases `#mui-x` to `src/MuiX/premium/` (`dataGrid.js`, `datePickers.js`, `charts.js`, `gridHistory.js`, `license.js`). Import everything from those modules (`import { useGridApiRef } from "#mui-x/dataGrid"`), never from `@mui/x-*` directly; each re-exports its whole package.
+- **MUI X plan:** the app uses MUI X Premium (Data Grid Premium, Date Pickers Pro and Charts Premium) only. Community support was removed; the `mui-x-community` branch keeps the last version where the app could switch to the free packages (`VITE_MUI_X_PLAN`, `yarn test:community`, `-community` baselines), so start from it if the app ever has to go back. Use Premium-only features (formulas, aggregation, row grouping, list view, `ChartsDataProviderPremium`, ...) directly.
+  - `vite.config.js` aliases `#mui-x` to `src/MuiX/` (`dataGrid.js`, `datePickers.js`, `charts.js`, `gridHistory.js`, `license.js`). Import everything from those modules (`import { useGridApiRef } from "#mui-x/dataGrid"`), never from `@mui/x-*` directly; each re-exports its whole package.
   - Premium's `DataGrid` export is a stub that throws; `#mui-x/dataGrid` exports `DataGridPremium` under the name `DataGrid`, which `StripedDataGrid` renders.
   - Pro and Premium grids do not paginate unless given `pagination`; `StripedDataGrid` passes it so every grid keeps its footer. Keep passing it, and the existing `autoPageSize` usages, as they are.
   - The app keeps Premium's default UI for now: undo, redo and pivot buttons and an Excel entry in the export menu on the default toolbar (only the Dashboard grid uses it; grids with their own `slots.toolbar` are unchanged), draggable column headers, and extra column menu items (pinning, row grouping, aggregation, pivot).
-  - **License key:** set `VITE_MUI_LICENSE_KEY` (in `eb-frontend/.env`, never committed) and `src/MuiX/premium/license.js` calls `LicenseInfo.setLicenseKey()` before the first render. Without a key Premium still works, but the grid shows a watermark and the console gets a `console.error` ("MUI X: Missing license key").
+  - **License key:** set `VITE_MUI_LICENSE_KEY` (in `eb-frontend/.env`, never committed) and `src/MuiX/license.js` calls `LicenseInfo.setLicenseKey()` before the first render. Without a key Premium still works, but the grid shows a watermark and the console gets a `console.error` ("MUI X: Missing license key").
   - In development the license check also sends an anonymous telemetry event to `x-telemetry.mui.com`; opt out with `muiXTelemetrySettings.disableTelemetry()` (exported by `@mui/x-license`) or `globalThis.__MUI_X_TELEMETRY_DISABLED__ = true`. The e2e fixture sets the global.
   - The Premium build adds about 1.3 MB of JavaScript, mostly `exceljs`, which is only fetched for Excel export but is still precached by the service worker.
 - Use MUI X Data Grid v9 with custom columns from `Components/CustomColumns/`
@@ -133,7 +131,7 @@ const response = await fetchWrapper({
 
 The grids undo and redo through Data Grid Premium's history. Adopted on Transactions (the reference, `Pages/Transactions/Transactions.jsx`), Envelope Transfer and the Net Worth entries; Settings (Accounts, Vendors, Budget Config) and the Dashboard are next. Pieces:
 
-- `#mui-x/gridHistory` (`src/MuiX/premium/gridHistory.js`): `useGridRowHistory(apiRef, options)` returns `{ historyEventHandlers, recordSave, recordDelete }`; `useGridHistoryState(apiRef)` returns `{ enabled, canUndo, canRedo }` (MUI's history selectors).
+- `#mui-x/gridHistory` (`src/MuiX/gridHistory.js`): `useGridRowHistory(apiRef, options)` returns `{ historyEventHandlers, recordSave, recordDelete }`; `useGridHistoryState(apiRef)` returns `{ enabled, canUndo, canRedo }` (MUI's history selectors).
 - `Components/UndoRedoButtons.jsx`: the toolbar buttons; put `<UndoRedoButtons />` in the grid's custom toolbar. Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y work on a focused grid (MUI), except inside a field being edited, where they stay the browser's text undo.
 - To adopt it in a grid (about 15 lines):
   1. `const history = useGridRowHistory(apiRef, { getRowId, isNewRow, ignoreFields, save, restore, remove, onChange, onError })`, where `save(row)` PATCHes an updated row, `restore(row)` POSTs a deleted row back with its ID, `remove(row)` DELETEs one, `onChange` refreshes dependent data (`revalidator.revalidate()`) and `onError` shows a snackbar. Options are read when an event happens, so inline functions are fine.
@@ -191,8 +189,8 @@ The grids undo and redo through Data Grid Premium's history. Adopted on Transact
 ### Environment Variables
 
 **Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging; optional `WEBAUTHN_RP_ID` (defaults to the first `CORS_ORIGIN` hostname) and `WEBAUTHN_RP_NAME` (defaults to `Envelope Budget`)
-**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`; optional `VITE_MUI_LICENSE_KEY` (MUI X license key; never commit one, and like any `VITE_` variable it ends up in the bundle). `VITE_MUI_X_PLAN` belongs to the unmaintained Community switch; leave it unset
-**Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.); they also pass `VITE_MUI_LICENSE_KEY` (and the leftover `VITE_MUI_X_PLAN`) to the frontend image build as build args (both optional)
+**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`; optional `VITE_MUI_LICENSE_KEY` (MUI X license key; never commit one, and like any `VITE_` variable it ends up in the bundle)
+**Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.); they also pass `VITE_MUI_LICENSE_KEY` to the frontend image build as a build arg (optional)
 
 ### File Organization
 
@@ -212,7 +210,7 @@ eb-frontend/
     Context/        - React context providers
     Hooks/          - Custom React hooks
     Layout/         - Layout components (MainLayout owns the SSE connection)
-    MuiX/           - MUI X modules (premium/; community/ is unmaintained), imported as #mui-x/*
+    MuiX/           - MUI X modules, imported as #mui-x/*
     Theme/          - MUI theme
     Assets/         - Static images
     utils/          - Utilities (api.js, common.js)
@@ -242,7 +240,7 @@ tests/
   - `screens-<device>` (`specs/responsive-screens.spec.js`, cover 480×1120, inner 875×971 and desktop 1986×1127) holds screenshot baselines under `screenshots/responsive-screens.spec.js/<device>/` for every page and the main overlays (navigation, envelope balances, dialogs, a row in edit mode). Use `--project=layout-cover` or `--project=screens-cover` to run one size.
 - Registration is closed once an account exists. For another session, import the saved passkey with `addSavedPasskey`, sign in, then `savePasskey` again so the signature counter keeps increasing.
 - Known app bugs are listed in `KNOWN_ISSUES.md`; those with tests are marked `test.fail()`. When one starts passing, Playwright reports it; remove `test.fail()` and update `KNOWN_ISSUES.md`.
-- The tests run on Premium. `VITE_MUI_LICENSE_KEY` is not overridden, and the tests pass with or without a key. Pass snapshot names through `snapshotName()` (it still picks the `-community` copies for the unmaintained `TEST_MUI_X_PLAN=community` run); don't add entries to `COMMUNITY_SNAPSHOTS` or new Community skips.
+- `VITE_MUI_LICENSE_KEY` is not overridden, and the tests pass with or without a key.
 - Without a license key, Premium logs the "MUI X: Missing license key" message with `console.error` and draws a watermark. `support/test.js` reports that one message as a warning (any other license problem still fails) and hides the watermark with an injected style (it has only inline styles, so it is matched by them), so ARIA snapshots and screenshots do not depend on the key. It also sets `__MUI_X_TELEMETRY_DISABLED__` so the development build does not post to x-telemetry.mui.com.
 - Screenshots are per platform (`-linux.png`) with a 20-pixel tolerance; ARIA snapshots are platform-independent. `support/screenshot.css` hides the app title (it differs between dev and production builds). Review the diffs in the report before running `yarn test:update`; a small icon change is only a few hundred pixels.
 

@@ -258,8 +258,8 @@ export default function NetWorth() {
   useEffect(() => {
     if (appliedCategoriesKeyRef.current === categoriesKey) return;
     appliedCategoriesKeyRef.current = categoriesKey;
-    // setRows (not updateRows, which Community limits to one row) also drops
-    // the entries of a deleted item; rows being added are kept
+    // setRows (not updateRows) also drops the entries of a deleted item; rows
+    // being added are kept
     const unsavedRows = apiRef.current
       .getAllRowIds()
       .map((id) => apiRef.current.getRow(id))

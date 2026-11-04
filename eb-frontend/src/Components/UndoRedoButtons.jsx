@@ -5,7 +5,7 @@ import { useGridHistoryState } from "#mui-x/gridHistory";
 
 /**
  * Undo and Redo toolbar buttons for a grid that has an undo history (see
- * `useGridRowHistory`). Renders nothing on the Community grid, which has none.
+ * `useGridRowHistory`). Renders nothing on a grid without one.
  * Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y in the grid are handled by the grid itself.
  */
 export default function UndoRedoButtons() {

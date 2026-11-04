@@ -3,7 +3,7 @@
 // - an ARIA snapshot of the main content (every grid value, label and control)
 // - a full-page screenshot (layout and styling)
 // Refresh both after an intentional UI change with `yarn test:update`.
-const { test, expect, snapshotName } = require("../support/test");
+const { test, expect } = require("../support/test");
 
 const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
 // The header row is in its own rowgroup, so match the first row with cells
@@ -13,8 +13,7 @@ const firstDataRow = (page) =>
 const chart = (page) =>
   page.getByRole("main").getByRole("img", { includeHidden: true }).filter({ hasText: "Month" });
 
-async function expectSnapshots(page, baseName) {
-  const name = snapshotName(baseName);
+async function expectSnapshots(page, name) {
   // The screenshot comes first: it waits for two identical captures, so the
   // grid has finished laying out (e.g. its actions column) before the ARIA tree
   // is read

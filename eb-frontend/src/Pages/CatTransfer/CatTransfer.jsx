@@ -37,10 +37,9 @@ async function addNewTransfers(apiRef) {
       .getAllRowIds()
       .map((id) => apiRef.current.getRow(id)?.catTranID),
   );
-  // One row per call: the Community grid can't update several rows at once
-  for (const transfer of transfers) {
-    if (!shown.has(transfer.catTranID)) apiRef.current.updateRows([transfer]);
-  }
+  apiRef.current.updateRows(
+    transfers.filter((transfer) => !shown.has(transfer.catTranID)),
+  );
 }
 
 async function autoCatTrans() {

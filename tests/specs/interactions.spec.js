@@ -3,7 +3,7 @@
 // in order, each starting from the previous one's state.
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
-const { TEST_NOW, TEST_USER_EMAIL, MUI_X_PLAN } = require("../support/config.cjs");
+const { TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -68,7 +68,6 @@ test("editing a transaction's memo saves it", async ({ page }) => {
 });
 
 test("undoing and redoing a transaction memo edit restores the row", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Nov 19, 2022");
@@ -120,7 +119,6 @@ test("undoing and redoing a transaction memo edit restores the row", async ({ pa
 });
 
 test("undo and redo cover every field of an edited transaction", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -175,7 +173,6 @@ test("undo and redo cover every field of an edited transaction", async ({ page }
 });
 
 test("undo and redo cover a changed date", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -207,7 +204,6 @@ test("undo and redo cover a changed date", async ({ page }) => {
 });
 
 test("several edits are undone and redone in order; opening a row without changing it records nothing", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -249,7 +245,6 @@ test("several edits are undone and redone in order; opening a row without changi
 });
 
 test("undo and redo work with the keyboard shortcuts", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -298,7 +293,6 @@ test.describe("when saving an undo fails", () => {
   test.use({ allowedProblems: /HTTP 500|status of 500/ });
 
   test("an error is shown, nothing changes and the step can be retried", async ({ page }) => {
-    test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
     await openTransactions(page, 34);
     const shop = shopRow(page);
@@ -341,7 +335,6 @@ test.describe("when saving an undo fails", () => {
 // the not-yet-saved edit stale and cleared the whole history, leaving Undo and
 // Redo disabled. Slow responses make the overlap certain instead of a race.
 test("an edit stays undoable while the API is slow", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
   test.setTimeout(120_000);
   await page.route("**/api/**", async (route) => {
     if (!/\/api\/(events|user)/.test(route.request().url())) {
@@ -454,7 +447,6 @@ test("exporting CSV downloads the transactions", async ({ page }) => {
 });
 
 test("undoing an added transaction deletes it and redoing creates it again", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 35);
   await page.getByRole("button", { name: "add row" }).click();
@@ -494,7 +486,6 @@ test("undoing an added transaction deletes it and redoing creates it again", asy
 });
 
 test("a deleted transaction can be restored and edited, and the edit undone", async ({ page }) => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   await openTransactions(page, 35);
   const shop = shopRow(page);
@@ -536,18 +527,15 @@ test("deleting a transaction restores the balances", async ({ page }) => {
   await deleted;
   await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
 
-  // Undo/redo is Premium-only
-  if (MUI_X_PLAN === "premium") {
-    const restored = waitForApi(page, "POST", "transaction");
-    await page.getByRole("button", { name: "Undo" }).click();
-    await restored;
-    await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(1);
+  const restored = waitForApi(page, "POST", "transaction");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await restored;
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(1);
 
-    const deletedAgain = waitForApi(page, "DELETE", "transaction");
-    await page.getByRole("button", { name: "Redo" }).click();
-    await deletedAgain;
-    await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
-  }
+  const deletedAgain = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await deletedAgain;
+  await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByText(/of 34$/)).toBeVisible();
@@ -559,7 +547,6 @@ test("deleting a transaction restores the balances", async ({ page }) => {
 // Undo and redo on the Envelope Transfer grid. They run before "Got Paid", so
 // the seeded 25 transfers are there, and each leaves the data as it found it.
 test.describe("Envelope Transfer undo and redo", () => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   // The seeded Dec 1 transfer to Emergency Fund, the first row of the grid
   const transferRow = (page) => page.locator('[role="row"][data-id="24"]');
@@ -1071,7 +1058,6 @@ test("changing an item's type re-signs its entries, in every open session", asyn
 });
 
 test.describe("Net Worth undo and redo", () => {
-  test.skip(MUI_X_PLAN === "community", "Undo/redo is Premium-only");
 
   // The Boat liability entry made above: -$8,000 owed, dated Dec 20, 2022
   const boatRow = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);

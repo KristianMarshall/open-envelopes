@@ -97,8 +97,7 @@ const StripedDataGrid = ({ ...props }) => {
       }}
     >
       <StripedDataGridTheme
-        // The Community grid always paginates (so `pagination` is accepted
-        // and changes nothing there), but Pro and Premium only do with it
+        // Pro and Premium grids only paginate with it
         pagination
         {...props}
         // One setting (Settings > Display) for every table, so a page can't
