@@ -1,4 +1,4 @@
-import { LicenseInfo } from "@mui/x-license";
+import { LicenseInfo } from "@mui/x-license-pro";
 
 // Must run before the first Premium component renders, so src/index.jsx
 // imports this module first. Without a key Premium still works, but its
