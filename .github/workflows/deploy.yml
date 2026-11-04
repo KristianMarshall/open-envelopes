@@ -1,0 +1,47 @@
+name: Deploy
+
+# Asks Portainer to redeploy a stack from the pushed branch:
+#   dev    -> dev site,  secret PORTAINER_WEBHOOK_URL
+#   master -> prod site, secret PORTAINER_MASTER_WEBHOOK_URL
+# Each URL is the public SWAG URL of that stack's webhook. DEPLOY_TOKEN is
+# checked by SWAG through the X-Deploy-Token header (shared by both).
+on:
+  push:
+    branches: [dev, master]
+  workflow_dispatch: # "Run workflow" button; pick dev or master
+
+# If two pushes to a branch land close together, only the newest deploy runs
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    # A manual run from any other branch does nothing
+    if: github.ref_name == 'dev' || github.ref_name == 'master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Portainer redeploy (${{ github.ref_name }})
+        env:
+          DEV_WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_URL }}
+          MASTER_WEBHOOK_URL: ${{ secrets.PORTAINER_MASTER_WEBHOOK_URL }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+        run: |
+          # Chosen here, not with "a && b || c", so a missing master secret
+          # fails instead of falling back to the dev webhook
+          if [ "$GITHUB_REF_NAME" = master ]; then
+            WEBHOOK_URL="$MASTER_WEBHOOK_URL"
+          else
+            WEBHOOK_URL="$DEV_WEBHOOK_URL"
+          fi
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::No webhook URL secret for ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          curl --fail-with-body -sS -X POST \
+            --retry 3 --retry-delay 5 \
+            -H "X-Deploy-Token: $DEPLOY_TOKEN" \
+            "$WEBHOOK_URL"

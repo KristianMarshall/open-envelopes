@@ -248,7 +248,7 @@ tests/
 
 - Run `yarn lint` before committing (both frontend and backend)
 - Bump the app version before every push to `dev`, in the last commit of the push: `version` in `eb-frontend/package.json` (the Topbar shows it as `v…`). Use a patch bump for fixes and internal changes, minor for new features, major for big reworks. The backend's `version` is unused; leave it
-- Every push to `dev` redeploys the dev site: `.github/workflows/deploy-dev.yml` POSTs to the Portainer stack webhook (repo secrets `PORTAINER_WEBHOOK_URL` and `DEPLOY_TOKEN`; SWAG only lets the webhook path through from outside, and checks the token in the `X-Deploy-Token` header). It can also be run by hand from the Actions tab
+- Every push to `dev` redeploys the dev site and every push to `master` the prod site: `.github/workflows/deploy.yml` POSTs to that branch's Portainer stack webhook (repo secrets `PORTAINER_WEBHOOK_URL` for dev, `PORTAINER_MASTER_WEBHOOK_URL` for master, and the shared `DEPLOY_TOKEN`; SWAG only lets the webhook path through from outside, and checks the token in the `X-Deploy-Token` header). It can also be run by hand from the Actions tab
 - No linting warnings allowed
 - Use `asyncHandler` wrapper for all async route handlers
 - Validate user inputs before database operations
