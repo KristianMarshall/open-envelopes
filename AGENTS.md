@@ -247,6 +247,7 @@ tests/
 ### Code Quality
 
 - Run `yarn lint` before committing (both frontend and backend)
+- Bump the app version before every push to `dev`, in the last commit of the push: `version` in `eb-frontend/package.json` (the Topbar shows it as `v…`). Use a patch bump for fixes and internal changes, minor for new features, major for big reworks. The backend's `version` is unused; leave it
 - No linting warnings allowed
 - Use `asyncHandler` wrapper for all async route handlers
 - Validate user inputs before database operations
