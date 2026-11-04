@@ -21,7 +21,6 @@ import Grid from "@mui/material/Grid";
 import {
   Checkbox,
   FormControl,
-  Divider,
   InputLabel,
   ListItemText,
   MenuItem,
@@ -258,7 +257,6 @@ export default function AccountReports() {
                 primary={allCategoriesSelected ? "Deselect all" : "Select all"}
               />
             </MenuItem>
-            <Divider component="li" />
             {categories.map((category) => (
               <MenuItem key={category.categoryID} value={category.categoryID}>
                 <Checkbox

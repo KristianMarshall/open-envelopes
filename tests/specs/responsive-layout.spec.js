@@ -175,19 +175,17 @@ test("net worth on a small screen charts six months with the legend off until as
   await expect(legendItems).toHaveCount(0);
 });
 
-test("account reports filters line up on a small screen", async ({ page }, testInfo) => {
+test("account reports toolbar lines up on a small screen", async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   test.skip(device.width >= SMALL_BELOW, "wide screens keep the filters in one right-aligned bar");
   await openPage(page, pageNamed("account-reports"));
 
   const main = page.getByRole("main");
   const categories = await main.getByRole("combobox", { name: "Filter Categories" }).boundingBox();
-  const accounts = await main.getByRole("combobox", { name: "Filter Accounts" }).boundingBox();
   const options = await main.getByRole("group", { name: "Chart options" }).boundingBox();
   const prevMonth = await main.getByRole("button", { name: "Previous month" }).boundingBox();
-  expect(accounts.x, "selects share a left edge").toBeCloseTo(categories.x, 0);
-  expect(accounts.width, "selects share a width").toBeCloseTo(categories.width, 0);
-  expect(categories.width, "selects fill the row").toBeGreaterThan(device.width - 64);
+  await expect(main.getByRole("combobox", { name: "Filter Accounts" })).toHaveCount(0);
+  expect(categories.width, "the select fills the row").toBeGreaterThan(device.width - 64);
   // The chart options start at the same edge; the month selector follows on the right or the next row
   expect(options.x, "chart options start at the filters' left edge").toBeLessThanOrEqual(categories.x + 16);
   expect(prevMonth.y + prevMonth.height).toBeGreaterThan(options.y);

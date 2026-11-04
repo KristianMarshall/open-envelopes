@@ -1388,3 +1388,81 @@ test("live updates work straight after signing in", async ({ page, browser }) =>
   await expect(row(observer, "Fri, Nov 18, 2022")).toContainText("Team lunch and coffee");
   await context.close();
 });
+
+test.describe("account reports", () => {
+  const legendButton = (page, name) => page.getByRole("main").getByRole("button", { name, exact: true });
+  const hiddenLegend = (page) => page.getByRole("main").locator("button.MuiChartsLegend-hidden");
+
+  test("clicking a legend item hides only that series in its chart, and the URL remembers it", async ({ page }) => {
+    await page.goto("/reports/account?legend=true");
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    await expect(hiddenLegend(page)).toHaveCount(0);
+
+    // Hide one series of the activity chart; its sibling stays
+    await legendButton(page, "Chequing Expenses").click();
+    await expect(hiddenLegend(page)).toHaveCount(1);
+    await expect(hiddenLegend(page)).toHaveText("Chequing Expenses");
+    await expect(legendButton(page, "Chequing Income")).not.toHaveClass(/MuiChartsLegend-hidden/);
+    await expect(page).toHaveURL(/hiddenActivity=expenses_1/);
+    await expect(page).not.toHaveURL(/hiddenBalance/);
+
+    // The balance chart is independent
+    await legendButton(page, "Savings").click();
+    await expect(hiddenLegend(page)).toHaveCount(2);
+    await expect(page).toHaveURL(/hiddenBalance=accountBalance_2/);
+
+    // The state survives a reload
+    await page.reload();
+    await expect(hiddenLegend(page)).toHaveCount(2);
+    await expect(legendButton(page, "Chequing Expenses")).toHaveClass(/MuiChartsLegend-hidden/);
+    await expect(legendButton(page, "Savings")).toHaveClass(/MuiChartsLegend-hidden/);
+
+    // Clicking again shows the series and clears the URL
+    await legendButton(page, "Chequing Expenses").click();
+    await legendButton(page, "Savings").click();
+    await expect(hiddenLegend(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/hidden(Activity|Balance)/);
+
+    // Net is always charted and can be hidden like any series
+    await legendButton(page, "Net").click();
+    await expect(page).toHaveURL(/hiddenActivity=net/);
+    await expect(hiddenLegend(page)).toHaveText("Net");
+  });
+
+  test("select all excludes every category and deselect all clears the filter", async ({ page }) => {
+    await page.goto("/reports/account");
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    const select = page.locator("#category-select"); // by id: with the menu open the page is aria-hidden
+    // (an empty multi-select shows no text: renderValue's "All Categories" is not used without displayEmpty)
+    await expect(select).not.toContainText("excluded");
+
+    await select.click();
+    const options = page.getByRole("listbox").getByRole("option");
+    const categoryCount = (await options.count()) - 1;
+    expect(categoryCount).toBeGreaterThan(1);
+    await expect(options.first()).toHaveText("Select all");
+    const reloaded = page.waitForResponse((r) => r.url().includes("/api/reports/account/activity"));
+    await options.first().click();
+    await reloaded;
+
+    await expect(page).toHaveURL(/filterCategories=/);
+    const ids = new URL(page.url()).searchParams.get("filterCategories").split(",");
+    expect(ids).toHaveLength(categoryCount);
+    expect(ids.every((id) => /^\d+$/.test(id))).toBe(true);
+    await expect(select).toHaveText("All excluded");
+    await expect(options.first()).toHaveText("Deselect all");
+    await expect(page.getByRole("listbox").getByRole("checkbox", { checked: true })).toHaveCount(categoryCount + 1);
+
+    const cleared = page.waitForResponse((r) => r.url().includes("/api/reports/account/activity"));
+    await options.first().click();
+    await cleared;
+    await expect(page).not.toHaveURL(/filterCategories/);
+    await expect(select).not.toContainText("excluded");
+    await expect(options.first()).toHaveText("Select all");
+
+    // A single category makes the toggle partial: "Select all" again
+    await options.nth(1).click();
+    await expect(options.first()).toHaveText("Select all");
+    await expect(page.getByRole("listbox").getByRole("checkbox", { checked: true })).toHaveCount(1);
+  });
+});
