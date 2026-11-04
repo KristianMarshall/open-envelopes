@@ -269,7 +269,7 @@ export default function AccountReports() {
         </FormControl>
         {/* Under sm the chart options and the month selector share one row
             below the select; from sm up the wrapper vanishes and they flow
-            beside the selects */}
+            beside the select */}
         <Box
           sx={{
             display: { xs: "flex", sm: "contents" },

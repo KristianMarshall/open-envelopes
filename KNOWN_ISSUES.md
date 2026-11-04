@@ -22,9 +22,11 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
   `Dashboard` SQL view has no budget column, so every row shows nothing and
   editing the cell would save `undefined`.
 - **The account menu's "Settings" item only closes the menu.**
-- **Account Reports' account filter can't detect "all accounts".** Its change
-  handler compares `e.target.value === accounts.length`, but the value is an
-  array, so the comparison is always false.
+- **Account Reports' "Filter Categories" is blank when nothing is excluded.**
+  Its `renderValue` returns "All Categories" for an empty selection, but a
+  multiple `Select` only calls `renderValue` for an empty value with
+  `displayEmpty`, so the field shows nothing. Adding `displayEmpty` changes the
+  label layout and the account-reports baselines.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
