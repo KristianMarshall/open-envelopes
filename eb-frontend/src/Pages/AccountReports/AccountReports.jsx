@@ -60,6 +60,18 @@ const colourPalette = {
   ],
 };
 
+// MenuItem value for the "Select all" / "Deselect all" entry; it is never a
+// category ID, so it is handled in onChange and never reaches state or the URL
+const toggleAllValue = "toggle-all";
+
+// Series IDs are stable across month changes and loader reloads, so the hidden
+// state (kept in the URL, one param per chart) survives both
+const activitySeriesTypes = { net: "line" };
+const hiddenParams = { activity: "hiddenActivity", balance: "hiddenBalance" };
+
+const readHidden = (searchParams, key) =>
+  searchParams.get(hiddenParams[key])?.split(",").filter(Boolean) ?? [];
+
 const highlightScope = { highlighted: "series", faded: "global" };
 
 const formatCurrency = (value) => currencyFormatterNoCents.format(value);
@@ -80,7 +92,6 @@ export default function AccountReports() {
     paddedAccountActivity,
     paddedAccountBalance,
     accounts,
-    accountMap,
     categories,
     categoryMap,
     urlFilterCategories,
@@ -94,17 +105,11 @@ export default function AccountReports() {
     : { horizontal: "end", vertical: "top" };
   const chartHeightNow = isSmall ? smallChartHeight : chartHeight;
 
-  const urlFilterAccounts = searchParams
-    .get("accounts")
-    ?.split(",")
-    ?.map(Number);
-
-  const [accountSelect, setAccountSelect] = useState(
-    urlFilterAccounts || accounts.map((a) => a.accountID),
-  );
   const [categorySelect, setCategorySelect] = useState(
     urlFilterCategories || [],
   );
+  const allCategoriesSelected =
+    categories.length > 0 && categorySelect.length === categories.length;
   const [stackSwitch, setStackSwitch] = useState(
     searchParams.get("stack") === "true",
   );
@@ -114,6 +119,32 @@ export default function AccountReports() {
       : isLargerThanMd,
   );
 
+  const [hiddenActivity, setHiddenActivity] = useState(() =>
+    readHidden(searchParams, "activity"),
+  );
+  const [hiddenBalance, setHiddenBalance] = useState(() =>
+    readHidden(searchParams, "balance"),
+  );
+
+  const hiddenItemsFor = (ids, typeOf) =>
+    ids.map((seriesId) => ({ type: typeOf(seriesId), seriesId }));
+  const activityHiddenItems = useMemo(
+    () =>
+      hiddenItemsFor(hiddenActivity, (id) => activitySeriesTypes[id] ?? "bar"),
+    [hiddenActivity],
+  );
+  const balanceHiddenItems = useMemo(
+    () => hiddenItemsFor(hiddenBalance, () => "bar"),
+    [hiddenBalance],
+  );
+  const changeHidden = (key, setHidden) => (items) => {
+    const ids = items.map((item) => item.seriesId);
+    setHidden(ids);
+    updateSearchParamsNoNavigation(hiddenParams[key], ids.join(","));
+  };
+  const changeHiddenActivity = changeHidden("activity", setHiddenActivity);
+  const changeHiddenBalance = changeHidden("balance", setHiddenBalance);
+
   const changeStack = (checked) => {
     setStackSwitch(checked);
     updateSearchParamsNoNavigation("stack", checked ? true : undefined);
@@ -122,16 +153,6 @@ export default function AccountReports() {
     setLegendSwitch(checked);
     updateSearchParamsNoNavigation("legend", checked ? "true" : "false");
   };
-
-  const filteredAccounts = useMemo(
-    () =>
-      accountSelect.length !== 0
-        ? accounts.filter((account) =>
-            accountSelect.includes(account.accountID),
-          )
-        : accounts,
-    [accountSelect, accounts],
-  );
 
   const sanitizedAccountActivity = useMemo(
     () =>
@@ -204,19 +225,38 @@ export default function AccountReports() {
             renderValue={(selected) =>
               selected.length === 0
                 ? "All Categories"
-                : selected
-                    .map((categoryId) => categoryMap[categoryId]?.categoryName)
-                    .join(", ")
+                : selected.length === categories.length
+                  ? "All excluded"
+                  : selected
+                      .map(
+                        (categoryId) => categoryMap[categoryId]?.categoryName,
+                      )
+                      .join(", ")
             }
             onChange={(e) => {
-              setCategorySelect(e.target.value);
-              if (e.target.value.length === 0)
-                searchParams.delete("filterCategories");
-              else
-                searchParams.set("filterCategories", e.target.value.join(","));
+              const picked = e.target.value;
+              const next = picked.includes(toggleAllValue)
+                ? allCategoriesSelected
+                  ? []
+                  : categories.map((category) => category.categoryID)
+                : picked;
+              setCategorySelect(next);
+              if (next.length === 0) searchParams.delete("filterCategories");
+              else searchParams.set("filterCategories", next.join(","));
               submit(searchParams);
             }}
           >
+            <MenuItem value={toggleAllValue}>
+              <Checkbox
+                checked={allCategoriesSelected}
+                indeterminate={
+                  categorySelect.length > 0 && !allCategoriesSelected
+                }
+              />
+              <ListItemText
+                primary={allCategoriesSelected ? "Deselect all" : "Select all"}
+              />
+            </MenuItem>
             {categories.map((category) => (
               <MenuItem key={category.categoryID} value={category.categoryID}>
                 <Checkbox
@@ -227,50 +267,8 @@ export default function AccountReports() {
             ))}
           </Select>
         </FormControl>
-        <FormControl
-          variant="outlined"
-          sx={{ minWidth: { sm: 225 }, width: { xs: "100%", sm: "auto" } }}
-        >
-          <InputLabel id="account-select-label">Filter Accounts</InputLabel>
-          <Select
-            labelId="account-select-label"
-            id="account-select"
-            multiple
-            autoWidth
-            value={accountSelect}
-            label="Filter Accounts"
-            input={<OutlinedInput label="Tag" />}
-            renderValue={(selected) =>
-              selected.length === accounts.length
-                ? "All Accounts"
-                : selected
-                    .map((accountId) => accountMap[accountId].accountName)
-                    .join(", ")
-            }
-            onChange={(e) => {
-              setAccountSelect(e.target.value);
-
-              updateSearchParamsNoNavigation(
-                "accounts",
-                e.target.value === accounts.length
-                  ? undefined
-                  : e.target.value.join(","),
-              );
-            }}
-          >
-            {accounts.map((account) => (
-              <MenuItem key={account.accountID} value={account.accountID}>
-                <Checkbox
-                  checked={accountSelect.indexOf(account.accountID) > -1}
-                />
-                <ListItemText primary={account.accountName} />
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-
         {/* Under sm the chart options and the month selector share one row
-            below the selects; from sm up the wrapper vanishes and they flow
+            below the select; from sm up the wrapper vanishes and they flow
             beside the selects */}
         <Box
           sx={{
@@ -293,10 +291,12 @@ export default function AccountReports() {
         </Box>
       </Grid>
 
-      {filteredAccounts.length > 0 && sanitizedAccountActivity.length > 0 ? (
+      {accounts.length > 0 && sanitizedAccountActivity.length > 0 ? (
         <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
           <ChartsDataProvider
             dataset={sanitizedAccountActivity}
+            hiddenItems={activityHiddenItems}
+            onHiddenItemsChange={changeHiddenActivity}
             height={chartHeightNow}
             xAxis={[
               {
@@ -315,8 +315,9 @@ export default function AccountReports() {
               },
             ]}
             series={[
-              ...filteredAccounts.map((account, index) => ({
+              ...accounts.map((account, index) => ({
                 type: "bar",
+                id: `income_${account.accountID}`,
                 dataKey: `income_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Income`,
@@ -324,8 +325,9 @@ export default function AccountReports() {
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
-              ...filteredAccounts.map((account, index) => ({
+              ...accounts.map((account, index) => ({
                 type: "bar",
+                id: `expenses_${account.accountID}`,
                 dataKey: `expenses_${account.accountID}`,
                 stack: stackSwitch ? "A" : account.accountID,
                 label: `${account.accountName} Expenses`,
@@ -333,18 +335,15 @@ export default function AccountReports() {
                 valueFormatter: formatCurrency,
                 highlightScope,
               })),
-              ...(accounts.length === accountSelect.length
-                ? [
-                    {
-                      type: "line",
-                      label: "Net",
-                      dataKey: "net",
-                      color: "#F0A202",
-                      showMark: ({ value }) => value !== 0,
-                      valueFormatter: formatCurrency,
-                    },
-                  ]
-                : []),
+              {
+                type: "line",
+                id: "net",
+                label: "Net",
+                dataKey: "net",
+                color: "#F0A202",
+                showMark: ({ value }) => value !== 0,
+                valueFormatter: formatCurrency,
+              },
             ]}
           >
             <ChartsWrapper
@@ -352,7 +351,12 @@ export default function AccountReports() {
               legendPosition={legendPosition}
               // hideLegend={!legendSwitch}
             >
-              {legendSwitch && <ChartsLegend direction={legendDirection} />}
+              {legendSwitch && (
+                <ChartsLegend
+                  direction={legendDirection}
+                  toggleVisibilityOnClick
+                />
+              )}
               <ChartsSurface>
                 <BarPlot />
                 <LinePlot />
@@ -375,10 +379,12 @@ export default function AccountReports() {
         </Grid>
       )}
 
-      {filteredAccounts.length > 0 && sanitizedAccountBalance.length > 0 ? (
+      {accounts.length > 0 && sanitizedAccountBalance.length > 0 ? (
         <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
           <ChartsDataProvider
             dataset={sanitizedAccountBalance}
+            hiddenItems={balanceHiddenItems}
+            onHiddenItemsChange={changeHiddenBalance}
             colors={mangoFusionPalette}
             height={chartHeightNow}
             xAxis={[
@@ -398,8 +404,9 @@ export default function AccountReports() {
               },
             ]}
             series={
-              filteredAccounts.map((account) => ({
+              accounts.map((account) => ({
                 type: "bar",
+                id: `accountBalance_${account.accountID}`,
                 dataKey: `accountBalance_${account.accountID}`,
                 stack: stackSwitch ? "A" : undefined,
                 label: account.accountName,
@@ -416,6 +423,7 @@ export default function AccountReports() {
               {legendSwitch && (
                 <ChartsLegend
                   direction={legendDirection}
+                  toggleVisibilityOnClick
                   slotProps={{
                     legend: { padding: { right: isSmall ? 0 : 85 } },
                   }}

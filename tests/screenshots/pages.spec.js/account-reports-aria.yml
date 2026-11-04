@@ -1,8 +1,6 @@
 - main:
   - text: Filter Categories
   - combobox "Filter Categories"
-  - text: Filter Accounts
-  - combobox "Filter Accounts": All Accounts
   - group "Chart options":
     - button "Legend" [pressed]
     - button "Stack"
@@ -12,19 +10,32 @@
     - button "Choose month"
     - button "Next month"
   - list:
-    - listitem: Chequing Income
-    - listitem: Savings Income
-    - listitem: Cash Income
-    - listitem: Old Credit Card Income
-    - listitem: Chequing Expenses
-    - listitem: Savings Expenses
-    - listitem: Cash Expenses
-    - listitem: Old Credit Card Expenses
-    - listitem: Net
+    - listitem:
+      - button "Chequing Income"
+    - listitem:
+      - button "Savings Income"
+    - listitem:
+      - button "Cash Income"
+    - listitem:
+      - button "Old Credit Card Income"
+    - listitem:
+      - button "Chequing Expenses"
+    - listitem:
+      - button "Savings Expenses"
+    - listitem:
+      - button "Cash Expenses"
+    - listitem:
+      - button "Old Credit Card Expenses"
+    - listitem:
+      - button "Net"
   - status
   - list:
-    - listitem: Chequing
-    - listitem: Savings
-    - listitem: Cash
-    - listitem: Old Credit Card
+    - listitem:
+      - button "Chequing"
+    - listitem:
+      - button "Savings"
+    - listitem:
+      - button "Cash"
+    - listitem:
+      - button "Old Credit Card"
   - status
