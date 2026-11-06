@@ -28,7 +28,7 @@ import {
   Select,
   useMediaQuery,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   compactCurrencyFormatter,
   currencyFormatterNoCents,
@@ -125,6 +125,19 @@ export default function AccountReports() {
   const [hiddenBalance, setHiddenBalance] = useState(() =>
     readHidden(searchParams, "balance"),
   );
+  const lastLegendClickRef = useRef({ activity: null, balance: null });
+  const legendActionRef = useRef({ activity: null, balance: null });
+
+  const activitySeriesIds = [
+    ...accounts.flatMap((account) => [
+      `income_${account.accountID}`,
+      `expenses_${account.accountID}`,
+    ]),
+    "net",
+  ];
+  const balanceSeriesIds = accounts.map(
+    (account) => `accountBalance_${account.accountID}`,
+  );
 
   const hiddenItemsFor = (ids, typeOf) =>
     ids.map((seriesId) => ({ type: typeOf(seriesId), seriesId }));
@@ -137,13 +150,81 @@ export default function AccountReports() {
     () => hiddenItemsFor(hiddenBalance, () => "bar"),
     [hiddenBalance],
   );
-  const changeHidden = (key, setHidden) => (items) => {
-    const ids = items.map((item) => item.seriesId);
+  const changeHidden = (key, setHidden, seriesIds) => (items) => {
+    const legendAction = legendActionRef.current[key];
+    legendActionRef.current[key] = null;
+    const ids =
+      legendAction?.action === "showAll"
+        ? []
+        : legendAction?.action === "solo"
+          ? seriesIds.filter((seriesId) => seriesId !== legendAction.seriesId)
+          : items.map((item) => item.seriesId);
+    if (legendAction) lastLegendClickRef.current[key] = null;
     setHidden(ids);
     updateSearchParamsNoNavigation(hiddenParams[key], ids.join(","));
   };
-  const changeHiddenActivity = changeHidden("activity", setHiddenActivity);
-  const changeHiddenBalance = changeHidden("balance", setHiddenBalance);
+  const changeHiddenActivity = changeHidden(
+    "activity",
+    setHiddenActivity,
+    activitySeriesIds,
+  );
+  const changeHiddenBalance = changeHidden(
+    "balance",
+    setHiddenBalance,
+    balanceSeriesIds,
+  );
+  const handleActivityLegendItemClick = (event, item) => {
+    const isSolo =
+      hiddenActivity.length === activitySeriesIds.length - 1 &&
+      !hiddenActivity.includes(item.seriesId);
+    const previousClick = lastLegendClickRef.current.activity;
+    const isDoubleClick =
+      event.detail === 2 ||
+      (previousClick?.seriesId === item.seriesId &&
+        event.timeStamp - previousClick.timeStamp <= 500);
+    if (isDoubleClick) {
+      legendActionRef.current.activity = {
+        action:
+          previousClick?.seriesId === item.seriesId && previousClick.isSolo
+            ? "showAll"
+            : "solo",
+        seriesId: item.seriesId,
+      };
+      lastLegendClickRef.current.activity = null;
+      return;
+    }
+    lastLegendClickRef.current.activity = {
+      seriesId: item.seriesId,
+      isSolo,
+      timeStamp: event.timeStamp,
+    };
+  };
+  const handleBalanceLegendItemClick = (event, item) => {
+    const isSolo =
+      hiddenBalance.length === balanceSeriesIds.length - 1 &&
+      !hiddenBalance.includes(item.seriesId);
+    const previousClick = lastLegendClickRef.current.balance;
+    const isDoubleClick =
+      event.detail === 2 ||
+      (previousClick?.seriesId === item.seriesId &&
+        event.timeStamp - previousClick.timeStamp <= 500);
+    if (isDoubleClick) {
+      legendActionRef.current.balance = {
+        action:
+          previousClick?.seriesId === item.seriesId && previousClick.isSolo
+            ? "showAll"
+            : "solo",
+        seriesId: item.seriesId,
+      };
+      lastLegendClickRef.current.balance = null;
+      return;
+    }
+    lastLegendClickRef.current.balance = {
+      seriesId: item.seriesId,
+      isSolo,
+      timeStamp: event.timeStamp,
+    };
+  };
 
   const changeStack = (checked) => {
     setStackSwitch(checked);
@@ -354,6 +435,7 @@ export default function AccountReports() {
               {legendSwitch && (
                 <ChartsLegend
                   direction={legendDirection}
+                  onItemClick={handleActivityLegendItemClick}
                   toggleVisibilityOnClick
                 />
               )}
@@ -423,6 +505,7 @@ export default function AccountReports() {
               {legendSwitch && (
                 <ChartsLegend
                   direction={legendDirection}
+                  onItemClick={handleBalanceLegendItemClick}
                   toggleVisibilityOnClick
                   slotProps={{
                     legend: { padding: { right: isSmall ? 0 : 85 } },

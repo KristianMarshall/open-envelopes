@@ -767,6 +767,107 @@ async function storedAmounts(page, itemName) {
     .map((entry) => entry.netWorthAmt);
 }
 
+test(
+  "clicking a net worth legend item hides its series and the URL remembers it",
+  async ({ page }) => {
+    await page.goto("/networth?legend=true");
+    const legendItem = page
+      .getByRole("main")
+      .getByRole("button", { name: "Investments", exact: true });
+    const hiddenLegend = page
+      .getByRole("main")
+      .locator("button.MuiChartsLegend-hidden");
+
+    await expect(hiddenLegend).toHaveCount(0);
+    await legendItem.click();
+    await expect(hiddenLegend).toHaveText("Investments");
+    const hiddenSeries = new URL(page.url()).searchParams.get("hiddenNetWorth");
+    expect(hiddenSeries).toMatch(/^item-/);
+
+    await page.reload();
+    await expect(legendItem).toHaveClass(/MuiChartsLegend-hidden/);
+
+    await legendItem.click();
+    await expect(hiddenLegend).toHaveCount(0);
+    await expect(page).not.toHaveURL(/hiddenNetWorth/);
+  },
+);
+
+test("double-clicking a net worth legend item solos it and then restores all", async ({ page }) => {
+  await page.goto("/networth?legend=true");
+  const legendButton = (name) =>
+    page.getByRole("main").getByRole("button", { name, exact: true });
+  const hiddenLegend = page
+    .getByRole("main")
+    .locator("button.MuiChartsLegend-hidden");
+
+  await legendButton("Investments").dblclick();
+
+  await expect(hiddenLegend).toHaveCount(9);
+  await expect(legendButton("Investments")).not.toHaveClass(
+    /MuiChartsLegend-hidden/,
+  );
+  await expect(legendButton("Chequing")).toHaveClass(/MuiChartsLegend-hidden/);
+  await expect(legendButton("Net")).toHaveClass(/MuiChartsLegend-hidden/);
+  const hiddenSeries = new URL(page.url()).searchParams
+    .get("hiddenNetWorth")
+    .split(",");
+  expect(hiddenSeries).toHaveLength(9);
+
+  await page.waitForTimeout(600);
+  await legendButton("Investments").dblclick();
+  await expect(hiddenLegend).toHaveCount(0);
+  await expect(page).not.toHaveURL(/hiddenNetWorth/);
+});
+
+test("double-tapping a net worth legend item solos its series", async ({
+  page,
+  browser,
+}) => {
+  const context = await browser.newContext({
+    storageState: await page.context().storageState(),
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  try {
+    const touchPage = await context.newPage();
+    await touchPage.goto("/networth?legend=true");
+    const legendButton = touchPage
+      .getByRole("main")
+      .getByRole("button", { name: "Investments", exact: true });
+    const hiddenLegend = touchPage
+      .getByRole("main")
+      .locator("button.MuiChartsLegend-hidden");
+
+    await legendButton.tap();
+    await legendButton.tap();
+
+    await expect(hiddenLegend).toHaveCount(9);
+    await expect(legendButton).not.toHaveClass(/MuiChartsLegend-hidden/);
+
+    await touchPage.goto("/reports/account?legend=true");
+    const activityLegendButton = touchPage
+      .getByRole("main")
+      .getByRole("button", { name: "Chequing Expenses", exact: true });
+    await activityLegendButton.tap();
+    await activityLegendButton.tap();
+
+    await expect(hiddenLegend).toHaveCount(8);
+    await expect(activityLegendButton).not.toHaveClass(
+      /MuiChartsLegend-hidden/,
+    );
+    await expect(
+      touchPage
+        .getByRole("main")
+        .getByRole("button", { name: "Savings", exact: true }),
+    ).not.toHaveClass(/MuiChartsLegend-hidden/);
+  } finally {
+    await context.close();
+  }
+});
+
 test("adding a net worth entry saves it", async ({ page }) => {
   await openNetWorth(page);
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
@@ -1413,6 +1514,25 @@ test.describe("account reports", () => {
     await legendButton(page, "Net").click();
     await expect(page).toHaveURL(/hiddenActivity=net/);
     await expect(hiddenLegend(page)).toHaveText("Net");
+  });
+
+  test("double-clicking a legend item solos it and then restores all", async ({ page }) => {
+    await page.goto("/reports/account?legend=true");
+
+    await legendButton(page, "Chequing Expenses").dblclick();
+
+    await expect(hiddenLegend(page)).toHaveCount(8);
+    await expect(legendButton(page, "Chequing Expenses")).not.toHaveClass(/MuiChartsLegend-hidden/);
+    await expect(legendButton(page, "Chequing Income")).toHaveClass(/MuiChartsLegend-hidden/);
+    await expect(legendButton(page, "Net")).toHaveClass(/MuiChartsLegend-hidden/);
+    await expect(legendButton(page, "Savings")).not.toHaveClass(/MuiChartsLegend-hidden/);
+    const hiddenActivity = new URL(page.url()).searchParams.get("hiddenActivity");
+    expect(hiddenActivity.split(",")).toHaveLength(8);
+
+    await page.waitForTimeout(600);
+    await legendButton(page, "Chequing Expenses").dblclick();
+    await expect(hiddenLegend(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/hiddenActivity/);
   });
 
   test("select all excludes every category and deselect all clears the filter", async ({ page }) => {

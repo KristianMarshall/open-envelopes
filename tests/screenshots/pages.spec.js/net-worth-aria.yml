@@ -17,16 +17,26 @@
     - button "Choose month"
     - button "Next month"
   - list:
-    - listitem: Chequing
-    - listitem: Savings
-    - listitem: Old Credit Card
-    - listitem: Home
-    - listitem: Investments
-    - listitem: Mortgage
-    - listitem: Old Car
-    - listitem: Savings Bonds
-    - listitem: Student Loan
-    - listitem: Net
+    - listitem:
+      - button "Chequing"
+    - listitem:
+      - button "Savings"
+    - listitem:
+      - button "Old Credit Card"
+    - listitem:
+      - button "Home"
+    - listitem:
+      - button "Investments"
+    - listitem:
+      - button "Mortgage"
+    - listitem:
+      - button "Old Car"
+    - listitem:
+      - button "Savings Bonds"
+    - listitem:
+      - button "Student Loan"
+    - listitem:
+      - button "Net"
   - status
   - paragraph: Budget accounts are included automatically. Each asset and liability keeps the value of its latest entry until you add a newer one, so enter 0 when something is sold or paid off. Liabilities always count against net worth, with or without a minus sign.
   - toolbar:
