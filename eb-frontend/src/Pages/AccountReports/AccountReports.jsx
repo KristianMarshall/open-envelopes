@@ -126,7 +126,6 @@ export default function AccountReports() {
     readHidden(searchParams, "balance"),
   );
   const lastLegendClickRef = useRef({ activity: null, balance: null });
-  const legendActionRef = useRef({ activity: null, balance: null });
 
   const activitySeriesIds = [
     ...accounts.flatMap((account) => [
@@ -150,29 +149,6 @@ export default function AccountReports() {
     () => hiddenItemsFor(hiddenBalance, () => "bar"),
     [hiddenBalance],
   );
-  const changeHidden = (key, setHidden, seriesIds) => (items) => {
-    const legendAction = legendActionRef.current[key];
-    legendActionRef.current[key] = null;
-    const ids =
-      legendAction?.action === "showAll"
-        ? []
-        : legendAction?.action === "solo"
-          ? seriesIds.filter((seriesId) => seriesId !== legendAction.seriesId)
-          : items.map((item) => item.seriesId);
-    if (legendAction) lastLegendClickRef.current[key] = null;
-    setHidden(ids);
-    updateSearchParamsNoNavigation(hiddenParams[key], ids.join(","));
-  };
-  const changeHiddenActivity = changeHidden(
-    "activity",
-    setHiddenActivity,
-    activitySeriesIds,
-  );
-  const changeHiddenBalance = changeHidden(
-    "balance",
-    setHiddenBalance,
-    balanceSeriesIds,
-  );
   const handleActivityLegendItemClick = (event, item) => {
     const isSolo =
       hiddenActivity.length === activitySeriesIds.length - 1 &&
@@ -183,14 +159,13 @@ export default function AccountReports() {
       (previousClick?.seriesId === item.seriesId &&
         event.timeStamp - previousClick.timeStamp <= 500);
     if (isDoubleClick) {
-      legendActionRef.current.activity = {
-        action:
-          previousClick?.seriesId === item.seriesId && previousClick.isSolo
-            ? "showAll"
-            : "solo",
-        seriesId: item.seriesId,
-      };
+      const ids =
+        previousClick?.seriesId === item.seriesId && previousClick.isSolo
+          ? []
+          : activitySeriesIds.filter((seriesId) => seriesId !== item.seriesId);
       lastLegendClickRef.current.activity = null;
+      setHiddenActivity(ids);
+      updateSearchParamsNoNavigation(hiddenParams.activity, ids.join(","));
       return;
     }
     lastLegendClickRef.current.activity = {
@@ -198,6 +173,11 @@ export default function AccountReports() {
       isSolo,
       timeStamp: event.timeStamp,
     };
+    const ids = hiddenActivity.includes(item.seriesId)
+      ? hiddenActivity.filter((seriesId) => seriesId !== item.seriesId)
+      : [...hiddenActivity, item.seriesId];
+    setHiddenActivity(ids);
+    updateSearchParamsNoNavigation(hiddenParams.activity, ids.join(","));
   };
   const handleBalanceLegendItemClick = (event, item) => {
     const isSolo =
@@ -209,14 +189,13 @@ export default function AccountReports() {
       (previousClick?.seriesId === item.seriesId &&
         event.timeStamp - previousClick.timeStamp <= 500);
     if (isDoubleClick) {
-      legendActionRef.current.balance = {
-        action:
-          previousClick?.seriesId === item.seriesId && previousClick.isSolo
-            ? "showAll"
-            : "solo",
-        seriesId: item.seriesId,
-      };
+      const ids =
+        previousClick?.seriesId === item.seriesId && previousClick.isSolo
+          ? []
+          : balanceSeriesIds.filter((seriesId) => seriesId !== item.seriesId);
       lastLegendClickRef.current.balance = null;
+      setHiddenBalance(ids);
+      updateSearchParamsNoNavigation(hiddenParams.balance, ids.join(","));
       return;
     }
     lastLegendClickRef.current.balance = {
@@ -224,6 +203,11 @@ export default function AccountReports() {
       isSolo,
       timeStamp: event.timeStamp,
     };
+    const ids = hiddenBalance.includes(item.seriesId)
+      ? hiddenBalance.filter((seriesId) => seriesId !== item.seriesId)
+      : [...hiddenBalance, item.seriesId];
+    setHiddenBalance(ids);
+    updateSearchParamsNoNavigation(hiddenParams.balance, ids.join(","));
   };
 
   const changeStack = (checked) => {
@@ -377,7 +361,6 @@ export default function AccountReports() {
           <ChartsDataProvider
             dataset={sanitizedAccountActivity}
             hiddenItems={activityHiddenItems}
-            onHiddenItemsChange={changeHiddenActivity}
             height={chartHeightNow}
             xAxis={[
               {
@@ -391,6 +374,10 @@ export default function AccountReports() {
               {
                 id: "dollars",
                 scaleType: "linear",
+                domainSeries:
+                  hiddenActivity.length === activitySeriesIds.length
+                    ? "all"
+                    : "visible",
                 valueFormatter: compactCurrencyFormatter,
                 width: 56,
               },
@@ -436,7 +423,6 @@ export default function AccountReports() {
                 <ChartsLegend
                   direction={legendDirection}
                   onItemClick={handleActivityLegendItemClick}
-                  toggleVisibilityOnClick
                 />
               )}
               <ChartsSurface>
@@ -466,7 +452,6 @@ export default function AccountReports() {
           <ChartsDataProvider
             dataset={sanitizedAccountBalance}
             hiddenItems={balanceHiddenItems}
-            onHiddenItemsChange={changeHiddenBalance}
             colors={mangoFusionPalette}
             height={chartHeightNow}
             xAxis={[
@@ -481,6 +466,10 @@ export default function AccountReports() {
               {
                 id: "dollars",
                 scaleType: "linear",
+                domainSeries:
+                  hiddenBalance.length === balanceSeriesIds.length
+                    ? "all"
+                    : "visible",
                 valueFormatter: compactCurrencyFormatter,
                 width: 56,
               },
@@ -506,7 +495,6 @@ export default function AccountReports() {
                 <ChartsLegend
                   direction={legendDirection}
                   onItemClick={handleBalanceLegendItemClick}
-                  toggleVisibilityOnClick
                   slotProps={{
                     legend: { padding: { right: isSmall ? 0 : 85 } },
                   }}

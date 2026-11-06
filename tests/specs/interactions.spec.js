@@ -801,9 +801,11 @@ test("double-clicking a net worth legend item solos it and then restores all", a
     .getByRole("main")
     .locator("button.MuiChartsLegend-hidden");
 
+  await expect(page.getByText("$600k", { exact: true })).toBeVisible();
   await legendButton("Investments").dblclick();
 
   await expect(hiddenLegend).toHaveCount(9);
+  await expect(page.getByText("$600k", { exact: true })).toHaveCount(0);
   await expect(legendButton("Investments")).not.toHaveClass(
     /MuiChartsLegend-hidden/,
   );
@@ -817,6 +819,7 @@ test("double-clicking a net worth legend item solos it and then restores all", a
   await page.waitForTimeout(600);
   await legendButton("Investments").dblclick();
   await expect(hiddenLegend).toHaveCount(0);
+  await expect(page.getByText("$600k", { exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/hiddenNetWorth/);
 });
 

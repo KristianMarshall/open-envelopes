@@ -73,6 +73,7 @@ const yAxis = [
   {
     id: "dollars",
     scaleType: "linear",
+    domainSeries: "visible",
     valueFormatter: compactCurrencyFormatter,
     width: 56,
   },
@@ -283,8 +284,17 @@ export default function NetWorth() {
     () => searchParams.get(hiddenSeriesParam)?.split(",").filter(Boolean) ?? [],
   );
   const lastLegendClickRef = useRef(null);
-  const legendActionRef = useRef(null);
   const seriesIds = [...netWorthReport.series.map((item) => item.key), "net"];
+  const seriesCount = seriesIds.length;
+  const chartYAxis = useMemo(
+    () => [
+      {
+        ...yAxis[0],
+        domainSeries: hiddenSeries.length === seriesCount ? "all" : "visible",
+      },
+    ],
+    [hiddenSeries.length, seriesCount],
+  );
 
   const hiddenItems = useMemo(
     () =>
@@ -294,22 +304,6 @@ export default function NetWorth() {
       })),
     [hiddenSeries],
   );
-  const changeHiddenItems = (items) => {
-    const legendAction = legendActionRef.current;
-    legendActionRef.current = null;
-    const hiddenSeriesIds =
-      legendAction?.action === "showAll"
-        ? []
-        : legendAction?.action === "solo"
-          ? seriesIds.filter((seriesId) => seriesId !== legendAction.seriesId)
-          : items.map((item) => item.seriesId);
-    if (legendAction) lastLegendClickRef.current = null;
-    setHiddenSeries(hiddenSeriesIds);
-    updateSearchParamsNoNavigation(
-      hiddenSeriesParam,
-      hiddenSeriesIds.join(","),
-    );
-  };
   const handleLegendItemClick = (event, item) => {
     const isSolo =
       hiddenSeries.length === seriesIds.length - 1 &&
@@ -320,14 +314,16 @@ export default function NetWorth() {
       (previousClick?.seriesId === item.seriesId &&
         event.timeStamp - previousClick.timeStamp <= 500);
     if (isDoubleClick) {
-      legendActionRef.current = {
-        action:
-          previousClick?.seriesId === item.seriesId && previousClick.isSolo
-            ? "showAll"
-            : "solo",
-        seriesId: item.seriesId,
-      };
+      const hiddenSeriesIds =
+        previousClick?.seriesId === item.seriesId && previousClick.isSolo
+          ? []
+          : seriesIds.filter((seriesId) => seriesId !== item.seriesId);
       lastLegendClickRef.current = null;
+      setHiddenSeries(hiddenSeriesIds);
+      updateSearchParamsNoNavigation(
+        hiddenSeriesParam,
+        hiddenSeriesIds.join(","),
+      );
       return;
     }
     lastLegendClickRef.current = {
@@ -335,6 +331,14 @@ export default function NetWorth() {
       isSolo,
       timeStamp: event.timeStamp,
     };
+    const hiddenSeriesIds = hiddenSeries.includes(item.seriesId)
+      ? hiddenSeries.filter((seriesId) => seriesId !== item.seriesId)
+      : [...hiddenSeries, item.seriesId];
+    setHiddenSeries(hiddenSeriesIds);
+    updateSearchParamsNoNavigation(
+      hiddenSeriesParam,
+      hiddenSeriesIds.join(","),
+    );
   };
 
   const seriesColours = useMemo(
@@ -649,10 +653,9 @@ export default function NetWorth() {
       <ChartsDataProvider
         dataset={dataset}
         hiddenItems={hiddenItems}
-        onHiddenItemsChange={changeHiddenItems}
         height={isSmall ? smallChartHeight : chartHeight}
         xAxis={xAxis}
-        yAxis={yAxis}
+        yAxis={chartYAxis}
         series={series}
       >
         <ChartsWrapper
@@ -669,7 +672,6 @@ export default function NetWorth() {
             <ChartsLegend
               direction={isSmall ? "horizontal" : "vertical"}
               onItemClick={handleLegendItemClick}
-              toggleVisibilityOnClick
             />
           )}
           <ChartsSurface>
