@@ -194,7 +194,9 @@ export function AccountSettings() {
       ]);
       revalidator.revalidate();
     } catch (error) {
+      // The row stays: the server didn't delete or end the account
       console.warn(error);
+      setSnackbar({ children: error.message, severity: "error" });
     }
   }
 

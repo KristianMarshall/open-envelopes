@@ -3,7 +3,8 @@
 // in order, each starting from the previous one's state.
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
-const { TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const http = require("http");
+const { BACKEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -1693,6 +1694,169 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
       await expect(byId(page, 4)).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
     });
+  });
+
+  test("an account with one transaction that isn't its start transaction is ended, not silently kept", async ({ page }) => {
+    await openAccounts(page);
+    const accountID = await addAccount(page, "Solo");
+    const transaction = await page.request.post("/api/transaction", {
+      data: {
+        transactionDate: "2022-12-19",
+        transactionAmt: 20,
+        transactionMemo: "Only one",
+        accountID,
+        categoryID: 1,
+      },
+    });
+    expect(transaction.ok()).toBe(true);
+    const { insertId: transactionID } = await transaction.json();
+    // Reload, so the grid knows the account's balance
+    await openAccounts(page, 5);
+
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    // The account isn't listed any more, but it's kept, with an end transaction
+    expect(await settingsAccount(page, accountID)).toBeUndefined();
+    const kept = (await getJson(page, "account")).find((account) => account.accountID === accountID);
+    expect(kept.endTransactionID).toBeGreaterThan(0);
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await openAccounts(page, 4);
+    // Undoing isn't possible after a reload; bring the account back through the API
+    const restored = await page.request.post("/api/account", { data: { accountID, accountName: "Solo" } });
+    expect(restored.ok()).toBe(true);
+    expect((await getJson(page, "transaction")).some((t) => t.accountID === accountID && t.transactionAmt === -20)).toBe(false);
+
+    // Remove it for the tests that follow
+    expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
+    await openAccounts(page, 4);
+  });
+
+  test("an account whose only transactions are pending still shows its balances", async ({ page }) => {
+    await openAccounts(page);
+    const accountID = await addAccount(page, "Pending Only");
+    const transaction = await page.request.post("/api/transaction", {
+      data: {
+        transactionDate: "2022-12-19",
+        transactionAmt: 15,
+        transactionMemo: "Not cleared yet",
+        transactionPending: 1,
+        accountID,
+        categoryID: 1,
+      },
+    });
+    expect(transaction.ok()).toBe(true);
+    const { insertId: transactionID } = await transaction.json();
+
+    expect(await settingsAccount(page, accountID)).toMatchObject({ balance: 0, pendingBalance: 15 });
+    expect(await getJson(page, "account/balance")).toContainEqual(
+      expect.objectContaining({ accountID, balance: 0, pendingBalance: 15 }),
+    );
+    await openAccounts(page, 5);
+
+    // Remove it for the tests that follow
+    expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
+    await openAccounts(page, 4);
+  });
+
+  test("deleting an account sends no delete event back to the session that deleted it", async ({ page }) => {
+    await openAccounts(page);
+    const accountID = await addAccount(page, "Echo");
+    await setStartingBalance(page, accountID, 40);
+
+    // A second event stream for this same session (same cookies): the server
+    // must skip it, since the session made the change itself
+    const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
+    const received = [];
+    const stream = await new Promise((resolve, reject) => {
+      const request = http.get(`http://localhost:${BACKEND_PORT}/api/events`, { headers: { cookie } }, (response) => {
+        response.on("data", (chunk) => received.push(chunk.toString()));
+        resolve({ response, request });
+      });
+      request.on("error", reject);
+    });
+    expect(stream.response.statusCode).toBe(200);
+
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await page.waitForTimeout(500);
+    stream.request.destroy();
+    expect(received).toEqual([]);
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+  });
+
+  test("a delete that matches no active account is refused", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    for (const [id, status] of [
+      [undefined, 400],
+      ["3", 400],
+      [-1, 400],
+      [9999, 404],
+    ]) {
+      const response = await page.request.delete("/api/account", { data: { id } });
+      expect(response.status(), `id ${id}`).toBe(status);
+    }
+    expect(await getJson(page, "account")).toEqual(before);
+  });
+
+  test("a taken account name is refused with a clear message", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    const created = await page.request.post("/api/account", { data: { accountName: "Chequing" } });
+    expect(created.status()).toBe(400);
+    expect((await created.json()).error).toContain("already exists");
+    const renamed = await page.request.patch("/api/account", { data: { accountID: 3, accountName: "Chequing" } });
+    expect(renamed.status()).toBe(400);
+    // A starting balance alone is a valid change that needs no account update
+    const balance = await page.request.patch("/api/account", { data: { accountID: 3, startingBalance: 0 } });
+    expect(balance.ok()).toBe(true);
+    expect(await getJson(page, "account")).toEqual(before);
+  });
+
+  test("the API only lets an account's name, hidden, net worth and starting balance be changed", async ({ page }) => {
+    await openAccounts(page);
+    const cash = await settingsAccount(page, 3);
+    const before = await getJson(page, "account");
+    const patch = (data) => page.request.patch("/api/account", { data });
+
+    // Invalid values are refused and change nothing
+    for (const data of [
+      { accountName: "No ID" },
+      { accountID: "3", accountName: "Text ID" },
+      { accountID: 3, accountName: "" },
+      { accountID: 3, accountName: 5 },
+      { accountID: 3, accountHidden: "yes" },
+      { accountID: 3, accountInNetWorth: 2 },
+      { accountID: 3, startingBalance: "100" },
+    ])
+      expect((await patch(data)).status(), JSON.stringify(data)).toBe(400);
+    expect(await getJson(page, "account")).toEqual(before);
+
+    // Fields the server manages, and unknown ones, are ignored
+    const response = await patch({ accountID: 3, endTransactionID: 1, startTransactionID: 1, bogus: "x", accountHidden: true });
+    expect(response.ok()).toBe(true);
+    const after = (await getJson(page, "account")).find((account) => account.accountID === 3);
+    expect(after).toMatchObject({ endTransactionID: null, startTransactionID: null, accountHidden: 1 });
+    expect(await settingsAccount(page, 3)).toMatchObject({ accountName: "Cash", accountHidden: 1 });
+
+    // Put it back
+    expect((await patch({ accountID: 3, accountHidden: false })).ok()).toBe(true);
+    await openAccounts(page);
+    expect(await settingsAccount(page, 3)).toEqual(cash);
   });
 
   test("undo and redo cover renaming a vendor", async ({ page }) => {

@@ -31,8 +31,7 @@ CREATE VIEW AccountBalance AS
 SELECT COALESCE(SUM(t.transactionAmt), 0) as balance, a.accountID, a.accountName, a.startTransactionID, a.endTransactionID, a.accountHidden
 FROM account a
     LEFT JOIN transaction t
-    ON a.accountID = t.accountID
-WHERE t.transactionPending = 0 OR t.transactionPending IS NULL
+    ON a.accountID = t.accountID AND t.transactionPending = 0
 GROUP BY a.accountID
 HAVING a.endTransactionID IS NULL
 ORDER BY a.accountID;

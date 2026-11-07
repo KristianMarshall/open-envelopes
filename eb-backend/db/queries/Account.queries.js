@@ -1,7 +1,13 @@
 const transactionTable = require("./Transaction.queries");
 const ApiError = require("../../utils/ApiError");
 const { toBoolean } = require("../../utils/common");
-const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const {
+  querySql,
+  tableInsert,
+  tableUpdate,
+  tableDelete,
+  transactionWrapper,
+} = require("../db");
 const { DateTime } = require("luxon");
 
 const accountTableName = "account";
@@ -13,6 +19,59 @@ function validateAccountInNetWorth(account) {
   if (inNetWorth === undefined)
     throw new ApiError(400, "accountInNetWorth must be true or false.");
   account.accountInNetWorth = inNetWorth;
+}
+
+/**
+ * Picks what a PATCH may change from a request body and validates it. The
+ * start and end transaction are managed by the server, so a client can't set
+ * them (any other field is dropped too).
+ */
+function validateAccountPatch(body) {
+  if (!body || typeof body !== "object")
+    throw new ApiError(400, "Invalid account.");
+  if (!Number.isInteger(body.accountID) || body.accountID <= 0)
+    throw new ApiError(400, "accountID must be a positive integer.");
+  const account = { accountID: body.accountID };
+
+  if (body.accountName !== undefined) {
+    if (
+      typeof body.accountName !== "string" ||
+      body.accountName.trim() === "" ||
+      body.accountName.length > 255
+    )
+      throw new ApiError(
+        400,
+        "accountName must be text of 1 to 255 characters."
+      );
+    account.accountName = body.accountName;
+  }
+
+  for (const field of ["accountHidden", "accountInNetWorth"]) {
+    if (body[field] === undefined) continue;
+    const value = toBoolean(body[field]);
+    if (value === undefined)
+      throw new ApiError(400, `${field} must be true or false.`);
+    account[field] = value;
+  }
+
+  if (body.startingBalance !== undefined && body.startingBalance !== null) {
+    if (
+      typeof body.startingBalance !== "number" ||
+      !Number.isFinite(body.startingBalance)
+    )
+      throw new ApiError(400, "startingBalance must be a number.");
+    account.startingBalance = body.startingBalance;
+  }
+  return account;
+}
+
+// account names are unique, deleted accounts keep theirs
+function nameTaken(error, accountName) {
+  if (error.code !== "ER_DUP_ENTRY") return error;
+  return new ApiError(
+    400,
+    `An account named "${accountName}" already exists (a deleted account keeps its name).`
+  );
 }
 
 function getAccounts(filterDeleted = false) {
@@ -112,7 +171,9 @@ async function createAccount(account, triggeringSessionID) {
     accountTableName,
     account,
     triggeringSessionID
-  );
+  ).catch((error) => {
+    throw nameTaken(error, account.accountName);
+  });
   let startTransactionID = null;
 
   if (balance && balance !== 0) {
@@ -122,7 +183,7 @@ async function createAccount(account, triggeringSessionID) {
       triggeringSessionID
     );
 
-    await updateAccount(
+    await applyAccountUpdate(
       {
         accountID: insertResult.insertId,
         startingBalance: balance,
@@ -136,7 +197,13 @@ async function createAccount(account, triggeringSessionID) {
   return { ...insertResult, startTransactionID };
 }
 
-async function updateAccount(account, triggeringSessionID) {
+// What the PATCH route calls: only whitelisted, validated fields get through
+function updateAccount(body, triggeringSessionID) {
+  return applyAccountUpdate(validateAccountPatch(body), triggeringSessionID);
+}
+
+// Also used by the server itself, which may set the start and end transaction
+async function applyAccountUpdate(account, triggeringSessionID) {
   validateAccountInNetWorth(account);
   const balance = account.startingBalance;
   delete account.startingBalance;
@@ -180,12 +247,19 @@ async function updateAccount(account, triggeringSessionID) {
     }
   }
 
-  const result = await tableUpdate(
-    accountTableName,
-    account,
-    "accountID",
-    triggeringSessionID
-  );
+  const accountName = account.accountName;
+  // Only a starting balance change leaves no account columns to update
+  const result =
+    Object.keys(account).length > 1
+      ? await tableUpdate(
+          accountTableName,
+          account,
+          "accountID",
+          triggeringSessionID
+        ).catch((error) => {
+          throw nameTaken(error, accountName);
+        })
+      : { affectedRows: 0 };
   if (removeStartTransactionID)
     await transactionTable.deleteTransaction(
       removeStartTransactionID,
@@ -199,70 +273,85 @@ async function updateAccount(account, triggeringSessionID) {
   };
 }
 
+/**
+ * Deletes an account. One that has no transactions apart from its start
+ * transaction is removed for good. One with other transactions is only ended:
+ * an "Account deleted" transaction takes its balance out of the budget and
+ * the account's endTransactionID points to it.
+ */
 async function deleteAccount(id, triggeringSessionID) {
+  if (!Number.isInteger(id) || id <= 0)
+    throw new ApiError(400, "Invalid account ID.");
+
   let result;
-  try {
-    result = await tableDelete(
-      accountTableName,
-      "accountID",
-      id,
-      triggeringSessionID
+  await transactionWrapper(async (connection) => {
+    const [account] = await querySql(
+      `SELECT startTransactionID, endTransactionID FROM ${accountTableName}
+       WHERE accountID = ? FOR UPDATE;`,
+      [id],
+      connection
     );
-  } catch (error) {
-    // if the account is referenced by a transaction other then the start transaction, set the account end transaction to remove the balance from the budget
-    if (error.code === "ER_ROW_IS_REFERENCED_2") {
-      //TODO replace with get account by id
-      const accounts = await getSettings();
-      const account = accounts.find((account) => account.accountID === id);
+    if (!account || account.endTransactionID)
+      throw new ApiError(404, "Account not found.");
 
-      const accountTransactions = await querySql(
-        `SELECT * FROM transaction 
-         WHERE accountID = ?
-         LIMIT 2;`,
-        [id]
-      );
+    const [{ others }] = await querySql(
+      `SELECT COUNT(*) AS others FROM transaction
+       WHERE accountID = ? AND transactionID <> ?;`,
+      [id, account.startTransactionID ?? 0],
+      connection
+    );
 
-      //if there are more then 1 transactions, create an end transaction and update the account
-      if (accountTransactions.length > 1) {
-        const endTransaction = await transactionTable.createTransaction(
-          {
-            transactionDate: DateTime.now().toISO(),
-            transactionAmt: -1 * account.pendingBalance,
-            transactionMemo: `Account deleted`,
-            accountID: id,
-            categoryID: 1, //Available to Budget
-          },
-          triggeringSessionID
+    if (Number(others) === 0) {
+      if (account.startTransactionID) {
+        await tableUpdate(
+          accountTableName,
+          { accountID: id, startTransactionID: null },
+          "accountID",
+          triggeringSessionID,
+          connection
         );
-
-        result = await updateAccount(
-          {
-            accountID: id,
-            endTransactionID: endTransaction.insertId,
-          },
-          triggeringSessionID
+        await tableDelete(
+          "transaction",
+          "transactionID",
+          account.startTransactionID,
+          triggeringSessionID,
+          connection
         );
-        //if the only transaction is the start transaction delete it and try deleting the account again
-      } else if (
-        accountTransactions[0].transactionID === account.startTransactionID
-      ) {
-        await updateAccount(
-          {
-            accountID: id,
-            startTransactionID: null,
-          },
-          triggeringSessionID
-        );
-
-        await transactionTable.deleteTransaction(
-          accountTransactions[0].transactionID,
-          triggeringSessionID
-        );
-
-        result = await deleteAccount(id);
       }
-    } else throw error;
-  }
+      result = await tableDelete(
+        accountTableName,
+        "accountID",
+        id,
+        triggeringSessionID,
+        connection
+      );
+    } else {
+      const [{ balance }] = await querySql(
+        `SELECT balance FROM AccountPendingBalance WHERE accountID = ?;`,
+        [id],
+        connection
+      );
+      const endTransaction = await tableInsert(
+        "transaction",
+        {
+          transactionDate: DateTime.now().toISO(),
+          transactionAmt: -1 * balance,
+          transactionMemo: `Account deleted`,
+          accountID: id,
+          categoryID: 1, //Available to Budget
+        },
+        triggeringSessionID,
+        connection
+      );
+      result = await tableUpdate(
+        accountTableName,
+        { accountID: id, endTransactionID: endTransaction.insertId },
+        "accountID",
+        triggeringSessionID,
+        connection
+      );
+    }
+  });
   return result;
 }
 
