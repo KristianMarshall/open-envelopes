@@ -34,19 +34,41 @@ test start passing; remove its `test.fail()` or `allowedProblems` entry then.
   `useSSEvents` applies insert and update events but ignores deletes. The
   Transactions, Envelope Transfer and Net Worth grids keep their own rows
   (so a late loader refresh can't undo an undo), so nothing else removes the
-  row. Handling `delete` events in `useSSEvents` would fix all three.
+  row. Handling `delete` events in `useSSEvents` would fix all three. The
+  Accounts and Vendors settings grids have the same problem, plus one more
+  case: deleting an account or vendor that transactions use only marks it
+  deleted, so other sessions get an update event (`endTransactionID` or
+  `vendorDeleted`), not a delete, and keep showing the row until a reload.
+- **Deleting an account sends its event back to the session that deleted it.**
+  When the only transaction is the start transaction, `deleteAccount` in
+  `db/queries/Account.queries.js` removes it and calls itself again without
+  `triggeringSessionID`, so the final delete event isn't skipped for the
+  deleting session.
+- **Some accounts silently can't be deleted.** If an account has exactly one
+  transaction and it isn't the start transaction, `deleteAccount` matches
+  neither branch: nothing is deleted or ended, but the route still answers
+  200. The Accounts grid then removes the row (and records an undo step whose
+  undo is refused, since the account still exists) until a reload. An
+  account added without a starting balance and given one transaction hits
+  this.
 - **Debug logging left in.** `tableInsert` in `db/db.js` logs every insert
   result, and `sendEvent` in `Events.route.js` logs once per client per event.
 
 ## Display and accessibility
+
+- **The top bar logo mixes `margin` and `marginBottom`.** In
+  `Components/Topbar/Topbar.jsx` the logo's `margin` follows the small-screen
+  media query while `marginBottom` stays fixed. When `margin` changes on a
+  re-render, React logs "Updating a style property during rerender (margin)
+  when a conflicting property is set (marginBottom)" with `console.error`, so
+  an e2e test fails whenever that happens (seen once on Account Reports with
+  4 workers, 2026-11-07).
 
 Captured as-is in the baseline screenshots.
 
 - **Signed-out pages show an error behind the sign-in dialog.** The page
   loaders get 401s, so the error page ("Oops! ... 401: Unauthorized") renders
   under the dialog until signing in revalidates (see the sign-in screenshot).
-- **Net Worth chart on a phone:** the legend takes most of the chart's width
-  (mobile audit item 17; the responsive layout check fails at 360-480px).
 - **The balances panel sometimes slides the wrong way on the Fold's inner
   screen.** On a real Galaxy Z Fold 7 inner display (875px wide, where the
   accounts and envelopes panel is a drawer), it mostly slides out the wrong
