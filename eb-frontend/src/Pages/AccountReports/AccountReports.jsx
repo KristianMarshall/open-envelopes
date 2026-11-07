@@ -278,7 +278,7 @@ export default function AccountReports() {
             width: { xs: "100%", sm: "auto" },
           }}
         >
-          <InputLabel id="category-select-label">Filter Categories</InputLabel>
+          <InputLabel id="category-select-label" shrink>Filter Categories</InputLabel>
           <Select
             labelId="category-select-label"
             id="category-select"
@@ -286,7 +286,8 @@ export default function AccountReports() {
             autoWidth
             value={categorySelect}
             label="Filter Categories"
-            input={<OutlinedInput label="Tag" />}
+            displayEmpty
+            input={<OutlinedInput label="Filter Categories" notched />}
             renderValue={(selected) =>
               selected.length === 0
                 ? "All Categories"

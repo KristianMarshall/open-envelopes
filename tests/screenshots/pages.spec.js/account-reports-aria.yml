@@ -1,6 +1,6 @@
 - main:
   - text: Filter Categories
-  - combobox "Filter Categories"
+  - combobox "Filter Categories": All Categories
   - group "Chart options":
     - button "Legend" [pressed]
     - button "Stack"
