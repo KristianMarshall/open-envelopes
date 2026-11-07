@@ -1,4 +1,5 @@
 const ApiError = require("../../utils/ApiError");
+const { parseId } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 
 const tableName = "transaction";
@@ -27,6 +28,7 @@ function createTransaction(transaction, triggeringSessionID) {
 }
 
 function updateTransaction(transaction, triggeringSessionID) {
+  parseId(transaction?.transactionID, "Invalid transaction ID provided.");
   return tableUpdate(
     tableName,
     transaction,

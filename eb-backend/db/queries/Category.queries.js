@@ -1,4 +1,5 @@
 const ApiError = require("../../utils/ApiError");
+const { parseId } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 const { createCatTransfer } = require("./CategoryTransfer.queries");
 
@@ -23,6 +24,7 @@ function createCategory(category, triggeringSessionID) {
 }
 
 function updateCategory(category, triggeringSessionID) {
+  parseId(category?.categoryID, "Invalid category ID provided.");
   return tableUpdate(
     categoryTableName,
     category,
@@ -35,7 +37,10 @@ function getCategoryGroups() {
   return querySql(`SELECT * FROM ${categoryGroupTableName};`);
 }
 
-async function deleteCategory({ id, moveBalance }, triggeringSessionID) {
+async function deleteCategory(body, triggeringSessionID) {
+  const id = parseId(body?.id, "Invalid category ID provided.");
+  const moveBalance = body.moveBalance;
+
   //Check category balance
   let category = await querySql(
     `SELECT * FROM CategoryBalance WHERE categoryID = ?;`,
@@ -91,6 +96,7 @@ function createCategoryGroup(catGroup, triggeringSessionID) {
 }
 
 function updateCategoryGroup(catGroup, triggeringSessionID) {
+  parseId(catGroup?.catGroupID, "Invalid category group ID provided.");
   return tableUpdate(
     categoryGroupTableName,
     catGroup,

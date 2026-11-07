@@ -1,4 +1,5 @@
 const ApiError = require("../../utils/ApiError");
+const { parseId } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 
 function getVendors() {
@@ -66,10 +67,12 @@ async function createVendor(vendor, triggeringSessionID) {
 }
 
 function updateVendor(vendor, triggeringSessionID) {
+  parseId(vendor?.vendorID, "Invalid vendor ID provided.");
   return tableUpdate("vendor", vendor, "vendorID", triggeringSessionID);
 }
 
-async function deleteVendor(vendorID, triggeringSessionID) {
+async function deleteVendor(id, triggeringSessionID) {
+  const vendorID = parseId(id, "Invalid vendor ID provided.");
   let result;
   try {
     result = await tableDelete(

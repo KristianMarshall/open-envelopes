@@ -1,3 +1,5 @@
+const ApiError = require("./ApiError");
+
 const rotateArray = (arr, count) => {
   const len = arr.length;
   arr.push(...arr.splice(0, ((-count % len) + len) % len));
@@ -17,7 +19,29 @@ const toBoolean = (value) => {
   return undefined;
 };
 
+/**
+ * Reads a row ID from a request. Accepts a positive integer, or a string of
+ * digits (as from a query string); null, booleans, decimals, zero, negative
+ * numbers and other strings are refused.
+ *
+ * @param {*} value
+ * @param {string} message - The error message when the value isn't an ID
+ * @returns {number} The ID
+ * @throws {ApiError} 400 when the value isn't a positive integer
+ */
+const parseId = (value, message = "Invalid ID provided.") => {
+  const id =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+$/.test(value.trim())
+        ? Number(value)
+        : NaN;
+  if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, message);
+  return id;
+};
+
 module.exports = {
   rotateArray,
+  parseId,
   toBoolean,
 };

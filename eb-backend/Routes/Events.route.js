@@ -29,7 +29,6 @@ router.get("/events", (req, res) => {
 const sendEvent = (event, triggeringSessionID) => {
   clients.forEach((client) => {
     if (client.sessionID === triggeringSessionID) return;
-    console.log("Sending event to client");
     client.res.write(`data: ${JSON.stringify(event)}\n\n`);
     client.res.flush();
   });
