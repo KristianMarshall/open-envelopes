@@ -36,6 +36,12 @@ const KNOWN_DEFECTS = [];
 // default when there's room, the content scrolls, and the panel can be closed.
 const INTENDED_OVERFLOW = [{ page: "transactions", device: "laptop" }];
 
+// Every check here is a @layout test; the ones about a page also carry its tag
+// (error-404 only @layout)
+const pageTag = (name) =>
+  name.startsWith("settings-") ? "@settings" : name === "error-404" ? "@layout" : `@${name}`;
+const tagsFor = (name) => ["@layout", pageTag(name)];
+
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 
 // Marks the running test as expected to fail when it is a known defect
@@ -49,7 +55,7 @@ function expectKnownDefect(check, pageName, device) {
   test.fail(Boolean(defect), defect && `${defect.audit}: ${defect.reason}`);
 }
 
-test("the browser emulates the device's screen and pointer", async ({ page }, testInfo) => {
+test("the browser emulates the device's screen and pointer", { tag: "@layout" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   // Without a viewport meta tag a mobile browser lays pages out 980px wide
   await page.goto(
@@ -70,7 +76,7 @@ test("the browser emulates the device's screen and pointer", async ({ page }, te
 });
 
 for (const pageDef of PAGES) {
-  test(`${pageDef.name} doesn't scroll sideways`, async ({ page }, testInfo) => {
+  test(`${pageDef.name} doesn't scroll sideways`, { tag: tagsFor(pageDef.name) }, async ({ page }, testInfo) => {
     const device = deviceOf(testInfo);
     expectKnownDefect("overflow", pageDef.name, device);
     test.skip(
@@ -96,7 +102,7 @@ for (const pageDef of PAGES) {
 }
 
 for (const pageDef of PAGES.filter((candidate) => candidate.charts)) {
-  test(`${pageDef.name} charts are drawn at a usable size`, async ({ page }, testInfo) => {
+  test(`${pageDef.name} charts are drawn at a usable size`, { tag: tagsFor(pageDef.name) }, async ({ page }, testInfo) => {
     const device = deviceOf(testInfo);
     expectKnownDefect("charts", pageDef.name, device);
     await openPage(page, pageDef);
@@ -135,7 +141,7 @@ for (const pageDef of PAGES.filter((candidate) => candidate.charts)) {
 const SMALL_BELOW = 600;
 const pageNamed = (name) => PAGES.find((pageDef) => pageDef.name === name);
 
-test("net worth on a small screen charts six months with the legend off until asked", async ({ page }, testInfo) => {
+test("net worth on a small screen charts six months with the legend off until asked", { tag: tagsFor("net-worth") }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   test.skip(device.width >= SMALL_BELOW, "wide screens chart twelve months with the legend on");
   await openPage(page, pageNamed("net-worth"));
@@ -175,7 +181,7 @@ test("net worth on a small screen charts six months with the legend off until as
   await expect(legendItems).toHaveCount(0);
 });
 
-test("account reports toolbar lines up on a small screen", async ({ page }, testInfo) => {
+test("account reports toolbar lines up on a small screen", { tag: tagsFor("account-reports") }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   test.skip(device.width >= SMALL_BELOW, "wide screens keep the filters in one right-aligned bar");
   await openPage(page, pageNamed("account-reports"));
@@ -196,7 +202,7 @@ test("account reports toolbar lines up on a small screen", async ({ page }, test
   await expect(main.getByRole("list").getByRole("listitem")).toHaveCount(0);
 });
 
-test.describe("navigation", () => {
+test.describe("navigation", { tag: "@layout" }, () => {
   // The sidebar's pages, in an order that always changes page. The settings
   // page comes last because it has tabs of its own.
   const sidebarPages = [
@@ -281,7 +287,7 @@ test.describe("navigation", () => {
 });
 
 test.describe("top bar and toolbars", () => {
-  test("the app title fits the top bar", async ({ page }, testInfo) => {
+  test("the app title fits the top bar", { tag: "@layout" }, async ({ page }, testInfo) => {
     const device = deviceOf(testInfo);
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
     // screenshot.css hides this title in screenshots, so check it here
@@ -315,7 +321,7 @@ test.describe("top bar and toolbars", () => {
     ["settings-accounts", ["Add Account"]],
     ["settings-vendors", ["Add Vendor"]],
   ]) {
-    test(`${pageName} toolbar fits and keeps its buttons`, async ({ page }, testInfo) => {
+    test(`${pageName} toolbar fits and keeps its buttons`, { tag: tagsFor(pageName) }, async ({ page }, testInfo) => {
       const device = deviceOf(testInfo);
       await openPage(page, PAGES.find((pageDef) => pageDef.name === pageName));
       const toolbar = page.getByRole("toolbar").first();
@@ -340,7 +346,7 @@ test.describe("top bar and toolbars", () => {
     });
   }
 
-  test("the vendors grid fills the width", async ({ page }) => {
+  test("the vendors grid fills the width", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-vendors"));
     const { gridWidth, availableWidth } = await page.getByRole("grid").evaluate((element) => {
       const main = document.querySelector("main");

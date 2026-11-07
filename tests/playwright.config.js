@@ -36,9 +36,26 @@ const deviceProject = (prefix, testMatch, device) => ({
 const screenProjects = DEVICES.filter((device) => device.baseline).map((device) =>
   deviceProject("screens", /responsive-screens\.spec\.js/, device),
 );
-const layoutProjects = DEVICES.map((device) =>
-  deviceProject("layout", /responsive-layout\.spec\.js/, device),
+// TEST_QUICK=1 (yarn test:quick) keeps the layout checks to the baseline devices
+const layoutProjects = DEVICES.filter((device) => !process.env.TEST_QUICK || device.baseline).map(
+  (device) => deviceProject("layout", /responsive-layout\.spec\.js/, device),
 );
+
+// TEST_TAGS runs only the tests tagged with one of the given tags (the `tag`
+// option of test() and test.describe()): "@transactions", or several joined
+// with "|" or ",", e.g. "@transactions|@net-worth". It is applied to every
+// project but "setup" (which seeds the database), so dependency projects are
+// filtered too, which the command line's --grep doesn't do.
+const tagGrep = process.env.TEST_TAGS
+  ? new RegExp(
+      process.env.TEST_TAGS.split(/[|,]/)
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+        .map((tag) => `${tag}(?![\\w-])`)
+        .join("|"),
+    )
+  : undefined;
+const filtered = (project) => (tagGrep ? { ...project, grep: tagGrep } : project);
 
 // `yarn test` runs against the Vite dev server, where React and MUI report
 // development warnings. `yarn test:preview` builds the production bundle into
@@ -87,36 +104,38 @@ module.exports = defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /global\.setup\.js/ },
-    {
-      // Read-only checks and screenshots run before anything edits the data
-      name: "pages",
-      testMatch: /pages\.spec\.js/,
-      // Each test has its own context and nothing is written
-      fullyParallel: true,
-      dependencies: ["setup"],
-      use: { storageState: STORAGE_STATE },
-    },
-    ...screenProjects,
-    ...layoutProjects,
-    {
-      name: "interactions",
-      testMatch: /interactions\.spec\.js/,
-      // Starts only when every other project is done: it edits the data (SSE
-      // would revalidate pages still open elsewhere), and it and "login" both
-      // sign in with the saved passkey, whose signature counter must keep increasing.
-      dependencies: [
-        "login",
-        "pages",
-        ...screenProjects.map((project) => project.name),
-        ...layoutProjects.map((project) => project.name),
-      ],
-      use: { storageState: STORAGE_STATE },
-    },
-    {
-      name: "login",
-      testMatch: /login\.spec\.js/,
-      dependencies: ["setup"],
-    },
+    ...[
+      {
+        // Read-only checks and screenshots run before anything edits the data
+        name: "pages",
+        testMatch: /pages\.spec\.js/,
+        // Each test has its own context and nothing is written
+        fullyParallel: true,
+        dependencies: ["setup"],
+        use: { storageState: STORAGE_STATE },
+      },
+      ...screenProjects,
+      ...layoutProjects,
+      {
+        name: "interactions",
+        testMatch: /interactions\.spec\.js/,
+        // Starts only when every other project is done: it edits the data (SSE
+        // would revalidate pages still open elsewhere), and it and "login" both
+        // sign in with the saved passkey, whose signature counter must keep increasing.
+        dependencies: [
+          "login",
+          "pages",
+          ...screenProjects.map((project) => project.name),
+          ...layoutProjects.map((project) => project.name),
+        ],
+        use: { storageState: STORAGE_STATE },
+      },
+      {
+        name: "login",
+        testMatch: /login\.spec\.js/,
+        dependencies: ["setup"],
+      },
+    ].map(filtered),
   ],
   globalTeardown: "./support/teardown.cjs",
   webServer: [

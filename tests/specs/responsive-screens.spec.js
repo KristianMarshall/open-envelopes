@@ -41,7 +41,7 @@ const RIGHT_SIDEBAR_OPEN_FROM = 1050;
 // Under 600px the left sidebar is a drawer over the page
 const LEFT_SIDEBAR_IS_DRAWER_BELOW = 600;
 
-sharedPageTest("dashboard", async ({ page }, testInfo) => {
+sharedPageTest("dashboard", { tag: "@dashboard" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("dashboard"));
   await expectScreenshot(page, testInfo, "dashboard", { fullPage: true });
@@ -62,17 +62,17 @@ sharedPageTest("dashboard", async ({ page }, testInfo) => {
   await expect(page.getByRole("menuitem", { name: "Logout" })).toBeHidden();
 });
 
-sharedPageTest("transactions", async ({ page }, testInfo) => {
+sharedPageTest("transactions", { tag: "@transactions" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("transactions"));
   await expectScreenshot(page, testInfo, "transactions", { fullPage: true });
 });
 
-sharedPageTest("envelope-transfer", async ({ page }, testInfo) => {
+sharedPageTest("envelope-transfer", { tag: "@envelope-transfer" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("envelope-transfer"));
   await expectScreenshot(page, testInfo, "envelope-transfer", { fullPage: true });
 });
 
-sharedPageTest("net-worth", async ({ page }, testInfo) => {
+sharedPageTest("net-worth", { tag: "@net-worth" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("net-worth"));
   await expectScreenshot(page, testInfo, "net-worth", { fullPage: true });
@@ -94,17 +94,17 @@ sharedPageTest("net-worth", async ({ page }, testInfo) => {
   await expect(settings).toBeHidden();
 });
 
-sharedPageTest("account-reports", async ({ page }, testInfo) => {
+sharedPageTest("account-reports", { tag: "@account-reports" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("account-reports"));
   await expectScreenshot(page, testInfo, "account-reports", { fullPage: true });
 });
 
-sharedPageTest("settings-budget", async ({ page }, testInfo) => {
+sharedPageTest("settings-budget", { tag: "@settings" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("settings-budget"));
   await expectScreenshot(page, testInfo, "settings-budget", { fullPage: true });
 });
 
-sharedPageTest("settings-accounts", async ({ page }, testInfo) => {
+sharedPageTest("settings-accounts", { tag: "@settings" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("settings-accounts"));
   await expectScreenshot(page, testInfo, "settings-accounts", { fullPage: true });
@@ -118,22 +118,22 @@ sharedPageTest("settings-accounts", async ({ page }, testInfo) => {
   await expect(warning).toBeHidden();
 });
 
-sharedPageTest("settings-vendors", async ({ page }, testInfo) => {
+sharedPageTest("settings-vendors", { tag: "@settings" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("settings-vendors"));
   await expectScreenshot(page, testInfo, "settings-vendors", { fullPage: true });
 });
 
-sharedPageTest("settings-display", async ({ page }, testInfo) => {
+sharedPageTest("settings-display", { tag: "@settings" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("settings-display"));
   await expectScreenshot(page, testInfo, "settings-display", { fullPage: true });
 });
 
-sharedPageTest("error-404", async ({ page }, testInfo) => {
+sharedPageTest("error-404", { tag: "@layout" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("error-404"));
   await expectScreenshot(page, testInfo, "error-404", { fullPage: true });
 });
 
-test("navigation sidebar", async ({ page }, testInfo) => {
+test("navigation sidebar", { tag: "@layout" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("dashboard"));
 
@@ -145,7 +145,7 @@ test("navigation sidebar", async ({ page }, testInfo) => {
     await expectAria(page.locator(".MuiDrawer-paper"), testInfo, "nav-open");
 });
 
-test("envelope balances sidebar", async ({ page }, testInfo) => {
+test("envelope balances sidebar", { tag: "@layout" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("transactions"));
 
@@ -158,7 +158,7 @@ test("envelope balances sidebar", async ({ page }, testInfo) => {
   await expectScreenshot(page, testInfo, startsOpen ? "envelopes-closed" : "envelopes-open");
 });
 
-test("transactions row in edit mode", async ({ page }, testInfo) => {
+test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("transactions"));
 
@@ -169,7 +169,7 @@ test("transactions row in edit mode", async ({ page }, testInfo) => {
   await expectScreenshot(page, testInfo, "transactions-add-row");
 });
 
-test.describe("signed out", () => {
+test.describe("signed out", { tag: "@login" }, () => {
   // The page loaders get 401s until signing in
   test.use({ storageState: { cookies: [], origins: [] }, allowedProblems: /401/ });
 

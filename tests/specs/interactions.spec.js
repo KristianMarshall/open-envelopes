@@ -52,7 +52,7 @@ async function undoRedo(page, how, method = "PATCH") {
   await saved;
 }
 
-test("editing a transaction's memo saves it", async ({ page }) => {
+test("editing a transaction's memo saves it", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Dec 03, 2022");
 
@@ -67,7 +67,7 @@ test("editing a transaction's memo saves it", async ({ page }) => {
   await expect(transaction).toContainText("Weekly shop and snacks");
 });
 
-test("undoing and redoing a transaction memo edit restores the row", async ({ page }) => {
+test("undoing and redoing a transaction memo edit restores the row", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Nov 19, 2022");
@@ -118,7 +118,7 @@ test("undoing and redoing a transaction memo edit restores the row", async ({ pa
   await expect(transaction).toContainText("Weekly shop");
 });
 
-test("undo and redo cover every field of an edited transaction", async ({ page }) => {
+test("undo and redo cover every field of an edited transaction", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -172,7 +172,7 @@ test("undo and redo cover every field of an edited transaction", async ({ page }
   await expect(shop).toHaveText(original);
 });
 
-test("undo and redo cover a changed date", async ({ page }) => {
+test("undo and redo cover a changed date", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -203,7 +203,7 @@ test("undo and redo cover a changed date", async ({ page }) => {
   await expect(shop).toContainText("Sat, Nov 19, 2022");
 });
 
-test("several edits are undone and redone in order; opening a row without changing it records nothing", async ({ page }) => {
+test("several edits are undone and redone in order; opening a row without changing it records nothing", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -244,7 +244,7 @@ test("several edits are undone and redone in order; opening a row without changi
   await editMemo("Weekly shop");
 });
 
-test("undo and redo work with the keyboard shortcuts", async ({ page }) => {
+test("undo and redo work with the keyboard shortcuts", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
   const shop = shopRow(page);
@@ -288,7 +288,7 @@ test("undo and redo work with the keyboard shortcuts", async ({ page }) => {
   await expect(memo("Weekly shop")).toBeVisible();
 });
 
-test.describe("when saving an undo fails", () => {
+test.describe("when saving an undo fails", { tag: "@transactions" }, () => {
   // The 500 this test provokes
   test.use({ allowedProblems: /HTTP 500|status of 500/ });
 
@@ -334,7 +334,7 @@ test.describe("when saving an undo fails", () => {
 // next edit was still saving. It made the grid fire columnsChange, MUI judged
 // the not-yet-saved edit stale and cleared the whole history, leaving Undo and
 // Redo disabled. Slow responses make the overlap certain instead of a race.
-test("an edit stays undoable while the API is slow", async ({ page }) => {
+test("an edit stays undoable while the API is slow", { tag: "@transactions" }, async ({ page }) => {
   test.setTimeout(120_000);
   await page.route("**/api/**", async (route) => {
     if (!/\/api\/(events|user)/.test(route.request().url())) {
@@ -370,7 +370,7 @@ test("an edit stays undoable while the API is slow", async ({ page }) => {
   await step("Undo", "Weekly shop");
 });
 
-test("pressing Enter in the memo cell saves the row", async ({ page }) => {
+test("pressing Enter in the memo cell saves the row", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 34);
   const transaction = row(page, "Sat, Nov 19, 2022");
 
@@ -388,7 +388,7 @@ test("pressing Enter in the memo cell saves the row", async ({ page }) => {
   await expect(transaction).toContainText("Weekly shop for guests");
 });
 
-test("adding a transaction updates account and envelope balances", async ({ page }) => {
+test("adding a transaction updates account and envelope balances", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 34);
   await page.getByRole("button", { name: "add row" }).click();
 
@@ -423,7 +423,7 @@ test("adding a transaction updates account and envelope balances", async ({ page
   await expect(sidebarItem(page, "Dining Out")).toContainText("$227.87");
 });
 
-test("searching filters transactions", async ({ page }) => {
+test("searching filters transactions", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 35);
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("textbox", { name: "Search transactions" }).fill("Paycheque");
@@ -433,7 +433,7 @@ test("searching filters transactions", async ({ page }) => {
   await expect(page.getByText(/of 35$/)).toBeVisible();
 });
 
-test("exporting CSV downloads the transactions", async ({ page }) => {
+test("exporting CSV downloads the transactions", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 35);
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
@@ -446,7 +446,7 @@ test("exporting CSV downloads the transactions", async ({ page }) => {
   expect(csv).toContain("Pending card charge");
 });
 
-test("undoing an added transaction deletes it and redoing creates it again", async ({ page }) => {
+test("undoing an added transaction deletes it and redoing creates it again", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 35);
   await page.getByRole("button", { name: "add row" }).click();
@@ -485,7 +485,7 @@ test("undoing an added transaction deletes it and redoing creates it again", asy
   await expect(page.getByText(/of 35$/)).toBeVisible();
 });
 
-test("a deleted transaction can be restored and edited, and the edit undone", async ({ page }) => {
+test("a deleted transaction can be restored and edited, and the edit undone", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 35);
   const shop = shopRow(page);
@@ -519,7 +519,7 @@ test("a deleted transaction can be restored and edited, and the edit undone", as
   await expect(page.getByText(/of 35$/)).toBeVisible();
 });
 
-test("deleting a transaction restores the balances", async ({ page }) => {
+test("deleting a transaction restores the balances", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 35);
   await row(page, "Tue, Dec 20, 2022").getByRole("button", { name: "more" }).click();
   const deleted = waitForApi(page, "DELETE", "transaction");
@@ -546,7 +546,7 @@ test("deleting a transaction restores the balances", async ({ page }) => {
 
 // Undo and redo on the Envelope Transfer grid. They run before "Got Paid", so
 // the seeded 25 transfers are there, and each leaves the data as it found it.
-test.describe("Envelope Transfer undo and redo", () => {
+test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, () => {
 
   // The seeded Dec 1 transfer to Emergency Fund, the first row of the grid
   const transferRow = (page) => page.locator('[role="row"][data-id="24"]');
@@ -687,7 +687,7 @@ test.describe("Envelope Transfer undo and redo", () => {
 
 // Got Paid inserts without an SSE event; the grid fetches the transfers and
 // adds the ones it doesn't show. The next test checks what was saved.
-test("Got Paid shows the new transfers without reloading", async ({ page }) => {
+test("Got Paid shows the new transfers without reloading", { tag: "@envelope-transfer" }, async ({ page }) => {
   await page.goto("/envelope-transfer");
   await expect(page.getByText(/of 25$/)).toBeVisible();
 
@@ -725,7 +725,7 @@ test("Got Paid shows the new transfers without reloading", async ({ page }) => {
   await expect(page.getByText(/of 31$/)).toBeVisible();
 });
 
-test("Got Paid made the month's second auto transfer", async ({ page }) => {
+test("Got Paid made the month's second auto transfer", { tag: "@envelope-transfer" }, async ({ page }) => {
   await page.goto("/envelope-transfer");
   await expect(page.getByText(/of 31$/)).toBeVisible();
   await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(6);
@@ -769,6 +769,7 @@ async function storedAmounts(page, itemName) {
 
 test(
   "clicking a net worth legend item hides its series and the URL remembers it",
+  { tag: "@net-worth" },
   async ({ page }) => {
     await page.goto("/networth?legend=true");
     const legendItem = page
@@ -793,7 +794,7 @@ test(
   },
 );
 
-test("double-clicking a net worth legend item solos it and then restores all", async ({ page }) => {
+test("double-clicking a net worth legend item solos it and then restores all", { tag: "@net-worth" }, async ({ page }) => {
   await page.goto("/networth?legend=true");
   const legendButton = (name) =>
     page.getByRole("main").getByRole("button", { name, exact: true });
@@ -823,7 +824,7 @@ test("double-clicking a net worth legend item solos it and then restores all", a
   await expect(page).not.toHaveURL(/hiddenNetWorth/);
 });
 
-test("double-tapping a net worth legend item solos its series", async ({
+test("double-tapping a net worth legend item solos its series", { tag: ["@net-worth", "@account-reports"] }, async ({
   page,
   browser,
 }) => {
@@ -871,7 +872,7 @@ test("double-tapping a net worth legend item solos its series", async ({
   }
 });
 
-test("adding a net worth entry saves it", async ({ page }) => {
+test("adding a net worth entry saves it", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
   await page.getByRole("button", { name: "Add entry" }).click();
@@ -898,7 +899,7 @@ test("adding a net worth entry saves it", async ({ page }) => {
   await expect(figure(page, "Assets")).toContainText("$522,990.64");
 });
 
-test("saving an entry that can't be saved explains why", async ({ page }) => {
+test("saving an entry that can't be saved explains why", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await page.getByRole("button", { name: "Add entry" }).click();
   const newRow = newEntryRow(page);
@@ -915,7 +916,7 @@ test("saving an entry that can't be saved explains why", async ({ page }) => {
   await expect(newRow.getByRole("combobox", { name: "Item" })).toBeVisible();
 });
 
-test("entering 0 records a sale, and the entry can be edited and deleted", async ({ page }) => {
+test("entering 0 records a sale, and the entry can be edited and deleted", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await page.getByRole("button", { name: "Add entry" }).click();
   const newRow = newEntryRow(page);
@@ -947,7 +948,7 @@ test("entering 0 records a sale, and the entry can be edited and deleted", async
   await expect(figure(page, "Net worth")).toContainText("$195,595.64");
 });
 
-test("an entry dated in a gap carries forward until the next entry", async ({ page }) => {
+test("an entry dated in a gap carries forward until the next entry", { tag: "@net-worth" }, async ({ page }) => {
   // Student Loan was $12,000 in March and $10,500 in August, so June still
   // shows March's amount. June's net worth is Savings Bonds $2,500 less that
   // loan: -$9,500.00
@@ -981,7 +982,7 @@ test("an entry dated in a gap carries forward until the next entry", async ({ pa
   ]);
 });
 
-test("a new liability can be created from the item list", async ({ page }) => {
+test("a new liability can be created from the item list", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await page.getByRole("button", { name: "Add entry" }).click();
   const newRow = newEntryRow(page);
@@ -1024,7 +1025,7 @@ test("a new liability can be created from the item list", async ({ page }) => {
   expect(await storedAmounts(page, "Boat")).toEqual([-8000]);
 });
 
-test("saving a liability row without changes sends nothing, and the amount typed either way stays owed", async ({
+test("saving a liability row without changes sends nothing, and the amount typed either way stays owed", { tag: "@net-worth" }, async ({
   page,
 }) => {
   await openNetWorth(page);
@@ -1073,7 +1074,7 @@ test("saving a liability row without changes sends nothing, and the amount typed
   expect(patches, "-8000 typed as 8000 is not a change").toEqual([]);
 });
 
-test("the API signs entries by their item's type, whichever sign is sent", async ({ page }) => {
+test("the API signs entries by their item's type, whichever sign is sent", { tag: "@net-worth" }, async ({ page }) => {
   const mortgage = (await getJson(page, "networth/category")).find((item) => item.netWorthCatName === "Mortgage");
   const home = (await getJson(page, "networth/category")).find((item) => item.netWorthCatName === "Home");
   const send = async (method, data) => {
@@ -1116,7 +1117,7 @@ test("the API signs entries by their item's type, whichever sign is sent", async
   await send("DELETE", { id: worth });
 });
 
-test("changing an item's type re-signs its entries, in every open session", async ({ page, browser }) => {
+test("changing an item's type re-signs its entries, in every open session", { tag: "@net-worth" }, async ({ page, browser }) => {
   // Another session has the page open. It gets no event for each entry, only
   // one for the item, and reloads everything because of it.
   const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
@@ -1161,7 +1162,7 @@ test("changing an item's type re-signs its entries, in every open session", asyn
   await context.close();
 });
 
-test.describe("Net Worth undo and redo", () => {
+test.describe("Net Worth undo and redo", { tag: "@net-worth" }, () => {
 
   // The Boat liability entry made above: -$8,000 owed, dated Dec 20, 2022
   const boatRow = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
@@ -1345,7 +1346,7 @@ test.describe("Net Worth undo and redo", () => {
   });
 });
 
-test("settings add, rename, hide and delete assets and liabilities", async ({ page }) => {
+test("settings add, rename, hide and delete assets and liabilities", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await toolbarButton(page, "Settings").click();
   const dialog = page.getByRole("dialog", { name: "Net worth settings" });
@@ -1403,7 +1404,7 @@ test("settings add, rename, hide and delete assets and liabilities", async ({ pa
   await expect(row(page, "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat")).toHaveCount(0);
 });
 
-test("switching a budget account off in settings leaves it out of net worth", async ({ page }) => {
+test("switching a budget account off in settings leaves it out of net worth", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await expect(figure(page, "Net worth")).toContainText("$195,595.64");
   await expect(legendItems(page).filter({ hasText: /^Savings$/ })).toHaveCount(1);
@@ -1457,7 +1458,7 @@ async function editMemo(page, rowName, from, to) {
   await saved;
 }
 
-test("changes from another session appear without reloading", async ({ page, browser }) => {
+test("changes from another session appear without reloading", { tag: "@transactions" }, async ({ page, browser }) => {
   const { context, observer } = await openObserver(browser, { reloadAfterSignIn: true });
 
   await openTransactions(page, 34);
@@ -1469,7 +1470,7 @@ test("changes from another session appear without reloading", async ({ page, bro
 
 // The event stream opens once the layout loader sees a signed-in user, so
 // signing in through the dialog starts live updates without a reload
-test("live updates work straight after signing in", async ({ page, browser }) => {
+test("live updates work straight after signing in", { tag: "@transactions" }, async ({ page, browser }) => {
   const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
 
   await openTransactions(page, 34);
@@ -1479,7 +1480,7 @@ test("live updates work straight after signing in", async ({ page, browser }) =>
   await context.close();
 });
 
-test.describe("account reports", () => {
+test.describe("account reports", { tag: "@account-reports" }, () => {
   const legendButton = (page, name) => page.getByRole("main").getByRole("button", { name, exact: true });
   const hiddenLegend = (page) => page.getByRole("main").locator("button.MuiChartsLegend-hidden");
 

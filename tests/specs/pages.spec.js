@@ -34,7 +34,7 @@ async function expectChartsRendered(page, count) {
   }
 }
 
-test.describe("dashboard", () => {
+test.describe("dashboard", { tag: "@dashboard" }, () => {
   test("shows December's envelopes and balances", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
@@ -73,7 +73,7 @@ test.describe("dashboard", () => {
   });
 });
 
-test("transactions lists every transaction, newest first", async ({ page }) => {
+test("transactions lists every transaction, newest first", { tag: "@transactions" }, async ({ page }) => {
   await page.goto("/transactions");
   await expect(page.getByText(/of 34$/)).toBeVisible();
 
@@ -86,7 +86,7 @@ test("transactions lists every transaction, newest first", async ({ page }) => {
   await expectSnapshots(page, "transactions");
 });
 
-test("envelope transfer lists transfers and the pending auto transfer", async ({ page }) => {
+test("envelope transfer lists transfers and the pending auto transfer", { tag: "@envelope-transfer" }, async ({ page }) => {
   await page.goto("/envelope-transfer");
   await expect(page.getByText(/of 25$/)).toBeVisible();
   await expect(row(page, "Thu, Dec 01, 2022")).toHaveCount(6);
@@ -105,7 +105,7 @@ const figure = (page, name) => page.getByRole("group", { name, exact: true });
 // The chart legend is the only list on the page
 const legendItems = (page) => page.getByRole("main").getByRole("list").getByRole("listitem");
 
-test("net worth charts accounts, assets and liabilities, and lists the entries", async ({ page }) => {
+test("net worth charts accounts, assets and liabilities, and lists the entries", { tag: "@net-worth" }, async ({ page }) => {
   await page.goto("/networth");
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
   await expectChartsRendered(page, 1);
@@ -155,7 +155,7 @@ test("net worth charts accounts, assets and liabilities, and lists the entries",
   await expectSnapshots(page, "net-worth");
 });
 
-test("net worth Legend toggle hides the legend and only responds to its own clicks", async ({ page }) => {
+test("net worth Legend toggle hides the legend and only responds to its own clicks", { tag: "@net-worth" }, async ({ page }) => {
   await page.goto("/networth");
   await expectChartsRendered(page, 1);
   const options = page.getByRole("group", { name: "Chart options" });
@@ -176,7 +176,7 @@ test("net worth Legend toggle hides the legend and only responds to its own clic
   await expect(legendItems(page)).toHaveCount(0);
 });
 
-test("net worth month selector moves the chart back in time", async ({ page }) => {
+test("net worth month selector moves the chart back in time", { tag: "@net-worth" }, async ({ page }) => {
   await page.goto("/networth");
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
   await expectChartsRendered(page, 1);
@@ -202,7 +202,7 @@ test("net worth month selector moves the chart back in time", async ({ page }) =
   await expect(chart(page)).toContainText("Dec 2022");
 });
 
-test("account reports chart a year of activity and balances", async ({ page }) => {
+test("account reports chart a year of activity and balances", { tag: "@account-reports" }, async ({ page }) => {
   await page.goto("/reports/account");
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
   await expectChartsRendered(page, 2);
@@ -214,7 +214,7 @@ test("account reports chart a year of activity and balances", async ({ page }) =
   await expectSnapshots(page, "account-reports");
 });
 
-test.describe("settings", () => {
+test.describe("settings", { tag: "@settings" }, () => {
   test("budget config lists envelopes by group with paycheque summary", async ({ page }) => {
     await page.goto("/settings");
     await expect(row(page, "Rent")).toContainText("$1,200.00");
@@ -284,7 +284,7 @@ test.describe("settings", () => {
   });
 });
 
-test("unknown routes show the error page in the app layout", async ({
+test("unknown routes show the error page in the app layout", { tag: "@layout" }, async ({
   page,
 }) => {
   await page.goto("/does-not-exist");

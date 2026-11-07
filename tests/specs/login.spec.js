@@ -8,7 +8,7 @@ test.use({ allowedProblems: /401/ });
 
 const dashboardHeading = (page) => page.getByRole("heading", { name: "December 2022" });
 
-test("sign in, log out and sign back in with a passkey", async ({ page }) => {
+test("sign in, log out and sign back in with a passkey", { tag: "@login" }, async ({ page }) => {
   const authenticator = await addSavedPasskey(page);
   const streamRequests = [];
   page.on("request", (request) => {
@@ -40,7 +40,7 @@ test("sign in, log out and sign back in with a passkey", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign In" })).toHaveCount(0);
 });
 
-test("registration is closed once an account exists", async ({ page }) => {
+test("registration is closed once an account exists", { tag: "@login" }, async ({ page }) => {
   await page.goto("/");
   await page.getByRole("heading", { name: "Sign In" }).waitFor();
   await page.getByRole("button", { name: "Register" }).click();
