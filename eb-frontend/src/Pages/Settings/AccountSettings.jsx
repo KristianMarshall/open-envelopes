@@ -70,6 +70,20 @@ function removeAccount(row) {
   });
 }
 
+// The database holds booleans as 0/1; the grid's edits make them true/false
+const toGridAccount = (account) => ({
+  ...account,
+  accountHidden: Boolean(account.accountHidden),
+});
+
+// Another session's undo brought a deleted account back: its event holds only
+// the cleared end, so the full row comes from the server
+async function fetchAccountRow(accountID) {
+  const accounts = await fetchWrapper({ url: "account/settings" });
+  const account = accounts.find((row) => row.accountID === accountID);
+  return account && toGridAccount(account);
+}
+
 function TableToolbar({ addAccount }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
@@ -88,16 +102,14 @@ export function AccountSettings() {
   // The grid takes its rows from the loader once and keeps them current
   // itself. Rows that follow every loader refresh would let a refresh that
   // started before an undo land after it with older data, which makes the
-  // grid drop its undo history. The database holds booleans as 0/1; the
-  // grid's edits make them true/false.
-  const [accounts] = useState(() =>
-    loadedAccounts.map((account) => ({
-      ...account,
-      accountHidden: Boolean(account.accountHidden),
-    })),
-  );
+  // grid drop its undo history.
+  const [accounts] = useState(() => loadedAccounts.map(toGridAccount));
   const apiRef = useGridApiRef();
-  useSSEvents(apiRef, "account");
+  // An account that transactions use is only ended when deleted, not removed
+  useSSEvents(apiRef, "account", "accountID", {
+    isRemoved: (data) => Boolean(data.endTransactionID),
+    fetchRow: fetchAccountRow,
+  });
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
   // Undo/redo: edits, added accounts and deleted accounts

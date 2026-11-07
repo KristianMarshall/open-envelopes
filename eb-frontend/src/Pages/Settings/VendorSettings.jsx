@@ -42,6 +42,13 @@ function removeVendor(row) {
   });
 }
 
+// Another session's undo brought a deleted vendor back: the full row comes
+// from the server
+async function fetchVendorRow(vendorID) {
+  const vendors = await fetchWrapper({ url: "vendor" });
+  return vendors.find((row) => row.vendorID === vendorID && !row.vendorDeleted);
+}
+
 function TableToolbar({ addVendor }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
@@ -60,7 +67,11 @@ export function VendorSettings() {
   // Rows come from the loader once; see AccountSettings
   const [vendors] = useState(loadedVendors);
   const apiRef = useGridApiRef();
-  useSSEvents(apiRef, "vendor");
+  // A vendor that transactions use is only marked deleted, not removed
+  useSSEvents(apiRef, "vendor", "vendorID", {
+    isRemoved: (data) => Boolean(data.vendorDeleted),
+    fetchRow: fetchVendorRow,
+  });
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
   // Undo/redo: renames, added vendors and deleted vendors
