@@ -309,7 +309,6 @@ async function tableInsert(table, data, triggeringSessionID) {
                 VALUES (${placeholders})`;
 
   const result = await querySql(sql, values);
-  console.log(result);
   sendEvent(
     {
       type: "insert",
@@ -349,7 +348,6 @@ async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
               WHERE ${mysql.escapeId(idColumnName)} = ?`;
 
   const result = await querySql(sql, [...values, id]);
-  console.log(result);
   sendEvent(
     { type: "update", table, data: { ...data, [idColumnName]: id } },
     triggeringSessionID
@@ -370,7 +368,6 @@ async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
 async function tableDelete(table, idColumnName, id, triggeringSessionID) {
   const sql = `DELETE FROM ${table} WHERE ${mysql.escapeId(idColumnName)} = ?`;
   const result = await querySql(sql, [id]);
-  console.log(result);
   sendEvent(
     {
       type: "delete",
