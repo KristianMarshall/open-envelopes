@@ -1,6 +1,6 @@
-import { useLoaderData } from "react-router";
+import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { useRef } from "react";
+import { use, useRef, useState } from "react";
 import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
@@ -11,10 +11,41 @@ import {
 import { Add, Delete } from "@mui/icons-material";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
+import { useGridRowHistory } from "#mui-x/gridHistory";
+import { StateContext } from "../../Context";
+import useSSEvents from "../../Hooks/useSSEvents";
+
+// Undo/redo save through these. A deleted vendor comes back under its old ID,
+// which transactions reference
+function saveVendor(row) {
+  return fetchWrapper({
+    method: "PATCH",
+    url: "vendor",
+    body: { vendorID: row.vendorID, vendorName: row.vendorName },
+  });
+}
+
+function restoreVendor(row) {
+  return fetchWrapper({
+    method: "POST",
+    url: "vendor",
+    body: { vendorID: row.vendorID, vendorName: row.vendorName },
+  });
+}
+
+function removeVendor(row) {
+  return fetchWrapper({
+    method: "DELETE",
+    url: "vendor",
+    body: { vendorID: row.vendorID },
+  });
+}
 
 function TableToolbar({ addVendor }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <UndoRedoButtons />
       <ToolbarActionButton label="Add Vendor" Icon={Add} onClick={addVendor} />
       <DataGridQuickFilter
         label="Search vendors"
@@ -25,8 +56,25 @@ function TableToolbar({ addVendor }) {
 }
 
 export function VendorSettings() {
-  const { vendors = [] } = useLoaderData();
+  const { vendors: loadedVendors = [] } = useLoaderData();
+  // Rows come from the loader once; see AccountSettings
+  const [vendors] = useState(loadedVendors);
   const apiRef = useGridApiRef();
+  useSSEvents(apiRef, "vendor");
+  const revalidator = useRevalidator();
+  const { setSnackbar } = use(StateContext);
+  // Undo/redo: renames, added vendors and deleted vendors
+  const history = useGridRowHistory(apiRef, {
+    getRowId: (row) => row.vendorID,
+    isNewRow: (row) => Boolean(row.newRow),
+    ignoreFields: ["newRow"],
+    save: saveVendor,
+    restore: restoreVendor,
+    remove: removeVendor,
+    onChange: () => revalidator.revalidate(),
+    onError: (error) =>
+      setSnackbar({ children: error.message, severity: "error" }),
+  });
   const nextVendorIDRef = useRef(0);
 
   function addVendor() {
@@ -58,6 +106,8 @@ export function VendorSettings() {
         { vendorID: updatedRow.vendorID, _action: "delete" },
       ]);
       updatedRow.vendorID = response.insertId;
+      // The grid keeps its own rows, so add the saved row under its new ID
+      apiRef.current.updateRows([{ ...updatedRow }]);
     }
 
     return updatedRow;
@@ -65,12 +115,8 @@ export function VendorSettings() {
 
   async function deleteVendor(row) {
     try {
-      if (!row.newRow)
-        await fetchWrapper({
-          method: "DELETE",
-          url: "vendor",
-          body: { vendorID: row.vendorID },
-        });
+      if (!row.newRow) await removeVendor(row);
+      history.recordDelete(row);
       apiRef.current.updateRows([
         { vendorID: row.vendorID, _action: "delete" },
       ]);
@@ -131,9 +177,12 @@ export function VendorSettings() {
       showToolbar
       slots={{ toolbar: TableToolbar }}
       slotProps={{ toolbar: { addVendor } }}
-      processRowUpdate={(updatedRow, originalRow) => {
+      historyEventHandlers={history.historyEventHandlers}
+      processRowUpdate={async (updatedRow, originalRow) => {
         if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-          return updateVendor(updatedRow);
+          const savedRow = await updateVendor(updatedRow);
+          history.recordSave(savedRow, originalRow);
+          return savedRow;
         } else return originalRow;
       }}
       initialState={{

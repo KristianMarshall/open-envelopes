@@ -1,3 +1,4 @@
+const ApiError = require("../../utils/ApiError");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 
 function getVendors() {
@@ -5,7 +6,34 @@ function getVendors() {
                    ORDER BY vendorName;`);
 }
 
+/**
+ * Creates a vendor. A given vendorID re-creates a deleted vendor under its old
+ * ID (undoing a delete), so transactions that reference it stay valid.
+ */
 async function createVendor(vendor, triggeringSessionID) {
+  if (vendor.vendorID !== undefined) {
+    if (!Number.isInteger(vendor.vendorID) || vendor.vendorID <= 0)
+      throw new ApiError(400, "vendorID must be a positive integer.");
+    const [existing] = await querySql(
+      `SELECT vendorDeleted FROM vendor WHERE vendorID = ?;`,
+      [vendor.vendorID]
+    );
+    if (existing && !existing.vendorDeleted)
+      throw new ApiError(400, "A vendor with this ID exists.");
+    // A vendor that was only marked deleted (transactions use it) comes back
+    if (existing) {
+      const result = await updateVendor(
+        {
+          vendorID: vendor.vendorID,
+          vendorName: vendor.vendorName,
+          vendorDeleted: false,
+        },
+        triggeringSessionID
+      );
+      return { ...result, insertId: vendor.vendorID };
+    }
+  }
+
   let result;
   try {
     result = await tableInsert("vendor", vendor, triggeringSessionID);
@@ -17,7 +45,7 @@ async function createVendor(vendor, triggeringSessionID) {
       );
 
       // If the vendor exits and is deleted, update the vendor to be not deleted
-      if (getDupVendor[0].vendorDeleted) {
+      if (getDupVendor[0]?.vendorDeleted) {
         result = await updateVendor(
           {
             vendorID: getDupVendor[0].vendorID,
@@ -25,6 +53,8 @@ async function createVendor(vendor, triggeringSessionID) {
           },
           triggeringSessionID
         );
+        // Tell the caller which vendor the name now belongs to
+        result = { ...result, insertId: getDupVendor[0].vendorID };
       } else {
         throw error;
       }

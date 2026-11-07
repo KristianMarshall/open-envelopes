@@ -1,6 +1,6 @@
-import { useLoaderData } from "react-router";
+import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -19,10 +19,61 @@ import {
 import { Add, Delete } from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
+import { useGridRowHistory } from "#mui-x/gridHistory";
+import { StateContext } from "../../Context";
+import useSSEvents from "../../Hooks/useSSEvents";
+
+// The row as the API takes it: the balances are derived, and the start
+// transaction and net worth setting are managed by the server
+function accountBody(row) {
+  return {
+    ...row,
+    accountID: row.newRow ? undefined : row.accountID,
+    balance: undefined,
+    pendingBalance: undefined,
+    startTransactionID: undefined,
+    accountInNetWorth: undefined,
+    newRow: undefined,
+  };
+}
+
+// Undo/redo save through these. A balance of 0 tells the server to remove the
+// start transaction (the account had no starting balance before)
+function saveAccountStep(row) {
+  return fetchWrapper({
+    method: "PATCH",
+    url: "account",
+    body: { ...accountBody(row), startingBalance: row.startingBalance ?? 0 },
+  });
+}
+
+// A deleted account comes back under its old ID, which transactions reference
+function restoreAccount(row) {
+  return fetchWrapper({
+    method: "POST",
+    url: "account",
+    body: {
+      ...accountBody(row),
+      accountID: row.accountID,
+      startingBalance: row.startingBalance ?? undefined,
+      accountInNetWorth: row.accountInNetWorth,
+    },
+  });
+}
+
+function removeAccount(row) {
+  return fetchWrapper({
+    method: "DELETE",
+    url: "account",
+    body: { id: row.accountID },
+  });
+}
 
 function TableToolbar({ addAccount }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <UndoRedoButtons />
       <ToolbarActionButton
         label="Add Account"
         Icon={Add}
@@ -33,8 +84,41 @@ function TableToolbar({ addAccount }) {
 }
 
 export function AccountSettings() {
-  const { accounts = [] } = useLoaderData();
+  const { accounts: loadedAccounts = [] } = useLoaderData();
+  // The grid takes its rows from the loader once and keeps them current
+  // itself. Rows that follow every loader refresh would let a refresh that
+  // started before an undo land after it with older data, which makes the
+  // grid drop its undo history. The database holds booleans as 0/1; the
+  // grid's edits make them true/false.
+  const [accounts] = useState(() =>
+    loadedAccounts.map((account) => ({
+      ...account,
+      accountHidden: Boolean(account.accountHidden),
+    })),
+  );
   const apiRef = useGridApiRef();
+  useSSEvents(apiRef, "account");
+  const revalidator = useRevalidator();
+  const { setSnackbar } = use(StateContext);
+  // Undo/redo: edits, added accounts and deleted accounts
+  const history = useGridRowHistory(apiRef, {
+    getRowId: (row) => row.accountID,
+    isNewRow: (row) => Boolean(row.newRow),
+    ignoreFields: [
+      "newRow",
+      "balance",
+      "pendingBalance",
+      "startTransactionID",
+      "accountInNetWorth",
+    ],
+    save: saveAccountStep,
+    restore: restoreAccount,
+    remove: removeAccount,
+    // The sidebar's balances and the rows follow the server
+    onChange: () => revalidator.revalidate(),
+    onError: (error) =>
+      setSnackbar({ children: error.message, severity: "error" }),
+  });
   const nextAccountIDRef = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
@@ -61,14 +145,10 @@ export function AccountSettings() {
     const response = await fetchWrapper({
       method: updatedRow.newRow ? "POST" : "PATCH",
       url: "account",
-      body: {
-        ...updatedRow,
-        accountID: updatedRow.newRow ? undefined : updatedRow.accountID,
-        balance: undefined,
-        pendingBalance: undefined,
-        newRow: undefined,
-      },
+      body: accountBody(updatedRow),
     });
+    if (response.startTransactionID !== undefined)
+      updatedRow.startTransactionID = response.startTransactionID;
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
@@ -76,6 +156,8 @@ export function AccountSettings() {
         { accountID: updatedRow.accountID, _action: "delete" },
       ]);
       updatedRow.accountID = response.insertId;
+      // The grid keeps its own rows, so add the saved row under its new ID
+      apiRef.current.updateRows([{ ...updatedRow }]);
     }
 
     return updatedRow;
@@ -93,15 +175,12 @@ export function AccountSettings() {
     }
 
     try {
-      if (!row.newRow)
-        await fetchWrapper({
-          method: "DELETE",
-          url: "account",
-          body: { id: row.accountID },
-        });
+      if (!row.newRow) await removeAccount(row);
+      history.recordDelete(row);
       apiRef.current.updateRows([
         { accountID: row.accountID, _action: "delete" },
       ]);
+      revalidator.revalidate();
     } catch (error) {
       console.warn(error);
     }
@@ -172,9 +251,20 @@ export function AccountSettings() {
         showToolbar
         slots={{ toolbar: TableToolbar }}
         slotProps={{ toolbar: { addAccount } }}
-        processRowUpdate={(updatedRow, originalRow) => {
+        historyEventHandlers={history.historyEventHandlers}
+        processRowUpdate={async (updatedRow, originalRow) => {
           if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            return updateAccount(updatedRow);
+            const savedRow = await updateAccount(updatedRow);
+            // Keep the balances (the delete warning reads them) current
+            const change =
+              (savedRow.startingBalance ?? 0) -
+              (originalRow.startingBalance ?? 0);
+            savedRow.balance = (originalRow.balance ?? 0) + change;
+            savedRow.pendingBalance =
+              (originalRow.pendingBalance ?? 0) + change;
+            revalidator.revalidate();
+            history.recordSave(savedRow, originalRow);
+            return savedRow;
           } else return originalRow;
         }}
       />
