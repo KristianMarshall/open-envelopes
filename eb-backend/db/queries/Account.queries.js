@@ -36,6 +36,7 @@ function getSettings() {
   return querySql(`SELECT aB.accountID, 
                           aB.accountName, 
                           aB.accountHidden,
+                          a.accountInNetWorth,
                           aB.startTransactionID,
                           t.transactionAmt as startingBalance,
                           aB.balance as balance, 
@@ -43,6 +44,8 @@ function getSettings() {
                    FROM AccountBalance aB
                    JOIN AccountPendingBalance aPB
                       ON aB.accountID = aPB.accountID
+                   JOIN account a
+                      ON aB.accountID = a.accountID
                    LEFT JOIN transaction t
                       ON aB.startTransactionID = t.transactionID;`);
 }
@@ -60,8 +63,46 @@ function createStartTransaction(balance, accountID, triggeringSessionID) {
   );
 }
 
+// Brings back an account that deleteAccount only ended (it had transactions):
+// clears its end and removes the "Account deleted" transaction that ended it
+async function reactivateAccount(
+  accountID,
+  endTransactionID,
+  triggeringSessionID
+) {
+  const result = await tableUpdate(
+    accountTableName,
+    { accountID, endTransactionID: null },
+    "accountID",
+    triggeringSessionID
+  );
+  await transactionTable.deleteTransaction(
+    endTransactionID,
+    triggeringSessionID
+  );
+  return { ...result, insertId: accountID };
+}
+
+/**
+ * Creates an account. A given accountID re-creates a deleted account under its
+ * old ID (undoing a delete), so transactions that reference it stay valid.
+ */
 async function createAccount(account, triggeringSessionID) {
   validateAccountInNetWorth(account);
+  if (account.accountID !== undefined) {
+    if (!Number.isInteger(account.accountID) || account.accountID <= 0)
+      throw new ApiError(400, "accountID must be a positive integer.");
+    const [existing] = await querySql(
+      `SELECT endTransactionID FROM ${accountTableName} WHERE accountID = ?;`,
+      [account.accountID]
+    );
+    if (existing?.endTransactionID)
+      return reactivateAccount(
+        account.accountID,
+        existing.endTransactionID,
+        triggeringSessionID
+      );
+  }
   //TODO surround with transaction
   const balance = account.startingBalance;
   delete account.startingBalance;
@@ -70,6 +111,7 @@ async function createAccount(account, triggeringSessionID) {
     account,
     triggeringSessionID
   );
+  let startTransactionID = null;
 
   if (balance && balance !== 0) {
     const startTransactionResult = await createStartTransaction(
@@ -86,41 +128,73 @@ async function createAccount(account, triggeringSessionID) {
       },
       triggeringSessionID
     );
+    startTransactionID = startTransactionResult.insertId;
   }
 
-  return insertResult;
+  return { ...insertResult, startTransactionID };
 }
 
 async function updateAccount(account, triggeringSessionID) {
   validateAccountInNetWorth(account);
   const balance = account.startingBalance;
   delete account.startingBalance;
+  let removeStartTransactionID;
+  let startTransactionID = account.startTransactionID;
 
-  if (balance && balance !== 0) {
-    if (account.startTransactionID) {
-      transactionTable.updateTransaction(
-        {
-          transactionID: account.startTransactionID,
-          transactionAmt: balance,
-        },
-        triggeringSessionID
+  if (balance !== undefined && balance !== null) {
+    if (!startTransactionID) {
+      // The client's row can be stale, so look the start transaction up
+      const [current] = await querySql(
+        `SELECT startTransactionID FROM ${accountTableName} WHERE accountID = ?;`,
+        [account.accountID]
       );
-    } else {
-      const startTransaction = await createStartTransaction(
-        balance,
-        account.accountID,
-        triggeringSessionID
-      );
-      account.startTransactionID = startTransaction.insertId;
+      startTransactionID = current?.startTransactionID;
+    }
+
+    if (balance !== 0) {
+      if (startTransactionID) {
+        await transactionTable.updateTransaction(
+          {
+            transactionID: startTransactionID,
+            transactionAmt: balance,
+          },
+          triggeringSessionID
+        );
+      } else {
+        const startTransaction = await createStartTransaction(
+          balance,
+          account.accountID,
+          triggeringSessionID
+        );
+        account.startTransactionID = startTransaction.insertId;
+        startTransactionID = startTransaction.insertId;
+      }
+    } else if (startTransactionID) {
+      // A balance of 0 removes the start transaction (what undoing the
+      // first setting of a starting balance needs)
+      account.startTransactionID = null;
+      removeStartTransactionID = startTransactionID;
+      startTransactionID = null;
     }
   }
 
-  return tableUpdate(
+  const result = await tableUpdate(
     accountTableName,
     account,
     "accountID",
     triggeringSessionID
   );
+  if (removeStartTransactionID)
+    await transactionTable.deleteTransaction(
+      removeStartTransactionID,
+      triggeringSessionID
+    );
+  // Tells the caller the start transaction the account ended up with (when
+  // known), so its row doesn't keep an ID that was removed or isn't set yet
+  return {
+    ...result,
+    startTransactionID,
+  };
 }
 
 async function deleteAccount(id, triggeringSessionID) {
