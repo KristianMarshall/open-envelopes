@@ -93,7 +93,11 @@ export default function MainLayout() {
       // likely because the session expired, so ask the API: its 401 opens the
       // sign-in dialog.
       if (eventSource.readyState === EventSource.CLOSED) {
-        fetchWrapper({ url: "user" }).catch(() => {});
+        // Still signed in: the stream failed for another reason, so report it
+        fetchWrapper({ url: "user" }).then(
+          () => console.error("EventSource failed:", event),
+          () => {},
+        );
         return;
       }
       console.error("EventSource failed:", event);
