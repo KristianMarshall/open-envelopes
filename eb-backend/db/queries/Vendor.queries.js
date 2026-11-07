@@ -18,8 +18,10 @@ async function createVendor(vendor, triggeringSessionID) {
       `SELECT vendorDeleted FROM vendor WHERE vendorID = ?;`,
       [vendor.vendorID]
     );
+    if (existing && !existing.vendorDeleted)
+      throw new ApiError(400, "A vendor with this ID exists.");
     // A vendor that was only marked deleted (transactions use it) comes back
-    if (existing?.vendorDeleted) {
+    if (existing) {
       const result = await updateVendor(
         {
           vendorID: vendor.vendorID,

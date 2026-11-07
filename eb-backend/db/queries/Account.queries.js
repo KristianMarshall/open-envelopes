@@ -96,7 +96,9 @@ async function createAccount(account, triggeringSessionID) {
       `SELECT endTransactionID FROM ${accountTableName} WHERE accountID = ?;`,
       [account.accountID]
     );
-    if (existing?.endTransactionID)
+    if (existing && !existing.endTransactionID)
+      throw new ApiError(400, "An account with this ID exists.");
+    if (existing)
       return reactivateAccount(
         account.accountID,
         existing.endTransactionID,
