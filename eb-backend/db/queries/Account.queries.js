@@ -65,6 +65,15 @@ function validateAccountPatch(body) {
   return account;
 }
 
+// account names are unique, deleted accounts keep theirs
+function nameTaken(error, accountName) {
+  if (error.code !== "ER_DUP_ENTRY") return error;
+  return new ApiError(
+    400,
+    `An account named "${accountName}" already exists (a deleted account keeps its name).`
+  );
+}
+
 function getAccounts(filterDeleted = false) {
   return querySql(`SELECT * FROM ${accountTableName}
   ${filterDeleted ? "WHERE endTransactionId IS NULL" : ""};`);
@@ -162,7 +171,9 @@ async function createAccount(account, triggeringSessionID) {
     accountTableName,
     account,
     triggeringSessionID
-  );
+  ).catch((error) => {
+    throw nameTaken(error, account.accountName);
+  });
   let startTransactionID = null;
 
   if (balance && balance !== 0) {
@@ -236,12 +247,19 @@ async function applyAccountUpdate(account, triggeringSessionID) {
     }
   }
 
-  const result = await tableUpdate(
-    accountTableName,
-    account,
-    "accountID",
-    triggeringSessionID
-  );
+  const accountName = account.accountName;
+  // Only a starting balance change leaves no account columns to update
+  const result =
+    Object.keys(account).length > 1
+      ? await tableUpdate(
+          accountTableName,
+          account,
+          "accountID",
+          triggeringSessionID
+        ).catch((error) => {
+          throw nameTaken(error, accountName);
+        })
+      : { affectedRows: 0 };
   if (removeStartTransactionID)
     await transactionTable.deleteTransaction(
       removeStartTransactionID,

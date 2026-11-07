@@ -1813,6 +1813,20 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(await getJson(page, "account")).toEqual(before);
   });
 
+  test("a taken account name is refused with a clear message", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    const created = await page.request.post("/api/account", { data: { accountName: "Chequing" } });
+    expect(created.status()).toBe(400);
+    expect((await created.json()).error).toContain("already exists");
+    const renamed = await page.request.patch("/api/account", { data: { accountID: 3, accountName: "Chequing" } });
+    expect(renamed.status()).toBe(400);
+    // A starting balance alone is a valid change that needs no account update
+    const balance = await page.request.patch("/api/account", { data: { accountID: 3, startingBalance: 0 } });
+    expect(balance.ok()).toBe(true);
+    expect(await getJson(page, "account")).toEqual(before);
+  });
+
   test("the API only lets an account's name, hidden, net worth and starting balance be changed", async ({ page }) => {
     await openAccounts(page);
     const cash = await settingsAccount(page, 3);
