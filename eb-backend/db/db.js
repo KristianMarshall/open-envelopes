@@ -299,7 +299,7 @@ async function querySql(sql, values, connection = pool) {
  * @param {Object} data - The data to insert into the table with keys corresponding to column names.
  * @returns {Promise<number>} The ID of the inserted row.
  */
-async function tableInsert(table, data, triggeringSessionID) {
+async function tableInsert(table, data, triggeringSessionID, connection) {
   const columns = Object.keys(data);
   const placeholders = columns.map(() => "?").join(", ");
   const values = Object.values(data);
@@ -308,7 +308,7 @@ async function tableInsert(table, data, triggeringSessionID) {
                 (${mysql.escapeId(columns)})
                 VALUES (${placeholders})`;
 
-  const result = await querySql(sql, values);
+  const result = await querySql(sql, values, connection);
   console.log(result);
   sendEvent(
     {
@@ -335,7 +335,13 @@ async function tableInsert(table, data, triggeringSessionID) {
  * @param {string} idColumnName - The name of the ID column in the table.
  * @returns {Object} The result of the query.
  */
-async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
+async function tableUpdate(
+  table,
+  data,
+  idColumnName,
+  triggeringSessionID,
+  connection
+) {
   const id = data[idColumnName];
   delete data[idColumnName];
   const columns = Object.keys(data);
@@ -348,7 +354,7 @@ async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
   const sql = `UPDATE ${table} SET ${setClause} 
               WHERE ${mysql.escapeId(idColumnName)} = ?`;
 
-  const result = await querySql(sql, [...values, id]);
+  const result = await querySql(sql, [...values, id], connection);
   console.log(result);
   sendEvent(
     { type: "update", table, data: { ...data, [idColumnName]: id } },
@@ -365,11 +371,18 @@ async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
  * @param {string} table - The name of the table to delete a row from.
  * @param {string} idColumnName - The name of the ID column in the table.
  * @param {number} id - The ID of the row to delete.
+ * @param {Object} [connection] - A connection of a transactionWrapper to run in (its event is sent right away, before the commit).
  * @returns {Object} The result of the query.
  */
-async function tableDelete(table, idColumnName, id, triggeringSessionID) {
+async function tableDelete(
+  table,
+  idColumnName,
+  id,
+  triggeringSessionID,
+  connection
+) {
   const sql = `DELETE FROM ${table} WHERE ${mysql.escapeId(idColumnName)} = ?`;
-  const result = await querySql(sql, [id]);
+  const result = await querySql(sql, [id], connection);
   console.log(result);
   sendEvent(
     {
