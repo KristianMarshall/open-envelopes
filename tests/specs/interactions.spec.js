@@ -1864,6 +1864,18 @@ test("live updates work straight after signing in", { tag: "@transactions" }, as
   await context.close();
 });
 
+test("the account list's collapse button is named and hides the accounts", { tag: "@transactions" }, async ({ page }) => {
+  await page.goto("/transactions");
+  const collapse = page.getByRole("button", { name: "Collapse accounts" });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Chequing", { exact: true }).first()).toBeVisible();
+  await collapse.click();
+  const expand = page.getByRole("button", { name: "Expand accounts" });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expand.click();
+  await expect(page.getByRole("button", { name: "Collapse accounts" })).toBeVisible();
+});
+
 test.describe("account reports", { tag: "@account-reports" }, () => {
   const legendButton = (page, name) => page.getByRole("main").getByRole("button", { name, exact: true });
   const hiddenLegend = (page) => page.getByRole("main").locator("button.MuiChartsLegend-hidden");
@@ -1927,8 +1939,10 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await page.goto("/reports/account");
     await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
     const select = page.locator("#category-select"); // by id: with the menu open the page is aria-hidden
-    // (an empty multi-select shows no text: renderValue's "All Categories" is not used without displayEmpty)
-    await expect(select).not.toContainText("excluded");
+    // Nothing excluded: the field says so, and its label stays above the outline
+    await expect(select).toHaveText("All Categories");
+    await expect(page.locator("#category-select-label")).toHaveClass(/MuiInputLabel-shrink/);
+    await expect(page.locator("fieldset legend")).toHaveText("Filter Categories");
 
     await select.click();
     const options = page.getByRole("listbox").getByRole("option");
@@ -1951,7 +1965,7 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await options.first().click();
     await cleared;
     await expect(page).not.toHaveURL(/filterCategories/);
-    await expect(select).not.toContainText("excluded");
+    await expect(select).toHaveText("All Categories");
     await expect(options.first()).toHaveText("Select all");
 
     // A single category makes the toggle partial: "Select all" again
