@@ -100,8 +100,8 @@ const response = await fetchWrapper({
 ### SSE (Server-Sent Events)
 
 - Backend: `tableInsert()`, `tableUpdate()`, and `tableDelete()` in `db/db.js` emit events automatically via `sendEvent(event, triggeringSessionID)`, where `event` is `{ type, table, data }`. Routes pass `req.sessionID` through to query functions rather than calling `sendEvent` directly
-- Frontend: Use `useSSEvents(tableApiRef, tableName, entityIdField)` for DataGrid auto-updates; the optional `entityIdField` (e.g. `"transactionID"`) matches incoming rows to existing ones to preserve their `gridRowID`
-- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering session to avoid echo, and every received event triggers router revalidation
+- Frontend: Use `useSSEvents(tableApiRef, tableName, entityIdField, { isRemoved, fetchRow })` for DataGrid auto-updates. It merges insert and update events and removes the row for a `delete` event (a row in edit mode leaves edit mode first). Pass `entityIdField` (e.g. `"transactionID"`) for every grid: it matches incoming rows to existing ones and keeps their `gridRowID`. For soft deletes (Settings accounts and vendors), `isRemoved(eventData)` says an update means the row is gone, and `fetchRow(id)` supplies the full row when an update arrives for a row the grid doesn't hold (another session's undo bringing it back), since that event is only a partial row
+- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering session to avoid echo, and every received event triggers router revalidation. Events are sent as soon as `tableInsert`/`tableUpdate`/`tableDelete` run, also inside a `transactionWrapper` (before the commit)
 
 ### DataGrid
 
@@ -142,7 +142,7 @@ The grids undo and redo through Data Grid Premium's history. Adopted on Transact
   4. Give the grid its own rows: `const [tableData] = useState(loaderRows)` and `rows={tableData}`, then keep them current with `updateRows` (saves, deletes) and `useSSEvents` (other sessions). Don't pass the loader's rows straight to `rows`: a revalidation that started before an undo can land after it, put the old row back, and MUI then drops the history. Where loader data must reach the grid (Net Worth re-applies it when its items change), use `apiRef.current.setRows`.
   5. Make sure the backend's POST accepts the row's old ID (Transactions and Envelope Transfer pass the body through `tableInsert`; Net Worth validates an optional `netWorthID`; Accounts and Vendors validate an optional `accountID`/`vendorID` and bring back a soft-deleted row under it), so a restored row keeps its ID and its references. An ID still in use is refused with 400.
   6. Add tests to `specs/interactions.spec.js` and re-record the page's snapshots (`yarn test:update`), since its toolbar gains the buttons.
-- Covered: edits of any field, deletes, and added rows (undoing an add deletes the created row; redo creates it again with the same ID). Not covered: split, Envelope Transfer's "Got Paid" (one SQL insert of several rows, no IDs returned), Net Worth settings, and anything else that changes rows without `processRowUpdate`/`recordDelete` (add `recordSave`/`recordDelete` calls, or a new event in `gridHistory.js`, to cover more); the history is per page load.
+- Covered: edits of any field, deletes, and added rows (undoing an add deletes the created row; redo creates it again with the same ID). Not covered: split, Envelope Transfer's "Got Paid" (one SQL insert of several rows, no IDs returned), Net Worth settings, and anything else that changes rows without `processRowUpdate`/`recordDelete` (add `recordSave`/`recordDelete` calls, or a new event in `gridHistory.js`, to cover more); the history is per page load. A delete or soft delete from another session removes the row, which invalidates history steps on it; MUI then clears that grid's whole history.
 - A step is recorded after its save succeeded, on our own events, never on MUI's `rowEditStop`. MUI validates the top steps on `rowsSet`, `columnsChange`, `paginationModelChange`, ... and clears the whole history when a step doesn't match the grid. `rowEditStop` fires before the save lands, so any such event in between (for example a loader refresh re-creating `columns`) wiped the history. A step also records only the fields it changed, compared with dates normalised (a Luxon `DateTime` equals its ISO date string).
 - Validation stays on: an undo is refused (and the history cleared) if one of the step's fields no longer has the value the step left, e.g. another session changed it over SSE, so undo never overwrites newer data. The row need not be on the visible page.
 - Undo and redo save through the API. If that fails, `onError` runs, grid and server stay as they were and the step stays available for a retry. A second click or shortcut while a step is saving waits for it and does nothing.
@@ -175,14 +175,16 @@ The grids undo and redo through Data Grid Premium's history. Adopted on Transact
 ### Database
 
 - MySQL via `mysql2` with pooling
-- Migrations: Numbered SQL files in `db/migrations/` (e.g. `005-description.sql`) - also increment `schemaVersion` in `db.js`, which only gates whether migrations run. Applied migrations are tracked by filename number in the `migrations` table, and views/procedures are recreated after migrations run
+- Migrations: Numbered SQL files in `db/migrations/` (e.g. `005-description.sql`) - also increment `schemaVersion` in `db.js`, which only gates whether migrations run. Applied migrations are tracked by filename number in the `migrations` table, and views/procedures are recreated after migrations run (only then: a change to `createViews.sql` or the procedures needs a migration, even an empty one like `006-accountBalancePendingOnly.sql`, to reach existing databases)
 - Auto-creates schema, views, procedures on first connect
-- Use `transactionWrapper()` for multi-query operations
+- Use `transactionWrapper()` for multi-query operations; `querySql`, `tableInsert`, `tableUpdate` and `tableDelete` take its connection as their last argument
+- Validate row IDs with `parseId(value, message)` from `utils/common.js` (a positive integer, or a string of digits; 400 otherwise)
 
 ### Authentication
 
 - Passkeys via `@simplewebauthn/server` (`Services/passkey.service.js`) and `@simplewebauthn/browser` (`Pages/Login/`)
 - Legacy credentials fall back to `passport-fido2-webauthn` when the passkey options response returns `legacy: true`; Passport also manages the session (`req.login`)
+- Any 401 from `fetchWrapper` (so loaders too), except the `login/*` and `register/*` calls, runs the handler `MainLayout` registers with `setSignedOutHandler` (`utils/api.js`): it opens the sign-in dialog, which closes the event stream, and signing in revalidates the page the user was on. A refused event stream asks `/api/user`, whose 401 does the same. The route `Error` page renders nothing for a 401
 - MySQL-backed sessions with 1-week cookie max-age
 - All `/api/*` routes gated by `req.isAuthenticated()` middleware
 - Public routes in `Auth.route.js` (mounted before the auth gate): `/api/login/passkey/{options,verify}`, `/api/register/passkey/{options,verify}`, legacy `/api/login/public-key` and `/api/login/public-key/challenge`, and `/api/logout`
