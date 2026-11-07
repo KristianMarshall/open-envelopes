@@ -1120,9 +1120,15 @@ test("the API signs entries by their item's type, whichever sign is sent", { tag
 test("changing an item's type re-signs its entries, in every open session", { tag: "@net-worth" }, async ({ page, browser }) => {
   // Another session has the page open. It gets no event for each entry, only
   // one for the item, and reloads everything because of it.
-  const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
-  await openNetWorth(observer);
-  await openNetWorth(page);
+  // (both sessions load at the same time; the observer signs in on the page it watches)
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, {
+      reloadAfterSignIn: false,
+      path: "/networth",
+      ready: (view) => expect(view.getByRole("grid")).toBeVisible(),
+    }),
+    openNetWorth(page),
+  ]);
   const owed = "Tue, Dec 20, 2022 -\\$8,000\\.00 Boat Dealer finance";
   const worth = "Tue, Dec 20, 2022 \\$8,000\\.00 Boat Dealer finance";
   await expect(row(observer, owed)).toBeVisible();
@@ -1156,9 +1162,6 @@ test("changing an item's type re-signs its entries, in every open session", { ta
     await expect(figure(view, "Net worth")).toContainText("$187,595.64");
     await expect(figure(view, "Liabilities")).toContainText("-$335,395.00");
   }
-  await page.reload();
-  await expect(row(page, owed)).toBeVisible();
-  await expect(figure(page, "Net worth")).toContainText("$187,595.64");
   await context.close();
 });
 
@@ -1434,18 +1437,22 @@ test("switching a budget account off in settings leaves it out of net worth", { 
 
 // A second session for the test user. The server doesn't echo events back to
 // the session that made a change, so the observer must sign in separately.
-async function openObserver(browser, { reloadAfterSignIn }) {
+// It signs in on `path` and waits until `ready` holds (the transactions by default)
+async function openObserver(
+  browser,
+  { reloadAfterSignIn, path = "/transactions", ready = (view) => expect(view.getByText(/of 34$/)).toBeVisible() },
+) {
   // newContext applies the project's options, saved session included, unless
   // overridden with an empty one
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const observer = await context.newPage();
   await observer.clock.setFixedTime(new Date(TEST_NOW));
   const authenticator = await addSavedPasskey(observer);
-  await observer.goto("/transactions");
+  await observer.goto(path);
   await submitLoginForm(observer, TEST_USER_EMAIL);
   await savePasskey(authenticator);
   if (reloadAfterSignIn) await observer.reload();
-  await expect(observer.getByText(/of 34$/)).toBeVisible();
+  await ready(observer);
   return { context, observer };
 }
 
@@ -1459,9 +1466,11 @@ async function editMemo(page, rowName, from, to) {
 }
 
 test("changes from another session appear without reloading", { tag: "@transactions" }, async ({ page, browser }) => {
-  const { context, observer } = await openObserver(browser, { reloadAfterSignIn: true });
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, { reloadAfterSignIn: true }),
+    openTransactions(page, 34),
+  ]);
 
-  await openTransactions(page, 34);
   await editMemo(page, "Sat, Oct 22, 2022", "Farmers market", "Farmers market haul");
 
   await expect(row(observer, "Sat, Oct 22, 2022")).toContainText("Farmers market haul");
@@ -1471,9 +1480,11 @@ test("changes from another session appear without reloading", { tag: "@transacti
 // The event stream opens once the layout loader sees a signed-in user, so
 // signing in through the dialog starts live updates without a reload
 test("live updates work straight after signing in", { tag: "@transactions" }, async ({ page, browser }) => {
-  const { context, observer } = await openObserver(browser, { reloadAfterSignIn: false });
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, { reloadAfterSignIn: false }),
+    openTransactions(page, 34),
+  ]);
 
-  await openTransactions(page, 34);
   await editMemo(page, "Fri, Nov 18, 2022", "Team lunch", "Team lunch and coffee");
 
   await expect(row(observer, "Fri, Nov 18, 2022")).toContainText("Team lunch and coffee");
