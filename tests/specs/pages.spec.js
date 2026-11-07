@@ -246,6 +246,8 @@ test.describe("settings", () => {
   });
 
   test("display sets the row density of every table, per device", async ({ page }) => {
+    // Seven full page loads: about 15s alone, but over 30s while other workers load the CPU
+    test.slow();
     // The height of the first data row
     const rowHeight = async () => {
       const box = await page

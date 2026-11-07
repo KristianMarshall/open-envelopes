@@ -52,9 +52,11 @@ const frontendCommand =
 
 module.exports = defineConfig({
   testDir: ".",
-  // Tests share one seeded database, so run them in a fixed order on one worker
+  // The read-only projects (pages, screens-*, layout-*, login) run side by
+  // side; "interactions" edits the shared database, so it runs alone and
+  // serially afterwards (see its dependencies). TEST_WORKERS=1 for a busy machine.
   fullyParallel: false,
-  workers: 1,
+  workers: Number(process.env.TEST_WORKERS) || 4,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
@@ -89,6 +91,8 @@ module.exports = defineConfig({
       // Read-only checks and screenshots run before anything edits the data
       name: "pages",
       testMatch: /pages\.spec\.js/,
+      // Each test has its own context and nothing is written
+      fullyParallel: true,
       dependencies: ["setup"],
       use: { storageState: STORAGE_STATE },
     },
@@ -97,7 +101,11 @@ module.exports = defineConfig({
     {
       name: "interactions",
       testMatch: /interactions\.spec\.js/,
+      // Starts only when every other project is done: it edits the data (SSE
+      // would revalidate pages still open elsewhere), and it and "login" both
+      // sign in with the saved passkey, whose signature counter must keep increasing.
       dependencies: [
+        "login",
         "pages",
         ...screenProjects.map((project) => project.name),
         ...layoutProjects.map((project) => project.name),
