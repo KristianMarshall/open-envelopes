@@ -3,6 +3,8 @@ import { Box, Button, Typography } from "@mui/material";
 
 export default function Error() {
   const error = useRouteError();
+  // A 401 means signed out: the sign-in dialog is open, so show an empty page
+  if (error?.status === 401) return null;
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   // Not-found is expected; anything else is worth a console trace
   if (!notFound) console.error(error);
