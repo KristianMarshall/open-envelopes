@@ -149,14 +149,14 @@ async function setupDatabase(schemaCreated) {
     await querySql(createProcsSQL);
 
     // Update the schema version
-    updateSchemaVersion(schemaVersion);
+    await updateSchemaVersion(schemaVersion);
 
     // Update the migrations table with the latest migration
     let migrationFiles = fs
       .readdirSync(path.join(__dirname, "migrations"))
       .sort();
     if (migrationFiles.length > 0)
-      updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
+      await updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
   } catch (error) {
     // If an error occurs, drop the database if it was created in this run
     if (schemaCreated)
@@ -198,7 +198,7 @@ async function runMigrations() {
     await querySql(migrationSQL);
 
     //update the migrations table
-    updateMigrationTable(file);
+    await updateMigrationTable(file);
   }
 
   //update the views and procs
@@ -206,7 +206,7 @@ async function runMigrations() {
   await querySql(createProcsSQL);
 
   //Update the schema version
-  updateSchemaVersion(schemaVersion);
+  await updateSchemaVersion(schemaVersion);
 
   console.log("Migrations complete");
 }
