@@ -4,16 +4,24 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "../..");
 
+// TEST_PORT_OFFSET shifts the three ports and suffixes the MySQL container,
+// the saved sign-in (.auth), the preview build and the report folders, so two
+// checkouts (or two runs) can use the suite at once.
+const PORT_OFFSET = Number(process.env.TEST_PORT_OFFSET) || 0;
+const SUFFIX = PORT_OFFSET ? `-${PORT_OFFSET}` : "";
+
 module.exports = {
   ROOT,
   BACKEND_DIR: path.join(ROOT, "eb-backend"),
   FRONTEND_DIR: path.join(ROOT, "eb-frontend"),
 
-  FRONTEND_PORT: 13000,
-  BACKEND_PORT: 13003,
-  MYSQL_PORT: 13306,
+  PORT_OFFSET,
+  SUFFIX,
+  FRONTEND_PORT: 13000 + PORT_OFFSET,
+  BACKEND_PORT: 13003 + PORT_OFFSET,
+  MYSQL_PORT: 13306 + PORT_OFFSET,
 
-  MYSQL_CONTAINER: "eb-test-mysql",
+  MYSQL_CONTAINER: `eb-test-mysql${SUFFIX}`,
   MYSQL_IMAGE: "mysql:8.4",
   MYSQL_PASSWORD: "eb-test-password",
   MYSQL_DATABASE: "envelopebudget_test",
@@ -23,5 +31,7 @@ module.exports = {
   TEST_NOW: "2022-12-20T12:00:00.000Z",
 
   TEST_USER_EMAIL: "tester@example.com",
-  STORAGE_STATE: path.join(__dirname, "..", ".auth", "user.json"),
+  // The saved session and passkey of the test user (gitignored)
+  AUTH_DIR: path.join(__dirname, "..", `.auth${SUFFIX}`),
+  STORAGE_STATE: path.join(__dirname, "..", `.auth${SUFFIX}`, "user.json"),
 };

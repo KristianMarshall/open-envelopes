@@ -7,6 +7,7 @@ const {
   BACKEND_PORT,
   MYSQL_PORT,
   MYSQL_CONTAINER,
+  SUFFIX,
   MYSQL_IMAGE,
   MYSQL_PASSWORD,
   MYSQL_DATABASE,
@@ -59,8 +60,8 @@ const filtered = (project) => (tagGrep ? { ...project, grep: tagGrep } : project
 
 // `yarn test` runs against the Vite dev server, where React and MUI report
 // development warnings. `yarn test:preview` builds the production bundle into
-// tests/.preview-dist and serves that instead.
-const previewDist = "../tests/.preview-dist";
+// tests/.preview-dist (with the port offset's suffix) and serves that instead.
+const previewDist = `../tests/.preview-dist${SUFFIX}`;
 const frontendCommand =
   process.env.TEST_FRONTEND === "preview"
     ? `yarn vite build --outDir ${previewDist} --emptyOutDir && ` +
@@ -76,7 +77,8 @@ module.exports = defineConfig({
   workers: Number(process.env.TEST_WORKERS) || 4,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [["list"], ["html", { open: "never", outputFolder: `playwright-report${SUFFIX}` }]],
+  outputDir: `test-results${SUFFIX}`,
   timeout: 30_000,
   // Text snapshots (ARIA trees) are platform independent
   snapshotPathTemplate: "{testDir}/screenshots/{testFileName}/{arg}{ext}",

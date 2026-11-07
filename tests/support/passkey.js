@@ -7,7 +7,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const CREDENTIAL_FILE = path.join(__dirname, "..", ".auth", "passkey.json");
+const { AUTH_DIR } = require("./config.cjs");
+
+const CREDENTIAL_FILE = path.join(AUTH_DIR, "passkey.json");
 
 async function addVirtualAuthenticator(page) {
   const cdp = await page.context().newCDPSession(page);
