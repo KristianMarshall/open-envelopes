@@ -1785,6 +1785,23 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     const used = (await getJson(page, "transaction")).filter((transaction) => transaction.vendorID === 1).length;
     expect(used).toBe(usedBefore);
   });
+
+  test("the API re-creates an account or vendor under an old ID only while the ID is free", async ({ page }) => {
+    await openAccounts(page);
+    const cash = await settingsAccount(page, 3);
+    const account = await page.request.post("/api/account", {
+      data: { accountID: 3, accountName: "Not Cash", accountHidden: false },
+    });
+    expect(account.status()).toBe(400);
+    expect(await settingsAccount(page, 3)).toEqual(cash);
+
+    const freshMart = await vendorNamed(page, "FreshMart");
+    const vendor = await page.request.post("/api/vendor", {
+      data: { vendorID: freshMart.vendorID, vendorName: "Not FreshMart" },
+    });
+    expect(vendor.status()).toBe(400);
+    expect(await vendorNamed(page, "FreshMart")).toEqual(freshMart);
+  });
 });
 
 // A second session for the test user. The server doesn't echo events back to
