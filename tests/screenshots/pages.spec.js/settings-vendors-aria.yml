@@ -5,6 +5,8 @@
     - tab "Vendors" [selected]
     - tab "Display"
   - toolbar:
+    - button "Undo" [disabled]
+    - button "Redo" [disabled]
     - button "Add Vendor"
     - button "Search"
     - textbox "Search vendors"

@@ -45,8 +45,8 @@ async function chooseOption(page, scope, field, option) {
 }
 
 // Clicks Undo or Redo (or presses the shortcut) and waits for the API call it makes
-async function undoRedo(page, how, method = "PATCH") {
-  const saved = waitForApi(page, method, "transaction");
+async function undoRedo(page, how, method = "PATCH", path = "transaction") {
+  const saved = waitForApi(page, method, path);
   if (how === "Undo" || how === "Redo") await page.getByRole("button", { name: how }).click();
   else await page.keyboard.press(how);
   await saved;
@@ -1429,6 +1429,362 @@ test("switching a budget account off in settings leaves it out of net worth", as
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(figure(page, "Net worth")).toContainText("$195,595.64");
   await expect(legendItems(page).filter({ hasText: /^Savings$/ })).toHaveCount(1);
+});
+
+// Undo and redo in the Settings grids. The tests leave the data as they found
+// it (an account or vendor they add is deleted again, one they delete is back).
+test.describe("Settings undo and redo", { tag: "@settings" }, () => {
+  const byId = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const clickAway = (page, name) => row(page, name).getByRole("gridcell").first().click();
+  const settingsAccount = async (page, id) =>
+    (await getJson(page, "account/settings")).find((account) => account.accountID === id);
+  const vendorNamed = async (page, name) =>
+    (await getJson(page, "vendor")).find((vendor) => vendor.vendorName === name);
+  const transactionCount = async (page) => (await getJson(page, "transaction")).length;
+
+  // The page reloads its rows after a change. Wait for that, so the next step
+  // starts from the settled grid like it would for a person
+  async function undoAccount(page, how, method) {
+    const refreshed = waitForApi(page, "GET", "account/settings");
+    await undoRedo(page, how, method, "account");
+    await refreshed;
+  }
+
+  async function undoVendor(page, how, method) {
+    const refreshed = waitForApi(page, "GET", "vendor");
+    await undoRedo(page, how, method, "vendor");
+    await refreshed;
+  }
+
+  async function openAccounts(page, count = 4) {
+    await page.goto("/settings/accounts");
+    await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
+  }
+
+  async function openVendors(page, count = 3) {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
+  }
+
+  // Adds an account (new rows get the ID 0 until saved) and waits until the
+  // page has reloaded, so the layout has caught up
+  async function addAccount(page, name) {
+    await page.getByRole("button", { name: "Add Account" }).click();
+    // The name field takes the focus once the row is in edit mode
+    await expect(byId(page, 0).getByRole("textbox").nth(0)).toBeFocused();
+    await page.keyboard.type(name);
+    // The grid takes the typed name after a short delay; saving sooner loses it
+    await page.waitForTimeout(400);
+    const created = waitForApi(page, "POST", "account");
+    const refreshed = waitForApi(page, "GET", "account/settings");
+    await page.keyboard.press("Enter");
+    const { insertId } = await (await created).json();
+    await refreshed;
+    return insertId;
+  }
+
+  async function setStartingBalance(page, accountID, balance) {
+    const account = byId(page, accountID);
+    await account.getByRole("gridcell").first().dblclick();
+    await account.getByRole("textbox").nth(1).fill(String(balance));
+    const saved = waitForApi(page, "PATCH", "account");
+    const refreshed = waitForApi(page, "GET", "account/settings");
+    await clickAway(page, "Chequing");
+    await saved;
+    await refreshed;
+  }
+
+  async function addVendor(page, name) {
+    await page.getByRole("button", { name: "Add Vendor" }).click();
+    // New rows get the ID 0 until saved; the edit input has no accessible name
+    await expect(byId(page, 0).getByRole("textbox")).toBeFocused();
+    await page.keyboard.type(name);
+    // The grid takes the typed name after a short delay; saving sooner loses it
+    await page.waitForTimeout(400);
+    const created = waitForApi(page, "POST", "vendor");
+    await page.keyboard.press("Enter");
+    return (await (await created).json()).insertId;
+  }
+
+  test("undo and redo cover an account's name, starting balance and hidden setting", async ({ page }) => {
+    await openAccounts(page);
+    const cash = byId(page, 3);
+    const original = await cash.textContent();
+    expect(await settingsAccount(page, 3)).toMatchObject({
+      accountName: "Cash",
+      accountHidden: 0,
+      accountInNetWorth: 0,
+      startingBalance: null,
+    });
+
+    await cash.getByRole("gridcell").first().dblclick();
+    await cash.getByRole("textbox").nth(0).fill("Petty Cash");
+    await cash.getByRole("textbox").nth(1).fill("100");
+    await cash.getByRole("checkbox").check();
+    const saved = waitForApi(page, "PATCH", "account");
+    const savedRefresh = waitForApi(page, "GET", "account/settings");
+    await clickAway(page, "Chequing");
+    await saved;
+    await savedRefresh;
+    await expect(cash).toContainText("Petty Cash");
+    expect(await settingsAccount(page, 3)).toMatchObject({
+      accountName: "Petty Cash",
+      accountHidden: 1,
+      startingBalance: 100,
+    });
+    const transactions = await transactionCount(page);
+
+    // Undoing the first starting balance removes the start transaction again
+    await undoAccount(page, "Undo", "PATCH");
+    await expect(cash).toHaveText(original);
+    expect(await settingsAccount(page, 3)).toMatchObject({
+      accountName: "Cash",
+      accountHidden: 0,
+      startingBalance: null,
+    });
+    expect(await transactionCount(page)).toBe(transactions - 1);
+
+    await undoAccount(page, "Redo", "PATCH");
+    await expect(cash).toContainText("Petty Cash");
+    expect(await settingsAccount(page, 3)).toMatchObject({
+      accountName: "Petty Cash",
+      accountHidden: 1,
+      startingBalance: 100,
+    });
+    expect(await transactionCount(page)).toBe(transactions);
+
+    await undoAccount(page, "Undo", "PATCH");
+    await expect(cash).toHaveText(original);
+    await page.reload();
+    await expect(cash).toHaveText(original);
+    expect(await settingsAccount(page, 3)).toMatchObject({
+      accountName: "Cash",
+      accountInNetWorth: 0,
+    });
+  });
+
+  test("an added account can be undone, redone and edited, keeping its ID", async ({ page }) => {
+    await openAccounts(page);
+    const transactions = await transactionCount(page);
+    const accountID = await addAccount(page, "Rainy Day");
+    await expect(page.getByText(/of 5$/)).toBeVisible();
+    expect(await settingsAccount(page, accountID)).toMatchObject({ accountName: "Rainy Day", startingBalance: null });
+
+    // The first starting balance creates a start transaction, a change updates it
+    await setStartingBalance(page, accountID, 250);
+    await setStartingBalance(page, accountID, 300);
+    expect(await settingsAccount(page, accountID)).toMatchObject({ startingBalance: 300 });
+    expect(await transactionCount(page)).toBe(transactions + 1);
+
+    await undoAccount(page, "Undo", "PATCH");
+    expect(await settingsAccount(page, accountID)).toMatchObject({ startingBalance: 250 });
+    await undoAccount(page, "Redo", "PATCH");
+    expect(await settingsAccount(page, accountID)).toMatchObject({ startingBalance: 300 });
+    await undoAccount(page, "Undo", "PATCH");
+    await undoAccount(page, "Undo", "PATCH");
+    expect(await settingsAccount(page, accountID)).toMatchObject({ startingBalance: null });
+    expect(await transactionCount(page)).toBe(transactions);
+
+    // Undoing the add deletes the account
+    await undoAccount(page, "Undo", "DELETE");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    expect(await settingsAccount(page, accountID)).toBeUndefined();
+
+    // Redoing it creates it again with the same ID
+    await undoAccount(page, "Redo", "POST");
+    await expect(page.getByText(/of 5$/)).toBeVisible();
+    expect(await settingsAccount(page, accountID)).toMatchObject({ accountName: "Rainy Day" });
+
+    await undoAccount(page, "Undo", "DELETE");
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    expect(await transactionCount(page)).toBe(transactions);
+  });
+
+  test("a deleted account without transactions comes back with its ID and balance", async ({ page }) => {
+    await openAccounts(page);
+    const transactions = await transactionCount(page);
+    const accountID = await addAccount(page, "Scratch");
+    await setStartingBalance(page, accountID, 75);
+
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    expect(await settingsAccount(page, accountID)).toBeUndefined();
+
+    await undoAccount(page, "Undo", "POST");
+    await expect(page.getByText(/of 5$/)).toBeVisible();
+    expect(await settingsAccount(page, accountID)).toMatchObject({
+      accountName: "Scratch",
+      startingBalance: 75,
+    });
+    await undoAccount(page, "Redo", "DELETE");
+    expect(await settingsAccount(page, accountID)).toBeUndefined();
+    await undoAccount(page, "Undo", "POST");
+    await expect(byId(page, accountID)).toContainText("Scratch");
+
+    // Remove it for the tests that follow
+    const cleanedUp = waitForApi(page, "DELETE", "account");
+    const cleanedUpRefresh = waitForApi(page, "GET", "account/settings");
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await cleanedUp;
+    await cleanedUpRefresh;
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    expect(await transactionCount(page)).toBe(transactions);
+  });
+
+  test("a deleted account with transactions is brought back, transactions and all", async ({ page }) => {
+    await openAccounts(page);
+    const transactions = await transactionCount(page);
+    const balances = await getJson(page, "account/balance");
+    const cashBalance = balances.find((account) => account.accountID === 3);
+
+    await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    expect(await settingsAccount(page, 3)).toBeUndefined();
+
+    await undoAccount(page, "Undo", "POST");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(byId(page, 3)).toContainText("Cash");
+    expect(await settingsAccount(page, 3)).toMatchObject({
+      accountName: "Cash",
+      accountInNetWorth: 0,
+    });
+    expect((await getJson(page, "account/balance")).find((account) => account.accountID === 3)).toEqual(cashBalance);
+    expect(await transactionCount(page)).toBe(transactions);
+
+    await undoAccount(page, "Redo", "DELETE");
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    await undoAccount(page, "Undo", "POST");
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    expect((await getJson(page, "account/balance")).find((account) => account.accountID === 3)).toEqual(cashBalance);
+    expect(await transactionCount(page)).toBe(transactions);
+  });
+
+  test.describe("when the server refuses a delete", () => {
+    // The 500 this test provokes
+    test.use({ allowedProblems: /HTTP 500|status of 500/ });
+
+    test("nothing is recorded", async ({ page }) => {
+      await openAccounts(page);
+      await page.route("**/api/account", (route) =>
+        route.request().method() === "DELETE"
+          ? route.fulfill({ status: 500, json: { error: "Refused" } })
+          : route.fallback(),
+      );
+      const refused = page.waitForResponse((response) => response.status() === 500);
+      await byId(page, 4).getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+      await refused;
+      await expect(byId(page, 4)).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+    });
+  });
+
+  test("undo and redo cover renaming a vendor", async ({ page }) => {
+    await openVendors(page);
+    const vendor = byId(page, 3);
+    await vendor.getByRole("gridcell").first().dblclick();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("Northwind Fibre");
+    const saved = waitForApi(page, "PATCH", "vendor");
+    await clickAway(page, "FreshMart");
+    await saved;
+    await expect(vendor).toContainText("Northwind Fibre");
+
+    await undoVendor(page, "Undo", "PATCH");
+    await expect(vendor).toContainText("Northwind Internet");
+    expect(await vendorNamed(page, "Northwind Internet")).toMatchObject({
+      vendorID: 3,
+    });
+    await undoVendor(page, "Redo", "PATCH");
+    await expect(vendor).toContainText("Northwind Fibre");
+    expect(await vendorNamed(page, "Northwind Fibre")).toMatchObject({
+      vendorID: 3,
+    });
+    await undoVendor(page, "Undo", "PATCH");
+    await page.reload();
+    await expect(vendor).toContainText("Northwind Internet");
+    expect(await vendorNamed(page, "Northwind Fibre")).toBeUndefined();
+  });
+
+  test("an added vendor can be undone and redone with the same ID", async ({ page }) => {
+    await openVendors(page);
+    const vendorID = await addVendor(page, "Corner Shop");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await undoVendor(page, "Undo", "DELETE");
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    expect(await vendorNamed(page, "Corner Shop")).toBeUndefined();
+    await undoVendor(page, "Redo", "POST");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    expect(await vendorNamed(page, "Corner Shop")).toMatchObject({
+      vendorID,
+      vendorDeleted: 0,
+    });
+
+    // A vendor nothing uses is deleted for good; undoing that re-creates it
+    const deleted = waitForApi(page, "DELETE", "vendor");
+    await byId(page, vendorID).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    expect(await vendorNamed(page, "Corner Shop")).toBeUndefined();
+    await undoVendor(page, "Undo", "POST");
+    expect(await vendorNamed(page, "Corner Shop")).toMatchObject({
+      vendorID,
+      vendorDeleted: 0,
+    });
+
+    // Remove it for the tests that follow
+    await undoVendor(page, "Redo", "DELETE");
+    await page.reload();
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    expect(await vendorNamed(page, "Corner Shop")).toBeUndefined();
+  });
+
+  test("a deleted vendor that transactions use is restored with its ID", async ({ page }) => {
+    await openVendors(page);
+    const usedBefore = (await getJson(page, "transaction")).filter((transaction) => transaction.vendorID === 1).length;
+    expect(usedBefore).toBeGreaterThan(0);
+
+    const deleted = waitForApi(page, "DELETE", "vendor");
+    await byId(page, 1).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(page.getByText(/of 2$/)).toBeVisible();
+    expect(await vendorNamed(page, "FreshMart")).toMatchObject({
+      vendorID: 1,
+      vendorDeleted: 1,
+    });
+
+    await undoVendor(page, "Undo", "POST");
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    expect(await vendorNamed(page, "FreshMart")).toMatchObject({
+      vendorID: 1,
+      vendorDeleted: 0,
+    });
+    await undoVendor(page, "Redo", "DELETE");
+    expect(await vendorNamed(page, "FreshMart")).toMatchObject({
+      vendorDeleted: 1,
+    });
+    await undoVendor(page, "Undo", "POST");
+    await page.reload();
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    expect(await vendorNamed(page, "FreshMart")).toMatchObject({
+      vendorID: 1,
+      vendorDeleted: 0,
+    });
+    const used = (await getJson(page, "transaction")).filter((transaction) => transaction.vendorID === 1).length;
+    expect(used).toBe(usedBefore);
+  });
 });
 
 // A second session for the test user. The server doesn't echo events back to
