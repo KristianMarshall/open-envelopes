@@ -1790,6 +1790,64 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(used).toBe(usedBefore);
   });
 
+  // The other session's grid keeps its own rows: a delete event removes the
+  // row, and a vendor or account that transactions use (only marked deleted,
+  // so the event is an update) must go too, and come back in full on an undo
+  test.describe("another session's deletes", () => {
+    const openWithObserver = (page, browser, path, count) =>
+      Promise.all([
+        openObserver(browser, {
+          reloadAfterSignIn: false,
+          path,
+          ready: (view) => expect(view.getByText(new RegExp(`of ${count}$`))).toBeVisible(),
+        }),
+        page.goto(path).then(() => expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible()),
+      ]);
+
+    test("a deleted vendor leaves the other grid, and comes back in full with an undo", async ({ page, browser }) => {
+      // FreshMart is used by transactions, so it is only marked deleted
+      const [{ context, observer }] = await openWithObserver(page, browser, "/settings/vendors", 3);
+      await expect(byId(observer, 1)).toContainText("FreshMart");
+
+      const deleted = waitForApi(page, "DELETE", "vendor");
+      await byId(page, 1).getByRole("button", { name: "Delete" }).click();
+      await deleted;
+      await expect(byId(observer, 1)).toHaveCount(0);
+      await expect(observer.getByText(/of 2$/)).toBeVisible();
+
+      await undoVendor(page, "Undo", "POST");
+      await expect(byId(observer, 1)).toContainText("FreshMart");
+      await expect(observer.getByText(/of 3$/)).toBeVisible();
+
+      // A vendor nothing uses is deleted for good (a delete event)
+      const vendorID = await addVendor(page, "Corner Shop");
+      await expect(byId(observer, vendorID)).toContainText("Corner Shop");
+      const removed = waitForApi(page, "DELETE", "vendor");
+      await byId(page, vendorID).getByRole("button", { name: "Delete" }).click();
+      await removed;
+      await expect(byId(observer, vendorID)).toHaveCount(0);
+      await expect(observer.getByText(/of 3$/)).toBeVisible();
+      await context.close();
+    });
+
+    test("a deleted account leaves the other grid, and comes back in full with an undo", async ({ page, browser }) => {
+      const [{ context, observer }] = await openWithObserver(page, browser, "/settings/accounts", 4);
+      await expect(byId(observer, 3)).toContainText("Cash");
+
+      await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+      const deleted = waitForApi(page, "DELETE", "account");
+      await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+      await deleted;
+      await expect(byId(observer, 3)).toHaveCount(0);
+      await expect(observer.getByText(/of 3$/)).toBeVisible();
+
+      await undoAccount(page, "Undo", "POST");
+      await expect(byId(observer, 3)).toContainText("Cash");
+      await expect(observer.getByText(/of 4$/)).toBeVisible();
+      await context.close();
+    });
+  });
+
   test("the API re-creates an account or vendor under an old ID only while the ID is free", async ({ page }) => {
     await openAccounts(page);
     const cash = await settingsAccount(page, 3);
@@ -1874,6 +1932,29 @@ test("the account list's collapse button is named and hides the accounts", { tag
   await expect(expand).toHaveAttribute("aria-expanded", "false");
   await expand.click();
   await expect(page.getByRole("button", { name: "Collapse accounts" })).toBeVisible();
+});
+
+// The other session's grid keeps its own rows, so the delete event itself has
+// to remove the row. Undoing brings it back (an insert event) for later tests
+test("a transaction deleted in another session disappears without reloading", { tag: "@transactions" }, async ({ page, browser }) => {
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, { reloadAfterSignIn: true }),
+    openTransactions(page, 34),
+  ]);
+  await expect(shopRow(observer)).toHaveCount(1);
+
+  await shopRow(page).getByRole("button", { name: "more" }).click();
+  const deleted = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await deleted;
+
+  await expect(shopRow(observer)).toHaveCount(0);
+  await expect(observer.getByText(/of 33$/)).toBeVisible();
+
+  await undoRedo(page, "Undo", "POST");
+  await expect(shopRow(observer)).toHaveCount(1);
+  await expect(observer.getByText(/of 34$/)).toBeVisible();
+  await context.close();
 });
 
 test.describe("account reports", { tag: "@account-reports" }, () => {
