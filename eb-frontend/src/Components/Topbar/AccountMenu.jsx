@@ -9,6 +9,8 @@ import { Menu, MenuItem, ListItemIcon } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import Register from "../../Pages/Login/attestation-register";
 import { use } from "react";
+import { Link } from "react-router";
+import { routes } from "../../Routes/routes";
 import { StateContext } from "../../Context";
 
 export default function AccountMenu({
@@ -67,7 +69,12 @@ export default function AccountMenu({
         </ListItemIcon>
         {`Toggle ${darkMode ? "Light" : "Dark"} Mode`}
       </MenuItem>
-      <MenuItem onClick={handleClose}>
+      <MenuItem
+        component={Link}
+        nativeButton={false}
+        to={`/${routes.settings}`}
+        onClick={handleClose}
+      >
         <ListItemIcon>
           <Settings fontSize="small" />
         </ListItemIcon>

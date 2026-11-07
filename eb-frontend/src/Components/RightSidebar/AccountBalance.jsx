@@ -24,7 +24,11 @@ export default function AccountBalance() {
     <>
       <ListItem
         secondaryAction={
-          <IconButton onClick={() => setIsOpen(!isOpen)}>
+          <IconButton
+            aria-label={isOpen ? "Collapse accounts" : "Expand accounts"}
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen(!isOpen)}
+          >
             <Tooltip title="Toggle Accounts" placement="top">
               <ExpandLess
                 sx={{

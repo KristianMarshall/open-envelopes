@@ -61,8 +61,12 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             width="30"
             height="30"
             style={{
-              margin: isSmall ? ".25rem" : ".5rem",
+              // Longhands only: mixing `margin` with `marginBottom` makes React
+              // log an error when the breakpoint changes on a re-render
+              marginTop: isSmall ? ".25rem" : ".5rem",
+              marginRight: isSmall ? ".25rem" : ".5rem",
               marginBottom: "1rem",
+              marginLeft: isSmall ? ".25rem" : ".5rem",
             }}
           />
 

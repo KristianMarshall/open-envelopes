@@ -168,7 +168,7 @@
     - listitem:
       - heading "Accounts" [level=5]
       - button "Pending"
-      - button
+      - button "Collapse accounts" [expanded]
     - listitem: Chequing $10,990.64
     - listitem: Savings $10,500.00
     - listitem: Cash $51.32
