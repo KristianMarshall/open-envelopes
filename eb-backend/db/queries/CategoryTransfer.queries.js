@@ -1,4 +1,5 @@
 const ApiError = require("../../utils/ApiError");
+const { parseId } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
@@ -33,6 +34,7 @@ function createCatTransfer(catTransfer, triggeringSessionID) {
 }
 
 function updateCatTransfer(catTransfer, triggeringSessionID) {
+  parseId(catTransfer?.catTranID, "Invalid Category Transfer ID provided.");
   return tableUpdate(tableName, catTransfer, "catTranID", triggeringSessionID);
 }
 

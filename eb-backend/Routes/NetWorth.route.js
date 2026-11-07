@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { netWorthTable, netWorthCategoryTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
+const { parseId } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
 
 router
@@ -32,11 +33,13 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body?.id === undefined || isNaN(req.body?.id))
-        throw new ApiError(400, "Invalid net worth transaction ID provided.");
+      const id = parseId(
+        req.body?.id,
+        "Invalid net worth transaction ID provided."
+      );
 
       const result = await netWorthTable.deleteNetWorthTransaction(
-        req.body?.id,
+        id,
         req.sessionID
       );
 
@@ -75,11 +78,13 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body?.id === undefined || isNaN(req.body?.id))
-        throw new ApiError(400, "Invalid net worth category ID provided.");
+      const id = parseId(
+        req.body?.id,
+        "Invalid net worth category ID provided."
+      );
 
       const result = await netWorthCategoryTable.deleteNetWorthCategory(
-        req.body?.id,
+        id,
         req.sessionID
       );
 

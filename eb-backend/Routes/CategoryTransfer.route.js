@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { catTransferTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
+const { parseId } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
 
 router
@@ -35,11 +36,13 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body?.id === undefined || isNaN(req.body?.id))
-        throw new ApiError(400, "Invalid Category Transfer ID provided.");
+      const id = parseId(
+        req.body?.id,
+        "Invalid Category Transfer ID provided."
+      );
 
       const result = await catTransferTable.deleteCatTransfer(
-        req.body?.id,
+        id,
         req.sessionID
       );
 

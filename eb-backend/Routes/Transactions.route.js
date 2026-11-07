@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { transactionTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
+const { parseId } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
 
 router
@@ -35,11 +36,10 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body?.id === undefined || isNaN(req.body?.id))
-        throw new ApiError(400, "Invalid transaction ID provided.");
+      const id = parseId(req.body?.id, "Invalid transaction ID provided.");
 
       const result = await transactionTable.deleteTransaction(
-        req.body?.id,
+        id,
         req.sessionID
       );
 
