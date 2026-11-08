@@ -20,7 +20,7 @@ router
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.createCatTransfer(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(catTransfer);
     })
@@ -29,7 +29,7 @@ router
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.updateCatTransfer(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(catTransfer);
     })
@@ -43,7 +43,7 @@ router
 
       const result = await catTransferTable.deleteCatTransfer(
         id,
-        req.sessionID
+        req.eventSourceID
       );
 
       if (result.affectedRows === 0)

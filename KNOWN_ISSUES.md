@@ -32,13 +32,6 @@ edit cell's plain format is intended.
   in `db/queries/Category.queries.js` creates the balance transfer before the
   delete, outside a `transactionWrapper`, so a failed delete leaves the
   transfer.
-- **Tabs in one browser don't update each other.** `sendEvent` skips every
-  event stream of the session that made a change (to avoid echoing a change
-  back to the tab that made it), and tabs in one browser share a session
-  cookie. So an edit in one tab doesn't show in another tab of the same
-  browser until it reloads; other browsers and devices update. To test live
-  updates locally, use a private window or a second browser. A fix: give each
-  tab an ID, send it with API calls and the event stream, and skip by that.
 - **An open event stream doesn't notice an expired session.** A tab left open
   keeps its stream after the session expires; the app signs out on the next
   401 (an API call, or the stream reconnecting).

@@ -1754,7 +1754,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   });
 
   test("an account with one transaction that isn't its start transaction is ended, not silently kept", async ({ page }) => {
-    test.slow(); // close to the 30s limit when workers share the CPU
+    test.slow(); // five page loads: too close to the 30s timeout when the machine is busy
     await openAccounts(page);
     const accountID = await addAccount(page, "Solo");
     const transaction = await page.request.post("/api/transaction", {
@@ -2271,6 +2271,22 @@ test("changes from another session appear without reloading", { tag: "@transacti
 
   await expect(row(observer, "Sat, Oct 22, 2022")).toContainText("Farmers market haul");
   await context.close();
+});
+
+test("changes from another tab of the same browser appear without reloading", { tag: "@transactions" }, async ({ page, context }) => {
+  // Same context, so the same session cookie: only the per-tab ID tells the
+  // event stream whom to skip
+  await openTransactions(page, 34);
+  const otherTab = await context.newPage();
+  await otherTab.clock.setFixedTime(new Date(TEST_NOW));
+  await otherTab.goto("/transactions");
+  await expect(otherTab.getByText(/of 34$/)).toBeVisible();
+
+  await editMemo(page, "Sat, Oct 22, 2022", "Farmers market haul", "Farmers market");
+
+  await expect(row(otherTab, "Sat, Oct 22, 2022")).toContainText("Farmers market");
+  await expect(row(otherTab, "Sat, Oct 22, 2022")).not.toContainText("haul");
+  await otherTab.close();
 });
 
 // The event stream opens once the layout loader sees a signed-in user, so
