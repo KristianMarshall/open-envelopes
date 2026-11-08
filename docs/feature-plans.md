@@ -5,9 +5,12 @@ proposed order. Started 2026-11-08. Each feature gets its own branch once
 agreed; move a feature's details into its own doc (like
 `got-paid-rework.md`) when it grows.
 
-Status (2026-11-08): bulk delete on Transactions is being built; the fill
-handle and formula prototypes are running. Their findings go in
-`docs/prototype-fill-handle.md` and `docs/prototype-formulas.md`.
+Status (2026-11-08): bulk delete on Transactions is built (selection, Delete
+selected, one undo step, bulk `DELETE`). The formula prototype is done:
+findings in `docs/prototype-formulas.md` (code on branch
+`prototype/formulas`); it puts the formula work at about 4-5 days. The fill
+handle prototype is running; its findings go in
+`docs/prototype-fill-handle.md`.
 
 ## 1. Multi-row selection and bulk changes
 
@@ -104,7 +107,7 @@ selection cleared first. Same backend and undo work as B.
   pattern on the backend) so each page only wires them up.
 - Bulk edit approach: decided after the fill handle prototype.
 
-### Bulk delete: pieces (being built)
+### Bulk delete: pieces (built on Transactions)
 
 - `useGridRowHistory`: `recordDeleteMany(rows)`, one step; undo restores
   every row with its ID (as `recordAdd` in reverse).
