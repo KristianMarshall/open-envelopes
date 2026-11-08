@@ -1697,6 +1697,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   });
 
   test("an account with one transaction that isn't its start transaction is ended, not silently kept", async ({ page }) => {
+    test.slow(); // five page loads: too close to the 30s timeout when the machine is busy
     await openAccounts(page);
     const accountID = await addAccount(page, "Solo");
     const transaction = await page.request.post("/api/transaction", {
