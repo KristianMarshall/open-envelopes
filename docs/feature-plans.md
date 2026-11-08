@@ -5,12 +5,24 @@ proposed order. Started 2026-11-08. Each feature gets its own branch once
 agreed; move a feature's details into its own doc (like
 `got-paid-rework.md`) when it grows.
 
-Status (2026-11-08): bulk delete on Transactions is built (selection, Delete
-selected, one undo step, bulk `DELETE`). The formula prototype is done:
-findings in `docs/prototype-formulas.md` (code on branch
-`prototype/formulas`); it puts the formula work at about 4-5 days. The fill
-handle prototype is running; its findings go in
-`docs/prototype-fill-handle.md`.
+Status (2026-11-08):
+
+- **Bulk delete on Transactions: built** (selection, Delete selected, one
+  undo step, bulk `DELETE`); full suite 310 passed.
+- **Fill handle prototype: done**, findings in `docs/prototype-fill-handle.md`
+  (code on branch `prototype/fill-handle`). Fill, Ctrl+D and paste work for
+  every Transactions field once each column has a paste parser, and a fill
+  can be one undo step; but not on touch, and only within the current page.
+  Recommends A (fill/paste) + B (an "Edit selected" dialog for touch), about
+  3-4 days on Transactions, then about half a day per grid.
+- **Formula prototype: done**, findings in `docs/prototype-formulas.md`
+  (code on branch `prototype/formulas`). The design works; about 4-5 days.
+  Ranges by position aren't safe (use `GROUP()` and `SUM` of single
+  references); the editor shows MUI's internal reference text unless MUI's
+  own editor can be made to work with row editing.
+
+Waiting on the user: bulk edit approach and order; the formula editor
+(spike MUI's editor first, or our own editor showing envelope names).
 
 ## 1. Multi-row selection and bulk changes
 
