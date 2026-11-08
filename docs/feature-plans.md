@@ -170,9 +170,12 @@ evaluates formulas; recalculation doesn't need to be live on the server.
 
 ### Decided (2026-11-08)
 
-1. **References use monthly amounts.** Budgets are shown as monthly
-   everywhere, so a reference to another envelope gives its Monthly value
-   (e.g. a yearly $1,200 insurance budget counts as $100).
+1. **A reference can use either amount, the user picks.** Budget Config
+   shows both the Budget (for the envelope's own frequency) and Monthly
+   columns, so referring to a Budget cell gives the original amount and
+   referring to a Monthly cell gives the monthly one (a yearly $1,200
+   insurance budget: $1,200 or $100). Custom functions such as a group total
+   default to monthly, with an option for the original amounts.
 2. **The Dashboard's budget column shows the monthly value** and edits like
    Budget Config: editing shows the formula, and saving recalculates the
    envelopes that depend on it. (This replaces rule 6 above.) The Dashboard
