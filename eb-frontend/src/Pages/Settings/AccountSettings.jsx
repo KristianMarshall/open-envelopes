@@ -176,11 +176,8 @@ export function AccountSettings() {
   }
 
   async function deleteAccount(row, confirmed) {
-    if (
-      row.pendingBalance !== 0 &&
-      row.startingBalance !== row.pendingBalance &&
-      !confirmed
-    ) {
+    // Deleting an account takes its balance out of Available to Budget
+    if (row.pendingBalance && !confirmed) {
       setSelectedRow(row);
       setOpenDeleteDialog(true);
       return;

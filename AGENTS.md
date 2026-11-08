@@ -101,7 +101,7 @@ const response = await fetchWrapper({
 
 - Backend: `tableInsert()`, `tableUpdate()`, and `tableDelete()` in `db/db.js` emit events automatically via `sendEvent(event, triggeringSessionID)`, where `event` is `{ type, table, data }`. Routes pass `req.sessionID` through to query functions rather than calling `sendEvent` directly
 - Frontend: Use `useSSEvents(tableApiRef, tableName, entityIdField, { isRemoved, fetchRow })` for DataGrid auto-updates. It merges insert and update events and removes the row for a `delete` event (a row in edit mode leaves edit mode first). Pass `entityIdField` (e.g. `"transactionID"`) for every grid: it matches incoming rows to existing ones and keeps their `gridRowID`. For soft deletes (Settings accounts and vendors), `isRemoved(eventData)` says an update means the row is gone, and `fetchRow(id)` supplies the full row when an update arrives for a row the grid doesn't hold (another session's undo bringing it back), since that event is only a partial row
-- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering session to avoid echo, and every received event triggers router revalidation. Events are sent as soon as `tableInsert`/`tableUpdate`/`tableDelete` run, also inside a `transactionWrapper` (before the commit)
+- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering session to avoid echo, and every received event triggers router revalidation. Events from `tableInsert`/`tableUpdate`/`tableDelete` are sent as soon as they run, except when given a `transactionWrapper` connection: those wait for the commit and are dropped on a rollback
 
 ### DataGrid
 
@@ -177,7 +177,7 @@ The grids undo and redo through Data Grid Premium's history. Adopted on Transact
 - MySQL via `mysql2` with pooling
 - Migrations: Numbered SQL files in `db/migrations/` (e.g. `005-description.sql`) - also increment `schemaVersion` in `db.js`, which only gates whether migrations run. Applied migrations are tracked by filename number in the `migrations` table, and views/procedures are recreated after migrations run (only then: a change to `createViews.sql` or the procedures needs a migration, even an empty one like `006-accountBalancePendingOnly.sql`, to reach existing databases)
 - Auto-creates schema, views, procedures on first connect
-- Use `transactionWrapper()` for multi-query operations; `querySql`, `tableInsert`, `tableUpdate` and `tableDelete` take its connection as their last argument
+- Use `transactionWrapper()` for multi-query operations (account create, update and delete each run in one); `querySql`, `tableInsert`, `tableUpdate` and `tableDelete` take its connection as their last argument
 - Validate row IDs with `parseId(value, message)` from `utils/common.js` (a positive integer, or a string of digits; 400 otherwise)
 
 ### Authentication
