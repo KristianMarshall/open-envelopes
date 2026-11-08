@@ -1,0 +1,33 @@
+# Self-hosted GitHub Actions runner for .github/workflows/deploy.yml.
+# Deploy it as its own Portainer stack on TrueNAS. It connects out to GitHub,
+# picks up deploy jobs and calls the Portainer stack webhooks from inside the
+# LAN, so GitHub's own runners (blocked by the router's banIP allowlist) aren't
+# needed.
+#
+# Before deploying, get a registration token from GitHub: repo Settings >
+# Actions > Runners > New self-hosted runner (the value after --token; valid
+# for one hour) and set it as the stack's RUNNER_TOKEN environment variable.
+# After the runner shows as Idle in GitHub, the token has expired and can be
+# removed: the registration is kept in /mnt/AppStorage/github-runner.
+#
+# No Docker socket is mounted on purpose: the deploy job only needs curl, and
+# the socket would give every job root on the host.
+services:
+  github-runner:
+    image: myoung34/github-runner:ubuntu-noble
+    container_name: envelope-budget-runner
+    restart: unless-stopped
+    environment:
+      REPO_URL: https://github.com/KristianMarshall/ReactEnvelopeBudget
+      RUNNER_SCOPE: repo
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      RUNNER_NAME: truenas
+      LABELS: truenas
+      # Keep the registration across restarts, so the expired token isn't needed
+      CONFIGURED_ACTIONS_RUNNER_FILES_DIR: /runner/data
+      DISABLE_AUTOMATIC_DEREGISTRATION: "true"
+      RUN_AS_ROOT: "false"
+      # Keep REPO_URL, RUNNER_TOKEN, ... out of the jobs' environment
+      UNSET_CONFIG_VARS: "true"
+    volumes:
+      - /mnt/AppStorage/github-runner:/runner/data

@@ -264,7 +264,7 @@ tests/
 
 - Run `yarn lint` before committing (both frontend and backend)
 - Bump the app version before every push to `dev`, in the last commit of the push: `version` in `eb-frontend/package.json` (the Topbar shows it as `v…`). Use a patch bump for fixes and internal changes, minor for new features, major for big reworks. The backend's `version` is unused; leave it
-- Every push to `dev` redeploys the dev site and every push to `master` the prod site: `.github/workflows/deploy.yml` POSTs to that branch's Portainer stack webhook (repo secrets `PORTAINER_WEBHOOK_URL` for dev, `PORTAINER_MASTER_WEBHOOK_URL` for master, and the shared `DEPLOY_TOKEN`; SWAG only lets the webhook path through from outside, and checks the token in the `X-Deploy-Token` header). It can also be run by hand from the Actions tab
+- Every push to `dev` redeploys the dev site and every push to `master` the prod site: `.github/workflows/deploy.yml` POSTs to that branch's Portainer stack webhook (repo secrets `PORTAINER_WEBHOOK_URL` for dev and `PORTAINER_MASTER_WEBHOOK_URL` for master, both `https://portainer.ourhippocampus.ca/api/stacks/webhooks/<uuid>`; `DEPLOY_TOKEN`, if set, is sent as SWAG's `X-Deploy-Token` header). It runs on the self-hosted runner on TrueNAS (`docker-compose-runner.yml`, labels `self-hosted, truenas`), because the router's banIP allowlist blocks GitHub's own runners; setup and reasons in `docs/deploy-runner.md`. It can also be run by hand from the Actions tab
 - No linting warnings allowed
 - Use `asyncHandler` wrapper for all async route handlers
 - Validate user inputs before database operations
