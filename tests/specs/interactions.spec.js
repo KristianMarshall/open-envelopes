@@ -173,6 +173,28 @@ test("undo and redo cover every field of an edited transaction", { tag: "@transa
   await expect(shop).toHaveText(original);
 });
 
+test("pressing Enter in the vendor cell picks the highlighted vendor", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  const original = await shop.textContent();
+
+  await startEditingShopRow(page);
+  const vendor = shop.getByRole("combobox", { name: "Vendor" });
+  await vendor.fill("Lake");
+  await expect(page.getByRole("option").first()).toHaveText("Lakeside Bistro");
+  // The first Enter only picks the vendor; the next one saves the row
+  await page.keyboard.press("Enter");
+  await expect(vendor).toHaveValue("Lakeside Bistro");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await page.keyboard.press("Enter");
+  await saved;
+  await expect(shop).toContainText("Lakeside Bistro");
+
+  await undoRedo(page, "Undo");
+  await expect(shop).toHaveText(original);
+});
+
 test("undo and redo cover a changed date", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
@@ -1190,8 +1212,12 @@ test("entering 0 records a sale, and the entry can be edited and deleted", { tag
   await page.getByRole("button", { name: "Add entry" }).click();
   const newRow = newEntryRow(page);
   await newRow.getByRole("textbox", { name: "Amount" }).fill("0");
+  // Enter picks the highlighted item, as a click would
   await newRow.getByRole("combobox", { name: "Item" }).fill("Savings B");
-  await page.getByRole("option", { name: "Savings Bonds", exact: true }).click();
+  await expect(page.getByRole("option").first()).toHaveText("Savings Bonds");
+  await page.keyboard.press("Enter");
+  // and leaves the row open for the memo
+  await expect(newRow.getByRole("combobox", { name: "Item" })).toHaveValue("Savings Bonds");
   await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Cashed in");
   await page.waitForTimeout(500);
   const created = waitForApi(page, "POST", "networth");

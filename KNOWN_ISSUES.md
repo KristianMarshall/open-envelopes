@@ -52,6 +52,12 @@ edit cell's plain format is intended.
   has a `timeOpID`. An envelope whose `timeOpID` isn't monthly (or empty) now has
   its budget read as that period's amount. Check Budget Config's Frequency
   column after upgrading.
+- **Escape in the Account or Envelope edit cell logs an error.** Both use
+  `clearOnEscape`, so Escape can hand `onChange` a `null` value, and
+  `handleChange` in `AccountEditCell.jsx` and `CategoryEditCell.jsx` reads
+  `value.accountID` / `value.categoryID` without a check ("Cannot read
+  properties of null"). The row edit is cancelled anyway, so nothing is saved
+  wrong. Seen while checking Enter in these cells (2026-11-08).
 - **Pages of 0 or less are accepted.** `getTransactions` and the category
   transfer query check `isNaN(page)` only.
 - **Small backend oddities.** `Routes/Categories.route.js` mounts the router
