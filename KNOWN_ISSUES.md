@@ -14,31 +14,23 @@ covers a bug, fixing it makes that test start passing; remove its
   name)"). Options: free the name when the account is ended (e.g. rename the
   ended row to "... (deleted)", which undo must restore), let adding that name
   bring the old account back, or keep the rule.
-- **What deleting an account with transactions means.** The transactions
-  stay, and an "Account deleted" transaction in Available to Budget takes out
-  the full pending balance (pending transactions included). Reports differ:
-  Net Worth keeps a closed account's history up to its close, while
-  `AccountBalanceReport` leaves it out. Alternatives: ask whether to move the
-  balance first, refuse while there is a balance, or delete the transactions
-  too.
-- **The account delete dialog only shows sometimes.** It appears only when
-  `pendingBalance != 0` and `startingBalance != pendingBalance`, so a
-  zero-balance account with history, or one whose only transaction is its
-  starting balance, is deleted without a confirmation. Its text says to move
-  the balance before deleting, but the dialog offers no way to do that.
-- **A negative starting balance can't be entered.** The Starting Balance
-  validation in `AccountSettings.jsx` rejects `value <= 0`, but debts are
-  entered as negative amounts everywhere else (the seed's Old Credit Card
-  opens at -150). Probably a bug; allowing it changes data entry.
-- **The Dashboard's "Category Budget" column is always blank.** The
-  `Dashboard` SQL view has no budget column, so every row shows nothing and
-  editing the cell would save `undefined`. Remove the column or add a budget
-  to the view.
-- **Date edit cells use a different format from the date column.** Editing
-  shows `20/12/2022`; the column shows `Tue, Dec 20, 2022`.
+
+Decided (2026-11-07): deleting an account with a balance takes it out of
+Available to Budget, after the "Account Has Balance" dialog warns about it
+(move or unbudget the money first); accounts aren't meant to carry debt, so a
+negative starting balance stays blocked (debts belong on Net Worth); the date
+edit cell's plain format is intended.
 
 ## Functional
 
+- **No delete confirmation for an account whose balance is only its starting
+  balance.** The dialog shows when `pendingBalance != 0` and
+  `startingBalance != pendingBalance`, so an account that only has its
+  starting balance is deleted without the "Account Has Balance" warning,
+  although that balance also leaves Available to Budget.
+- **The Dashboard's "Category Budget" column is always blank.** The
+  `Dashboard` SQL view has no budget column. Editing the cell does set the
+  envelope's budget; the cell should show the current one.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
@@ -56,8 +48,14 @@ covers a bug, fixing it makes that test start passing; remove its
 - **Deleting an envelope with "move balance" isn't atomic.** `deleteCategory`
   in `db/queries/Category.queries.js` creates the balance transfer before the
   delete, outside a `transactionWrapper`, so a failed delete leaves the
-  transfer. It also dates it with `new Date().toISOString()` (UTC) instead of
-  Luxon like the rest of the backend.
+  transfer.
+- **Tabs in one browser don't update each other.** `sendEvent` skips every
+  event stream of the session that made a change (to avoid echoing a change
+  back to the tab that made it), and tabs in one browser share a session
+  cookie. So an edit in one tab doesn't show in another tab of the same
+  browser until it reloads; other browsers and devices update. To test live
+  updates locally, use a private window or a second browser. A fix: give each
+  tab an ID, send it with API calls and the event stream, and skip by that.
 - **An open event stream doesn't notice an expired session.** A tab left open
   keeps its stream after the session expires; the app signs out on the next
   401 (an API call, or the stream reconnecting).
@@ -80,6 +78,12 @@ covers a bug, fixing it makes that test start passing; remove its
   in Chromium's touch emulation at 875×971: frame captures showed the panel
   entering and leaving on the right. One lead: `RightSidebar` sets a width and
   a width transition on the temporary drawer's root as well as its paper.
+- **A long sign-in error widens the sign-in box.** The error `Alert` in
+  `Pages/Login/Login.jsx` grows the box to fit the message on one line instead
+  of wrapping it. The box (`style` at the top of the file) is absolutely
+  positioned and only has a `minWidth: 300`, so it sizes to its content. Give
+  it a fixed width that still fits a phone (e.g. `width: "min(400px, calc(100vw
+  - 32px))"`), so the alert wraps.
 
 ## Tests
 

@@ -142,7 +142,7 @@ module.exports = defineConfig({
   globalTeardown: "./support/teardown.cjs",
   webServer: [
     {
-      // Starts a fresh in-memory MySQL (replacing any left over from an
+      // Starts a fresh in-memory MariaDB (replacing any left over from an
       // interrupted run), then the backend, which only listens once the
       // schema is set up. Playwright starts web servers before globalSetup,
       // so the container can't be started there.

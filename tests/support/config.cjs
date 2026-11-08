@@ -22,7 +22,7 @@ module.exports = {
   MYSQL_PORT: 13306 + PORT_OFFSET,
 
   MYSQL_CONTAINER: `eb-test-mysql${SUFFIX}`,
-  MYSQL_IMAGE: "mysql:8.4",
+  MYSQL_IMAGE: "mariadb:12.0.2", // the version dev and prod run
   MYSQL_PASSWORD: "eb-test-password",
   MYSQL_DATABASE: "envelopebudget_test",
 

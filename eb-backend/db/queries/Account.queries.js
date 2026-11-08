@@ -112,7 +112,7 @@ function getSettings() {
 function createStartTransaction(balance, accountID, triggeringSessionID) {
   return transactionTable.createTransaction(
     {
-      transactionDate: DateTime.now().toISO(),
+      transactionDate: DateTime.now().toISODate(),
       transactionAmt: balance,
       transactionMemo: `Starting balance`,
       accountID,
@@ -334,7 +334,7 @@ async function deleteAccount(id, triggeringSessionID) {
       const endTransaction = await tableInsert(
         "transaction",
         {
-          transactionDate: DateTime.now().toISO(),
+          transactionDate: DateTime.now().toISODate(),
           transactionAmt: -1 * balance,
           transactionMemo: `Account deleted`,
           accountID: id,

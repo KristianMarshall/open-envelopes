@@ -1,3 +1,4 @@
+const { DateTime } = require("luxon");
 const ApiError = require("../../utils/ApiError");
 const { parseId } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
@@ -51,7 +52,7 @@ async function deleteCategory(body, triggeringSessionID) {
   if (moveBalance) {
     await createCatTransfer(
       {
-        catTranDate: new Date().toISOString().split("T")[0],
+        catTranDate: DateTime.now().toISODate(),
         catTranAmt: category[0].Balance,
         catTranMemo: `Balance moved to delete envelope`,
         fromCategoryID: category[0].categoryID,
