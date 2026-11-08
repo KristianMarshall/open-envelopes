@@ -5,7 +5,8 @@ proposed order. Started 2026-11-08. Each feature gets its own branch once
 agreed; move a feature's details into its own doc (like
 `got-paid-rework.md`) when it grows.
 
-Status: **planning**, nothing built yet.
+Status: **planning**, nothing built yet. The prototype (step 1 of the
+proposed order) is agreed.
 
 ## 1. Multi-row selection and bulk changes
 
@@ -106,46 +107,76 @@ selection cleared first. Same backend and undo work as B.
 
 ## 2. Formulas in Budget Config
 
-There are two kinds of "formula", which matter differently here.
+Goal: a budget can be a formula, kept so it can be changed later. E.g.
+`=12.99 * 1.13` (price plus tax): to raise it to $2.00 before tax, click the
+cell, see the formula, change `12.99` to `14.99`. Today the calculator in the
+amount cell (`CurrencyEditCell`, `fast-formula-parser`) works it out but only
+the result is saved, so the formula is lost. A budget can also refer to other
+envelopes' budgets (`=A1 + B1 + 12.33`), like a spreadsheet. Budget Config
+only; other grids keep the calculator.
 
-**The app's calculator formulas (already there).** Amount cells accept
-`=-20-5.5` and preview the result in a tooltip
-(`CurrencyEditCell`, `fast-formula-parser`); the result is what's saved.
-Budget Config's Budget column uses the same cell, so typing `=1200/12` there
-should already work. To check: does it, and is that what's wanted?
+Agreed (2026-11-08): store both the formula and its value; the backend never
+evaluates formulas; recalculation doesn't need to be live on the server.
 
-**MUI's spreadsheet formulas (Premium, new in v9).** Cells can hold formulas
-that refer to other cells (`=A1 + B2`) and recalculate live, with a fill
-handle that adjusts the references, autocomplete while typing and an optional
-formula bar. The catch: the formula text is the cell's value, so
-`processRowUpdate` and the backend receive `"=B2 * 2"`, not a number. The
-budget columns are `DECIMAL`, so we'd either:
+### Proposed design
 
-- **evaluate on save** (store the number, lose the live link), which is
-  roughly what the calculator already does, or
-- **store the formula** in a new text column next to the amount (e.g.
-  `categoryBudgetFormula`) and recalculate it, so a budget can stay linked to
-  another envelope's. More work, and the server would need to understand it
-  too (Got Paid reads `categoryBudget`).
+- **Storage:** a new nullable text column, `category.categoryBudgetFormula`
+  (with a migration), next to `categoryBudget`. The backend only stores it
+  (checks it starts with `=` and isn't too long). Everything that reads budgets
+  (Got Paid, the Monthly column, the Dashboard, "To Allocate") keeps reading
+  `categoryBudget`, unchanged.
+- **Engine:** MUI's formula feature on Budget Config's Budget column
+  (`allowFormulas`, `formulaA1Notation`). The cell shows the value; editing it
+  shows the formula, like Excel. It also gives reference autocomplete,
+  highlighting of referenced cells and a fill handle that adjusts references.
+  A reference to another envelope is stored by its row ID
+  (`categoryID`), so renaming, reordering or adding envelopes doesn't break
+  it; A1 (`B4`) is only how it's shown while editing. Ranges (`SUM(B2:B5)`)
+  are stored by position on screen, so they can shift when envelopes are
+  added: allow them only if the prototype shows that's manageable.
 
-The new Frequency column already covers "type the yearly amount, get the
-monthly one".
+### What gets saved when something is edited
+
+1. **A formula is typed:** save the formula and its result.
+2. **A plain number is typed:** save the number and clear the formula (as in
+   Excel, typing over a formula replaces it).
+3. **A budget that other formulas use changes:** the grid recalculates the
+   envelopes that depend on it (directly or through others). Every envelope
+   whose result changed is saved in the same request, as one undo step. So
+   the stored values always match the formulas, and Got Paid never uses a
+   stale budget.
+4. **A circular reference or an error (`#REF!`, `#DIV/0!`):** refused, like
+   an invalid amount today (the cell is outlined in red).
+5. **An envelope used by formulas is deleted:** the delete dialog lists the
+   envelopes that use it. If it's deleted anyway, their formulas show `#REF!`
+   and keep their last value until fixed. Hidden envelopes keep working.
+6. **A budget is changed outside Budget Config** (the Dashboard's budget
+   cell, once it shows the budget; see KNOWN_ISSUES): make that cell
+   read-only, with a "set in Budget Config" hint, for envelopes that have a
+   formula or are used by one. Otherwise their dependents would go stale,
+   since only Budget Config can recalculate.
+7. **Other sessions:** the formula is sent in SSE events like any field.
 
 ### Questions to workshop
 
-1. What would a formula in Budget Config do? E.g. "Groceries = 15% of
-   income", "Insurance = 1200/12", or a total of a group?
-2. Is the existing calculator enough, if it works there?
-3. If cells should stay linked, which values can they refer to (other
-   envelopes' budgets, income, balances)?
+1. Should a reference use another envelope's Budget (its amount for its own
+   frequency) or its Monthly amount? Both columns are in the grid, so both
+   could be allowed; Monthly avoids mixing yearly and monthly amounts.
+2. Rule 6 (read-only budget on the Dashboard for envelopes involved in
+   formulas): OK?
+3. Ranges and sums over a group: needed, or are single references enough?
 
 ## Proposed order
 
-1. Prototype on a branch (half a day): turn on `checkboxSelection`,
+1. Prototype on a branch (about a day): turn on `checkboxSelection`,
    `cellSelection` and `cellSelectionFillHandle` on Transactions, try them
-   with row editing, our edit cells and touch, and note what breaks.
+   with row editing, our edit cells and touch; and turn on MUI formulas on
+   Budget Config's Budget column with our currency cell, references and the
+   dependent recalculation. Note what breaks.
 2. Bulk delete with one undo step and a bulk delete endpoint (Transactions,
    then the other grids). About a day with tests.
 3. Bulk edit, the approach chosen after the prototype, with one undo step per
    fill/paste/apply. One to two days.
-4. Budget Config formulas, once its questions are answered.
+4. Budget Config formulas: migration, storage, MUI formulas on the Budget
+   column, saving dependents in one request and one undo step, delete
+   warning, Dashboard rule. About two days with tests.
