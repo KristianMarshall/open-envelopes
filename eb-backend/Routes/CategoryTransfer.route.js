@@ -64,7 +64,7 @@ router
   .post(
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.autoCatTransferInsert(
-        req.sessionID
+        req.eventSourceID
       );
       res.send(catTransfer);
     })
