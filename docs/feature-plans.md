@@ -188,9 +188,12 @@ evaluates formulas; recalculation doesn't need to be live on the server.
 
 ### Open questions
 
-- **What is "the paycheck amount"?** Nothing stores one today (Got Paid
-  works from budgets and Available to Budget's frequency). A new setting, the
-  latest deposit into Available to Budget, or something else?
+- ~~What is "the paycheck amount"?~~ Answered: Budget Config's sidebar
+  stores "Avg Paycheque" and "Frequency" as the budget and frequency of
+  Available to Budget (category 1); "Monthly Income" = paycheque ×
+  frequency / 12. So `PAYCHECK()` returns the Avg Paycheque and `INCOME()`
+  the monthly income; changing either sidebar field recalculates and saves
+  the budgets that use them, like editing a budget cell.
 - Whether the Dashboard can share Budget Config's formula engine (its rows
   and fields differ) or needs its own evaluation of the same stored formulas:
   the formula prototype checks.
