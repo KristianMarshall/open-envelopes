@@ -97,6 +97,16 @@ const response = await fetchWrapper({
 **Routes:** `router.route("/resource").get(asyncHandler(...))` pattern; always validate inputs before queries
 **Queries:** Functions in `db/queries/` use `querySql()`, `tableInsert()`, `tableUpdate()`, `tableDelete()` from `db/db.js`; validate and throw `ApiError`
 
+### Got Paid, monthly budgets and Extra transfers
+
+Plan and reasoning: `docs/got-paid-rework.md`. Logic in `eb-backend/db/AutoCatTrans.sql`, run by `autoCatTransfer` (the preview and the tooltip total, `GET /envelope-transfer/autoTransfer?date=`) and `autoCatTransferInsert` (`POST` with `{ date }`; one `tableInsert` per row inside one transaction).
+
+- Both calls need the user's local date as `yyyy-MM-dd` (the browser's `DateTime.now().toISODate()`; the backend validates it with `parseISODate` and answers 400 otherwise). It is the transfers' date and decides "this month", because the database server's clock is UTC.
+- Each envelope gets its monthly budget minus what was moved in this month (transfers into it minus out of it, `catTranExtra` ones excluded), divided by the paycheques left (`FLOOR(timeOpLength / 12)` of Available to Budget minus the month's latest `catTranAutoTran`). With none left it gets the whole shortfall. It never gets more than the shortfall, nothing when full or over budget, and hidden or deleted envelopes are skipped. Moving money between envelopes counts as budgeting.
+- An envelope's budget is for the period of its Frequency (`timeOpID`; none means monthly): monthly amount = `categoryBudget * timeOpLength / 12`, rounded to cents (`monthlyBudget()` in `utils/common.js` does the same in the browser). Budget Config shows it in the read-only Monthly column, and its "To Allocate" sum uses it.
+- `categoryTransfer.catTranExtra` marks a transfer that doesn't count towards the monthly budget (it replaced the memo "Extra"; migration 007 flagged every memo starting with "Extra"). It is an ordinary editable checkbox column on Envelope Transfer, so it is undoable, exported and sent in SSE events.
+- The Got Paid button is disabled while a click runs and asks first ("Transfer anyway?") when Available to Budget's balance (the sidebar loader's `categoryBalances`, route id `sidebar`) is below the total. `ToolbarActionButton` takes `disabled`.
+
 ### SSE (Server-Sent Events)
 
 - Backend: `tableInsert()`, `tableUpdate()`, and `tableDelete()` in `db/db.js` emit events automatically via `sendEvent(event, triggeringSessionID)`, where `event` is `{ type, table, data }`. Routes pass `req.sessionID` through to query functions rather than calling `sendEvent` directly

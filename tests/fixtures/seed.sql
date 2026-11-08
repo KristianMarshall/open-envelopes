@@ -80,36 +80,36 @@ INSERT INTO transaction (transactionDate, transactionAmt, categoryID, accountID,
 ('2022-11-26',  -500.00, 2, 1, NULL, 'Move to savings', 0),
 ('2022-11-26',   500.00, 2, 2, NULL, 'Move to savings', 0);
 
-INSERT INTO categoryTransfer (catTranDate, catTranAmt, fromCategoryID, toCategoryID, catTranMemo, catTranAutoTran) VALUES
+INSERT INTO categoryTransfer (catTranDate, catTranAmt, fromCategoryID, toCategoryID, catTranMemo, catTranAutoTran, catTranExtra) VALUES
 -- Fully funded September to November
-('2022-09-01', 1200.00, 1, 3, NULL, NULL),
-('2022-09-01',   80.00, 1, 4, NULL, NULL),
-('2022-09-01',  450.00, 1, 5, NULL, NULL),
-('2022-09-01',  120.00, 1, 6, NULL, NULL),
-('2022-09-01',  150.00, 1, 7, NULL, NULL),
-('2022-09-01',  100.00, 1, 8, NULL, NULL),
-('2022-10-01', 1200.00, 1, 3, NULL, NULL),
-('2022-10-01',   80.00, 1, 4, NULL, NULL),
-('2022-10-01',  450.00, 1, 5, NULL, NULL),
-('2022-10-01',  120.00, 1, 6, NULL, NULL),
-('2022-10-01',  150.00, 1, 7, NULL, NULL),
-('2022-10-01',  100.00, 1, 8, NULL, NULL),
-('2022-11-01', 1200.00, 1, 3, NULL, NULL),
-('2022-11-01',   80.00, 1, 4, NULL, NULL),
-('2022-11-01',  450.00, 1, 5, NULL, NULL),
-('2022-11-01',  120.00, 1, 6, NULL, NULL),
-('2022-11-01',  150.00, 1, 7, NULL, NULL),
-('2022-11-01',  100.00, 1, 8, NULL, NULL),
+('2022-09-01', 1200.00, 1, 3, NULL, NULL, 0),
+('2022-09-01',   80.00, 1, 4, NULL, NULL, 0),
+('2022-09-01',  450.00, 1, 5, NULL, NULL, 0),
+('2022-09-01',  120.00, 1, 6, NULL, NULL, 0),
+('2022-09-01',  150.00, 1, 7, NULL, NULL, 0),
+('2022-09-01',  100.00, 1, 8, NULL, NULL, 0),
+('2022-10-01', 1200.00, 1, 3, NULL, NULL, 0),
+('2022-10-01',   80.00, 1, 4, NULL, NULL, 0),
+('2022-10-01',  450.00, 1, 5, NULL, NULL, 0),
+('2022-10-01',  120.00, 1, 6, NULL, NULL, 0),
+('2022-10-01',  150.00, 1, 7, NULL, NULL, 0),
+('2022-10-01',  100.00, 1, 8, NULL, NULL, 0),
+('2022-11-01', 1200.00, 1, 3, NULL, NULL, 0),
+('2022-11-01',   80.00, 1, 4, NULL, NULL, 0),
+('2022-11-01',  450.00, 1, 5, NULL, NULL, 0),
+('2022-11-01',  120.00, 1, 6, NULL, NULL, 0),
+('2022-11-01',  150.00, 1, 7, NULL, NULL, 0),
+('2022-11-01',  100.00, 1, 8, NULL, NULL, 0),
 -- December: only the first of two auto transfers has run, so half of each
 -- budget is still pending
-('2022-12-01',  600.00, 1, 3, 'Auto Transfer 1', 1),
-('2022-12-01',   40.00, 1, 4, 'Auto Transfer 1', 1),
-('2022-12-01',  225.00, 1, 5, 'Auto Transfer 1', 1),
-('2022-12-01',   60.00, 1, 6, 'Auto Transfer 1', 1),
-('2022-12-01',   75.00, 1, 7, 'Auto Transfer 1', 1),
-('2022-12-01',   50.00, 1, 8, 'Auto Transfer 1', 1),
--- A one-off move between envelopes
-('2022-11-20',   30.00, 5, 6, 'Extra', NULL);
+('2022-12-01',  600.00, 1, 3, 'Auto Transfer 1', 1, 0),
+('2022-12-01',   40.00, 1, 4, 'Auto Transfer 1', 1, 0),
+('2022-12-01',  225.00, 1, 5, 'Auto Transfer 1', 1, 0),
+('2022-12-01',   60.00, 1, 6, 'Auto Transfer 1', 1, 0),
+('2022-12-01',   75.00, 1, 7, 'Auto Transfer 1', 1, 0),
+('2022-12-01',   50.00, 1, 8, 'Auto Transfer 1', 1, 0),
+-- A one-off move between envelopes, marked Extra so Got Paid ignores it
+('2022-11-20',   30.00, 5, 6, 'Extra', NULL, 1);
 
 -- Assets and liabilities entered by hand. Hidden Old Car was sold in October
 -- and Defunct Fund is deleted, so its entry is kept but never shown or counted
