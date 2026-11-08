@@ -1983,17 +1983,27 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   test("a second deleted account of the same name gets a numbered suffix", async ({ page }) => {
     await openAccounts(page);
     const names = [];
+    const created = [];
     for (let n = 0; n < 2; n++) {
-      const created = await page.request.post("/api/account", { data: { accountName: "Twin" } });
-      const { insertId } = await created.json();
+      const { insertId } = await (await page.request.post("/api/account", { data: { accountName: "Twin" } })).json();
       const transaction = await page.request.post("/api/transaction", {
         data: { transactionDate: "2022-12-01", transactionAmt: 5, accountID: insertId, categoryID: 1, transactionMemo: "x" },
       });
       expect(transaction.ok()).toBe(true);
+      created.push({ insertId, transactionID: (await transaction.json()).insertId });
       expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
       names.push((await getJson(page, "account")).find((account) => account.accountID === insertId).accountName);
     }
     expect(names).toEqual(["Twin (deleted)", "Twin (deleted 2)"]);
+
+    // Remove them for the tests that follow
+    for (const { insertId, transactionID } of created) {
+      const restored = await page.request.post("/api/account", { data: { accountID: insertId, accountName: `Twin ${insertId}` } });
+      expect(restored.ok()).toBe(true);
+      expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+    }
+    await openAccounts(page, 4);
   });
 
   test("undo and redo cover renaming a vendor", async ({ page }) => {
