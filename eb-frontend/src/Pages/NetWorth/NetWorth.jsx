@@ -675,16 +675,7 @@ export default function NetWorth() {
             />
           )}
           <ChartsSurface>
-            {/* The surface-coloured outline separates stacked segments of
-                the same hue */}
-            <BarPlot
-              slotProps={{
-                bar: {
-                  stroke: theme.palette.background.default,
-                  strokeWidth: 1,
-                },
-              }}
-            />
+            <BarPlot />
             <LinePlot />
             <MarkPlot />
             <ChartsXAxis label="Month" position="bottom" axisId="months" />
