@@ -23,6 +23,12 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **Transactions added by another session appear on the last page.** The
+  Transactions grid's only sort is the hidden `newRow` column, so rows added by
+  `useSSEvents` (and undo of a delete is fine, it restores the index) are
+  appended to the end of the rows and land on the last page until a reload.
+  Envelope Transfer fixed this with a `sortComparator` on its `newRow` column
+  (date, then ID, newest first); Transactions needs the same.
 - **No delete confirmation for an account whose balance is only its starting
   balance.** The dialog shows when `pendingBalance != 0` and
   `startingBalance != pendingBalance`, so an account that only has its

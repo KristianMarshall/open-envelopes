@@ -686,11 +686,20 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
   });
 });
 
-// Got Paid inserts without an SSE event; the grid fetches the transfers and
-// adds the ones it doesn't show. The next test checks what was saved.
-test("Got Paid shows the new transfers without reloading", { tag: "@envelope-transfer" }, async ({ page }) => {
-  await page.goto("/envelope-transfer");
-  await expect(page.getByText(/of 25$/)).toBeVisible();
+// Got Paid returns the transfers it created (they reach other sessions as
+// insert events) and is one undo step. The next test checks what was saved.
+test("Got Paid shows the new transfers without reloading", { tag: "@envelope-transfer" }, async ({ page, browser }) => {
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, {
+      reloadAfterSignIn: false,
+      path: "/envelope-transfer",
+      ready: (view) => expect(view.getByText(/of 25$/)).toBeVisible(),
+    }),
+    (async () => {
+      await page.goto("/envelope-transfer");
+      await expect(page.getByText(/of 25$/)).toBeVisible();
+    })(),
+  ]);
 
   // A transfer added in the grid keeps its temporary grid ID, so Got Paid must
   // not add it a second time. "Extra" transfers don't count towards the
@@ -706,11 +715,54 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
   await created;
   await expect(page.getByText(/of 26$/)).toBeVisible();
+  await expect(observer.getByText(/of 26$/)).toBeVisible();
 
   const gotPaid = page.getByRole("button", { name: "Got Paid" });
+  const balances = async (view) => ({
+    available: await sidebarItem(view, "Available to Budget").textContent(),
+    rent: await sidebarItem(view, "Rent").textContent(),
+  });
+  const storedIDs = async () => (await getJson(page, "envelope-transfer")).map((transfer) => transfer.catTranID).sort();
+  await expect(gotPaid).toHaveAccessibleDescription(/^Requires \$/);
+  // (the $5 "Extra" transfer has reached the sidebar)
+  await expect(sidebarItem(page, "Available to Budget")).toContainText("$20,395.00");
+  const balancesBefore = await balances(page);
+  const idsBefore = await storedIDs();
+
   await gotPaid.click();
   await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
   await expect(page.getByText(/of 32$/)).toBeVisible();
+  // The other session gets the transfers from the events, no reload
+  await expect(observer.getByText(/of 32$/)).toBeVisible();
+  await expect(row(observer, "Tue, Dec 20, 2022 \\$600\\.00 Available to Budget Rent Auto Transfer 2")).toBeVisible();
+  // The new transfers are on the first page, above the older ones, in this
+  // session and in the other (not appended to the last page)
+  for (const view of [page, observer]) {
+    const dataRows = view.getByRole("row").filter({ has: view.getByRole("gridcell") });
+    await expect(dataRows.nth(0)).toContainText("Tue, Dec 20, 2022");
+    await expect(dataRows.nth(0)).toContainText("Auto Transfer 2");
+    await expect(dataRows.nth(1)).toContainText("Auto Transfer 2");
+  }
+  const balancesAfter = await balances(page);
+  expect(balancesAfter).not.toEqual(balancesBefore);
+  const idsAfter = await storedIDs();
+  expect(idsAfter).toHaveLength(32);
+
+  // One undo removes all of Got Paid's transfers, and the tooltip offers the amount again
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText(/of 26$/)).toBeVisible();
+  await expect(observer.getByText(/of 26$/)).toBeVisible();
+  await expect(gotPaid).toHaveAccessibleDescription(/^Requires \$/);
+  await expect.poll(() => balances(page)).toEqual(balancesBefore);
+  expect(await storedIDs()).toEqual(idsBefore);
+
+  // Redo brings them back with the same IDs
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(page.getByText(/of 32$/)).toBeVisible();
+  await expect(observer.getByText(/of 32$/)).toBeVisible();
+  await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
+  await expect.poll(() => balances(page)).toEqual(balancesAfter);
+  expect(await storedIDs()).toEqual(idsAfter);
   // (the seed has an older "Extra" transfer too)
   const extra = page
     .getByRole("row")
@@ -724,6 +776,8 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await deleted;
   await expect(page.getByText(/of 31$/)).toBeVisible();
+  await expect(observer.getByText(/of 31$/)).toBeVisible();
+  await context.close();
 });
 
 test("Got Paid made the month's second auto transfer", { tag: "@envelope-transfer" }, async ({ page }) => {

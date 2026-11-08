@@ -28,26 +28,44 @@ const getCatTransferRowId = (row) => row.gridRowID ?? row.catTranID;
 const toISODate = (date) =>
   DateTime.isDateTime(date) ? date.toISODate() : date;
 
-// Adds the transfers the grid doesn't have yet, e.g. the ones "Got Paid" made
-async function addNewTransfers(apiRef) {
-  const transfers = await fetchWrapper({ url: "envelope-transfer" });
+// The hidden "New Row" column is the grid's only sort (descending). Its
+// comparator orders rows like the server does (date, then ID, newest first),
+// with rows added in the grid on top. Rows that arrive later (Got Paid, other
+// sessions' inserts) are appended to the grid's rows, and this puts them where
+// they belong instead of on the last page. MUI inverts a descending
+// comparator, so this one is written for ascending order.
+const compareTransfers = (_a, _b, paramsA, paramsB) => {
+  const a = paramsA.api.getRow(paramsA.id);
+  const b = paramsB.api.getRow(paramsB.id);
+  return (
+    Number(Boolean(a.newRow)) - Number(Boolean(b.newRow)) ||
+    String(toISODate(a.catTranDate)).localeCompare(
+      String(toISODate(b.catTranDate)),
+    ) ||
+    a.catTranID - b.catTranID
+  );
+};
+
+// Adds the transfers the grid doesn't have yet, e.g. the ones "Got Paid"
+// made. Returns the ones it added
+function addNewTransfers(apiRef, transfers) {
   // Match on catTranID: a row added in the grid keeps its temporary grid ID
   const shown = new Set(
     apiRef.current
       .getAllRowIds()
       .map((id) => apiRef.current.getRow(id)?.catTranID),
   );
-  apiRef.current.updateRows(
-    transfers.filter((transfer) => !shown.has(transfer.catTranID)),
-  );
+  const added = transfers.filter((transfer) => !shown.has(transfer.catTranID));
+  apiRef.current.updateRows(added);
+  return added;
 }
 
-async function autoCatTrans() {
-  const result = await fetchWrapper({
+// Makes this month's transfers; returns the created rows with their IDs
+function autoCatTrans() {
+  return fetchWrapper({
     method: "POST",
     url: "envelope-transfer/autoTransfer",
   });
-  return result;
 }
 
 async function insertCatTransferRow(
@@ -132,7 +150,7 @@ async function deleteCatTransferRow(row, apiRef, revalidator, history) {
 }
 
 //TODO: move to stripedDataGrid
-function TableToolbar({ apiRef, autoTransferTotal, setSnackbar }) {
+function TableToolbar({ apiRef, autoTransferTotal, setSnackbar, history }) {
   const revalidator = useRevalidator();
   const nextCatTranIDRef = useRef(0);
 
@@ -167,13 +185,13 @@ function TableToolbar({ apiRef, autoTransferTotal, setSnackbar }) {
           }
           onClick={async () => {
             const result = await autoCatTrans();
-            if (result.affectedRows === 0)
+            if (result.length === 0)
               setSnackbar({
                 children: "No transfers to make",
                 severity: "info",
               });
             else {
-              await addNewTransfers(apiRef);
+              history.recordAdd(addNewTransfers(apiRef, result));
               revalidator.revalidate();
             }
           }}
@@ -199,8 +217,8 @@ export default function CatTransfer() {
   // replace them with a response that can be older than an undo, and the
   // grid's undo history would discard its steps
   const [tableData] = useState(catTransfer ?? []);
-  // Undo/redo (Premium only): edits, deletes and added rows. "Got Paid" adds
-  // several rows at once through SQL, so it isn't covered
+  // Undo/redo (Premium only): edits, deletes, added rows and "Got Paid" (one
+  // step for all its transfers)
   const history = useGridRowHistory(apiRef, {
     getRowId: getCatTransferRowId,
     isNewRow: (row) => Boolean(row.newRow),
@@ -272,6 +290,7 @@ export default function CatTransfer() {
       width: 0,
       editable: false,
       hideable: false,
+      sortComparator: compareTransfers,
     },
     {
       field: "Actions",
@@ -307,6 +326,7 @@ export default function CatTransfer() {
             apiRef,
             autoTransferTotal,
             setSnackbar,
+            history,
           },
         }}
         autoPageSize

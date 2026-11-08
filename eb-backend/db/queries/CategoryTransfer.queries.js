@@ -5,6 +5,7 @@ const {
   tableInsert,
   tableUpdate,
   tableDelete,
+  transactionWrapper,
   autoCatTransferSQL,
 } = require("../db");
 
@@ -42,15 +43,35 @@ function deleteCatTransfer(id, triggeringSessionID) {
   return tableDelete(tableName, "catTranID", id, triggeringSessionID);
 }
 
-async function autoCatTransfer() {
-  const newCatTransfers = (await querySql(autoCatTransferSQL))[2];
+// The transfers "Got Paid" would make (the SELECT in AutoCatTrans.sql)
+async function autoCatTransfer(connection) {
+  const newCatTransfers = (
+    await querySql(autoCatTransferSQL, undefined, connection)
+  )[2];
   return newCatTransfers;
 }
 
-async function autoCatTransferInsert() {
-  const insertCatTransfers = autoCatTransferSQL.replace("--", ""); //removed the comment on the insert statement
-  const newCatTransfers = (await querySql(insertCatTransfers))[2];
-  return newCatTransfers;
+/**
+ * Makes the "Got Paid" transfers: one row per transfer, all in one
+ * transaction, each through tableInsert so other sessions get an SSE event.
+ * Returns the created rows with their catTranIDs.
+ */
+async function autoCatTransferInsert(triggeringSessionID) {
+  const created = [];
+  await transactionWrapper(async (connection) => {
+    const transfers = await autoCatTransfer(connection);
+    for (const transfer of transfers) {
+      const data = { ...transfer };
+      const result = await tableInsert(
+        tableName,
+        data,
+        triggeringSessionID,
+        connection
+      );
+      created.push({ ...data, catTranID: result.insertId });
+    }
+  });
+  return created;
 }
 
 module.exports = {
