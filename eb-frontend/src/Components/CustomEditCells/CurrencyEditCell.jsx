@@ -39,15 +39,28 @@ function getInputColour(value) {
 }
 
 export function CurrencyEditCell(props) {
-  const { id, value, field, error, hasFocus } = props;
+  // PROTOTYPE: formulaMode passes "=" strings through to MUI's formula engine
+  // instead of evaluating them here with fast-formula-parser
+  const { id, value, field, error, hasFocus, formulaMode } = props;
   // const [inputMode, setInputMode] = useState("numeric"); // ["text", "numeric"]
   // 0 is a value (e.g. a paid-off balance), unlike null or ""
   const [currentValue, setCurrentValue] = useState(
     value || value === 0 ? value : "",
   );
+  // PROTOTYPE: MUI seeds the edit value with the formula source after mount
+  const [seededSource, setSeededSource] = useState(null);
+  if (
+    formulaMode &&
+    typeof value === "string" &&
+    value[0] === "=" &&
+    value !== seededSource
+  ) {
+    setSeededSource(value);
+    setCurrentValue(value);
+  }
   // The formula's value, previewed in the tooltip
   const result = useMemo(() => {
-    if (currentValue[0] !== "=") return null;
+    if (formulaMode || currentValue[0] !== "=") return null;
     try {
       return parser.parse(currentValue.slice(1));
     } catch {
@@ -63,7 +76,7 @@ export function CurrencyEditCell(props) {
 
   const handleChange = useCallback(
     async (value) => {
-      if (currentValue[0] === "=") {
+      if (!formulaMode && currentValue[0] === "=") {
         try {
           value = parser.parse(value.slice(1));
         } catch {
@@ -76,12 +89,12 @@ export function CurrencyEditCell(props) {
         value,
       });
     },
-    [apiRef, id, field, currentValue],
+    [apiRef, id, field, currentValue, formulaMode],
   );
 
   const handleKeyPress = useCallback(
     (event) => {
-      switch (event.key) {
+      switch (formulaMode ? "" : event.key) {
         case "=":
           event.preventDefault();
           if (currentValue[0] === "=")
@@ -91,8 +104,9 @@ export function CurrencyEditCell(props) {
         case "Enter":
           handleChange(currentValue);
       }
+      if (formulaMode && event.key === "Enter") handleChange(currentValue);
     },
-    [currentValue, handleChange],
+    [currentValue, handleChange, formulaMode],
   );
 
   useEffect(() => {

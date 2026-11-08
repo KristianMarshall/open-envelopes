@@ -1,8 +1,11 @@
 import {
+  GRID_FORMULA_FUNCTIONS,
   GridActionsCell,
   GridActionsCellItem,
   GridRowModes,
   Toolbar as DataGridToolbar,
+  formulaFeature,
+  gridFormulaLookupSelector,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import Grid from "@mui/material/Grid";
@@ -10,7 +13,7 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
@@ -27,10 +30,58 @@ import {
 } from "@mui/material";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import { CurrencyEditCell } from "../../Components/CustomEditCells";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
+import { useGridRowHistory } from "#mui-x/gridHistory";
+
+// ---- PROTOTYPE (formulas) ----
+// There is no categoryBudgetFormula column yet, so the formulas live in
+// localStorage keyed by categoryID. The grid's categoryBudget field holds the
+// formula source when there is one, else the number; budgetValue is the stored
+// number.
+const flag = (name) => {
+  try {
+    return localStorage.getItem(name) === "1";
+  } catch {
+    return false;
+  }
+};
+const loadFormulas = () => {
+  try {
+    return JSON.parse(localStorage.getItem("probeFormulas") || "{}");
+  } catch {
+    return {};
+  }
+};
+const saveFormulas = (map) =>
+  localStorage.setItem("probeFormulas", JSON.stringify(map));
+const probe = (...args) => {
+  (globalThis.__probe ??= []).push(args);
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const withFormulas = (rows) => {
+  const formulas = loadFormulas();
+  return rows.map((row) =>
+    row.header
+      ? row
+      : {
+          ...row,
+          budgetValue: row.categoryBudget,
+          categoryBudget: formulas[row.categoryID] ?? row.categoryBudget,
+        },
+  );
+};
+const gridId = (row) =>
+  row.header
+    ? `g${row.catGroupID}`
+    : (row.categoryID ?? `new${row.id}`);
+const isFormula = (v) => typeof v === "string" && v.startsWith("=");
+// ---- /PROTOTYPE ----
 
 function TableToolbar({ addCategory, addHeader }) {
   return (
     <DataGridToolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <UndoRedoButtons />
       <ToolbarActionButton
         label="Add Group"
         Icon={Add}
@@ -57,7 +108,13 @@ export function BudgetSettings() {
     categories = NO_ROWS,
     categoryGroups = [],
     timeOptions = [],
+    paycheque,
   } = useLoaderData();
+  // PROTOTYPE: the sidebar's Avg Paycheque and Frequency (category 1)
+  const [paychequeState, setPaychequeState] = useState({
+    budget: Number(paycheque?.categoryBudget) || 0,
+    timeOpID: paycheque?.timeOpID,
+  });
   const lengthByTimeOp = new Map(
     timeOptions.map((option) => [option.timeOpID, option.timeOpLength]),
   );
@@ -69,15 +126,107 @@ export function BudgetSettings() {
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
   const [rowModesModel, setRowModesModel] = useState({});
-  const [tableData, setTableData] = useState(categories);
+  const [tableData, setTableData] = useState(() => withFormulas(categories));
   const nextCategoryIDRef = useRef(categories.length);
 
   // Resync the grid rows when the loader data changes (adjusting state during render)
   const [prevLoaderRows, setPrevLoaderRows] = useState(categories);
   if (prevLoaderRows !== categories) {
     setPrevLoaderRows(categories);
-    setTableData(categories);
+    setTableData(withFormulas(categories));
   }
+
+  // PROTOTYPE: undo of single-row edits only (dependents are not part of the step)
+  const history = useGridRowHistory(apiRef, {
+    getRowId: (row) => row.categoryID,
+    isNewRow: (row) => Boolean(row.newRow),
+    ignoreFields: ["newRow", "budgetValue", "id"],
+    save: async (row) => {
+      const value = isFormula(row.categoryBudget)
+        ? gridFormulaLookupSelector(apiRef)[gridId(row)]?.categoryBudget?.value
+        : row.categoryBudget;
+      probe("history save", row.categoryBudget, value);
+      await fetchWrapper({
+        method: "PATCH",
+        url: "category",
+        body: { categoryID: row.categoryID, categoryBudget: value },
+      });
+    },
+    restore: async () => {},
+    remove: async () => {},
+    onError: (error) => probe("history error", String(error)),
+  });
+
+  // PROTOTYPE: custom functions read the stored values through a ref; the
+  // registry is rebuilt when their inputs change (flag probeStale turns that off)
+  const dataRef = useRef(tableData);
+  dataRef.current = tableData;
+  const paychequeRef = useRef(paychequeState);
+  paychequeRef.current = paychequeState;
+  const lengthRef = useRef(lengthByTimeOp);
+  lengthRef.current = lengthByTimeOp;
+  const signature = flag("probeStale")
+    ? ""
+    : tableData
+        .map((r) => `${r.categoryID}:${r.budgetValue}:${r.timeOpID}:${r.catGroupID}:${r.categoryName}`)
+        .join("|") + `|P${paychequeState.budget}:${paychequeState.timeOpID}`;
+  const formulaFunctions = useMemo(
+    () => ({
+      ...GRID_FORMULA_FUNCTIONS,
+      PAYCHECK: {
+        name: "PAYCHECK",
+        minArgs: 0,
+        maxArgs: 0,
+        signature: "PAYCHECK()",
+        description: "The paycheck amount (stub)",
+        apply: () => paychequeRef.current.budget,
+      },
+      INCOME: {
+        name: "INCOME",
+        minArgs: 0,
+        maxArgs: 0,
+        signature: "INCOME()",
+        description: "Monthly income: Avg Paycheque x frequency / 12",
+        apply: () =>
+          monthlyBudget(
+            paychequeRef.current.budget,
+            lengthRef.current.get(paychequeRef.current.timeOpID) ?? 12,
+          ),
+      },
+      GROUP: {
+        name: "GROUP",
+        minArgs: 1,
+        maxArgs: 2,
+        signature: 'GROUP("name"[, "budget"])',
+        description: "Total of a group's monthly budgets",
+        apply: ([name, mode]) => {
+          const rows = dataRef.current;
+          const header = rows.find((r) => r.header && r.categoryName === name);
+          if (!header)
+            return {
+              kind: "error",
+              code: "#REF!",
+              message: `No group named ${name}`,
+            };
+          return rows
+            .filter((r) => !r.header && r.catGroupID === header.catGroupID)
+            .reduce(
+              (sum, r) =>
+                sum +
+                (mode === "budget"
+                  ? Number(r.budgetValue) || 0
+                  : monthlyBudget(
+                      r.budgetValue,
+                      lengthRef.current.get(r.timeOpID) ?? 12,
+                    )),
+              0,
+            );
+        },
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- prototype: signature stands for the data
+    [signature],
+  );
 
   function addCategory(catGroupID) {
     const newCategory = {
@@ -97,7 +246,7 @@ export function BudgetSettings() {
 
     setRowModesModel((oldModel) => ({
       ...oldModel,
-      [newCategory.id]: {
+      [gridId(newCategory)]: {
         mode: GridRowModes.Edit,
         fieldToFocus: "categoryName",
       },
@@ -115,7 +264,7 @@ export function BudgetSettings() {
 
     setRowModesModel((oldModel) => ({
       ...oldModel,
-      [newCatGroup.id]: {
+      [`new${newCatGroup.id}`]: {
         mode: GridRowModes.Edit,
         fieldToFocus: "categoryName",
       },
@@ -138,7 +287,155 @@ export function BudgetSettings() {
     return response;
   }
 
-  async function updateCategory(updatedRow) {
+  // PROTOTYPE: save a budget edit and every envelope whose result changed.
+  // The edited row is put into the grid first (updateRows runs the formula pass
+  // synchronously), the lookup is read, and the changed rows are PATCHed.
+  // PROTOTYPE: the sidebar saves category 1, then every formula that uses
+  // PAYCHECK() / INCOME() is recalculated and saved like a budget edit
+  async function sidebarSave(row) {
+    const response = await apiCallUpdateCategory(row);
+    setPaychequeState((old) => ({
+      budget: row.categoryBudget !== undefined ? Number(row.categoryBudget) || 0 : old.budget,
+      timeOpID: row.timeOpID ?? old.timeOpID,
+    }));
+    await sleep(60);
+    const api = apiRef.current;
+    const changed = new Map();
+    for (let iteration = 0; iteration < 10; iteration++) {
+      const lookup = gridFormulaLookupSelector(apiRef);
+      const updates = [];
+      for (const [rowId, cols] of Object.entries(lookup)) {
+        const res = cols.categoryBudget;
+        const r = api.getRow(rowId) ?? api.getRow(Number(rowId));
+        if (!res || !r) continue;
+        if (res.type === "error") throw new Error(`Formula error ${res.code}`);
+        if (res.value !== r.budgetValue) {
+          updates.push({ ...r, budgetValue: res.value });
+          changed.set(r.categoryID, res.value);
+        }
+      }
+      probe("sidebar iteration", iteration, updates.map((u) => [u.categoryName, u.budgetValue]));
+      if (!updates.length) break;
+      api.updateRows(updates);
+      await sleep(60);
+    }
+    const body = [...changed].map(([categoryID, categoryBudget]) => ({ categoryID, categoryBudget }));
+    probe("sidebar bulk", body);
+    await Promise.all(body.map((b) => fetchWrapper({ method: "PATCH", url: "category", body: b })));
+    return response;
+  }
+
+  async function saveWithDependents(updatedRow, originalRow) {
+    const api = apiRef.current;
+    const id = gridId(updatedRow);
+    const before = new Map(
+      dataRef.current.map((r) => [gridId(r), r]),
+    );
+    const restore = () => {
+      api.updateRows([...before.values()].filter((r) => api.getRow(gridId(r))));
+    };
+    const evaluated = () => {
+      const lookup = gridFormulaLookupSelector(apiRef);
+      return (rowId) => lookup[rowId]?.categoryBudget;
+    };
+    // 1. put the edit in the grid, let the engine evaluate
+    api.updateRows([updatedRow]);
+    await sleep(0);
+    let result = evaluated()(id);
+    probe("edited result", id, updatedRow.categoryBudget, result);
+    if (isFormula(updatedRow.categoryBudget) && !result) {
+      restore();
+      throw new Error("Formula was not evaluated");
+    }
+    if (result?.type === "error") {
+      restore();
+      throw new Error(`Formula error ${result.code}`);
+    }
+    // 2. fixpoint: stored values follow the formulas until nothing changes
+    const changed = new Map();
+    const value = (rowId, row) => {
+      const res = evaluated()(rowId);
+      return res ? (res.type === "value" ? res.value : null) : null;
+    };
+    if (!isFormula(updatedRow.categoryBudget)) {
+      api.updateRows([
+        { ...updatedRow, budgetValue: Number(updatedRow.categoryBudget) },
+      ]);
+      await sleep(30);
+    }
+    changed.set(id, value(id));
+    for (let iteration = 0; iteration < 10; iteration++) {
+      const lookup = gridFormulaLookupSelector(apiRef);
+      const updates = [];
+      for (const [rowId, cols] of Object.entries(lookup)) {
+        const res = cols.categoryBudget;
+        if (!res) continue;
+        const row = api.getRow(rowId) ?? api.getRow(Number(rowId));
+        if (!row) continue;
+        if (res.type === "error") {
+          probe("error in", rowId, res.code);
+          restore();
+          throw new Error(`Formula error ${res.code} in ${row.categoryName}`);
+        }
+        if (res.value !== row.budgetValue) {
+          updates.push({ ...row, budgetValue: res.value });
+          changed.set(gridId(row), res.value);
+        }
+      }
+      probe("iteration", iteration, updates.map((u) => [u.categoryName, u.budgetValue]));
+      if (updates.length === 0) break;
+      if (iteration === 9) {
+        restore();
+        throw new Error("Circular reference");
+      }
+      api.updateRows(updates);
+      await sleep(30);
+    }
+    // 3. save
+    const formulas = loadFormulas();
+    const requests = [];
+    for (const [rowId] of changed) {
+      const row = api.getRow(rowId);
+      const budget = row.budgetValue;
+      const rowIsEdited = rowId === id;
+      const cell = rowIsEdited ? updatedRow.categoryBudget : row.categoryBudget;
+      if (isFormula(cell)) formulas[row.categoryID] = cell;
+      else delete formulas[row.categoryID];
+      requests.push({
+        categoryID: row.categoryID,
+        categoryBudget: isFormula(cell) ? budget : cell,
+        categoryBudgetFormula: isFormula(cell) ? cell : null,
+      });
+    }
+    probe("bulk body", requests);
+    saveFormulas(formulas);
+    await Promise.all(
+      requests.map((r) =>
+        fetchWrapper({
+          method: "PATCH",
+          url: "category",
+          body: { categoryID: r.categoryID, categoryBudget: r.categoryBudget },
+        }),
+      ),
+    );
+    const finalRow = api.getRow(id);
+    return { ...updatedRow, budgetValue: finalRow?.budgetValue };
+  }
+
+  async function updateCategory(updatedRow, originalRow) {
+    if (!updatedRow.newRow && updatedRow.categoryBudget !== originalRow.categoryBudget) {
+      const saved = await saveWithDependents(updatedRow, originalRow);
+      // other fields (name, frequency, group, hidden) still go through the old path
+      await apiCallUpdateCategory({
+        ...updatedRow,
+        categoryBudget: saved.budgetValue,
+      });
+      setTableData((rows) =>
+        rows.map((r) => (r.id === updatedRow.id ? saved : r)),
+      );
+      history.recordSave(saved, originalRow);
+      return saved;
+    }
     const response = await apiCallUpdateCategory(updatedRow);
 
     if (updatedRow.newRow) {
@@ -198,7 +495,9 @@ export function BudgetSettings() {
     setOpenDeleteDialog(false);
   };
 
-  const columns = [
+  const handlersRef = useRef({});
+  handlersRef.current = { addCategory, deleteCategory };
+  const columns = useMemo(() => [
     {
       field: "categoryName",
       headerName: "Envelope",
@@ -211,7 +510,20 @@ export function BudgetSettings() {
       field: "categoryBudget",
       headerName: "Budget",
       type: "number",
-      ...currencyColumn,
+      ...(flag("probeOwn")
+        ? Object.fromEntries(
+            Object.entries(currencyColumn).filter(
+              ([key]) => key !== "renderEditCell",
+            ),
+          )
+        : {
+            ...currencyColumn,
+            renderEditCell: (params) => (
+              <CurrencyEditCell {...params} formulaMode />
+            ),
+          }),
+      allowFormulas: true,
+      ...(flag("probeOwn") ? { type: "string", align: "right", headerAlign: "right" } : {}),
       width: 120,
       preProcessEditCellProps: (params) => {
         const hasError = isNaN(parseFloat(params.props.value));
@@ -238,13 +550,18 @@ export function BudgetSettings() {
       width: 110,
       sortable: false,
       editable: false,
-      valueGetter: (_value, row) =>
-        row.header
-          ? undefined
-          : monthlyBudget(
-              row.categoryBudget,
-              lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
-            ),
+      valueGetter: (_value, row, _colDef, apiRef) => {
+        if (row.header) return undefined;
+        // The evaluated budget (the formula's result for a formula row)
+        const budget = apiRef.current.getRowValue(
+          row,
+          apiRef.current.getColumn("categoryBudget"),
+        );
+        return monthlyBudget(
+          budget,
+          lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
+        );
+      },
       valueFormatter: (value) =>
         value === undefined ? "" : currencyFormatter.format(value),
     },
@@ -278,21 +595,21 @@ export function BudgetSettings() {
             <GridActionsCellItem
               icon={<Add />}
               label="Envelope"
-              onClick={() => addCategory(params.row.catGroupID)}
+              onClick={() => handlersRef.current.addCategory(params.row.catGroupID)}
             />
           ) : (
             <GridActionsCellItem
               icon={<Delete />}
               label="Delete"
               onClick={() => {
-                deleteCategory(params.row);
+                handlersRef.current.deleteCategory(params.row);
               }}
             />
           )}
         </GridActionsCell>
       ),
     },
-  ];
+  ], [timeOptions, categoryGroups]); // eslint-disable-line react-hooks/exhaustive-deps -- prototype
 
   return (
     <>
@@ -301,7 +618,7 @@ export function BudgetSettings() {
           {!isLarger && (
             <BudgetSettingsSidebar
               tableData={tableData}
-              apiCallUpdateCategory={apiCallUpdateCategory}
+              apiCallUpdateCategory={sidebarSave}
             />
           )}
         </Grid>
@@ -314,6 +631,11 @@ export function BudgetSettings() {
             //autoPageSize
             autoHeight
             editMode="row"
+            getRowId={gridId}
+            historyEventHandlers={history.historyEventHandlers}
+            featureDependencies={{ formula: formulaFeature }}
+            formulaFunctions={formulaFunctions}
+            formulaA1Notation={flag("probeA1")}
             //checkboxSelection
             disableRowSelectionOnClick
             showToolbar
@@ -332,7 +654,7 @@ export function BudgetSettings() {
             processRowUpdate={(updatedRow, originalRow) => {
               if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
                 if (updatedRow.header) return updateHeader(updatedRow);
-                else return updateCategory(updatedRow);
+                else return updateCategory(updatedRow, originalRow);
               } else return originalRow;
             }}
           />
@@ -343,7 +665,7 @@ export function BudgetSettings() {
         <MaterialToolbar />
         <BudgetSettingsSidebar
           tableData={tableData}
-          apiCallUpdateCategory={apiCallUpdateCategory}
+          apiCallUpdateCategory={sidebarSave}
         />
       </Drawer>
 

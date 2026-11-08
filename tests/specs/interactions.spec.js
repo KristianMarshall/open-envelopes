@@ -12,6 +12,131 @@ const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}`)
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ---- PROBE (throwaway) ----
+const probeLog = (...a) => console.log("PROBE", ...a);
+async function probeDump(page, label) {
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('.MuiDataGrid-row[data-id]')].map((r) => {
+      const t = (f) => r.querySelector(`[data-field="${f}"]`)?.textContent ?? "";
+      const n = r.querySelector('[data-field="__formula_row_number__"], [data-field="__row_number__"]');
+      return `${r.getAttribute("data-id")}|${n ? "n" + n.textContent + "|" : ""}${t("categoryName")}|${t("categoryBudget")}|${t("timeOpID")}|${t("monthlyBudget")}|${t("categoryHidden") ? "H" : ""}`;
+    }),
+  );
+  probeLog(label, "\n  " + rows.join("\n  "));
+}
+async function probeTake(page, label) {
+  const p = await page.evaluate(() => {
+    const x = globalThis.__probe ?? [];
+    globalThis.__probe = [];
+    return x;
+  });
+  if (p.length) probeLog(label, "probe events:", JSON.stringify(p));
+}
+const rowN = (page, name) => page.getByRole("row", { name: new RegExp(`^(\\d+ )?${name}`) });
+const budgetCell = (page, name) => rowN(page, name).locator('[data-field="categoryBudget"]');
+async function probeEdit(page, name, text, opts = {}) {
+  const cell = budgetCell(page, name);
+  await cell.dblclick();
+  const input = cell.getByRole("textbox");
+  if (opts.showSeed) probeLog("seed in editor for", name, JSON.stringify(await input.inputValue()));
+  await input.fill(text);
+  await input.press("Enter");
+  await page.waitForTimeout(opts.wait ?? 600);
+  const err = await page.locator(".MuiSnackbar-root, [role=alert]").allTextContents();
+  if (err.length) probeLog("alert after", name, text, JSON.stringify(err));
+  const editing = await cell.getByRole("textbox").count();
+  if (editing) {
+    probeLog("still editing", name);
+    await page.keyboard.press("Escape");
+  }
+}
+async function probeReset(page) {
+  const seed = { 3: 1200, 4: 80, 5: 450, 6: 120, 9: 0, 7: 150, 8: 100 };
+  for (const [categoryID, categoryBudget] of Object.entries(seed))
+    await page.request.fetch("/api/category", { method: "PATCH", data: { categoryID: Number(categoryID), categoryBudget } });
+}
+const probeStored = async (page, label) => {
+  const stored = (await page.evaluate(() => fetch("/api/category").then((r) => r.json()))).filter((c) => c.categoryID > 2);
+  probeLog(label, "stored values", JSON.stringify(stored.map((c) => [c.categoryID, c.categoryName, c.categoryBudget, c.catGroupID])));
+  probeLog(label, "stored formulas", await page.evaluate(() => localStorage.getItem("probeFormulas")));
+};
+function probeWire(page) {
+  page.on("console", (m) => {
+    if (["error", "warning"].includes(m.type()) && !/license|Service Worker|^\*+/.test(m.text()) && !/Missing license/.test(m.text()))
+      probeLog("CONSOLE", m.type(), m.text().slice(0, 500));
+  });
+  page.on("pageerror", (e) => probeLog("PAGEERROR", String(e).slice(0, 400)));
+}
+const stepper = (page) => async (label, fn) => {
+  try {
+    await fn();
+  } catch (e) {
+    probeLog("STEP-ERR", label, String(e).slice(0, 500));
+  }
+  await probeTake(page, label);
+  await probeDump(page, label);
+};
+
+test.describe("probe formulas", { tag: "@probe" }, () => {
+  test.use({ allowedProblems: /.*/ });
+  test("own editor a1", async ({ page }) => {
+    test.setTimeout(300000);
+    probeWire(page);
+    await probeReset(page);
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("probeInit")) {
+        localStorage.setItem("probeInit", "1");
+        localStorage.setItem("probeFormulas", "{}");
+        localStorage.setItem("probeA1", "1");
+        localStorage.setItem("probeOwn", "1");
+      }
+    });
+    await page.goto("/settings");
+    await expect(rowN(page, "Groceries")).toBeVisible();
+    const step = stepper(page);
+    const cell = budgetCell(page, "Groceries");
+    await cell.dblclick();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("=B", { delay: 80 });
+    await page.waitForTimeout(500);
+    probeLog("typed in string editor:", await page.evaluate(() => document.activeElement?.value ?? document.activeElement?.textContent));
+    probeLog("options", await page.getByRole("option").allTextContents());
+    await page.keyboard.type("3/10");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+    await step("W1 saved", async () => {});
+    await cell.dblclick();
+    await page.waitForTimeout(300);
+    probeLog("reopen", await page.evaluate(() => document.activeElement?.value ?? document.activeElement?.textContent));
+    await page.keyboard.press("Escape");
+    await probeStored(page, "own stored");
+    await budgetCell(page, "Vacation").dblclick();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("abc");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(600);
+    probeLog("invalid text still editing", await budgetCell(page, "Vacation").getByRole("textbox").count());
+    probeLog("alerts", JSON.stringify(await page.locator(".MuiSnackbar-root, [role=alert]").allTextContents()));
+    await page.keyboard.press("Escape");
+  });
+});
+// ---- /PROBE ----
+
 async function openTransactions(page, count) {
   await page.goto("/transactions");
   await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
