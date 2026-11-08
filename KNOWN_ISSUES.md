@@ -1,74 +1,72 @@
 # Known Issues
 
-Bugs found while building the end-to-end tests (October 2026). None were caused
-by the dependency upgrades. Where a test covers a bug, fixing it makes that
-test start passing; remove its `test.fail()` or `allowedProblems` entry then.
+Bugs found while building and running the end-to-end tests. Where a test
+covers a bug, fixing it makes that test start passing; remove its
+`test.fail()` or `allowedProblems` entry then.
+
+## Needs a decision
+
+Nothing open.
+
+Decided (2026-11-07): deleting an account with a balance takes it out of
+Available to Budget, after the "Account Has Balance" dialog warns about it
+(move or unbudget the money first); accounts aren't meant to carry debt, so a
+negative starting balance stays blocked (debts belong on Net Worth); the date
+edit cell's plain format is intended.
 
 ## Functional
 
-- **An expired session doesn't sign the user out.** Only logging out opens
-  the login dialog and closes the event stream. When the session expires
-  (cookies last a week), API calls fail with 401 errors, the stream stays
-  open, and no sign-in prompt appears until a reload.
-
-- **Migration bookkeeping isn't awaited.** In `eb-backend/db/db.js`,
-  `setupDatabase` and `runMigrations` call `updateSchemaVersion` and
-  `updateMigrationTable` without `await`, so a process that exits right after
-  startup can skip recording the schema version or migration.
-- **Some inputs aren't validated.** The net worth `DELETE` routes accept
-  `id: null` (`isNaN(null)` is false), and Account settings PATCHes the whole
-  row, including fields like `endTransactionID`, without validation.
+- **Transactions added by another session appear on the last page.** The
+  Transactions grid's only sort is the hidden `newRow` column, so rows added by
+  `useSSEvents` (and undo of a delete is fine, it restores the index) are
+  appended to the end of the rows and land on the last page until a reload.
+  Envelope Transfer fixed this with a `sortComparator` on its `newRow` column
+  (date, then ID, newest first); Transactions needs the same.
 - **The Dashboard's "Category Budget" column is always blank.** The
-  `Dashboard` SQL view has no budget column, so every row shows nothing and
-  editing the cell would save `undefined`.
-- **The account menu's "Settings" item only closes the menu.**
-- **Account Reports' "Filter Categories" is blank when nothing is excluded.**
-  Its `renderValue` returns "All Categories" for an empty selection, but a
-  multiple `Select` only calls `renderValue` for an empty value with
-  `displayEmpty`, so the field shows nothing. Adding `displayEmpty` changes the
-  label layout and the account-reports baselines.
+  `Dashboard` SQL view has no budget column. Editing the cell does set the
+  envelope's budget; the cell should show the current one.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
-- **Rows deleted in another session stay in an open grid until a reload.**
-  `useSSEvents` applies insert and update events but ignores deletes. The
-  Transactions, Envelope Transfer and Net Worth grids keep their own rows
-  (so a late loader refresh can't undo an undo), so nothing else removes the
-  row. Handling `delete` events in `useSSEvents` would fix all three. The
-  Accounts and Vendors settings grids have the same problem, plus one more
-  case: deleting an account or vendor that transactions use only marks it
-  deleted, so other sessions get an update event (`endTransactionID` or
-  `vendorDeleted`), not a delete, and keep showing the row until a reload.
-- **Deleting an account sends its event back to the session that deleted it.**
-  When the only transaction is the start transaction, `deleteAccount` in
-  `db/queries/Account.queries.js` removes it and calls itself again without
-  `triggeringSessionID`, so the final delete event isn't skipped for the
-  deleting session.
-- **Some accounts silently can't be deleted.** If an account has exactly one
-  transaction and it isn't the start transaction, `deleteAccount` matches
-  neither branch: nothing is deleted or ended, but the route still answers
-  200. The Accounts grid then removes the row (and records an undo step whose
-  undo is refused, since the account still exists) until a reload. An
-  account added without a starting balance and given one transaction hits
-  this.
-- **Debug logging left in.** `tableInsert` in `db/db.js` logs every insert
-  result, and `sendEvent` in `Events.route.js` logs once per client per event.
+- **Deleting an envelope with "move balance" isn't atomic.** `deleteCategory`
+  in `db/queries/Category.queries.js` creates the balance transfer before the
+  delete, outside a `transactionWrapper`, so a failed delete leaves the
+  transfer.
+- **An open event stream doesn't notice an expired session.** A tab left open
+  keeps its stream after the session expires; the app signs out on the next
+  401 (an API call, or the stream reconnecting).
+- **A loader racing a sign-in can reopen the sign-in dialog.** A loader that
+  started before signing in and gets its 401 after it calls the signed-out
+  handler again. Narrow; not seen in practice.
+- **Other dates come from the server's clock, which is UTC.** Got Paid now takes
+  the user's local date from the browser, but `DateTime.now()` on the backend
+  still dates the transfer made when an envelope is deleted with its balance
+  moved (`Category.queries.js`), the transaction made when an account is deleted
+  or its starting balance set (`Account.queries.js`), and is the default end
+  date of the dashboard and reports (`Dashboard.queries.js`,
+  `Reports.queries.js`). After about 7 pm Eastern these are dated tomorrow, and
+  on a month's last evening they land in the next month. Fix like Got Paid: send
+  the browser's date.
+- **Envelopes with a frequency from before Budget Config showed one.** Budget
+  Config had no Frequency column until the Got Paid rework, but every envelope
+  has a `timeOpID`. An envelope whose `timeOpID` isn't monthly (or empty) now has
+  its budget read as that period's amount. Check Budget Config's Frequency
+  column after upgrading.
+- **Escape in the Account or Envelope edit cell logs an error.** Both use
+  `clearOnEscape`, so Escape can hand `onChange` a `null` value, and
+  `handleChange` in `AccountEditCell.jsx` and `CategoryEditCell.jsx` reads
+  `value.accountID` / `value.categoryID` without a check ("Cannot read
+  properties of null"). The row edit is cancelled anyway, so nothing is saved
+  wrong. Seen while checking Enter in these cells (2026-11-08).
+- **Pages of 0 or less are accepted.** `getTransactions` and the category
+  transfer query check `isNaN(page)` only.
+- **Small backend oddities.** `Routes/Categories.route.js` mounts the router
+  on itself (`router.use("/category", router)`), and `updateMigrationTable`
+  puts the migration file name into the SQL string instead of a placeholder
+  (only local file names reach it).
 
 ## Display and accessibility
 
-- **The top bar logo mixes `margin` and `marginBottom`.** In
-  `Components/Topbar/Topbar.jsx` the logo's `margin` follows the small-screen
-  media query while `marginBottom` stays fixed. When `margin` changes on a
-  re-render, React logs "Updating a style property during rerender (margin)
-  when a conflicting property is set (marginBottom)" with `console.error`, so
-  an e2e test fails whenever that happens (seen once on Account Reports with
-  4 workers, 2026-11-07).
-
-Captured as-is in the baseline screenshots.
-
-- **Signed-out pages show an error behind the sign-in dialog.** The page
-  loaders get 401s, so the error page ("Oops! ... 401: Unauthorized") renders
-  under the dialog until signing in revalidates (see the sign-in screenshot).
 - **The balances panel sometimes slides the wrong way on the Fold's inner
   screen.** On a real Galaxy Z Fold 7 inner display (875px wide, where the
   accounts and envelopes panel is a drawer), it mostly slides out the wrong
@@ -76,11 +74,19 @@ Captured as-is in the baseline screenshots.
   in Chromium's touch emulation at 875×971: frame captures showed the panel
   entering and leaving on the right. One lead: `RightSidebar` sets a width and
   a width transition on the temporary drawer's root as well as its paper.
-- **The account list's collapse button has no accessible name.**
-- **Account Reports' filter dropdowns use the wrong outline label.** Their
-  `OutlinedInput` is labelled "Tag" while the field label is "Filter ...", so
-  the gap in the outline may not fit the label.
-- **Date edit cells use a different format from the date column.** Editing
-  shows `20/12/2022`; the column shows `Tue, Dec 20, 2022`.
-- **Accounts settings show a blank "Starting Balance" for every seeded
-  account.** Possibly just the test data; check against a real database.
+- **A long sign-in error widens the sign-in box.** The error `Alert` in
+  `Pages/Login/Login.jsx` grows the box to fit the message on one line instead
+  of wrapping it. The box (`style` at the top of the file) is absolutely
+  positioned and only has a `minWidth: 300`, so it sizes to its content. Give
+  it a fixed width that still fits a phone (e.g. `width: "min(400px, calc(100vw
+  - 32px))"`), so the alert wraps.
+
+## Tests
+
+- **The seeded accounts have no starting balance.** `tests/fixtures/seed.sql`
+  inserts accounts without a `startTransactionID`, so Settings > Accounts
+  shows a blank Starting Balance for each (not an app bug). Setting one would
+  change the snapshots.
+- **"double-tapping a net worth legend item solos its series" failed once.**
+  It found no hidden legend items on one `TEST_QUICK` run (2026-11-07) and
+  passed on the rerun. Watch for it under load.

@@ -5,7 +5,7 @@ const path = require("path");
 const { sendEvent } = require("../Routes/Events.route");
 const { tablePrimaryKeys } = require("./constants");
 
-const schemaVersion = 6;
+const schemaVersion = 8;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -149,14 +149,14 @@ async function setupDatabase(schemaCreated) {
     await querySql(createProcsSQL);
 
     // Update the schema version
-    updateSchemaVersion(schemaVersion);
+    await updateSchemaVersion(schemaVersion);
 
     // Update the migrations table with the latest migration
     let migrationFiles = fs
       .readdirSync(path.join(__dirname, "migrations"))
       .sort();
     if (migrationFiles.length > 0)
-      updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
+      await updateMigrationTable(migrationFiles[migrationFiles.length - 1]);
   } catch (error) {
     // If an error occurs, drop the database if it was created in this run
     if (schemaCreated)
@@ -198,7 +198,7 @@ async function runMigrations() {
     await querySql(migrationSQL);
 
     //update the migrations table
-    updateMigrationTable(file);
+    await updateMigrationTable(file);
   }
 
   //update the views and procs
@@ -206,7 +206,7 @@ async function runMigrations() {
   await querySql(createProcsSQL);
 
   //Update the schema version
-  updateSchemaVersion(schemaVersion);
+  await updateSchemaVersion(schemaVersion);
 
   console.log("Migrations complete");
 }
@@ -231,6 +231,9 @@ async function updateMigrationTable(migrationName) {
  * If the callback throws an error, the transaction is rolled back.
  * If the callback completes successfully, the transaction is committed.
  *
+ * Events of tableInsert, tableUpdate and tableDelete calls that were given the
+ * connection are sent after the commit, and dropped on a rollback.
+ *
  * @returns {Promise} A promise that resolves when the transaction has been committed,
  * or rejects when the transaction has been rolled back.
  *
@@ -246,17 +249,31 @@ async function updateMigrationTable(migrationName) {
 async function transactionWrapper(callback) {
   const connection = await pool.getConnection();
   await connection.beginTransaction();
+  // Events of the table helpers wait here until the commit (see emitEvent)
+  connection.pendingEvents = [];
 
   try {
     await callback(connection);
     await connection.commit();
+    const events = connection.pendingEvents;
+    connection.pendingEvents = undefined;
+    for (const [event, triggeringSessionID] of events)
+      sendEvent(event, triggeringSessionID);
   } catch (error) {
+    connection.pendingEvents = undefined; // a rolled back change sends nothing
     await connection.rollback();
     console.error("Transaction has been rolled back.", error);
     throw error;
   } finally {
     connection.release();
   }
+}
+
+// Sends an event now, or after the commit when it belongs to a transaction
+function emitEvent(connection, event, triggeringSessionID) {
+  if (connection?.pendingEvents)
+    connection.pendingEvents.push([event, triggeringSessionID]);
+  else sendEvent(event, triggeringSessionID);
 }
 
 function getPoolConnection() {
@@ -299,7 +316,7 @@ async function querySql(sql, values, connection = pool) {
  * @param {Object} data - The data to insert into the table with keys corresponding to column names.
  * @returns {Promise<number>} The ID of the inserted row.
  */
-async function tableInsert(table, data, triggeringSessionID) {
+async function tableInsert(table, data, triggeringSessionID, connection) {
   const columns = Object.keys(data);
   const placeholders = columns.map(() => "?").join(", ");
   const values = Object.values(data);
@@ -308,9 +325,9 @@ async function tableInsert(table, data, triggeringSessionID) {
                 (${mysql.escapeId(columns)})
                 VALUES (${placeholders})`;
 
-  const result = await querySql(sql, values);
-  console.log(result);
-  sendEvent(
+  const result = await querySql(sql, values, connection);
+  emitEvent(
+    connection,
     {
       type: "insert",
       table,
@@ -335,7 +352,13 @@ async function tableInsert(table, data, triggeringSessionID) {
  * @param {string} idColumnName - The name of the ID column in the table.
  * @returns {Object} The result of the query.
  */
-async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
+async function tableUpdate(
+  table,
+  data,
+  idColumnName,
+  triggeringSessionID,
+  connection
+) {
   const id = data[idColumnName];
   delete data[idColumnName];
   const columns = Object.keys(data);
@@ -348,9 +371,9 @@ async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
   const sql = `UPDATE ${table} SET ${setClause} 
               WHERE ${mysql.escapeId(idColumnName)} = ?`;
 
-  const result = await querySql(sql, [...values, id]);
-  console.log(result);
-  sendEvent(
+  const result = await querySql(sql, [...values, id], connection);
+  emitEvent(
+    connection,
     { type: "update", table, data: { ...data, [idColumnName]: id } },
     triggeringSessionID
   );
@@ -365,13 +388,20 @@ async function tableUpdate(table, data, idColumnName, triggeringSessionID) {
  * @param {string} table - The name of the table to delete a row from.
  * @param {string} idColumnName - The name of the ID column in the table.
  * @param {number} id - The ID of the row to delete.
+ * @param {Object} [connection] - A connection of a transactionWrapper to run in (its event is sent after the commit).
  * @returns {Object} The result of the query.
  */
-async function tableDelete(table, idColumnName, id, triggeringSessionID) {
+async function tableDelete(
+  table,
+  idColumnName,
+  id,
+  triggeringSessionID,
+  connection
+) {
   const sql = `DELETE FROM ${table} WHERE ${mysql.escapeId(idColumnName)} = ?`;
-  const result = await querySql(sql, [id]);
-  console.log(result);
-  sendEvent(
+  const result = await querySql(sql, [id], connection);
+  emitEvent(
+    connection,
     {
       type: "delete",
       table,

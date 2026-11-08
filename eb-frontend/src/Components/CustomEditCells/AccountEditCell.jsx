@@ -3,6 +3,7 @@ import { Autocomplete } from "@mui/material";
 import { useLoaderData } from "react-router";
 import AutocompleteEditTextField from "./AutocompleteEditTextField";
 import autocompleteEditCellSx from "./autocompleteEditCellSx";
+import keepEnterInList from "./keepEnterInList";
 
 export function AccountEditCell(props) {
   const { id, value, field, error, hasFocus } = props;
@@ -24,6 +25,7 @@ export function AccountEditCell(props) {
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
+      onKeyDown={keepEnterInList}
       autoHighlight
       fullWidth
       disableClearable

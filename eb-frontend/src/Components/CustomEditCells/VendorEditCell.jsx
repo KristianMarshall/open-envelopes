@@ -5,6 +5,7 @@ import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
 import AutocompleteEditTextField from "./AutocompleteEditTextField";
 import autocompleteEditCellSx from "./autocompleteEditCellSx";
+import keepEnterInList from "./keepEnterInList";
 
 const filter = createFilterOptions({ trim: true });
 
@@ -48,19 +49,22 @@ export function VendorEditCell(props) {
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
+      onKeyDown={keepEnterInList}
       autoHighlight
       size="small"
       fullWidth
-      freeSolo
-      clearOnBlur
-      selectOnFocus
-      value={vendorMap[value] || ""}
-      isOptionEqualToValue={(option, value) => {
-        if (typeof value === "string") return option.vendorName === value;
-        return option.vendorID === value?.vendorID;
-      }}
+      // Not freeSolo: new vendors come from the "Add" option, and in freeSolo
+      // Material UI makes Enter commit the typed text instead of the
+      // highlighted option
+      value={vendorMap[value] ?? null}
+      isOptionEqualToValue={(option, value) =>
+        option.vendorID === value?.vendorID
+      }
       onChange={(e, value, reason) => handleChange(value, reason)}
-      options={vendors.filter((vendor) => !vendor.vendorDeleted)}
+      // A deleted vendor stays in the list for a transaction that has it
+      options={vendors.filter(
+        (vendor) => !vendor.vendorDeleted || vendor.vendorID === value,
+      )}
       groupBy={(option) => {
         const firstChar = option?.vendorName?.trim()?.[0];
         if (!firstChar) return "Other";
@@ -68,9 +72,6 @@ export function VendorEditCell(props) {
       }}
       getOptionKey={(option) => option.vendorID}
       getOptionLabel={(option) => {
-        if (typeof option === "string") {
-          return option;
-        }
         // Add "xxx" option created dynamically
         if (option.inputValue) {
           return option.inputValue;

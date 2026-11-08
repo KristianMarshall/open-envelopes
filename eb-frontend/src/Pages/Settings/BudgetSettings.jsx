@@ -12,6 +12,7 @@ import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
 import { useRef, useState } from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
+import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
   Button,
   Dialog,
@@ -52,7 +53,18 @@ export function BudgetSettings() {
   const apiRef = useGridApiRef();
   const theme = useTheme();
   const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
-  const { categories = NO_ROWS, categoryGroups = [] } = useLoaderData();
+  const {
+    categories = NO_ROWS,
+    categoryGroups = [],
+    timeOptions = [],
+  } = useLoaderData();
+  const lengthByTimeOp = new Map(
+    timeOptions.map((option) => [option.timeOpID, option.timeOpLength]),
+  );
+  // An envelope with no frequency is budgeted monthly
+  const monthlyTimeOpID = timeOptions.find(
+    (option) => option.timeOpLength === 12,
+  )?.timeOpID;
 
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
@@ -72,6 +84,7 @@ export function BudgetSettings() {
       id: nextCategoryIDRef.current++,
       catGroupID,
       categoryBudget: 0,
+      timeOpID: monthlyTimeOpID,
       categoryName: "New Envelope",
       newRow: true,
     };
@@ -196,14 +209,44 @@ export function BudgetSettings() {
     },
     {
       field: "categoryBudget",
-      headerName: "Monthly Budget",
+      headerName: "Budget",
       type: "number",
       ...currencyColumn,
-      width: 150,
+      width: 120,
       preProcessEditCellProps: (params) => {
         const hasError = isNaN(parseFloat(params.props.value));
         return { ...params.props, error: hasError };
       },
+    },
+    {
+      field: "timeOpID",
+      headerName: "Frequency",
+      type: "singleSelect",
+      valueOptions: timeOptions,
+      getOptionValue: (option) => option.timeOpID,
+      getOptionLabel: (option) => option.timeOpName,
+      valueGetter: (value, row) =>
+        row.header ? undefined : (value ?? monthlyTimeOpID),
+      width: 110,
+      sortable: false,
+      editable: true,
+    },
+    {
+      field: "monthlyBudget",
+      headerName: "Monthly",
+      type: "number",
+      width: 110,
+      sortable: false,
+      editable: false,
+      valueGetter: (_value, row) =>
+        row.header
+          ? undefined
+          : monthlyBudget(
+              row.categoryBudget,
+              lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
+            ),
+      valueFormatter: (value) =>
+        value === undefined ? "" : currencyFormatter.format(value),
     },
     {
       field: "catGroupID",

@@ -16,7 +16,7 @@ const {
 setup("seed database", () => {
   execFileSync(
     "docker",
-    ["exec", "-i", MYSQL_CONTAINER, "mysql", "-uroot", `-p${MYSQL_PASSWORD}`, MYSQL_DATABASE],
+    ["exec", "-i", MYSQL_CONTAINER, "mariadb", "-uroot", `-p${MYSQL_PASSWORD}`, MYSQL_DATABASE],
     { input: fs.readFileSync(path.join(__dirname, "fixtures", "seed.sql")), stdio: ["pipe", "pipe", "pipe"] },
   );
 });

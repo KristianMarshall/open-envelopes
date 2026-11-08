@@ -2,7 +2,7 @@
 // with the test user's saved passkey. Starts logged out, so 401s are expected.
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
-const { TEST_USER_EMAIL } = require("../support/config.cjs");
+const { TEST_USER_EMAIL, STORAGE_STATE } = require("../support/config.cjs");
 
 test.use({ allowedProblems: /401/ });
 
@@ -38,6 +38,61 @@ test("sign in, log out and sign back in with a passkey", { tag: "@login" }, asyn
   await page.reload();
   await expect(dashboardHeading(page)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign In" })).toHaveCount(0);
+});
+
+test("an expired session opens the sign-in dialog, closes the stream and signing in restores the page", { tag: "@login" }, async ({
+  page,
+  browser,
+}) => {
+  const authenticator = await addSavedPasskey(page);
+  const streams = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/events") streams.push(request);
+  });
+  const loaderRequests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/category/balance") loaderRequests.push(request);
+  });
+
+  await page.goto("/");
+  await submitLoginForm(page, TEST_USER_EMAIL);
+  await expect(dashboardHeading(page)).toBeVisible();
+  await expect.poll(() => streams.length).toBe(1);
+
+  // Expire the session: the browser no longer has its cookie. The page still
+  // shows the data it loaded, until the next API call fails with a 401.
+  await page.context().clearCookies();
+  await page.getByRole("link", { name: "Transactions" }).first().click();
+
+  await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
+  // No error page behind the dialog
+  await expect(page.getByRole("heading", { name: "Oops!" })).toHaveCount(0);
+  // The stream was closed: no new one while signed out
+  await page.waitForTimeout(500);
+  expect(streams).toHaveLength(1);
+
+  // Signing in again keeps the user on the page they were on, with a new stream
+  await submitLoginForm(page, TEST_USER_EMAIL);
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(page.getByRole("heading", { name: "Sign In" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Oops!" })).toHaveCount(0);
+  await expect(page.getByRole("grid")).toBeVisible();
+  await expect.poll(() => streams.length).toBe(2);
+  await savePasskey(authenticator);
+
+  // Live updates work again: another session's (unchanged) vendor save sends
+  // an event, which revalidates this page's loaders
+  const before = loaderRequests.length;
+  const otherSession = await browser.newContext({ storageState: STORAGE_STATE });
+  try {
+    const response = await otherSession.request.patch("/api/vendor", {
+      data: { vendorID: 1, vendorName: "FreshMart" },
+    });
+    expect(response.ok()).toBe(true);
+  } finally {
+    await otherSession.close();
+  }
+  await expect.poll(() => loaderRequests.length).toBeGreaterThan(before);
 });
 
 test("registration is closed once an account exists", { tag: "@login" }, async ({ page }) => {

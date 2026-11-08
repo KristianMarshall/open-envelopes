@@ -3,7 +3,8 @@
 // in order, each starting from the previous one's state.
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
-const { TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const http = require("http");
+const { BACKEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -169,6 +170,28 @@ test("undo and redo cover every field of an edited transaction", { tag: "@transa
   const restored = waitForApi(page, "PATCH", "transaction");
   await saveRowByClickingAway(page);
   await restored;
+  await expect(shop).toHaveText(original);
+});
+
+test("pressing Enter in the vendor cell picks the highlighted vendor", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  const original = await shop.textContent();
+
+  await startEditingShopRow(page);
+  const vendor = shop.getByRole("combobox", { name: "Vendor" });
+  await vendor.fill("Lake");
+  await expect(page.getByRole("option").first()).toHaveText("Lakeside Bistro");
+  // The first Enter only picks the vendor; the next one saves the row
+  await page.keyboard.press("Enter");
+  await expect(vendor).toHaveValue("Lakeside Bistro");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await page.keyboard.press("Enter");
+  await saved;
+  await expect(shop).toContainText("Lakeside Bistro");
+
+  await undoRedo(page, "Undo");
   await expect(shop).toHaveText(original);
 });
 
@@ -619,6 +642,32 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     expect(await storedTransfer(page, 24)).toEqual(before);
   });
 
+  test("the Extra checkbox is saved and undone like any other field", async ({ page }) => {
+    await openTransfers(page, 25);
+    const transfer = transferRow(page);
+    const extraCell = transfer.locator('[data-field="catTranExtra"]');
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
+
+    await transfer.getByRole("gridcell").nth(4).dblclick();
+    await transfer.getByRole("checkbox").check();
+    await saveTransfer(page);
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
+
+    await undoRedoTransfer(page, "Undo");
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
+    await expect(extraCell.locator("svg")).not.toHaveAttribute("data-testid", "CheckIcon");
+
+    await undoRedoTransfer(page, "Redo");
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
+
+    await undoRedoTransfer(page, "Undo");
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
+    await page.reload();
+    await expect.poll(() => rowText(transferRow(page))).toBe(ORIGINAL);
+  });
+
   test("undo and redo of an added transfer", async ({ page }) => {
     await openTransfers(page, 25);
     await page.getByRole("button", { name: "Add row" }).click();
@@ -685,14 +734,23 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
   });
 });
 
-// Got Paid inserts without an SSE event; the grid fetches the transfers and
-// adds the ones it doesn't show. The next test checks what was saved.
-test("Got Paid shows the new transfers without reloading", { tag: "@envelope-transfer" }, async ({ page }) => {
-  await page.goto("/envelope-transfer");
-  await expect(page.getByText(/of 25$/)).toBeVisible();
+// Got Paid returns the transfers it created (they reach other sessions as
+// insert events) and is one undo step. The next test checks what was saved.
+test("Got Paid shows the new transfers without reloading", { tag: "@envelope-transfer" }, async ({ page, browser }) => {
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, {
+      reloadAfterSignIn: false,
+      path: "/envelope-transfer",
+      ready: (view) => expect(view.getByText(/of 25$/)).toBeVisible(),
+    }),
+    (async () => {
+      await page.goto("/envelope-transfer");
+      await expect(page.getByText(/of 25$/)).toBeVisible();
+    })(),
+  ]);
 
   // A transfer added in the grid keeps its temporary grid ID, so Got Paid must
-  // not add it a second time. "Extra" transfers don't count towards the
+  // not add it a second time. Transfers marked Extra don't count towards the
   // auto transfer amounts.
   await page.getByRole("button", { name: "Add row" }).click();
   const newRow = page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
@@ -700,21 +758,67 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await page.keyboard.type("5");
   await newRow.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
   await page.getByRole("option", { name: "Vacation", exact: true }).click();
-  await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Extra");
+  await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Five extra");
+  await newRow.getByRole("checkbox").check();
   const created = waitForApi(page, "POST", "envelope-transfer");
   await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
   await created;
   await expect(page.getByText(/of 26$/)).toBeVisible();
+  await expect(observer.getByText(/of 26$/)).toBeVisible();
 
   const gotPaid = page.getByRole("button", { name: "Got Paid" });
+  const balances = async (view) => ({
+    available: await sidebarItem(view, "Available to Budget").textContent(),
+    rent: await sidebarItem(view, "Rent").textContent(),
+  });
+  const storedIDs = async () => (await getJson(page, "envelope-transfer")).map((transfer) => transfer.catTranID).sort();
+  await expect(gotPaid).toHaveAccessibleDescription(/^Requires \$/);
+  // (the $5 Extra transfer has reached the sidebar)
+  await expect(sidebarItem(page, "Available to Budget")).toContainText("$20,395.00");
+  const balancesBefore = await balances(page);
+  const idsBefore = await storedIDs();
+
   await gotPaid.click();
   await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
   await expect(page.getByText(/of 32$/)).toBeVisible();
-  // (the seed has an older "Extra" transfer too)
+  // Available to Budget covered it, so nothing was asked
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The other session gets the transfers from the events, no reload
+  await expect(observer.getByText(/of 32$/)).toBeVisible();
+  await expect(row(observer, "Tue, Dec 20, 2022 \\$600\\.00 Available to Budget Rent Auto Transfer 2")).toBeVisible();
+  // The new transfers are on the first page, above the older ones, in this
+  // session and in the other (not appended to the last page)
+  for (const view of [page, observer]) {
+    const dataRows = view.getByRole("row").filter({ has: view.getByRole("gridcell") });
+    await expect(dataRows.nth(0)).toContainText("Tue, Dec 20, 2022");
+    await expect(dataRows.nth(0)).toContainText("Auto Transfer 2");
+    await expect(dataRows.nth(1)).toContainText("Auto Transfer 2");
+  }
+  const balancesAfter = await balances(page);
+  expect(balancesAfter).not.toEqual(balancesBefore);
+  const idsAfter = await storedIDs();
+  expect(idsAfter).toHaveLength(32);
+
+  // One undo removes all of Got Paid's transfers, and the tooltip offers the amount again
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText(/of 26$/)).toBeVisible();
+  await expect(observer.getByText(/of 26$/)).toBeVisible();
+  await expect(gotPaid).toHaveAccessibleDescription(/^Requires \$/);
+  await expect.poll(() => balances(page)).toEqual(balancesBefore);
+  expect(await storedIDs()).toEqual(idsBefore);
+
+  // Redo brings them back with the same IDs
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(page.getByText(/of 32$/)).toBeVisible();
+  await expect(observer.getByText(/of 32$/)).toBeVisible();
+  await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
+  await expect.poll(() => balances(page)).toEqual(balancesAfter);
+  expect(await storedIDs()).toEqual(idsAfter);
+  // (the seed has an older Extra transfer too)
   const extra = page
     .getByRole("row")
     .filter({ has: page.getByRole("gridcell", { name: "$5.00", exact: true }) })
-    .filter({ has: page.getByRole("gridcell", { name: "Extra", exact: true }) });
+    .filter({ has: page.getByRole("gridcell", { name: "Five extra", exact: true }) });
   await expect(extra).toHaveCount(1);
 
   // Remove it again for the next test
@@ -723,6 +827,8 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await deleted;
   await expect(page.getByText(/of 31$/)).toBeVisible();
+  await expect(observer.getByText(/of 31$/)).toBeVisible();
+  await context.close();
 });
 
 test("Got Paid made the month's second auto transfer", { tag: "@envelope-transfer" }, async ({ page }) => {
@@ -735,6 +841,191 @@ test("Got Paid made the month's second auto transfer", { tag: "@envelope-transfe
   await expect(page.getByRole("button", { name: "Got Paid" })).toHaveAccessibleDescription(
     "No transfers to make",
   );
+});
+
+// Got Paid's rules, through the API. "Today" is 2022-12-20 and December's two
+// auto transfers have run, so no paycheques are left this month. The test
+// creates its own envelopes and removes everything it made.
+test.describe("Got Paid rules", { tag: "@envelope-transfer" }, () => {
+  const send = async (page, method, path, data) => {
+    const response = await page.request.fetch(`/api/${path}`, { method, data });
+    expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
+    return response.json();
+  };
+  const preview = (page, date) => getJson(page, `envelope-transfer/autoTransfer?date=${date}`);
+  const gotPaid = (page, date) => send(page, "POST", "envelope-transfer/autoTransfer", { date });
+  // { envelopeID: amount }
+  const amounts = (transfers) => Object.fromEntries(transfers.map((t) => [t.toCategoryID, t.catTranAmt]));
+  const envelope = async (page, categoryName, categoryBudget, extra = {}) =>
+    (await send(page, "POST", "category", { categoryName, categoryBudget, catGroupID: 4, timeOpID: 2, ...extra }))
+      .insertId;
+  const transfer = async (page, from, to, catTranAmt, extra = {}) =>
+    (
+      await send(page, "POST", "envelope-transfer", {
+        catTranDate: "2022-12-05",
+        catTranAmt,
+        fromCategoryID: from,
+        toCategoryID: to,
+        catTranMemo: "GP setup",
+        ...extra,
+      })
+    ).insertId;
+
+  test("sends shortfalls only, once paycheques run out and across months", async ({ page }) => {
+    const transferIDs = [];
+    const envelopeIDs = [];
+    const rent = 3;
+    try {
+      const make = async (...args) => {
+        const id = await envelope(page, ...args);
+        envelopeIDs.push(id);
+        return id;
+      };
+      const move = async (...args) => {
+        transferIDs.push(await transfer(page, ...args));
+      };
+      const yearly = await make("GP Yearly", 1200, { timeOpID: 1 });
+      const hidden = await make("GP Hidden", 50, { categoryHidden: true });
+      const deleted = await make("GP Deleted", 50, { categoryDeleted: true });
+      const movedOut = await make("GP Out", 100);
+      const over = await make("GP Over", 50);
+      const extra = await make("GP Extra", 100);
+      const odd = await make("GP Odd", 100.01);
+      // GP Out: $100 in, $30 out this month, so $70 net and $30 short
+      await move(1, movedOut, 100);
+      await move(movedOut, rent, 30);
+      // GP Over: already $30 over budget
+      await move(1, over, 80);
+      // GP Extra: its $100 is Extra, so it doesn't count and it is still $100 short
+      await move(1, extra, 100, { catTranExtra: true });
+
+      // No paycheques left: each short envelope gets its whole shortfall, in
+      // the user's date. The yearly budget counts as $100 a month; the full,
+      // over-budget, hidden and deleted envelopes get nothing.
+      const december = await preview(page, "2022-12-20");
+      expect(amounts(december)).toEqual({ [yearly]: 100, [movedOut]: 30, [extra]: 100, [odd]: 100.01 });
+      for (const t of december) {
+        expect(t).toMatchObject({ catTranDate: "2022-12-20", fromCategoryID: 1, catTranMemo: "Auto Transfer 3" });
+      }
+      expect(Object.keys(amounts(december))).not.toContain(String(hidden));
+      expect(Object.keys(amounts(december))).not.toContain(String(deleted));
+      expect(Object.keys(amounts(december))).not.toContain(String(over));
+      // The same month on its last day
+      expect(amounts(await preview(page, "2022-12-31"))).toEqual(amounts(december));
+
+      const clicked = await gotPaid(page, "2022-12-20");
+      transferIDs.push(...clicked.map((t) => t.catTranID));
+      expect(amounts(clicked)).toEqual(amounts(december));
+      // Another click: every envelope is full or over, so nothing is sent
+      expect(await gotPaid(page, "2022-12-20")).toEqual([]);
+      expect(await preview(page, "2022-12-20")).toEqual([]);
+
+      // January starts a new month: two paycheques, so half of each monthly
+      // amount, and the first click is Auto Transfer 1
+      const january = await preview(page, "2023-01-10");
+      const first = amounts(january);
+      expect(first).toMatchObject({ [rent]: 600, [yearly]: 50, [movedOut]: 50, [over]: 25, [extra]: 50, [odd]: 50.01 });
+      expect(Object.keys(first)).not.toContain(String(hidden));
+      expect(Object.keys(first)).not.toContain(String(deleted));
+      for (const t of january) {
+        expect(t).toMatchObject({ catTranDate: "2023-01-10", catTranMemo: "Auto Transfer 1" });
+      }
+      const firstClick = await gotPaid(page, "2023-01-10");
+      transferIDs.push(...firstClick.map((t) => t.catTranID));
+      expect(amounts(firstClick)).toEqual(first);
+      // The second takes the remainder, so the month's total is exact
+      const secondClick = await gotPaid(page, "2023-01-10");
+      transferIDs.push(...secondClick.map((t) => t.catTranID));
+      expect(secondClick.every((t) => t.catTranMemo === "Auto Transfer 2")).toBe(true);
+      expect(amounts(secondClick)[odd]).toBe(50);
+      expect(amounts(secondClick)[rent]).toBe(600);
+      expect(amounts(secondClick)[over]).toBe(25);
+      // A third click sends nothing to the full envelopes
+      expect(await gotPaid(page, "2023-01-10")).toEqual([]);
+      // The rows are in the list with the date that was sent
+      const stored = await getJson(page, "envelope-transfer");
+      const oddJanuary = stored.filter((t) => t.toCategoryID === odd && t.catTranDate === "2023-01-10");
+      expect(oddJanuary.map((t) => t.catTranAmt)).toEqual([50, 50.01]);
+      expect(oddJanuary.every((t) => t.catTranExtra === 0)).toBe(true);
+    } finally {
+      for (const id of transferIDs) await page.request.fetch("/api/envelope-transfer", { method: "DELETE", data: { id } });
+      for (const id of envelopeIDs) await page.request.fetch("/api/category", { method: "DELETE", data: { id } });
+    }
+    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
+    expect(await preview(page, "2022-12-20")).toEqual([]);
+  });
+
+  test("refuses a missing or invalid date", async ({ page }) => {
+    for (const date of ["", "2022-12-20T23:30:00.000Z", "2022-02-30", "20221220", "tomorrow"]) {
+      const response = await page.request.get(`/api/envelope-transfer/autoTransfer?date=${date}`);
+      expect(response.status(), `GET date=${date}`).toBe(400);
+    }
+    expect((await page.request.get("/api/envelope-transfer/autoTransfer")).status()).toBe(400);
+    for (const data of [{}, { date: "2022-02-30" }, { date: "2022-12-20T10:00:00Z" }, { date: 20221220 }]) {
+      const response = await page.request.post("/api/envelope-transfer/autoTransfer", { data });
+      expect(response.status(), `POST ${JSON.stringify(data)}`).toBe(400);
+    }
+    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
+  });
+
+  test("asks before sending more than Available to Budget has, and the button waits for the click to finish", async ({
+    page,
+  }) => {
+    const envelopeID = await envelope(page, "GP Big", 100000);
+    let createdIDs = [];
+    try {
+      await page.goto("/envelope-transfer");
+      await expect(page.getByText(/of 31$/)).toBeVisible();
+      const gotPaidButton = page.getByRole("button", { name: "Got Paid" });
+      await expect(gotPaidButton).toHaveAccessibleDescription(/^Requires \$100,000\.00 in Available to Budget$/);
+      await expect(sidebarItem(page, "Available to Budget")).toContainText("$19,350.00");
+
+      // Cancel makes no transfers
+      await gotPaidButton.click();
+      const dialog = page.getByRole("dialog", { name: "Available to Budget is short" });
+      await expect(dialog).toContainText(
+        "Available to Budget has $19,350.00; Got Paid needs $100,000.00. Transfer anyway?",
+      );
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText(/of 31$/)).toBeVisible();
+      expect((await getJson(page, "envelope-transfer")).length).toBe(31);
+
+      // Transfer anyway: the click sends the user's date, and the button is
+      // disabled until it is done, so a second click can't send a second one
+      const posts = [];
+      await page.route("**/api/envelope-transfer/autoTransfer", async (route) => {
+        if (route.request().method() === "POST") {
+          posts.push(route.request().postDataJSON());
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        await route.continue();
+      });
+      await gotPaidButton.click();
+      await dialog.getByRole("button", { name: "Transfer anyway" }).click();
+      await expect(gotPaidButton).toBeDisabled();
+      await gotPaidButton.click({ force: true });
+      await expect(page.getByText(/of 32$/)).toBeVisible();
+      await expect(gotPaidButton).toBeEnabled();
+      expect(posts).toEqual([{ date: "2022-12-20" }]);
+      const newRow = row(page, "Tue, Dec 20, 2022 \\$100,000\\.00 Available to Budget GP Big Auto Transfer 3");
+      await expect(newRow).toBeVisible();
+      createdIDs = (await getJson(page, "envelope-transfer"))
+        .filter((t) => t.toCategoryID === envelopeID)
+        .map((t) => t.catTranID);
+      expect(createdIDs).toHaveLength(1);
+
+      // Undo removes it
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByText(/of 31$/)).toBeVisible();
+      createdIDs = [];
+      await expect(gotPaidButton).toHaveAccessibleDescription(/^Requires \$100,000\.00/);
+    } finally {
+      for (const id of createdIDs) await page.request.fetch("/api/envelope-transfer", { method: "DELETE", data: { id } });
+      await page.request.fetch("/api/category", { method: "DELETE", data: { id: envelopeID } });
+    }
+    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
+  });
 });
 
 // A figure from the row above the net worth chart
@@ -921,8 +1212,12 @@ test("entering 0 records a sale, and the entry can be edited and deleted", { tag
   await page.getByRole("button", { name: "Add entry" }).click();
   const newRow = newEntryRow(page);
   await newRow.getByRole("textbox", { name: "Amount" }).fill("0");
+  // Enter picks the highlighted item, as a click would
   await newRow.getByRole("combobox", { name: "Item" }).fill("Savings B");
-  await page.getByRole("option", { name: "Savings Bonds", exact: true }).click();
+  await expect(page.getByRole("option").first()).toHaveText("Savings Bonds");
+  await page.keyboard.press("Enter");
+  // and leaves the row open for the memo
+  await expect(newRow.getByRole("combobox", { name: "Item" })).toHaveValue("Savings Bonds");
   await newRow.getByRole("gridcell").nth(3).getByRole("textbox").fill("Cashed in");
   await page.waitForTimeout(500);
   const created = waitForApi(page, "POST", "networth");
@@ -1611,9 +1906,11 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     const accountID = await addAccount(page, "Scratch");
     await setStartingBalance(page, accountID, 75);
 
+    // Its starting balance also leaves Available to Budget, so it asks first
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
     await expect(page.getByText(/of 4$/)).toBeVisible();
@@ -1631,9 +1928,10 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await expect(byId(page, accountID)).toContainText("Scratch");
 
     // Remove it for the tests that follow
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
     const cleanedUp = waitForApi(page, "DELETE", "account");
     const cleanedUpRefresh = waitForApi(page, "GET", "account/settings");
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await cleanedUp;
     await cleanedUpRefresh;
     await page.reload();
@@ -1693,6 +1991,326 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
       await expect(byId(page, 4)).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
     });
+  });
+
+  test("an account with one transaction that isn't its start transaction is ended, not silently kept", async ({ page }) => {
+    test.slow(); // five page loads: too close to the 30s timeout when the machine is busy
+    await openAccounts(page);
+    const accountID = await addAccount(page, "Solo");
+    const transaction = await page.request.post("/api/transaction", {
+      data: {
+        transactionDate: "2022-12-19",
+        transactionAmt: 20,
+        transactionMemo: "Only one",
+        accountID,
+        categoryID: 1,
+      },
+    });
+    expect(transaction.ok()).toBe(true);
+    const { insertId: transactionID } = await transaction.json();
+    // Reload, so the grid knows the account's balance
+    await openAccounts(page, 5);
+
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    // The account isn't listed any more, but it's kept, with an end transaction
+    expect(await settingsAccount(page, accountID)).toBeUndefined();
+    const kept = (await getJson(page, "account")).find((account) => account.accountID === accountID);
+    expect(kept.endTransactionID).toBeGreaterThan(0);
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await openAccounts(page, 4);
+    // Undoing isn't possible after a reload; bring the account back through the API
+    const restored = await page.request.post("/api/account", { data: { accountID, accountName: "Solo" } });
+    expect(restored.ok()).toBe(true);
+    expect((await getJson(page, "transaction")).some((t) => t.accountID === accountID && t.transactionAmt === -20)).toBe(false);
+
+    // Remove it for the tests that follow
+    expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
+    await openAccounts(page, 4);
+  });
+
+  test("an account whose only transactions are pending still shows its balances", async ({ page }) => {
+    await openAccounts(page);
+    const accountID = await addAccount(page, "Pending Only");
+    const transaction = await page.request.post("/api/transaction", {
+      data: {
+        transactionDate: "2022-12-19",
+        transactionAmt: 15,
+        transactionMemo: "Not cleared yet",
+        transactionPending: 1,
+        accountID,
+        categoryID: 1,
+      },
+    });
+    expect(transaction.ok()).toBe(true);
+    const { insertId: transactionID } = await transaction.json();
+
+    expect(await settingsAccount(page, accountID)).toMatchObject({ balance: 0, pendingBalance: 15 });
+    expect(await getJson(page, "account/balance")).toContainEqual(
+      expect.objectContaining({ accountID, balance: 0, pendingBalance: 15 }),
+    );
+    await openAccounts(page, 5);
+
+    // Remove it for the tests that follow
+    expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
+    await openAccounts(page, 4);
+  });
+
+  test("deleting an account sends its events to the session's other tabs, not back to its own", async ({ page }) => {
+    // The page's event stream carries its tab ID; the server skips that one
+    let tabId;
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/events") tabId = url.searchParams.get("tabId");
+    });
+    await openAccounts(page);
+    const accountID = await addAccount(page, "Echo");
+    await setStartingBalance(page, accountID, 40);
+    expect(tabId).toBeTruthy();
+
+    // Two more streams for this same session (same cookies): one as the
+    // page's own tab, one as another tab of the same browser
+    const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
+    const openStream = (query) =>
+      new Promise((resolve, reject) => {
+        const received = [];
+        const request = http.get(`http://localhost:${BACKEND_PORT}/api/events${query}`, { headers: { cookie } }, (response) => {
+          response.on("data", (chunk) => received.push(chunk.toString()));
+          resolve({ response, request, received });
+        });
+        request.on("error", reject);
+      });
+    const ownTab = await openStream(`?tabId=${encodeURIComponent(tabId)}`);
+    const otherTab = await openStream("?tabId=another-tab");
+    expect(ownTab.response.statusCode).toBe(200);
+    expect(otherTab.response.statusCode).toBe(200);
+
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect.poll(() => otherTab.received.join("")).toContain('"type":"delete","table":"account"');
+    await page.waitForTimeout(500);
+    ownTab.request.destroy();
+    otherTab.request.destroy();
+    expect(ownTab.received).toEqual([]);
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+  });
+
+  test("a delete that matches no active account is refused", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    for (const [id, status] of [
+      [undefined, 400],
+      ["3", 400],
+      [-1, 400],
+      [9999, 404],
+    ]) {
+      const response = await page.request.delete("/api/account", { data: { id } });
+      expect(response.status(), `id ${id}`).toBe(status);
+    }
+    expect(await getJson(page, "account")).toEqual(before);
+  });
+
+  test("a taken account name is refused with a clear message", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    const created = await page.request.post("/api/account", { data: { accountName: "Chequing" } });
+    expect(created.status()).toBe(400);
+    expect((await created.json()).error).toContain("already exists");
+    const renamed = await page.request.patch("/api/account", { data: { accountID: 3, accountName: "Chequing" } });
+    expect(renamed.status()).toBe(400);
+    // A starting balance alone is a valid change that needs no account update
+    const balance = await page.request.patch("/api/account", { data: { accountID: 3, startingBalance: 0 } });
+    expect(balance.ok()).toBe(true);
+    expect(await getJson(page, "account")).toEqual(before);
+  });
+
+  test("the API only lets an account's name, hidden, net worth and starting balance be changed", async ({ page }) => {
+    await openAccounts(page);
+    const cash = await settingsAccount(page, 3);
+    const before = await getJson(page, "account");
+    const patch = (data) => page.request.patch("/api/account", { data });
+
+    // Invalid values are refused and change nothing
+    for (const data of [
+      { accountName: "No ID" },
+      { accountID: "3", accountName: "Text ID" },
+      { accountID: 3, accountName: "" },
+      { accountID: 3, accountName: 5 },
+      { accountID: 3, accountHidden: "yes" },
+      { accountID: 3, accountInNetWorth: 2 },
+      { accountID: 3, startingBalance: "100" },
+    ])
+      expect((await patch(data)).status(), JSON.stringify(data)).toBe(400);
+    expect(await getJson(page, "account")).toEqual(before);
+
+    // Fields the server manages, and unknown ones, are ignored
+    const response = await patch({ accountID: 3, endTransactionID: 1, startTransactionID: 1, bogus: "x", accountHidden: true });
+    expect(response.ok()).toBe(true);
+    const after = (await getJson(page, "account")).find((account) => account.accountID === 3);
+    expect(after).toMatchObject({ endTransactionID: null, startTransactionID: null, accountHidden: 1 });
+    expect(await settingsAccount(page, 3)).toMatchObject({ accountName: "Cash", accountHidden: 1 });
+
+    // Put it back
+    expect((await patch({ accountID: 3, accountHidden: false })).ok()).toBe(true);
+    await openAccounts(page);
+    expect(await settingsAccount(page, 3)).toEqual(cash);
+  });
+
+  test("an account with only a starting balance asks before it is deleted; a zero balance doesn't", async ({ page }) => {
+    await openAccounts(page);
+    const empty = await addAccount(page, "Empty");
+    await byId(page, empty).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Account Has Balance" })).toBeHidden();
+
+    // A new row's temporary ID counts down from 0 for each page load
+    await openAccounts(page);
+    const funded = await addAccount(page, "Funded");
+    await setStartingBalance(page, funded, 40);
+    await byId(page, funded).getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog", { name: "Account Has Balance" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await settingsAccount(page, funded)).toBeDefined();
+
+    // Remove it for the tests that follow
+    await byId(page, funded).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+  });
+
+  test("a failed account change changes nothing, and a new account is created whole or not at all", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account/settings");
+    const transactions = await transactionCount(page);
+
+    // Name conflict together with a starting balance change
+    const patched = await page.request.patch("/api/account", {
+      data: { accountID: 3, accountName: "Chequing", startingBalance: 500 },
+    });
+    expect(patched.status()).toBe(400);
+    // Duplicate name with a starting balance on create
+    const created = await page.request.post("/api/account", {
+      data: { accountName: "Chequing", startingBalance: 500 },
+    });
+    expect(created.status()).toBe(400);
+    expect(await getJson(page, "account/settings")).toEqual(before);
+    expect(await transactionCount(page)).toBe(transactions);
+  });
+
+  test("POST /account only takes the whitelisted fields and refuses bad ones", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    const post = (data) => page.request.post("/api/account", { data });
+
+    for (const data of [
+      {},
+      { accountName: "" },
+      { accountName: 5 },
+      { accountName: "Bad", accountID: "7" },
+      { accountName: "Bad", accountID: -1 },
+      { accountName: "Bad", accountHidden: "yes" },
+      { accountName: "Bad", accountInNetWorth: 2 },
+      { accountName: "Bad", startingBalance: "100" },
+    ])
+      expect((await post(data)).status(), JSON.stringify(data)).toBe(400);
+    expect(await getJson(page, "account")).toEqual(before);
+
+    const response = await post({
+      accountName: "Whitelisted",
+      endTransactionID: 1,
+      startTransactionID: 1,
+      bogus: "x",
+      accountHidden: true,
+    });
+    expect(response.ok()).toBe(true);
+    const { insertId } = await response.json();
+    const account = (await getJson(page, "account")).find((row) => row.accountID === insertId);
+    expect(account).toMatchObject({
+      accountName: "Whitelisted",
+      endTransactionID: null,
+      startTransactionID: null,
+      accountHidden: 1,
+    });
+    expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+  });
+
+  test("a deleted account's name can be used again, and undoing the delete needs the name to be free", async ({ page }) => {
+    await openAccounts(page);
+    await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    const ended = (await getJson(page, "account")).find((account) => account.accountID === 3);
+    expect(ended.accountName).toBe("Cash (deleted)");
+    expect(ended.endTransactionID).not.toBeNull();
+
+    // The name is free, so a new account can take it
+    const newID = await addAccount(page, "Cash");
+    // Undoing the delete would make two accounts named Cash: refused
+    const refused = await page.request.post("/api/account", { data: { accountID: 3, accountName: "Cash" } });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).error).toContain("already exists");
+    expect((await getJson(page, "account")).find((account) => account.accountID === 3).endTransactionID).not.toBeNull();
+
+    // Once the name is free again, the delete is undone under the old name
+    expect((await page.request.delete("/api/account", { data: { id: newID } })).ok()).toBe(true);
+    const restored = await page.request.post("/api/account", { data: { accountID: 3, accountName: "Cash" } });
+    expect(restored.ok()).toBe(true);
+    expect((await getJson(page, "account")).find((account) => account.accountID === 3)).toMatchObject({
+      accountName: "Cash",
+      endTransactionID: null,
+    });
+    await openAccounts(page);
+    expect(await settingsAccount(page, 3)).toMatchObject({ accountName: "Cash" });
+  });
+
+  test("a second deleted account of the same name gets a numbered suffix", async ({ page }) => {
+    await openAccounts(page);
+    const names = [];
+    const created = [];
+    for (let n = 0; n < 2; n++) {
+      const { insertId } = await (await page.request.post("/api/account", { data: { accountName: "Twin" } })).json();
+      const transaction = await page.request.post("/api/transaction", {
+        data: { transactionDate: "2022-12-01", transactionAmt: 5, accountID: insertId, categoryID: 1, transactionMemo: "x" },
+      });
+      expect(transaction.ok()).toBe(true);
+      created.push({ insertId, transactionID: (await transaction.json()).insertId });
+      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+      names.push((await getJson(page, "account")).find((account) => account.accountID === insertId).accountName);
+    }
+    expect(names).toEqual(["Twin (deleted)", "Twin (deleted 2)"]);
+
+    // Remove them for the tests that follow
+    for (const { insertId, transactionID } of created) {
+      const restored = await page.request.post("/api/account", { data: { accountID: insertId, accountName: `Twin ${insertId}` } });
+      expect(restored.ok()).toBe(true);
+      expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+    }
+    await openAccounts(page, 4);
   });
 
   test("undo and redo cover renaming a vendor", async ({ page }) => {
@@ -1790,6 +2408,64 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(used).toBe(usedBefore);
   });
 
+  // The other session's grid keeps its own rows: a delete event removes the
+  // row, and a vendor or account that transactions use (only marked deleted,
+  // so the event is an update) must go too, and come back in full on an undo
+  test.describe("another session's deletes", () => {
+    const openWithObserver = (page, browser, path, count) =>
+      Promise.all([
+        openObserver(browser, {
+          reloadAfterSignIn: false,
+          path,
+          ready: (view) => expect(view.getByText(new RegExp(`of ${count}$`))).toBeVisible(),
+        }),
+        page.goto(path).then(() => expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible()),
+      ]);
+
+    test("a deleted vendor leaves the other grid, and comes back in full with an undo", async ({ page, browser }) => {
+      // FreshMart is used by transactions, so it is only marked deleted
+      const [{ context, observer }] = await openWithObserver(page, browser, "/settings/vendors", 3);
+      await expect(byId(observer, 1)).toContainText("FreshMart");
+
+      const deleted = waitForApi(page, "DELETE", "vendor");
+      await byId(page, 1).getByRole("button", { name: "Delete" }).click();
+      await deleted;
+      await expect(byId(observer, 1)).toHaveCount(0);
+      await expect(observer.getByText(/of 2$/)).toBeVisible();
+
+      await undoVendor(page, "Undo", "POST");
+      await expect(byId(observer, 1)).toContainText("FreshMart");
+      await expect(observer.getByText(/of 3$/)).toBeVisible();
+
+      // A vendor nothing uses is deleted for good (a delete event)
+      const vendorID = await addVendor(page, "Corner Shop");
+      await expect(byId(observer, vendorID)).toContainText("Corner Shop");
+      const removed = waitForApi(page, "DELETE", "vendor");
+      await byId(page, vendorID).getByRole("button", { name: "Delete" }).click();
+      await removed;
+      await expect(byId(observer, vendorID)).toHaveCount(0);
+      await expect(observer.getByText(/of 3$/)).toBeVisible();
+      await context.close();
+    });
+
+    test("a deleted account leaves the other grid, and comes back in full with an undo", async ({ page, browser }) => {
+      const [{ context, observer }] = await openWithObserver(page, browser, "/settings/accounts", 4);
+      await expect(byId(observer, 3)).toContainText("Cash");
+
+      await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+      const deleted = waitForApi(page, "DELETE", "account");
+      await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+      await deleted;
+      await expect(byId(observer, 3)).toHaveCount(0);
+      await expect(observer.getByText(/of 3$/)).toBeVisible();
+
+      await undoAccount(page, "Undo", "POST");
+      await expect(byId(observer, 3)).toContainText("Cash");
+      await expect(observer.getByText(/of 4$/)).toBeVisible();
+      await context.close();
+    });
+  });
+
   test("the API re-creates an account or vendor under an old ID only while the ID is free", async ({ page }) => {
     await openAccounts(page);
     const cash = await settingsAccount(page, 3);
@@ -1850,6 +2526,22 @@ test("changes from another session appear without reloading", { tag: "@transacti
   await context.close();
 });
 
+test("changes from another tab of the same browser appear without reloading", { tag: "@transactions" }, async ({ page, context }) => {
+  // Same context, so the same session cookie: only the per-tab ID tells the
+  // event stream whom to skip
+  await openTransactions(page, 34);
+  const otherTab = await context.newPage();
+  await otherTab.clock.setFixedTime(new Date(TEST_NOW));
+  await otherTab.goto("/transactions");
+  await expect(otherTab.getByText(/of 34$/)).toBeVisible();
+
+  await editMemo(page, "Sat, Oct 22, 2022", "Farmers market haul", "Farmers market");
+
+  await expect(row(otherTab, "Sat, Oct 22, 2022")).toContainText("Farmers market");
+  await expect(row(otherTab, "Sat, Oct 22, 2022")).not.toContainText("haul");
+  await otherTab.close();
+});
+
 // The event stream opens once the layout loader sees a signed-in user, so
 // signing in through the dialog starts live updates without a reload
 test("live updates work straight after signing in", { tag: "@transactions" }, async ({ page, browser }) => {
@@ -1861,6 +2553,41 @@ test("live updates work straight after signing in", { tag: "@transactions" }, as
   await editMemo(page, "Fri, Nov 18, 2022", "Team lunch", "Team lunch and coffee");
 
   await expect(row(observer, "Fri, Nov 18, 2022")).toContainText("Team lunch and coffee");
+  await context.close();
+});
+
+test("the account list's collapse button is named and hides the accounts", { tag: "@transactions" }, async ({ page }) => {
+  await page.goto("/transactions");
+  const collapse = page.getByRole("button", { name: "Collapse accounts" });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Chequing", { exact: true }).first()).toBeVisible();
+  await collapse.click();
+  const expand = page.getByRole("button", { name: "Expand accounts" });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expand.click();
+  await expect(page.getByRole("button", { name: "Collapse accounts" })).toBeVisible();
+});
+
+// The other session's grid keeps its own rows, so the delete event itself has
+// to remove the row. Undoing brings it back (an insert event) for later tests
+test("a transaction deleted in another session disappears without reloading", { tag: "@transactions" }, async ({ page, browser }) => {
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, { reloadAfterSignIn: true }),
+    openTransactions(page, 34),
+  ]);
+  await expect(shopRow(observer)).toHaveCount(1);
+
+  await shopRow(page).getByRole("button", { name: "more" }).click();
+  const deleted = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await deleted;
+
+  await expect(shopRow(observer)).toHaveCount(0);
+  await expect(observer.getByText(/of 33$/)).toBeVisible();
+
+  await undoRedo(page, "Undo", "POST");
+  await expect(shopRow(observer)).toHaveCount(1);
+  await expect(observer.getByText(/of 34$/)).toBeVisible();
   await context.close();
 });
 
@@ -1927,8 +2654,10 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await page.goto("/reports/account");
     await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
     const select = page.locator("#category-select"); // by id: with the menu open the page is aria-hidden
-    // (an empty multi-select shows no text: renderValue's "All Categories" is not used without displayEmpty)
-    await expect(select).not.toContainText("excluded");
+    // Nothing excluded: the field says so, and its label stays above the outline
+    await expect(select).toHaveText("All Categories");
+    await expect(page.locator("#category-select-label")).toHaveClass(/MuiInputLabel-shrink/);
+    await expect(page.locator("fieldset legend")).toHaveText("Filter Categories");
 
     await select.click();
     const options = page.getByRole("listbox").getByRole("option");
@@ -1951,7 +2680,7 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await options.first().click();
     await cleared;
     await expect(page).not.toHaveURL(/filterCategories/);
-    await expect(select).not.toContainText("excluded");
+    await expect(select).toHaveText("All Categories");
     await expect(options.first()).toHaveText("Select all");
 
     // A single category makes the toggle partial: "Select all" again
@@ -1959,4 +2688,105 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await expect(options.first()).toHaveText("Select all");
     await expect(page.getByRole("listbox").getByRole("checkbox", { checked: true })).toHaveCount(1);
   });
+});
+
+// Not valid row IDs: null used to pass the old isNaN check
+const INVALID_IDS = [null, 0, -1, "abc", 1.5, true, {}];
+
+async function expectInvalidIdsRefused(page, route, bodyOf, listPath, idOf) {
+  await page.goto("/");
+  const before = (await getJson(page, listPath)).map(idOf);
+  for (const id of INVALID_IDS) {
+    const response = await page.request.fetch(`/api/${route}`, { method: "DELETE", data: bodyOf(id) });
+    expect(response.status(), `${route} DELETE with ${JSON.stringify(id)}`).toBe(400);
+  }
+  const noID = await page.request.fetch(`/api/${route}`, { method: "DELETE", data: {} });
+  expect(noID.status()).toBe(400);
+  expect((await getJson(page, listPath)).map(idOf), "nothing was deleted").toEqual(before);
+}
+
+test("Budget Config turns an envelope's budget and frequency into a monthly amount", { tag: "@settings" }, async ({ page }) => {
+  await page.goto("/settings");
+  const envelope = row(page, "Emergency Fund");
+  const cell = (name) => envelope.locator(`[data-field="${name}"]`);
+  await expect(cell("categoryBudget")).toHaveText("$100.00");
+  await expect(cell("timeOpID")).toHaveText("Monthly");
+  await expect(cell("monthlyBudget")).toHaveText("$100.00");
+  await expect(page.getByText("$2,450.00")).toBeVisible();
+
+  // A yearly budget counts a twelfth a month, here and in what is left to allocate
+  await cell("timeOpID").dblclick();
+  await cell("timeOpID").getByRole("combobox").click();
+  await page.getByRole("option", { name: "Yearly", exact: true }).click();
+  const saved = waitForApi(page, "PATCH", "category");
+  await row(page, "Rent").getByRole("gridcell").first().click();
+  await saved;
+  await expect(cell("timeOpID")).toHaveText("Yearly");
+  await expect(cell("monthlyBudget")).toHaveText("$8.33");
+  await expect(page.getByText("$2,541.67")).toBeVisible();
+  const stored = async () => (await getJson(page, "category")).find((category) => category.categoryName === "Emergency Fund");
+  expect(await stored()).toMatchObject({ categoryBudget: 100, timeOpID: 1 });
+
+  // Weekly: $100 a week is $433.33 a month
+  await cell("timeOpID").dblclick();
+  await cell("timeOpID").getByRole("combobox").click();
+  await page.getByRole("option", { name: "Weekly", exact: true }).click();
+  const savedWeekly = waitForApi(page, "PATCH", "category");
+  await row(page, "Rent").getByRole("gridcell").first().click();
+  await savedWeekly;
+  await expect(cell("monthlyBudget")).toHaveText("$433.33");
+
+  // Put it back for the other tests
+  await send_patch(page, { categoryID: (await stored()).categoryID, timeOpID: 2 });
+  await page.reload();
+  await expect(cell("monthlyBudget")).toHaveText("$100.00");
+  await expect(page.getByText("$2,450.00")).toBeVisible();
+});
+
+async function send_patch(page, data) {
+  const response = await page.request.fetch("/api/category", { method: "PATCH", data });
+  expect(response.ok()).toBe(true);
+}
+
+test("net worth deletes refuse invalid IDs and delete nothing", { tag: "@net-worth" }, async ({ page }) => {
+  await expectInvalidIdsRefused(page, "networth", (id) => ({ id }), "networth", (r) => r.netWorthID);
+  await expectInvalidIdsRefused(
+    page,
+    "networth/category",
+    (id) => ({ id }),
+    "networth/category",
+    (r) => r.netWorthCatID
+  );
+});
+
+test("transaction and envelope transfer deletes refuse invalid IDs", { tag: ["@transactions", "@envelope-transfer"] }, async ({ page }) => {
+  await expectInvalidIdsRefused(page, "transaction", (id) => ({ id }), "transaction", (r) => r.transactionID);
+  await expectInvalidIdsRefused(
+    page,
+    "envelope-transfer",
+    (id) => ({ id }),
+    "envelope-transfer",
+    (r) => r.catTranID
+  );
+});
+
+test("vendor and envelope deletes refuse invalid IDs", { tag: "@settings" }, async ({ page }) => {
+  await expectInvalidIdsRefused(page, "vendor", (vendorID) => ({ vendorID }), "vendor", (r) => r.vendorID);
+  await expectInvalidIdsRefused(page, "category", (id) => ({ id }), "category", (r) => r.categoryID);
+});
+
+test("updates without a valid ID are refused", { tag: "@transactions" }, async ({ page }) => {
+  await page.goto("/");
+  const updates = [
+    ["transaction", "transactionID"],
+    ["envelope-transfer", "catTranID"],
+    ["vendor", "vendorID"],
+    ["category", "categoryID"],
+  ];
+  for (const [route, field] of updates) {
+    for (const id of [undefined, null, 0, "abc"]) {
+      const response = await page.request.fetch(`/api/${route}`, { method: "PATCH", data: { [field]: id } });
+      expect(response.status(), `${route} PATCH with ${JSON.stringify(id)}`).toBe(400);
+    }
+  }
 });

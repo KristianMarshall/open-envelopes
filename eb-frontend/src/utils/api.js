@@ -1,8 +1,24 @@
 import ApiError from "./ApiError";
+import { tabId } from "./tabId";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
+
+// One place decides what a 401 means: the session is gone. MainLayout
+// registers a handler that opens the sign-in dialog (and so closes the event
+// stream). The sign-in and registration calls are exempt, since their 401s
+// are answers to the form (wrong passkey, registration closed).
+let signedOutHandler = null;
+
+export const setSignedOutHandler = (handler) => {
+  signedOutHandler = handler;
+  return () => {
+    if (signedOutHandler === handler) signedOutHandler = null;
+  };
+};
+
+const isAuthFormUrl = (url) => /^\/?(login|register)(\/|$)/.test(url);
 
 export const fetchWrapper = async ({
   method = "GET",
@@ -29,6 +45,7 @@ export const fetchWrapper = async ({
       Accept: "application/json",
       "Content-Type": "application/json",
       "x-api-key": import.meta.env.VITE_APP_BACKEND_KEY,
+      "x-tab-id": tabId,
     },
     body: body && JSON.stringify(body),
     credentials: "include",
@@ -60,6 +77,9 @@ export const fetchWrapper = async ({
         break;
       default:
         break;
+    }
+    if (response.status === 401 && useApi && !isAuthFormUrl(url)) {
+      signedOutHandler?.();
     }
     throw new ApiError(response.status, message, json.errorCode);
   }

@@ -1,4 +1,5 @@
 import { fetchWrapper } from "../../utils/api";
+import { DateTime } from "luxon";
 import { buildMap } from "../../utils/common";
 
 export async function loader() {
@@ -7,7 +8,10 @@ export async function loader() {
       fetchWrapper({ url: "envelope-transfer" }),
       fetchWrapper({ url: "category" }),
       fetchWrapper({ url: "category/group" }),
-      fetchWrapper({ url: "envelope-transfer/autoTransfer" }),
+      fetchWrapper({
+        url: "envelope-transfer/autoTransfer",
+        searchParams: { date: DateTime.now().toISODate() },
+      }),
     ]);
 
   //remove "Transfer" category from categories

@@ -17,7 +17,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await categoryTable.createCategory(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -26,7 +26,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await categoryTable.updateCategory(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -35,7 +35,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await categoryTable.deleteCategory(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -53,7 +53,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await categoryTable.createCategoryGroup(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -63,7 +63,7 @@ router
       try {
         const result = await categoryTable.updateCategoryGroup(
           req.body,
-          req.sessionID
+          req.eventSourceID
         );
         res.send(result);
       } catch (error) {

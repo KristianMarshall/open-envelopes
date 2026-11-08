@@ -1,9 +1,11 @@
 const ApiError = require("../../utils/ApiError");
+const { parseId, parseISODate } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
   tableUpdate,
   tableDelete,
+  transactionWrapper,
   autoCatTransferSQL,
 } = require("../db");
 
@@ -33,6 +35,7 @@ function createCatTransfer(catTransfer, triggeringSessionID) {
 }
 
 function updateCatTransfer(catTransfer, triggeringSessionID) {
+  parseId(catTransfer?.catTranID, "Invalid Category Transfer ID provided.");
   return tableUpdate(tableName, catTransfer, "catTranID", triggeringSessionID);
 }
 
@@ -40,15 +43,38 @@ function deleteCatTransfer(id, triggeringSessionID) {
   return tableDelete(tableName, "catTranID", id, triggeringSessionID);
 }
 
-async function autoCatTransfer() {
-  const newCatTransfers = (await querySql(autoCatTransferSQL))[2];
+// The transfers "Got Paid" would make (the SELECT in AutoCatTrans.sql).
+// `date` is the user's local date (yyyy-MM-dd): the transfers' date and the
+// month they budget for.
+async function autoCatTransfer(date, connection) {
+  const today = parseISODate(date, "Invalid or missing date, use yyyy-MM-dd.");
+  const newCatTransfers = (
+    await querySql(autoCatTransferSQL, [today], connection)
+  )[5];
   return newCatTransfers;
 }
 
-async function autoCatTransferInsert() {
-  const insertCatTransfers = autoCatTransferSQL.replace("--", ""); //removed the comment on the insert statement
-  const newCatTransfers = (await querySql(insertCatTransfers))[2];
-  return newCatTransfers;
+/**
+ * Makes the "Got Paid" transfers: one row per transfer, all in one
+ * transaction, each through tableInsert so other sessions get an SSE event.
+ * Returns the created rows with their catTranIDs.
+ */
+async function autoCatTransferInsert(date, triggeringSessionID) {
+  const created = [];
+  await transactionWrapper(async (connection) => {
+    const transfers = await autoCatTransfer(date, connection);
+    for (const transfer of transfers) {
+      const data = { ...transfer };
+      const result = await tableInsert(
+        tableName,
+        data,
+        triggeringSessionID,
+        connection
+      );
+      created.push({ ...data, catTranID: result.insertId });
+    }
+  });
+  return created;
 }
 
 module.exports = {

@@ -17,6 +17,8 @@ import { Container } from "@mui/system";
 import { StateContext } from "../Context";
 import mainTheme from "../Theme/MainTheme";
 import { Login } from "../Pages/Login";
+import { fetchWrapper, setSignedOutHandler } from "../utils/api";
+import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
@@ -56,6 +58,11 @@ export default function MainLayout() {
     setSidebarOpen(isLarger);
   }
 
+  // Any 401 from the API (fetchWrapper, so loaders too) means the session
+  // expired: show the sign-in dialog, which also closes the stream. Signing in
+  // revalidates the page the user was on.
+  useEffect(() => setSignedOutHandler(() => setLoginOpen(true)), []);
+
   // The server refuses the stream while signed out, and EventSource doesn't
   // retry refused connections, so open it only while signed in. The login
   // dialog is open exactly while signed out (on load or after logging out),
@@ -66,6 +73,7 @@ export default function MainLayout() {
     if (!signedIn) return;
 
     const _url = new URL("/api/events", baseUrl);
+    _url.searchParams.set("tabId", tabId);
 
     if (port) {
       _url.port = port;
@@ -83,6 +91,17 @@ export default function MainLayout() {
     };
 
     eventSource.onerror = (event) => {
+      // EventSource can't see the status. A closed stream was refused, most
+      // likely because the session expired, so ask the API: its 401 opens the
+      // sign-in dialog.
+      if (eventSource.readyState === EventSource.CLOSED) {
+        // Still signed in: the stream failed for another reason, so report it
+        fetchWrapper({ url: "user" }).then(
+          () => console.error("EventSource failed:", event),
+          () => {},
+        );
+        return;
+      }
       console.error("EventSource failed:", event);
     };
 

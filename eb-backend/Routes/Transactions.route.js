@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { transactionTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
+const { parseId } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
 
 router
@@ -19,7 +20,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await transactionTable.createTransaction(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -28,19 +29,18 @@ router
     asyncHandler(async (req, res) => {
       const result = await transactionTable.updateTransaction(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body?.id === undefined || isNaN(req.body?.id))
-        throw new ApiError(400, "Invalid transaction ID provided.");
+      const id = parseId(req.body?.id, "Invalid transaction ID provided.");
 
       const result = await transactionTable.deleteTransaction(
-        req.body?.id,
-        req.sessionID
+        id,
+        req.eventSourceID
       );
 
       if (result.affectedRows === 0)

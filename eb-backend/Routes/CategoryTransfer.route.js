@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { catTransferTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
+const { parseId } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
 
 router
@@ -19,7 +20,7 @@ router
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.createCatTransfer(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(catTransfer);
     })
@@ -28,19 +29,21 @@ router
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.updateCatTransfer(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(catTransfer);
     })
   )
   .delete(
     asyncHandler(async (req, res) => {
-      if (req.body?.id === undefined || isNaN(req.body?.id))
-        throw new ApiError(400, "Invalid Category Transfer ID provided.");
+      const id = parseId(
+        req.body?.id,
+        "Invalid Category Transfer ID provided."
+      );
 
       const result = await catTransferTable.deleteCatTransfer(
-        req.body?.id,
-        req.sessionID
+        id,
+        req.eventSourceID
       );
 
       if (result.affectedRows === 0)
@@ -54,13 +57,18 @@ router
   .route("/envelope-transfer/autoTransfer")
   .get(
     asyncHandler(async (req, res) => {
-      const catTransfer = await catTransferTable.autoCatTransfer();
+      const catTransfer = await catTransferTable.autoCatTransfer(
+        req.query.date
+      );
       res.send(catTransfer);
     })
   )
   .post(
     asyncHandler(async (req, res) => {
-      const catTransfer = await catTransferTable.autoCatTransferInsert();
+      const catTransfer = await catTransferTable.autoCatTransferInsert(
+        req.body?.date,
+        req.eventSourceID
+      );
       res.send(catTransfer);
     })
   );

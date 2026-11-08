@@ -6,6 +6,8 @@
 //   - history.recordSave(savedRow, originalRow) from `processRowUpdate`
 //     (an edit, or the first save of a new row)
 //   - history.recordDelete(row) just before it removes a saved row
+//   - history.recordAdd(rows) after several saved rows were added to the grid
+//     at once (e.g. "Got Paid"): one step, undone and redone as a whole
 // Undoing or redoing a step saves it through the options' `save`, `restore`
 // and `remove`, so the server follows the grid. See "Undo and redo" in AGENTS.md.
 //
@@ -41,6 +43,7 @@ const isRedoShortcut = (event) =>
 const EDITED = "historyRowEdited";
 const CREATED = "historyRowCreated";
 const DELETED = "historyRowDeleted";
+const BATCH_CREATED = "historyRowsCreated";
 
 /**
  * Values are compared as a person would: a Luxon date and its ISO date string
@@ -165,13 +168,51 @@ function createRowHistory(getOptions) {
     store: (data) => data,
     validate: (data, direction) =>
       data.unsynced ||
-      rowExists(data.id) === (direction === "undo" ? existsAfter : !existsAfter),
+      rowExists(data.id) ===
+        (direction === "undo" ? existsAfter : !existsAfter),
     undo: step(existsAfter ? removeRow : restoreRow),
     redo: step(existsAfter ? restoreRow : removeRow),
   });
 
+  // Several rows created together: undo deletes them all, redo re-creates them
+  // all. If one fails the ones already done are put back, so the step stays
+  // all-or-nothing as far as the grid and the server are concerned.
+  const batchEach = async (rows, apply, revert) => {
+    const done = [];
+    try {
+      for (const entry of rows) {
+        await apply(entry);
+        done.push(entry);
+      }
+    } catch (error) {
+      for (const entry of done.reverse()) {
+        try {
+          await revert(entry);
+        } catch {
+          // best effort: the original error is the one to report
+        }
+      }
+      throw error;
+    }
+  };
+  const batchHandler = {
+    store: (data) => data,
+    validate: (data, direction) =>
+      data.unsynced ||
+      data.rows.every(
+        (entry) => rowExists(entry.id) === (direction === "undo"),
+      ),
+    undo: step((data) =>
+      batchEach(data.rows, (entry) => removeRow(entry), restoreRow),
+    ),
+    redo: step((data) =>
+      batchEach(data.rows, restoreRow, (entry) => removeRow(entry)),
+    ),
+  };
+
   return {
     historyEventHandlers: {
+      [BATCH_CREATED]: batchHandler,
       [EDITED]: editHandler,
       [CREATED]: existenceHandler(true),
       [DELETED]: existenceHandler(false),
@@ -191,6 +232,16 @@ function createRowHistory(getOptions) {
         }
       }
       if (Object.keys(changes).length > 0) publish(EDITED, { id, changes });
+    },
+    recordAdd: (rows) => {
+      if (rows.length === 0) return;
+      const getRowId = getOptions().getRowId;
+      publish(BATCH_CREATED, {
+        rows: rows.map((row) => {
+          const id = getRowId(row);
+          return { id, index: indexOf(id), row: { ...row } };
+        }),
+      });
     },
     recordDelete: (row) => {
       if (getOptions().isNewRow?.(row)) return;

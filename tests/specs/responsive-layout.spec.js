@@ -312,6 +312,24 @@ test.describe("top bar and toolbars", () => {
     await expect(page.getByRole("banner").getByRole("img", { name: "logo" })).toBeVisible();
   });
 
+  test("the top bar logo keeps its spacing and the account menu's Settings opens Settings", { tag: "@layout" }, async ({ page }, testInfo) => {
+    const device = deviceOf(testInfo);
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
+    const logo = page.getByRole("banner").getByRole("img", { name: "logo" });
+    // .25rem round it below sm (600px), .5rem above, and always 1rem below
+    const side = device.width < 600 ? 4 : 8;
+    const margins = await logo.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft];
+    });
+    expect(margins).toEqual([`${side}px`, `${side}px`, "16px", `${side}px`]);
+
+    await press(page.getByRole("button", { name: "account of current user" }), device);
+    await press(page.getByRole("menuitem", { name: "Settings" }), device);
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole("menu")).toBeHidden();
+  });
+
   // Grids with labelled toolbar buttons: below 600px they are icons (named by
   // aria-label, with a tooltip) so the toolbar fits
   for (const [pageName, buttons] of [

@@ -6,6 +6,7 @@ import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
 import { StateContext } from "../../Context";
 import AutocompleteEditTextField from "./AutocompleteEditTextField";
+import keepEnterInList from "./keepEnterInList";
 
 const filter = createFilterOptions({ trim: true });
 
@@ -64,16 +65,16 @@ export function NetWorthEditCell(props) {
       //autoComplete
       //includeInputInList
       clearOnEscape
+      onKeyDown={keepEnterInList}
       autoHighlight
       fullWidth
-      freeSolo
-      clearOnBlur
-      selectOnFocus
-      value={netWorthCategoryMap[value] || ""}
-      isOptionEqualToValue={(option, value) => {
-        if (typeof value === "string") return option.netWorthCatName === value;
-        return option.netWorthCatID === value?.netWorthCatID;
-      }}
+      // Not freeSolo: new items come from the "Create new" options, and in
+      // freeSolo Material UI makes Enter commit the typed text instead of the
+      // highlighted option
+      value={netWorthCategoryMap[value] ?? null}
+      isOptionEqualToValue={(option, value) =>
+        option.netWorthCatID === value?.netWorthCatID
+      }
       onChange={(e, value, reason) => handleChange(value, reason)}
       // Assets then liabilities, so that each group is contiguous. Hidden items
       // are left out unless the entry already belongs to one.
@@ -96,9 +97,6 @@ export function NetWorthEditCell(props) {
         option.netWorthCatID ?? `new-${option.netWorthCatType}`
       }
       getOptionLabel={(option) => {
-        if (typeof option === "string") {
-          return option;
-        }
         // Add "xxx" option created dynamically
         if (option.inputValue) {
           return option.inputValue;

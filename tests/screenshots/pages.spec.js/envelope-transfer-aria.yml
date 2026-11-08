@@ -9,156 +9,193 @@
     - textbox "Search transfers"
   - grid:
     - rowgroup:
-      - row "Date Amount From Envelope To Envelope Memo":
+      - row "Date Amount From Envelope To Envelope Memo Extra":
         - columnheader "Date"
         - columnheader "Amount"
         - columnheader "From Envelope"
         - columnheader "To Envelope"
         - columnheader "Memo"
+        - columnheader "Extra"
         - columnheader
     - rowgroup:
-      - row "Thu, Dec 01, 2022 $50.00 Available to Budget Emergency Fund Auto Transfer 1 more":
+      - row "Thu, Dec 01, 2022 $50.00 Available to Budget Emergency Fund Auto Transfer 1 no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$50.00"
         - gridcell "Available to Budget"
         - gridcell "Emergency Fund"
         - gridcell "Auto Transfer 1"
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $75.00 Available to Budget Vacation Auto Transfer 1 more":
+      - row "Thu, Dec 01, 2022 $75.00 Available to Budget Vacation Auto Transfer 1 no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$75.00"
         - gridcell "Available to Budget"
         - gridcell "Vacation"
         - gridcell "Auto Transfer 1"
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $60.00 Available to Budget Dining Out Auto Transfer 1 more":
+      - row "Thu, Dec 01, 2022 $60.00 Available to Budget Dining Out Auto Transfer 1 no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$60.00"
         - gridcell "Available to Budget"
         - gridcell "Dining Out"
         - gridcell "Auto Transfer 1"
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $225.00 Available to Budget Groceries Auto Transfer 1 more":
+      - row "Thu, Dec 01, 2022 $225.00 Available to Budget Groceries Auto Transfer 1 no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$225.00"
         - gridcell "Available to Budget"
         - gridcell "Groceries"
         - gridcell "Auto Transfer 1"
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $40.00 Available to Budget Internet Auto Transfer 1 more":
+      - row "Thu, Dec 01, 2022 $40.00 Available to Budget Internet Auto Transfer 1 no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$40.00"
         - gridcell "Available to Budget"
         - gridcell "Internet"
         - gridcell "Auto Transfer 1"
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $600.00 Available to Budget Rent Auto Transfer 1 more":
+      - row "Thu, Dec 01, 2022 $600.00 Available to Budget Rent Auto Transfer 1 no more":
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$600.00"
         - gridcell "Available to Budget"
         - gridcell "Rent"
         - gridcell "Auto Transfer 1"
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sun, Nov 20, 2022 $30.00 Groceries Dining Out Extra more":
+      - row "Sun, Nov 20, 2022 $30.00 Groceries Dining Out Extra yes more":
         - gridcell "Sun, Nov 20, 2022"
         - gridcell "$30.00"
         - gridcell "Groceries"
         - gridcell "Dining Out"
         - gridcell "Extra"
+        - gridcell "yes":
+          - img "yes"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $100.00 Available to Budget Emergency Fund more":
+      - row "Tue, Nov 01, 2022 $100.00 Available to Budget Emergency Fund no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$100.00"
         - gridcell "Available to Budget"
         - gridcell "Emergency Fund"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $150.00 Available to Budget Vacation more":
+      - row "Tue, Nov 01, 2022 $150.00 Available to Budget Vacation no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$150.00"
         - gridcell "Available to Budget"
         - gridcell "Vacation"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $120.00 Available to Budget Dining Out more":
+      - row "Tue, Nov 01, 2022 $120.00 Available to Budget Dining Out no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$120.00"
         - gridcell "Available to Budget"
         - gridcell "Dining Out"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $450.00 Available to Budget Groceries more":
+      - row "Tue, Nov 01, 2022 $450.00 Available to Budget Groceries no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$450.00"
         - gridcell "Available to Budget"
         - gridcell "Groceries"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $80.00 Available to Budget Internet more":
+      - row "Tue, Nov 01, 2022 $80.00 Available to Budget Internet no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$80.00"
         - gridcell "Available to Budget"
         - gridcell "Internet"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $1,200.00 Available to Budget Rent more":
+      - row "Tue, Nov 01, 2022 $1,200.00 Available to Budget Rent no more":
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$1,200.00"
         - gridcell "Available to Budget"
         - gridcell "Rent"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $100.00 Available to Budget Emergency Fund more":
+      - row "Sat, Oct 01, 2022 $100.00 Available to Budget Emergency Fund no more":
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$100.00"
         - gridcell "Available to Budget"
         - gridcell "Emergency Fund"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $150.00 Available to Budget Vacation more":
+      - row "Sat, Oct 01, 2022 $150.00 Available to Budget Vacation no more":
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$150.00"
         - gridcell "Available to Budget"
         - gridcell "Vacation"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $120.00 Available to Budget Dining Out more":
+      - row "Sat, Oct 01, 2022 $120.00 Available to Budget Dining Out no more":
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$120.00"
         - gridcell "Available to Budget"
         - gridcell "Dining Out"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $450.00 Available to Budget Groceries more":
+      - row "Sat, Oct 01, 2022 $450.00 Available to Budget Groceries no more":
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$450.00"
         - gridcell "Available to Budget"
         - gridcell "Groceries"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $80.00 Available to Budget Internet more":
+      - row "Sat, Oct 01, 2022 $80.00 Available to Budget Internet no more":
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$80.00"
         - gridcell "Available to Budget"
         - gridcell "Internet"
         - gridcell
+        - gridcell "no":
+          - img "no"
         - gridcell "more":
           - button "more"
   - paragraph: 1–18 of 25
@@ -168,7 +205,7 @@
     - listitem:
       - heading "Accounts" [level=5]
       - button "Pending"
-      - button
+      - button "Collapse accounts" [expanded]
     - listitem: Chequing $10,990.64
     - listitem: Savings $10,500.00
     - listitem: Cash $51.32

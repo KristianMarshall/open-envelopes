@@ -4,6 +4,7 @@ import { useLoaderData } from "react-router";
 import { GroupHeader, GroupItems } from "./AutocompleteGroups";
 import AutocompleteEditTextField from "./AutocompleteEditTextField";
 import autocompleteEditCellSx from "./autocompleteEditCellSx";
+import keepEnterInList from "./keepEnterInList";
 
 const filterOptions = createFilterOptions();
 
@@ -26,6 +27,7 @@ export function CategoryEditCell(props) {
       //autoComplete //Don't seem to work?
       //includeInputInList //Don't seem to work?
       clearOnEscape
+      onKeyDown={keepEnterInList}
       openOnFocus
       autoHighlight
       size="small"
