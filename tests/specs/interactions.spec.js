@@ -2039,23 +2039,34 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await openAccounts(page, 4);
   });
 
-  test("deleting an account sends no delete event back to the session that deleted it", async ({ page }) => {
+  test("deleting an account sends its events to the session's other tabs, not back to its own", async ({ page }) => {
+    // The page's event stream carries its tab ID; the server skips that one
+    let tabId;
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/events") tabId = url.searchParams.get("tabId");
+    });
     await openAccounts(page);
     const accountID = await addAccount(page, "Echo");
     await setStartingBalance(page, accountID, 40);
+    expect(tabId).toBeTruthy();
 
-    // A second event stream for this same session (same cookies): the server
-    // must skip it, since the session made the change itself
+    // Two more streams for this same session (same cookies): one as the
+    // page's own tab, one as another tab of the same browser
     const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
-    const received = [];
-    const stream = await new Promise((resolve, reject) => {
-      const request = http.get(`http://localhost:${BACKEND_PORT}/api/events`, { headers: { cookie } }, (response) => {
-        response.on("data", (chunk) => received.push(chunk.toString()));
-        resolve({ response, request });
+    const openStream = (query) =>
+      new Promise((resolve, reject) => {
+        const received = [];
+        const request = http.get(`http://localhost:${BACKEND_PORT}/api/events${query}`, { headers: { cookie } }, (response) => {
+          response.on("data", (chunk) => received.push(chunk.toString()));
+          resolve({ response, request, received });
+        });
+        request.on("error", reject);
       });
-      request.on("error", reject);
-    });
-    expect(stream.response.statusCode).toBe(200);
+    const ownTab = await openStream(`?tabId=${encodeURIComponent(tabId)}`);
+    const otherTab = await openStream("?tabId=another-tab");
+    expect(ownTab.response.statusCode).toBe(200);
+    expect(otherTab.response.statusCode).toBe(200);
 
     await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
@@ -2064,9 +2075,11 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await deleted;
     await deletedRefresh;
     await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect.poll(() => otherTab.received.join("")).toContain('"type":"delete","table":"account"');
     await page.waitForTimeout(500);
-    stream.request.destroy();
-    expect(received).toEqual([]);
+    ownTab.request.destroy();
+    otherTab.request.destroy();
+    expect(ownTab.received).toEqual([]);
     await page.reload();
     await expect(page.getByText(/of 4$/)).toBeVisible();
   });
