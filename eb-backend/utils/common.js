@@ -1,3 +1,4 @@
+const { DateTime } = require("luxon");
 const ApiError = require("./ApiError");
 
 const rotateArray = (arr, count) => {
@@ -40,8 +41,29 @@ const parseId = (value, message = "Invalid ID provided.") => {
   return id;
 };
 
+/**
+ * Reads a calendar date (`yyyy-MM-dd`) from a request, e.g. the date on the
+ * user's own clock. Anything else, including a full timestamp or a date that
+ * doesn't exist (2022-02-30), is refused.
+ *
+ * @param {*} value
+ * @param {string} message - The error message when the value isn't a date
+ * @returns {string} The date, as given
+ * @throws {ApiError} 400 when the value isn't a valid `yyyy-MM-dd` date
+ */
+const parseISODate = (value, message = "Invalid date provided.") => {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    !DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).isValid
+  )
+    throw new ApiError(400, message);
+  return value;
+};
+
 module.exports = {
   rotateArray,
   parseId,
+  parseISODate,
   toBoolean,
 };

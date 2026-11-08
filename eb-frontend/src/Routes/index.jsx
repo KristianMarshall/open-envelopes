@@ -26,6 +26,7 @@ export const mainRoutes = [
     loader: mainLayoutLoader,
     children: [
       {
+        id: "sidebar",
         loader: rightSidebarLoader,
         errorElement: <Error />,
         element: <RightSidebarLayout />,

@@ -1,5 +1,5 @@
 const ApiError = require("../../utils/ApiError");
-const { parseId } = require("../../utils/common");
+const { parseId, parseISODate } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
@@ -43,11 +43,14 @@ function deleteCatTransfer(id, triggeringSessionID) {
   return tableDelete(tableName, "catTranID", id, triggeringSessionID);
 }
 
-// The transfers "Got Paid" would make (the SELECT in AutoCatTrans.sql)
-async function autoCatTransfer(connection) {
+// The transfers "Got Paid" would make (the SELECT in AutoCatTrans.sql).
+// `date` is the user's local date (yyyy-MM-dd): the transfers' date and the
+// month they budget for.
+async function autoCatTransfer(date, connection) {
+  const today = parseISODate(date, "Invalid or missing date, use yyyy-MM-dd.");
   const newCatTransfers = (
-    await querySql(autoCatTransferSQL, undefined, connection)
-  )[2];
+    await querySql(autoCatTransferSQL, [today], connection)
+  )[5];
   return newCatTransfers;
 }
 
@@ -56,10 +59,10 @@ async function autoCatTransfer(connection) {
  * transaction, each through tableInsert so other sessions get an SSE event.
  * Returns the created rows with their catTranIDs.
  */
-async function autoCatTransferInsert(triggeringSessionID) {
+async function autoCatTransferInsert(date, triggeringSessionID) {
   const created = [];
   await transactionWrapper(async (connection) => {
-    const transfers = await autoCatTransfer(connection);
+    const transfers = await autoCatTransfer(date, connection);
     for (const transfer of transfers) {
       const data = { ...transfer };
       const result = await tableInsert(

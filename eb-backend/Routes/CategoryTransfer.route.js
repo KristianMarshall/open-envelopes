@@ -57,13 +57,16 @@ router
   .route("/envelope-transfer/autoTransfer")
   .get(
     asyncHandler(async (req, res) => {
-      const catTransfer = await catTransferTable.autoCatTransfer();
+      const catTransfer = await catTransferTable.autoCatTransfer(
+        req.query.date
+      );
       res.send(catTransfer);
     })
   )
   .post(
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.autoCatTransferInsert(
+        req.body?.date,
         req.eventSourceID
       );
       res.send(catTransfer);

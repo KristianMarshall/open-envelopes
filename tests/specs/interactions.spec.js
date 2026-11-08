@@ -620,6 +620,32 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     expect(await storedTransfer(page, 24)).toEqual(before);
   });
 
+  test("the Extra checkbox is saved and undone like any other field", async ({ page }) => {
+    await openTransfers(page, 25);
+    const transfer = transferRow(page);
+    const extraCell = transfer.locator('[data-field="catTranExtra"]');
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
+
+    await transfer.getByRole("gridcell").nth(4).dblclick();
+    await transfer.getByRole("checkbox").check();
+    await saveTransfer(page);
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
+
+    await undoRedoTransfer(page, "Undo");
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
+    await expect(extraCell.locator("svg")).not.toHaveAttribute("data-testid", "CheckIcon");
+
+    await undoRedoTransfer(page, "Redo");
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
+
+    await undoRedoTransfer(page, "Undo");
+    expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
+    await page.reload();
+    await expect.poll(() => rowText(transferRow(page))).toBe(ORIGINAL);
+  });
+
   test("undo and redo of an added transfer", async ({ page }) => {
     await openTransfers(page, 25);
     await page.getByRole("button", { name: "Add row" }).click();
@@ -702,7 +728,7 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   ]);
 
   // A transfer added in the grid keeps its temporary grid ID, so Got Paid must
-  // not add it a second time. "Extra" transfers don't count towards the
+  // not add it a second time. Transfers marked Extra don't count towards the
   // auto transfer amounts.
   await page.getByRole("button", { name: "Add row" }).click();
   const newRow = page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
@@ -710,7 +736,8 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await page.keyboard.type("5");
   await newRow.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
   await page.getByRole("option", { name: "Vacation", exact: true }).click();
-  await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Extra");
+  await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Five extra");
+  await newRow.getByRole("checkbox").check();
   const created = waitForApi(page, "POST", "envelope-transfer");
   await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
   await created;
@@ -724,7 +751,7 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   });
   const storedIDs = async () => (await getJson(page, "envelope-transfer")).map((transfer) => transfer.catTranID).sort();
   await expect(gotPaid).toHaveAccessibleDescription(/^Requires \$/);
-  // (the $5 "Extra" transfer has reached the sidebar)
+  // (the $5 Extra transfer has reached the sidebar)
   await expect(sidebarItem(page, "Available to Budget")).toContainText("$20,395.00");
   const balancesBefore = await balances(page);
   const idsBefore = await storedIDs();
@@ -732,6 +759,8 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await gotPaid.click();
   await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
   await expect(page.getByText(/of 32$/)).toBeVisible();
+  // Available to Budget covered it, so nothing was asked
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   // The other session gets the transfers from the events, no reload
   await expect(observer.getByText(/of 32$/)).toBeVisible();
   await expect(row(observer, "Tue, Dec 20, 2022 \\$600\\.00 Available to Budget Rent Auto Transfer 2")).toBeVisible();
@@ -763,11 +792,11 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await expect(gotPaid).toHaveAccessibleDescription("No transfers to make");
   await expect.poll(() => balances(page)).toEqual(balancesAfter);
   expect(await storedIDs()).toEqual(idsAfter);
-  // (the seed has an older "Extra" transfer too)
+  // (the seed has an older Extra transfer too)
   const extra = page
     .getByRole("row")
     .filter({ has: page.getByRole("gridcell", { name: "$5.00", exact: true }) })
-    .filter({ has: page.getByRole("gridcell", { name: "Extra", exact: true }) });
+    .filter({ has: page.getByRole("gridcell", { name: "Five extra", exact: true }) });
   await expect(extra).toHaveCount(1);
 
   // Remove it again for the next test
@@ -790,6 +819,191 @@ test("Got Paid made the month's second auto transfer", { tag: "@envelope-transfe
   await expect(page.getByRole("button", { name: "Got Paid" })).toHaveAccessibleDescription(
     "No transfers to make",
   );
+});
+
+// Got Paid's rules, through the API. "Today" is 2022-12-20 and December's two
+// auto transfers have run, so no paycheques are left this month. The test
+// creates its own envelopes and removes everything it made.
+test.describe("Got Paid rules", { tag: "@envelope-transfer" }, () => {
+  const send = async (page, method, path, data) => {
+    const response = await page.request.fetch(`/api/${path}`, { method, data });
+    expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
+    return response.json();
+  };
+  const preview = (page, date) => getJson(page, `envelope-transfer/autoTransfer?date=${date}`);
+  const gotPaid = (page, date) => send(page, "POST", "envelope-transfer/autoTransfer", { date });
+  // { envelopeID: amount }
+  const amounts = (transfers) => Object.fromEntries(transfers.map((t) => [t.toCategoryID, t.catTranAmt]));
+  const envelope = async (page, categoryName, categoryBudget, extra = {}) =>
+    (await send(page, "POST", "category", { categoryName, categoryBudget, catGroupID: 4, timeOpID: 2, ...extra }))
+      .insertId;
+  const transfer = async (page, from, to, catTranAmt, extra = {}) =>
+    (
+      await send(page, "POST", "envelope-transfer", {
+        catTranDate: "2022-12-05",
+        catTranAmt,
+        fromCategoryID: from,
+        toCategoryID: to,
+        catTranMemo: "GP setup",
+        ...extra,
+      })
+    ).insertId;
+
+  test("sends shortfalls only, once paycheques run out and across months", async ({ page }) => {
+    const transferIDs = [];
+    const envelopeIDs = [];
+    const rent = 3;
+    try {
+      const make = async (...args) => {
+        const id = await envelope(page, ...args);
+        envelopeIDs.push(id);
+        return id;
+      };
+      const move = async (...args) => {
+        transferIDs.push(await transfer(page, ...args));
+      };
+      const yearly = await make("GP Yearly", 1200, { timeOpID: 1 });
+      const hidden = await make("GP Hidden", 50, { categoryHidden: true });
+      const deleted = await make("GP Deleted", 50, { categoryDeleted: true });
+      const movedOut = await make("GP Out", 100);
+      const over = await make("GP Over", 50);
+      const extra = await make("GP Extra", 100);
+      const odd = await make("GP Odd", 100.01);
+      // GP Out: $100 in, $30 out this month, so $70 net and $30 short
+      await move(1, movedOut, 100);
+      await move(movedOut, rent, 30);
+      // GP Over: already $30 over budget
+      await move(1, over, 80);
+      // GP Extra: its $100 is Extra, so it doesn't count and it is still $100 short
+      await move(1, extra, 100, { catTranExtra: true });
+
+      // No paycheques left: each short envelope gets its whole shortfall, in
+      // the user's date. The yearly budget counts as $100 a month; the full,
+      // over-budget, hidden and deleted envelopes get nothing.
+      const december = await preview(page, "2022-12-20");
+      expect(amounts(december)).toEqual({ [yearly]: 100, [movedOut]: 30, [extra]: 100, [odd]: 100.01 });
+      for (const t of december) {
+        expect(t).toMatchObject({ catTranDate: "2022-12-20", fromCategoryID: 1, catTranMemo: "Auto Transfer 3" });
+      }
+      expect(Object.keys(amounts(december))).not.toContain(String(hidden));
+      expect(Object.keys(amounts(december))).not.toContain(String(deleted));
+      expect(Object.keys(amounts(december))).not.toContain(String(over));
+      // The same month on its last day
+      expect(amounts(await preview(page, "2022-12-31"))).toEqual(amounts(december));
+
+      const clicked = await gotPaid(page, "2022-12-20");
+      transferIDs.push(...clicked.map((t) => t.catTranID));
+      expect(amounts(clicked)).toEqual(amounts(december));
+      // Another click: every envelope is full or over, so nothing is sent
+      expect(await gotPaid(page, "2022-12-20")).toEqual([]);
+      expect(await preview(page, "2022-12-20")).toEqual([]);
+
+      // January starts a new month: two paycheques, so half of each monthly
+      // amount, and the first click is Auto Transfer 1
+      const january = await preview(page, "2023-01-10");
+      const first = amounts(january);
+      expect(first).toMatchObject({ [rent]: 600, [yearly]: 50, [movedOut]: 50, [over]: 25, [extra]: 50, [odd]: 50.01 });
+      expect(Object.keys(first)).not.toContain(String(hidden));
+      expect(Object.keys(first)).not.toContain(String(deleted));
+      for (const t of january) {
+        expect(t).toMatchObject({ catTranDate: "2023-01-10", catTranMemo: "Auto Transfer 1" });
+      }
+      const firstClick = await gotPaid(page, "2023-01-10");
+      transferIDs.push(...firstClick.map((t) => t.catTranID));
+      expect(amounts(firstClick)).toEqual(first);
+      // The second takes the remainder, so the month's total is exact
+      const secondClick = await gotPaid(page, "2023-01-10");
+      transferIDs.push(...secondClick.map((t) => t.catTranID));
+      expect(secondClick.every((t) => t.catTranMemo === "Auto Transfer 2")).toBe(true);
+      expect(amounts(secondClick)[odd]).toBe(50);
+      expect(amounts(secondClick)[rent]).toBe(600);
+      expect(amounts(secondClick)[over]).toBe(25);
+      // A third click sends nothing to the full envelopes
+      expect(await gotPaid(page, "2023-01-10")).toEqual([]);
+      // The rows are in the list with the date that was sent
+      const stored = await getJson(page, "envelope-transfer");
+      const oddJanuary = stored.filter((t) => t.toCategoryID === odd && t.catTranDate === "2023-01-10");
+      expect(oddJanuary.map((t) => t.catTranAmt)).toEqual([50, 50.01]);
+      expect(oddJanuary.every((t) => t.catTranExtra === 0)).toBe(true);
+    } finally {
+      for (const id of transferIDs) await page.request.fetch("/api/envelope-transfer", { method: "DELETE", data: { id } });
+      for (const id of envelopeIDs) await page.request.fetch("/api/category", { method: "DELETE", data: { id } });
+    }
+    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
+    expect(await preview(page, "2022-12-20")).toEqual([]);
+  });
+
+  test("refuses a missing or invalid date", async ({ page }) => {
+    for (const date of ["", "2022-12-20T23:30:00.000Z", "2022-02-30", "20221220", "tomorrow"]) {
+      const response = await page.request.get(`/api/envelope-transfer/autoTransfer?date=${date}`);
+      expect(response.status(), `GET date=${date}`).toBe(400);
+    }
+    expect((await page.request.get("/api/envelope-transfer/autoTransfer")).status()).toBe(400);
+    for (const data of [{}, { date: "2022-02-30" }, { date: "2022-12-20T10:00:00Z" }, { date: 20221220 }]) {
+      const response = await page.request.post("/api/envelope-transfer/autoTransfer", { data });
+      expect(response.status(), `POST ${JSON.stringify(data)}`).toBe(400);
+    }
+    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
+  });
+
+  test("asks before sending more than Available to Budget has, and the button waits for the click to finish", async ({
+    page,
+  }) => {
+    const envelopeID = await envelope(page, "GP Big", 100000);
+    let createdIDs = [];
+    try {
+      await page.goto("/envelope-transfer");
+      await expect(page.getByText(/of 31$/)).toBeVisible();
+      const gotPaidButton = page.getByRole("button", { name: "Got Paid" });
+      await expect(gotPaidButton).toHaveAccessibleDescription(/^Requires \$100,000\.00 in Available to Budget$/);
+      await expect(sidebarItem(page, "Available to Budget")).toContainText("$19,350.00");
+
+      // Cancel makes no transfers
+      await gotPaidButton.click();
+      const dialog = page.getByRole("dialog", { name: "Available to Budget is short" });
+      await expect(dialog).toContainText(
+        "Available to Budget has $19,350.00; Got Paid needs $100,000.00. Transfer anyway?",
+      );
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText(/of 31$/)).toBeVisible();
+      expect((await getJson(page, "envelope-transfer")).length).toBe(31);
+
+      // Transfer anyway: the click sends the user's date, and the button is
+      // disabled until it is done, so a second click can't send a second one
+      const posts = [];
+      await page.route("**/api/envelope-transfer/autoTransfer", async (route) => {
+        if (route.request().method() === "POST") {
+          posts.push(route.request().postDataJSON());
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        await route.continue();
+      });
+      await gotPaidButton.click();
+      await dialog.getByRole("button", { name: "Transfer anyway" }).click();
+      await expect(gotPaidButton).toBeDisabled();
+      await gotPaidButton.click({ force: true });
+      await expect(page.getByText(/of 32$/)).toBeVisible();
+      await expect(gotPaidButton).toBeEnabled();
+      expect(posts).toEqual([{ date: "2022-12-20" }]);
+      const newRow = row(page, "Tue, Dec 20, 2022 \\$100,000\\.00 Available to Budget GP Big Auto Transfer 3");
+      await expect(newRow).toBeVisible();
+      createdIDs = (await getJson(page, "envelope-transfer"))
+        .filter((t) => t.toCategoryID === envelopeID)
+        .map((t) => t.catTranID);
+      expect(createdIDs).toHaveLength(1);
+
+      // Undo removes it
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByText(/of 31$/)).toBeVisible();
+      createdIDs = [];
+      await expect(gotPaidButton).toHaveAccessibleDescription(/^Requires \$100,000\.00/);
+    } finally {
+      for (const id of createdIDs) await page.request.fetch("/api/envelope-transfer", { method: "DELETE", data: { id } });
+      await page.request.fetch("/api/category", { method: "DELETE", data: { id: envelopeID } });
+    }
+    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
+  });
 });
 
 // A figure from the row above the net worth chart
@@ -2450,6 +2664,49 @@ async function expectInvalidIdsRefused(page, route, bodyOf, listPath, idOf) {
   const noID = await page.request.fetch(`/api/${route}`, { method: "DELETE", data: {} });
   expect(noID.status()).toBe(400);
   expect((await getJson(page, listPath)).map(idOf), "nothing was deleted").toEqual(before);
+}
+
+test("Budget Config turns an envelope's budget and frequency into a monthly amount", { tag: "@settings" }, async ({ page }) => {
+  await page.goto("/settings");
+  const envelope = row(page, "Emergency Fund");
+  const cell = (name) => envelope.locator(`[data-field="${name}"]`);
+  await expect(cell("categoryBudget")).toHaveText("$100.00");
+  await expect(cell("timeOpID")).toHaveText("Monthly");
+  await expect(cell("monthlyBudget")).toHaveText("$100.00");
+  await expect(page.getByText("$2,450.00")).toBeVisible();
+
+  // A yearly budget counts a twelfth a month, here and in what is left to allocate
+  await cell("timeOpID").dblclick();
+  await cell("timeOpID").getByRole("combobox").click();
+  await page.getByRole("option", { name: "Yearly", exact: true }).click();
+  const saved = waitForApi(page, "PATCH", "category");
+  await row(page, "Rent").getByRole("gridcell").first().click();
+  await saved;
+  await expect(cell("timeOpID")).toHaveText("Yearly");
+  await expect(cell("monthlyBudget")).toHaveText("$8.33");
+  await expect(page.getByText("$2,541.67")).toBeVisible();
+  const stored = async () => (await getJson(page, "category")).find((category) => category.categoryName === "Emergency Fund");
+  expect(await stored()).toMatchObject({ categoryBudget: 100, timeOpID: 1 });
+
+  // Weekly: $100 a week is $433.33 a month
+  await cell("timeOpID").dblclick();
+  await cell("timeOpID").getByRole("combobox").click();
+  await page.getByRole("option", { name: "Weekly", exact: true }).click();
+  const savedWeekly = waitForApi(page, "PATCH", "category");
+  await row(page, "Rent").getByRole("gridcell").first().click();
+  await savedWeekly;
+  await expect(cell("monthlyBudget")).toHaveText("$433.33");
+
+  // Put it back for the other tests
+  await send_patch(page, { categoryID: (await stored()).categoryID, timeOpID: 2 });
+  await page.reload();
+  await expect(cell("monthlyBudget")).toHaveText("$100.00");
+  await expect(page.getByText("$2,450.00")).toBeVisible();
+});
+
+async function send_patch(page, data) {
+  const response = await page.request.fetch("/api/category", { method: "PATCH", data });
+  expect(response.ok()).toBe(true);
 }
 
 test("net worth deletes refuse invalid IDs and delete nothing", { tag: "@net-worth" }, async ({ page }) => {

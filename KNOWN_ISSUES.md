@@ -38,6 +38,20 @@ edit cell's plain format is intended.
 - **A loader racing a sign-in can reopen the sign-in dialog.** A loader that
   started before signing in and gets its 401 after it calls the signed-out
   handler again. Narrow; not seen in practice.
+- **Other dates come from the server's clock, which is UTC.** Got Paid now takes
+  the user's local date from the browser, but `DateTime.now()` on the backend
+  still dates the transfer made when an envelope is deleted with its balance
+  moved (`Category.queries.js`), the transaction made when an account is deleted
+  or its starting balance set (`Account.queries.js`), and is the default end
+  date of the dashboard and reports (`Dashboard.queries.js`,
+  `Reports.queries.js`). After about 7 pm Eastern these are dated tomorrow, and
+  on a month's last evening they land in the next month. Fix like Got Paid: send
+  the browser's date.
+- **Envelopes with a frequency from before Budget Config showed one.** Budget
+  Config had no Frequency column until the Got Paid rework, but every envelope
+  has a `timeOpID`. An envelope whose `timeOpID` isn't monthly (or empty) now has
+  its budget read as that period's amount. Check Budget Config's Frequency
+  column after upgrading.
 - **Pages of 0 or less are accepted.** `getTransactions` and the category
   transfer query check `isNaN(page)` only.
 - **Small backend oddities.** `Routes/Categories.route.js` mounts the router

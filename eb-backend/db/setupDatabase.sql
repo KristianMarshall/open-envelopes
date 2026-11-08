@@ -114,7 +114,8 @@ CREATE TABLE categoryTransfer
 		FOREIGN KEY(toCategoryID)				
         REFERENCES category(categoryID),
 	catTranMemo			VARCHAR(255),
-	catTranAutoTran		TINYINT
+	catTranAutoTran		TINYINT,
+	catTranExtra		BOOLEAN			NOT NULL	DEFAULT 0
 );
 
 CREATE TABLE netWorthCategory
