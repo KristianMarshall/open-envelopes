@@ -7,6 +7,11 @@ import { ToolbarButton } from "#mui-x/dataGrid";
  * the label as its accessible name and tooltip.
  *
  * `description` is extra text for the tooltip, e.g. what the action requires.
+ * `disabled` turns the button off, e.g. while its action runs. It is
+ * `disabled` in the labelled form and `aria-disabled` in the icon form: the
+ * tooltip needs an enabled child, and an `aria-disabled` button still counts
+ * as disabled for assistive technology.
+ *
  * `compactIcon` replaces `Icon` in the icon-only form, for actions whose
  * labels are what tell them apart.
  */
@@ -17,12 +22,17 @@ export default function ToolbarActionButton({
   onClick,
   description,
   size,
+  disabled = false,
 }) {
   const theme = useTheme();
   const iconOnly = useMediaQuery(theme.breakpoints.down("sm"));
 
   const button = iconOnly ? (
-    <ToolbarButton aria-label={label} onClick={onClick}>
+    <ToolbarButton
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      onClick={disabled ? undefined : onClick}
+    >
       <CompactIcon fontSize="small" />
     </ToolbarButton>
   ) : (
@@ -32,6 +42,7 @@ export default function ToolbarActionButton({
           {...props}
           startIcon={<Icon />}
           size={size}
+          disabled={disabled}
           onClick={(event) => {
             props.onClick?.(event);
             onClick(event);

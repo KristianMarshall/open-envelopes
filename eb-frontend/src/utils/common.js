@@ -58,6 +58,18 @@ export const buildMap = (array, key) => {
 };
 
 /**
+ * An envelope's budget as a monthly amount. The budget is for the period its
+ * Frequency names (`timeOpLength` periods a year: Yearly 1, Weekly 52, ...);
+ * no frequency means monthly. Rounded to cents like the backend's Got Paid.
+ *
+ * @param {number|string} budget - The budget, for one period
+ * @param {number|null|undefined} timeOpLength - Periods per year
+ * @returns {number} The monthly equivalent
+ */
+export const monthlyBudget = (budget, timeOpLength) =>
+  Math.round(((Number(budget) || 0) * (timeOpLength ?? 12) * 100) / 12) / 100;
+
+/**
  * Does a shallow check to see if two rows are equal. while being aware of DateTime objects.
  *
  * @param {Object} row1 - The first row to compare.

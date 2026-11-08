@@ -8,10 +8,23 @@ import {
 } from "#mui-x/dataGrid";
 import { useGridRowHistory } from "#mui-x/gridHistory";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData, useRevalidator } from "react-router";
+import {
+  useLoaderData,
+  useRevalidator,
+  useRouteLoaderData,
+} from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, FileDownload, Paid } from "@mui/icons-material";
-import { Alert, Snackbar } from "@mui/material";
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Snackbar,
+} from "@mui/material";
 import { useRef, useState } from "react";
 import { currencyFormatter, equalRow } from "../../utils/common";
 import { currencyColumn } from "../../Components/CustomColumns";
@@ -60,11 +73,24 @@ function addNewTransfers(apiRef, transfers) {
   return added;
 }
 
+// The date on the user's own clock: the server runs in UTC, so its "today"
+// can be a day ahead of the user's in the evening
+const localDate = () => DateTime.now().toISODate();
+
+// The transfers Got Paid would make now
+function previewAutoCatTrans() {
+  return fetchWrapper({
+    url: "envelope-transfer/autoTransfer",
+    searchParams: { date: localDate() },
+  });
+}
+
 // Makes this month's transfers; returns the created rows with their IDs
 function autoCatTrans() {
   return fetchWrapper({
     method: "POST",
     url: "envelope-transfer/autoTransfer",
+    body: { date: localDate() },
   });
 }
 
@@ -77,6 +103,7 @@ async function insertCatTransferRow(
     catTranDate: DateTime.now(),
     fromCategoryID: 1, //Available to Budget
     toCategoryID: "",
+    catTranExtra: false,
     newRow: true,
   },
 ) {
@@ -150,8 +177,12 @@ async function deleteCatTransferRow(row, apiRef, revalidator, history) {
 }
 
 //TODO: move to stripedDataGrid
-function TableToolbar({ apiRef, autoTransferTotal, setSnackbar, history }) {
-  const revalidator = useRevalidator();
+function TableToolbar({
+  apiRef,
+  autoTransferTotal,
+  gotPaidRunning,
+  onGotPaid,
+}) {
   const nextCatTranIDRef = useRef(0);
 
   return (
@@ -183,18 +214,8 @@ function TableToolbar({ apiRef, autoTransferTotal, setSnackbar, history }) {
                 )} in Available to Budget`
               : "No transfers to make"
           }
-          onClick={async () => {
-            const result = await autoCatTrans();
-            if (result.length === 0)
-              setSnackbar({
-                children: "No transfers to make",
-                severity: "info",
-              });
-            else {
-              history.recordAdd(addNewTransfers(apiRef, result));
-              revalidator.revalidate();
-            }
-          }}
+          disabled={gotPaidRunning}
+          onClick={onGotPaid}
         />
         <UndoRedoButtons />
       </Stack>
@@ -212,6 +233,11 @@ export default function CatTransfer() {
   useSSEvents(apiRef, "categoryTransfer", "catTranID");
   const { catTransfer, categories, autoTransferTotal } = useLoaderData();
   const [snackbar, setSnackbar] = useState(null);
+  const [gotPaidRunning, setGotPaidRunning] = useState(false);
+  // Got Paid's total when Available to Budget can't cover it, waiting for the
+  // user to confirm
+  const [pendingGotPaid, setPendingGotPaid] = useState(null);
+  const { categoryBalances } = useRouteLoaderData("sidebar");
   // The rows are the loader's at first; after that the grid keeps them current
   // (edits, SSE events, "Got Paid"). Following every loader refresh would
   // replace them with a response that can be older than an undo, and the
@@ -230,6 +256,52 @@ export default function CatTransfer() {
     onError: (error) =>
       setSnackbar({ children: error.message, severity: "error" }),
   });
+
+  const availableToBudget =
+    categoryBalances.find((category) => category.categoryID === 1)?.Balance ??
+    0;
+
+  // Got Paid: one click at a time (the button is disabled while it runs)
+  async function makeGotPaidTransfers() {
+    setGotPaidRunning(true);
+    try {
+      const result = await autoCatTrans();
+      if (result.length === 0)
+        setSnackbar({ children: "No transfers to make", severity: "info" });
+      else {
+        history.recordAdd(addNewTransfers(apiRef, result));
+        revalidator.revalidate();
+      }
+    } catch (error) {
+      setSnackbar({ children: error.message, severity: "error" });
+    } finally {
+      setGotPaidRunning(false);
+    }
+  }
+
+  // Asks first when Available to Budget has less than the transfers need
+  async function handleGotPaid() {
+    if (gotPaidRunning) return;
+    setGotPaidRunning(true);
+    let total;
+    try {
+      const transfers = await previewAutoCatTrans();
+      if (transfers.length === 0) {
+        setSnackbar({ children: "No transfers to make", severity: "info" });
+        setGotPaidRunning(false);
+        return;
+      }
+      total = transfers.reduce((sum, transfer) => sum + transfer.catTranAmt, 0);
+    } catch (error) {
+      setSnackbar({ children: error.message, severity: "error" });
+      setGotPaidRunning(false);
+      return;
+    }
+    if (availableToBudget < total) {
+      setPendingGotPaid({ total });
+      setGotPaidRunning(false);
+    } else await makeGotPaidTransfers();
+  }
 
   const columns = [
     {
@@ -285,6 +357,13 @@ export default function CatTransfer() {
       editable: true,
     },
     {
+      field: "catTranExtra",
+      headerName: "Extra",
+      type: "boolean",
+      width: 70,
+      editable: true,
+    },
+    {
       field: "newRow",
       headerName: "New Row",
       width: 0,
@@ -325,8 +404,8 @@ export default function CatTransfer() {
           toolbar: {
             apiRef,
             autoTransferTotal,
-            setSnackbar,
-            history,
+            gotPaidRunning,
+            onGotPaid: handleGotPaid,
           },
         }}
         autoPageSize
@@ -354,6 +433,37 @@ export default function CatTransfer() {
           },
         }}
       />
+      <Dialog
+        open={!!pendingGotPaid}
+        onClose={() => setPendingGotPaid(null)}
+        aria-labelledby="got-paid-dialog-title"
+        aria-describedby="got-paid-dialog-description"
+      >
+        <DialogTitle id="got-paid-dialog-title">
+          Available to Budget is short
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="got-paid-dialog-description">
+            {`Available to Budget has ${currencyFormatter.format(
+              availableToBudget,
+            )}; Got Paid needs ${currencyFormatter.format(
+              pendingGotPaid?.total ?? 0,
+            )}. Transfer anyway?`}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingGotPaid(null)}>Cancel</Button>
+          <Button
+            autoFocus
+            onClick={() => {
+              setPendingGotPaid(null);
+              makeGotPaidTransfers();
+            }}
+          >
+            Transfer anyway
+          </Button>
+        </DialogActions>
+      </Dialog>
       {!!snackbar && (
         <Snackbar
           open

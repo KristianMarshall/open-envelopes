@@ -10,7 +10,11 @@ import {
 import { Box, Stack } from "@mui/system";
 import { useState } from "react";
 import { useLoaderData } from "react-router";
-import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import {
+  currencyFormatter,
+  getCurrencyColour,
+  monthlyBudget,
+} from "../../utils/common";
 
 export default function BudgetSettingsSidebar({
   tableData,
@@ -27,8 +31,14 @@ export default function BudgetSettingsSidebar({
   );
 
   const monthlyIncome = (frequencyInput / 12) * paychequeInput;
+  // Each envelope's budget as a monthly amount
   const totalBudgeted = tableData.reduce(
-    (acc, row) => (row?.categoryBudget || 0) + acc,
+    (acc, row) =>
+      monthlyBudget(
+        row?.categoryBudget,
+        timeOptions.find((option) => option.timeOpID === row?.timeOpID)
+          ?.timeOpLength,
+      ) + acc,
     0,
   );
   const toAllocate = monthlyIncome - totalBudgeted;
