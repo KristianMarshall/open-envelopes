@@ -17,7 +17,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await netWorthTable.createNetWorthTransaction(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -26,7 +26,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await netWorthTable.updateNetWorthTransaction(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -40,7 +40,7 @@ router
 
       const result = await netWorthTable.deleteNetWorthTransaction(
         id,
-        req.sessionID
+        req.eventSourceID
       );
 
       if (result.affectedRows === 0)
@@ -62,7 +62,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await netWorthCategoryTable.createNetWorthCategory(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -71,7 +71,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await netWorthCategoryTable.updateNetWorthCategory(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -85,7 +85,7 @@ router
 
       const result = await netWorthCategoryTable.deleteNetWorthCategory(
         id,
-        req.sessionID
+        req.eventSourceID
       );
 
       if (result.affectedRows === 0)

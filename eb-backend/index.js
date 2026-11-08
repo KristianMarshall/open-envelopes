@@ -16,7 +16,12 @@ const authRoute = require("./Routes/Auth.route.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
-const { compressFilter, rateLimiter, errorHandler } = require("./Middleware");
+const {
+  compressFilter,
+  rateLimiter,
+  errorHandler,
+  eventSource,
+} = require("./Middleware");
 const { default: helmet } = require("helmet");
 
 const app = express();
@@ -72,6 +77,8 @@ app.use(
 );
 
 app.use(passport.authenticate("session"));
+
+app.use(eventSource);
 
 app.use(authRoute);
 

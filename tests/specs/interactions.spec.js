@@ -2072,6 +2072,22 @@ test("changes from another session appear without reloading", { tag: "@transacti
   await context.close();
 });
 
+test("changes from another tab of the same browser appear without reloading", { tag: "@transactions" }, async ({ page, context }) => {
+  // Same context, so the same session cookie: only the per-tab ID tells the
+  // event stream whom to skip
+  await openTransactions(page, 34);
+  const otherTab = await context.newPage();
+  await otherTab.clock.setFixedTime(new Date(TEST_NOW));
+  await otherTab.goto("/transactions");
+  await expect(otherTab.getByText(/of 34$/)).toBeVisible();
+
+  await editMemo(page, "Sat, Oct 22, 2022", "Farmers market haul", "Farmers market");
+
+  await expect(row(otherTab, "Sat, Oct 22, 2022")).toContainText("Farmers market");
+  await expect(row(otherTab, "Sat, Oct 22, 2022")).not.toContainText("haul");
+  await otherTab.close();
+});
+
 // The event stream opens once the layout loader sees a signed-in user, so
 // signing in through the dialog starts live updates without a reload
 test("live updates work straight after signing in", { tag: "@transactions" }, async ({ page, browser }) => {

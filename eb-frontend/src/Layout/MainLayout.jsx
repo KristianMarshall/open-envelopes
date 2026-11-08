@@ -18,6 +18,7 @@ import { StateContext } from "../Context";
 import mainTheme from "../Theme/MainTheme";
 import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
+import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
@@ -72,6 +73,7 @@ export default function MainLayout() {
     if (!signedIn) return;
 
     const _url = new URL("/api/events", baseUrl);
+    _url.searchParams.set("tabId", tabId);
 
     if (port) {
       _url.port = port;

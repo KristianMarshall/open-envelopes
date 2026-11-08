@@ -20,7 +20,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await transactionTable.createTransaction(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -29,7 +29,7 @@ router
     asyncHandler(async (req, res) => {
       const result = await transactionTable.updateTransaction(
         req.body,
-        req.sessionID
+        req.eventSourceID
       );
       res.send(result);
     })
@@ -40,7 +40,7 @@ router
 
       const result = await transactionTable.deleteTransaction(
         id,
-        req.sessionID
+        req.eventSourceID
       );
 
       if (result.affectedRows === 0)

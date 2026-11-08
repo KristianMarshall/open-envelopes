@@ -99,9 +99,9 @@ const response = await fetchWrapper({
 
 ### SSE (Server-Sent Events)
 
-- Backend: `tableInsert()`, `tableUpdate()`, and `tableDelete()` in `db/db.js` emit events automatically via `sendEvent(event, triggeringSessionID)`, where `event` is `{ type, table, data }`. Routes pass `req.sessionID` through to query functions rather than calling `sendEvent` directly
+- Backend: `tableInsert()`, `tableUpdate()`, and `tableDelete()` in `db/db.js` emit events automatically via `sendEvent(event, triggeringSessionID)`, where `event` is `{ type, table, data }`. Routes pass `req.eventSourceID` through to query functions rather than calling `sendEvent` directly (the parameter keeps its old name; it is the ID of the tab that made the change)
 - Frontend: Use `useSSEvents(tableApiRef, tableName, entityIdField, { isRemoved, fetchRow })` for DataGrid auto-updates. It merges insert and update events and removes the row for a `delete` event (a row in edit mode leaves edit mode first). Pass `entityIdField` (e.g. `"transactionID"`) for every grid: it matches incoming rows to existing ones and keeps their `gridRowID`. For soft deletes (Settings accounts and vendors), `isRemoved(eventData)` says an update means the row is gone, and `fetchRow(id)` supplies the full row when an update arrives for a row the grid doesn't hold (another session's undo bringing it back), since that event is only a partial row
-- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering session to avoid echo, and every received event triggers router revalidation. Events are sent as soon as `tableInsert`/`tableUpdate`/`tableDelete` run, also inside a `transactionWrapper` (before the commit)
+- `MainLayout` owns the `EventSource` on `/api/events`; events skip the triggering tab to avoid echo (tabs of one browser share a session, so a session ID can't tell them apart), and every received event triggers router revalidation. The tab ID is a `crypto.randomUUID()` per page load (`src/utils/tabId.js`): `fetchWrapper` sends it as the `x-tab-id` header and the `EventSource` as `?tabId=`. `Middleware/eventSource.js` (mounted before the routes) sets `req.eventSourceID` to the header if it is a string of at most 64 characters, else `req.sessionID`; the events route stores the query value (same validation, same fallback) per client, and `sendEvent` skips the client whose ID matches. The value is client-supplied: use it only for echo-skipping. Events are sent as soon as `tableInsert`/`tableUpdate`/`tableDelete` run, also inside a `transactionWrapper` (before the commit)
 
 ### DataGrid
 
@@ -228,7 +228,7 @@ tests/
 
 ### When Adding Features
 
-1. **Backend**: Create route in `Routes/` (export it from `Routes/index.js`), matching queries in `db/queries/` (export from `db/queries/index.js`); use the `table*()` helpers with `req.sessionID` so SSE events are emitted
+1. **Backend**: Create route in `Routes/` (export it from `Routes/index.js`), matching queries in `db/queries/` (export from `db/queries/index.js`); use the `table*()` helpers with `req.eventSourceID` so SSE events are emitted
 2. **Frontend**: Create page in `Pages/`, add route in `Routes/`, use `fetchWrapper` for API calls
 3. **Components**: Follow MUI patterns, use existing custom columns/edit cells as templates
 4. **Testing**: Run `yarn test` in `tests/`; extend the specs and `fixtures/seed.sql` for new pages or behavior

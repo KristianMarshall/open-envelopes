@@ -1,4 +1,5 @@
 import ApiError from "./ApiError";
+import { tabId } from "./tabId";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 
@@ -44,6 +45,7 @@ export const fetchWrapper = async ({
       Accept: "application/json",
       "Content-Type": "application/json",
       "x-api-key": import.meta.env.VITE_APP_BACKEND_KEY,
+      "x-tab-id": tabId,
     },
     body: body && JSON.stringify(body),
     credentials: "include",
