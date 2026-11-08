@@ -8,7 +8,8 @@ const { BACKEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.c
 
 test.describe.configure({ mode: "serial" });
 
-const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}`) });
+// Transactions rows start with their selection checkbox's label
+const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?${name}`) });
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 
@@ -19,7 +20,7 @@ async function openTransactions(page, count) {
 
 // Clicking another row ends row editing and saves
 async function saveRowByClickingAway(page) {
-  await row(page, "Mon, Dec 19, 2022").getByRole("gridcell").first().click();
+  await row(page, "Mon, Dec 19, 2022").getByRole("gridcell").nth(1).click();
 }
 
 function waitForApi(page, method, path, options) {
@@ -37,7 +38,7 @@ function waitForApi(page, method, path, options) {
 const shopRow = (page) => page.locator('[role="row"][data-id="25"]');
 
 async function startEditingShopRow(page) {
-  await shopRow(page).getByRole("gridcell").nth(5).dblclick();
+  await shopRow(page).getByRole("gridcell").nth(6).dblclick();
 }
 
 async function chooseOption(page, scope, field, option) {
@@ -132,7 +133,7 @@ test("undo and redo cover every field of an edited transaction", { tag: "@transa
   await chooseOption(page, shop, "Envelope", "Dining Out");
   await chooseOption(page, shop, "Account", "Cash");
   await chooseOption(page, shop, "Vendor", "Lakeside Bistro");
-  await shop.getByRole("checkbox").check();
+  await shop.getByRole("checkbox").last().check();
   const saved = waitForApi(page, "PATCH", "transaction");
   await saveRowByClickingAway(page);
   await saved;
@@ -310,7 +311,7 @@ test("undo and redo work with the keyboard shortcuts", { tag: "@transactions" },
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
   // Back on the grid (the cell that was clicked has focus)
-  await shop.getByRole("gridcell").first().click();
+  await shop.getByRole("gridcell").nth(1).click();
   await undoRedo(page, "ControlOrMeta+Z");
   await expect(memo("Weekly shop")).toBeVisible();
   await undoRedo(page, "ControlOrMeta+Shift+Z");
@@ -462,7 +463,7 @@ test("adding a transaction updates account and envelope balances", { tag: "@tran
     await newRow.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
     await page.getByRole("option", { name: option, exact: true }).click();
   }
-  await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Coffee");
+  await newRow.getByRole("gridcell").nth(6).getByRole("textbox").fill("Coffee");
   const created = waitForApi(page, "POST", "transaction");
   await saveRowByClickingAway(page);
   await created;
@@ -510,7 +511,7 @@ test("undoing an added transaction deletes it and redoing creates it again", { t
   await page.keyboard.type("-7");
   await chooseOption(page, newRow, "Envelope", "Dining Out");
   await chooseOption(page, newRow, "Account", "Cash");
-  await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Undo me");
+  await newRow.getByRole("gridcell").nth(6).getByRole("textbox").fill("Undo me");
   const created = waitForApi(page, "POST", "transaction");
   await saveRowByClickingAway(page);
   await created;
@@ -593,6 +594,170 @@ test("deleting a transaction restores the balances", { tag: "@transactions" }, a
   await expect(row(page, "Tue, Dec 20, 2022")).toHaveCount(0);
   await expect(sidebarItem(page, "Cash")).toContainText("$51.32");
   await expect(sidebarItem(page, "Dining Out")).toContainText("$253.37");
+});
+
+// Bulk delete with the selection checkboxes. Each test leaves the data as it
+// found it (34 transactions), since later tests assert on the counts.
+test.describe("deleting selected transactions", { tag: "@transactions" }, () => {
+  // The rows with cells (the header row has its own rowgroup)
+  const dataRows = (page) =>
+    page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") });
+  const byId = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const deleteSelected = (page, count) =>
+    page.getByRole("button", { name: `Delete selected (${count})` });
+  // The sidebar's balances
+  const balances = async (page) => (await page.getByRole("listitem").allTextContents()).join("|");
+  const serverIDs = async (page) =>
+    (await (await page.request.get("/api/transaction")).json()).map((transaction) => transaction.transactionID);
+  const confirmDelete = (page) => page.getByRole("button", { name: "Delete", exact: true }).click();
+
+  // Ticks the checkboxes of the first `n` saved rows and returns their IDs
+  async function selectFirstRows(page, n) {
+    const rows = dataRows(page);
+    const ids = [];
+    for (let i = 0; i < n; i++) {
+      ids.push(Number(await rows.nth(i).getAttribute("data-id")));
+      await rows.nth(i).getByRole("checkbox", { name: "Select row" }).check();
+    }
+    return ids;
+  }
+
+  const deleteRequest = (page) =>
+    page.waitForRequest(
+      (request) => request.method() === "DELETE" && new URL(request.url()).pathname === "/api/transaction",
+    );
+
+  test("selected transactions are deleted in one request and one undo brings them back", async ({ page }) => {
+    await openTransactions(page, 34);
+    await expect(page.getByRole("button", { name: /^Delete selected/ })).toHaveCount(0);
+    const before = await balances(page);
+    const ids = await selectFirstRows(page, 3);
+    await expect(deleteSelected(page, 3)).toBeVisible();
+
+    await deleteSelected(page, 3).click();
+    await expect(page.getByRole("dialog", { name: "Delete 3 transactions?" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toContainText("Undo");
+    const request = deleteRequest(page);
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await confirmDelete(page);
+    expect((await request).postDataJSON()).toEqual({ ids });
+    await deleted;
+
+    await expect(page.getByText(/of 31$/)).toBeVisible();
+    for (const id of ids) await expect(byId(page, id)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Delete selected/ })).toHaveCount(0);
+    await expect.poll(() => balances(page)).not.toBe(before);
+    expect(await serverIDs(page)).not.toEqual(expect.arrayContaining(ids));
+
+    // One Undo restores all three, with the same IDs and balances
+    await undoRedo(page, "Undo", "POST");
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+    for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
+    await expect.poll(() => balances(page)).toBe(before);
+    expect(await serverIDs(page)).toEqual(expect.arrayContaining(ids));
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+    // Redo deletes them again, in one request
+    const redoRequest = deleteRequest(page);
+    await undoRedo(page, "Redo", "DELETE");
+    expect((await redoRequest).postDataJSON()).toEqual({ ids });
+    await expect(page.getByText(/of 31$/)).toBeVisible();
+    expect(await serverIDs(page)).not.toEqual(expect.arrayContaining(ids));
+
+    // Put them back for the tests that follow
+    await undoRedo(page, "Undo", "POST");
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+    for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
+    await expect.poll(() => balances(page)).toBe(before);
+  });
+
+  test("cancelling the dialog deletes nothing", async ({ page }) => {
+    await openTransactions(page, 34);
+    await selectFirstRows(page, 2);
+    const requests = [];
+    page.on("request", (request) => {
+      if (request.method() === "DELETE") requests.push(request.url());
+    });
+    await deleteSelected(page, 2).click();
+    await expect(page.getByRole("dialog", { name: "Delete 2 transactions?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+    // The selection is kept
+    await expect(deleteSelected(page, 2)).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+
+  test("the header checkbox selects only the visible page", async ({ page }) => {
+    await openTransactions(page, 34);
+    await page.getByRole("columnheader").first().getByRole("checkbox").check();
+    const visible = await dataRows(page).count();
+    expect(visible).toBeLessThan(34);
+    await expect(deleteSelected(page, visible)).toBeVisible();
+  });
+
+  test("an unsaved new row in the selection is just dropped", async ({ page }) => {
+    await openTransactions(page, 34);
+    await page.getByRole("button", { name: "add row" }).click();
+    await expect(page.getByText(/of 35$/)).toBeVisible();
+    // The new row is first; select it and two saved rows
+    const rows = dataRows(page);
+    await rows.nth(0).getByRole("checkbox", { name: "Select row" }).check();
+    const ids = [];
+    for (const i of [1, 2]) {
+      ids.push(Number(await rows.nth(i).getAttribute("data-id")));
+      await rows.nth(i).getByRole("checkbox", { name: "Select row" }).check();
+    }
+    await deleteSelected(page, 3).click();
+    const request = deleteRequest(page);
+    await confirmDelete(page);
+    expect((await request).postDataJSON()).toEqual({ ids });
+    await expect(page.getByText(/of 32$/)).toBeVisible();
+
+    // Undo brings back the two saved rows only
+    await undoRedo(page, "Undo", "POST");
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+    for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
+  });
+
+  test.describe("the bulk delete API", () => {
+    // These requests are refused with 400 on purpose
+    test.use({ allowedProblems: /HTTP 400/ });
+
+    test("refuses an unknown ID without deleting anything, and invalid lists", async ({ page }) => {
+      await openTransactions(page, 34);
+      const known = await serverIDs(page);
+      const del = (data) => page.request.fetch("/api/transaction", { method: "DELETE", data });
+
+      const unknown = await del({ ids: [known[0], 999999] });
+      expect(unknown.status()).toBe(400);
+      expect(await unknown.text()).toContain("Transaction not found.");
+      expect(await serverIDs(page)).toHaveLength(34);
+
+      const tooMany = Array.from({ length: 501 }, (_, i) => i + 1);
+      for (const ids of [[], "5", [known[0], known[0]], [known[0], "x"], [known[0], -1], [known[0], null], tooMany, {}]) {
+        expect((await del({ ids })).status(), JSON.stringify(ids).slice(0, 40)).toBe(400);
+      }
+      expect(await serverIDs(page)).toHaveLength(34);
+    });
+
+    test("a single { id } still works", async ({ page }) => {
+      await openTransactions(page, 34);
+      // Create a copy of a transaction and delete that one
+      const [{ transactionID: _id, ...copy }] = await (await page.request.get("/api/transaction")).json();
+      const created = await page.request.post("/api/transaction", {
+        data: { ...copy, transactionDate: copy.transactionDate.slice(0, 10) },
+      });
+      expect(created.status()).toBe(200);
+      const { insertId } = await created.json();
+      expect(await serverIDs(page)).toHaveLength(35);
+      const response = await page.request.fetch("/api/transaction", { method: "DELETE", data: { id: insertId } });
+      expect(response.status()).toBe(200);
+      expect(await serverIDs(page)).toHaveLength(34);
+    });
+  });
 });
 
 // Undo and redo on the Envelope Transfer grid. They run before "Got Paid", so
@@ -2616,6 +2781,40 @@ test("a transaction deleted in another session disappears without reloading", { 
   await undoRedo(page, "Undo", "POST");
   await expect(shopRow(observer)).toHaveCount(1);
   await expect(observer.getByText(/of 34$/)).toBeVisible();
+  await context.close();
+});
+
+// A selected row that another session deletes drops out of the selection
+test("a selected transaction bulk-deleted in another session leaves the selection", { tag: "@transactions" }, async ({ page, browser }) => {
+  const [{ context, observer }] = await Promise.all([
+    openObserver(browser, { reloadAfterSignIn: true }),
+    openTransactions(page, 34),
+  ]);
+  const errors = [];
+  observer.on("pageerror", (error) => errors.push(error.message));
+  const checkbox = (target, i) =>
+    target.getByRole("grid").getByRole("row").filter({ has: target.getByRole("gridcell") }).nth(i)
+      .getByRole("checkbox", { name: "Select row" });
+  await expect(observer.getByText(/of 34$/)).toBeVisible();
+
+  // The observer selects the first two rows, this session deletes the first
+  const firstID = await page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first().getAttribute("data-id");
+  await checkbox(observer, 0).check();
+  await checkbox(observer, 1).check();
+  await expect(observer.getByRole("button", { name: "Delete selected (2)" })).toBeVisible();
+  await checkbox(page, 0).check();
+  await page.getByRole("button", { name: "Delete selected (1)" }).click();
+  const deleted = waitForApi(page, "DELETE", "transaction");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await deleted;
+
+  await expect(observer.locator(`[role="row"][data-id="${firstID}"]`)).toHaveCount(0);
+  await expect(observer.getByRole("button", { name: "Delete selected (1)" })).toBeVisible();
+
+  await undoRedo(page, "Undo", "POST");
+  await expect(observer.locator(`[role="row"][data-id="${firstID}"]`)).toHaveCount(1);
+  await expect(observer.getByText(/of 34$/)).toBeVisible();
+  expect(errors).toEqual([]);
   await context.close();
 });
 

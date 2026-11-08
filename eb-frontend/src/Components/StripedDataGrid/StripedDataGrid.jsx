@@ -70,7 +70,9 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   },
 }));
 
-const calcTableWidth = (columns, visibilityModel) => {
+const CHECKBOX_COLUMN_WIDTH = 50;
+
+const calcTableWidth = (columns, visibilityModel, checkboxSelection) => {
   const visibleColumns = columns.filter(
     (column) => visibilityModel?.[column.field] !== false,
   );
@@ -78,7 +80,11 @@ const calcTableWidth = (columns, visibilityModel) => {
   // cap the table at
   if (visibleColumns.some((column) => column.flex)) return undefined;
   return (
-    visibleColumns.reduce((sum, column) => column.width + sum + 2, 0) + "px"
+    visibleColumns.reduce(
+      (sum, column) => column.width + sum + 2,
+      // The selection checkbox column is added by the grid, not in `columns`
+      checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0,
+    ) + "px"
   );
 };
 
@@ -91,6 +97,7 @@ const StripedDataGrid = ({ ...props }) => {
     calcTableWidth(
       props.columns,
       props?.initialState?.columns?.columnVisibilityModel,
+      props.checkboxSelection,
     ),
   );
 
@@ -114,7 +121,9 @@ const StripedDataGrid = ({ ...props }) => {
             setSnackbar({ children: params.message, severity: "error" });
         }}
         onColumnVisibilityModelChange={(newModel, details) => {
-          setTableWidth(calcTableWidth(props.columns, newModel));
+          setTableWidth(
+            calcTableWidth(props.columns, newModel, props.checkboxSelection),
+          );
           props.onColumnVisibilityModelChange?.(newModel, details);
         }}
         getRowClassName={(params) => {
