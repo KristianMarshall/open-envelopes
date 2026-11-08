@@ -23,22 +23,29 @@ function getTransactions(page, take) {
   return querySql(query, values);
 }
 
-function createTransaction(transaction, triggeringSessionID) {
-  return tableInsert(tableName, transaction, triggeringSessionID);
+function createTransaction(transaction, triggeringSessionID, connection) {
+  return tableInsert(tableName, transaction, triggeringSessionID, connection);
 }
 
-function updateTransaction(transaction, triggeringSessionID) {
+function updateTransaction(transaction, triggeringSessionID, connection) {
   parseId(transaction?.transactionID, "Invalid transaction ID provided.");
   return tableUpdate(
     tableName,
     transaction,
     "transactionID",
-    triggeringSessionID
+    triggeringSessionID,
+    connection
   );
 }
 
-function deleteTransaction(id, triggeringSessionID) {
-  return tableDelete(tableName, "transactionID", id, triggeringSessionID);
+function deleteTransaction(id, triggeringSessionID, connection) {
+  return tableDelete(
+    tableName,
+    "transactionID",
+    id,
+    triggeringSessionID,
+    connection
+  );
 }
 
 module.exports = {

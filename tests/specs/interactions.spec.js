@@ -1612,9 +1612,11 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     const accountID = await addAccount(page, "Scratch");
     await setStartingBalance(page, accountID, 75);
 
+    // Its starting balance also leaves Available to Budget, so it asks first
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
     await expect(page.getByText(/of 4$/)).toBeVisible();
@@ -1632,9 +1634,10 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await expect(byId(page, accountID)).toContainText("Scratch");
 
     // Remove it for the tests that follow
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
     const cleanedUp = waitForApi(page, "DELETE", "account");
     const cleanedUpRefresh = waitForApi(page, "GET", "account/settings");
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await cleanedUp;
     await cleanedUpRefresh;
     await page.reload();
@@ -1697,6 +1700,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   });
 
   test("an account with one transaction that isn't its start transaction is ended, not silently kept", async ({ page }) => {
+    test.slow(); // close to the 30s limit when workers share the CPU
     await openAccounts(page);
     const accountID = await addAccount(page, "Solo");
     const transaction = await page.request.post("/api/transaction", {
@@ -1785,9 +1789,10 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     });
     expect(stream.response.statusCode).toBe(200);
 
+    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
     await expect(page.getByText(/of 4$/)).toBeVisible();
@@ -1857,6 +1862,148 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect((await patch({ accountID: 3, accountHidden: false })).ok()).toBe(true);
     await openAccounts(page);
     expect(await settingsAccount(page, 3)).toEqual(cash);
+  });
+
+  test("an account with only a starting balance asks before it is deleted; a zero balance doesn't", async ({ page }) => {
+    await openAccounts(page);
+    const empty = await addAccount(page, "Empty");
+    await byId(page, empty).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Account Has Balance" })).toBeHidden();
+
+    // A new row's temporary ID counts down from 0 for each page load
+    await openAccounts(page);
+    const funded = await addAccount(page, "Funded");
+    await setStartingBalance(page, funded, 40);
+    await byId(page, funded).getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog", { name: "Account Has Balance" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await settingsAccount(page, funded)).toBeDefined();
+
+    // Remove it for the tests that follow
+    await byId(page, funded).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await page.reload();
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+  });
+
+  test("a failed account change changes nothing, and a new account is created whole or not at all", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account/settings");
+    const transactions = await transactionCount(page);
+
+    // Name conflict together with a starting balance change
+    const patched = await page.request.patch("/api/account", {
+      data: { accountID: 3, accountName: "Chequing", startingBalance: 500 },
+    });
+    expect(patched.status()).toBe(400);
+    // Duplicate name with a starting balance on create
+    const created = await page.request.post("/api/account", {
+      data: { accountName: "Chequing", startingBalance: 500 },
+    });
+    expect(created.status()).toBe(400);
+    expect(await getJson(page, "account/settings")).toEqual(before);
+    expect(await transactionCount(page)).toBe(transactions);
+  });
+
+  test("POST /account only takes the whitelisted fields and refuses bad ones", async ({ page }) => {
+    await openAccounts(page);
+    const before = await getJson(page, "account");
+    const post = (data) => page.request.post("/api/account", { data });
+
+    for (const data of [
+      {},
+      { accountName: "" },
+      { accountName: 5 },
+      { accountName: "Bad", accountID: "7" },
+      { accountName: "Bad", accountID: -1 },
+      { accountName: "Bad", accountHidden: "yes" },
+      { accountName: "Bad", accountInNetWorth: 2 },
+      { accountName: "Bad", startingBalance: "100" },
+    ])
+      expect((await post(data)).status(), JSON.stringify(data)).toBe(400);
+    expect(await getJson(page, "account")).toEqual(before);
+
+    const response = await post({
+      accountName: "Whitelisted",
+      endTransactionID: 1,
+      startTransactionID: 1,
+      bogus: "x",
+      accountHidden: true,
+    });
+    expect(response.ok()).toBe(true);
+    const { insertId } = await response.json();
+    const account = (await getJson(page, "account")).find((row) => row.accountID === insertId);
+    expect(account).toMatchObject({
+      accountName: "Whitelisted",
+      endTransactionID: null,
+      startTransactionID: null,
+      accountHidden: 1,
+    });
+    expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+  });
+
+  test("a deleted account's name can be used again, and undoing the delete needs the name to be free", async ({ page }) => {
+    await openAccounts(page);
+    await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+    const deleted = waitForApi(page, "DELETE", "account");
+    const deletedRefresh = waitForApi(page, "GET", "account/settings");
+    await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await deletedRefresh;
+    await expect(page.getByText(/of 3$/)).toBeVisible();
+    const ended = (await getJson(page, "account")).find((account) => account.accountID === 3);
+    expect(ended.accountName).toBe("Cash (deleted)");
+    expect(ended.endTransactionID).not.toBeNull();
+
+    // The name is free, so a new account can take it
+    const newID = await addAccount(page, "Cash");
+    // Undoing the delete would make two accounts named Cash: refused
+    const refused = await page.request.post("/api/account", { data: { accountID: 3, accountName: "Cash" } });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).error).toContain("already exists");
+    expect((await getJson(page, "account")).find((account) => account.accountID === 3).endTransactionID).not.toBeNull();
+
+    // Once the name is free again, the delete is undone under the old name
+    expect((await page.request.delete("/api/account", { data: { id: newID } })).ok()).toBe(true);
+    const restored = await page.request.post("/api/account", { data: { accountID: 3, accountName: "Cash" } });
+    expect(restored.ok()).toBe(true);
+    expect((await getJson(page, "account")).find((account) => account.accountID === 3)).toMatchObject({
+      accountName: "Cash",
+      endTransactionID: null,
+    });
+    await openAccounts(page);
+    expect(await settingsAccount(page, 3)).toMatchObject({ accountName: "Cash" });
+  });
+
+  test("a second deleted account of the same name gets a numbered suffix", async ({ page }) => {
+    await openAccounts(page);
+    const names = [];
+    const created = [];
+    for (let n = 0; n < 2; n++) {
+      const { insertId } = await (await page.request.post("/api/account", { data: { accountName: "Twin" } })).json();
+      const transaction = await page.request.post("/api/transaction", {
+        data: { transactionDate: "2022-12-01", transactionAmt: 5, accountID: insertId, categoryID: 1, transactionMemo: "x" },
+      });
+      expect(transaction.ok()).toBe(true);
+      created.push({ insertId, transactionID: (await transaction.json()).insertId });
+      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+      names.push((await getJson(page, "account")).find((account) => account.accountID === insertId).accountName);
+    }
+    expect(names).toEqual(["Twin (deleted)", "Twin (deleted 2)"]);
+
+    // Remove them for the tests that follow
+    for (const { insertId, transactionID } of created) {
+      const restored = await page.request.post("/api/account", { data: { accountID: insertId, accountName: `Twin ${insertId}` } });
+      expect(restored.ok()).toBe(true);
+      expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
+      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+    }
+    await openAccounts(page, 4);
   });
 
   test("undo and redo cover renaming a vendor", async ({ page }) => {

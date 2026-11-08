@@ -6,14 +6,7 @@ covers a bug, fixing it makes that test start passing; remove its
 
 ## Needs a decision
 
-- **A deleted account keeps its name.** Account names are unique, and
-  deleting an account that has transactions only ends it, so its name stays
-  taken: "Old Credit Card" can't be added again after deleting it, though the
-  grid no longer lists it. Adding or renaming to a taken name now gets a clear
-  400 ("An account named ... already exists (a deleted account keeps its
-  name)"). Options: free the name when the account is ended (e.g. rename the
-  ended row to "... (deleted)", which undo must restore), let adding that name
-  bring the old account back, or keep the rule.
+Nothing open.
 
 Decided (2026-11-07): deleting an account with a balance takes it out of
 Available to Budget, after the "Account Has Balance" dialog warns about it
@@ -23,28 +16,12 @@ edit cell's plain format is intended.
 
 ## Functional
 
-- **No delete confirmation for an account whose balance is only its starting
-  balance.** The dialog shows when `pendingBalance != 0` and
-  `startingBalance != pendingBalance`, so an account that only has its
-  starting balance is deleted without the "Account Has Balance" warning,
-  although that balance also leaves Available to Budget.
 - **The Dashboard's "Category Budget" column is always blank.** The
   `Dashboard` SQL view has no budget column. Editing the cell does set the
   envelope's budget; the cell should show the current one.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
-- **Account changes aren't atomic.** Changing an account's name and starting
-  balance together updates the start transaction first, so a name conflict
-  then fails the PATCH with the balance already changed. `createAccount`
-  (its `//TODO surround with transaction`) has the same gap.
-- **POST /account isn't validated.** `createAccount` inserts the whole body,
-  so fields like `endTransactionID` can be set. PATCH /account now only takes
-  the name, hidden, net worth and starting balance.
-- **Events are sent before a database transaction commits.** `tableInsert`,
-  `tableUpdate` and `tableDelete` send their event straight away, also when
-  given a `transactionWrapper` connection (as `deleteAccount` does), so other
-  sessions see changes that are rolled back if a later step fails.
 - **Deleting an envelope with "move balance" isn't atomic.** `deleteCategory`
   in `db/queries/Category.queries.js` creates the balance transfer before the
   delete, outside a `transactionWrapper`, so a failed delete leaves the
