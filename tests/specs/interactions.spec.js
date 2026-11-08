@@ -195,6 +195,21 @@ test("pressing Enter in the vendor cell picks the highlighted vendor", { tag: "@
   await expect(shop).toHaveText(original);
 });
 
+test("Escape in the account cell cancels the edit without an error", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const shop = shopRow(page);
+  const original = await shop.textContent();
+
+  await startEditingShopRow(page);
+  await shop.getByRole("combobox", { name: "Account" }).fill("Cas");
+  await page.keyboard.press("Enter");
+  // Escape also clears the field (clearOnEscape), which used to throw
+  // reading the empty value; the test fails on any page error
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(shop).toHaveText(original);
+});
+
 test("undo and redo cover a changed date", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
@@ -426,6 +441,19 @@ test("adding a transaction updates account and envelope balances", { tag: "@tran
   await newRow.getByRole("textbox", { name: "Amount" }).click();
   await page.keyboard.type("=-20-5.5");
   await expect(page.getByRole("tooltip")).toHaveText("-$25.50");
+  // Without an envelope and an account the row isn't saved, and both cells
+  // are outlined in red
+  const posts = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/transaction")) posts.push(request);
+  });
+  await saveRowByClickingAway(page);
+  for (const field of ["Envelope", "Account"])
+    await expect(newRow.getByRole("gridcell").filter({ has: page.getByRole("combobox", { name: field }) }))
+      .toHaveCSS("box-shadow", /inset/);
+  await expect(newRow.getByRole("gridcell").filter({ has: page.getByRole("combobox", { name: "Vendor" }) }))
+    .toHaveCSS("box-shadow", "none");
+  expect(posts).toEqual([]);
   for (const [field, option] of [
     ["Envelope", "Dining Out"],
     ["Account", "Cash"],

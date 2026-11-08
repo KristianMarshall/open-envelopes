@@ -11,6 +11,9 @@ export function AccountEditCell(props) {
   const apiRef = useGridApiContext();
 
   const handleChange = async (value) => {
+    // Escape clears the field (clearOnEscape); keep the value, and the grid
+    // cancels the edit
+    if (!value) return;
     await apiRef.current.setEditCellValue({
       id,
       field,

@@ -17,6 +17,12 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
       transition: "opacity 0.25s",
     },
   },
+  // The edit cells hide their underline, which was where an invalid value
+  // (e.g. a new transaction with no envelope, or an amount of 0) showed red.
+  // Outline the cell instead; the grid won't save the row until it's fixed.
+  [`& .${gridClasses["cell--editing"]}:has(.Mui-error)`]: {
+    boxShadow: `inset 0 0 0 2px ${theme.palette.error.main}`,
+  },
   "& .positive": { color: theme.palette.success.light },
   "& .negative": { color: theme.palette.error.light },
   [`& .${gridClasses.row}.even`]: {
