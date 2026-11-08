@@ -5,8 +5,9 @@ proposed order. Started 2026-11-08. Each feature gets its own branch once
 agreed; move a feature's details into its own doc (like
 `got-paid-rework.md`) when it grows.
 
-Status: **planning**, nothing built yet. The prototype (step 1 of the
-proposed order) is agreed.
+Status (2026-11-08): bulk delete on Transactions is being built; the fill
+handle and formula prototypes are running. Their findings go in
+`docs/prototype-fill-handle.md` and `docs/prototype-formulas.md`.
 
 ## 1. Multi-row selection and bulk changes
 
@@ -93,17 +94,27 @@ selection cleared first. Same backend and undo work as B.
 **Proposal:** A first on desktop, if the prototype works with row editing; B
 (or C) as the touch-friendly way, decided after trying A.
 
-### Questions to workshop
+### Decided (2026-11-08)
 
-1. Bulk edit: fill handle (A), dialog (B), edit-one-applies-to-all (C), or a
-   mix?
-2. Which fields need bulk edit? Date and pending seem the main ones; also
-   envelope, account and vendor?
-3. Should the select-all checkbox select the page only (proposed) or every
-   row?
-4. Does bulk delete need to work on the phone, or is desktop enough?
-5. Is bulk delete wanted on Net Worth entries and Envelope Transfer, or
-   Transactions only to start?
+- **Every field** can be bulk edited (e.g. a batch of grocery transactions, or
+  setting them all to one account).
+- **Start on Transactions**, settle the approach there, then port it to the
+  other grids. Write it as reusable pieces (a selection toolbar button with
+  its confirm dialog, the history steps in `gridHistory.js`, a bulk endpoint
+  pattern on the backend) so each page only wires them up.
+- Bulk edit approach: decided after the fill handle prototype.
+
+### Bulk delete: pieces (being built)
+
+- `useGridRowHistory`: `recordDeleteMany(rows)`, one step; undo restores
+  every row with its ID (as `recordAdd` in reverse).
+- A reusable toolbar button, **Delete selected (n)**, shown while rows are
+  selected, with a confirm dialog; the page passes what deleting means.
+- `DELETE /api/transaction` also takes `{ ids: [...] }`: all deleted in one
+  `transactionWrapper`, or none (400) if one is missing.
+- Transactions: `checkboxSelection` with `checkboxSelectionVisibleOnly`;
+  unsaved new rows are just dropped; a row being edited leaves edit mode
+  first; the selection is cleared afterwards; balances refresh once.
 
 ## 2. Formulas in Budget Config
 
@@ -157,14 +168,29 @@ evaluates formulas; recalculation doesn't need to be live on the server.
    since only Budget Config can recalculate.
 7. **Other sessions:** the formula is sent in SSE events like any field.
 
-### Questions to workshop
+### Decided (2026-11-08)
 
-1. Should a reference use another envelope's Budget (its amount for its own
-   frequency) or its Monthly amount? Both columns are in the grid, so both
-   could be allowed; Monthly avoids mixing yearly and monthly amounts.
-2. Rule 6 (read-only budget on the Dashboard for envelopes involved in
-   formulas): OK?
-3. Ranges and sums over a group: needed, or are single references enough?
+1. **References use monthly amounts.** Budgets are shown as monthly
+   everywhere, so a reference to another envelope gives its Monthly value
+   (e.g. a yearly $1,200 insurance budget counts as $100).
+2. **The Dashboard's budget column shows the monthly value** and edits like
+   Budget Config: editing shows the formula, and saving recalculates the
+   envelopes that depend on it. (This replaces rule 6 above.) The Dashboard
+   column is blank today (KNOWN_ISSUES); this fixes that too.
+3. **As open as possible:** sums and ranges (e.g. a group's total), and
+   values from outside the grid such as the paycheck amount, probably as
+   custom functions (`PAYCHECK()`, `GROUP("Bills")`) via MUI's
+   `formulaFunctions`. Every such value is another thing whose change must
+   recalculate and save the budgets that use it.
+
+### Open questions
+
+- **What is "the paycheck amount"?** Nothing stores one today (Got Paid
+  works from budgets and Available to Budget's frequency). A new setting, the
+  latest deposit into Available to Budget, or something else?
+- Whether the Dashboard can share Budget Config's formula engine (its rows
+  and fields differ) or needs its own evaluation of the same stored formulas:
+  the formula prototype checks.
 
 ## Proposed order
 
