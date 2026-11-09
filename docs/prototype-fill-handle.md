@@ -131,3 +131,13 @@ Effort for A on Transactions: about 1.5 to 2 days (parsers, hook, tests, snapsho
 - Fill is confined to the current page, which `autoPageSize` makes as small as the window.
 - No touch support for range selection or the fill handle.
 - One unexplained page hang in a long scripted sequence (section 2), not reproduced in bisection.
+
+## User feedback (2026-11-08)
+
+Tried by the user on the prototype: many bugs (expected for a prototype), but
+the user likes the concept. Parked here; pick up from this branch.
+
+- Build it for desktop first, separately from bulk delete.
+- No touch support is a pity, and the "Edit selected" dialog (B) isn't a
+  favourite as the phone answer: look into other touch solutions before
+  choosing one.

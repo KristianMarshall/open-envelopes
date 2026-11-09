@@ -21,8 +21,18 @@ Status (2026-11-08):
   references); the editor shows MUI's internal reference text unless MUI's
   own editor can be made to work with row editing.
 
-Waiting on the user: bulk edit approach and order; the formula editor
-(spike MUI's editor first, or our own editor showing envelope names).
+After trying both prototypes (2026-11-08) the user likes both concepts; both
+are parked on their branches with the feedback in their docs, to be picked up
+another day:
+
+- Fill handle: build it for desktop first, separately from bulk delete; look
+  for a better touch solution than the "Edit selected" dialog.
+- Formulas: click-to-reference didn't work; wanted a growing (multiline)
+  formula box, a live result while typing, and clicking the income to
+  reference it.
+
+Now: finish bulk delete. Envelope Transfer gets it too (other grids probably
+don't need it), and the Delete key deletes the selected rows.
 
 ## 1. Multi-row selection and bulk changes
 
