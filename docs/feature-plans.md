@@ -31,8 +31,8 @@ another day:
   formula box, a live result while typing, and clicking the income to
   reference it.
 
-Now: finish bulk delete. Envelope Transfer gets it too (other grids probably
-don't need it), and the Delete key deletes the selected rows.
+Bulk delete is finished: Transactions and Envelope Transfer (other grids
+probably don't need it), from the toolbar button or the Delete/Backspace key.
 
 ## 1. Multi-row selection and bulk changes
 
@@ -129,7 +129,7 @@ selection cleared first. Same backend and undo work as B.
   pattern on the backend) so each page only wires them up.
 - Bulk edit approach: decided after the fill handle prototype.
 
-### Bulk delete: pieces (built on Transactions)
+### Bulk delete: pieces (Transactions and Envelope Transfer)
 
 - `useGridRowHistory`: `recordDeleteMany(rows)`, one step; undo restores
   every row with its ID (as `recordAdd` in reverse).
@@ -137,6 +137,12 @@ selection cleared first. Same backend and undo work as B.
   selected, with a confirm dialog; the page passes what deleting means.
 - `DELETE /api/transaction` also takes `{ ids: [...] }`: all deleted in one
   `transactionWrapper`, or none (400) if one is missing.
+- Delete or Backspace on a cell opens the same dialog while rows are
+  selected (not in a row being edited; with nothing selected the keys keep
+  the grid's clear-and-edit).
+- Shared pieces: `utils/deleteGridRows.js` (the page's `onDelete`) and
+  `tableDeleteMany` in the backend's `db.js`; Envelope Transfer wires them up
+  in about 40 lines.
 - Transactions: `checkboxSelection` with `checkboxSelectionVisibleOnly`;
   unsaved new rows are just dropped; a row being edited leaves edit mode
   first; the selection is cleared afterwards; balances refresh once.
