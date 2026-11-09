@@ -5,7 +5,8 @@
 // Refresh both after an intentional UI change with `yarn test:update`.
 const { test, expect } = require("../support/test");
 
-const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
+// Rows of grids with selection checkboxes start with the checkbox's label
+const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?${name}\\b`) });
 // The header row is in its own rowgroup, so match the first row with cells
 const firstDataRow = (page) =>
   page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();

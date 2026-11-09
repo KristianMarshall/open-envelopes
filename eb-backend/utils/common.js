@@ -42,6 +42,24 @@ const parseId = (value, message = "Invalid ID provided.") => {
 };
 
 /**
+ * Reads a list of row IDs from a request body (for bulk requests): a
+ * non-empty array of at most `max` IDs, each valid for `parseId`, none twice.
+ *
+ * @param {*} value
+ * @param {string} message - The error message for any problem with the list
+ * @param {number} [max=500]
+ * @returns {number[]} The IDs
+ * @throws {ApiError} 400 when the list is missing, empty, too long, has an invalid ID or a duplicate
+ */
+const parseIdList = (value, message = "Invalid IDs provided.", max = 500) => {
+  if (!Array.isArray(value) || value.length === 0 || value.length > max)
+    throw new ApiError(400, message);
+  const ids = value.map((id) => parseId(id, message));
+  if (new Set(ids).size !== ids.length) throw new ApiError(400, message);
+  return ids;
+};
+
+/**
  * Reads a calendar date (`yyyy-MM-dd`) from a request, e.g. the date on the
  * user's own clock. Anything else, including a full timestamp or a date that
  * doesn't exist (2022-02-30), is refused.
@@ -64,6 +82,7 @@ const parseISODate = (value, message = "Invalid date provided.") => {
 module.exports = {
   rotateArray,
   parseId,
+  parseIdList,
   parseISODate,
   toBoolean,
 };

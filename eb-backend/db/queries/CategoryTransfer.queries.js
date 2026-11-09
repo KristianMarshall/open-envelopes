@@ -5,6 +5,7 @@ const {
   tableInsert,
   tableUpdate,
   tableDelete,
+  tableDeleteMany,
   transactionWrapper,
   autoCatTransferSQL,
 } = require("../db");
@@ -43,6 +44,23 @@ function deleteCatTransfer(id, triggeringSessionID) {
   return tableDelete(tableName, "catTranID", id, triggeringSessionID);
 }
 
+/**
+ * Deletes several transfers in one database transaction: all or nothing (400
+ * if one doesn't exist).
+ *
+ * @param {number[]} ids - Validated IDs (see parseIdList)
+ * @param {string} triggeringSessionID
+ */
+function deleteCatTransfers(ids, triggeringSessionID) {
+  return tableDeleteMany(
+    tableName,
+    "catTranID",
+    ids,
+    triggeringSessionID,
+    "Category Transfer not found."
+  );
+}
+
 // The transfers "Got Paid" would make (the SELECT in AutoCatTrans.sql).
 // `date` is the user's local date (yyyy-MM-dd): the transfers' date and the
 // month they budget for.
@@ -78,6 +96,7 @@ async function autoCatTransferInsert(date, triggeringSessionID) {
 }
 
 module.exports = {
+  deleteCatTransfers,
   getCatTransfers,
   createCatTransfer,
   updateCatTransfer,

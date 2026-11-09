@@ -35,6 +35,8 @@ import useSSEvents from "../../Hooks/useSSEvents";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import UndoRedoButtons from "../../Components/UndoRedoButtons";
+import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
+import deleteGridRows from "../../utils/deleteGridRows";
 
 const getCatTransferRowId = (row) => row.gridRowID ?? row.catTranID;
 
@@ -166,6 +168,17 @@ async function deleteSavedCatTransfer(catTranID) {
   });
 }
 
+// Deletes saved rows in one request (bulk delete, and its redo)
+async function removeSavedCatTransfers(rows) {
+  await fetchWrapper({
+    method: "DELETE",
+    url: "envelope-transfer",
+    body: { ids: rows.map((row) => row.catTranID) },
+  });
+}
+
+const isNewCatTransfer = (row) => Boolean(row.newRow);
+
 async function deleteCatTransferRow(row, apiRef, revalidator, history) {
   if (!row.newRow) {
     await deleteSavedCatTransfer(row.catTranID);
@@ -182,6 +195,8 @@ function TableToolbar({
   autoTransferTotal,
   gotPaidRunning,
   onGotPaid,
+  onDeleteSelected,
+  onDeleteError,
 }) {
   const nextCatTranIDRef = useRef(0);
 
@@ -218,6 +233,11 @@ function TableToolbar({
           onClick={onGotPaid}
         />
         <UndoRedoButtons />
+        <DeleteSelectedButton
+          itemName="transfer"
+          onDelete={onDeleteSelected}
+          onError={onDeleteError}
+        />
       </Stack>
       <DataGridQuickFilter
         label="Search transfers"
@@ -247,11 +267,12 @@ export default function CatTransfer() {
   // step for all its transfers)
   const history = useGridRowHistory(apiRef, {
     getRowId: getCatTransferRowId,
-    isNewRow: (row) => Boolean(row.newRow),
+    isNewRow: isNewCatTransfer,
     ignoreFields: ["newRow", "gridRowID"],
     save: (row) => saveCatTransferRow({ ...row, newRow: false }),
     restore: restoreCatTransferRow,
     remove: (row) => deleteSavedCatTransfer(row.catTranID),
+    removeMany: removeSavedCatTransfers,
     onChange: () => revalidator.revalidate(),
     onError: (error) =>
       setSnackbar({ children: error.message, severity: "error" }),
@@ -406,11 +427,24 @@ export default function CatTransfer() {
             autoTransferTotal,
             gotPaidRunning,
             onGotPaid: handleGotPaid,
+            onDeleteSelected: (rows) =>
+              deleteGridRows(rows, {
+                apiRef,
+                history,
+                getRowId: getCatTransferRowId,
+                isNewRow: isNewCatTransfer,
+                removeMany: removeSavedCatTransfers,
+                // Refreshes the envelope balances in the layout route
+                onChange: () => revalidator.revalidate(),
+              }),
+            onDeleteError: (error) =>
+              setSnackbar({ children: error.message, severity: "error" }),
           },
         }}
         autoPageSize
         editMode="row"
-        // checkboxSelection
+        checkboxSelection
+        checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
         historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {

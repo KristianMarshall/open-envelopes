@@ -8,6 +8,11 @@
 //   - history.recordDelete(row) just before it removes a saved row
 //   - history.recordAdd(rows) after several saved rows were added to the grid
 //     at once (e.g. "Got Paid"): one step, undone and redone as a whole
+//   - history.recordDeleteMany(rows) just before several saved rows are removed
+//     together (bulk delete): one step. Undo restores every row with its ID and
+//     position (all or nothing); redo deletes them again, through the options'
+//     `removeMany(rows)` (one request) when given, else `remove` per row.
+//     Unsaved new rows in `rows` are skipped, as `recordDelete` does
 // Undoing or redoing a step saves it through the options' `save`, `restore`
 // and `remove`, so the server follows the grid. See "Undo and redo" in AGENTS.md.
 //
@@ -44,6 +49,7 @@ const EDITED = "historyRowEdited";
 const CREATED = "historyRowCreated";
 const DELETED = "historyRowDeleted";
 const BATCH_CREATED = "historyRowsCreated";
+const BATCH_DELETED = "historyRowsDeleted";
 
 /**
  * Values are compared as a person would: a Luxon date and its ISO date string
@@ -210,9 +216,37 @@ function createRowHistory(getOptions) {
     ),
   };
 
+  // Several rows deleted together: the mirror of the batch above. Undo
+  // restores them in their original order (so each lands at its own index);
+  // redo deletes them again, in one request when the page offers `removeMany`.
+  const removeRows = async (rows) => {
+    const { removeMany } = getOptions();
+    if (!removeMany) {
+      await batchEach(rows, (entry) => removeRow(entry), restoreRow);
+      return;
+    }
+    await removeMany(rows.map((entry) => entry.row));
+    getApiRef().current.updateRows(
+      rows.map((entry) => ({ ...entry.row, _action: "delete" })),
+    );
+  };
+  const batchDeletedHandler = {
+    store: (data) => data,
+    validate: (data, direction) =>
+      data.unsynced ||
+      data.rows.every(
+        (entry) => rowExists(entry.id) === (direction === "redo"),
+      ),
+    undo: step((data) =>
+      batchEach(data.rows, restoreRow, (entry) => removeRow(entry)),
+    ),
+    redo: step((data) => removeRows(data.rows)),
+  };
+
   return {
     historyEventHandlers: {
       [BATCH_CREATED]: batchHandler,
+      [BATCH_DELETED]: batchDeletedHandler,
       [EDITED]: editHandler,
       [CREATED]: existenceHandler(true),
       [DELETED]: existenceHandler(false),
@@ -243,6 +277,17 @@ function createRowHistory(getOptions) {
         }),
       });
     },
+    recordDeleteMany: (rows) => {
+      const { isNewRow, getRowId } = getOptions();
+      const entries = rows
+        .filter((row) => !isNewRow?.(row))
+        .map((row) => {
+          const id = getRowId(row);
+          return { id, index: indexOf(id), row: { ...row } };
+        })
+        .sort((a, b) => a.index - b.index);
+      if (entries.length > 0) publish(BATCH_DELETED, { rows: entries });
+    },
     recordDelete: (row) => {
       if (getOptions().isNewRow?.(row)) return;
       const id = getOptions().getRowId(row);
@@ -260,6 +305,8 @@ function createRowHistory(getOptions) {
  * - `save(row)`: persist an updated row
  * - `restore(row)`: re-create a deleted row, with its original ID
  * - `remove(row)`: delete a saved row
+ * - `removeMany(rows)`: optional; delete several saved rows in one request
+ *   (redo of `recordDeleteMany`), all or nothing
  * - `onChange()`: a step reached the server (e.g. refresh totals)
  * - `onError(error)`: a step failed to save; nothing was changed
  */

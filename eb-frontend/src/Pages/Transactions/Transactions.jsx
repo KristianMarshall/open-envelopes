@@ -26,6 +26,8 @@ import { equalRow } from "../../utils/common";
 import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
+import deleteGridRows from "../../utils/deleteGridRows";
 import {
   dateColumn,
   categoryColumn,
@@ -111,6 +113,20 @@ async function deleteSavedTransaction(transactionID) {
   });
 }
 
+async function deleteSavedTransactions(transactionIDs) {
+  await fetchWrapper({
+    method: "DELETE",
+    url: "transaction",
+    body: { ids: transactionIDs },
+  });
+}
+
+// Deletes saved rows in one request (bulk delete, and its redo)
+const removeSavedTransactions = (rows) =>
+  deleteSavedTransactions(rows.map((row) => row.transactionID));
+
+const isNewTransaction = (row) => Boolean(row.newRow);
+
 async function deleteTransactionRow(row, apiRef, revalidator, history) {
   if (!row.newRow) await deleteSavedTransaction(row.transactionID);
   history.recordDelete(row);
@@ -173,7 +189,7 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
   saveTransactionRow(currentRow);
 }
 
-function TransactionsToolbar({ onAddRow }) {
+function TransactionsToolbar({ onAddRow, onDeleteSelected, onDeleteError }) {
   return (
     <Toolbar sx={{ gap: 1, px: 1 }}>
       <ToolbarActionButton
@@ -204,6 +220,11 @@ function TransactionsToolbar({ onAddRow }) {
         )}
       />
       <UndoRedoButtons />
+      <DeleteSelectedButton
+        itemName="transaction"
+        onDelete={onDeleteSelected}
+        onError={onDeleteError}
+      />
       <DataGridQuickFilter
         label="Search transactions"
         clearLabel="Clear transaction search"
@@ -221,11 +242,12 @@ export default function Transactions() {
   // recorded from processRowUpdate and the delete action below
   const history = useGridRowHistory(apiRef, {
     getRowId: getTransactionGridRowId,
-    isNewRow: (row) => Boolean(row.newRow),
+    isNewRow: isNewTransaction,
     ignoreFields: ["newRow", "skipRowEqualCheck", "gridRowID", "id"],
     save: (row) => saveTransactionRow({ ...row, newRow: false }),
     restore: restoreDeletedTransaction,
     remove: (row) => deleteSavedTransaction(row.transactionID),
+    removeMany: removeSavedTransactions,
     onChange: () => revalidator.revalidate(),
     onError: (error) =>
       setSnackbar({ children: error.message, severity: "error" }),
@@ -366,6 +388,8 @@ export default function Transactions() {
         columns={columns}
         autoPageSize
         editMode="row"
+        checkboxSelection
+        checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
         sx={{
           '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
@@ -380,6 +404,18 @@ export default function Transactions() {
         slotProps={{
           toolbar: {
             onAddRow: handleAddRow,
+            onDeleteSelected: (rows) =>
+              deleteGridRows(rows, {
+                apiRef,
+                history,
+                getRowId: getTransactionGridRowId,
+                isNewRow: isNewTransaction,
+                removeMany: removeSavedTransactions,
+                //TODO see deleteTransactionRow: refreshes the layout's balances
+                onChange: () => revalidator.revalidate(),
+              }),
+            onDeleteError: (error) =>
+              setSnackbar({ children: error.message, severity: "error" }),
           },
         }}
         showToolbar

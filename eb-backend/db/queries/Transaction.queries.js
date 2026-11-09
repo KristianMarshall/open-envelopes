@@ -1,6 +1,12 @@
 const ApiError = require("../../utils/ApiError");
 const { parseId } = require("../../utils/common");
-const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const {
+  querySql,
+  tableInsert,
+  tableUpdate,
+  tableDelete,
+  tableDeleteMany,
+} = require("../db");
 
 const tableName = "transaction";
 
@@ -48,7 +54,25 @@ function deleteTransaction(id, triggeringSessionID, connection) {
   );
 }
 
+/**
+ * Deletes several transactions in one database transaction: all or nothing
+ * (400 if one doesn't exist).
+ *
+ * @param {number[]} ids - Validated IDs (see parseIdList)
+ * @param {string} triggeringSessionID
+ */
+function deleteTransactions(ids, triggeringSessionID) {
+  return tableDeleteMany(
+    tableName,
+    "transactionID",
+    ids,
+    triggeringSessionID,
+    "Transaction not found."
+  );
+}
+
 module.exports = {
+  deleteTransactions,
   getTransactions,
   createTransaction,
   updateTransaction,
