@@ -503,3 +503,13 @@ tests and snapshots 0.5 to 1.
   (`dataRef`, `handlersRef`, `paychequeRef`, `lengthRef`; the real version should
   update them in an effect or use a store the functions read), an unused
   variable, and debugging helpers. Not meant to be merged.
+
+## User feedback (2026-11-08)
+
+Tried by the user on the prototype; liked in concept, but needs work before
+it is built. Parked here; pick up from this branch.
+
+- Referencing another cell by clicking it (the highlight) didn't work.
+- The formula box should grow while typing, like MUI's multiline cell editor.
+- Show the result live while the formula is being written.
+- Click the income (Budget Config's sidebar) to reference it, as with a cell.
