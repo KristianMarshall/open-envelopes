@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { catTransferTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
-const { parseId } = require("../utils/common");
+const { parseId, parseIdList } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
 
 router
@@ -36,6 +36,18 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
+      // { ids: [...] } deletes several in one go (all or nothing)
+      if (req.body?.ids !== undefined) {
+        const ids = parseIdList(
+          req.body.ids,
+          "Invalid Category Transfer IDs provided."
+        );
+        res.send(
+          await catTransferTable.deleteCatTransfers(ids, req.eventSourceID)
+        );
+        return;
+      }
+
       const id = parseId(
         req.body?.id,
         "Invalid Category Transfer ID provided."

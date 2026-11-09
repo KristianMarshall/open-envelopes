@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { sendEvent } = require("../Routes/Events.route");
 const { tablePrimaryKeys } = require("./constants");
+const ApiError = require("../utils/ApiError");
 
 const schemaVersion = 8;
 
@@ -412,11 +413,50 @@ async function tableDelete(
   return result;
 }
 
+/**
+ * Deletes several rows of a table in one database transaction: all or
+ * nothing. Each row gets its delete event, sent after the commit. If one of
+ * the IDs doesn't exist nothing is deleted.
+ *
+ * @function tableDeleteMany
+ * @param {string} table - The name of the table to delete rows from.
+ * @param {string} idColumnName - The name of the ID column in the table.
+ * @param {number[]} ids - Validated IDs (see parseIdList in utils/common.js).
+ * @param {string} triggeringSessionID
+ * @param {string} notFoundMessage - The 400 message when an ID doesn't exist.
+ * @returns {Promise<{affectedRows: number}>}
+ * @throws {ApiError} 400 when one of the rows doesn't exist
+ */
+async function tableDeleteMany(
+  table,
+  idColumnName,
+  ids,
+  triggeringSessionID,
+  notFoundMessage
+) {
+  let affectedRows = 0;
+  await transactionWrapper(async (connection) => {
+    for (const id of ids) {
+      const result = await tableDelete(
+        table,
+        idColumnName,
+        id,
+        triggeringSessionID,
+        connection
+      );
+      if (result.affectedRows === 0) throw new ApiError(400, notFoundMessage);
+      affectedRows += result.affectedRows;
+    }
+  });
+  return { affectedRows };
+}
+
 module.exports = {
   querySql,
   tableInsert,
   tableUpdate,
   tableDelete,
+  tableDeleteMany,
   getPoolConnection,
   autoCatTransferSQL,
   connectDatabase,

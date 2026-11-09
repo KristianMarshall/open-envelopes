@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Delete } from "@mui/icons-material";
 import {
   Button,
@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@mui/material";
 import {
+  gridClasses,
   gridRowSelectionCountSelector,
   gridRowSelectionIdsSelector,
   useGridApiContext,
@@ -31,6 +32,11 @@ import ToolbarActionButton from "./ToolbarActionButton";
  * - `undoable`: the dialog tells the user the delete can be undone (default
  *   true; pass false for a grid without history).
  *
+ * Delete or Backspace on a focused cell also opens the dialog while rows are
+ * selected, except in a row being edited (the key is the field's then). With
+ * nothing selected the keys keep the grid's own meaning (clear the cell and
+ * start editing).
+ *
  * The button is disabled and the dialog can't be closed while a delete runs.
  * After a successful delete the selection is cleared.
  */
@@ -45,6 +51,25 @@ export default function DeleteSelectedButton({
   const count = useGridSelector(apiRef, gridRowSelectionCountSelector);
   const [open, setOpen] = useState(false);
   const [running, setRunning] = useState(false);
+
+  // A capture listener, so it runs before the grid's own Delete handling
+  useEffect(() => {
+    const gridElement = apiRef.current.rootElementRef.current;
+    if (!gridElement) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+        return;
+      const cell = event.target.closest?.(`.${gridClasses.cell}`);
+      if (!cell || cell.closest(`.${gridClasses["row--editing"]}`)) return;
+      if (gridRowSelectionCountSelector(apiRef) === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(true);
+    };
+    gridElement.addEventListener("keydown", handleKeyDown, true);
+    return () => gridElement.removeEventListener("keydown", handleKeyDown, true);
+  }, [apiRef]);
 
   if (count === 0 && !running) return null;
 

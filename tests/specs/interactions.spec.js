@@ -722,6 +722,58 @@ test.describe("deleting selected transactions", { tag: "@transactions" }, () => 
     for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
   });
 
+  test("Delete and Backspace on a cell open the dialog for the selection", async ({ page }) => {
+    await openTransactions(page, 34);
+    const ids = await selectFirstRows(page, 2);
+    // A cell of an unselected row: the key acts on the selection, not the row
+    const rows = dataRows(page);
+    await rows.nth(3).getByRole("gridcell").nth(1).click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByRole("dialog", { name: "Delete 2 transactions?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The row didn't start editing (the grid's own meaning of the key)
+    await expect(rows.nth(3).getByRole("textbox")).toHaveCount(0);
+
+    await rows.nth(3).getByRole("gridcell").nth(1).click();
+    await page.keyboard.press("Backspace");
+    await expect(page.getByRole("dialog", { name: "Delete 2 transactions?" })).toBeVisible();
+    const request = deleteRequest(page);
+    await confirmDelete(page);
+    expect((await request).postDataJSON()).toEqual({ ids });
+    await expect(page.getByText(/of 32$/)).toBeVisible();
+
+    await undoRedo(page, "Undo", "POST");
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+    for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
+  });
+
+  test("Delete keeps its usual meaning without a selection and in a row being edited", async ({ page }) => {
+    await openTransactions(page, 34);
+    const memo = shopRow(page).locator('[data-field="transactionMemo"]');
+    const original = await memo.textContent();
+
+    // Nothing selected: the grid clears the cell and starts editing the row
+    await memo.click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(memo.getByRole("textbox")).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(memo).toHaveText(original);
+
+    // Rows selected, but in a row being edited the key belongs to the field
+    await selectFirstRows(page, 1);
+    await startEditingShopRow(page);
+    await memo.getByRole("textbox").press("End");
+    await memo.getByRole("textbox").press("Backspace");
+    await memo.getByRole("textbox").press("Delete");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(memo.getByRole("textbox")).toHaveValue(original.slice(0, -1));
+    await page.keyboard.press("Escape");
+    await expect(memo).toHaveText(original);
+    await expect(page.getByText(/of 34$/)).toBeVisible();
+  });
+
   test.describe("the bulk delete API", () => {
     // These requests are refused with 400 on purpose
     test.use({ allowedProblems: /HTTP 400/ });
@@ -767,7 +819,8 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
   // The seeded Dec 1 transfer to Emergency Fund, the first row of the grid
   const transferRow = (page) => page.locator('[role="row"][data-id="24"]');
   const ORIGINAL = "Thu, Dec 01, 2022$50.00Available to BudgetEmergency FundAuto Transfer 1";
-  const rowText = async (locator) => (await locator.getByRole("gridcell").allTextContents()).slice(0, 5).join("");
+  // The first cell is the selection checkbox
+  const rowText = async (locator) => (await locator.getByRole("gridcell").allTextContents()).slice(1, 6).join("");
   const storedTransfers = async (page) => getJson(page, "envelope-transfer");
   const storedTransfer = async (page, id) =>
     (await storedTransfers(page)).find((transfer) => transfer.catTranID === id);
@@ -780,7 +833,7 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
   // Clicking another row ends row editing and saves
   async function saveTransfer(page, method = "PATCH") {
     const saved = waitForApi(page, method, "envelope-transfer");
-    await page.locator('[role="row"][data-id="23"]').getByRole("gridcell").first().click();
+    await page.locator('[role="row"][data-id="23"]').getByRole("gridcell").nth(1).click();
     await saved;
   }
 
@@ -803,7 +856,7 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     await expect.poll(() => rowText(transfer)).toBe(ORIGINAL);
     const before = await storedTransfer(page, 24);
 
-    await transfer.getByRole("gridcell").nth(4).dblclick();
+    await transfer.getByRole("gridcell").nth(5).dblclick();
     await transfer.getByRole("spinbutton", { name: "Day" }).click();
     await page.keyboard.type("15");
     await transfer.getByRole("textbox", { name: "Amount" }).click();
@@ -813,7 +866,7 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     await page.getByRole("option", { name: "Groceries", exact: true }).click();
     await transfer.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
     await page.getByRole("option", { name: "Vacation", exact: true }).click();
-    await transfer.getByRole("gridcell").nth(4).getByRole("textbox").fill("Edited memo");
+    await transfer.getByRole("gridcell").nth(5).getByRole("textbox").fill("Edited memo");
     await saveTransfer(page);
     const edited = "Thu, Dec 15, 2022$75.00GroceriesVacationEdited memo";
     await expect.poll(() => rowText(transfer)).toBe(edited);
@@ -841,8 +894,8 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     const extraCell = transfer.locator('[data-field="catTranExtra"]');
     expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
 
-    await transfer.getByRole("gridcell").nth(4).dblclick();
-    await transfer.getByRole("checkbox").check();
+    await transfer.getByRole("gridcell").nth(5).dblclick();
+    await transfer.getByRole("checkbox").last().check();
     await saveTransfer(page);
     expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
     await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
@@ -869,9 +922,9 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     await page.keyboard.type("12.5");
     await newRow.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
     await page.getByRole("option", { name: "Vacation", exact: true }).click();
-    await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Undo me");
+    await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Undo me");
     const created = waitForApi(page, "POST", "envelope-transfer");
-    await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
+    await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").nth(1).click();
     await created;
     await expect(page.getByText(/of 26$/)).toBeVisible();
     const added = page.getByRole("row", { name: /Undo me/ });
@@ -925,6 +978,70 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     await expect.poll(() => rowText(transferRow(page))).toBe(ORIGINAL);
     expect(await storedTransfer(page, 24)).toEqual(before);
   });
+
+  test("selected transfers are deleted in one request and one undo brings them back", async ({ page }) => {
+    await openTransfers(page, 25);
+    const before = await storedTransfers(page);
+    const rows = page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") });
+    const ids = [];
+    for (const i of [0, 1]) {
+      ids.push(Number(await rows.nth(i).getAttribute("data-id")));
+      await rows.nth(i).getByRole("checkbox", { name: "Select row" }).check();
+    }
+    await page.getByRole("button", { name: "Delete selected (2)" }).click();
+    await expect(page.getByRole("dialog", { name: "Delete 2 transfers?" })).toBeVisible();
+    const request = page.waitForRequest(
+      (r) => r.method() === "DELETE" && new URL(r.url()).pathname === "/api/envelope-transfer",
+    );
+    const deleted = waitForApi(page, "DELETE", "envelope-transfer");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    expect((await request).postDataJSON()).toEqual({ ids });
+    await deleted;
+    await expect(page.getByText(/of 23$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Delete selected/ })).toHaveCount(0);
+    expect((await storedTransfers(page)).map((t) => t.catTranID)).not.toEqual(expect.arrayContaining(ids));
+
+    await undoRedoTransfer(page, "Undo", "POST");
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+    expect(await storedTransfers(page)).toEqual(before);
+
+    // Redo deletes both again in one request; the Delete key works here too
+    const redoRequest = page.waitForRequest(
+      (r) => r.method() === "DELETE" && new URL(r.url()).pathname === "/api/envelope-transfer",
+    );
+    await undoRedoTransfer(page, "Redo", "DELETE");
+    expect((await redoRequest).postDataJSON()).toEqual({ ids });
+    await expect(page.getByText(/of 23$/)).toBeVisible();
+    await undoRedoTransfer(page, "Undo", "POST");
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+    await rows.nth(0).getByRole("checkbox", { name: "Select row" }).check();
+    await rows.nth(2).getByRole("gridcell").nth(1).click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByRole("dialog", { name: "Delete 1 transfer?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await page.reload();
+    await expect(page.getByText(/of 25$/)).toBeVisible();
+    expect(await storedTransfers(page)).toEqual(before);
+  });
+
+  test.describe("the bulk delete API", () => {
+    // These requests are refused with 400 on purpose
+    test.use({ allowedProblems: /HTTP 400/ });
+
+    test("refuses an unknown ID without deleting anything, and invalid lists", async ({ page }) => {
+      await openTransfers(page, 25);
+      const known = (await storedTransfers(page)).map((t) => t.catTranID);
+      const del = (data) => page.request.fetch("/api/envelope-transfer", { method: "DELETE", data });
+      const unknown = await del({ ids: [known[0], 999999] });
+      expect(unknown.status()).toBe(400);
+      expect(await unknown.text()).toContain("Category Transfer not found.");
+      for (const ids of [[], [known[0], known[0]], [known[0], "x"]]) {
+        expect((await del({ ids })).status(), JSON.stringify(ids)).toBe(400);
+      }
+      expect(await storedTransfers(page)).toHaveLength(25);
+    });
+  });
 });
 
 // Got Paid returns the transfers it created (they reach other sessions as
@@ -951,10 +1068,10 @@ test("Got Paid shows the new transfers without reloading", { tag: "@envelope-tra
   await page.keyboard.type("5");
   await newRow.getByRole("combobox", { name: "Envelope" }).last().fill("Vaca");
   await page.getByRole("option", { name: "Vacation", exact: true }).click();
-  await newRow.getByRole("gridcell").nth(4).getByRole("textbox").fill("Five extra");
-  await newRow.getByRole("checkbox").check();
+  await newRow.getByRole("gridcell").nth(5).getByRole("textbox").fill("Five extra");
+  await newRow.getByRole("checkbox").last().check();
   const created = waitForApi(page, "POST", "envelope-transfer");
-  await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").first().click();
+  await page.locator('[role="row"][data-id="24"]').getByRole("gridcell").nth(1).click();
   await created;
   await expect(page.getByText(/of 26$/)).toBeVisible();
   await expect(observer.getByText(/of 26$/)).toBeVisible();

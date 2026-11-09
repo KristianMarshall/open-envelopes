@@ -5,7 +5,7 @@ const {
   tableInsert,
   tableUpdate,
   tableDelete,
-  transactionWrapper,
+  tableDeleteMany,
 } = require("../db");
 
 const tableName = "transaction";
@@ -55,26 +55,20 @@ function deleteTransaction(id, triggeringSessionID, connection) {
 }
 
 /**
- * Deletes several transactions in one database transaction: all or nothing.
- * Their delete events are sent after the commit, one per row. If an ID doesn't
- * exist nothing is deleted.
+ * Deletes several transactions in one database transaction: all or nothing
+ * (400 if one doesn't exist).
  *
  * @param {number[]} ids - Validated IDs (see parseIdList)
  * @param {string} triggeringSessionID
- * @returns {Promise<{affectedRows: number}>}
- * @throws {ApiError} 400 when one of the transactions doesn't exist
  */
-async function deleteTransactions(ids, triggeringSessionID) {
-  let affectedRows = 0;
-  await transactionWrapper(async (connection) => {
-    for (const id of ids) {
-      const result = await deleteTransaction(id, triggeringSessionID, connection);
-      if (result.affectedRows === 0)
-        throw new ApiError(400, "Transaction not found.");
-      affectedRows += result.affectedRows;
-    }
-  });
-  return { affectedRows };
+function deleteTransactions(ids, triggeringSessionID) {
+  return tableDeleteMany(
+    tableName,
+    "transactionID",
+    ids,
+    triggeringSessionID,
+    "Transaction not found."
+  );
 }
 
 module.exports = {

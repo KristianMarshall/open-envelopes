@@ -27,6 +27,7 @@ import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
+import deleteGridRows from "../../utils/deleteGridRows";
 import {
   dateColumn,
   categoryColumn,
@@ -120,24 +121,11 @@ async function deleteSavedTransactions(transactionIDs) {
   });
 }
 
-// Bulk delete: one request for the saved rows, one history step, one
-// revalidation. Unsaved new rows are just dropped from the grid. Throws (and
-// removes nothing) when the request fails.
-async function deleteTransactionRows(rows, apiRef, revalidator, history) {
-  const saved = rows.filter((row) => !row.newRow);
-  if (saved.length > 0)
-    await deleteSavedTransactions(saved.map((row) => row.transactionID));
-  history.recordDeleteMany(saved);
-  for (const row of rows) {
-    const id = getTransactionGridRowId(row);
-    // Nothing to save any more for a row that is being edited
-    if (apiRef.current.getRowMode(id) === "edit")
-      apiRef.current.stopRowEditMode({ id, ignoreModifications: true });
-  }
-  apiRef.current.updateRows(rows.map((row) => ({ ...row, _action: "delete" })));
-  //TODO see deleteTransactionRow: refreshes the balances in the layout route
-  if (saved.length > 0) revalidator.revalidate();
-}
+// Deletes saved rows in one request (bulk delete, and its redo)
+const removeSavedTransactions = (rows) =>
+  deleteSavedTransactions(rows.map((row) => row.transactionID));
+
+const isNewTransaction = (row) => Boolean(row.newRow);
 
 async function deleteTransactionRow(row, apiRef, revalidator, history) {
   if (!row.newRow) await deleteSavedTransaction(row.transactionID);
@@ -254,13 +242,12 @@ export default function Transactions() {
   // recorded from processRowUpdate and the delete action below
   const history = useGridRowHistory(apiRef, {
     getRowId: getTransactionGridRowId,
-    isNewRow: (row) => Boolean(row.newRow),
+    isNewRow: isNewTransaction,
     ignoreFields: ["newRow", "skipRowEqualCheck", "gridRowID", "id"],
     save: (row) => saveTransactionRow({ ...row, newRow: false }),
     restore: restoreDeletedTransaction,
     remove: (row) => deleteSavedTransaction(row.transactionID),
-    removeMany: (rows) =>
-      deleteSavedTransactions(rows.map((row) => row.transactionID)),
+    removeMany: removeSavedTransactions,
     onChange: () => revalidator.revalidate(),
     onError: (error) =>
       setSnackbar({ children: error.message, severity: "error" }),
@@ -418,7 +405,15 @@ export default function Transactions() {
           toolbar: {
             onAddRow: handleAddRow,
             onDeleteSelected: (rows) =>
-              deleteTransactionRows(rows, apiRef, revalidator, history),
+              deleteGridRows(rows, {
+                apiRef,
+                history,
+                getRowId: getTransactionGridRowId,
+                isNewRow: isNewTransaction,
+                removeMany: removeSavedTransactions,
+                //TODO see deleteTransactionRow: refreshes the layout's balances
+                onChange: () => revalidator.revalidate(),
+              }),
             onDeleteError: (error) =>
               setSnackbar({ children: error.message, severity: "error" }),
           },

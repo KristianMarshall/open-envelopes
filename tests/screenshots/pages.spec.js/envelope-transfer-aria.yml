@@ -9,7 +9,9 @@
     - textbox "Search transfers"
   - grid:
     - rowgroup:
-      - row "Date Amount From Envelope To Envelope Memo Extra":
+      - row "Select all rows Date Amount From Envelope To Envelope Memo Extra":
+        - columnheader "Select all rows":
+          - checkbox "Select all rows"
         - columnheader "Date"
         - columnheader "Amount"
         - columnheader "From Envelope"
@@ -18,7 +20,9 @@
         - columnheader "Extra"
         - columnheader
     - rowgroup:
-      - row "Thu, Dec 01, 2022 $50.00 Available to Budget Emergency Fund Auto Transfer 1 no more":
+      - row "Select row Thu, Dec 01, 2022 $50.00 Available to Budget Emergency Fund Auto Transfer 1 no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$50.00"
         - gridcell "Available to Budget"
@@ -28,7 +32,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $75.00 Available to Budget Vacation Auto Transfer 1 no more":
+      - row "Select row Thu, Dec 01, 2022 $75.00 Available to Budget Vacation Auto Transfer 1 no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$75.00"
         - gridcell "Available to Budget"
@@ -38,7 +44,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $60.00 Available to Budget Dining Out Auto Transfer 1 no more":
+      - row "Select row Thu, Dec 01, 2022 $60.00 Available to Budget Dining Out Auto Transfer 1 no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$60.00"
         - gridcell "Available to Budget"
@@ -48,7 +56,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $225.00 Available to Budget Groceries Auto Transfer 1 no more":
+      - row "Select row Thu, Dec 01, 2022 $225.00 Available to Budget Groceries Auto Transfer 1 no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$225.00"
         - gridcell "Available to Budget"
@@ -58,7 +68,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $40.00 Available to Budget Internet Auto Transfer 1 no more":
+      - row "Select row Thu, Dec 01, 2022 $40.00 Available to Budget Internet Auto Transfer 1 no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$40.00"
         - gridcell "Available to Budget"
@@ -68,7 +80,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Thu, Dec 01, 2022 $600.00 Available to Budget Rent Auto Transfer 1 no more":
+      - row "Select row Thu, Dec 01, 2022 $600.00 Available to Budget Rent Auto Transfer 1 no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Thu, Dec 01, 2022"
         - gridcell "$600.00"
         - gridcell "Available to Budget"
@@ -78,7 +92,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sun, Nov 20, 2022 $30.00 Groceries Dining Out Extra yes more":
+      - row "Select row Sun, Nov 20, 2022 $30.00 Groceries Dining Out Extra yes more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Sun, Nov 20, 2022"
         - gridcell "$30.00"
         - gridcell "Groceries"
@@ -88,7 +104,9 @@
           - img "yes"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $100.00 Available to Budget Emergency Fund no more":
+      - row "Select row Tue, Nov 01, 2022 $100.00 Available to Budget Emergency Fund no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$100.00"
         - gridcell "Available to Budget"
@@ -98,7 +116,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $150.00 Available to Budget Vacation no more":
+      - row "Select row Tue, Nov 01, 2022 $150.00 Available to Budget Vacation no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$150.00"
         - gridcell "Available to Budget"
@@ -108,7 +128,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $120.00 Available to Budget Dining Out no more":
+      - row "Select row Tue, Nov 01, 2022 $120.00 Available to Budget Dining Out no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$120.00"
         - gridcell "Available to Budget"
@@ -118,7 +140,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $450.00 Available to Budget Groceries no more":
+      - row "Select row Tue, Nov 01, 2022 $450.00 Available to Budget Groceries no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$450.00"
         - gridcell "Available to Budget"
@@ -128,7 +152,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $80.00 Available to Budget Internet no more":
+      - row "Select row Tue, Nov 01, 2022 $80.00 Available to Budget Internet no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$80.00"
         - gridcell "Available to Budget"
@@ -138,7 +164,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Tue, Nov 01, 2022 $1,200.00 Available to Budget Rent no more":
+      - row "Select row Tue, Nov 01, 2022 $1,200.00 Available to Budget Rent no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Tue, Nov 01, 2022"
         - gridcell "$1,200.00"
         - gridcell "Available to Budget"
@@ -148,7 +176,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $100.00 Available to Budget Emergency Fund no more":
+      - row "Select row Sat, Oct 01, 2022 $100.00 Available to Budget Emergency Fund no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$100.00"
         - gridcell "Available to Budget"
@@ -158,7 +188,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $150.00 Available to Budget Vacation no more":
+      - row "Select row Sat, Oct 01, 2022 $150.00 Available to Budget Vacation no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$150.00"
         - gridcell "Available to Budget"
@@ -168,7 +200,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $120.00 Available to Budget Dining Out no more":
+      - row "Select row Sat, Oct 01, 2022 $120.00 Available to Budget Dining Out no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$120.00"
         - gridcell "Available to Budget"
@@ -178,7 +212,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $450.00 Available to Budget Groceries no more":
+      - row "Select row Sat, Oct 01, 2022 $450.00 Available to Budget Groceries no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$450.00"
         - gridcell "Available to Budget"
@@ -188,7 +224,9 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Sat, Oct 01, 2022 $80.00 Available to Budget Internet no more":
+      - row "Select row Sat, Oct 01, 2022 $80.00 Available to Budget Internet no more":
+        - gridcell "Select row":
+          - checkbox "Select row"
         - gridcell "Sat, Oct 01, 2022"
         - gridcell "$80.00"
         - gridcell "Available to Budget"
