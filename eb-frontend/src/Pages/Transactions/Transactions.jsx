@@ -18,6 +18,7 @@ import {
   ExportCsv,
 } from "#mui-x/dataGrid";
 import { useGridRowHistory } from "#mui-x/gridHistory";
+import { useGridBulkEdit } from "#mui-x/gridBulkEdit";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
 import { use, useRef, useState } from "react";
@@ -32,6 +33,9 @@ import {
   dateColumn,
   categoryColumn,
   currencyColumn,
+  optionPastedValueParser,
+  booleanPastedValueParser,
+  textPastedValueParser,
 } from "../../Components/CustomColumns";
 import {
   AccountEditCell,
@@ -72,7 +76,8 @@ async function saveTransactionRow(updatedRow) {
       body: {
         ...updatedRow,
         id: undefined,
-        vendorID: updatedRow.vendorID || undefined,
+        // null clears the vendor (omitting it would leave the old one)
+        vendorID: updatedRow.vendorID || null,
         transactionDate:
           updatedRow.transactionDate instanceof DateTime
             ? updatedRow.transactionDate.toISODate()
@@ -252,6 +257,14 @@ export default function Transactions() {
     onError: (error) =>
       setSnackbar({ children: error.message, severity: "error" }),
   });
+  // Fill handle, Ctrl+D and paste on desktops (none elsewhere); see gridBulkEdit.js
+  const bulkEdit = useGridBulkEdit(apiRef, history, {
+    getRowId: getTransactionGridRowId,
+    isNewRow: isNewTransaction,
+    //TODO see deleteTransactionRow: refreshes the layout's balances
+    onChange: () => revalidator.revalidate(),
+    onMessage: setSnackbar,
+  });
   const nextTransactionIDRef = useRef(0);
   useSSEvents(apiRef, "transaction", "transactionID");
   const { transactions, accounts, categories, vendors } = useLoaderData();
@@ -306,6 +319,14 @@ export default function Transactions() {
       getOptionValue: (value) => value?.accountID || "",
       getOptionLabel: (value) => value.accountName,
       valueOptions: accounts || [],
+      pastedValueParser: optionPastedValueParser({
+        options: accounts,
+        idField: "accountID",
+        nameField: "accountName",
+        required: true,
+        // The edit cell offers open accounts only
+        isAvailable: (account) => account.endTransactionID === null,
+      }),
       renderEditCell: (params) => <AccountEditCell {...params} />,
       preProcessEditCellProps: (params) => {
         const hasError = params.props.value === "";
@@ -321,6 +342,12 @@ export default function Transactions() {
       getOptionValue: (value) => value?.vendorID || "",
       getOptionLabel: (value) => value.vendorName,
       valueOptions: vendors || [],
+      pastedValueParser: optionPastedValueParser({
+        options: vendors,
+        idField: "vendorID",
+        nameField: "vendorName",
+        isAvailable: (vendor) => !vendor.vendorDeleted,
+      }),
       renderEditCell: (params) => <VendorEditCell {...params} />,
     },
     {
@@ -328,6 +355,7 @@ export default function Transactions() {
       headerName: "Memo",
       width: 180,
       editable: true,
+      pastedValueParser: textPastedValueParser,
     },
     {
       field: "transactionPending",
@@ -335,6 +363,7 @@ export default function Transactions() {
       type: "boolean",
       width: 50,
       editable: true,
+      pastedValueParser: booleanPastedValueParser(),
     },
     {
       field: "newRow",
@@ -420,19 +449,18 @@ export default function Transactions() {
         }}
         showToolbar
         historyEventHandlers={history.historyEventHandlers}
-        processRowUpdate={async (updatedRow, originalRow) => {
-          if (
-            updatedRow.skipRowEqualCheck ||
-            !equalRow(updatedRow, originalRow)
-          ) {
-            delete updatedRow.skipRowEqualCheck;
-            const savedRow = await saveTransactionRow(updatedRow);
-            //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
-            revalidator.revalidate();
-            history.recordSave(savedRow, originalRow);
-            return savedRow;
-          } else return originalRow;
-        }}
+        {...bulkEdit.gridProps}
+        processRowUpdate={bulkEdit.processRowUpdate(
+          async (updatedRow, originalRow) => {
+            if (
+              updatedRow.skipRowEqualCheck ||
+              !equalRow(updatedRow, originalRow)
+            ) {
+              delete updatedRow.skipRowEqualCheck;
+              return saveTransactionRow(updatedRow);
+            } else return originalRow;
+          },
+        )}
         initialState={{
           sorting: {
             sortModel: [{ field: "newRow", sort: "desc" }],
