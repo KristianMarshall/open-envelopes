@@ -3298,7 +3298,11 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     dialog = editDialog(page);
     await dialog.getByRole("combobox", { name: "Vendor" }).fill("Phone Bakery");
     const created = waitForApi(page, "POST", "vendor");
-    await page.getByRole("option", { name: 'Add "Phone Bakery"' }).click();
+    // The list is re-rendered when the page's data refreshes, which can
+    // detach the option between finding it and clicking it
+    await expect(async () => {
+      await page.getByRole("option", { name: 'Add "Phone Bakery"' }).click({ timeout: 2_000 });
+    }).toPass();
     const { insertId } = await (await created).json();
     await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("Phone Bakery");
     saved = waitForApi(page, "PATCH", "transaction");
