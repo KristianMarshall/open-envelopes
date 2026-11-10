@@ -1,0 +1,124 @@
+import { useId, useState } from "react";
+import {
+  Alert,
+  AppBar,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogContent,
+  Toolbar,
+  Typography,
+} from "@mui/material";
+import { Delete } from "@mui/icons-material";
+
+/**
+ * A full-screen dialog to edit or add one row, for grids in list view (which
+ * has no inline editing). The fields are `children`; the owner keeps their
+ * values and validates them.
+ *
+ * - `onSave()` runs on Save (and Enter in a text field). When it resolves the
+ *   dialog closes through `onClose`, unless it returns `false` (the owner
+ *   showed its own field errors). A thrown error stays in the dialog as an
+ *   alert, with the message.
+ * - `onDelete()` (optional) works the same way and shows a Delete button
+ *   below the fields.
+ * - While either runs the buttons are disabled (`busy`).
+ * - `error` is an extra message to show at the top, e.g. a validation summary.
+ *
+ * Mount it only while it is open, so the owner's field state starts fresh.
+ */
+export default function RowEditDialog({
+  title,
+  children,
+  onClose,
+  onSave,
+  onDelete,
+  deleteLabel = "Delete",
+  saveLabel = "Save",
+  error,
+}) {
+  const titleId = useId();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  const run = async (action) => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      if ((await action()) !== false) {
+        onClose();
+        return;
+      }
+    } catch (caught) {
+      setFailure(caught.message || "Something went wrong");
+    }
+    setBusy(false);
+  };
+
+  const message = failure || error;
+
+  return (
+    <Dialog
+      open
+      fullScreen
+      onClose={busy ? undefined : onClose}
+      aria-labelledby={titleId}
+      slotProps={{
+        paper: {
+          component: "form",
+          noValidate: true,
+          "aria-busy": busy,
+          onSubmit: (event) => {
+            event.preventDefault();
+            if (!busy) run(onSave);
+          },
+        },
+      }}
+    >
+      <AppBar position="relative" color="default" elevation={1}>
+        <Toolbar sx={{ gap: 1 }}>
+          <Button type="button" color="inherit" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+          <Typography
+            id={titleId}
+            component="h2"
+            variant="h6"
+            noWrap
+            sx={{ flexGrow: 1, textAlign: "center" }}
+          >
+            {title}
+          </Typography>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={busy}
+            startIcon={busy ? <CircularProgress size={16} /> : undefined}
+          >
+            {saveLabel}
+          </Button>
+        </Toolbar>
+      </AppBar>
+      <DialogContent>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          {message && <Alert severity="error">{message}</Alert>}
+          {children}
+          {onDelete && (
+            <Button
+              type="button"
+              color="error"
+              variant="outlined"
+              startIcon={<Delete />}
+              disabled={busy}
+              onClick={() => run(onDelete)}
+              sx={{ mt: 2 }}
+            >
+              {deleteLabel}
+            </Button>
+          )}
+        </Box>
+      </DialogContent>
+    </Dialog>
+  );
+}
