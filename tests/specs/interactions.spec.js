@@ -3619,3 +3619,336 @@ test("updates without a valid ID are refused", { tag: "@transactions" }, async (
     }
   }
 });
+
+// Below 600px the Transactions grid shows cards (MUI X list view) and edits
+// them in a full-screen dialog. Each test leaves the data as it found it.
+test.describe("Transactions list view on a phone", { tag: "@transactions" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const card = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const firstCard = (page) => page.getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+  const editDialog = (page) => page.getByRole("dialog", { name: "Edit transaction" });
+  const addDialog = (page) => page.getByRole("dialog", { name: "Add transaction" });
+
+  async function openCards(page) {
+    await page.goto("/transactions");
+    await expect(card(page, 31)).toBeVisible();
+  }
+
+  // A balance as a number: an account's from the list above the cards, an
+  // envelope's from the envelope balances drawer
+  async function balance(page, name) {
+    let text;
+    if (["Chequing", "Savings", "Cash"].includes(name)) text = await sidebarItem(page, name).innerText();
+    else {
+      await page.getByRole("button", { name: "toggle-right-sidebar" }).tap();
+      text = await sidebarItem(page, name).innerText();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { name: "Envelopes" })).toBeHidden();
+    }
+    const [, sign, amount] = text.match(/(-?)\$([\d,]+\.\d\d)/);
+    return Number(`${sign}${amount.replace(/,/g, "")}`);
+  }
+
+  const apiTransactions = async (page) => (await page.request.get("/api/transaction")).json();
+  const apiTransaction = async (page, id) =>
+    (await apiTransactions(page)).find((transaction) => transaction.transactionID === id);
+
+  test("cards show the vendor or memo, amount, envelope, account and date, and mark pending ones", async ({ page }) => {
+    await openCards(page);
+    // No column headers and no selection checkboxes in list view
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+
+    await expect(card(page, 31)).toContainText("Lakeside Bistro");
+    await expect(card(page, 31)).toContainText("-$42.18");
+    await expect(card(page, 31)).toContainText("Dining Out · Chequing · Dec 19");
+    await expect(card(page, 31)).toContainText("Pending");
+    // No vendor: the memo is the title
+    await expect(card(page, 15)).toContainText("December rent");
+    await expect(card(page, 15)).toContainText("-$1,200.00");
+    await expect(card(page, 15)).toContainText("Rent · Chequing · Dec 1");
+    await expect(card(page, 15)).not.toContainText("Pending");
+    // A vendor and no memo
+    await expect(card(page, 19)).toContainText("Northwind Internet");
+    await expect(card(page, 19)).toContainText("Internet · Chequing · Dec 5");
+    // Newest first
+    await expect(firstCard(page)).toContainText("Dec 19");
+  });
+
+  test("editing every field in the dialog saves it; the card and balances follow, and undo and redo work", async ({ page }) => {
+    await openCards(page);
+    const diningBefore = await balance(page, "Dining Out");
+    const groceriesBefore = await balance(page, "Groceries");
+    const original = await apiTransaction(page, 27);
+    expect(original).toMatchObject({
+      transactionAmt: -161.12,
+      categoryID: 5,
+      accountID: 1,
+      vendorID: 1,
+      transactionMemo: "Holiday baking",
+      transactionPending: 0,
+    });
+
+    await card(page, 27).tap();
+    const dialog = editDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("-161.12");
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
+    await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("FreshMart");
+    await expect(dialog.getByRole("textbox", { name: "Memo" })).toHaveValue("Holiday baking");
+    await expect(dialog.getByRole("switch", { name: "Pending" })).not.toBeChecked();
+
+    // The picker is a popover here; a phone that reports a coarse pointer
+    // gets MUI's modal one instead, which also has an OK button
+    await dialog.getByRole("button", { name: /Choose date/ }).tap();
+    await page.getByRole("gridcell", { name: "18", exact: true }).tap();
+    const ok = page.getByRole("button", { name: "OK" });
+    if (await ok.isVisible()) await ok.tap();
+    await expect(dialog.getByRole("spinbutton", { name: "Day" })).toHaveText("18");
+    // Amounts take formulas, with the result as a hint
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("=-161.12-10");
+    await expect(dialog.getByText("-$171.12")).toBeVisible();
+    await chooseOption(page, dialog, "Envelope", "Dining Out");
+    await chooseOption(page, dialog, "Account", "Cash");
+    await chooseOption(page, dialog, "Vendor", "Lakeside Bistro");
+    await dialog.getByRole("textbox", { name: "Memo" }).fill("Edited on the phone");
+    await dialog.getByRole("switch", { name: "Pending" }).check();
+
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(dialog).toBeHidden();
+    await expect(card(page, 27)).toContainText("Lakeside Bistro");
+    await expect(card(page, 27)).toContainText("-$171.12");
+    await expect(card(page, 27)).toContainText("Dining Out · Cash · Dec 18");
+    await expect(card(page, 27)).toContainText("Pending");
+    expect(await apiTransaction(page, 27)).toMatchObject({
+      transactionDate: "2022-12-18",
+      transactionAmt: -171.12,
+      categoryID: 6,
+      accountID: 3,
+      vendorID: 2,
+      transactionMemo: "Edited on the phone",
+      transactionPending: 1,
+    });
+    await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore - 171.12, 2);
+    await expect.poll(() => balance(page, "Groceries")).toBeCloseTo(groceriesBefore + 161.12, 2);
+
+    await undoRedo(page, "Undo");
+    await expect(card(page, 27)).toContainText("FreshMart");
+    await expect(card(page, 27)).toContainText("-$161.12");
+    await expect(card(page, 27)).toContainText("Groceries · Chequing · Dec 17");
+    await expect(card(page, 27)).not.toContainText("Pending");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+    await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore, 2);
+    await expect.poll(() => balance(page, "Groceries")).toBeCloseTo(groceriesBefore, 2);
+
+    await undoRedo(page, "Redo");
+    await expect(card(page, 27)).toContainText("Dining Out · Cash · Dec 18");
+    expect(await apiTransaction(page, 27)).toMatchObject({ transactionAmt: -171.12, transactionMemo: "Edited on the phone" });
+
+    await undoRedo(page, "Undo");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+  });
+
+  test("the vendor can be cleared or created from the dialog", async ({ page }) => {
+    await openCards(page);
+    const original = await apiTransaction(page, 27);
+
+    await card(page, 27).tap();
+    let dialog = editDialog(page);
+    // Emptying the field clears the vendor
+    await dialog.getByRole("combobox", { name: "Vendor" }).fill("");
+    await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("");
+    let saved = waitForApi(page, "PATCH", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    // With no vendor the memo is the title
+    await expect(card(page, 27)).toContainText("Holiday baking");
+    expect((await apiTransaction(page, 27)).vendorID).toBeNull();
+    await undoRedo(page, "Undo");
+    await expect(card(page, 27)).toContainText("FreshMart");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+
+    // A name that isn't in the list is offered as "Add"
+    await card(page, 27).tap();
+    dialog = editDialog(page);
+    await dialog.getByRole("combobox", { name: "Vendor" }).fill("Phone Bakery");
+    const created = waitForApi(page, "POST", "vendor");
+    // The list is re-rendered when the page's data refreshes, which can
+    // detach the option between finding it and clicking it
+    await expect(async () => {
+      await page.getByRole("option", { name: 'Add "Phone Bakery"' }).click({ timeout: 2_000 });
+    }).toPass();
+    const { insertId } = await (await created).json();
+    await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("Phone Bakery");
+    saved = waitForApi(page, "PATCH", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(card(page, 27)).toContainText("Phone Bakery");
+    expect((await apiTransaction(page, 27)).vendorID).toBe(insertId);
+    await undoRedo(page, "Undo");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+    // Leave the data as it was
+    const removed = await page.request.fetch("/api/vendor", { method: "DELETE", data: { vendorID: insertId } });
+    expect(removed.ok()).toBe(true);
+  });
+
+  test("Cancel, and Save without a change, send nothing", async ({ page }) => {
+    await openCards(page);
+    const requests = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" && request.url().includes("/api/transaction")) requests.push(request.method());
+    });
+
+    await card(page, 27).tap();
+    await editDialog(page).getByRole("textbox", { name: "Memo" }).fill("Never saved");
+    await editDialog(page).getByRole("button", { name: "Cancel" }).tap();
+    await expect(editDialog(page)).toBeHidden();
+    await expect(card(page, 27)).toContainText("FreshMart");
+
+    await card(page, 27).tap();
+    await expect(editDialog(page).getByRole("textbox", { name: "Memo" })).toHaveValue("Holiday baking");
+    await editDialog(page).getByRole("button", { name: "Save" }).tap();
+    await expect(editDialog(page)).toBeHidden();
+    expect(requests).toEqual([]);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  });
+
+  test("a new transaction is added from the dialog, and undo, redo and delete work", async ({ page }) => {
+    await openCards(page);
+    const cashBefore = await balance(page, "Cash");
+    const diningBefore = await balance(page, "Dining Out");
+    const before = (await apiTransactions(page)).length;
+
+    await page.getByRole("button", { name: "add row" }).tap();
+    const dialog = addDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Delete transaction" })).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("=-10-2.5");
+    await chooseOption(page, dialog, "Envelope", "Dining Out");
+    await chooseOption(page, dialog, "Account", "Cash");
+    await dialog.getByRole("textbox", { name: "Memo" }).fill("Phone coffee");
+    const created = waitForApi(page, "POST", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(dialog).toBeHidden();
+
+    // Today (the 20th) is the newest date, so the card is first
+    const added = card(page, insertId);
+    await expect(added).toContainText("Phone coffee");
+    await expect(added).toContainText("-$12.50");
+    await expect(added).toContainText("Dining Out · Cash · Dec 20");
+    await expect(firstCard(page)).toHaveAttribute("data-id", String(insertId));
+    expect((await apiTransactions(page)).length).toBe(before + 1);
+    await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore - 12.5, 2);
+    await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore - 12.5, 2);
+
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(added).toHaveCount(0);
+    expect((await apiTransactions(page)).length).toBe(before);
+    await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore, 2);
+    await undoRedo(page, "Redo", "POST");
+    await expect(added).toHaveCount(1);
+    expect((await apiTransaction(page, insertId)).transactionMemo).toBe("Phone coffee");
+
+    // Delete it from its own dialog
+    await added.tap();
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await editDialog(page).getByRole("button", { name: "Delete transaction" }).tap();
+    await deleted;
+    await expect(editDialog(page)).toBeHidden();
+    await expect(added).toHaveCount(0);
+    expect((await apiTransactions(page)).length).toBe(before);
+    await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore, 2);
+  });
+
+  test("deleting from the dialog can be undone with the same ID", async ({ page }) => {
+    await openCards(page);
+    const original = await apiTransaction(page, 29);
+    await card(page, 29).tap();
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await editDialog(page).getByRole("button", { name: "Delete transaction" }).tap();
+    await deleted;
+    await expect(card(page, 29)).toHaveCount(0);
+    expect(await apiTransaction(page, 29)).toBeUndefined();
+
+    await undoRedo(page, "Undo", "POST");
+    await expect(card(page, 29)).toBeVisible();
+    expect(await apiTransaction(page, 29)).toEqual(original);
+  });
+
+  test("a transaction that isn't valid keeps the dialog open and says why", async ({ page }) => {
+    await openCards(page);
+    const writes = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" && request.url().includes("/api/transaction")) writes.push(request.method());
+    });
+
+    await page.getByRole("button", { name: "add row" }).tap();
+    const dialog = addDialog(page);
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Enter an amount that is not 0")).toBeVisible();
+    await expect(dialog.getByText("Pick an envelope")).toBeVisible();
+    await expect(dialog.getByText("Pick an account")).toBeVisible();
+
+    // A 0, a broken formula and plain text are no amount either
+    for (const text of ["0", "=1+", "abc"]) {
+      await dialog.getByRole("textbox", { name: "Amount" }).fill(text);
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      await expect(dialog.getByText("Enter an amount that is not 0")).toBeVisible();
+    }
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("-5");
+    await expect(dialog.getByText("Enter an amount that is not 0")).toBeHidden();
+    await chooseOption(page, dialog, "Envelope", "Dining Out");
+    await expect(dialog.getByText("Pick an envelope")).toBeHidden();
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Pick an account")).toBeVisible();
+    expect(writes).toEqual([]);
+
+    // The sign button flips the amount's sign
+    await dialog.getByRole("button", { name: "Flip sign" }).tap();
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("5");
+    await dialog.getByRole("button", { name: "Cancel" }).tap();
+    await expect(dialog).toBeHidden();
+    expect(writes).toEqual([]);
+  });
+
+  test("the sort menu orders the cards by date or amount", async ({ page }) => {
+    await openCards(page);
+    const sortBy = async (option) => {
+      await page.getByRole("button", { name: "Sort" }).tap();
+      await page.getByRole("menuitem", { name: option }).tap();
+    };
+
+    await sortBy("Amount, largest first");
+    await expect(firstCard(page)).toContainText("$10,000.00");
+    await sortBy("Amount, smallest first");
+    await expect(firstCard(page)).toContainText("-$1,200.00");
+    await sortBy("Date, oldest first");
+    await expect(firstCard(page)).toContainText("Sep 1");
+    await sortBy("Date, newest first");
+    await expect(firstCard(page)).toContainText("Dec 19");
+    await page.getByRole("button", { name: "Sort" }).tap();
+    await expect(page.getByRole("menuitem", { name: "Date, newest first" })).toHaveClass(/Mui-selected/);
+  });
+
+  test("searching filters the cards", async ({ page }) => {
+    await openCards(page);
+    await page.getByRole("button", { name: "Search" }).tap();
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("Pending card");
+    await expect(card(page, 31)).toBeVisible();
+    await expect(card(page, 15)).toHaveCount(0);
+    await expect(page.getByText(/of 1$/)).toBeVisible();
+  });
+});

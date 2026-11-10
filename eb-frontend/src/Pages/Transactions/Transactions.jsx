@@ -43,6 +43,10 @@ import {
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
+import useListView from "../../Hooks/useListView";
+import ListViewSortControl from "../../Components/ListViewSortControl";
+import { transactionListViewColumn } from "./transactionListViewColumn";
+import TransactionEditDialog from "./TransactionEditDialog";
 import { StateContext } from "../../Context";
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
@@ -194,7 +198,20 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
   saveTransactionRow(currentRow);
 }
 
-function TransactionsToolbar({ onAddRow, onDeleteSelected, onDeleteError }) {
+// The list view's sort menu: it has no column headers to sort by
+const LIST_VIEW_SORTS = [
+  { label: "Date, newest first", field: "transactionDate", sort: "desc" },
+  { label: "Date, oldest first", field: "transactionDate", sort: "asc" },
+  { label: "Amount, largest first", field: "transactionAmt", sort: "desc" },
+  { label: "Amount, smallest first", field: "transactionAmt", sort: "asc" },
+];
+
+function TransactionsToolbar({
+  onAddRow,
+  onDeleteSelected,
+  onDeleteError,
+  isListView,
+}) {
   return (
     <Toolbar sx={{ gap: 1, px: 1 }}>
       <ToolbarActionButton
@@ -203,20 +220,26 @@ function TransactionsToolbar({ onAddRow, onDeleteSelected, onDeleteError }) {
         size="small"
         onClick={onAddRow}
       />
-      <ColumnsPanelTrigger
-        render={(props) => (
-          <ToolbarButton {...props} aria-label="Columns">
-            <ViewColumn fontSize="small" />
-          </ToolbarButton>
-        )}
-      />
-      <FilterPanelTrigger
-        render={(props) => (
-          <ToolbarButton {...props} aria-label="Filters">
-            <FilterList fontSize="small" />
-          </ToolbarButton>
-        )}
-      />
+      {isListView ? (
+        <ListViewSortControl options={LIST_VIEW_SORTS} />
+      ) : (
+        <>
+          <ColumnsPanelTrigger
+            render={(props) => (
+              <ToolbarButton {...props} aria-label="Columns">
+                <ViewColumn fontSize="small" />
+              </ToolbarButton>
+            )}
+          />
+          <FilterPanelTrigger
+            render={(props) => (
+              <ToolbarButton {...props} aria-label="Filters">
+                <FilterList fontSize="small" />
+              </ToolbarButton>
+            )}
+          />
+        </>
+      )}
       <ExportCsv
         render={(props) => (
           <ToolbarButton {...props} aria-label="Export CSV">
@@ -225,11 +248,13 @@ function TransactionsToolbar({ onAddRow, onDeleteSelected, onDeleteError }) {
         )}
       />
       <UndoRedoButtons />
-      <DeleteSelectedButton
-        itemName="transaction"
-        onDelete={onDeleteSelected}
-        onError={onDeleteError}
-      />
+      {!isListView && (
+        <DeleteSelectedButton
+          itemName="transaction"
+          onDelete={onDeleteSelected}
+          onError={onDeleteError}
+        />
+      )}
       <DataGridQuickFilter
         label="Search transactions"
         clearLabel="Clear transaction search"
@@ -269,8 +294,24 @@ export default function Transactions() {
   useSSEvents(apiRef, "transaction", "transactionID");
   const { transactions, accounts, categories, vendors } = useLoaderData();
   const [tableData] = useState(transactions || []);
+  // On a phone the grid shows cards, and adding and editing use a dialog.
+  // dialogRow: undefined = closed, null = a new transaction, else the row
+  const [dialogRow, setDialogRow] = useState();
+  const { isListView, gridProps: listViewProps } = useListView(
+    transactionListViewColumn,
+    {
+      onRowClick: (params) => setDialogRow(params.row),
+      onCellKeyDown: (params, event) => {
+        if (event.key === "Enter") setDialogRow(params.row);
+      },
+    },
+  );
 
   const handleAddRow = () => {
+    if (isListView) {
+      setDialogRow(null);
+      return;
+    }
     const transactionID = nextTransactionIDRef.current--;
     const newRow = {
       transactionID,
@@ -417,9 +458,10 @@ export default function Transactions() {
         columns={columns}
         autoPageSize
         editMode="row"
-        checkboxSelection
+        checkboxSelection={!isListView}
         checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
+        {...listViewProps}
         sx={{
           '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
             {
@@ -432,6 +474,7 @@ export default function Transactions() {
         }}
         slotProps={{
           toolbar: {
+            isListView,
             onAddRow: handleAddRow,
             onDeleteSelected: (rows) =>
               deleteGridRows(rows, {
@@ -463,7 +506,11 @@ export default function Transactions() {
         )}
         initialState={{
           sorting: {
-            sortModel: [{ field: "newRow", sort: "desc" }],
+            sortModel: [
+              isListView
+                ? { field: "transactionDate", sort: "desc" }
+                : { field: "newRow", sort: "desc" },
+            ],
           },
           columns: {
             columnVisibilityModel: {
@@ -472,6 +519,19 @@ export default function Transactions() {
           },
         }}
       />
+      {dialogRow !== undefined && (
+        <TransactionEditDialog
+          row={dialogRow}
+          apiRef={apiRef}
+          history={history}
+          saveRow={saveTransactionRow}
+          deleteRow={(row) =>
+            deleteTransactionRow(row, apiRef, revalidator, history)
+          }
+          onChange={() => revalidator.revalidate()}
+          onClose={() => setDialogRow(undefined)}
+        />
+      )}
     </Box>
   );
 }
