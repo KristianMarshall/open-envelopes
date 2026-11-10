@@ -223,7 +223,7 @@ The grids undo and redo through Data Grid Premium's history. Adopted on Transact
 
 ### Environment Variables
 
-**Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging; optional `WEBAUTHN_RP_ID` (defaults to the first `CORS_ORIGIN` hostname) and `WEBAUTHN_RP_NAME` (defaults to `Envelope Budget`)
+**Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging; optional `RATE_LIMIT` (requests per IP per 15 minutes, default 5000; the e2e backend sets 100000); optional `WEBAUTHN_RP_ID` (defaults to the first `CORS_ORIGIN` hostname) and `WEBAUTHN_RP_NAME` (defaults to `Envelope Budget`)
 **Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`; optional `VITE_MUI_LICENSE_KEY` (MUI X license key; never commit one, and like any `VITE_` variable it ends up in the bundle)
 **Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.); they also pass `VITE_MUI_LICENSE_KEY` to the frontend image build as a build arg (optional)
 
