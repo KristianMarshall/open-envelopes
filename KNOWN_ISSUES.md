@@ -59,6 +59,16 @@ edit cell's plain format is intended.
   puts the migration file name into the SQL string instead of a placeholder
   (only local file names reach it).
 
+- **Saving a row that another session deleted shows it again.** A `PATCH` for
+  a transaction ID that no longer exists answers 200 instead of 404/400, so if
+  another session deletes a row while it is open in the phone edit dialog (or
+  in row edit mode), saving reports success and the row reappears in the
+  grid, though the server has nothing to update. The list view dialog makes
+  this easier to hit. The `PATCH` routes should
+  check `affectedRows` and answer 400 "not found", and the dialog should close
+  when an SSE delete removes its row. (Found by the list view agent,
+  2026-11-10.)
+
 ## Display and accessibility
 
 - **The balances panel sometimes slides the wrong way on the Fold's inner
