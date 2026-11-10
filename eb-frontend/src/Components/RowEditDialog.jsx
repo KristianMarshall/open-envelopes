@@ -81,12 +81,20 @@ export default function RowEditDialog({
           <Button type="button" color="inherit" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
+          {/* Not variant h6: the tests' screenshot.css hides the app title,
+              `header .MuiTypography-h6`, and this bar is a <header> too */}
           <Typography
             id={titleId}
             component="h2"
-            variant="h6"
+            variant="subtitle1"
             noWrap
-            sx={{ flexGrow: 1, textAlign: "center" }}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              textAlign: "center",
+              fontSize: "1.25rem",
+              fontWeight: 500,
+            }}
           >
             {title}
           </Typography>

@@ -158,9 +158,30 @@ test("envelope balances sidebar", { tag: "@layout" }, async ({ page }, testInfo)
   await expectScreenshot(page, testInfo, startsOpen ? "envelopes-closed" : "envelopes-open");
 });
 
+// Under 600px the grid is a list of cards and rows are edited in a dialog
+const LIST_VIEW_BELOW = 600;
+
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("transactions"));
+
+  if (device.width < LIST_VIEW_BELOW) {
+    // Adding opens an empty dialog; tapping a card opens it with the row
+    await press(page.getByRole("button", { name: "add row" }), device);
+    const addDialog = page.getByRole("dialog", { name: "Add transaction" });
+    await expect(addDialog).toBeVisible();
+    await expect(addDialog.getByRole("textbox", { name: "Amount" })).toBeVisible();
+    await expectScreenshot(page, testInfo, "transactions-add-dialog");
+    await press(addDialog.getByRole("button", { name: "Cancel" }), device);
+    await expect(addDialog).toBeHidden();
+
+    await press(page.locator('[role="row"][data-id="31"]'), device);
+    const editDialog = page.getByRole("dialog", { name: "Edit transaction" });
+    await expect(editDialog).toBeVisible();
+    await expect(editDialog.getByRole("textbox", { name: "Memo" })).toHaveValue("Pending card charge");
+    await expectScreenshot(page, testInfo, "transactions-edit-dialog");
+    return;
+  }
 
   // A new row opens in edit mode without saving anything until it is left
   await press(page.getByRole("button", { name: "add row" }), device);

@@ -243,3 +243,60 @@ evaluates formulas; recalculation doesn't need to be live on the server.
 4. Budget Config formulas: migration, storage, MUI formulas on the Budget
    column, saving dependents in one request and one undo step, delete
    warning, Dashboard rule. About two days with tests.
+
+## 3. List view on phones
+
+Status (2026-11-10): **Transactions is the pilot and is built** (branch
+`worktree-agent-a364647bda4af3040`, not merged). The other grids follow.
+
+Below 600px (the cover screen; one constant, `LIST_VIEW_BREAKPOINT` in
+`eb-frontend/src/Hooks/useListView.js`) MUI X's list view shows one card per
+row instead of columns, and rows are edited in a full-screen dialog because
+list view has no inline editing. The inner screen (875px) and desktop keep
+the normal grid. How a grid adopts it is in AGENTS.md ("List view on
+phones"); the shared pieces are `Hooks/useListView.js`,
+`Components/RowEditDialog.jsx` (dialog shell), `Components/AmountField.jsx`
+(amount with formulas and a sign flip), `Components/ListViewSortControl.jsx`
+(toolbar sort menu) and `utils/amount.js`.
+
+### What the pilot does
+
+- Card: vendor (else memo) bold with the amount on the right (red or
+  green), then envelope, account and short date, a "Pending" chip and the
+  grid's pending tint. Memo is not on the card when there is a vendor (it is
+  in the dialog and found by search).
+- Tap a card (or Enter on it) to open the dialog with every field: date
+  (MUI chooses the modal or popover picker), amount (formulas, sign flip button), envelope,
+  account, vendor (clearable, new names from "Add"), memo, pending switch,
+  and Delete. Same validation as the grid cells. Saving uses the page's
+  `saveTransactionRow`, updates the grid with `updateRows`, records the undo
+  step (edit, created, deleted) and revalidates once, so the toolbar's Undo
+  and Redo work for dialog edits. Cancel, or Save with no change, sends
+  nothing.
+- Toolbar: Add (opens the dialog empty), Sort (date or amount, either way),
+  CSV export, Undo, Redo and search. Columns, Filters and bulk delete are
+  left out, and so is the selection checkbox: bulk delete stays a desktop
+  and inner-screen feature.
+- Split is not offered in list view (it is a row action that adds an inline
+  row); the desktop and inner screens have it.
+- The PATCH now sends `vendorID: null` for a cleared vendor (it sent nothing,
+  so clearing a vendor never saved, on the desktop grid too).
+
+### What the other grids need
+
+Each needs a card (`renderCell`), a dialog form like `TransactionEditDialog`
+and the wiring in its page (about half a day each once the pieces exist):
+
+- **Envelope Transfer**: card "From → To" with the amount; second line date
+  and memo (and an "Extra" chip). Dialog: date, amount, from, to, memo,
+  Extra. "Got Paid" stays a toolbar action.
+- **Net Worth entries**: card item and amount; second line date and memo.
+  Dialog: date, item, amount (sign by the item's type), memo.
+- **Dashboard**: row grouping or the group header rows become subheaders
+  (list view has no grouping UI, so the group rows render as full-width
+  subheader cards) and each envelope is a card with its budget, activity
+  and balance; budget editing in a dialog.
+- **Budget Config and Accounts**: cards for envelopes (name, group, monthly
+  budget, frequency) and accounts (name, balances, hidden), edited in
+  dialogs; add group and add envelope in the toolbar.
+- Vendors is a single column and may only need the narrow grid it has.

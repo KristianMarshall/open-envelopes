@@ -33,7 +33,11 @@ export const compactCurrencyFormatter = (value) => {
  * @returns {string} The label, or "" for an invalid date
  */
 export function shortDate(value) {
-  const date = DateTime.isDateTime(value) ? value : DateTime.fromISO(value);
+  // A date from the date picker carries the picker's locale (en-gb), which
+  // would write "18 Dec"; every label uses the browser's
+  const date = (
+    DateTime.isDateTime(value) ? value : DateTime.fromISO(value)
+  ).setLocale(DateTime.now().locale);
   if (!date.isValid) return "";
   return date.toLocaleString(
     date.year === DateTime.now().year
