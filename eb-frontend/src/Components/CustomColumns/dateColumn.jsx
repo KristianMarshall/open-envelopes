@@ -16,7 +16,11 @@ export const dateColumn = {
   },
   valueFormatter: (value) => {
     if (!value) return value;
-    return value.toLocaleString(DATE_DISPLAY_FORMAT);
+    // In the browser's locale: a date made by the date picker carries the
+    // picker's (en-gb), and fill/paste parse the text this shows
+    return value
+      .setLocale(DateTime.now().locale)
+      .toLocaleString(DATE_DISPLAY_FORMAT);
   },
   pastedValueParser: datePastedValueParser,
   renderEditCell: (params) => <DateEditCell {...params} />,
