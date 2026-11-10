@@ -31,6 +31,15 @@ another day:
   formula box, a live result while typing, and clicking the income to
   reference it.
 
+- **Fill handle / paste on Transactions, desktop: built** (branch
+  `worktree-agent-a19bbe5f3e570f726`, not merged yet; 2026-11-10). Cell
+  ranges, the fill handle, Ctrl+D and paste for every column, one undo step
+  per fill or paste, one summary message for rejected values, failed saves and
+  pasted rows that don't fit on the page. The pieces are reusable (see "Bulk
+  edit: fill handle and paste" in `AGENTS.md`); Envelope Transfer and Net
+  Worth can adopt them in a few lines each. Touch screens are unchanged: the
+  touch path (an "Edit selected" dialog, or another idea) is still to do.
+
 Bulk delete is finished: Transactions and Envelope Transfer (other grids
 probably don't need it), from the toolbar button or the Delete/Backspace key.
 

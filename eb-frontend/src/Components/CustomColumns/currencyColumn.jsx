@@ -1,11 +1,13 @@
 import { dataGridCurrency } from "../../utils/common";
 import { CurrencyEditCell } from "../CustomEditCells";
+import { currencyPastedValueParser } from "./pastedValueParsers";
 
 export const currencyColumn = {
   width: 110,
   editable: true,
   type: "number",
   valueFormatter: dataGridCurrency,
+  pastedValueParser: currencyPastedValueParser,
   preProcessEditCellProps: (params) => {
     const hasError =
       isNaN(parseFloat(params.props.value)) || params.props.value === 0;
