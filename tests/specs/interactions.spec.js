@@ -3873,17 +3873,21 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
 
   test("deleting from the dialog can be undone with the same ID", async ({ page }) => {
     await openCards(page);
-    const original = await apiTransaction(page, 29);
-    await card(page, 29).tap();
+    // A card on the first page (how many fit depends on the card height)
+    const id = Number(
+      await page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).nth(3).getAttribute("data-id"),
+    );
+    const original = await apiTransaction(page, id);
+    await card(page, id).tap();
     const deleted = waitForApi(page, "DELETE", "transaction");
     await editDialog(page).getByRole("button", { name: "Delete transaction" }).tap();
     await deleted;
-    await expect(card(page, 29)).toHaveCount(0);
-    expect(await apiTransaction(page, 29)).toBeUndefined();
+    await expect(card(page, id)).toHaveCount(0);
+    expect(await apiTransaction(page, id)).toBeUndefined();
 
     await undoRedo(page, "Undo", "POST");
-    await expect(card(page, 29)).toBeVisible();
-    expect(await apiTransaction(page, 29)).toEqual(original);
+    await expect(card(page, id)).toBeVisible();
+    expect(await apiTransaction(page, id)).toEqual(original);
   });
 
   test("a transaction that isn't valid keeps the dialog open and says why", async ({ page }) => {

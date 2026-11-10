@@ -1,4 +1,6 @@
+import { use } from "react";
 import { useMediaQuery, useTheme } from "@mui/material";
+import { StateContext } from "../Context";
 
 /**
  * Grids switch to MUI X's list view (one card per row, edited in a dialog)
@@ -7,8 +9,17 @@ import { useMediaQuery, useTheme } from "@mui/material";
  */
 export const LIST_VIEW_BREAKPOINT = "sm";
 
-/** Height of a card row (before the density factor), in px */
+/** Height of a card row, in px: a card's two lines need it at any density */
 const LIST_VIEW_ROW_HEIGHT = 68;
+
+// The grid multiplies `rowHeight` by its density's factor (MUI's values).
+// Compact would squeeze a card to 48px, so cards never go below
+// LIST_VIEW_ROW_HEIGHT; comfortable still makes them taller.
+const DENSITY_FACTORS = { compact: 0.7, standard: 1, comfortable: 1.3 };
+const cardRowHeight = (density) => {
+  const factor = DENSITY_FACTORS[density] ?? 1;
+  return Math.round((LIST_VIEW_ROW_HEIGHT * Math.max(factor, 1)) / factor);
+};
 
 /**
  * Whether a grid should show its list view, and the props that turn it on.
@@ -24,6 +35,7 @@ const LIST_VIEW_ROW_HEIGHT = 68;
  */
 export default function useListView(listViewColumn, extraProps) {
   const theme = useTheme();
+  const { density } = use(StateContext);
   const isListView = useMediaQuery(
     theme.breakpoints.down(LIST_VIEW_BREAKPOINT),
   );
@@ -31,7 +43,7 @@ export default function useListView(listViewColumn, extraProps) {
     ? {
         listView: true,
         listViewColumn,
-        rowHeight: LIST_VIEW_ROW_HEIGHT,
+        rowHeight: cardRowHeight(density),
         ...extraProps,
       }
     : {};
