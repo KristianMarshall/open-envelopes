@@ -48,7 +48,9 @@ import {
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
 import useSSEvents from "../../Hooks/useSSEvents";
-import useListView from "../../Hooks/useListView";
+import useListView, {
+  LIST_VIEW_TOOLBAR_PADDING,
+} from "../../Hooks/useListView";
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import { transactionListViewColumn } from "./transactionListViewColumn";
 import TransactionEditDialog from "./TransactionEditDialog";
@@ -218,7 +220,9 @@ function TransactionsToolbar({
   isListView,
 }) {
   return (
-    <Toolbar sx={{ gap: 1, px: 1 }}>
+    <Toolbar
+      sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}
+    >
       <ToolbarActionButton
         label="add row"
         Icon={Add}

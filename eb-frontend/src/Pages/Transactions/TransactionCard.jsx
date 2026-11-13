@@ -1,29 +1,27 @@
 import { Box, Chip, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
-import { currencyFormatter, getCurrencyColour, shortDate } from "../../utils/common";
+import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
+import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { transactionCardText } from "./transactionCardText";
 
 /**
- * A transaction in the grid's list view (phones): the vendor (else the memo)
- * and the amount, then the envelope, account and date. A pending one gets a
+ * A transaction in the grid's list view (phones): its title and the amount,
+ * then its details (see transactionCardText). A pending one gets a
  * chip; the grid itself tints its row.
  */
 export function TransactionCard({ row }) {
-  const { categoryMap, accountMap, vendorMap } = useLoaderData();
-  const title =
-    vendorMap[row.vendorID]?.vendorName ||
-    row.transactionMemo ||
-    "No vendor or memo";
-  const details = [
-    categoryMap[row.categoryID]?.categoryName,
-    accountMap[row.accountID]?.accountName,
-    shortDate(row.transactionDate),
-  ].filter(Boolean);
+  const maps = useLoaderData();
+  const { title, details } = transactionCardText(row, maps);
 
   return (
     <Box
       sx={{
         width: "100%",
+        // Fill the row, so the two lines sit in its middle (the cell would
+        // leave them at its top)
+        height: "100%",
         minWidth: 0,
+        px: LIST_VIEW_CARD_PADDING,
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
@@ -50,10 +48,15 @@ export function TransactionCard({ row }) {
           noWrap
           sx={{ color: "text.secondary", minWidth: 0, flexGrow: 1 }}
         >
-          {details.join(" · ")}
+          {details}
         </Typography>
         {row.transactionPending === 1 && (
-          <Chip label="Pending" size="small" color="warning" />
+          <Chip
+            label="Pending"
+            size="small"
+            color="warning"
+            variant="outlined"
+          />
         )}
       </Box>
     </Box>

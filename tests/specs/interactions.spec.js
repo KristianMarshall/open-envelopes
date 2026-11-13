@@ -3597,16 +3597,16 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
 
     await expect(card(page, 31)).toContainText("Lakeside Bistro");
     await expect(card(page, 31)).toContainText("-$42.18");
-    await expect(card(page, 31)).toContainText("Dining Out · Chequing · Dec 19");
+    await expect(card(page, 31)).toContainText("Dec 19 · Dining Out · Chequing");
     await expect(card(page, 31)).toContainText("Pending");
     // No vendor: the memo is the title
     await expect(card(page, 15)).toContainText("December rent");
     await expect(card(page, 15)).toContainText("-$1,200.00");
-    await expect(card(page, 15)).toContainText("Rent · Chequing · Dec 1");
+    await expect(card(page, 15)).toContainText("Dec 1 · Rent · Chequing");
     await expect(card(page, 15)).not.toContainText("Pending");
     // A vendor and no memo
     await expect(card(page, 19)).toContainText("Northwind Internet");
-    await expect(card(page, 19)).toContainText("Internet · Chequing · Dec 5");
+    await expect(card(page, 19)).toContainText("Dec 5 · Internet · Chequing");
     // Newest first
     await expect(firstCard(page)).toContainText("Dec 19");
   });
@@ -3657,7 +3657,7 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog).toBeHidden();
     await expect(card(page, 27)).toContainText("Lakeside Bistro");
     await expect(card(page, 27)).toContainText("-$171.12");
-    await expect(card(page, 27)).toContainText("Dining Out · Cash · Dec 18");
+    await expect(card(page, 27)).toContainText("Dec 18 · Dining Out · Cash");
     await expect(card(page, 27)).toContainText("Pending");
     expect(await apiTransaction(page, 27)).toMatchObject({
       transactionDate: "2022-12-18",
@@ -3674,14 +3674,14 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await undoRedo(page, "Undo");
     await expect(card(page, 27)).toContainText("FreshMart");
     await expect(card(page, 27)).toContainText("-$161.12");
-    await expect(card(page, 27)).toContainText("Groceries · Chequing · Dec 17");
+    await expect(card(page, 27)).toContainText("Dec 17 · Groceries · Chequing");
     await expect(card(page, 27)).not.toContainText("Pending");
     expect(await apiTransaction(page, 27)).toEqual(original);
     await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore, 2);
     await expect.poll(() => balance(page, "Groceries")).toBeCloseTo(groceriesBefore, 2);
 
     await undoRedo(page, "Redo");
-    await expect(card(page, 27)).toContainText("Dining Out · Cash · Dec 18");
+    await expect(card(page, 27)).toContainText("Dec 18 · Dining Out · Cash");
     expect(await apiTransaction(page, 27)).toMatchObject({ transactionAmt: -171.12, transactionMemo: "Edited on the phone" });
 
     await undoRedo(page, "Undo");
@@ -3775,7 +3775,7 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     const added = card(page, insertId);
     await expect(added).toContainText("Phone coffee");
     await expect(added).toContainText("-$12.50");
-    await expect(added).toContainText("Dining Out · Cash · Dec 20");
+    await expect(added).toContainText("Dec 20 · Dining Out · Cash");
     await expect(firstCard(page)).toHaveAttribute("data-id", String(insertId));
     expect((await apiTransactions(page)).length).toBe(before + 1);
     await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore - 12.5, 2);

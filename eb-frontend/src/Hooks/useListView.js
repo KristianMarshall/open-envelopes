@@ -9,6 +9,21 @@ import { StateContext } from "../Context";
  */
 export const LIST_VIEW_BREAKPOINT = "sm";
 
+/**
+ * In list view the cards' text and the toolbar's icons start this far inside
+ * the grid's border (px), on both sides. With the page's 16px margin that is
+ * where the balances panel above the grid has its text, so the three line up.
+ */
+const LIST_VIEW_INSET = 15;
+// What the grid already puts around them: a cell's padding, and the space
+// between a toolbar button's edge and its icon
+const CELL_PADDING = 10;
+const TOOLBAR_BUTTON_INSET = 10;
+/** Horizontal padding for a list view card (px), on top of its cell's */
+export const LIST_VIEW_CARD_PADDING = `${LIST_VIEW_INSET - CELL_PADDING}px`;
+/** Horizontal padding for the toolbar of a grid in list view (px) */
+export const LIST_VIEW_TOOLBAR_PADDING = `${LIST_VIEW_INSET - TOOLBAR_BUTTON_INSET}px`;
+
 /** Height of a card row, in px: a card's two lines need it at any density */
 const LIST_VIEW_ROW_HEIGHT = 68;
 

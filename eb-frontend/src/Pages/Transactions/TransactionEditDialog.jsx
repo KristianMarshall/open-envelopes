@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Autocomplete,
   FormControlLabel,
@@ -30,6 +30,22 @@ const vendorGroup = (option) => {
   if (!firstChar) return "Other";
   return /[0-9]/.test(firstChar) ? "0-9" : firstChar.toUpperCase();
 };
+
+/**
+ * The selected option of an Autocomplete, as an object that stays the same
+ * until its ID or name changes. Autocomplete replaces whatever is typed in
+ * its field with the selected name whenever `value` is a different object,
+ * and the loader's options are new objects after every refresh (a save's, an
+ * undo's, another session's change), which wiped a name being typed.
+ */
+function useStableOption(option, idField, nameField) {
+  const id = option?.[idField];
+  const name = option?.[nameField];
+  return useMemo(
+    () => (id == null ? null : { [idField]: id, [nameField]: name }),
+    [id, name, idField, nameField],
+  );
+}
 
 /**
  * Adds or edits one transaction in a full-screen dialog (the grid's list view
@@ -85,6 +101,21 @@ export default function TransactionEditDialog({
   const accountOptions = accounts.filter(
     (account) =>
       account.endTransactionID === null || account.accountID === row?.accountID,
+  );
+  const categoryValue = useStableOption(
+    categoryOptions.find((option) => option.categoryID === categoryID),
+    "categoryID",
+    "categoryName",
+  );
+  const accountValue = useStableOption(
+    accountMap[accountID],
+    "accountID",
+    "accountName",
+  );
+  const vendorValue = useStableOption(
+    allVendors.find((vendor) => vendor.vendorID === vendorID),
+    "vendorID",
+    "vendorName",
   );
   const amountValue = parseAmount(amount);
   const errors = {
@@ -170,10 +201,7 @@ export default function TransactionEditDialog({
         autoHighlight
         disableClearable
         openOnFocus
-        value={
-          categoryOptions.find((option) => option.categoryID === categoryID) ??
-          null
-        }
+        value={categoryValue}
         onChange={(_event, option) => setCategoryID(option.categoryID)}
         options={categoryOptions}
         isOptionEqualToValue={(option, value) =>
@@ -204,7 +232,7 @@ export default function TransactionEditDialog({
         autoHighlight
         disableClearable
         openOnFocus
-        value={accountMap[accountID] ?? null}
+        value={accountValue}
         onChange={(_event, option) => setAccountID(option.accountID)}
         options={accountOptions}
         isOptionEqualToValue={(option, value) =>
@@ -224,9 +252,7 @@ export default function TransactionEditDialog({
       <Autocomplete
         autoHighlight
         // Not freeSolo: new vendors come from the "Add" option
-        value={
-          allVendors.find((vendor) => vendor.vendorID === vendorID) ?? null
-        }
+        value={vendorValue}
         onChange={async (_event, option) => {
           if (!option) {
             setVendorID(null);
