@@ -59,15 +59,11 @@ edit cell's plain format is intended.
   puts the migration file name into the SQL string instead of a placeholder
   (only local file names reach it).
 
-- **Saving a row that another session deleted shows it again.** A `PATCH` for
-  a transaction ID that no longer exists answers 200 instead of 404/400, so if
-  another session deletes a row while it is open in the phone edit dialog (or
-  in row edit mode), saving reports success and the row reappears in the
-  grid, though the server has nothing to update. The list view dialog makes
-  this easier to hit. The `PATCH` routes should
-  check `affectedRows` and answer 400 "not found", and the dialog should close
-  when an SSE delete removes its row. (Found by the list view agent,
-  2026-11-10.)
+- **The phone edit dialog stays open when another session deletes its row.**
+  Saving it then fails with the API's 400 (an update of a missing ID is
+  refused since the request validation change), shown as an error in the
+  dialog. The dialog should close, or say the transaction was deleted, when
+  an SSE delete removes its row. (Found by the list view agent, 2026-11-10.)
 
 ## Display and accessibility
 
