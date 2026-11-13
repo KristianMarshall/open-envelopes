@@ -9,6 +9,7 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 - `yarn install` - Install dependencies (Yarn 4.1.0)
 - `yarn start` - Run dev server with nodemon (watches .js, .sql, .json, .env)
 - `yarn lint` - Run ESLint (exits on warnings)
+- `yarn test` - Unit tests (`node --test`, files in `test/*.test.js`; well under a second)
 
 **Frontend (eb-frontend):**
 
@@ -16,11 +17,13 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 - `yarn dev` - Run Vite dev server with HMR debugging
 - `yarn build` - Production build with Vite
 - `yarn lint` - Run ESLint (exits on warnings)
+- `yarn test` - Unit tests (Vitest, `src/**/*.test.js` beside the module; under a second). `yarn test:watch` re-runs them on save
 
 **End-to-end tests (tests):** Playwright; needs Docker
 
 - `yarn install` then `yarn playwright install chromium` - One-time setup
 - `yarn test` - Start a throwaway MariaDB, the backend and the Vite dev server, then run every test (the full suite, before a push)
+- `yarn test:api` - Only the API's rules over HTTP (`specs/api.spec.js`, `TEST_API=1`): the database, the backend and sign-in, but no page per test; about half a minute, nearly all of it start-up
 - `yarn test:quick` - Everything except the layout checks of the four non-baseline devices (`TEST_QUICK=1`: layout runs on cover, inner and desktop only); for day-to-day work
 - `TEST_TAGS=@transactions yarn test` - Only the tests tagged for one page (see "End-to-End Tests"); `TEST_WORKERS=2` limits the parallel workers
 - `yarn test:preview` - Same tests against the production build (`vite build` + `vite preview`); run it after build-tooling or bundling changes
@@ -245,10 +248,15 @@ tests/
 1. **Backend**: Create route in `Routes/` (export it from `Routes/index.js`), matching queries in `db/queries/` (export from `db/queries/index.js`); use the `table*()` helpers with `req.eventSourceID` so SSE events are emitted
 2. **Frontend**: Create page in `Pages/`, add route in `Routes/`, use `fetchWrapper` for API calls
 3. **Components**: Follow MUI patterns, use existing custom columns/edit cells as templates
-4. **Testing**: Run `yarn test` in `tests/`; extend the specs and `fixtures/seed.sql` for new pages or behavior
+4. **Testing**: Put each check in the fastest layer that can make it (see "Which test goes where" under End-to-End Tests): unit tests for pure logic, `specs/api.spec.js` for what the API accepts and refuses, the other specs for what needs a page. Extend `fixtures/seed.sql` for new pages or behavior
 
 ### End-to-End Tests
 
+- **Which test goes where.** Use the fastest layer that can make the check, and run that layer while working:
+  - **Unit tests** (`yarn test` in `eb-backend` and in `eb-frontend`, milliseconds): pure functions, e.g. `utils/pickColumns.js`, the ID and date parsers and `errorHandler` in the backend (`eb-backend/test/`, Node's built-in runner, `node:assert/strict`), `utils/common.js` in the frontend (`common.test.js` beside it, Vitest; import `test`/`expect` from `vitest`). No database, server or browser; a module that needs one doesn't belong here.
+  - **API tests** (`yarn test:api` in `tests`, `specs/api.spec.js`, project `api`): what a route accepts and refuses, with the `request` fixture and the saved session, straight to the backend. They must leave the data as they found it and must not insert rows, not even ones they delete again or inserts the database refuses (each uses up an auto-increment ID, and `interactions` runs afterwards on the same database). In a full run `api` runs after the read-only projects and before `interactions`.
+  - **Page tests** (the other specs): what needs the UI, a second session, or data made by an earlier test. Don't add a page test for a rule the API or a unit test can check.
+  - Before a push still run `yarn test` in `tests` (everything); the two unit suites are not part of it, so run them too.
 - `tests/playwright.config.js` starts a fresh in-memory MariaDB 12.0.2 container (`eb-test-mysql`, port 13306; the same version as the dev and prod database, whose strict mode rejects values MySQL accepts, e.g. a timestamp with an offset in a `DATE` column), the backend (13003) and the Vite dev server (13000), so tests can run alongside a dev environment. `TEST_PORT_OFFSET=N` (default 0) shifts the three ports by N and suffixes the container name, `.auth`, `.preview-dist`, `test-results` and `playwright-report` with `-N`, so two checkouts (or two runs) can run the suite at the same time: e.g. `TEST_PORT_OFFSET=10 TEST_WORKERS=2 yarn test`. Memory is the limit (each run is a MariaDB, a backend, Vite and up to `TEST_WORKERS` Chromiums), so use fewer workers when running two. Use a different offset per checkout; two runs with the same one would clash. The dev server is used because React and MUI only report prop, key and deprecation problems in development builds.
 - "Today" is pinned to `TEST_NOW` (2022-12-20) in `support/config.cjs`: in the browser via `page.clock`, and in the backend via the `support/fixed-clock.cjs` preload (Luxon and the database's `NOW()`/`CURDATE()`). `fixtures/seed.sql` is dated around it.
 - Import `test`/`expect` from `support/test.js`. It fails a test on uncaught page errors, any `console.error`, or an `/api` response of 400 or above. Use the `allowedProblems` regex option for expected ones and comment why.

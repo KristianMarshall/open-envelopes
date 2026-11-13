@@ -23,7 +23,8 @@
   },
   "scripts": {
     "start": "nodemon -e js,sql,json,env -w .env -w . index.js",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

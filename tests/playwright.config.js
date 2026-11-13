@@ -17,6 +17,11 @@ const {
 const { DEVICES } = require("./support/devices.cjs");
 
 const frontendUrl = `http://localhost:${FRONTEND_PORT}`;
+const backendUrl = `http://localhost:${BACKEND_PORT}`;
+
+// TEST_API=1 (yarn test:api) runs only "setup" and the "api" project: the
+// API's rules over HTTP, without opening a page per test.
+const apiOnly = Boolean(process.env.TEST_API);
 
 // One project per screen size (support/devices.cjs). Every device runs the
 // layout checks; the author's three also get screenshot baselines. Like
@@ -68,6 +73,23 @@ const frontendCommand =
       `yarn vite preview --outDir ${previewDist} --port ${FRONTEND_PORT} --strictPort`
     : `yarn vite --port ${FRONTEND_PORT} --strictPort`;
 
+// Every project that only reads; the ones that write wait for all of them
+const readOnlyProjects = [
+  "login",
+  "pages",
+  ...screenProjects.map((project) => project.name),
+  ...layoutProjects.map((project) => project.name),
+];
+
+// specs/api.spec.js: requests with the saved session, straight to the backend
+const apiProject = (dependencies) => ({
+  name: "api",
+  testMatch: /api\.spec\.js/,
+  fullyParallel: true,
+  dependencies,
+  use: { storageState: STORAGE_STATE, baseURL: backendUrl },
+});
+
 module.exports = defineConfig({
   testDir: ".",
   // The read-only projects (pages, screens-*, layout-*, login) run side by
@@ -106,7 +128,10 @@ module.exports = defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /global\.setup\.js/ },
-    ...[
+    ...(apiOnly ? [apiProject(["setup"])] : [
+      // After the read-only projects (a successful PATCH sends an SSE event,
+      // which would revalidate their pages) and before "interactions"
+      apiProject(readOnlyProjects),
       {
         // Read-only checks and screenshots run before anything edits the data
         name: "pages",
@@ -124,12 +149,7 @@ module.exports = defineConfig({
         // Starts only when every other project is done: it edits the data (SSE
         // would revalidate pages still open elsewhere), and it and "login" both
         // sign in with the saved passkey, whose signature counter must keep increasing.
-        dependencies: [
-          "login",
-          "pages",
-          ...screenProjects.map((project) => project.name),
-          ...layoutProjects.map((project) => project.name),
-        ],
+        dependencies: [...readOnlyProjects, "api"],
         use: { storageState: STORAGE_STATE },
       },
       {
@@ -137,7 +157,7 @@ module.exports = defineConfig({
         testMatch: /login\.spec\.js/,
         dependencies: ["setup"],
       },
-    ].map(filtered),
+    ]).map(filtered),
   ],
   globalTeardown: "./support/teardown.cjs",
   webServer: [
@@ -152,7 +172,7 @@ module.exports = defineConfig({
         `--tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=${MYSQL_PASSWORD} ${MYSQL_IMAGE} >/dev/null && ` +
         "exec node -r ../tests/support/fixed-clock.cjs index.js",
       cwd: BACKEND_DIR,
-      url: `http://localhost:${BACKEND_PORT}/api/user`,
+      url: `${backendUrl}/api/user`,
       reuseExistingServer: false,
       timeout: 180_000,
       stdout: "ignore",

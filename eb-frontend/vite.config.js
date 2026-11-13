@@ -43,6 +43,12 @@ export default defineConfig(({ command, mode }) => {
         "/api": process.env.BACKEND_PROXY_TARGET || "http://localhost:3003",
       },
     },
+    // Unit tests (yarn test): Vitest, for logic that needs no browser. Tests
+    // sit beside their module as *.test.js
+    test: {
+      include: ["src/**/*.test.{js,jsx}"],
+      environment: "node",
+    },
     build: {
       sourcemap: command === "serve", //TODO not working for mui in prod?
       chunkSizeWarningLimit: 1000,

@@ -7,6 +7,8 @@
     "dev": "vite --debug hmr",
     "build": "vite build",
     "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -44,6 +46,7 @@
     "typescript": "~6.0.3",
     "vite": "^8.3.5",
     "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.0",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1"
   },

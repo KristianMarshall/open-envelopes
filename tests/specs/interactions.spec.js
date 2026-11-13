@@ -1265,19 +1265,6 @@ test.describe("Got Paid rules", { tag: "@envelope-transfer" }, () => {
     expect(await preview(page, "2022-12-20")).toEqual([]);
   });
 
-  test("refuses a missing or invalid date", async ({ page }) => {
-    for (const date of ["", "2022-12-20T23:30:00.000Z", "2022-02-30", "20221220", "tomorrow"]) {
-      const response = await page.request.get(`/api/envelope-transfer/autoTransfer?date=${date}`);
-      expect(response.status(), `GET date=${date}`).toBe(400);
-    }
-    expect((await page.request.get("/api/envelope-transfer/autoTransfer")).status()).toBe(400);
-    for (const data of [{}, { date: "2022-02-30" }, { date: "2022-12-20T10:00:00Z" }, { date: 20221220 }]) {
-      const response = await page.request.post("/api/envelope-transfer/autoTransfer", { data });
-      expect(response.status(), `POST ${JSON.stringify(data)}`).toBe(400);
-    }
-    expect(await getJson(page, "envelope-transfer")).toHaveLength(31);
-  });
-
   test("asks before sending more than Available to Budget has, and the button waits for the click to finish", async ({
     page,
   }) => {
@@ -3034,21 +3021,6 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
   });
 });
 
-// Not valid row IDs: null used to pass the old isNaN check
-const INVALID_IDS = [null, 0, -1, "abc", 1.5, true, {}];
-
-async function expectInvalidIdsRefused(page, route, bodyOf, listPath, idOf) {
-  await page.goto("/");
-  const before = (await getJson(page, listPath)).map(idOf);
-  for (const id of INVALID_IDS) {
-    const response = await page.request.fetch(`/api/${route}`, { method: "DELETE", data: bodyOf(id) });
-    expect(response.status(), `${route} DELETE with ${JSON.stringify(id)}`).toBe(400);
-  }
-  const noID = await page.request.fetch(`/api/${route}`, { method: "DELETE", data: {} });
-  expect(noID.status()).toBe(400);
-  expect((await getJson(page, listPath)).map(idOf), "nothing was deleted").toEqual(before);
-}
-
 test("Budget Config turns an envelope's budget and frequency into a monthly amount", { tag: "@settings" }, async ({ page }) => {
   await page.goto("/settings");
   const envelope = row(page, "Emergency Fund");
@@ -3091,46 +3063,3 @@ async function send_patch(page, data) {
   const response = await page.request.fetch("/api/category", { method: "PATCH", data });
   expect(response.ok()).toBe(true);
 }
-
-test("net worth deletes refuse invalid IDs and delete nothing", { tag: "@net-worth" }, async ({ page }) => {
-  await expectInvalidIdsRefused(page, "networth", (id) => ({ id }), "networth", (r) => r.netWorthID);
-  await expectInvalidIdsRefused(
-    page,
-    "networth/category",
-    (id) => ({ id }),
-    "networth/category",
-    (r) => r.netWorthCatID
-  );
-});
-
-test("transaction and envelope transfer deletes refuse invalid IDs", { tag: ["@transactions", "@envelope-transfer"] }, async ({ page }) => {
-  await expectInvalidIdsRefused(page, "transaction", (id) => ({ id }), "transaction", (r) => r.transactionID);
-  await expectInvalidIdsRefused(
-    page,
-    "envelope-transfer",
-    (id) => ({ id }),
-    "envelope-transfer",
-    (r) => r.catTranID
-  );
-});
-
-test("vendor and envelope deletes refuse invalid IDs", { tag: "@settings" }, async ({ page }) => {
-  await expectInvalidIdsRefused(page, "vendor", (vendorID) => ({ vendorID }), "vendor", (r) => r.vendorID);
-  await expectInvalidIdsRefused(page, "category", (id) => ({ id }), "category", (r) => r.categoryID);
-});
-
-test("updates without a valid ID are refused", { tag: "@transactions" }, async ({ page }) => {
-  await page.goto("/");
-  const updates = [
-    ["transaction", "transactionID"],
-    ["envelope-transfer", "catTranID"],
-    ["vendor", "vendorID"],
-    ["category", "categoryID"],
-  ];
-  for (const [route, field] of updates) {
-    for (const id of [undefined, null, 0, "abc"]) {
-      const response = await page.request.fetch(`/api/${route}`, { method: "PATCH", data: { [field]: id } });
-      expect(response.status(), `${route} PATCH with ${JSON.stringify(id)}`).toBe(400);
-    }
-  }
-});

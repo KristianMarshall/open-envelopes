@@ -1,0 +1,269 @@
+// The API's own rules, checked over HTTP with the saved session: no page is
+// opened, so these take a second or two (`yarn test:api` runs only them).
+//
+// Tests here must leave the data as they found it and must not insert rows,
+// not even ones they delete again or inserts the database refuses: every
+// insert uses up an auto-increment ID, and "interactions" runs afterwards on
+// the same database. What needs the UI, or data made by earlier tests, belongs
+// in interactions.spec.js.
+const { test, expect } = require("../support/test");
+
+async function getJson(request, path) {
+  const response = await request.get(`/api/${path}`);
+  expect(response.ok(), `GET ${path}: ${response.status()}`).toBe(true);
+  return response.json();
+}
+
+const send = (request, method, path, data) => request.fetch(`/api/${path}`, { method, data });
+
+// Expects a 400 whose message matches
+async function expectRefused(response, pattern, what) {
+  expect(response.status(), what).toBe(400);
+  if (pattern) expect((await response.json()).error, what).toMatch(pattern);
+}
+
+// The tables whose POST and PATCH read their body with pickColumns
+const TABLES = [
+  { route: "transaction", idField: "transactionID", tag: "@transactions" },
+  { route: "envelope-transfer", idField: "catTranID", tag: "@envelope-transfer" },
+  { route: "category", idField: "categoryID", tag: "@settings" },
+  { route: "category/group", idField: "catGroupID", tag: "@settings" },
+  { route: "vendor", idField: "vendorID", tag: "@settings" },
+];
+
+// Not valid row IDs: null used to pass the old isNaN check
+const INVALID_IDS = [null, 0, -1, "abc", 1.5, true, {}];
+
+async function expectInvalidIdsRefused(request, route, bodyOf, listPath, idOf) {
+  const before = (await getJson(request, listPath)).map(idOf);
+  for (const id of INVALID_IDS) {
+    const response = await send(request, "DELETE", route, bodyOf(id));
+    expect(response.status(), `${route} DELETE with ${JSON.stringify(id)}`).toBe(400);
+  }
+  const noID = await send(request, "DELETE", route, {});
+  expect(noID.status()).toBe(400);
+  expect((await getJson(request, listPath)).map(idOf), "nothing was deleted").toEqual(before);
+}
+
+test.describe("deletes", () => {
+  test("net worth deletes refuse invalid IDs and delete nothing", { tag: "@net-worth" }, async ({ request }) => {
+    await expectInvalidIdsRefused(request, "networth", (id) => ({ id }), "networth", (r) => r.netWorthID);
+    await expectInvalidIdsRefused(
+      request,
+      "networth/category",
+      (id) => ({ id }),
+      "networth/category",
+      (r) => r.netWorthCatID,
+    );
+  });
+
+  test(
+    "transaction and envelope transfer deletes refuse invalid IDs",
+    { tag: ["@transactions", "@envelope-transfer"] },
+    async ({ request }) => {
+      await expectInvalidIdsRefused(request, "transaction", (id) => ({ id }), "transaction", (r) => r.transactionID);
+      await expectInvalidIdsRefused(
+        request,
+        "envelope-transfer",
+        (id) => ({ id }),
+        "envelope-transfer",
+        (r) => r.catTranID,
+      );
+    },
+  );
+
+  test("vendor and envelope deletes refuse invalid IDs", { tag: "@settings" }, async ({ request }) => {
+    await expectInvalidIdsRefused(request, "vendor", (vendorID) => ({ vendorID }), "vendor", (r) => r.vendorID);
+    await expectInvalidIdsRefused(request, "category", (id) => ({ id }), "category", (r) => r.categoryID);
+  });
+});
+
+test.describe("updates", () => {
+  test("without a valid ID are refused", { tag: ["@transactions", "@envelope-transfer", "@settings"] }, async ({ request }) => {
+    for (const { route, idField } of TABLES) {
+      for (const id of [undefined, null, 0, "abc"]) {
+        const response = await send(request, "PATCH", route, { [idField]: id });
+        expect(response.status(), `${route} PATCH with ${JSON.stringify(id)}`).toBe(400);
+      }
+    }
+  });
+
+  for (const { route, idField, tag } of TABLES) {
+    test(`${route}: an update with nothing to set, or for a row that doesn't exist, is refused`, { tag }, async ({ request }) => {
+      const [existing] = await getJson(request, route);
+      await expectRefused(
+        await send(request, "PATCH", route, { [idField]: existing[idField] }),
+        /Nothing to update/,
+        "only an ID",
+      );
+      // Fields that aren't columns don't count as something to set
+      await expectRefused(
+        await send(request, "PATCH", route, { [idField]: existing[idField], newRow: false, bogus: 1 }),
+        /Nothing to update/,
+        "only unknown fields",
+      );
+
+      const nameField = Object.keys(existing).find((key) => /Name$|Memo$/.test(key));
+      await expectRefused(
+        await send(request, "PATCH", route, { [idField]: 999999, [nameField]: "Nobody" }),
+        /no longer exists/,
+        "a missing row",
+      );
+    });
+  }
+
+  test("transaction: invalid values are refused and nothing changes", { tag: "@transactions" }, async ({ request }) => {
+    const before = await getJson(request, "transaction");
+    const { transactionID } = before[0];
+    const refusals = [
+      [{ transactionDate: "2022-12-20T10:00:00.000Z" }, /transactionDate must be a date/],
+      [{ transactionDate: "2022-02-30" }, /transactionDate must be a date/],
+      [{ transactionDate: null }, /transactionDate must be a date/],
+      [{ transactionAmt: "abc" }, /transactionAmt must be a number/],
+      [{ transactionAmt: null }, /transactionAmt must be a number/],
+      [{ transactionAmt: 1000000 }, /transactionAmt is too large/],
+      [{ categoryID: "" }, /categoryID must be a positive integer/],
+      [{ categoryID: null }, /categoryID must be a positive integer/],
+      [{ accountID: 0 }, /accountID must be a positive integer/],
+      [{ vendorID: "abc" }, /vendorID must be a positive integer/],
+      [{ transactionMemo: "x".repeat(256) }, /transactionMemo must be text of at most 255/],
+      [{ transactionMemo: 5 }, /transactionMemo must be text/],
+      [{ transactionPending: "yes" }, /transactionPending must be true or false/],
+    ];
+    for (const [fields, message] of refusals)
+      await expectRefused(
+        await send(request, "PATCH", "transaction", { transactionID, ...fields }),
+        message,
+        JSON.stringify(fields).slice(0, 60),
+      );
+    expect(await getJson(request, "transaction")).toEqual(before);
+  });
+
+  test("envelope transfer: invalid values are refused and nothing changes", { tag: "@envelope-transfer" }, async ({ request }) => {
+    const before = await getJson(request, "envelope-transfer");
+    const { catTranID } = before[0];
+    const refusals = [
+      [{ catTranDate: "20/12/2022" }, /catTranDate must be a date/],
+      [{ catTranAmt: {} }, /catTranAmt must be a number/],
+      [{ fromCategoryID: null }, /fromCategoryID must be a positive integer/],
+      [{ toCategoryID: -1 }, /toCategoryID must be a positive integer/],
+      [{ catTranExtra: 2 }, /catTranExtra must be true or false/],
+      [{ catTranAutoTran: 1.5 }, /catTranAutoTran must be a whole number/],
+      [{ catTranMemo: [] }, /catTranMemo must be text/],
+    ];
+    for (const [fields, message] of refusals)
+      await expectRefused(
+        await send(request, "PATCH", "envelope-transfer", { catTranID, ...fields }),
+        message,
+        JSON.stringify(fields),
+      );
+    expect(await getJson(request, "envelope-transfer")).toEqual(before);
+  });
+
+  test("envelopes, groups and vendors: invalid values are refused and nothing changes", { tag: "@settings" }, async ({ request }) => {
+    const [categories, groups, vendors] = await Promise.all(
+      ["category", "category/group", "vendor"].map((path) => getJson(request, path)),
+    );
+    const { categoryID } = categories[0];
+    const refusals = [
+      ["category", { categoryID, categoryName: "  " }, /categoryName can't be empty/],
+      ["category", { categoryID, categoryName: null }, /categoryName must be text/],
+      ["category", { categoryID, categoryBudget: "lots" }, /categoryBudget must be a number/],
+      ["category", { categoryID, categoryHidden: "no" }, /categoryHidden must be true or false/],
+      ["category", { categoryID, catGroupID: "abc" }, /catGroupID must be a positive integer/],
+      ["category", { categoryID, timeOpID: 0 }, /timeOpID must be a positive integer/],
+      ["category/group", { catGroupID: groups[0].catGroupID, catGroupName: "" }, /catGroupName can't be empty/],
+      ["vendor", { vendorID: vendors[0].vendorID, vendorName: "" }, /vendorName can't be empty/],
+      ["vendor", { vendorID: vendors[0].vendorID, vendorName: "x".repeat(256) }, /at most 255 characters/],
+    ];
+    for (const [route, body, message] of refusals)
+      await expectRefused(await send(request, "PATCH", route, body), message, `${route} ${JSON.stringify(body).slice(0, 60)}`);
+    expect(await getJson(request, "category")).toEqual(categories);
+    expect(await getJson(request, "category/group")).toEqual(groups);
+    expect(await getJson(request, "vendor")).toEqual(vendors);
+  });
+
+  test("fields that aren't columns are ignored", { tag: "@transactions" }, async ({ request }) => {
+    const before = await getJson(request, "transaction");
+    const { transactionID, transactionMemo } = before[0];
+    // What a grid row carries besides its columns. The memo is set to what it
+    // already is, so the data stays as it was
+    const response = await send(request, "PATCH", "transaction", {
+      transactionID,
+      transactionMemo,
+      newRow: false,
+      gridRowID: transactionID,
+      id: transactionID,
+      skipRowEqualCheck: true,
+      "not a column; DROP TABLE transaction": 1,
+    });
+    expect(response.status()).toBe(200);
+    expect(await getJson(request, "transaction")).toEqual(before);
+  });
+});
+
+test.describe("creating", () => {
+  // Every body is refused before anything reaches the database
+  const transaction = { transactionDate: "2022-12-20", transactionAmt: -5, categoryID: 3, accountID: 1 };
+  const transfer = { catTranDate: "2022-12-20", catTranAmt: 5, fromCategoryID: 1, toCategoryID: 3 };
+  const without = (row, field) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== field));
+
+  const refusals = [
+    ...Object.keys(transaction).map((field) => ["transaction", without(transaction, field), new RegExp(`${field} is required`)]),
+    ["transaction", { ...transaction, transactionDate: "2022-12-20T05:00:00.000-05:00" }, /transactionDate must be a date/],
+    ["transaction", { ...transaction, transactionID: "new" }, /transactionID must be a positive integer/],
+    ["transaction", { ...transaction, vendorID: "" }, /vendorID must be a positive integer/],
+    ...Object.keys(transfer).map((field) => ["envelope-transfer", without(transfer, field), new RegExp(`${field} is required`)]),
+    ["envelope-transfer", { ...transfer, catTranAmt: "five" }, /catTranAmt must be a number/],
+    ["category", {}, /categoryName is required/],
+    ["category", { categoryName: "" }, /categoryName can't be empty/],
+    ["category", { categoryName: "API Envelope", categoryBudget: 1e9 }, /categoryBudget is too large/],
+    ["category/group", {}, /catGroupName is required/],
+    ["category/group", { catGroupName: 5 }, /catGroupName must be text/],
+    ["vendor", {}, /vendorName is required/],
+    ["vendor", { vendorName: " " }, /vendorName can't be empty/],
+    ["vendor", { vendorName: "API Vendor", vendorID: -2 }, /vendorID must be a positive integer/],
+  ];
+
+  test("missing and invalid fields are refused and nothing is created", { tag: ["@transactions", "@envelope-transfer", "@settings"] }, async ({ request }) => {
+    const lists = () => Promise.all(TABLES.map(({ route }) => getJson(request, route)));
+    const before = await lists();
+    for (const [route, body, message] of refusals)
+      await expectRefused(await send(request, "POST", route, body), message, `${route} ${JSON.stringify(body).slice(0, 80)}`);
+    for (const { route } of TABLES)
+      for (const body of [undefined, [], "text"])
+        expect((await send(request, "POST", route, body)).status(), `${route} POST ${JSON.stringify(body)}`).toBe(400);
+    expect(await lists()).toEqual(before);
+  });
+
+  test("form posts are not read", { tag: "@transactions" }, async ({ request }) => {
+    // What another site's <form> could send without a CORS preflight
+    const before = await getJson(request, "transaction");
+    const form = Object.fromEntries(Object.entries(transaction).map(([key, value]) => [key, String(value)]));
+    expect((await request.post("/api/transaction", { form })).status()).toBe(400);
+    expect((await request.post("/api/transaction", { multipart: form })).status()).toBe(400);
+    expect(await getJson(request, "transaction")).toEqual(before);
+  });
+});
+
+test.describe("Got Paid", { tag: "@envelope-transfer" }, () => {
+  test("refuses a missing or invalid date", async ({ request }) => {
+    const before = await getJson(request, "envelope-transfer");
+    for (const date of ["", "2022-12-20T23:30:00.000Z", "2022-02-30", "20221220", "tomorrow"]) {
+      const response = await request.get(`/api/envelope-transfer/autoTransfer?date=${date}`);
+      expect(response.status(), `GET date=${date}`).toBe(400);
+    }
+    expect((await request.get("/api/envelope-transfer/autoTransfer")).status()).toBe(400);
+    for (const data of [{}, { date: "2022-02-30" }, { date: "2022-12-20T10:00:00Z" }, { date: 20221220 }]) {
+      const response = await request.post("/api/envelope-transfer/autoTransfer", { data });
+      expect(response.status(), `POST ${JSON.stringify(data)}`).toBe(400);
+    }
+    expect(await getJson(request, "envelope-transfer")).toEqual(before);
+  });
+});
+
+test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
+  // A GET (an <img> on another site) must not sign the user out
+  expect((await request.get("/api/logout")).status()).toBe(404);
+  expect((await request.get("/api/user")).status()).toBe(200);
+});
