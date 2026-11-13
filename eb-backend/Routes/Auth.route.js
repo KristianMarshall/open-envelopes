@@ -26,6 +26,6 @@ router.post("/api/login/passkey/verify", passkeys.verifyAuthentication);
 router.post("/api/register/passkey/options", passkeys.registrationOptions);
 router.post("/api/register/passkey/verify", passkeys.verifyRegistration);
 
-router.get("/api/logout", auth.logout);
+router.post("/api/logout", auth.logout);
 
 module.exports = router;

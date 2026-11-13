@@ -9,8 +9,6 @@ const passport = require("passport");
 const session = require("express-session");
 const MySQLStore = require("express-mysql-session")(session);
 const { connectionInfo } = require("./db/db.js");
-const multer = require("multer");
-const cookieParser = require("cookie-parser");
 
 const authRoute = require("./Routes/Auth.route.js");
 
@@ -38,12 +36,9 @@ app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(helmet());
 app.use(rateLimiter);
 
-app.use(multer().none());
-
-app.use(cookieParser());
-
+// JSON only: form posts (urlencoded, multipart) are what another site can send
+// without a CORS preflight, and the frontend never sends them
 app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
 
 // Use morgan to log requests in development environment only
 if (process.env.NODE_ENV === "development") {
@@ -72,6 +67,11 @@ app.use(
     saveUninitialized: false,
     cookie: {
       maxAge: 1000 * 60 * 60 * 24 * 7, // 1 week
+      // Not sent with other sites' requests, except a top-level navigation
+      sameSite: "lax",
+      // HTTPS only whenever the request came in over HTTPS (behind the proxy:
+      // see "trust proxy"); plain http://localhost still works in development
+      secure: "auto",
     },
   })
 );

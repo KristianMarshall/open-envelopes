@@ -44,7 +44,6 @@ export const fetchWrapper = async ({
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      "x-api-key": import.meta.env.VITE_APP_BACKEND_KEY,
       "x-tab-id": tabId,
     },
     body: body && JSON.stringify(body),

@@ -29,7 +29,7 @@ export default function AccountMenu({
     handleClose();
     try {
       // Wait for the session to end so signing in again can't race it
-      await fetchWrapper({ url: "logout" });
+      await fetchWrapper({ method: "POST", url: "logout" });
       setLoginOpen(true);
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });

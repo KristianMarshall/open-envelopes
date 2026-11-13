@@ -200,13 +200,13 @@ The grids undo and redo through Data Grid Premium's history. Adopted on Transact
 - Any 401 from `fetchWrapper` (so loaders too), except the `login/*` and `register/*` calls, runs the handler `MainLayout` registers with `setSignedOutHandler` (`utils/api.js`): it opens the sign-in dialog, which closes the event stream, and signing in revalidates the page the user was on. A refused event stream asks `/api/user`, whose 401 does the same. The route `Error` page renders nothing for a 401
 - MySQL-backed sessions with 1-week cookie max-age
 - All `/api/*` routes gated by `req.isAuthenticated()` middleware
-- Public routes in `Auth.route.js` (mounted before the auth gate): `/api/login/passkey/{options,verify}`, `/api/register/passkey/{options,verify}`, legacy `/api/login/public-key` and `/api/login/public-key/challenge`, and `/api/logout`
-- `Middleware/apiKeyRestriction.js` exists but is not mounted; the frontend's `x-api-key` header is currently unchecked
+- Public routes in `Auth.route.js` (mounted before the auth gate): `/api/login/passkey/{options,verify}`, `/api/register/passkey/{options,verify}`, legacy `/api/login/public-key` and `/api/login/public-key/challenge`, and `POST /api/logout`
+- The session cookie is `sameSite: "lax"` and `secure: "auto"` (HTTPS only when the request came in over HTTPS), and the backend parses JSON bodies only: no `urlencoded` or multipart parser, since those are what another site's form can post without a CORS preflight. Keep state-changing routes off `GET`
 
 ### Environment Variables
 
 **Backend (.env):** `PORT`, `CORS_ORIGIN` (comma list), `SESSION_SECRET`, `MYSQL_*` keys, `NODE_ENV=development` for morgan logging; optional `WEBAUTHN_RP_ID` (defaults to the first `CORS_ORIGIN` hostname) and `WEBAUTHN_RP_NAME` (defaults to `Envelope Budget`)
-**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_BACKEND_KEY`, `VITE_APP_PORT`; optional `VITE_MUI_LICENSE_KEY` (MUI X license key; never commit one, and like any `VITE_` variable it ends up in the bundle)
+**Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_PORT`; optional `VITE_MUI_LICENSE_KEY` (MUI X license key; never commit one, and like any `VITE_` variable it ends up in the bundle)
 **Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.); they also pass `VITE_MUI_LICENSE_KEY` to the frontend image build as a build arg (optional)
 
 ### File Organization
