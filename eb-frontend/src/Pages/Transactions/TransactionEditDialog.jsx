@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Autocomplete,
   FormControlLabel,
@@ -10,6 +10,7 @@ import { DatePicker } from "#mui-x/datePickers";
 import { useLoaderData } from "react-router";
 import { DateTime } from "luxon";
 import RowEditDialog from "../../Components/RowEditDialog";
+import useStableOption from "../../Hooks/useStableOption";
 import AmountField from "../../Components/AmountField";
 import { parseAmount } from "../../utils/amount";
 import {
@@ -30,22 +31,6 @@ const vendorGroup = (option) => {
   if (!firstChar) return "Other";
   return /[0-9]/.test(firstChar) ? "0-9" : firstChar.toUpperCase();
 };
-
-/**
- * The selected option of an Autocomplete, as an object that stays the same
- * until its ID or name changes. Autocomplete replaces whatever is typed in
- * its field with the selected name whenever `value` is a different object,
- * and the loader's options are new objects after every refresh (a save's, an
- * undo's, another session's change), which wiped a name being typed.
- */
-function useStableOption(option, idField, nameField) {
-  const id = option?.[idField];
-  const name = option?.[nameField];
-  return useMemo(
-    () => (id == null ? null : { [idField]: id, [nameField]: name }),
-    [id, name, idField, nameField],
-  );
-}
 
 /**
  * Adds or edits one transaction in a full-screen dialog (the grid's list view

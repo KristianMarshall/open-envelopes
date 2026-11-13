@@ -38,6 +38,20 @@ import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
 import deleteGridRows from "../../utils/deleteGridRows";
+import useListView, {
+  LIST_VIEW_TOOLBAR_PADDING,
+} from "../../Hooks/useListView";
+import ListViewSortControl from "../../Components/ListViewSortControl";
+import { transferListViewColumn } from "./transferListViewColumn";
+import TransferEditDialog from "./TransferEditDialog";
+
+// The list view's sort menu: it has no column headers to sort by
+const LIST_VIEW_SORTS = [
+  { label: "Date, newest first", field: "catTranDate", sort: "desc" },
+  { label: "Date, oldest first", field: "catTranDate", sort: "asc" },
+  { label: "Amount, largest first", field: "catTranAmt", sort: "desc" },
+  { label: "Amount, smallest first", field: "catTranAmt", sort: "asc" },
+];
 
 const getCatTransferRowId = (row) => row.gridRowID ?? row.catTranID;
 
@@ -198,11 +212,18 @@ function TableToolbar({
   onGotPaid,
   onDeleteSelected,
   onDeleteError,
+  isListView,
+  onAddInDialog,
 }) {
   const nextCatTranIDRef = useRef(0);
 
   return (
-    <Toolbar sx={{ justifyContent: "space-between" }}>
+    <Toolbar
+      sx={{
+        justifyContent: "space-between",
+        ...(isListView && { px: LIST_VIEW_TOOLBAR_PADDING }),
+      }}
+    >
       <Stack direction="row" spacing={1.5}>
         <ExportCsv
           render={(props) => (
@@ -216,9 +237,12 @@ function TableToolbar({
           Icon={Add}
           size="small"
           onClick={() =>
-            insertCatTransferRow(apiRef, nextCatTranIDRef.current--)
+            isListView
+              ? onAddInDialog()
+              : insertCatTransferRow(apiRef, nextCatTranIDRef.current--)
           }
         />
+        {isListView && <ListViewSortControl options={LIST_VIEW_SORTS} />}
         <ToolbarActionButton
           label="Got Paid"
           Icon={Paid}
@@ -234,11 +258,13 @@ function TableToolbar({
           onClick={onGotPaid}
         />
         <UndoRedoButtons />
-        <DeleteSelectedButton
-          itemName="transfer"
-          onDelete={onDeleteSelected}
-          onError={onDeleteError}
-        />
+        {!isListView && (
+          <DeleteSelectedButton
+            itemName="transfer"
+            onDelete={onDeleteSelected}
+            onError={onDeleteError}
+          />
+        )}
       </Stack>
       <DataGridQuickFilter
         label="Search transfers"
@@ -279,6 +305,19 @@ export default function CatTransfer() {
     onError: (error) =>
       setSnackbar({ children: error.message, severity: "error" }),
   });
+
+  // On a phone the grid shows cards, and adding and editing use a dialog.
+  // dialogRow: undefined = closed, null = a new transfer, else the row
+  const [dialogRow, setDialogRow] = useState();
+  const { isListView, gridProps: listViewProps } = useListView(
+    transferListViewColumn,
+    {
+      onRowClick: (params) => setDialogRow(params.row),
+      onCellKeyDown: (params, event) => {
+        if (event.key === "Enter") setDialogRow(params.row);
+      },
+    },
+  );
 
   const availableToBudget =
     categoryBalances.find((category) => category.categoryID === 1)?.Balance ??
@@ -429,6 +468,8 @@ export default function CatTransfer() {
             autoTransferTotal,
             gotPaidRunning,
             onGotPaid: handleGotPaid,
+            isListView,
+            onAddInDialog: () => setDialogRow(null),
             onDeleteSelected: (rows) =>
               deleteGridRows(rows, {
                 apiRef,
@@ -445,9 +486,10 @@ export default function CatTransfer() {
         }}
         autoPageSize
         editMode="row"
-        checkboxSelection
+        checkboxSelection={!isListView}
         checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
+        {...listViewProps}
         historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
@@ -460,7 +502,12 @@ export default function CatTransfer() {
         }}
         initialState={{
           sorting: {
-            sortModel: [{ field: "newRow", sort: "desc" }],
+            // List view has no headers to sort by: newest first
+            sortModel: [
+              isListView
+                ? { field: "catTranDate", sort: "desc" }
+                : { field: "newRow", sort: "desc" },
+            ],
           },
           columns: {
             columnVisibilityModel: {
@@ -469,6 +516,19 @@ export default function CatTransfer() {
           },
         }}
       />
+      {dialogRow !== undefined && (
+        <TransferEditDialog
+          row={dialogRow}
+          apiRef={apiRef}
+          history={history}
+          saveRow={saveCatTransferRow}
+          deleteRow={(row) =>
+            deleteCatTransferRow(row, apiRef, revalidator, history)
+          }
+          onChange={() => revalidator.revalidate()}
+          onClose={() => setDialogRow(undefined)}
+        />
+      )}
       <Dialog
         open={!!pendingGotPaid}
         onClose={() => setPendingGotPaid(null)}

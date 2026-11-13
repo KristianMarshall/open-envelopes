@@ -3731,6 +3731,26 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     expect(removed.ok()).toBe(true);
   });
 
+  test("the back button closes the dialog and stays on the page", async ({ page }) => {
+    await page.goto("/");
+    await page.goto("/transactions");
+    await expect(card(page, 31)).toBeVisible();
+    await card(page, 31).tap();
+    await expect(editDialog(page)).toBeVisible();
+    await page.goBack();
+    await expect(editDialog(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(card(page, 31)).toBeVisible();
+
+    // Closing it another way leaves no extra history entry: one Back leaves
+    await card(page, 31).tap();
+    await editDialog(page).getByRole("button", { name: "Cancel" }).tap();
+    await expect(editDialog(page)).toBeHidden();
+    await expect.poll(() => page.evaluate(() => Boolean(window.history.state?.rowEditDialog))).toBe(false);
+    await page.goBack();
+    await expect(page).toHaveURL(/:\d+\/$/);
+  });
+
   test("Cancel, and Save without a change, send nothing", async ({ page }) => {
     await openCards(page);
     const requests = [];
@@ -3883,5 +3903,94 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(card(page, 31)).toBeVisible();
     await expect(card(page, 15)).toHaveCount(0);
     await expect(page.getByText(/of 1$/)).toBeVisible();
+  });
+});
+
+// Envelope Transfer has the same list view below 600px: cards, and a dialog
+// to add and edit. The test leaves the data as it found it.
+test.describe("Envelope Transfer list view on a phone", { tag: "@envelope-transfer" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const card = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const firstCard = (page) => page.getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+  const apiTransfers = async (page) => (await page.request.get("/api/envelope-transfer")).json();
+  const apiTransfer = async (page, id) => (await apiTransfers(page)).find((transfer) => transfer.catTranID === id);
+
+  test("cards show a transfer, and the dialog adds, edits and deletes one with undo", async ({ page }) => {
+    test.slow();
+    await page.goto("/envelope-transfer");
+    await expect(firstCard(page)).toContainText("→");
+    // No column headers, no selection checkboxes and no bulk delete in list view
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    const before = await apiTransfers(page);
+    const extra = before.find((transfer) => transfer.catTranExtra);
+    if (extra) await expect(card(page, extra.catTranID)).toContainText("Extra");
+
+    // Add: the rules are the grid's (an amount above 0, two different envelopes)
+    await page.getByRole("button", { name: "Add row" }).tap();
+    const addDialog = page.getByRole("dialog", { name: "Add transfer" });
+    await expect(addDialog.getByRole("combobox", { name: "From envelope" })).toHaveValue("Available to Budget");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(addDialog.getByText("Enter an amount above 0")).toBeVisible();
+    await expect(addDialog.getByText("Pick an envelope")).toBeVisible();
+    await addDialog.getByRole("textbox", { name: "Amount" }).fill("=10+2.5");
+    await chooseOption(page, addDialog, "To envelope", "Available to Budget");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(addDialog.getByText("Pick a different envelope")).toBeVisible();
+    await chooseOption(page, addDialog, "To envelope", "Vacation");
+    await addDialog.getByRole("textbox", { name: "Memo" }).fill("Phone transfer");
+    const created = waitForApi(page, "POST", "envelope-transfer");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(addDialog).toBeHidden();
+
+    // Today is the newest date, so the card is first
+    const added = card(page, insertId);
+    await expect(added).toContainText("Available to Budget → Vacation");
+    await expect(added).toContainText("$12.50");
+    await expect(added).toContainText("Dec 20 · Phone transfer");
+    await expect(firstCard(page)).toHaveAttribute("data-id", String(insertId));
+    expect(await apiTransfer(page, insertId)).toMatchObject({
+      catTranDate: "2022-12-20",
+      catTranAmt: 12.5,
+      fromCategoryID: 1,
+      catTranMemo: "Phone transfer",
+    });
+
+    // Edit: a tapped card opens the dialog with its values
+    await added.tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit transfer" });
+    await expect(editDialog.getByRole("textbox", { name: "Memo" })).toHaveValue("Phone transfer");
+    await editDialog.getByRole("textbox", { name: "Memo" }).fill("Phone transfer edited");
+    await editDialog.getByRole("switch", { name: /Extra/ }).check();
+    const saved = waitForApi(page, "PATCH", "envelope-transfer");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(added).toContainText("Phone transfer edited");
+    await expect(added).toContainText("Extra");
+    expect(Boolean((await apiTransfer(page, insertId)).catTranExtra)).toBe(true);
+    await undoRedo(page, "Undo", "PATCH", "envelope-transfer");
+    await expect(added).not.toContainText("edited");
+    expect((await apiTransfer(page, insertId)).catTranMemo).toBe("Phone transfer");
+
+    // Delete it from its own dialog; undo brings it back, redo removes it
+    await added.tap();
+    const deleted = waitForApi(page, "DELETE", "envelope-transfer");
+    await editDialog.getByRole("button", { name: "Delete transfer" }).tap();
+    await deleted;
+    await expect(editDialog).toBeHidden();
+    await expect(added).toHaveCount(0);
+    await undoRedo(page, "Undo", "POST", "envelope-transfer");
+    await expect(added).toHaveCount(1);
+    await undoRedo(page, "Redo", "DELETE", "envelope-transfer");
+    await expect(added).toHaveCount(0);
+    expect(await apiTransfers(page)).toEqual(before);
   });
 });

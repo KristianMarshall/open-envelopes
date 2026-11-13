@@ -34,7 +34,8 @@ const PAGES = [
   {
     name: "envelope-transfer",
     path: "/envelope-transfer",
-    ready: (page) => expect(firstDataRow(page)).toContainText("Thu, Dec 01, 2022"),
+    // "Thu, Dec 01, 2022" in the grid, "Dec 1" on a card (list view)
+    ready: (page) => expect(firstDataRow(page)).toContainText(/Dec 0?1/),
   },
   {
     name: "net-worth",
