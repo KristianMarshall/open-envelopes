@@ -7,8 +7,41 @@ const {
   tableDelete,
   tableDeleteMany,
 } = require("../db");
+const {
+  pickColumns,
+  id,
+  date,
+  amount,
+  flag,
+  text,
+  nullable,
+} = require("../../utils/pickColumns");
 
 const tableName = "transaction";
+
+// What a client may set (see pickColumns); anything else in a body is dropped
+const columns = {
+  transactionID: id,
+  transactionDate: date,
+  transactionAmt: amount(8),
+  categoryID: id,
+  accountID: id,
+  vendorID: nullable(id),
+  transactionMemo: nullable(text(255)),
+  transactionPending: flag,
+};
+
+/**
+ * Reads a transaction from a request body. A new one needs its date, amount,
+ * envelope and account, and may carry its old transactionID (undoing a
+ * delete); an update needs its transactionID.
+ */
+const transactionFromBody = (body, isNew) =>
+  pickColumns(body, columns, {
+    required: isNew
+      ? ["transactionDate", "transactionAmt", "categoryID", "accountID"]
+      : ["transactionID"],
+  });
 
 function getTransactions(page, take) {
   let values;
@@ -72,6 +105,7 @@ function deleteTransactions(ids, triggeringSessionID) {
 }
 
 module.exports = {
+  transactionFromBody,
   deleteTransactions,
   getTransactions,
   createTransaction,

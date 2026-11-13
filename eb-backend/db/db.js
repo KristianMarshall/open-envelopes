@@ -347,6 +347,7 @@ async function tableInsert(table, data, triggeringSessionID, connection) {
  * @param {Object} data - The data to update in the table with keys corresponding to column names.
  * @param {string} idColumnName - The name of the ID column in the table.
  * @returns {Object} The result of the query.
+ * @throws {ApiError} 400 when there is nothing to set, or no row has the ID
  */
 async function tableUpdate(
   table,
@@ -359,6 +360,7 @@ async function tableUpdate(
   delete data[idColumnName];
   const columns = Object.keys(data);
   const values = Object.values(data);
+  if (columns.length === 0) throw new ApiError(400, "Nothing to update.");
 
   const setClause = columns
     .map((column) => `${mysql.escapeId(column)} = ?`)
@@ -368,6 +370,9 @@ async function tableUpdate(
               WHERE ${mysql.escapeId(idColumnName)} = ?`;
 
   const result = await querySql(sql, [...values, id], connection);
+  // mysql2 counts matched rows (not only changed ones), so 0 means no such row
+  if (result.affectedRows === 0)
+    throw new ApiError(400, "This row no longer exists.");
   emitEvent(
     connection,
     { type: "update", table, data: { ...data, [idColumnName]: id } },

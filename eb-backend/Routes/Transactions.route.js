@@ -19,7 +19,7 @@ router
   .post(
     asyncHandler(async (req, res) => {
       const result = await transactionTable.createTransaction(
-        req.body,
+        transactionTable.transactionFromBody(req.body, true),
         req.eventSourceID
       );
       res.send(result);
@@ -28,7 +28,7 @@ router
   .patch(
     asyncHandler(async (req, res) => {
       const result = await transactionTable.updateTransaction(
-        req.body,
+        transactionTable.transactionFromBody(req.body, false),
         req.eventSourceID
       );
       res.send(result);

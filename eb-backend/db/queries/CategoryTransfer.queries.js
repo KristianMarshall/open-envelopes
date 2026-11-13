@@ -9,8 +9,44 @@ const {
   transactionWrapper,
   autoCatTransferSQL,
 } = require("../db");
+const {
+  pickColumns,
+  id,
+  date,
+  amount,
+  flag,
+  text,
+  nullable,
+  integer,
+} = require("../../utils/pickColumns");
 
 const tableName = "categoryTransfer";
+
+// What a client may set (see pickColumns); anything else in a body is dropped
+const columns = {
+  catTranID: id,
+  catTranDate: date,
+  catTranAmt: amount(8),
+  fromCategoryID: id,
+  toCategoryID: id,
+  catTranMemo: nullable(text(255)),
+  // Which paycheque of the month a Got Paid transfer belongs to; sent back
+  // when an undo re-creates one
+  catTranAutoTran: nullable(integer(0, 127)),
+  catTranExtra: flag,
+};
+
+/**
+ * Reads a transfer from a request body. A new one needs its date, amount and
+ * both envelopes, and may carry its old catTranID (undoing a delete); an
+ * update needs its catTranID.
+ */
+const catTransferFromBody = (body, isNew) =>
+  pickColumns(body, columns, {
+    required: isNew
+      ? ["catTranDate", "catTranAmt", "fromCategoryID", "toCategoryID"]
+      : ["catTranID"],
+  });
 
 function getCatTransfers(page, take) {
   let values;
@@ -96,6 +132,7 @@ async function autoCatTransferInsert(date, triggeringSessionID) {
 }
 
 module.exports = {
+  catTransferFromBody,
   deleteCatTransfers,
   getCatTransfers,
   createCatTransfer,

@@ -13,13 +13,19 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      const result = await vendorTable.createVendor(req.body, req.eventSourceID);
+      const result = await vendorTable.createVendor(
+        vendorTable.vendorFromBody(req.body, true),
+        req.eventSourceID
+      );
       res.send(result);
     })
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const result = await vendorTable.updateVendor(req.body, req.eventSourceID);
+      const result = await vendorTable.updateVendor(
+        vendorTable.vendorFromBody(req.body, false),
+        req.eventSourceID
+      );
       res.send(result);
     })
   )

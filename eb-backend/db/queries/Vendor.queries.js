@@ -1,6 +1,20 @@
 const ApiError = require("../../utils/ApiError");
 const { parseId } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const { pickColumns, id, text } = require("../../utils/pickColumns");
+
+// What a client may set (see pickColumns); anything else in a body is
+// dropped. vendorDeleted is the server's (see createVendor, deleteVendor).
+const columns = {
+  vendorID: id,
+  vendorName: text(255, { allowEmpty: false }),
+};
+
+/** Reads a vendor from a request body: a new one needs a name, an update its vendorID. */
+const vendorFromBody = (body, isNew) =>
+  pickColumns(body, columns, {
+    required: isNew ? ["vendorName"] : ["vendorID"],
+  });
 
 function getVendors() {
   return querySql(`SELECT * FROM vendor
@@ -13,8 +27,6 @@ function getVendors() {
  */
 async function createVendor(vendor, triggeringSessionID) {
   if (vendor.vendorID !== undefined) {
-    if (!Number.isInteger(vendor.vendorID) || vendor.vendorID <= 0)
-      throw new ApiError(400, "vendorID must be a positive integer.");
     const [existing] = await querySql(
       `SELECT vendorDeleted FROM vendor WHERE vendorID = ?;`,
       [vendor.vendorID]
@@ -98,6 +110,7 @@ async function deleteVendor(id, triggeringSessionID) {
 }
 
 module.exports = {
+  vendorFromBody,
   getVendors,
   createVendor,
   updateVendor,

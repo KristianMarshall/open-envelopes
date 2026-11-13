@@ -16,7 +16,7 @@ router
   .post(
     asyncHandler(async (req, res) => {
       const result = await categoryTable.createCategory(
-        req.body,
+        categoryTable.categoryFromBody(req.body, true),
         req.eventSourceID
       );
       res.send(result);
@@ -25,7 +25,7 @@ router
   .patch(
     asyncHandler(async (req, res) => {
       const result = await categoryTable.updateCategory(
-        req.body,
+        categoryTable.categoryFromBody(req.body, false),
         req.eventSourceID
       );
       res.send(result);
@@ -52,7 +52,7 @@ router
   .post(
     asyncHandler(async (req, res) => {
       const result = await categoryTable.createCategoryGroup(
-        req.body,
+        categoryTable.categoryGroupFromBody(req.body, true),
         req.eventSourceID
       );
       res.send(result);
@@ -62,7 +62,7 @@ router
     asyncHandler(async (req, res, next) => {
       try {
         const result = await categoryTable.updateCategoryGroup(
-          req.body,
+          categoryTable.categoryGroupFromBody(req.body, false),
           req.eventSourceID
         );
         res.send(result);

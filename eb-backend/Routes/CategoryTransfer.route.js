@@ -19,7 +19,7 @@ router
   .post(
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.createCatTransfer(
-        req.body,
+        catTransferTable.catTransferFromBody(req.body, true),
         req.eventSourceID
       );
       res.send(catTransfer);
@@ -28,7 +28,7 @@ router
   .patch(
     asyncHandler(async (req, res) => {
       const catTransfer = await catTransferTable.updateCatTransfer(
-        req.body,
+        catTransferTable.catTransferFromBody(req.body, false),
         req.eventSourceID
       );
       res.send(catTransfer);

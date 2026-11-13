@@ -3,9 +3,45 @@ const ApiError = require("../../utils/ApiError");
 const { parseId } = require("../../utils/common");
 const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
 const { createCatTransfer } = require("./CategoryTransfer.queries");
+const {
+  pickColumns,
+  id,
+  amount,
+  flag,
+  text,
+  nullable,
+} = require("../../utils/pickColumns");
 
 const categoryTableName = "category";
 const categoryGroupTableName = "catGroup";
+
+// What a client may set (see pickColumns); anything else in a body is dropped
+const categoryColumns = {
+  categoryID: id,
+  categoryName: text(255, { allowEmpty: false }),
+  categoryHidden: flag,
+  categoryDeleted: flag,
+  categoryBudget: nullable(amount(8)),
+  timeOpID: nullable(id),
+  catGroupID: nullable(id),
+};
+
+const categoryGroupColumns = {
+  catGroupID: id,
+  catGroupName: text(255, { allowEmpty: false }),
+};
+
+/** Reads an envelope from a request body: a new one needs a name, an update its categoryID. */
+const categoryFromBody = (body, isNew) =>
+  pickColumns(body, categoryColumns, {
+    required: isNew ? ["categoryName"] : ["categoryID"],
+  });
+
+/** Reads an envelope group from a request body: a new one needs a name, an update its catGroupID. */
+const categoryGroupFromBody = (body, isNew) =>
+  pickColumns(body, categoryGroupColumns, {
+    required: isNew ? ["catGroupName"] : ["catGroupID"],
+  });
 
 function getCategories() {
   return querySql(`SELECT * FROM ${categoryTableName}
@@ -39,13 +75,13 @@ function getCategoryGroups() {
 }
 
 async function deleteCategory(body, triggeringSessionID) {
-  const id = parseId(body?.id, "Invalid category ID provided.");
+  const categoryID = parseId(body?.id, "Invalid category ID provided.");
   const moveBalance = body.moveBalance;
 
   //Check category balance
   let category = await querySql(
     `SELECT * FROM CategoryBalance WHERE categoryID = ?;`,
-    [id]
+    [categoryID]
   );
   if (!category[0]) throw new ApiError(404, "Category not found");
 
@@ -74,7 +110,7 @@ async function deleteCategory(body, triggeringSessionID) {
     result = await tableDelete(
       categoryTableName,
       "categoryID",
-      id,
+      categoryID,
       triggeringSessionID
     );
   } catch (error) {
@@ -82,7 +118,7 @@ async function deleteCategory(body, triggeringSessionID) {
     if (error.code === "ER_ROW_IS_REFERENCED_2")
       result = await updateCategory(
         {
-          categoryID: id,
+          categoryID,
           categoryDeleted: true,
         },
         triggeringSessionID
@@ -107,6 +143,8 @@ function updateCategoryGroup(catGroup, triggeringSessionID) {
 }
 
 module.exports = {
+  categoryFromBody,
+  categoryGroupFromBody,
   getCategories,
   getCategoryGroups,
   getCategoryBalance,

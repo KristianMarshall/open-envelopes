@@ -96,6 +96,7 @@ const response = await fetchWrapper({
 
 **Routes:** `router.route("/resource").get(asyncHandler(...))` pattern; always validate inputs before queries
 **Queries:** Functions in `db/queries/` use `querySql()`, `tableInsert()`, `tableUpdate()`, `tableDelete()` from `db/db.js`; validate and throw `ApiError`
+**Request bodies:** never hand `req.body` to `tableInsert()`/`tableUpdate()`. Each query module has a column map and a `<thing>FromBody(body, isNew)` (e.g. `transactionFromBody` in `Transaction.queries.js`) built on `pickColumns(body, columns, { required })` from `utils/pickColumns.js`, and the route passes its result on. It keeps the listed columns, checks each value (`id`, `date`, `amount(digits)`, `flag`, `text(max)`, `integer(min, max)`, `nullable(check)`), drops every other key (so pages may send grid-only fields) and answers 400 for a bad or missing value. Add a new column to its map or clients can't set it. `tableUpdate()` answers 400 for an update with nothing to set or for an ID that doesn't exist. `errorHandler` only sends the message of an `ApiError` or a 4xx; other errors answer "Internal server error", and duplicate-key and foreign-key errors become a 400 with a plain message
 
 ### Got Paid, monthly budgets and Extra transfers
 
