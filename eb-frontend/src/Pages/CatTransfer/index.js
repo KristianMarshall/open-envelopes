@@ -2,10 +2,17 @@ import { fetchWrapper } from "../../utils/api";
 import { DateTime } from "luxon";
 import { buildMap } from "../../utils/common";
 
+// The grid's rows, on their own route (see Routes/index.jsx): fetched when the
+// page is opened and not on revalidation, since the grid then keeps them
+// current itself (saves, undo, SSE events, Got Paid)
+export function rowsLoader() {
+  return fetchWrapper({ url: "envelope-transfer" });
+}
+
+// The lookups and Got Paid's total, which the page reads with useLoaderData()
 export async function loader() {
-  const [catTransfer, categories, catGroups, pendingAutoTransfer] =
+  const [categories, catGroups, pendingAutoTransfer] =
     await Promise.all([
-      fetchWrapper({ url: "envelope-transfer" }),
       fetchWrapper({ url: "category" }),
       fetchWrapper({ url: "category/group" }),
       fetchWrapper({
@@ -26,7 +33,6 @@ export async function loader() {
   );
 
   return {
-    catTransfer,
     categories,
     categoryMap,
     categoryGroupMap,

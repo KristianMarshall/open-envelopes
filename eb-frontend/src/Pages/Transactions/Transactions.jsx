@@ -19,7 +19,12 @@ import {
 } from "#mui-x/dataGrid";
 import { useGridRowHistory } from "#mui-x/gridHistory";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData, useRevalidator } from "react-router";
+import {
+  useLoaderData,
+  useRevalidator,
+  useRouteLoaderData,
+} from "react-router";
+import { routeIds } from "../../Routes/routes";
 import { use, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
@@ -131,7 +136,7 @@ async function deleteTransactionRow(row, apiRef, revalidator, history) {
   if (!row.newRow) await deleteSavedTransaction(row.transactionID);
   history.recordDelete(row);
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
-  //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+  // Refreshes the balances and lookups (not the rows)
   revalidator.revalidate();
 }
 
@@ -254,7 +259,8 @@ export default function Transactions() {
   });
   const nextTransactionIDRef = useRef(0);
   useSSEvents(apiRef, "transaction", "transactionID");
-  const { transactions, accounts, categories, vendors } = useLoaderData();
+  const { accounts, categories, vendors } = useLoaderData();
+  const transactions = useRouteLoaderData(routeIds.transactionRows);
   const [tableData] = useState(transactions || []);
 
   const handleAddRow = () => {
@@ -411,7 +417,7 @@ export default function Transactions() {
                 getRowId: getTransactionGridRowId,
                 isNewRow: isNewTransaction,
                 removeMany: removeSavedTransactions,
-                //TODO see deleteTransactionRow: refreshes the layout's balances
+                // Refreshes the balances and lookups (not the rows)
                 onChange: () => revalidator.revalidate(),
               }),
             onDeleteError: (error) =>
@@ -427,7 +433,7 @@ export default function Transactions() {
           ) {
             delete updatedRow.skipRowEqualCheck;
             const savedRow = await saveTransactionRow(updatedRow);
-            //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+            // Refreshes the balances and lookups (not the rows)
             revalidator.revalidate();
             history.recordSave(savedRow, originalRow);
             return savedRow;

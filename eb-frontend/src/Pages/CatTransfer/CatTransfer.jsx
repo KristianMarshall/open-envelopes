@@ -13,6 +13,7 @@ import {
   useRevalidator,
   useRouteLoaderData,
 } from "react-router";
+import { routeIds } from "../../Routes/routes";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, FileDownload, Paid } from "@mui/icons-material";
 import {
@@ -183,7 +184,7 @@ async function deleteCatTransferRow(row, apiRef, revalidator, history) {
   if (!row.newRow) {
     await deleteSavedCatTransfer(row.catTranID);
     history.recordDelete(row);
-    //TODO still bad
+    // Refreshes the balances and lookups (not the rows)
     revalidator.revalidate();
   }
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
@@ -251,7 +252,8 @@ export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const revalidator = useRevalidator();
   useSSEvents(apiRef, "categoryTransfer", "catTranID");
-  const { catTransfer, categories, autoTransferTotal } = useLoaderData();
+  const { categories, autoTransferTotal } = useLoaderData();
+  const catTransfer = useRouteLoaderData(routeIds.catTransferRows);
   const [snackbar, setSnackbar] = useState(null);
   const [gotPaidRunning, setGotPaidRunning] = useState(false);
   // Got Paid's total when Available to Budget can't cover it, waiting for the
@@ -450,7 +452,7 @@ export default function CatTransfer() {
         processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
             const savedRow = await saveCatTransferRow(updatedRow);
-            //TODO this is very BAD and i don't know how to fix it nicely. it is here to update the account balance in the layout route
+            // Refreshes the balances and lookups (not the rows)
             revalidator.revalidate();
             history.recordSave(savedRow, originalRow);
             return savedRow;

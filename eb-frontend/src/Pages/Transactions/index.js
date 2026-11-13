@@ -1,10 +1,17 @@
 import { fetchWrapper } from "../../utils/api";
 import { buildMap } from "../../utils/common";
 
+// The grid's rows, on their own route (see Routes/index.jsx): fetched when the
+// page is opened and not on revalidation, since the grid then keeps them
+// current itself (saves, undo, SSE events)
+export function rowsLoader() {
+  return fetchWrapper({ url: "transaction" });
+}
+
+// The lookups the page and its edit cells read with useLoaderData()
 export async function loader() {
-  const [transactions, accounts, categories, vendors, categoryGroups] =
+  const [accounts, categories, vendors, categoryGroups] =
     await Promise.all([
-      fetchWrapper({ url: "transaction" }),
       fetchWrapper({ url: "account" }),
       fetchWrapper({ url: "category" }),
       fetchWrapper({ url: "vendor" }),
@@ -17,7 +24,6 @@ export async function loader() {
   const vendorMap = buildMap(vendors, "vendorID");
 
   return {
-    transactions,
     accounts,
     accountMap,
     categories,

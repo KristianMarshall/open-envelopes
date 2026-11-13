@@ -19,6 +19,12 @@ const routes = {
   login: "/login",
 };
 
+// IDs of routes whose loader data is read with useRouteLoaderData()
+const routeIds = {
+  transactionRows: "transactionRows",
+  catTransferRows: "catTransferRows",
+};
+
 const sidebarRoutes = [
   {
     name: "Dashboard",
@@ -53,4 +59,4 @@ const sidebarRoutes = [
   },
 ];
 
-export { routes, sidebarRoutes };
+export { routes, routeIds, sidebarRoutes };

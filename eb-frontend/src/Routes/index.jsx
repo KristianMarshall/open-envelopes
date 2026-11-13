@@ -1,4 +1,4 @@
-import { routes } from "./routes";
+import { routes, routeIds } from "./routes";
 import { Login } from "../Pages/Login";
 //Layouts
 import { MainLayout, loader as mainLayoutLoader } from "../Layout";
@@ -9,6 +9,13 @@ import SettingsLayout from "../Layout/SettingsLayout";
 // Pages
 import Error from "../Pages/Error/Error";
 import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
+
+// A grid that keeps its own rows loads them on a parent route with this as
+// its shouldRevalidate: the rows are fetched when the page is opened, and a
+// revalidation (after every save and SSE event) only re-runs the child
+// route's lookups and the sidebar's balances. React Router still runs the
+// loader when the route has no data yet, e.g. after signing in again.
+const keepRows = () => false;
 
 export const mainRoutes = [
   {
@@ -40,20 +47,43 @@ export const mainRoutes = [
             },
           },
           {
+            // The grid's rows; the page and its lookups are the child route
+            id: routeIds.transactionRows,
             path: routes.Transactions,
             errorElement: <Error />,
             async lazy() {
               const module = await import("../Pages/Transactions");
-              return { Component: module.default, loader: module.loader };
+              return { loader: module.rowsLoader, shouldRevalidate: keepRows };
             },
+            children: [
+              {
+                index: true,
+                errorElement: <Error />,
+                async lazy() {
+                  const module = await import("../Pages/Transactions");
+                  return { Component: module.default, loader: module.loader };
+                },
+              },
+            ],
           },
           {
+            id: routeIds.catTransferRows,
             path: routes.catTran,
             errorElement: <Error />,
             async lazy() {
               const module = await import("../Pages/CatTransfer");
-              return { Component: module.default, loader: module.loader };
+              return { loader: module.rowsLoader, shouldRevalidate: keepRows };
             },
+            children: [
+              {
+                index: true,
+                errorElement: <Error />,
+                async lazy() {
+                  const module = await import("../Pages/CatTransfer");
+                  return { Component: module.default, loader: module.loader };
+                },
+              },
+            ],
           },
         ],
       },

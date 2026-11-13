@@ -204,6 +204,16 @@ the whole table, and the "very BAD" TODOs can go.
 **Effort:** low for step 1, medium for step 2 (three grid pages and their
 tests).
 
+**Status:** fixed 2026-11-12 for Transactions and Envelope Transfer. SSE
+events now cause one revalidation per burst (200 ms after the last event).
+Each of the two pages exports a `rowsLoader`, mounted on a parent route with
+`shouldRevalidate: () => false`; the page is the index child and keeps the
+lookups in its own loader, so `useLoaderData()` in the page and its edit
+cells is unchanged apart from the rows. Left as they are: Net Worth (it
+re-applies loader rows on purpose), Settings > Accounts and Vendors (small
+tables), and the Dashboard and Budget Config, which render loader data
+directly.
+
 ## 5. Each grid page re-writes the same save/restore/delete functions
 
 **Where:** `eb-frontend/src/Pages/Transactions/Transactions.jsx` (lines

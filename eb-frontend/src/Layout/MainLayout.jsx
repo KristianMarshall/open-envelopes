@@ -24,10 +24,19 @@ import useGridDensity from "../Hooks/useGridDensity";
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
 
+// How long after the last SSE event the loaders are refreshed (ms)
+const SSE_REVALIDATE_DELAY = 200;
+
 //TODO: add titles like this https://stackoverflow.com/questions/70655186/is-it-possible-to-use-multiple-outlets-in-a-component-in-react-router-v6
 
 export default function MainLayout() {
   const revalidator = useRevalidator();
+  // The event stream outlives navigations, and the revalidator changes on
+  // each one; reconnecting to follow it would drop events
+  const revalidatorRef = useRef(revalidator);
+  useEffect(() => {
+    revalidatorRef.current = revalidator;
+  });
   let eventCallbacksRef = useRef([]);
 
   const { userError } = useLoaderData();
@@ -83,11 +92,19 @@ export default function MainLayout() {
       withCredentials: true,
     });
 
+    // Grids apply each event at once; the loaders (balances, lookups) are
+    // refreshed once per burst. A fill or paste in another tab sends an event
+    // per row, and each revalidation re-runs every loader of the page
+    let revalidateTimer;
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
       //For every event, call all the callbacks with the events data
       eventCallbacksRef.current.forEach((callback) => callback(data));
-      revalidator.revalidate();
+      clearTimeout(revalidateTimer);
+      revalidateTimer = setTimeout(
+        () => revalidatorRef.current.revalidate(),
+        SSE_REVALIDATE_DELAY,
+      );
     };
 
     eventSource.onerror = (event) => {
@@ -106,9 +123,9 @@ export default function MainLayout() {
     };
 
     return () => {
+      clearTimeout(revalidateTimer);
       eventSource.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- revalidator changes on every navigation; reconnecting would drop events
   }, [signedIn]);
 
   return (
