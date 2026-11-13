@@ -292,20 +292,15 @@ function getPoolConnection() {
  */
 async function querySql(sql, values, connection = pool) {
   let safeQuery = mysql.format(sql, values);
-  let sqlResult;
   try {
-    [sqlResult] = await connection.query(safeQuery);
+    // A lost connection is thrown like any other error: the pool opens new
+    // connections on demand, so it recovers by itself when MySQL is back
+    const [sqlResult] = await connection.query(safeQuery);
+    return sqlResult;
   } catch (error) {
-    if (error.code === "ECONNREFUSED" || error.message === "Pool is closed.") {
-      console.error("Error: MySQL connection down. Retrying...");
-      closeDatabase();
-      connectDatabase();
-    } else {
-      console.error("SQL Error: ", error);
-      throw error;
-    }
+    console.error("SQL Error: ", error);
+    throw error;
   }
-  return sqlResult;
 }
 
 /**
