@@ -23,6 +23,10 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   [`& .${gridClasses["cell--editing"]}:has(.Mui-error)`]: {
     boxShadow: `inset 0 0 0 2px ${theme.palette.error.main}`,
   },
+  // Premium's fill handle (cell selection) sits on the focused cell, which is
+  // the cell being edited right after "add row"; there is nothing to fill yet
+  [`& .${gridClasses["cell--editing"]}.${gridClasses["cell--withFillHandle"]}::after`]:
+    { display: "none" },
   "& .positive": { color: theme.palette.success.light },
   "& .negative": { color: theme.palette.error.light },
   [`& .${gridClasses.row}.even`]: {
@@ -117,6 +121,11 @@ const StripedDataGrid = ({ ...props }) => {
         // choose its own
         density={density}
         onProcessRowUpdateError={(params) => {
+          // A page that handles them itself (useGridBulkEdit) says so
+          if (props.onProcessRowUpdateError) {
+            props.onProcessRowUpdateError(params);
+            return;
+          }
           if (params.message !== "new row")
             setSnackbar({ children: params.message, severity: "error" });
         }}

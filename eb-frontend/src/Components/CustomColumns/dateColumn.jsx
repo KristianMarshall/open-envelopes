@@ -1,5 +1,9 @@
 import { DateTime } from "luxon";
 import { DateEditCell } from "../CustomEditCells";
+import {
+  DATE_DISPLAY_FORMAT,
+  datePastedValueParser,
+} from "./pastedValueParsers";
 
 export const dateColumn = {
   type: "date",
@@ -12,12 +16,12 @@ export const dateColumn = {
   },
   valueFormatter: (value) => {
     if (!value) return value;
-    return value.toLocaleString({
-      weekday: "short",
-      month: "short",
-      day: "2-digit",
-      year: "numeric",
-    });
+    // In the browser's locale: a date made by the date picker carries the
+    // picker's (en-gb), and fill/paste parse the text this shows
+    return value
+      .setLocale(DateTime.now().locale)
+      .toLocaleString(DATE_DISPLAY_FORMAT);
   },
+  pastedValueParser: datePastedValueParser,
   renderEditCell: (params) => <DateEditCell {...params} />,
 };

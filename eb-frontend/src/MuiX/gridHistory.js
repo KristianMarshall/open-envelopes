@@ -13,6 +13,11 @@
 //     position (all or nothing); redo deletes them again, through the options'
 //     `removeMany(rows)` (one request) when given, else `remove` per row.
 //     Unsaved new rows in `rows` are skipped, as `recordDelete` does
+//   - history.recordSaveMany(pairs) after several saved rows were edited at
+//     once (a fill or a paste: see `useGridBulkEdit`); `pairs` is
+//     `[[savedRow, originalRow], ...]`. One step: undo puts every row back,
+//     redo applies the edits again (all or nothing: a failure part-way puts
+//     the finished rows back)
 // Undoing or redoing a step saves it through the options' `save`, `restore`
 // and `remove`, so the server follows the grid. See "Undo and redo" in AGENTS.md.
 //
@@ -50,6 +55,7 @@ const CREATED = "historyRowCreated";
 const DELETED = "historyRowDeleted";
 const BATCH_CREATED = "historyRowsCreated";
 const BATCH_DELETED = "historyRowsDeleted";
+const BATCH_EDITED = "historyRowsEdited";
 
 /**
  * Values are compared as a person would: a Luxon date and its ISO date string
@@ -126,11 +132,12 @@ function createRowHistory(getOptions) {
       ]),
     );
 
-  const applyValues = async (data, side) => {
+  const applyValues = async (data, side, focus = true) => {
     const apiRef = getApiRef();
     const row = { ...apiRef.current.getRow(data.id), ...valuesOf(data, side) };
     await getOptions().save(row);
     apiRef.current.updateRows([{ _action: "replace", row }]);
+    if (!focus) return;
     requestAnimationFrame(() => {
       const rowIndex = apiRef.current.getRowIndexRelativeToVisibleRows(data.id);
       if (!(rowIndex >= 0)) return;
@@ -243,29 +250,72 @@ function createRowHistory(getOptions) {
     redo: step((data) => removeRows(data.rows)),
   };
 
+  // Several rows edited together (a fill or a paste): one step. Each row is
+  // validated like a single edit (a row changed elsewhere since invalidates the
+  // step); undo and redo apply the rows one after another, a failure part-way
+  // puts the finished ones back. Only the first row takes the focus.
+  const batchEditHandler = {
+    store: (data) => data,
+    validate: (data, direction) =>
+      data.unsynced ||
+      data.edits.every((edit) => editHandler.validate(edit, direction)),
+    undo: step((data) =>
+      batchEach(
+        data.edits,
+        (edit) => applyValues(edit, "from", edit === data.edits[0]),
+        (edit) => applyValues(edit, "to", false),
+      ),
+    ),
+    redo: step((data) =>
+      batchEach(
+        data.edits,
+        (edit) => applyValues(edit, "to", edit === data.edits[0]),
+        (edit) => applyValues(edit, "from", false),
+      ),
+    ),
+  };
+
+  // The fields of a row that differ between its saved and original versions
+  const changesOf = (savedRow, originalRow) => {
+    const { ignoreFields = [] } = getOptions();
+    const changes = {};
+    for (const field of Object.keys(savedRow)) {
+      if (ignoreFields.includes(field)) continue;
+      if (!sameValue(originalRow[field], savedRow[field])) {
+        changes[field] = { from: originalRow[field], to: savedRow[field] };
+      }
+    }
+    return changes;
+  };
+
   return {
     historyEventHandlers: {
       [BATCH_CREATED]: batchHandler,
       [BATCH_DELETED]: batchDeletedHandler,
+      [BATCH_EDITED]: batchEditHandler,
       [EDITED]: editHandler,
       [CREATED]: existenceHandler(true),
       [DELETED]: existenceHandler(false),
     },
     recordSave: (savedRow, originalRow) => {
-      const { isNewRow, getRowId, ignoreFields = [] } = getOptions();
+      const { isNewRow, getRowId } = getOptions();
       const id = getRowId(savedRow);
       if (isNewRow?.(originalRow)) {
         publish(CREATED, { id, index: indexOf(id), row: { ...savedRow } });
         return;
       }
-      const changes = {};
-      for (const field of Object.keys(savedRow)) {
-        if (ignoreFields.includes(field)) continue;
-        if (!sameValue(originalRow[field], savedRow[field])) {
-          changes[field] = { from: originalRow[field], to: savedRow[field] };
-        }
-      }
+      const changes = changesOf(savedRow, originalRow);
       if (Object.keys(changes).length > 0) publish(EDITED, { id, changes });
+    },
+    recordSaveMany: (pairs) => {
+      const getRowId = getOptions().getRowId;
+      const edits = pairs
+        .map(([savedRow, originalRow]) => ({
+          id: getRowId(savedRow),
+          changes: changesOf(savedRow, originalRow),
+        }))
+        .filter((edit) => Object.keys(edit.changes).length > 0);
+      if (edits.length > 0) publish(BATCH_EDITED, { edits });
     },
     recordAdd: (rows) => {
       if (rows.length === 0) return;

@@ -812,6 +812,491 @@ test.describe("deleting selected transactions", { tag: "@transactions" }, () => 
   });
 });
 
+// Bulk editing: cell ranges, the fill handle, Ctrl+D and paste (desktop only).
+// Each test undoes what it did, so the data is as it found it.
+test.describe("bulk editing with the fill handle and paste", { tag: "@transactions" }, () => {
+  // Tall enough that the page holds all of the rows around the ones used
+  test.use({ viewport: { width: 1400, height: 1900 }, permissions: ["clipboard-read", "clipboard-write"] });
+
+  const dataRows = (page) =>
+    page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") });
+  const cell = (page, id, field) => page.locator(`[role="row"][data-id="${id}"] [data-field="${field}"]`);
+  const rowIds = async (page) =>
+    (await dataRows(page).evaluateAll((rows) => rows.map((r) => r.getAttribute("data-id")))).map(Number);
+  // The IDs of the row named `name` and the `count` rows below it
+  async function rowsFrom(page, name, count) {
+    const id = Number(await row(page, name).getAttribute("data-id"));
+    const ids = await rowIds(page);
+    return ids.slice(ids.indexOf(id), ids.indexOf(id) + count + 1);
+  }
+  const stored = async (page) => (await page.request.get("/api/transaction")).json();
+  const storedJson = async (page) => JSON.stringify(await stored(page));
+  const undoButton = (page) => page.getByRole("button", { name: "Undo" });
+  const redoButton = (page) => page.getByRole("button", { name: "Redo" });
+  const alertOf = (page) => page.getByRole("alert");
+  const onPatches = (page) => {
+    const patches = [];
+    page.on("request", (request) => {
+      if (request.method() === "PATCH" && new URL(request.url()).pathname === "/api/transaction")
+        patches.push(request.postDataJSON());
+    });
+    return patches;
+  };
+
+  // Selects the cells from the first row's `field` to the last row's `lastField`
+  async function selectRange(page, firstId, lastId, field, lastField = field) {
+    await cell(page, firstId, field).click();
+    await cell(page, lastId, lastField).click({ modifiers: ["Shift"] });
+  }
+
+  // Drags the fill handle of the cell at (fromId, field) to the cell at (toId, field)
+  async function dragFill(page, fromId, field, toId) {
+    const from = await cell(page, fromId, field).boundingBox();
+    const to = await cell(page, toId, field).boundingBox();
+    await page.mouse.move(from.x + from.width - 4, from.y + from.height - 4);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width - 4, (from.y + to.y) / 2, { steps: 4 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+    await page.mouse.up();
+  }
+
+  async function paste(page, text) {
+    await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+    await page.keyboard.press("ControlOrMeta+V");
+  }
+
+  // Waits for a fill or paste to be recorded as a history step
+  const stepRecorded = (page) => expect(undoButton(page)).toBeEnabled();
+
+  // Undo, then redo, then undo again: each is one step, and the server follows
+  async function expectOneUndoStep(page, before, after) {
+    await stepRecorded(page);
+    await expect.poll(() => storedJson(page)).toBe(after);
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+    await expect(undoButton(page)).toBeDisabled();
+    await undoRedo(page, "Redo");
+    await expect.poll(() => storedJson(page)).toBe(after);
+    await expect(redoButton(page)).toBeDisabled();
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+    await expect(undoButton(page)).toBeDisabled();
+  }
+
+  // The stored rows with `field` of the rows `ids` set to `value`
+  const withValue = (rows, ids, field, value) =>
+    JSON.stringify(rows.map((r) => (ids.includes(r.transactionID) ? { ...r, [field]: value } : r)));
+
+  test("the grid offers a selection range and a fill handle", async ({ page }) => {
+    await openTransactions(page, 34);
+    const [first, second] = await rowIds(page);
+    await cell(page, first, "transactionMemo").click();
+    await expect(page.locator(".MuiDataGrid-cell--withFillHandle")).toHaveCount(1);
+    await cell(page, second, "transactionMemo").click({ modifiers: ["Shift"] });
+    await expect(page.locator(".Mui-selected.MuiDataGrid-cell")).toHaveCount(2);
+  });
+
+  // `text` is what the filled cells show (null: a checkbox, nothing to read)
+  const FILLS = [
+    { column: "date", field: "transactionDate", from: "Mon, Dec 19, 2022", text: "Mon, Dec 19, 2022" },
+    { column: "amount", field: "transactionAmt", from: "Mon, Dec 19, 2022", text: "-$42.18" },
+    { column: "envelope", field: "categoryID", from: "Mon, Dec 19, 2022", text: "Dining Out" },
+    { column: "account", field: "accountID", from: "Fri, Oct 21, 2022", text: "Cash" },
+    { column: "vendor", field: "vendorID", from: "Mon, Dec 19, 2022", text: "Lakeside Bistro" },
+    { column: "empty vendor", field: "vendorID", from: "Fri, Dec 09, 2022", text: "" },
+    { column: "memo", field: "transactionMemo", from: "Mon, Dec 19, 2022", text: "Pending card charge" },
+    { column: "empty memo", field: "transactionMemo", from: "Mon, Dec 05, 2022", text: "" },
+    { column: "pending flag", field: "transactionPending", from: "Mon, Dec 19, 2022", text: null },
+  ];
+
+  for (const { column, field, from, text } of FILLS) {
+    test(`Ctrl+D fills the ${column} down as one undo step`, async ({ page }) => {
+      await openTransactions(page, 34);
+      const patches = onPatches(page);
+      const before = await storedJson(page);
+      const rows = await stored(page);
+      const [source, ...targets] = await rowsFrom(page, from, 2);
+      const value = rows.find((r) => r.transactionID === source)[field];
+      const changed = targets.filter((id) => rows.find((r) => r.transactionID === id)[field] !== value);
+      expect(changed.length, "the test needs rows that change").toBeGreaterThan(0);
+
+      await selectRange(page, source, targets[targets.length - 1], field);
+      await page.keyboard.press("ControlOrMeta+D");
+      if (text !== null) await expect(cell(page, targets[0], field)).toHaveText(text);
+      await expect.poll(() => patches.length).toBe(changed.length);
+
+      await expectOneUndoStep(page, before, withValue(rows, changed, field, value));
+    });
+  }
+
+  test("a fill into the date column sends a plain date", async ({ page }) => {
+    await openTransactions(page, 34);
+    const before = await storedJson(page);
+    const [source, target] = await rowsFrom(page, "Mon, Dec 19, 2022", 1);
+    await selectRange(page, source, target, "transactionDate");
+    const patch = waitForApi(page, "PATCH", "transaction");
+    await page.keyboard.press("ControlOrMeta+D");
+    expect((await patch).request().postDataJSON().transactionDate).toBe("2022-12-19");
+    await stepRecorded(page);
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+  });
+
+  test("dragging the fill handle fills several columns down, then undo restores them", async ({ page }) => {
+    await openTransactions(page, 34);
+    const patches = onPatches(page);
+    const before = await storedJson(page);
+    const rows = await stored(page);
+    const [source, ...targets] = await rowsFrom(page, "Mon, Dec 19, 2022", 3);
+    // Envelope to Memo of one row, dragged down three rows
+    await selectRange(page, source, source, "categoryID", "transactionMemo");
+    await dragFill(page, source, "transactionMemo", targets[2]);
+    await expect.poll(() => patches.length).toBe(3);
+    for (const id of targets) {
+      await expect(cell(page, id, "categoryID")).toHaveText("Dining Out");
+      await expect(cell(page, id, "accountID")).toHaveText("Chequing");
+      await expect(cell(page, id, "vendorID")).toHaveText("Lakeside Bistro");
+      await expect(cell(page, id, "transactionMemo")).toHaveText("Pending card charge");
+    }
+    const src = rows.find((r) => r.transactionID === source);
+    const after = JSON.stringify(
+      rows.map((r) =>
+        targets.includes(r.transactionID)
+          ? {
+              ...r,
+              categoryID: src.categoryID,
+              accountID: src.accountID,
+              vendorID: src.vendorID,
+              transactionMemo: src.transactionMemo,
+            }
+          : r,
+      ),
+    );
+    await expectOneUndoStep(page, before, after);
+  });
+
+  test("dragging the fill handle up fills the rows above", async ({ page }) => {
+    await openTransactions(page, 34);
+    const before = await storedJson(page);
+    const rows = await stored(page);
+    const [top, second, third] = await rowsFrom(page, "Mon, Dec 19, 2022", 2);
+    await cell(page, third, "transactionMemo").click();
+    await dragFill(page, third, "transactionMemo", top);
+    const memo = rows.find((r) => r.transactionID === third).transactionMemo;
+    await expect(cell(page, top, "transactionMemo")).toHaveText(memo);
+    await expect(cell(page, second, "transactionMemo")).toHaveText(memo);
+    await expect.poll(() => storedJson(page)).not.toBe(before);
+    await stepRecorded(page);
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+    await expect(undoButton(page)).toBeDisabled();
+  });
+
+  test("a fill that changes nothing saves nothing", async ({ page }) => {
+    await openTransactions(page, 34);
+    const patches = onPatches(page);
+    // The two seeded "Move to savings" transfers share memo and envelope
+    const ids = (await rowIds(page)).filter(Boolean);
+    const transfers = [];
+    for (const id of ids)
+      if ((await cell(page, id, "transactionMemo").textContent()) === "Move to savings") transfers.push(id);
+    expect(transfers).toHaveLength(2);
+    for (const field of ["transactionMemo", "categoryID"]) {
+      await selectRange(page, transfers[0], transfers[1], field);
+      await page.keyboard.press("ControlOrMeta+D");
+    }
+    await page.waitForTimeout(500);
+    expect(patches).toEqual([]);
+    await expect(undoButton(page)).toBeDisabled();
+    await expect(alertOf(page)).toHaveCount(0);
+  });
+
+  test("pasting a spreadsheet's columns fills a block and undoes in one step", async ({ page }) => {
+    await openTransactions(page, 34);
+    const patches = onPatches(page);
+    const before = await storedJson(page);
+    const ids = await rowsFrom(page, "Mon, Dec 19, 2022", 2);
+    await cell(page, ids[0], "transactionDate").click();
+    // Date, amount, envelope, account, vendor, memo, pending of three rows
+    await paste(
+      page,
+      [
+        "2022-12-02\t-10.50\tGroceries\tCash\tFreshMart\tpasted one\t1",
+        "12/03/2022\t$-1,234.50\tRent\tSavings\tNorthwind Internet\tpasted two\t0",
+        "Dec 4, 2022\t(5.00)\trent\tchequing\t\t\tyes",
+      ].join("\n"),
+    );
+    await expect.poll(() => patches.length).toBe(3);
+    await expect(cell(page, ids[0], "transactionAmt")).toHaveText("-$10.50");
+    await expect(cell(page, ids[1], "transactionAmt")).toHaveText("-$1,234.50");
+    await expect(cell(page, ids[2], "transactionAmt")).toHaveText("-$5.00");
+    await expect(cell(page, ids[0], "transactionDate")).toHaveText("Fri, Dec 02, 2022");
+    await expect(cell(page, ids[1], "transactionDate")).toHaveText("Sat, Dec 03, 2022");
+    await expect(cell(page, ids[2], "transactionDate")).toHaveText("Sun, Dec 04, 2022");
+    await expect(cell(page, ids[2], "categoryID")).toHaveText("Rent");
+    await expect(cell(page, ids[2], "accountID")).toHaveText("Chequing");
+    await expect(cell(page, ids[2], "vendorID")).toHaveText("");
+    await expect(alertOf(page)).toHaveCount(0);
+    expect(patches.map((p) => p.transactionID).sort()).toEqual([...ids].sort());
+    const afterRows = await stored(page);
+    const pending = afterRows.filter((r) => ids.includes(r.transactionID)).map((r) => r.transactionPending);
+    expect(pending.sort()).toEqual([0, 1, 1]);
+    await expectOneUndoStep(page, before, JSON.stringify(afterRows));
+  });
+
+  test("a value pasted onto a range fills the whole range", async ({ page }) => {
+    await openTransactions(page, 34);
+    const before = await storedJson(page);
+    const ids = await rowsFrom(page, "Mon, Dec 19, 2022", 3);
+    await selectRange(page, ids[0], ids[3], "transactionMemo");
+    await paste(page, "same memo");
+    for (const id of ids) await expect(cell(page, id, "transactionMemo")).toHaveText("same memo");
+    await stepRecorded(page);
+    await expect.poll(async () => (await stored(page)).filter((r) => r.transactionMemo === "same memo").length).toBe(4);
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+    await expect(undoButton(page)).toBeDisabled();
+  });
+
+  test("copying cells and pasting them elsewhere works", async ({ page }) => {
+    await openTransactions(page, 34);
+    const before = await storedJson(page);
+    const [a, b, c, d] = await rowsFrom(page, "Mon, Dec 19, 2022", 3);
+    await selectRange(page, a, b, "categoryID", "accountID");
+    await page.keyboard.press("ControlOrMeta+C");
+    await cell(page, c, "categoryID").click();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(cell(page, c, "categoryID")).toHaveText("Dining Out");
+    await expect(cell(page, d, "categoryID")).toHaveText("Groceries");
+    await stepRecorded(page);
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+  });
+
+  test.describe("rejected values and failed saves", () => {
+    // The failed saves are answered with 500 on purpose
+    test.use({ allowedProblems: /500/ });
+
+    test("values that don't apply are listed in one message and the rest still apply", async ({ page }) => {
+      await openTransactions(page, 34);
+      const patches = onPatches(page);
+      const before = await storedJson(page);
+      const ids = await rowsFrom(page, "Mon, Dec 19, 2022", 3);
+      await cell(page, ids[0], "transactionAmt").click();
+      // Amount, envelope and account of four rows, with five bad values
+      await paste(
+        page,
+        ["-1.00\tGroceries\tCash", "0\tNo such envelope\tSavings", "abc\t\tNowhere", "-2.00\tRent\tChequing"].join("\n"),
+      );
+      await expect(alertOf(page)).toContainText("5 values didn't apply");
+      await expect(alertOf(page)).toContainText("Envelope not found (1)");
+      await expect(alertOf(page)).toContainText("Envelope is required (1)");
+      await expect(alertOf(page)).toContainText("Account not found (1)");
+      await expect(alertOf(page)).toContainText("Amount can't be 0 (1)");
+      await expect(alertOf(page)).toContainText("Amount is not a number (1)");
+      await expect(cell(page, ids[0], "categoryID")).toHaveText("Groceries");
+      await expect(cell(page, ids[1], "accountID")).toHaveText("Savings");
+      await expect(cell(page, ids[3], "categoryID")).toHaveText("Rent");
+      await expect.poll(() => patches.length).toBe(3);
+      // The rows that applied are one step
+      await stepRecorded(page);
+      await undoRedo(page, "Undo");
+      await expect.poll(() => storedJson(page)).toBe(before);
+      await expect(undoButton(page)).toBeDisabled();
+    });
+
+    test("a date the grid can't read is reported", async ({ page }) => {
+      await openTransactions(page, 34);
+      const before = await storedJson(page);
+      const ids = await rowsFrom(page, "Mon, Dec 19, 2022", 1);
+      await cell(page, ids[0], "transactionDate").click();
+      await paste(page, "not a date\n2022-12-31");
+      await expect(alertOf(page)).toContainText("1 value didn't apply: Date is not a date (1)");
+      await expect(cell(page, ids[1], "transactionDate")).toHaveText("Sat, Dec 31, 2022");
+      await stepRecorded(page);
+      await undoRedo(page, "Undo");
+      await expect.poll(() => storedJson(page)).toBe(before);
+    });
+
+    test("a row that fails to save is reported; the others are saved and one undo restores them", async ({ page }) => {
+      await openTransactions(page, 34);
+      const before = await storedJson(page);
+      const ids = await rowsFrom(page, "Mon, Dec 19, 2022", 3);
+      let patchCount = 0;
+      await page.route("**/api/transaction", (route) => {
+        if (route.request().method() === "PATCH" && ++patchCount === 2)
+          return route.fulfill({ status: 500, json: { error: "disk full" } });
+        return route.continue();
+      });
+      await selectRange(page, ids[0], ids[3], "transactionMemo");
+      await paste(page, "bulk");
+      await expect(alertOf(page)).toContainText("1 row not saved: 500: disk full (1)");
+      await stepRecorded(page);
+      await expect.poll(async () => (await stored(page)).filter((r) => r.transactionMemo === "bulk").length).toBe(3);
+      await undoRedo(page, "Undo");
+      await expect.poll(() => storedJson(page)).toBe(before);
+      await expect(undoButton(page)).toBeDisabled();
+    });
+
+    test("pasted rows that don't fit on the page are reported", async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 700 });
+      await openTransactions(page, 34);
+      const before = await storedJson(page);
+      const ids = await rowIds(page);
+      const lines = Array.from({ length: ids.length + 5 }, (_, i) => `line ${i}`);
+      await cell(page, ids[0], "transactionMemo").click();
+      await paste(page, lines.join("\n"));
+      await expect(alertOf(page)).toContainText(
+        `Only ${ids.length} of ${lines.length} pasted rows fit on this page; the rest were skipped.`,
+      );
+      await stepRecorded(page);
+      await undoRedo(page, "Undo");
+      await expect.poll(() => storedJson(page)).toBe(before);
+    });
+  });
+
+  test("with a filter on, a fill only reaches the rows that are shown", async ({ page }) => {
+    await openTransactions(page, 34);
+    const before = await storedJson(page);
+    const rows = await stored(page);
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("Weekly shop");
+    await expect(page.getByText(/1–6 of 6$/)).toBeVisible();
+    const shown = await rowIds(page);
+    expect(shown).toHaveLength(6);
+    await selectRange(page, shown[0], shown[2], "transactionAmt");
+    await page.keyboard.press("ControlOrMeta+D");
+    const amount = rows.find((r) => r.transactionID === shown[0]).transactionAmt;
+    await expectOneUndoStep(page, before, withValue(rows, shown.slice(1, 3), "transactionAmt", amount));
+  });
+
+  test("sorted by amount, a fill follows the order on screen", async ({ page }) => {
+    await openTransactions(page, 34);
+    const before = await storedJson(page);
+    await page.getByRole("columnheader", { name: "Amount" }).click();
+    const sorted = await rowIds(page);
+    await selectRange(page, sorted[0], sorted[2], "transactionMemo");
+    await page.keyboard.press("ControlOrMeta+D");
+    const rows = await stored(page);
+    const memo = (id) => rows.find((r) => r.transactionID === id).transactionMemo;
+    await expect.poll(async () => memo(sorted[2]) === (await stored(page)).find((r) => r.transactionID === sorted[0]).transactionMemo).toBe(true);
+    await stepRecorded(page);
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedJson(page)).toBe(before);
+  });
+
+  test.describe("with the rest of the grid", () => {
+    test("double-clicking a cell still edits the row", async ({ page }) => {
+      await openTransactions(page, 34);
+      const before = await storedJson(page);
+      const [a, b] = await rowsFrom(page, "Mon, Dec 19, 2022", 1);
+      await cell(page, a, "transactionMemo").dblclick();
+      for (const field of ["transactionDate", "transactionAmt", "categoryID", "accountID", "vendorID", "transactionMemo"])
+        await expect(cell(page, a, field).locator("input").first()).toBeVisible();
+      await page.keyboard.type("!");
+      const saved = waitForApi(page, "PATCH", "transaction");
+      // Clicking another row ends the edit and saves
+      await cell(page, b, "transactionMemo").click();
+      await saved;
+      await expect(cell(page, a, "transactionMemo")).toHaveText("Pending card charge!");
+      await undoRedo(page, "Undo");
+      await expect.poll(() => storedJson(page)).toBe(before);
+    });
+
+    test("Ctrl+D from a row being edited saves the edit, then fills the next row from the stored value", async ({ page }) => {
+      await openTransactions(page, 34);
+      const before = await storedJson(page);
+      const [a, b] = await rowsFrom(page, "Mon, Dec 19, 2022", 1);
+      await cell(page, a, "transactionMemo").dblclick();
+      await page.keyboard.type("!");
+      await page.keyboard.press("ControlOrMeta+D");
+      await expect(cell(page, a, "transactionMemo")).toHaveText("Pending card charge!");
+      await expect(cell(page, b, "transactionMemo")).toHaveText("Pending card charge");
+      await expect
+        .poll(async () => (await stored(page)).find((r) => r.transactionID === b).transactionMemo)
+        .toBe("Pending card charge");
+      // Two steps: the edit, then the fill
+      await undoRedo(page, "Undo");
+      await undoRedo(page, "Undo");
+      await expect.poll(() => storedJson(page)).toBe(before);
+      await expect(undoButton(page)).toBeDisabled();
+    });
+
+    test("a new row that isn't saved yet is skipped, with a message", async ({ page }) => {
+      await openTransactions(page, 34);
+      const patches = onPatches(page);
+      await page.getByRole("button", { name: "add row" }).click();
+      await expect(page.getByText(/of 35$/)).toBeVisible();
+      const [newRow, second] = await rowIds(page);
+      expect(newRow).toBeLessThanOrEqual(0);
+      await page.keyboard.press("Escape");
+      await selectRange(page, second, newRow, "transactionMemo");
+      await paste(page, "for all");
+      await expect(alertOf(page)).toContainText("not saved");
+      await page.waitForTimeout(300);
+      expect(patches.map((p) => p.transactionID)).toEqual([second]);
+      await stepRecorded(page);
+      await undoRedo(page, "Undo");
+    });
+
+    test("checked rows don't take a paste: it is refused with a message", async ({ page }) => {
+      await openTransactions(page, 34);
+      const patches = onPatches(page);
+      const [a, b, c] = await rowsFrom(page, "Mon, Dec 19, 2022", 2);
+      await dataRows(page).nth(2).getByRole("checkbox", { name: "Select row" }).check();
+      await cell(page, a, "transactionMemo").click();
+      await paste(page, "one\ntwo\nthree");
+      await expect(alertOf(page)).toContainText("Rows are checked, so the paste was cancelled");
+      await page.waitForTimeout(300);
+      expect(patches).toEqual([]);
+      await expect(cell(page, b, "transactionMemo")).not.toHaveText("two");
+      // A paste onto a range doesn't mind checked rows
+      await selectRange(page, a, c, "transactionMemo");
+      await paste(page, "ranged");
+      await expect(cell(page, c, "transactionMemo")).toHaveText("ranged");
+      await stepRecorded(page);
+      await undoRedo(page, "Undo");
+    });
+
+    test("Delete with rows checked still opens the delete dialog, with a cell range selected", async ({ page }) => {
+      await openTransactions(page, 34);
+      const [a, , c] = await rowsFrom(page, "Mon, Dec 19, 2022", 2);
+      await dataRows(page).nth(4).getByRole("checkbox", { name: "Select row" }).check();
+      await selectRange(page, a, c, "transactionMemo");
+      await page.keyboard.press("Delete");
+      await expect(page.getByRole("dialog", { name: "Delete 1 transaction?" })).toBeVisible();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByText(/of 34$/)).toBeVisible();
+    });
+
+    test("Delete on a cell range with nothing checked keeps its usual meaning: edit the focused cell", async ({ page }) => {
+      await openTransactions(page, 34);
+      const before = await storedJson(page);
+      const [a, b] = await rowsFrom(page, "Mon, Dec 19, 2022", 1);
+      await selectRange(page, a, b, "transactionMemo");
+      await page.keyboard.press("Delete");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.locator('[data-field="transactionMemo"] input')).toHaveValue("");
+      await page.keyboard.press("Escape");
+      await expect(undoButton(page)).toBeDisabled();
+      expect(await storedJson(page)).toBe(before);
+    });
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 1100, height: 1200 } });
+
+    test("there is no cell selection or fill handle", async ({ page }) => {
+      await openTransactions(page, 34);
+      const [first, second] = await rowIds(page);
+      await cell(page, first, "transactionMemo").click();
+      await cell(page, second, "transactionMemo").click({ modifiers: ["Shift"] });
+      await expect(page.locator(".MuiDataGrid-cell--withFillHandle")).toHaveCount(0);
+      await expect(page.locator(".Mui-selected.MuiDataGrid-cell")).toHaveCount(0);
+    });
+  });
+});
+
 // Undo and redo on the Envelope Transfer grid. They run before "Got Paid", so
 // the seeded 25 transfers are there, and each leaves the data as it found it.
 test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, () => {
@@ -3063,3 +3548,340 @@ async function send_patch(page, data) {
   const response = await page.request.fetch("/api/category", { method: "PATCH", data });
   expect(response.ok()).toBe(true);
 }
+
+// Below 600px the Transactions grid shows cards (MUI X list view) and edits
+// them in a full-screen dialog. Each test leaves the data as it found it.
+test.describe("Transactions list view on a phone", { tag: "@transactions" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const card = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const firstCard = (page) => page.getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+  const editDialog = (page) => page.getByRole("dialog", { name: "Edit transaction" });
+  const addDialog = (page) => page.getByRole("dialog", { name: "Add transaction" });
+
+  async function openCards(page) {
+    await page.goto("/transactions");
+    await expect(card(page, 31)).toBeVisible();
+  }
+
+  // A balance as a number: an account's from the list above the cards, an
+  // envelope's from the envelope balances drawer
+  async function balance(page, name) {
+    let text;
+    if (["Chequing", "Savings", "Cash"].includes(name)) text = await sidebarItem(page, name).innerText();
+    else {
+      await page.getByRole("button", { name: "toggle-right-sidebar" }).tap();
+      text = await sidebarItem(page, name).innerText();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { name: "Envelopes" })).toBeHidden();
+    }
+    const [, sign, amount] = text.match(/(-?)\$([\d,]+\.\d\d)/);
+    return Number(`${sign}${amount.replace(/,/g, "")}`);
+  }
+
+  const apiTransactions = async (page) => (await page.request.get("/api/transaction")).json();
+  const apiTransaction = async (page, id) =>
+    (await apiTransactions(page)).find((transaction) => transaction.transactionID === id);
+
+  test("cards show the vendor or memo, amount, envelope, account and date, and mark pending ones", async ({ page }) => {
+    await openCards(page);
+    // No column headers and no selection checkboxes in list view
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+
+    await expect(card(page, 31)).toContainText("Lakeside Bistro");
+    await expect(card(page, 31)).toContainText("-$42.18");
+    await expect(card(page, 31)).toContainText("Dining Out · Chequing · Dec 19");
+    await expect(card(page, 31)).toContainText("Pending");
+    // No vendor: the memo is the title
+    await expect(card(page, 15)).toContainText("December rent");
+    await expect(card(page, 15)).toContainText("-$1,200.00");
+    await expect(card(page, 15)).toContainText("Rent · Chequing · Dec 1");
+    await expect(card(page, 15)).not.toContainText("Pending");
+    // A vendor and no memo
+    await expect(card(page, 19)).toContainText("Northwind Internet");
+    await expect(card(page, 19)).toContainText("Internet · Chequing · Dec 5");
+    // Newest first
+    await expect(firstCard(page)).toContainText("Dec 19");
+  });
+
+  test("editing every field in the dialog saves it; the card and balances follow, and undo and redo work", async ({ page }) => {
+    await openCards(page);
+    const diningBefore = await balance(page, "Dining Out");
+    const groceriesBefore = await balance(page, "Groceries");
+    const original = await apiTransaction(page, 27);
+    expect(original).toMatchObject({
+      transactionAmt: -161.12,
+      categoryID: 5,
+      accountID: 1,
+      vendorID: 1,
+      transactionMemo: "Holiday baking",
+      transactionPending: 0,
+    });
+
+    await card(page, 27).tap();
+    const dialog = editDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("-161.12");
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
+    await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("FreshMart");
+    await expect(dialog.getByRole("textbox", { name: "Memo" })).toHaveValue("Holiday baking");
+    await expect(dialog.getByRole("switch", { name: "Pending" })).not.toBeChecked();
+
+    // The picker is a popover here; a phone that reports a coarse pointer
+    // gets MUI's modal one instead, which also has an OK button
+    await dialog.getByRole("button", { name: /Choose date/ }).tap();
+    await page.getByRole("gridcell", { name: "18", exact: true }).tap();
+    const ok = page.getByRole("button", { name: "OK" });
+    if (await ok.isVisible()) await ok.tap();
+    await expect(dialog.getByRole("spinbutton", { name: "Day" })).toHaveText("18");
+    // Amounts take formulas, with the result as a hint
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("=-161.12-10");
+    await expect(dialog.getByText("-$171.12")).toBeVisible();
+    await chooseOption(page, dialog, "Envelope", "Dining Out");
+    await chooseOption(page, dialog, "Account", "Cash");
+    await chooseOption(page, dialog, "Vendor", "Lakeside Bistro");
+    await dialog.getByRole("textbox", { name: "Memo" }).fill("Edited on the phone");
+    await dialog.getByRole("switch", { name: "Pending" }).check();
+
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(dialog).toBeHidden();
+    await expect(card(page, 27)).toContainText("Lakeside Bistro");
+    await expect(card(page, 27)).toContainText("-$171.12");
+    await expect(card(page, 27)).toContainText("Dining Out · Cash · Dec 18");
+    await expect(card(page, 27)).toContainText("Pending");
+    expect(await apiTransaction(page, 27)).toMatchObject({
+      transactionDate: "2022-12-18",
+      transactionAmt: -171.12,
+      categoryID: 6,
+      accountID: 3,
+      vendorID: 2,
+      transactionMemo: "Edited on the phone",
+      transactionPending: 1,
+    });
+    await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore - 171.12, 2);
+    await expect.poll(() => balance(page, "Groceries")).toBeCloseTo(groceriesBefore + 161.12, 2);
+
+    await undoRedo(page, "Undo");
+    await expect(card(page, 27)).toContainText("FreshMart");
+    await expect(card(page, 27)).toContainText("-$161.12");
+    await expect(card(page, 27)).toContainText("Groceries · Chequing · Dec 17");
+    await expect(card(page, 27)).not.toContainText("Pending");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+    await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore, 2);
+    await expect.poll(() => balance(page, "Groceries")).toBeCloseTo(groceriesBefore, 2);
+
+    await undoRedo(page, "Redo");
+    await expect(card(page, 27)).toContainText("Dining Out · Cash · Dec 18");
+    expect(await apiTransaction(page, 27)).toMatchObject({ transactionAmt: -171.12, transactionMemo: "Edited on the phone" });
+
+    await undoRedo(page, "Undo");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+  });
+
+  test("the vendor can be cleared or created from the dialog", async ({ page }) => {
+    await openCards(page);
+    const original = await apiTransaction(page, 27);
+
+    await card(page, 27).tap();
+    let dialog = editDialog(page);
+    // Emptying the field clears the vendor
+    await dialog.getByRole("combobox", { name: "Vendor" }).fill("");
+    await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("");
+    let saved = waitForApi(page, "PATCH", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    // With no vendor the memo is the title
+    await expect(card(page, 27)).toContainText("Holiday baking");
+    expect((await apiTransaction(page, 27)).vendorID).toBeNull();
+    await undoRedo(page, "Undo");
+    await expect(card(page, 27)).toContainText("FreshMart");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+
+    // A name that isn't in the list is offered as "Add"
+    await card(page, 27).tap();
+    dialog = editDialog(page);
+    await dialog.getByRole("combobox", { name: "Vendor" }).fill("Phone Bakery");
+    const created = waitForApi(page, "POST", "vendor");
+    // The list is re-rendered when the page's data refreshes, which can
+    // detach the option between finding it and clicking it
+    await expect(async () => {
+      await page.getByRole("option", { name: 'Add "Phone Bakery"' }).click({ timeout: 2_000 });
+    }).toPass();
+    const { insertId } = await (await created).json();
+    await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("Phone Bakery");
+    saved = waitForApi(page, "PATCH", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(card(page, 27)).toContainText("Phone Bakery");
+    expect((await apiTransaction(page, 27)).vendorID).toBe(insertId);
+    await undoRedo(page, "Undo");
+    expect(await apiTransaction(page, 27)).toEqual(original);
+    // Leave the data as it was
+    const removed = await page.request.fetch("/api/vendor", { method: "DELETE", data: { vendorID: insertId } });
+    expect(removed.ok()).toBe(true);
+  });
+
+  test("Cancel, and Save without a change, send nothing", async ({ page }) => {
+    await openCards(page);
+    const requests = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" && request.url().includes("/api/transaction")) requests.push(request.method());
+    });
+
+    await card(page, 27).tap();
+    await editDialog(page).getByRole("textbox", { name: "Memo" }).fill("Never saved");
+    await editDialog(page).getByRole("button", { name: "Cancel" }).tap();
+    await expect(editDialog(page)).toBeHidden();
+    await expect(card(page, 27)).toContainText("FreshMart");
+
+    await card(page, 27).tap();
+    await expect(editDialog(page).getByRole("textbox", { name: "Memo" })).toHaveValue("Holiday baking");
+    await editDialog(page).getByRole("button", { name: "Save" }).tap();
+    await expect(editDialog(page)).toBeHidden();
+    expect(requests).toEqual([]);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  });
+
+  test("a new transaction is added from the dialog, and undo, redo and delete work", async ({ page }) => {
+    await openCards(page);
+    const cashBefore = await balance(page, "Cash");
+    const diningBefore = await balance(page, "Dining Out");
+    const before = (await apiTransactions(page)).length;
+
+    await page.getByRole("button", { name: "add row" }).tap();
+    const dialog = addDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Delete transaction" })).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("=-10-2.5");
+    await chooseOption(page, dialog, "Envelope", "Dining Out");
+    await chooseOption(page, dialog, "Account", "Cash");
+    await dialog.getByRole("textbox", { name: "Memo" }).fill("Phone coffee");
+    const created = waitForApi(page, "POST", "transaction");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(dialog).toBeHidden();
+
+    // Today (the 20th) is the newest date, so the card is first
+    const added = card(page, insertId);
+    await expect(added).toContainText("Phone coffee");
+    await expect(added).toContainText("-$12.50");
+    await expect(added).toContainText("Dining Out · Cash · Dec 20");
+    await expect(firstCard(page)).toHaveAttribute("data-id", String(insertId));
+    expect((await apiTransactions(page)).length).toBe(before + 1);
+    await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore - 12.5, 2);
+    await expect.poll(() => balance(page, "Dining Out")).toBeCloseTo(diningBefore - 12.5, 2);
+
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(added).toHaveCount(0);
+    expect((await apiTransactions(page)).length).toBe(before);
+    await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore, 2);
+    await undoRedo(page, "Redo", "POST");
+    await expect(added).toHaveCount(1);
+    expect((await apiTransaction(page, insertId)).transactionMemo).toBe("Phone coffee");
+
+    // Delete it from its own dialog
+    await added.tap();
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await editDialog(page).getByRole("button", { name: "Delete transaction" }).tap();
+    await deleted;
+    await expect(editDialog(page)).toBeHidden();
+    await expect(added).toHaveCount(0);
+    expect((await apiTransactions(page)).length).toBe(before);
+    await expect.poll(() => balance(page, "Cash")).toBeCloseTo(cashBefore, 2);
+  });
+
+  test("deleting from the dialog can be undone with the same ID", async ({ page }) => {
+    await openCards(page);
+    // A card on the first page (how many fit depends on the card height)
+    const id = Number(
+      await page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).nth(3).getAttribute("data-id"),
+    );
+    const original = await apiTransaction(page, id);
+    await card(page, id).tap();
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await editDialog(page).getByRole("button", { name: "Delete transaction" }).tap();
+    await deleted;
+    await expect(card(page, id)).toHaveCount(0);
+    expect(await apiTransaction(page, id)).toBeUndefined();
+
+    await undoRedo(page, "Undo", "POST");
+    await expect(card(page, id)).toBeVisible();
+    expect(await apiTransaction(page, id)).toEqual(original);
+  });
+
+  test("a transaction that isn't valid keeps the dialog open and says why", async ({ page }) => {
+    await openCards(page);
+    const writes = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" && request.url().includes("/api/transaction")) writes.push(request.method());
+    });
+
+    await page.getByRole("button", { name: "add row" }).tap();
+    const dialog = addDialog(page);
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Enter an amount that is not 0")).toBeVisible();
+    await expect(dialog.getByText("Pick an envelope")).toBeVisible();
+    await expect(dialog.getByText("Pick an account")).toBeVisible();
+
+    // A 0, a broken formula and plain text are no amount either
+    for (const text of ["0", "=1+", "abc"]) {
+      await dialog.getByRole("textbox", { name: "Amount" }).fill(text);
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      await expect(dialog.getByText("Enter an amount that is not 0")).toBeVisible();
+    }
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("-5");
+    await expect(dialog.getByText("Enter an amount that is not 0")).toBeHidden();
+    await chooseOption(page, dialog, "Envelope", "Dining Out");
+    await expect(dialog.getByText("Pick an envelope")).toBeHidden();
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Pick an account")).toBeVisible();
+    expect(writes).toEqual([]);
+
+    // The sign button flips the amount's sign
+    await dialog.getByRole("button", { name: "Flip sign" }).tap();
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("5");
+    await dialog.getByRole("button", { name: "Cancel" }).tap();
+    await expect(dialog).toBeHidden();
+    expect(writes).toEqual([]);
+  });
+
+  test("the sort menu orders the cards by date or amount", async ({ page }) => {
+    await openCards(page);
+    const sortBy = async (option) => {
+      await page.getByRole("button", { name: "Sort" }).tap();
+      await page.getByRole("menuitem", { name: option }).tap();
+    };
+
+    await sortBy("Amount, largest first");
+    await expect(firstCard(page)).toContainText("$10,000.00");
+    await sortBy("Amount, smallest first");
+    await expect(firstCard(page)).toContainText("-$1,200.00");
+    await sortBy("Date, oldest first");
+    await expect(firstCard(page)).toContainText("Sep 1");
+    await sortBy("Date, newest first");
+    await expect(firstCard(page)).toContainText("Dec 19");
+    await page.getByRole("button", { name: "Sort" }).tap();
+    await expect(page.getByRole("menuitem", { name: "Date, newest first" })).toHaveClass(/Mui-selected/);
+  });
+
+  test("searching filters the cards", async ({ page }) => {
+    await openCards(page);
+    await page.getByRole("button", { name: "Search" }).tap();
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("Pending card");
+    await expect(card(page, 31)).toBeVisible();
+    await expect(card(page, 15)).toHaveCount(0);
+    await expect(page.getByText(/of 1$/)).toBeVisible();
+  });
+});

@@ -26,7 +26,27 @@ export const compactCurrencyFormatter = (value) => {
   return `${abs === 0 ? "" : sign}$${Math.round(abs)}`;
 };
 
-export const dataGridCurrency = (value) => {
+/**
+ * A date as a short label ("Dec 19"), with the year when it isn't this year's.
+ *
+ * @param {DateTime|string} value - A Luxon date or an ISO date string
+ * @returns {string} The label, or "" for an invalid date
+ */
+export function shortDate(value) {
+  // A date from the date picker carries the picker's locale (en-gb), which
+  // would write "18 Dec"; every label uses the browser's
+  const date = (
+    DateTime.isDateTime(value) ? value : DateTime.fromISO(value)
+  ).setLocale(DateTime.now().locale);
+  if (!date.isValid) return "";
+  return date.toLocaleString(
+    date.year === DateTime.now().year
+      ? { month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" },
+  );
+}
+
+export const dataGridCurrency =(value) => {
   if (value === undefined || value === null) return value;
   return currencyFormatter.format(value);
 };
