@@ -48,7 +48,7 @@ place.
 | LLM calls, any provider | Vercel AI SDK: `ai` 7 + `@ai-sdk/anthropic` | The most used provider-neutral library. Another provider is another small package (`@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/azure`, an Ollama provider), not new code. MUI X Chat reads its stream format natively. |
 | Tool schemas | `zod` 4 | Both the AI SDK and the MCP SDK take zod schemas, so a tool's input is written once. |
 | MCP server | `@modelcontextprotocol/server` 2 + `/express` + `/node` | The official SDK. It serves Streamable HTTP, validates tool input and checks bearer tokens; we write no protocol code. |
-| OAuth authorization server | `oidc-provider` 9 (open decision 2) | The certified Node library. It has what the MCP spec asks for: PKCE, resource indicators, Client ID Metadata Documents and dynamic registration. |
+| OAuth authorization server | `oidc-provider` 9 | The certified Node library. It has what the MCP spec asks for: PKCE, resource indicators, Client ID Metadata Documents and dynamic registration. |
 
 ### The stream format decides most of it
 
@@ -70,8 +70,8 @@ the stream translation above and a second implementation for OpenAI.
 `@ai-sdk/anthropic` calls Anthropic's own Messages API (it is not an OpenAI
 compatibility layer) and passes Anthropic-only settings through
 `providerOptions` (thinking, effort, prompt caching). The cost is that a
-brand-new Anthropic feature can take a while to appear there. This is open
-decision 1.
+brand-new Anthropic feature can take a while to appear there. Decided: the AI
+SDK.
 
 ### Things to know about the libraries
 
@@ -150,8 +150,8 @@ Not planned: a tool that runs raw SQL. It would bypass every rule above.
   (`ANTHROPIC_API_KEY`). The key never reaches the browser. With no key the
   feature is off: `GET /api/assistant` says so and the top bar shows no
   button.
-- Default model: `claude-opus-5-5`, with adaptive thinking. It is one env
-  value to change; see open decision 3 for the cost side.
+- Default model: `claude-sonnet-5-5`, with adaptive thinking. In the MVP it
+  is one env value; phase 4 moves the choice into the app.
 - Limits: a step cap per message, a `max_tokens` cap, its own rate limit, and
   the stop button aborts the request.
 - A model can decline a request (`stop_reason: "refusal"`); the route reports
@@ -252,11 +252,27 @@ merging early is safe.
 - `oidc-provider`, the consent page, the revoke list, the proxy rules.
 - Result: Claude Code or Claude Desktop connects to the budget.
 
-**Phase 4: other providers.**
+**Phase 4: providers and models chosen in the app.**
 
-- `ASSISTANT_PROVIDER` accepts `openai` and `openai-compatible` (base URL and
-  key from `.env`), which covers Ollama and Azure.
-- A model picker in the panel if more than one is configured.
+- A Settings section lists the providers: Anthropic, OpenAI and
+  OpenAI-compatible (a base URL, which covers Ollama and Azure), each with
+  its key and the models to offer. They are saved in the database; a key is
+  write-only (the API never sends it back, only whether one is set). The
+  `.env` values stay as the starting configuration.
+- A model picker in the panel's composer, like the one in VS Code's Copilot
+  chat: models grouped by provider, switchable at any point in a
+  conversation. MUI X Chat has a model selector example to start from. The
+  choice is remembered per browser.
+- The chat request names the model; the backend only accepts one that is
+  configured.
+
+**Phase 4b: token counts and cost estimates.**
+
+- The AI SDK reports the tokens of every response (input, output, cached).
+  The panel shows them per message and per conversation.
+- Cost is tokens times a price per model. Prices are entered with the model
+  in Settings (prefilled for the known models), since no provider API
+  returns them; a model without a price shows tokens only.
 
 **Phase 5: saved conversations.**
 
@@ -322,22 +338,18 @@ merging early is safe.
   from the internet. They get the rate limiter, and the feature has its own
   switch (`MCP_ENABLED`), off by default.
 
+## Decided (2026-11-14)
+
+1. **The AI SDK**, not the Anthropic SDK directly.
+2. **`oidc-provider` in the backend** issues the MCP tokens.
+3. **Default model `claude-sonnet-5-5`.** Providers and models are to be
+   configurable in the app with a quick picker (phase 4); token counts and
+   cost estimates are wanted too, after the MVP (phase 4b).
+
 ## Open decisions
 
-1. **AI SDK or the Anthropic SDK?** Recommended: the AI SDK, for the reasons
-   above. The Anthropic SDK is the better choice only if other providers are
-   dropped from the goal.
-2. **Where do MCP tokens come from?** Recommended: `oidc-provider` in the
-   backend (one deployment, passkey sign-in reused). The alternative is an
-   identity provider you already run (Authentik, Keycloak, ...): less code
-   here, but it must support resource indicators and client metadata
-   documents or dynamic registration, and it becomes a second thing to run.
-3. **Default model.** `claude-opus-5-5` ($4 / $20 per million tokens in and
-   out) is the plan's default. `claude-sonnet-5-5` ($2 / $10) and
-   `claude-haiku-5-5` ($0.10 / $0.50) are cheaper; it is one env value, and
-   phase 1 is the place to try them on real questions.
-4. **Should small writes skip approval?** The plan asks every time. A
-   "don't ask again for this conversation" option could come later.
+1. **Should small writes skip approval?** The plan asks before every change.
+   A "don't ask again in this conversation" option could come later.
 
 ## Sources
 

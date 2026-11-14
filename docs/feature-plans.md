@@ -53,9 +53,9 @@ another day:
   whose assistant works through tools, and the same tools served over MCP
   for the user's own agent. Provider-neutral through the Vercel AI SDK,
   Anthropic first. Eight phases on a `feature/assistant` branch, merged in
-  stages; the MVP is a read-only assistant. Four decisions are open in the
-  doc (AI SDK or Anthropic SDK, where MCP tokens come from, the default
-  model, approval for small writes).
+  stages; the MVP is a read-only assistant. Decided: the AI SDK,
+  `oidc-provider` for MCP tokens, Sonnet as the default with a provider and
+  model picker in the app later. Open: approval for small writes.
 
 Bulk delete is finished: Transactions and Envelope Transfer (other grids
 probably don't need it), from the toolbar button or the Delete/Backspace key.
