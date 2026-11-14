@@ -187,8 +187,15 @@ export default function MainLayout() {
               anchorOrigin={{ vertical: "top", horizontal: "center" }}
               onClose={() => setSnackbar(null)}
               autoHideDuration={6000}
+              // On a phone the snackbar's box spans the top bar and would block
+              // its buttons (Undo, Redo) while the message is shown
+              sx={{ pointerEvents: "none" }}
             >
-              <Alert {...snackbar} onClose={() => setSnackbar(null)} />
+              <Alert
+                {...snackbar}
+                sx={{ pointerEvents: "auto" }}
+                onClose={() => setSnackbar(null)}
+              />
             </Snackbar>
           )}
           <Login open={loginOpen} setOpen={setLoginOpen} />

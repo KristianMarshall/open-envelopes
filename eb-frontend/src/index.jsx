@@ -6,6 +6,8 @@ import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { mainRoutes } from "./Routes";
+// Registers the undo resources, which must exist before a step runs
+import "./Undo/resources";
 
 const router = createBrowserRouter(mainRoutes);
 
