@@ -27,7 +27,13 @@ import { useGridRowHistory } from "#mui-x/gridHistory";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
+import useListView, {
+  LIST_VIEW_TOOLBAR_PADDING,
+} from "../../Hooks/useListView";
+import ListViewSortControl from "../../Components/ListViewSortControl";
 import { fetchWrapper } from "../../utils/api";
+import { netWorthListViewColumn } from "./netWorthListViewColumn";
+import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
 import {
   BarPlot,
@@ -175,9 +181,28 @@ const deleteEntry = (row) =>
     body: { id: row.netWorthID },
   });
 
-function TableToolbar({ addTransaction, openSettings }) {
+// The list view's sort menu: it has no column headers to sort by
+const LIST_VIEW_SORTS = [
+  { label: "Date, newest first", field: "netWorthDate", sort: "desc" },
+  { label: "Date, oldest first", field: "netWorthDate", sort: "asc" },
+  { label: "Amount, largest first", field: "netWorthAmt", sort: "desc" },
+  { label: "Amount, smallest first", field: "netWorthAmt", sort: "asc" },
+];
+
+function TableToolbar({
+  addTransaction,
+  openSettings,
+  isListView,
+  onAddInDialog,
+}) {
   return (
-    <Toolbar sx={{ justifyContent: "flex-end", gap: { xs: 0.5, sm: 2 } }}>
+    <Toolbar
+      sx={{
+        justifyContent: "flex-end",
+        gap: { xs: 0.5, sm: 2 },
+        ...(isListView && { px: LIST_VIEW_TOOLBAR_PADDING }),
+      }}
+    >
       <ToolbarActionButton
         label="Settings"
         Icon={Settings}
@@ -186,8 +211,9 @@ function TableToolbar({ addTransaction, openSettings }) {
       <ToolbarActionButton
         label="Add entry"
         Icon={Add}
-        onClick={addTransaction}
+        onClick={isListView ? onAddInDialog : addTransaction}
       />
+      {isListView && <ListViewSortControl options={LIST_VIEW_SORTS} />}
       <UndoRedoButtons />
     </Toolbar>
   );
@@ -248,6 +274,18 @@ export default function NetWorth() {
       setSnackbar({ children: error.message, severity: "error" }),
   });
   const nextNetWorthTransactionIDRef = useRef(0);
+  // On a phone the grid shows cards, and adding and editing use a dialog.
+  // dialogRow: undefined = closed, null = a new entry, else the row
+  const [dialogRow, setDialogRow] = useState();
+  const { isListView, gridProps: listViewProps } = useListView(
+    netWorthListViewColumn,
+    {
+      onRowClick: (params) => setDialogRow(params.row),
+      onCellKeyDown: (params, event) => {
+        if (event.key === "Enter") setDialogRow(params.row);
+      },
+    },
+  );
   useSSEvents(apiRef, "netWorth", "netWorthID");
   // The grid's rows are the loader's at first. After that the grid keeps them
   // current itself (edits, undo, SSE events): following every loader refresh
@@ -457,6 +495,27 @@ export default function NetWorth() {
     [apiRef, revalidate],
   );
 
+  // The dialog's save: signs the amount by the item's type, as the grid does,
+  // and sends nothing (returning `original`) when that changes nothing. The
+  // dialog puts the returned row in the grid and records the undo step.
+  const saveDialogRow = useCallback(
+    async (row, original) => {
+      const signedRow = signRowAmount(row, netWorthCategoryMap);
+      if (original && JSON.stringify(signedRow) === JSON.stringify(original))
+        return original;
+      const isNew = Boolean(row.newRow);
+      const response = await saveEntry(signedRow, {
+        method: isNew ? "POST" : "PATCH",
+        keepID: !isNew,
+      });
+      // A saved row keeps newRow (false), so it has the "new row" tint
+      return isNew
+        ? { ...signedRow, netWorthID: response.insertId, newRow: false }
+        : signedRow;
+    },
+    [netWorthCategoryMap],
+  );
+
   const deleteTransaction = useCallback(
     async (row) => {
       try {
@@ -536,9 +595,17 @@ export default function NetWorth() {
     [netWorthCategories, deleteTransaction],
   );
 
+  const onAddInDialog = useCallback(() => setDialogRow(null), [setDialogRow]);
   const gridSlotProps = useMemo(
-    () => ({ toolbar: { addTransaction, openSettings } }),
-    [addTransaction, openSettings],
+    () => ({
+      toolbar: {
+        addTransaction,
+        openSettings,
+        isListView,
+        onAddInDialog,
+      },
+    }),
+    [addTransaction, openSettings, isListView, onAddInDialog],
   );
 
   const processRowUpdate = useCallback(
@@ -706,9 +773,21 @@ export default function NetWorth() {
         slots={gridSlots}
         slotProps={gridSlotProps}
         initialState={gridInitialState}
+        {...listViewProps}
         historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={processRowUpdate}
       />
+      {dialogRow !== undefined && (
+        <NetWorthEditDialog
+          row={dialogRow}
+          apiRef={apiRef}
+          history={history}
+          saveRow={saveDialogRow}
+          deleteRow={deleteTransaction}
+          onChange={() => revalidate()}
+          onClose={() => setDialogRow(undefined)}
+        />
+      )}
       <NetWorthSettings open={settingsOpen} onClose={closeSettings} />
     </>
   );
