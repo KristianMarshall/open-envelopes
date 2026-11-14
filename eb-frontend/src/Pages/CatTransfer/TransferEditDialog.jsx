@@ -73,6 +73,10 @@ function EnvelopeField({ label, value, onChange, options, error }) {
  * through `saveRow` (the page's save), updates the grid with `updateRows`,
  * records the undo step and calls `onChange` once (balances). `deleteRow(row)`
  * is the page's own delete.
+ *
+ * Without a grid (the Dashboard's "Move money here") leave out `apiRef` and
+ * `history`: the dialog then only saves and calls `onChange`. `initial` presets
+ * a new transfer: `{ toCategoryID, fromCategoryID, amount }` (amount as text).
  */
 export default function TransferEditDialog({
   row,
@@ -82,6 +86,7 @@ export default function TransferEditDialog({
   deleteRow,
   onChange,
   onClose,
+  initial,
 }) {
   const { categories } = useLoaderData();
   const isNew = row === null;
@@ -89,12 +94,14 @@ export default function TransferEditDialog({
     isNew ? DateTime.now() : toDateTime(row.catTranDate),
   );
   const [amount, setAmount] = useState(() =>
-    isNew || row.catTranAmt == null ? "" : String(row.catTranAmt),
+    isNew ? (initial?.amount ?? "") : row.catTranAmt == null ? "" : String(row.catTranAmt),
   );
   const [fromID, setFromID] = useState(
-    row?.fromCategoryID ?? AVAILABLE_TO_BUDGET,
+    row?.fromCategoryID ?? initial?.fromCategoryID ?? AVAILABLE_TO_BUDGET,
   );
-  const [toID, setToID] = useState(row?.toCategoryID ?? null);
+  const [toID, setToID] = useState(
+    row?.toCategoryID ?? initial?.toCategoryID ?? null,
+  );
   const [memo, setMemo] = useState(row?.catTranMemo ?? "");
   const [extra, setExtra] = useState(Boolean(row?.catTranExtra));
   const [showErrors, setShowErrors] = useState(false);
@@ -148,14 +155,14 @@ export default function TransferEditDialog({
       // Same as a saved row in the grid, minus the "new row" tint
       const gridRow = { ...saved, gridRowID: saved.catTranID };
       delete gridRow.newRow;
-      apiRef.current.updateRows([gridRow]);
-      history.recordSave(gridRow, { newRow: true });
+      apiRef?.current.updateRows([gridRow]);
+      history?.recordSave(gridRow, { newRow: true });
     } else {
       const updated = { ...row, ...values };
       if (equalRow(updated, row)) return;
       const saved = await saveRow(updated);
-      apiRef.current.updateRows([saved]);
-      history.recordSave(saved, row);
+      apiRef?.current.updateRows([saved]);
+      history?.recordSave(saved, row);
     }
     onChange();
   };
