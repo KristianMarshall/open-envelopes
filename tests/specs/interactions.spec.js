@@ -3702,6 +3702,31 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     expect((await getJson(page, "category")).length).toBe(envelopes);
   });
 
+  test("a renamed group is undone and redone, from its row in Budget Config", async ({ page }) => {
+    await openBudgetConfig(page);
+    const groupName = async () => (await getJson(page, "category/group")).find((group) => group.catGroupID === 5).catGroupName;
+    expect(await groupName()).toBe("Savings Goals");
+    const name = field(page, "group-5", "categoryName");
+
+    await name.dblclick();
+    await name.getByRole("textbox").fill("Goals");
+    await page.waitForTimeout(400);
+    const saved = waitForApi(page, "PATCH", "category/group");
+    await row(page, "Rent").getByRole("gridcell").first().click();
+    await saved;
+    expect(await groupName()).toBe("Goals");
+
+    await undoRedo(page, "Undo", "PATCH", "category/group");
+    await expect(page.getByRole("alert")).toHaveText("Undid: edit group");
+    expect(await groupName()).toBe("Savings Goals");
+    await expect(name).toHaveText("Savings Goals");
+
+    await undoRedo(page, "Redo", "PATCH", "category/group");
+    expect(await groupName()).toBe("Goals");
+    await undoRedo(page, "Undo", "PATCH", "category/group");
+    expect(await groupName()).toBe("Savings Goals");
+  });
+
   // An envelope with no balance. With `used`, transfers in and out reference it
   // (so deleting it only marks it deleted) and are removed again afterwards.
   for (const used of [false, true]) {
@@ -4312,6 +4337,34 @@ test.describe("Dashboard undo and redo", { tag: "@dashboard" }, () => {
 
     await undoRedo(page, "Undo", "PATCH", "category");
     expect(await envelope(page, 5)).toEqual(before);
+  });
+
+  test("a group renamed in the grid is undone and redone from the top bar", async ({ page }) => {
+    await page.goto("/");
+    const groupName = async () => (await getJson(page, "category/group")).find((group) => group.catGroupID === 3).catGroupName;
+    expect(await groupName()).toBe("Housing");
+    const name = gridRow(page, "group-3").locator('[data-field="Envelope"]');
+
+    await name.dblclick();
+    await name.getByRole("textbox").fill("Home");
+    await page.waitForTimeout(400);
+    const saved = waitForApi(page, "PATCH", "category/group");
+    await gridRow(page, 6).getByRole("gridcell").first().click();
+    await saved;
+    expect(await groupName()).toBe("Home");
+
+    await undoRedo(page, "Undo", "PATCH", "category/group");
+    await expect(page.getByRole("alert")).toHaveText("Undid: edit group");
+    expect(await groupName()).toBe("Housing");
+    await expect(name).toHaveText("Housing");
+
+    await undoRedo(page, "Redo", "PATCH", "category/group");
+    await expect(page.getByRole("alert")).toHaveText("Redid: edit group");
+    expect(await groupName()).toBe("Home");
+    await expect(name).toHaveText("Home");
+
+    await undoRedo(page, "Undo", "PATCH", "category/group");
+    expect(await groupName()).toBe("Housing");
   });
 });
 

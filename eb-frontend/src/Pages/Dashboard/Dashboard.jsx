@@ -30,6 +30,7 @@ import {
   apiCallUpdateCategory,
   removeCategory,
 } from "../../Undo/resources/category";
+import { saveCategoryGroup } from "../../Undo/resources/categoryGroup";
 
 const AVAILABLE_TO_BUDGET = 1;
 // The loader gives every row a stable `gridRowID` (an envelope's ID, a group
@@ -88,9 +89,13 @@ export default function Dashboard() {
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryIDRef = useRef(dashboard.length);
-  // Undo and redo (the top bar): envelope edits, adds and deletes, and "Move
-  // money here"
+  // Undo and redo (the top bar): envelope edits, adds and deletes, group
+  // renames, and "Move money here"
   const history = useUndoGrid("category", apiRef, {
+    getRowId: getDashboardRowId,
+    isNewRow: isNewDashboardRow,
+  });
+  const groupHistory = useUndoGrid("catGroup", apiRef, {
     getRowId: getDashboardRowId,
     isNewRow: isNewDashboardRow,
   });
@@ -241,14 +246,7 @@ export default function Dashboard() {
   }
 
   async function saveHeader(updatedRow) {
-    await fetchWrapper({
-      method: updatedRow.newRow ? "POST" : "PATCH",
-      url: "category/group",
-      body: {
-        catGroupName: updatedRow.Envelope,
-        catGroupID: updatedRow.catGroupID,
-      },
-    });
+    await saveCategoryGroup(updatedRow);
     return updatedRow;
   }
 
@@ -375,7 +373,11 @@ export default function Dashboard() {
         onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
         getRowId={getDashboardRowId}
         processRowUpdate={async (updatedRow, originalRow) => {
-          if (updatedRow.header) return saveHeader(updatedRow);
+          if (updatedRow.header) {
+            const savedHeader = await saveHeader(updatedRow);
+            groupHistory.recordSave(savedHeader, originalRow);
+            return savedHeader;
+          }
           const savedRow = await saveCategory(updatedRow);
           history.recordSave(savedRow, originalRow);
           return savedRow;
