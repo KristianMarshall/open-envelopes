@@ -48,6 +48,26 @@ function getCategories() {
                     ORDER BY catGroupID, categoryID;`);
 }
 
+/**
+ * Every envelope that isn't deleted, with its group, budget, frequency, the
+ * budget as a monthly amount (the app's rule: budget * timeOpLength / 12, no
+ * frequency means monthly) and its balance. Leaves out the built-in Account
+ * Transfer; includes Available to Budget.
+ */
+function getEnvelopes() {
+  return querySql(`SELECT c.categoryID, c.categoryName, g.catGroupName,
+                          c.categoryHidden, c.categoryBudget,
+                          f.timeOpName AS frequency,
+                          ROUND(COALESCE(c.categoryBudget, 0) * COALESCE(f.timeOpLength, 12) / 12, 2) AS monthlyBudget,
+                          COALESCE(cB.Balance, 0) AS balance
+                   FROM category c
+                   LEFT JOIN catGroup g ON g.catGroupID = c.catGroupID
+                   LEFT JOIN timeOptions f ON f.timeOpID = c.timeOpID
+                   LEFT JOIN CategoryBalance cB ON cB.categoryID = c.categoryID
+                   WHERE c.categoryDeleted = 0 AND c.categoryID <> 2
+                   ORDER BY c.catGroupID, c.categoryID;`);
+}
+
 function getCategoryBalance(filterHidden = false) {
   return querySql(`SELECT c.categoryID, c.categoryName, Balance FROM CategoryBalance cB
                     JOIN category c
@@ -170,6 +190,7 @@ module.exports = {
   categoryFromBody,
   categoryGroupFromBody,
   getCategories,
+  getEnvelopes,
   getCategoryGroups,
   getCategoryBalance,
   createCategory,
