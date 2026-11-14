@@ -2708,7 +2708,7 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
     await dialog.getByRole("textbox", { name: "New name" }).fill("Scratch Asset");
     const added = waitForApi(page, "POST", "networth/category");
     await dialog.getByRole("button", { name: "Add", exact: true }).click();
-    await added;
+    const { insertId } = await (await added).json();
 
     await closeAndUndoRedo(page, dialog, "Undo", "DELETE");
     await expect(page.getByRole("alert")).toHaveText("Undid: add asset or liability");
@@ -2718,16 +2718,18 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
 
     await closeAndUndoRedo(page, dialog, "Redo", "POST");
     await expect(page.getByRole("alert")).toHaveText("Redid: add asset or liability");
-    expect(await itemNamed(page, "Scratch Asset")).toMatchObject({ netWorthCatType: "asset", netWorthCatDeleted: 0 });
+    // It comes back under its old ID
+    expect(await itemNamed(page, "Scratch Asset")).toMatchObject({ netWorthCatID: insertId, netWorthCatType: "asset", netWorthCatDeleted: 0 });
 
-    // An item with an entry is only marked deleted; undo clears the mark
+    // An item with an entry is only marked deleted; undo (a POST with its ID)
+    // clears the mark
     await reopen(page);
     await dialog.getByRole("button", { name: "Delete Home" }).click();
     const deleted = waitForApi(page, "DELETE", "networth/category");
     await page.getByRole("dialog", { name: "Delete Home?" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     expect((await itemNamed(page, "Home")).netWorthCatDeleted).toBe(1);
-    await closeAndUndoRedo(page, dialog, "Undo", "PATCH");
+    await closeAndUndoRedo(page, dialog, "Undo", "POST");
     await expect(page.getByRole("alert")).toHaveText("Undid: delete asset or liability");
     expect((await itemNamed(page, "Home")).netWorthCatDeleted).toBe(0);
     await reopen(page);
@@ -4655,13 +4657,6 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
   });
 
-  // The message of the last step covers the top bar's Undo button on a phone
-  async function undoRedoPhone(page, ...args) {
-    const close = page.getByRole("alert").getByRole("button", { name: "Close" });
-    if (await close.isVisible()) await close.click();
-    await undoRedo(page, ...args);
-  }
-
   test("envelope edits, adds and deletes in the dialog are undone from the top bar", async ({ page }) => {
     test.slow();
     await page.goto("/");
@@ -4677,14 +4672,14 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await saved;
     await expect(groceries).toContainText("of $500.00");
 
-    await undoRedoPhone(page, "Undo", "PATCH", "category");
+    await undoRedo(page, "Undo", "PATCH", "category");
     await expect(alert).toHaveText("Undid: edit envelope");
     expect(await apiEnvelope(page, "Groceries")).toEqual(original);
     await expect(groceries).toContainText("of $450.00");
-    await undoRedoPhone(page, "Redo", "PATCH", "category");
+    await undoRedo(page, "Redo", "PATCH", "category");
     await expect(alert).toHaveText("Redid: edit envelope");
     await expect(groceries).toContainText("of $500.00");
-    await undoRedoPhone(page, "Undo", "PATCH", "category");
+    await undoRedo(page, "Undo", "PATCH", "category");
     await expect(groceries).toContainText("of $450.00");
 
     // An added envelope, then deleted: undo brings it back under its ID
@@ -4708,12 +4703,12 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await deleted;
     await expect(scratch).toHaveCount(0);
 
-    await undoRedoPhone(page, "Undo", "POST", "category");
+    await undoRedo(page, "Undo", "POST", "category");
     await expect(alert).toHaveText("Undid: delete envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toMatchObject({ categoryID: insertId, catGroupID: 4 });
     await expect(scratch).toHaveCount(1);
 
-    await undoRedoPhone(page, "Undo", "DELETE", "category");
+    await undoRedo(page, "Undo", "DELETE", "category");
     await expect(alert).toHaveText("Undid: add envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toBeUndefined();
     await expect(scratch).toHaveCount(0);
@@ -4734,17 +4729,17 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await expect(groceries).toContainText(money(before + 40));
     const transfers = async () => (await getJson(page, "envelope-transfer")).filter((row) => row.catTranID === insertId);
 
-    await undoRedoPhone(page, "Undo", "DELETE", "envelope-transfer");
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
     await expect(page.getByRole("alert")).toHaveText("Undid: add transfer");
     expect(await transfers()).toHaveLength(0);
     await expect(groceries).toContainText(money(before));
 
-    await undoRedoPhone(page, "Redo", "POST", "envelope-transfer");
+    await undoRedo(page, "Redo", "POST", "envelope-transfer");
     await expect(page.getByRole("alert")).toHaveText("Redid: add transfer");
     expect(await transfers()).toMatchObject([{ catTranAmt: 40, toCategoryID: 5 }]);
     await expect(groceries).toContainText(money(before + 40));
 
-    await undoRedoPhone(page, "Undo", "DELETE", "envelope-transfer");
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
     expect(await transfers()).toHaveLength(0);
   });
 });

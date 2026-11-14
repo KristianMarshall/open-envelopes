@@ -225,9 +225,11 @@ test.describe("creating", () => {
     ["vendor", {}, /vendorName is required/],
     ["vendor", { vendorName: " " }, /vendorName can't be empty/],
     ["vendor", { vendorName: "API Vendor", vendorID: -2 }, /vendorID must be a positive integer/],
+    // A net worth item comes back under its old ID only when that ID is free or the item was only marked deleted
+    ["networth/category", { netWorthCatName: "API Item", netWorthCatID: 1 }, /An asset or liability with this ID exists/],
   ];
 
-  test("missing and invalid fields are refused and nothing is created", { tag: ["@transactions", "@envelope-transfer", "@settings"] }, async ({ request }) => {
+  test("missing and invalid fields are refused and nothing is created", { tag: ["@transactions", "@envelope-transfer", "@settings", "@net-worth"] }, async ({ request }) => {
     const lists = () => Promise.all(TABLES.map(({ route }) => getJson(request, route)));
     const before = await lists();
     for (const [route, body, message] of refusals)

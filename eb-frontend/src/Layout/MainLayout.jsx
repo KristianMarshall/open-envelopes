@@ -187,9 +187,10 @@ export default function MainLayout() {
               anchorOrigin={{ vertical: "top", horizontal: "center" }}
               onClose={() => setSnackbar(null)}
               autoHideDuration={6000}
-              // On a phone the snackbar's box spans the top bar and would block
-              // its buttons (Undo, Redo) while the message is shown
-              sx={{ pointerEvents: "none" }}
+              // Below the top bar (the toolbar is 56px, 64px from sm), so its
+              // Undo and Redo stay usable while a message is shown; the box
+              // spans the page's width on phones, so only the alert takes clicks
+              sx={{ pointerEvents: "none", top: { xs: 64, sm: 72 } }}
             >
               <Alert
                 {...snackbar}

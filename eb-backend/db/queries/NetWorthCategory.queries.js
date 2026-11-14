@@ -1,5 +1,5 @@
 const ApiError = require("../../utils/ApiError");
-const { toBoolean } = require("../../utils/common");
+const { parseId, toBoolean } = require("../../utils/common");
 const { sendEvent } = require("../../Routes/Events.route");
 const {
   querySql,
@@ -63,10 +63,33 @@ function validateNetWorthCategory(category, isNew) {
   return valid;
 }
 
+/**
+ * Creates a category. With a `netWorthCatID` (undo of a delete) it comes back
+ * under that ID: an item only marked deleted (it has entries) is un-deleted,
+ * one that is gone is inserted with it again; an ID in use is refused.
+ */
 async function createNetWorthCategory(category, triggeringSessionID) {
+  const valid = validateNetWorthCategory(category ?? {}, true);
+  if (category?.netWorthCatID === undefined)
+    return tableInsert(tableName, valid, triggeringSessionID);
+
+  const id = parseId(category.netWorthCatID);
+  const [existing] = await querySql(
+    `SELECT netWorthCatDeleted FROM ${tableName} WHERE netWorthCatID = ?;`,
+    [id]
+  );
+  if (existing && !existing.netWorthCatDeleted)
+    throw new ApiError(400, "An asset or liability with this ID exists.");
+  if (existing) {
+    const result = await updateNetWorthCategory(
+      { ...valid, netWorthCatID: id, netWorthCatDeleted: false },
+      triggeringSessionID
+    );
+    return { ...result, insertId: id };
+  }
   return tableInsert(
     tableName,
-    validateNetWorthCategory(category ?? {}, true),
+    { ...valid, netWorthCatID: id },
     triggeringSessionID
   );
 }
