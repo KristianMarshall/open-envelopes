@@ -15,15 +15,14 @@ import {
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
 import ChartOptions from "../../Components/ChartOptions";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
-import UndoRedoButtons from "../../Components/UndoRedoButtons";
-import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
-import { useGridRowHistory } from "#mui-x/gridHistory";
+import { deleteEntry, saveEntry } from "../../Undo/resources/netWorth";
+import useUndoGrid from "../../Undo/useUndoGrid";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
@@ -32,7 +31,6 @@ import useListView, {
 } from "../../Hooks/useListView";
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
-import { fetchWrapper } from "../../utils/api";
 import { netWorthListViewColumn } from "./netWorthListViewColumn";
 import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
@@ -155,33 +153,6 @@ function buildSeriesColours(accounts, categories) {
   return colours;
 }
 
-// The API wants a plain date; a DateTime would be sent as a timestamp with an
-// offset and could land on the wrong day
-const toPlainDate = (date) =>
-  date instanceof DateTime ? date.toISODate() : date;
-
-// POSTs a new entry (or one brought back with its old ID) and PATCHes a saved
-// one. `row.newRow` marks a row that was never saved.
-function saveEntry(row, { method, keepID }) {
-  return fetchWrapper({
-    method,
-    url: "networth",
-    body: {
-      ...row,
-      netWorthDate: toPlainDate(row.netWorthDate),
-      netWorthID: keepID ? row.netWorthID : undefined,
-      newRow: undefined,
-    },
-  });
-}
-
-const deleteEntry = (row) =>
-  fetchWrapper({
-    method: "DELETE",
-    url: "networth",
-    body: { id: row.netWorthID },
-  });
-
 // The list view's sort menu: it has no column headers to sort by
 const LIST_VIEW_SORTS = [
   { label: "Date, newest first", field: "netWorthDate", sort: "desc" },
@@ -215,7 +186,6 @@ function TableToolbar({
         onClick={isListView ? onAddInDialog : addTransaction}
       />
       {isListView && <ListViewSortControl options={LIST_VIEW_SORTS} />}
-      <UndoRedoButtons />
       <DataGridQuickFilter
         label="Search entries"
         clearLabel="Clear entry search"
@@ -263,20 +233,11 @@ export default function NetWorth() {
     netWorthReport,
   } = useLoaderData();
   const apiRef = useGridApiRef();
-  const { setSnackbar } = use(StateContext);
-  // Undo/redo (Premium only): edits, added and deleted entries. The stored
-  // (signed) amount is what is recorded, so undo restores it exactly. Steps
-  // are recorded from processRowUpdate and deleteTransaction below
-  const history = useGridRowHistory(apiRef, {
+  // Undo and redo (the top bar): edits, added and deleted entries. Steps are
+  // recorded from processRowUpdate and deleteTransaction below
+  const history = useUndoGrid("netWorth", apiRef, {
     getRowId: (row) => row.netWorthID,
     isNewRow: (row) => Boolean(row.newRow),
-    ignoreFields: ["newRow"],
-    save: (row) => saveEntry(row, { method: "PATCH", keepID: true }),
-    restore: (row) => saveEntry(row, { method: "POST", keepID: true }),
-    remove: deleteEntry,
-    onChange: () => revalidate(),
-    onError: (error) =>
-      setSnackbar({ children: error.message, severity: "error" }),
   });
   const nextNetWorthTransactionIDRef = useRef(0);
   // On a phone the grid shows cards, and adding and editing use a dialog.
@@ -779,7 +740,6 @@ export default function NetWorth() {
         slotProps={gridSlotProps}
         initialState={gridInitialState}
         {...listViewProps}
-        historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={processRowUpdate}
       />
       {dialogRow !== undefined && (

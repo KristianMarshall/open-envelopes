@@ -71,7 +71,7 @@ export function useBulkEditAvailable() {
 
 /**
  * Options:
- * - `getRowId(row)`, `isNewRow(row)`: as given to `useGridRowHistory`
+ * - `getRowId(row)`, `isNewRow(row)`: as given to `useUndoGrid`
  * - `onChange()`: one or more rows reached the server (refresh dependent data)
  * - `onMessage({ children, severity })`: shows a message (a snackbar)
  */

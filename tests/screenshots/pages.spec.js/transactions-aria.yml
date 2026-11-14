@@ -4,8 +4,6 @@
     - button "Columns"
     - button "Filters"
     - button "Export CSV"
-    - button "Undo" [disabled]
-    - button "Redo" [disabled]
     - button "Search"
     - textbox "Search transactions"
   - grid:

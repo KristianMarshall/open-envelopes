@@ -19,56 +19,10 @@ import {
 import { Add, Delete } from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
-import UndoRedoButtons from "../../Components/UndoRedoButtons";
-import { useGridRowHistory } from "#mui-x/gridHistory";
+import { accountBody, removeAccount } from "../../Undo/resources/account";
+import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
-
-// The row as the API takes it: the balances are derived, and the start
-// transaction and net worth setting are managed by the server
-function accountBody(row) {
-  return {
-    ...row,
-    accountID: row.newRow ? undefined : row.accountID,
-    balance: undefined,
-    pendingBalance: undefined,
-    startTransactionID: undefined,
-    accountInNetWorth: undefined,
-    newRow: undefined,
-  };
-}
-
-// Undo/redo save through these. A balance of 0 tells the server to remove the
-// start transaction (the account had no starting balance before)
-function saveAccountStep(row) {
-  return fetchWrapper({
-    method: "PATCH",
-    url: "account",
-    body: { ...accountBody(row), startingBalance: row.startingBalance ?? 0 },
-  });
-}
-
-// A deleted account comes back under its old ID, which transactions reference
-function restoreAccount(row) {
-  return fetchWrapper({
-    method: "POST",
-    url: "account",
-    body: {
-      ...accountBody(row),
-      accountID: row.accountID,
-      startingBalance: row.startingBalance ?? undefined,
-      accountInNetWorth: row.accountInNetWorth,
-    },
-  });
-}
-
-function removeAccount(row) {
-  return fetchWrapper({
-    method: "DELETE",
-    url: "account",
-    body: { id: row.accountID },
-  });
-}
 
 // The database holds booleans as 0/1; the grid's edits make them true/false
 const toGridAccount = (account) => ({
@@ -87,7 +41,6 @@ async function fetchAccountRow(accountID) {
 function TableToolbar({ addAccount }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <UndoRedoButtons />
       <ToolbarActionButton
         label="Add Account"
         Icon={Add}
@@ -112,24 +65,10 @@ export function AccountSettings() {
   });
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
-  // Undo/redo: edits, added accounts and deleted accounts
-  const history = useGridRowHistory(apiRef, {
+  // Undo and redo (the top bar): edits, added accounts and deleted accounts
+  const history = useUndoGrid("account", apiRef, {
     getRowId: (row) => row.accountID,
     isNewRow: (row) => Boolean(row.newRow),
-    ignoreFields: [
-      "newRow",
-      "balance",
-      "pendingBalance",
-      "startTransactionID",
-      "accountInNetWorth",
-    ],
-    save: saveAccountStep,
-    restore: restoreAccount,
-    remove: removeAccount,
-    // The sidebar's balances and the rows follow the server
-    onChange: () => revalidator.revalidate(),
-    onError: (error) =>
-      setSnackbar({ children: error.message, severity: "error" }),
   });
   const nextAccountIDRef = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
@@ -262,7 +201,6 @@ export function AccountSettings() {
         showToolbar
         slots={{ toolbar: TableToolbar }}
         slotProps={{ toolbar: { addAccount } }}
-        historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
             const savedRow = await updateAccount(updatedRow);

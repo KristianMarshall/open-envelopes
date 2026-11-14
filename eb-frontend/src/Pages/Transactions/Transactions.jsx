@@ -17,9 +17,13 @@ import {
   FilterPanelTrigger,
   ExportCsv,
 } from "#mui-x/dataGrid";
-import { useGridRowHistory } from "#mui-x/gridHistory";
 import { useGridBulkEdit } from "#mui-x/gridBulkEdit";
-import { fetchWrapper } from "../../utils/api";
+import {
+  deleteTransaction,
+  deleteTransactions,
+  saveTransactionRow,
+} from "../../Undo/resources/transaction";
+import useUndoGrid from "../../Undo/useUndoGrid";
 import {
   useLoaderData,
   useRevalidator,
@@ -29,7 +33,6 @@ import { routeIds } from "../../Routes/routes";
 import { use, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { equalRow } from "../../utils/common";
-import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
@@ -58,93 +61,10 @@ import { StateContext } from "../../Context";
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
 
-async function saveTransactionRow(updatedRow) {
-  //newRow true = newly created row. newRow false = existing row but updated
-  if (updatedRow.newRow) {
-    const response = await fetchWrapper({
-      method: "POST",
-      url: "transaction",
-      body: {
-        ...updatedRow,
-        transactionDate:
-          updatedRow.transactionDate instanceof DateTime
-            ? updatedRow.transactionDate.toISODate()
-            : updatedRow.transactionDate,
-        vendorID: updatedRow.vendorID || undefined,
-        newRow: undefined,
-        transactionID: undefined,
-        gridRowID: undefined,
-        id: undefined,
-      },
-    });
-
-    updatedRow.newRow = false;
-    updatedRow.transactionID = response.insertId;
-  } else {
-    await fetchWrapper({
-      method: "PATCH",
-      url: "transaction",
-      body: {
-        ...updatedRow,
-        id: undefined,
-        // null clears the vendor (omitting it would leave the old one)
-        vendorID: updatedRow.vendorID || null,
-        transactionDate:
-          updatedRow.transactionDate instanceof DateTime
-            ? updatedRow.transactionDate.toISODate()
-            : updatedRow.transactionDate,
-        newRow: undefined,
-        gridRowID: undefined,
-      },
-    });
-  }
-
-  return updatedRow;
-}
-
-async function restoreDeletedTransaction(row) {
-  await fetchWrapper({
-    method: "POST",
-    url: "transaction",
-    body: {
-      ...row,
-      transactionDate:
-        row.transactionDate instanceof DateTime
-          ? row.transactionDate.toISODate()
-          : row.transactionDate,
-      vendorID: row.vendorID || undefined,
-      newRow: undefined,
-      gridRowID: undefined,
-      id: undefined,
-      skipRowEqualCheck: undefined,
-    },
-  });
-}
-
-async function deleteSavedTransaction(transactionID) {
-  await fetchWrapper({
-    method: "DELETE",
-    url: "transaction",
-    body: { id: transactionID },
-  });
-}
-
-async function deleteSavedTransactions(transactionIDs) {
-  await fetchWrapper({
-    method: "DELETE",
-    url: "transaction",
-    body: { ids: transactionIDs },
-  });
-}
-
-// Deletes saved rows in one request (bulk delete, and its redo)
-const removeSavedTransactions = (rows) =>
-  deleteSavedTransactions(rows.map((row) => row.transactionID));
-
 const isNewTransaction = (row) => Boolean(row.newRow);
 
 async function deleteTransactionRow(row, apiRef, revalidator, history) {
-  if (!row.newRow) await deleteSavedTransaction(row.transactionID);
+  if (!row.newRow) await deleteTransaction(row);
   history.recordDelete(row);
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
   // Refreshes the balances and lookups (not the rows)
@@ -256,7 +176,6 @@ function TransactionsToolbar({
           </ToolbarButton>
         )}
       />
-      <UndoRedoButtons />
       {!isListView && (
         <DeleteSelectedButton
           itemName="transaction"
@@ -277,19 +196,11 @@ export default function Transactions() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const { setSnackbar } = use(StateContext);
-  // Undo/redo (Premium only): edits, deletes and added rows. Steps are
-  // recorded from processRowUpdate and the delete action below
-  const history = useGridRowHistory(apiRef, {
+  // Undo and redo (the top bar): steps are recorded from processRowUpdate and
+  // the delete actions below
+  const history = useUndoGrid("transaction", apiRef, {
     getRowId: getTransactionGridRowId,
     isNewRow: isNewTransaction,
-    ignoreFields: ["newRow", "skipRowEqualCheck", "gridRowID", "id"],
-    save: (row) => saveTransactionRow({ ...row, newRow: false }),
-    restore: restoreDeletedTransaction,
-    remove: (row) => deleteSavedTransaction(row.transactionID),
-    removeMany: removeSavedTransactions,
-    onChange: () => revalidator.revalidate(),
-    onError: (error) =>
-      setSnackbar({ children: error.message, severity: "error" }),
   });
   // Fill handle, Ctrl+D and paste on desktops (none elsewhere); see gridBulkEdit.js
   const bulkEdit = useGridBulkEdit(apiRef, history, {
@@ -492,7 +403,7 @@ export default function Transactions() {
                 history,
                 getRowId: getTransactionGridRowId,
                 isNewRow: isNewTransaction,
-                removeMany: removeSavedTransactions,
+                removeMany: deleteTransactions,
                 // Refreshes the balances and lookups (not the rows)
                 onChange: () => revalidator.revalidate(),
               }),
@@ -501,7 +412,6 @@ export default function Transactions() {
           },
         }}
         showToolbar
-        historyEventHandlers={history.historyEventHandlers}
         {...bulkEdit.gridProps}
         processRowUpdate={bulkEdit.processRowUpdate(
           async (updatedRow, originalRow) => {
