@@ -20,6 +20,7 @@ import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
+import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
@@ -78,6 +79,10 @@ export default function MainLayout() {
   // so logging out closes the stream and signing in opens one for the new
   // session.
   const signedIn = !userError && !loginOpen;
+  // The undo history belongs to the session: signing out empties it
+  useEffect(() => {
+    if (!signedIn) clearUndo();
+  }, [signedIn]);
   useEffect(() => {
     if (!signedIn) return;
 
@@ -96,8 +101,17 @@ export default function MainLayout() {
     // refreshed once per burst. A fill or paste in another tab sends an event
     // per row, and each revalidation re-runs every loader of the page
     let revalidateTimer;
+    // Events may have been missed while the stream was down, so the undo
+    // history can no longer be trusted after a reconnect
+    let hasOpened = false;
+    eventSource.onopen = () => {
+      if (hasOpened) clearUndo();
+      hasOpened = true;
+    };
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
+      // Another tab changed this row: steps that touch it are stale
+      dropStale(data);
       //For every event, call all the callbacks with the events data
       eventCallbacksRef.current.forEach((callback) => callback(data));
       clearTimeout(revalidateTimer);

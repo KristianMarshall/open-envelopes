@@ -1,0 +1,167 @@
+// What the undo history knows about each table it can undo ("resource"), and
+// how the three kinds of row steps run. Pure logic: no React. See
+// `undoStack.js` for the stack itself and `resources/` for the resources.
+//
+// A resource is registered once, when the app starts, with
+// `defineUndoResource(name, config)`. `name` is the table's name, the one SSE
+// events carry. `config`:
+//   - idField: the row's ID column on the server (e.g. "transactionID")
+//   - ignoreFields: row fields that aren't data and are never undone
+//   - save(row): persist an updated row
+//   - restore(row): re-create a deleted row, with its original ID
+//   - remove(row): delete a saved row
+//   - removeMany(rows): optional; delete several saved rows in one request
+//   - labels: { one, many }, for the step's label ("edit transaction")
+//
+// Steps are data: `{ resource, kind, data: { entries } }`, with the kinds
+// `edit`, `create` and `delete`. One entry is one row; a fill, a paste, a bulk
+// delete or "Got Paid" is one step with several entries, applied all or
+// nothing (a failure part-way puts the finished rows back). An entry holds the
+// grid's row ID `id`, a snapshot of the saved `row`, the `index` it had in the
+// grid (create, delete) and, for an edit, `changes: { field: { from, to } }`,
+// so an undo writes back only the fields the edit changed.
+//
+// A grid that is open shows the result through a "view" (`registerUndoView`,
+// done by `useUndoGrid`); with no view nothing needs showing, since a page
+// fetches its rows when it opens.
+import { DateTime } from "luxon";
+
+const resources = new Map();
+const views = new Map();
+
+export const defineUndoResource = (name, config) =>
+  resources.set(name, { ...config, name });
+export const getResource = (name) => resources.get(name);
+
+/**
+ * Registers the open grid that shows `name`'s rows. `view` is `{ update(row),
+ * insert(row, index), remove(row), focus(id, field) }`. Returns the function
+ * that unregisters it.
+ */
+export function registerUndoView(name, view) {
+  views.set(name, view);
+  return () => {
+    if (views.get(name) === view) views.delete(name);
+  };
+}
+
+// Values are compared as a person would: a Luxon date and its ISO date string
+// are the same value (a grid row holds either, depending on whether it was
+// edited since it was loaded).
+const comparable = (value) =>
+  DateTime.isDateTime(value) ? value.toISODate() : value;
+const sameValue = (a, b) =>
+  JSON.stringify(comparable(a)) === JSON.stringify(comparable(b));
+
+/** The fields that differ between a row's saved and original versions. */
+export function changesOf(name, savedRow, originalRow) {
+  const { ignoreFields } = getResource(name);
+  const changes = {};
+  for (const field of Object.keys(savedRow)) {
+    if (ignoreFields.includes(field)) continue;
+    if (!sameValue(originalRow[field], savedRow[field]))
+      changes[field] = { from: originalRow[field], to: savedRow[field] };
+  }
+  return changes;
+}
+
+// Runs `apply` on every entry. If one fails the finished ones are put back
+// with `revert`, so the step stays all or nothing for the server and the grid.
+async function eachOrRevert(entries, apply, revert) {
+  const done = [];
+  try {
+    for (const entry of entries) {
+      await apply(entry, done.length);
+      done.push(entry);
+    }
+  } catch (error) {
+    for (const entry of done.reverse()) {
+      try {
+        await revert(entry);
+      } catch {
+        // best effort: the original error is the one to report
+      }
+    }
+    throw error;
+  }
+}
+
+// An edit writes `side` ("from" to undo, "to" to redo) of its changes over the
+// row's snapshot. Only the first row takes the focus.
+async function applyEdit(resource, entry, side, focus) {
+  const values = Object.fromEntries(
+    Object.entries(entry.changes).map(([field, change]) => [
+      field,
+      change[side],
+    ]),
+  );
+  const row = { ...entry.row, ...values };
+  await resource.save(row);
+  const view = views.get(resource.name);
+  view?.update(row);
+  if (focus) view?.focus(entry.id, Object.keys(entry.changes)[0]);
+}
+
+const removeRow = (resource) => async (entry) => {
+  await resource.remove(entry.row);
+  views.get(resource.name)?.remove(entry.row);
+};
+const restoreRow = (resource) => async (entry) => {
+  await resource.restore(entry.row);
+  await views.get(resource.name)?.insert(entry.row, entry.index);
+};
+
+// Delete in one request when the resource can; the grid follows afterwards
+async function removeRows(resource, entries) {
+  if (!resource.removeMany || entries.length === 1)
+    return eachOrRevert(entries, removeRow(resource), restoreRow(resource));
+  await resource.removeMany(entries.map((entry) => entry.row));
+  entries.forEach((entry) => views.get(resource.name)?.remove(entry.row));
+}
+
+// Rows are restored in their original order, so each lands at its own index
+const restoreRows = (resource, entries) =>
+  eachOrRevert(entries, restoreRow(resource), removeRow(resource));
+
+const editRows = (resource, entries, side, otherSide) =>
+  eachOrRevert(
+    entries,
+    (entry, index) => applyEdit(resource, entry, side, index === 0),
+    (entry) => applyEdit(resource, entry, otherSide, false),
+  );
+
+const rowKinds = {
+  edit: {
+    verb: "edit",
+    undo: (resource, { entries }) => editRows(resource, entries, "from", "to"),
+    redo: (resource, { entries }) => editRows(resource, entries, "to", "from"),
+  },
+  create: {
+    verb: "add",
+    undo: (resource, { entries }) => removeRows(resource, entries),
+    redo: (resource, { entries }) => restoreRows(resource, entries),
+  },
+  delete: {
+    verb: "delete",
+    undo: (resource, { entries }) => restoreRows(resource, entries),
+    redo: (resource, { entries }) => removeRows(resource, entries),
+  },
+};
+
+/** Runs a step in `direction` ("undo" or "redo"); throws when it fails. */
+export const runStep = (step, direction) =>
+  rowKinds[step.kind][direction](getResource(step.resource), step.data);
+
+/** What a step does, for tooltips and messages: "delete 3 transactions". */
+export function describeStep(step) {
+  const { labels } = getResource(step.resource);
+  const count = step.data.entries.length;
+  const what = count === 1 ? labels.one : `${count} ${labels.many}`;
+  return `${rowKinds[step.kind].verb} ${what}`;
+}
+
+/** The server IDs of the rows a step touches. */
+export const touchedIds = (step) => {
+  const { idField } = getResource(step.resource);
+  return step.data.entries.map((entry) => entry.row[idField]);
+};

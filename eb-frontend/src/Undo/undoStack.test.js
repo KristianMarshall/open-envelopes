@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { DateTime } from "luxon";
+import {
+  changesOf,
+  defineUndoResource,
+  registerUndoView,
+} from "./undoResources";
+import { clear, dropStale, getState, push, redo, undo } from "./undoStack";
+
+const row = (id, extra = {}) => ({ thingID: id, gridRowID: id, name: "a", ...extra });
+const entry = (id, extra = {}) => ({ id, index: id, row: row(id), ...extra });
+const edit = (...ids) => ({
+  resource: "thing",
+  kind: "edit",
+  data: {
+    entries: ids.map((id) => ({
+      id,
+      row: row(id, { name: "b" }),
+      changes: { name: { from: "a", to: "b" } },
+    })),
+  },
+});
+const create = (...ids) => ({
+  resource: "thing",
+  kind: "create",
+  data: { entries: ids.map((id) => entry(id)) },
+});
+const remove = (...ids) => ({ ...create(...ids), kind: "delete" });
+
+let calls;
+let fail;
+beforeEach(() => {
+  clear();
+  calls = [];
+  fail = null;
+  const record = (name) =>
+    vi.fn(async (arg) => {
+      if (fail?.(name, arg)) throw fail(name, arg);
+      calls.push([name, arg]);
+    });
+  defineUndoResource("thing", {
+    idField: "thingID",
+    ignoreFields: ["gridRowID"],
+    save: record("save"),
+    restore: record("restore"),
+    remove: record("remove"),
+    labels: { one: "thing", many: "things" },
+  });
+});
+
+describe("changesOf", () => {
+  test("keeps only the changed fields, ignoring non-data ones", () => {
+    expect(changesOf("thing", row(1, { name: "b", gridRowID: 9 }), row(1))).toEqual({
+      name: { from: "a", to: "b" },
+    });
+  });
+
+  test("a Luxon date equals its ISO date string", () => {
+    const saved = row(1, { date: DateTime.fromISO("2022-12-03") });
+    expect(changesOf("thing", saved, row(1, { date: "2022-12-03" }))).toEqual({});
+  });
+});
+
+describe("the stack", () => {
+  test("undo then redo run the step and move it between the sides", async () => {
+    push(edit(1));
+    expect(getState()).toMatchObject({ canUndo: true, canRedo: false, undoLabel: "edit thing" });
+
+    expect(await undo()).toEqual({ ok: true, label: "edit thing" });
+    expect(calls).toEqual([["save", row(1, { name: "a" })]]);
+    expect(getState()).toMatchObject({ canUndo: false, canRedo: true, redoLabel: "edit thing" });
+
+    await redo();
+    expect(calls[1]).toEqual(["save", row(1, { name: "b" })]);
+    expect(getState().canUndo).toBe(true);
+  });
+
+  test("a new step empties the redo side; the history holds 50 steps", async () => {
+    push(edit(1));
+    await undo();
+    push(edit(2));
+    expect(getState().canRedo).toBe(false);
+
+    clear();
+    calls.length = 0;
+    for (let id = 1; id <= 60; id++) push(edit(id));
+    for (let count = 0; count < 50; count++) await undo();
+    expect(getState().canUndo).toBe(false);
+    expect(calls).toHaveLength(50);
+  });
+
+  test("labels count the rows", () => {
+    push(remove(1, 2, 3));
+    expect(getState().undoLabel).toBe("delete 3 things");
+    push(create(1));
+    expect(getState().undoLabel).toBe("add thing");
+  });
+
+  test("delete and create steps restore and remove rows", async () => {
+    push(remove(1));
+    await undo();
+    expect(calls).toEqual([["restore", row(1)]]);
+    await redo();
+    expect(calls[1]).toEqual(["remove", row(1)]);
+
+    clear();
+    push(create(2));
+    await undo();
+    expect(calls[2]).toEqual(["remove", row(2)]);
+  });
+
+  test("a batch is applied row by row and put back when one fails", async () => {
+    push(remove(1, 2, 3));
+    fail = (name, arg) => name === "restore" && arg.thingID === 3 && new Error("down");
+    expect(await undo()).toMatchObject({ ok: false, dropped: false, message: "down" });
+    // 1 and 2 were restored, then removed again
+    expect(calls).toEqual([
+      ["restore", row(1)],
+      ["restore", row(2)],
+      ["remove", row(2)],
+      ["remove", row(1)],
+    ]);
+  });
+
+  test("removeMany deletes a batch in one request", async () => {
+    const removeMany = vi.fn();
+    defineUndoResource("thing", {
+      idField: "thingID",
+      ignoreFields: [],
+      remove: vi.fn(),
+      removeMany,
+      labels: { one: "thing", many: "things" },
+    });
+    push(create(1, 2));
+    await undo();
+    expect(removeMany).toHaveBeenCalledWith([row(1), row(2)]);
+  });
+
+  test("a failed step stays for a retry", async () => {
+    push(edit(1));
+    fail = () => new Error("offline");
+    expect(await undo()).toMatchObject({ ok: false, dropped: false });
+    expect(getState().canUndo).toBe(true);
+
+    fail = null;
+    expect(await undo()).toMatchObject({ ok: true });
+    expect(getState().canUndo).toBe(false);
+  });
+
+  test("a step the server refuses is dropped", async () => {
+    push(edit(1));
+    fail = () => Object.assign(new Error("400: gone"), { status: 400 });
+    expect(await undo()).toMatchObject({ ok: false, dropped: true });
+    expect(getState()).toMatchObject({ canUndo: false, canRedo: false });
+  });
+
+  test("one step runs at a time", async () => {
+    push(edit(1));
+    push(edit(2));
+    const first = undo();
+    expect(getState().canUndo).toBe(false);
+    expect(await undo()).toBeUndefined();
+    await first;
+    expect(calls).toHaveLength(1);
+  });
+
+  test("a grid view shows the result", async () => {
+    const view = { update: vi.fn(), insert: vi.fn(), remove: vi.fn(), focus: vi.fn() };
+    const unregister = registerUndoView("thing", view);
+    push(edit(1));
+    await undo();
+    expect(view.update).toHaveBeenCalledWith(row(1, { name: "a" }));
+    expect(view.focus).toHaveBeenCalledWith(1, "name");
+
+    clear();
+    push(remove(4));
+    await undo();
+    expect(view.insert).toHaveBeenCalledWith(row(4), 4);
+    unregister();
+  });
+});
+
+describe("other tabs' changes", () => {
+  test("drop only the steps that touch the row", () => {
+    push(edit(1));
+    push(edit(2, 3));
+    push(edit(4));
+    dropStale({ table: "thing", data: { thingID: 3 } });
+    expect(getState().undoLabel).toBe("edit thing");
+    dropStale({ table: "other", data: { thingID: 4 } });
+    expect(getState().canUndo).toBe(true);
+  });
+
+  test("the undo side and the redo side are both checked", async () => {
+    push(edit(1));
+    push(edit(2));
+    await undo();
+    dropStale({ table: "thing", data: { thingID: 2 } });
+    expect(getState()).toMatchObject({ canUndo: true, canRedo: false });
+    dropStale({ table: "thing", data: { thingID: 1 } });
+    expect(getState().canUndo).toBe(false);
+  });
+
+  test("clear empties everything", () => {
+    push(edit(1));
+    clear();
+    expect(getState()).toMatchObject({ canUndo: false, canRedo: false });
+  });
+});
