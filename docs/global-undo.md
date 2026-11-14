@@ -1,7 +1,10 @@
 # Global undo and redo
 
-Plan, 2026-11-14. Not started. Replaces the per-grid undo described in
-"Undo and redo (Data Grid)" in `AGENTS.md`.
+Plan, 2026-11-14. Phases 1-3 built the same day (see "Undo and redo" in
+`AGENTS.md` for how to use it); phase 4 is still to do. As built, the row
+kinds are three (`edit`, `create`, `delete`, each with one or more rows)
+instead of six, and there is no `kinds` extension point yet: add it with the
+first phase 4 action that needs one.
 
 ## Goal
 

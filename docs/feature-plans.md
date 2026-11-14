@@ -40,12 +40,13 @@ another day:
   Worth can adopt them in a few lines each. Touch screens are unchanged: the
   touch path (an "Edit selected" dialog, or another idea) is still to do.
 
-- **Global undo and redo: planned** (2026-11-14, not started), in
+- **Global undo and redo: phases 1-3 built** (2026-11-14), plan in
   `docs/global-undo.md`. One history for the whole app instead of one per
   grid, kept across pages, with the buttons in the top bar and Ctrl+Z/Y
-  anywhere. Built in house (an app-level stack of steps that save through the
-  API; no library fits). About 3 to 3.5 days for today's coverage, then about
-  half a day per new action (Dashboard, split, Net Worth settings).
+  anywhere; every grid that had undo uses it (`src/Undo/`). Full suite 380
+  passed. Phase 4 (Dashboard, split, Net Worth settings, Budget Config group
+  rows, envelope delete with moved balance) is still to do, about half a day
+  each.
 
 Bulk delete is finished: Transactions and Envelope Transfer (other grids
 probably don't need it), from the toolbar button or the Delete/Backspace key.
