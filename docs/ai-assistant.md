@@ -265,6 +265,12 @@ merging early is safe.
   its key and the models to offer. They are saved in the database; a key is
   write-only (the API never sends it back, only whether one is set). The
   `.env` values stay as the starting configuration.
+- Keys are encrypted at rest: AES-256-GCM from Node's built-in `crypto`, a
+  random IV per key, with the master key in the backend's `.env`
+  (`ASSISTANT_SECRET_KEY`, separate from `SESSION_SECRET`) and never in the
+  database. A database dump or backup then holds no usable key. Losing the
+  master key means entering the provider keys again. Settings shows only a
+  key's last four characters.
 - A model picker in the panel's composer, like the one in VS Code's Copilot
   chat: models grouped by provider, switchable at any point in a
   conversation. MUI X Chat has a model selector example to start from. The
