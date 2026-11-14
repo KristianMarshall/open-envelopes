@@ -1,6 +1,6 @@
-import { useLoaderData, useRevalidator } from "react-router";
+import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { use, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
@@ -11,36 +11,9 @@ import {
 import { Add, Delete } from "@mui/icons-material";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
-import UndoRedoButtons from "../../Components/UndoRedoButtons";
-import { useGridRowHistory } from "#mui-x/gridHistory";
-import { StateContext } from "../../Context";
+import { removeVendor } from "../../Undo/resources/vendor";
+import useUndoGrid from "../../Undo/useUndoGrid";
 import useSSEvents from "../../Hooks/useSSEvents";
-
-// Undo/redo save through these. A deleted vendor comes back under its old ID,
-// which transactions reference
-function saveVendor(row) {
-  return fetchWrapper({
-    method: "PATCH",
-    url: "vendor",
-    body: { vendorID: row.vendorID, vendorName: row.vendorName },
-  });
-}
-
-function restoreVendor(row) {
-  return fetchWrapper({
-    method: "POST",
-    url: "vendor",
-    body: { vendorID: row.vendorID, vendorName: row.vendorName },
-  });
-}
-
-function removeVendor(row) {
-  return fetchWrapper({
-    method: "DELETE",
-    url: "vendor",
-    body: { vendorID: row.vendorID },
-  });
-}
 
 // Another session's undo brought a deleted vendor back: the full row comes
 // from the server
@@ -52,7 +25,6 @@ async function fetchVendorRow(vendorID) {
 function TableToolbar({ addVendor }) {
   return (
     <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <UndoRedoButtons />
       <ToolbarActionButton label="Add Vendor" Icon={Add} onClick={addVendor} />
       <DataGridQuickFilter
         label="Search vendors"
@@ -72,19 +44,10 @@ export function VendorSettings() {
     isRemoved: (data) => Boolean(data.vendorDeleted),
     fetchRow: fetchVendorRow,
   });
-  const revalidator = useRevalidator();
-  const { setSnackbar } = use(StateContext);
-  // Undo/redo: renames, added vendors and deleted vendors
-  const history = useGridRowHistory(apiRef, {
+  // Undo and redo (the top bar): renames, added vendors and deleted vendors
+  const history = useUndoGrid("vendor", apiRef, {
     getRowId: (row) => row.vendorID,
     isNewRow: (row) => Boolean(row.newRow),
-    ignoreFields: ["newRow"],
-    save: saveVendor,
-    restore: restoreVendor,
-    remove: removeVendor,
-    onChange: () => revalidator.revalidate(),
-    onError: (error) =>
-      setSnackbar({ children: error.message, severity: "error" }),
   });
   const nextVendorIDRef = useRef(0);
 
@@ -188,7 +151,6 @@ export function VendorSettings() {
       showToolbar
       slots={{ toolbar: TableToolbar }}
       slotProps={{ toolbar: { addVendor } }}
-      historyEventHandlers={history.historyEventHandlers}
       processRowUpdate={async (updatedRow, originalRow) => {
         if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
           const savedRow = await updateVendor(updatedRow);

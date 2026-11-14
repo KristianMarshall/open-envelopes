@@ -1,0 +1,64 @@
+// The account API calls the undo history uses, and its resource (the table is
+// `account`, the name its SSE events carry). Registered when the app starts
+// (see `index.js`). Deleting an account that transactions use only ends it,
+// and restoring one brings it back under its old ID.
+import { fetchWrapper } from "../../utils/api";
+import { defineUndoResource } from "../undoResources";
+
+// The row as the API takes it: the balances are derived, and the start
+// transaction and net worth setting are managed by the server
+export function accountBody(row) {
+  return {
+    ...row,
+    accountID: row.newRow ? undefined : row.accountID,
+    balance: undefined,
+    pendingBalance: undefined,
+    startTransactionID: undefined,
+    accountInNetWorth: undefined,
+    newRow: undefined,
+  };
+}
+
+// A balance of 0 tells the server to remove the start transaction (the
+// account had no starting balance before)
+const saveAccount = (row) =>
+  fetchWrapper({
+    method: "PATCH",
+    url: "account",
+    body: { ...accountBody(row), startingBalance: row.startingBalance ?? 0 },
+  });
+
+// A deleted account comes back under its old ID, which transactions reference
+const restoreAccount = (row) =>
+  fetchWrapper({
+    method: "POST",
+    url: "account",
+    body: {
+      ...accountBody(row),
+      accountID: row.accountID,
+      startingBalance: row.startingBalance ?? undefined,
+      accountInNetWorth: row.accountInNetWorth,
+    },
+  });
+
+export const removeAccount = (row) =>
+  fetchWrapper({
+    method: "DELETE",
+    url: "account",
+    body: { id: row.accountID },
+  });
+
+defineUndoResource("account", {
+  idField: "accountID",
+  ignoreFields: [
+    "newRow",
+    "balance",
+    "pendingBalance",
+    "startTransactionID",
+    "accountInNetWorth",
+  ],
+  save: saveAccount,
+  restore: restoreAccount,
+  remove: removeAccount,
+  labels: { one: "account", many: "accounts" },
+});

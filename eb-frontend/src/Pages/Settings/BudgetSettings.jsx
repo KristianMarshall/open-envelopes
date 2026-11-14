@@ -26,15 +26,14 @@ import {
 } from "@mui/material";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
-import UndoRedoButtons from "../../Components/UndoRedoButtons";
-import { useGridRowHistory } from "#mui-x/gridHistory";
+import { apiCallUpdateCategory } from "../../Undo/resources/category";
+import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
 
 function TableToolbar({ addCategory, addHeader }) {
   return (
     <DataGridToolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
-      <UndoRedoButtons />
       <ToolbarActionButton
         label="Add Group"
         Icon={Add}
@@ -63,52 +62,6 @@ const toGridCategory = (category) =>
   category.header
     ? category
     : { ...category, categoryHidden: Boolean(category.categoryHidden) };
-
-// The envelope as the API takes it. A new one has no ID yet (its categoryID
-// is a temporary grid ID); a restored one passes `newRow: false` and keeps its
-// old ID
-function categoryBody(row) {
-  return {
-    categoryID: row.newRow ? undefined : row.categoryID,
-    categoryName: row.categoryName,
-    categoryBudget: row.categoryBudget,
-    categoryHidden: row.categoryHidden,
-    catGroupID: row.catGroupID,
-    timeOpID: row.timeOpID,
-  };
-}
-
-// Also used by the sidebar, for the Available to Budget envelope
-function apiCallUpdateCategory(updatedRow) {
-  return fetchWrapper({
-    method: updatedRow.newRow ? "POST" : "PATCH",
-    url: "category",
-    body: categoryBody(updatedRow),
-  });
-}
-
-// Undo and redo save through these
-function saveCategoryStep(row) {
-  return apiCallUpdateCategory({ ...row, newRow: false });
-}
-
-// A deleted envelope comes back under its old ID, which transactions and
-// transfers reference
-function restoreCategory(row) {
-  return fetchWrapper({
-    method: "POST",
-    url: "category",
-    body: categoryBody({ ...row, newRow: false }),
-  });
-}
-
-function removeCategory(row) {
-  return fetchWrapper({
-    method: "DELETE",
-    url: "category",
-    body: { id: row.categoryID },
-  });
-}
 
 // Another session's undo brought a deleted envelope back: its event holds only
 // the cleared flag, so the full row comes from the server
@@ -162,19 +115,11 @@ export function BudgetSettings() {
     isRemoved: (data) => Boolean(data.categoryDeleted),
     fetchRow: fetchCategoryRow,
   });
-  // Undo/redo: edits, added envelopes and deleted envelopes. Group rows are
-  // not covered, nor a delete that moved the envelope's balance
-  const history = useGridRowHistory(apiRef, {
+  // Undo and redo (the top bar): edits, added envelopes and deleted envelopes.
+  // Group rows are not covered, nor a delete that moved the envelope's balance
+  const history = useUndoGrid("category", apiRef, {
     getRowId: getBudgetRowId,
     isNewRow: isNewBudgetRow,
-    ignoreFields: ["newRow", "gridRowID", "moveBalance"],
-    save: saveCategoryStep,
-    restore: restoreCategory,
-    remove: removeCategory,
-    // The balances in the navigation and the group options follow the server
-    onChange: () => revalidator.revalidate(),
-    onError: (error) =>
-      setSnackbar({ children: error.message, severity: "error" }),
   });
 
   async function addCategory(catGroupID) {
@@ -410,7 +355,6 @@ export function BudgetSettings() {
                 addHeader,
               },
             }}
-            historyEventHandlers={history.historyEventHandlers}
             isCellEditable={(params) =>
               !params.row.header || params.field === "categoryName"
             }

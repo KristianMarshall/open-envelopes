@@ -1,11 +1,11 @@
 /**
- * Bulk delete for an editable grid with undo (`useGridRowHistory`), e.g. the
+ * Bulk delete for an editable grid with undo (`useUndoGrid`), e.g. the
  * `onDelete` of `DeleteSelectedButton`. The saved rows are deleted in one
  * request and recorded as one history step; unsaved new rows are just dropped
  * from the grid. A row being edited leaves edit mode first, without saving.
  * Throws, and removes nothing, when the request fails.
  *
- * - `getRowId(row)`, `isNewRow(row)`: as given to `useGridRowHistory`
+ * - `getRowId(row)`, `isNewRow(row)`: as given to `useUndoGrid`
  * - `removeMany(rows)`: async; deletes saved rows on the server, all or nothing
  * - `onChange()`: runs once after saved rows were deleted (e.g. refresh totals)
  */

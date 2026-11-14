@@ -6,7 +6,12 @@ import {
   ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
-import { useGridRowHistory } from "#mui-x/gridHistory";
+import {
+  deleteCatTransfer,
+  deleteCatTransfers,
+  saveCatTransferRow,
+} from "../../Undo/resources/categoryTransfer";
+import useUndoGrid from "../../Undo/useUndoGrid";
 import { fetchWrapper } from "../../utils/api";
 import {
   useLoaderData,
@@ -35,7 +40,6 @@ import { Stack } from "@mui/system";
 import useSSEvents from "../../Hooks/useSSEvents";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
-import UndoRedoButtons from "../../Components/UndoRedoButtons";
 import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
 import deleteGridRows from "../../utils/deleteGridRows";
 import useListView, {
@@ -129,74 +133,11 @@ async function insertCatTransferRow(
   apiRef.current.startRowEditMode({ id: newRow.gridRowID ?? newRow.catTranID });
 }
 
-async function saveCatTransferRow(updatedRow) {
-  //newRow true = newly created row. newRow false = existing row but updated
-  if (updatedRow.newRow) {
-    const response = await fetchWrapper({
-      method: "POST",
-      url: "envelope-transfer",
-      body: {
-        ...updatedRow,
-        catTranDate: toISODate(updatedRow.catTranDate),
-        newRow: undefined,
-        catTranID: undefined,
-        gridRowID: undefined,
-      },
-    });
-
-    updatedRow.newRow = false;
-    updatedRow.catTranID = response.insertId;
-  } else {
-    await fetchWrapper({
-      method: "PATCH",
-      url: "envelope-transfer",
-      body: {
-        ...updatedRow,
-        catTranDate: toISODate(updatedRow.catTranDate),
-        newRow: undefined,
-        gridRowID: undefined,
-      },
-    });
-  }
-  return updatedRow;
-}
-
-// Puts a deleted transfer back under its old ID (for undoing a delete)
-async function restoreCatTransferRow(row) {
-  await fetchWrapper({
-    method: "POST",
-    url: "envelope-transfer",
-    body: {
-      ...row,
-      catTranDate: toISODate(row.catTranDate),
-      newRow: undefined,
-      gridRowID: undefined,
-    },
-  });
-}
-
-async function deleteSavedCatTransfer(catTranID) {
-  await fetchWrapper({
-    method: "DELETE",
-    url: "envelope-transfer",
-    body: { id: catTranID },
-  });
-}
-
-// Deletes saved rows in one request (bulk delete, and its redo)
-async function removeSavedCatTransfers(rows) {
-  await fetchWrapper({
-    method: "DELETE",
-    url: "envelope-transfer",
-    body: { ids: rows.map((row) => row.catTranID) },
-  });
-}
-
 const isNewCatTransfer = (row) => Boolean(row.newRow);
 
 async function deleteCatTransferRow(row, apiRef, revalidator, history) {
   if (!row.newRow) {
-    await deleteSavedCatTransfer(row.catTranID);
+    await deleteCatTransfer(row);
     history.recordDelete(row);
     // Refreshes the balances and lookups (not the rows)
     revalidator.revalidate();
@@ -257,7 +198,6 @@ function TableToolbar({
           disabled={gotPaidRunning}
           onClick={onGotPaid}
         />
-        <UndoRedoButtons />
         {!isListView && (
           <DeleteSelectedButton
             itemName="transfer"
@@ -291,19 +231,11 @@ export default function CatTransfer() {
   // replace them with a response that can be older than an undo, and the
   // grid's undo history would discard its steps
   const [tableData] = useState(catTransfer ?? []);
-  // Undo/redo (Premium only): edits, deletes, added rows and "Got Paid" (one
-  // step for all its transfers)
-  const history = useGridRowHistory(apiRef, {
+  // Undo and redo (the top bar): edits, deletes, added rows and "Got Paid"
+  // (one step for all its transfers)
+  const history = useUndoGrid("categoryTransfer", apiRef, {
     getRowId: getCatTransferRowId,
     isNewRow: isNewCatTransfer,
-    ignoreFields: ["newRow", "gridRowID"],
-    save: (row) => saveCatTransferRow({ ...row, newRow: false }),
-    restore: restoreCatTransferRow,
-    remove: (row) => deleteSavedCatTransfer(row.catTranID),
-    removeMany: removeSavedCatTransfers,
-    onChange: () => revalidator.revalidate(),
-    onError: (error) =>
-      setSnackbar({ children: error.message, severity: "error" }),
   });
 
   // On a phone the grid shows cards, and adding and editing use a dialog.
@@ -476,7 +408,7 @@ export default function CatTransfer() {
                 history,
                 getRowId: getCatTransferRowId,
                 isNewRow: isNewCatTransfer,
-                removeMany: removeSavedCatTransfers,
+                removeMany: deleteCatTransfers,
                 // Refreshes the envelope balances in the layout route
                 onChange: () => revalidator.revalidate(),
               }),
@@ -490,7 +422,6 @@ export default function CatTransfer() {
         checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
         {...listViewProps}
-        historyEventHandlers={history.historyEventHandlers}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
             const savedRow = await saveCatTransferRow(updatedRow);

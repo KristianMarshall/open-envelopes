@@ -123,6 +123,9 @@ const StripedDataGrid = ({ ...props }) => {
         // One setting (Settings > Display) for every table, so a page can't
         // choose its own
         density={density}
+        // The app's own history (Undo/) replaces MUI's, which would also
+        // handle Ctrl+Z and show undo buttons on the default toolbar
+        historyStackSize={0}
         onProcessRowUpdateError={(params) => {
           // A page that handles them itself (useGridBulkEdit) says so
           if (props.onProcessRowUpdateError) {

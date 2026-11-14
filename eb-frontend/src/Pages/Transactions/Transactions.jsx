@@ -412,7 +412,6 @@ export default function Transactions() {
           },
         }}
         showToolbar
-        historyStackSize={0}
         {...bulkEdit.gridProps}
         processRowUpdate={bulkEdit.processRowUpdate(
           async (updatedRow, originalRow) => {

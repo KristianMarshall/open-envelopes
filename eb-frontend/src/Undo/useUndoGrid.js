@@ -14,7 +14,7 @@
 //   - history.recordDeleteMany(rows) just before several are removed: one step
 //   - history.recordAdd(rows) after several saved rows were added at once
 //     ("Got Paid"): one step
-// Give the grid `historyStackSize={0}`, which turns off MUI's own history.
+// (`StripedDataGrid` turns MUI's own history off with `historyStackSize={0}`.)
 import { useEffect, useRef, useState } from "react";
 import { changesOf, registerUndoView } from "./undoResources";
 import { push } from "./undoStack";
