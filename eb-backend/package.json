@@ -19,7 +19,8 @@
     "morgan": "^1.12.1",
     "mysql2": "^3.24.6",
     "passport": "^0.7.0",
-    "passport-fido2-webauthn": "^0.1.0"
+    "passport-fido2-webauthn": "^0.1.0",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "start": "nodemon -e js,sql,json,env -w .env -w . index.js",

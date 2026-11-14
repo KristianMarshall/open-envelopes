@@ -1,5 +1,5 @@
 const ApiError = require("../../utils/ApiError");
-const { parseId } = require("../../utils/common");
+const { parseId, parseISODate } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
@@ -62,6 +62,111 @@ function getTransactions(page, take) {
   return querySql(query, values);
 }
 
+// The WHERE clause for the assistant's read tools. Every value is a `?`
+// placeholder; the column names are fixed here, never taken from the filters.
+function transactionFilters(filters) {
+  const where = [];
+  const values = [];
+  const add = (sql, value) => {
+    where.push(sql);
+    values.push(value);
+  };
+  if (filters.from !== undefined)
+    add("t.transactionDate >= ?", parseISODate(filters.from));
+  if (filters.to !== undefined)
+    add("t.transactionDate <= ?", parseISODate(filters.to));
+  if (filters.accountID !== undefined)
+    add("t.accountID = ?", parseId(filters.accountID));
+  if (filters.categoryID !== undefined)
+    add("t.categoryID = ?", parseId(filters.categoryID));
+  if (filters.vendorID !== undefined)
+    add("t.vendorID = ?", parseId(filters.vendorID));
+  if (filters.minAmount !== undefined)
+    add("t.transactionAmt >= ?", filters.minAmount);
+  if (filters.maxAmount !== undefined)
+    add("t.transactionAmt <= ?", filters.maxAmount);
+  if (filters.text) {
+    const like = `%${filters.text.replace(/[\\%_]/g, "\\$&")}%`;
+    where.push("(t.transactionMemo LIKE ? OR v.vendorName LIKE ?)");
+    values.push(like, like);
+  }
+  return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", values };
+}
+
+const transactionJoins = `FROM transaction t
+  JOIN account a ON a.accountID = t.accountID
+  JOIN category c ON c.categoryID = t.categoryID
+  LEFT JOIN vendor v ON v.vendorID = t.vendorID`;
+
+/**
+ * Finds transactions for the assistant: newest first, at most `limit` rows
+ * (default 50, max 200), with names instead of IDs. `matched` and `total`
+ * cover every match, not just the rows returned.
+ */
+async function findTransactions(filters = {}) {
+  const limit = filters.limit ?? 50;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200)
+    throw new ApiError(400, "limit must be a whole number from 1 to 200.");
+  const { where, values } = transactionFilters(filters);
+  const [rows, [summary]] = await Promise.all([
+    querySql(
+      `SELECT t.transactionID, t.transactionDate AS date, t.transactionAmt AS amount,
+              a.accountName AS account, c.categoryName AS envelope,
+              v.vendorName AS vendor, t.transactionMemo AS memo,
+              t.transactionPending AS pending
+       ${transactionJoins} ${where}
+       ORDER BY t.transactionDate DESC, t.transactionID DESC
+       LIMIT ?;`,
+      [...values, limit]
+    ),
+    querySql(
+      `SELECT COUNT(*) AS matched, COALESCE(SUM(t.transactionAmt), 0) AS total
+       ${transactionJoins} ${where};`,
+      values
+    ),
+  ]);
+  return {
+    rows: rows.map((row) => ({ ...row, pending: Boolean(row.pending) })),
+    matched: summary.matched,
+    total: summary.total,
+  };
+}
+
+// What each way of grouping a summary reads; fixed SQL, chosen by name
+const summaryGroups = {
+  envelope: { id: "c.categoryID", name: "c.categoryName" },
+  vendor: { id: "v.vendorID", name: "COALESCE(v.vendorName, '(no vendor)')" },
+  account: { id: "a.accountID", name: "a.accountName" },
+  month: { id: "NULL", name: "DATE_FORMAT(t.transactionDate, '%Y-%m')" },
+};
+
+/**
+ * Sums and counts transactions per envelope, vendor, account or month within
+ * the filters. Like the reports it leaves out Account Transfer transactions
+ * and accounts' opening and closing balances. Per month the result is oldest
+ * first, otherwise the lowest total (most spent) first.
+ */
+async function summarizeTransactions({ groupBy, ...filters }) {
+  const group = summaryGroups[groupBy];
+  if (!group) throw new ApiError(400, "Invalid groupBy.");
+  const { where, values } = transactionFilters(filters);
+  const rows = await querySql(
+    `SELECT ${group.id} AS id, ${group.name} AS name,
+            SUM(t.transactionAmt) AS total, COUNT(*) AS count
+     ${transactionJoins}
+     ${where || "WHERE 1 = 1"}
+       AND t.categoryID <> 2
+       AND (t.transactionID <> a.startTransactionID OR a.startTransactionID IS NULL)
+       AND (t.transactionID <> a.endTransactionID OR a.endTransactionID IS NULL)
+     GROUP BY id, name
+     ORDER BY ${groupBy === "month" ? "name" : "total, name"};`,
+    values
+  );
+  return groupBy === "month"
+    ? rows.map(({ name, total, count }) => ({ name, total, count }))
+    : rows;
+}
+
 function createTransaction(transaction, triggeringSessionID, connection) {
   return tableInsert(tableName, transaction, triggeringSessionID, connection);
 }
@@ -108,6 +213,8 @@ module.exports = {
   transactionFromBody,
   deleteTransactions,
   getTransactions,
+  findTransactions,
+  summarizeTransactions,
   createTransaction,
   updateTransaction,
   deleteTransaction,
