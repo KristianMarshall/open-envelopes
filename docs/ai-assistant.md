@@ -230,6 +230,8 @@ merging early is safe.
 - render `ChatBox` in a drawer with MUI's echo adapter;
 - `require()` the AI SDK from the backend and stream one real answer with one
   read tool into the chat;
+- run one approval round trip (a tool that asks, Approve, then the result):
+  phase 2 depends on MUI X Chat and AI SDK 7 agreeing on those chunks;
 - write down what differs from this plan.
 
 **Phase 1: MVP, a read-only assistant.**
@@ -251,6 +253,9 @@ merging early is safe.
 
 - The `/mcp` endpoint over the same registry.
 - `oidc-provider`, the consent page, the revoke list, the proxy rules.
+- Starts with its own short spike: `oidc-provider` mounted in the Express
+  app, signing in through the passkey session, and one real client (Claude
+  Code) connecting. This is the least certain part of the plan.
 - Result: Claude Code or Claude Desktop connects to the budget.
 
 **Phase 4: providers and models chosen in the app.**
@@ -298,6 +303,25 @@ merging early is safe.
   `GridChartsRendererProxy`, `ChartsRenderer` from Charts Premium) draws a
   chart from the grid's current view. A second option is a chart drawn inside
   the chat from a tool's data, as a custom tool renderer.
+
+### Rough effort
+
+Developer-days, to be corrected after phase 0:
+
+| Phase | Days |
+| --- | --- |
+| 0 Spike | 1 |
+| 1 Read-only assistant (MVP) | 3-4 |
+| 2 Changes with approval | 2-3 |
+| 3 MCP and OAuth | 4-6 |
+| 4 Providers and model picker | 2-3 |
+| 4b Tokens and cost | 1 |
+| 5 Saved conversations | 2 |
+| 6 Undo | 1-2 |
+| 7 Views and charts | 4-6 |
+
+Most of phase 1 is the read tools: which questions they can answer decides
+how useful the assistant is.
 
 ### Why this order
 
