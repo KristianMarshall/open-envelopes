@@ -22,6 +22,16 @@ edit cell's plain format is intended.
   appended to the end of the rows and land on the last page until a reload.
   Envelope Transfer fixed this with a `sortComparator` on its `newRow` column
   (date, then ID, newest first); Transactions needs the same.
+- **Budget Config's toolbar "Add Envelope" uses a fixed group.** It calls
+  `addCategory(2)` in `Pages/Settings/BudgetSettings.jsx`, so the new
+  envelope goes to group 2 whether or not it exists (the test seed has groups
+  3 to 5, so saving it would fail on the foreign key). The group heading's own
+  "Envelope" button works. Fix: ask for the group, as the Dashboard's phone
+  dialog does, or add to the first group.
+- **Budget Config shows other sessions' new envelopes at the end.** Since the
+  grid keeps its own rows (for undo), an envelope another session adds or
+  restores is appended at the bottom instead of under its group, and another
+  session's group rename shows after a reload.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
