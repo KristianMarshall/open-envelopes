@@ -102,7 +102,8 @@ async function splitTransactionRow(row, apiRef) {
   try {
     created = await saveTransactionRow({
       transactionDate: currentRow.transactionDate,
-      transactionAmt: currentRow.transactionAmt - half,
+      // Rounded to cents: 10.01 - 5.01 is 4.999999... in floating point
+      transactionAmt: Number((currentRow.transactionAmt - half).toFixed(2)),
       categoryID: currentRow.categoryID,
       accountID: currentRow.accountID,
       vendorID: currentRow.vendorID,
