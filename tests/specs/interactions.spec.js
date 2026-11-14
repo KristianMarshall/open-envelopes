@@ -4276,6 +4276,45 @@ test.describe("Envelope Transfer list view on a phone", { tag: "@envelope-transf
   });
 });
 
+// Undo and redo from the Dashboard's grid (desktop): the history is the whole
+// app's, so the top bar's buttons undo what the grid saved. The tests leave
+// the data as they found it.
+test.describe("Dashboard undo and redo", { tag: "@dashboard" }, () => {
+  const envelope = async (page, id) => (await getJson(page, "category")).find((category) => category.categoryID === id);
+  // By ID: a row being edited loses its text-based name
+  const gridRow = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+
+  test("an envelope's budget edited in the grid is undone and redone from the top bar", async ({ page }) => {
+    await page.goto("/");
+    const before = await envelope(page, 5);
+    expect(before).toMatchObject({ categoryName: "Groceries", categoryBudget: 450 });
+    const budget = gridRow(page, 5).locator('[data-field="categoryBudget"]');
+    await expect(budget).toHaveText("$450.00");
+
+    await budget.dblclick();
+    await budget.getByRole("spinbutton").fill("500");
+    // The grid takes the typed value after a short delay; saving sooner loses it
+    await page.waitForTimeout(400);
+    const saved = waitForApi(page, "PATCH", "category");
+    await gridRow(page, 6).getByRole("gridcell").first().click();
+    await saved;
+    expect((await envelope(page, 5)).categoryBudget).toBe(500);
+
+    await undoRedo(page, "Undo", "PATCH", "category");
+    await expect(page.getByRole("alert")).toHaveText("Undid: edit envelope");
+    expect(await envelope(page, 5)).toEqual(before);
+    await expect(budget).toHaveText("$450.00");
+
+    await undoRedo(page, "Redo", "PATCH", "category");
+    await expect(page.getByRole("alert")).toHaveText("Redid: edit envelope");
+    expect((await envelope(page, 5)).categoryBudget).toBe(500);
+    await expect(budget).toHaveText("$500.00");
+
+    await undoRedo(page, "Undo", "PATCH", "category");
+    expect(await envelope(page, 5)).toEqual(before);
+  });
+});
+
 // The Dashboard's list view below 600px: envelope cards under group headings,
 // edited in a dialog. The test leaves the data as it found it.
 test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
@@ -4397,6 +4436,92 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
 
     // Leave the data as it was
     await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
+  });
+
+  test("envelope edits, adds and deletes in the dialog are undone from the top bar", async ({ page }) => {
+    test.slow();
+    await page.goto("/");
+    const groceries = cardNamed(page, "Groceries");
+    const original = await apiEnvelope(page, "Groceries");
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    const alert = page.getByRole("alert");
+
+    await groceries.tap();
+    await editDialog.getByRole("textbox", { name: "Budget" }).fill("500");
+    const saved = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(groceries).toContainText("of $500.00");
+
+    await undoRedo(page, "Undo", "PATCH", "category");
+    await expect(alert).toHaveText("Undid: edit envelope");
+    expect(await apiEnvelope(page, "Groceries")).toEqual(original);
+    await expect(groceries).toContainText("of $450.00");
+    await undoRedo(page, "Redo", "PATCH", "category");
+    await expect(alert).toHaveText("Redid: edit envelope");
+    await expect(groceries).toContainText("of $500.00");
+    await undoRedo(page, "Undo", "PATCH", "category");
+    await expect(groceries).toContainText("of $450.00");
+
+    // An added envelope, then deleted: undo brings it back under its ID
+    await page.getByRole("button", { name: "Add envelope" }).tap();
+    const addDialog = page.getByRole("dialog", { name: "Add envelope" });
+    await addDialog.getByRole("textbox", { name: "Name" }).fill("Scratch Envelope");
+    await addDialog.getByRole("combobox", { name: "Group" }).tap();
+    await page.getByRole("option", { name: "Everyday" }).tap();
+    const created = waitForApi(page, "POST", "category");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    const scratch = cardNamed(page, "Scratch Envelope");
+    await expect(scratch).toHaveCount(1);
+    await expect(async () => {
+      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      await scratch.tap();
+      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Scratch Envelope", { timeout: 1000 });
+    }).toPass();
+    const deleted = waitForApi(page, "DELETE", "category");
+    await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
+    await deleted;
+    await expect(scratch).toHaveCount(0);
+
+    await undoRedo(page, "Undo", "POST", "category");
+    await expect(alert).toHaveText("Undid: delete envelope");
+    expect(await apiEnvelope(page, "Scratch Envelope")).toMatchObject({ categoryID: insertId, catGroupID: 4 });
+    await expect(scratch).toHaveCount(1);
+
+    await undoRedo(page, "Undo", "DELETE", "category");
+    await expect(alert).toHaveText("Undid: add envelope");
+    expect(await apiEnvelope(page, "Scratch Envelope")).toBeUndefined();
+    await expect(scratch).toHaveCount(0);
+  });
+
+  test("Move money here is undone and redone from the top bar", async ({ page }) => {
+    test.slow();
+    await page.goto("/");
+    const groceries = cardNamed(page, "Groceries");
+    const before = await balanceOf(groceries);
+    await groceries.tap();
+    await page.getByRole("dialog", { name: "Edit envelope" }).getByRole("button", { name: "Move money here" }).tap();
+    const transferDialog = page.getByRole("dialog", { name: "Add transfer" });
+    await transferDialog.getByRole("textbox", { name: "Amount" }).fill("40");
+    const created = waitForApi(page, "POST", "envelope-transfer");
+    await transferDialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(groceries).toContainText(money(before + 40));
+    const transfers = async () => (await getJson(page, "envelope-transfer")).filter((row) => row.catTranID === insertId);
+
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
+    await expect(page.getByRole("alert")).toHaveText("Undid: add transfer");
+    expect(await transfers()).toHaveLength(0);
+    await expect(groceries).toContainText(money(before));
+
+    await undoRedo(page, "Redo", "POST", "envelope-transfer");
+    await expect(page.getByRole("alert")).toHaveText("Redid: add transfer");
+    expect(await transfers()).toMatchObject([{ catTranAmt: 40, toCategoryID: 5 }]);
+    await expect(groceries).toContainText(money(before + 40));
+
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
+    expect(await transfers()).toHaveLength(0);
   });
 });
 

@@ -34,6 +34,16 @@ export async function loader({ request }) {
 
   //create id for each row for easier reference
   dashboard.forEach((row, index) => (row.id = index));
+  // The grid's row ID, stable across refreshes (the undo history finds rows by
+  // it; `id` is a position), and the frequency the dashboard query leaves out,
+  // which an undone envelope delete needs to restore
+  const frequencies = new Map(
+    categories.map((category) => [category.categoryID, category.timeOpID]),
+  );
+  dashboard.forEach((row) => {
+    row.gridRowID = row.header ? `group-${row.catGroupID}` : row.categoryID;
+    if (!row.header) row.timeOpID = frequencies.get(row.categoryID);
+  });
   // The list view's group headings show their group's balance
   withGroupBalances(dashboard);
 

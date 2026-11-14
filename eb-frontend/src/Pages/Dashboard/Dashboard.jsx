@@ -24,8 +24,18 @@ import { dashboardListViewColumn } from "./dashboardListViewColumn";
 import EnvelopeEditDialog from "./EnvelopeEditDialog";
 import TransferEditDialog from "../CatTransfer/TransferEditDialog";
 import { moveMoneyDefaults } from "./moveMoney";
+import useUndoGrid from "../../Undo/useUndoGrid";
+import { push } from "../../Undo/undoStack";
+import {
+  apiCallUpdateCategory,
+  removeCategory,
+} from "../../Undo/resources/category";
 
 const AVAILABLE_TO_BUDGET = 1;
+// The loader gives every row a stable `gridRowID` (an envelope's ID, a group
+// row's `group-<ID>`); an envelope added in the grid keeps a temporary one
+const getDashboardRowId = (row) => row.gridRowID;
+const isNewDashboardRow = (row) => Boolean(row.newRow);
 // Height of a group's heading row in list view (px)
 const GROUP_HEADING_HEIGHT = 36;
 
@@ -37,7 +47,7 @@ const LIST_VIEW_SLOTS = { toolbar: ListViewToolbar };
 
 // Available to Budget, the first row, stands out from the envelopes below it
 const listViewSx = {
-  '& .MuiDataGrid-row[data-id="0"]': { backgroundColor: "action.selected" },
+  '& .MuiDataGrid-row[data-id="1"]': { backgroundColor: "action.selected" },
 };
 
 // The list view's toolbar: the default one's column, filter and pivot
@@ -78,6 +88,12 @@ export default function Dashboard() {
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryIDRef = useRef(dashboard.length);
+  // Undo and redo (the top bar): envelope edits, adds and deletes, and "Move
+  // money here"
+  const history = useUndoGrid("category", apiRef, {
+    getRowId: getDashboardRowId,
+    isNewRow: isNewDashboardRow,
+  });
 
   // Resync the grid rows when the loader data changes (adjusting state during render)
   const [prevLoaderRows, setPrevLoaderRows] = useState(dashboard);
@@ -129,27 +145,29 @@ export default function Dashboard() {
         catTranExtra: row.catTranExtra,
       },
     });
-    return { ...row, catTranID: response.insertId };
+    const saved = { ...row, catTranID: response.insertId };
+    // No transfer grid is open here: the revalidation after an undo is what
+    // refreshes the balances
+    push({
+      resource: "categoryTransfer",
+      kind: "create",
+      data: { entries: [{ id: saved.catTranID, index: -1, row: saved }] },
+    });
+    return saved;
   }
 
   // The dialog's save: a new envelope goes to the top of its group
   async function saveFromDialog(values) {
     if (dialogRow) {
-      await saveCategory({ ...dialogRow, ...values });
+      const saved = await saveCategory({ ...dialogRow, ...values });
+      history.recordSave(saved, dialogRow);
       return;
     }
-    const response = await fetchWrapper({
-      method: "POST",
-      url: "category",
-      body: {
-        categoryName: values.Envelope,
-        categoryBudget: values.categoryBudget,
-        catGroupID: values.catGroupID,
-      },
-    });
+    const response = await apiCallUpdateCategory({ ...values, newRow: true });
     const created = {
       ...values,
       id: nextCategoryIDRef.current++,
+      gridRowID: response.insertId,
       categoryID: response.insertId,
       Balance: 0,
       Activity: 0,
@@ -165,21 +183,21 @@ export default function Dashboard() {
         created,
       ),
     );
+    history.recordSave(created, { newRow: true });
   }
 
   // The dialog's delete: a failure stays in the dialog as its error
   async function deleteFromDialog(row) {
-    await fetchWrapper({
-      method: "DELETE",
-      url: "category",
-      body: { id: row.categoryID },
-    });
+    await removeCategory(row);
+    history.recordDelete(row);
     setTableData(tableData.filter((other) => other.id !== row.id));
   }
 
   function addCategory(catGroupID) {
+    const id = nextCategoryIDRef.current++;
     const newCategory = {
-      id: nextCategoryIDRef.current++,
+      id,
+      gridRowID: `new-${id}`,
       catGroupID,
       categoryBudget: 0,
       Envelope: "New Envelope",
@@ -194,7 +212,7 @@ export default function Dashboard() {
 
     setRowModesModel((oldModel) => ({
       ...oldModel,
-      [newCategory.id]: {
+      [newCategory.gridRowID]: {
         mode: GridRowModes.Edit,
         fieldToFocus: "Envelope",
       },
@@ -202,16 +220,7 @@ export default function Dashboard() {
   }
 
   async function saveCategory(updatedRow) {
-    const response = await fetchWrapper({
-      method: updatedRow.newRow ? "POST" : "PATCH",
-      url: "category",
-      body: {
-        categoryID: updatedRow.categoryID,
-        categoryName: updatedRow.Envelope,
-        categoryBudget: updatedRow.categoryBudget,
-        catGroupID: updatedRow.catGroupID,
-      },
-    });
+    const response = await apiCallUpdateCategory(updatedRow);
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
@@ -243,16 +252,12 @@ export default function Dashboard() {
     return updatedRow;
   }
 
-  function deleteCategory(row) {
+  async function deleteCategory(row) {
     try {
       //TODO: display the error message to the user
       if (row.Balance) throw new Error("Cannot delete category with balance");
-      if (!row.newRow)
-        fetchWrapper({
-          method: "DELETE",
-          url: "category",
-          body: { id: row.categoryID },
-        });
+      if (!row.newRow) await removeCategory(row);
+      history.recordDelete(row);
       setTableData(
         tableData.toSpliced(
           tableData.findIndex((r) => r.id === row.id),
@@ -326,7 +331,7 @@ export default function Dashboard() {
       type: "actions",
       width: 45,
       renderCell: (params) => {
-        if (params.id <= 1) return null;
+        if (params.row.id <= 1) return null;
         return (
           <GridActionsCell {...params}>
             {params.row.header ? (
@@ -368,9 +373,12 @@ export default function Dashboard() {
         {...listViewProps}
         rowModesModel={rowModesModel}
         onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-        processRowUpdate={(updatedRow) => {
+        getRowId={getDashboardRowId}
+        processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.header) return saveHeader(updatedRow);
-          else return saveCategory(updatedRow);
+          const savedRow = await saveCategory(updatedRow);
+          history.recordSave(savedRow, originalRow);
+          return savedRow;
         }}
         initialState={{
           columns: {
