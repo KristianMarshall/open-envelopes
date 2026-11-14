@@ -34,7 +34,7 @@ export const defineUndoResource = (name, config) =>
 export const getResource = (name) => resources.get(name);
 
 /**
- * Registers the open grid that shows `name`'s rows. `view` is `{ update(row),
+ * Registers the open grid that shows `name`'s rows. `view` is `{ getRow(id), update(row),
  * insert(row, index), remove(row), focus(id, field) }`. Returns the function
  * that unregisters it.
  */
@@ -87,7 +87,8 @@ async function eachOrRevert(entries, apply, revert) {
 }
 
 // An edit writes `side` ("from" to undo, "to" to redo) of its changes over the
-// row's snapshot. Only the first row takes the focus.
+// open grid's current row (else the step's snapshot), so a change made outside
+// the history isn't overwritten. Only the first row takes the focus.
 async function applyEdit(resource, entry, side, focus) {
   const values = Object.fromEntries(
     Object.entries(entry.changes).map(([field, change]) => [
@@ -95,9 +96,9 @@ async function applyEdit(resource, entry, side, focus) {
       change[side],
     ]),
   );
-  const row = { ...entry.row, ...values };
-  await resource.save(row);
   const view = views.get(resource.name);
+  const row = { ...(view?.getRow(entry.id) ?? entry.row), ...values };
+  await resource.save(row);
   view?.update(row);
   if (focus) view?.focus(entry.id, Object.keys(entry.changes)[0]);
 }

@@ -29,6 +29,7 @@ export default function useUndoGrid(resource, apiRef, { getRowId, isNewRow }) {
   useEffect(() => {
     const api = () => apiRef.current;
     return registerUndoView(resource, {
+      getRow: (id) => api().getRow(id),
       update: (row) => api().updateRows([{ _action: "replace", row }]),
       insert: async (row, index) => {
         const id = latestRef.current.getRowId(row);

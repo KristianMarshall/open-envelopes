@@ -165,7 +165,7 @@ describe("the stack", () => {
   });
 
   test("a grid view shows the result", async () => {
-    const view = { update: vi.fn(), insert: vi.fn(), remove: vi.fn(), focus: vi.fn() };
+    const view = { getRow: () => undefined, update: vi.fn(), insert: vi.fn(), remove: vi.fn(), focus: vi.fn() };
     const unregister = registerUndoView("thing", view);
     push(edit(1));
     await undo();
@@ -178,6 +178,18 @@ describe("the stack", () => {
     expect(view.insert).toHaveBeenCalledWith(row(4), 4);
     unregister();
   });
+});
+
+test("an edit starts from the open grid's current row", async () => {
+  const unregister = registerUndoView("thing", {
+    getRow: () => row(1, { name: "b", other: "changed outside the history" }),
+    update: vi.fn(),
+    focus: vi.fn(),
+  });
+  push(edit(1));
+  await undo();
+  expect(calls).toEqual([["save", row(1, { name: "a", other: "changed outside the history" })]]);
+  unregister();
 });
 
 describe("other tabs' changes", () => {
