@@ -30,6 +30,23 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 - `yarn test:update` - Re-record screenshots and ARIA snapshots after an intentional UI change
 - `yarn report` - Open the HTML report (traces and screenshots for failures)
 
+## Maintainability first
+
+Maintainable code is the top priority, ahead of cleverness, generality and
+small speed-ups. Prefer the plainest code that does the job:
+
+- Build what the task needs, not what a future task might. No options,
+  parameters, layers or abstractions without a second user today.
+- Reuse the existing helpers and patterns (listed below) before adding new
+  ones; a new pattern needs a reason another developer would agree with.
+- Keep modules small and single-purpose, with a short comment at the top
+  saying what the module is for and how a page uses it.
+- Prefer a little repetition to an indirection that has to be traced to
+  understand a page.
+- No new dependency without asking.
+- When a plan doesn't fit the code, stop and say so instead of working
+  around it.
+
 ## Code Style Guidelines
 
 ### Import Style
