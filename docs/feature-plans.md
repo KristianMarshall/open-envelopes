@@ -55,7 +55,8 @@ another day:
   Anthropic first. Eight phases on a `feature/assistant` branch, merged in
   stages; the MVP is a read-only assistant. Decided: the AI SDK,
   `oidc-provider` for MCP tokens, Sonnet as the default with a provider and
-  model picker in the app later. Open: approval for small writes.
+  model picker in the app later, and approval before changes as a setting
+  (ask for everything by default).
 
 Bulk delete is finished: Transactions and Envelope Transfer (other grids
 probably don't need it), from the toolbar button or the Delete/Backspace key.

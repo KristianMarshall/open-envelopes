@@ -156,7 +156,8 @@ Not planned: a tool that runs raw SQL. It would bypass every rule above.
   the stop button aborts the request.
 - A model can decline a request (`stop_reason: "refusal"`); the route reports
   that as a normal chat error.
-- Writes ask first. A tool that isn't `readOnly` produces a
+- Writes ask first by default (a setting can turn that off, see "Decided").
+  A tool that isn't `readOnly` produces a
   `tool-approval-request`; the chat shows what it wants to do with Approve
   and Deny, and it runs only after Approve. MUI X Chat and the AI SDK both
   have this flow built in.
@@ -346,10 +347,9 @@ merging early is safe.
    configurable in the app with a quick picker (phase 4); token counts and
    cost estimates are wanted too, after the MVP (phase 4b).
 
-## Open decisions
-
-1. **Should small writes skip approval?** The plan asks before every change.
-   A "don't ask again in this conversation" option could come later.
+4. **Approval is a setting**, from "ask before every change" (the default,
+   and all the first version has) to "allow everything". The setting comes
+   with phase 2's write tools; levels in between can be added if wanted.
 
 ## Sources
 
