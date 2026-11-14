@@ -12,6 +12,12 @@
 //   - remove(row): delete a saved row
 //   - removeMany(rows): optional; delete several saved rows in one request
 //   - labels: { one, many }, for the step's label ("edit transaction")
+//   - kinds: optional, `{ name: { verb, undo(resource, data), redo(resource,
+//     data), touches(data) } }`, for an action that is more than a row change
+//     (split). `touches` lists the rows it changes, `[{ table, id }]`, so
+//     another session's change to any of them drops the step. They may use the
+//     row helpers `editRows`, `restoreRows` and `removeRows` below. A count in
+//     the label comes from `data.entries`, if the data has one.
 //
 // Steps are data: `{ resource, kind, data: { entries } }`, with the kinds
 // `edit`, `create` and `delete`. One entry is one row; a fill, a paste, a bulk
@@ -113,7 +119,7 @@ const restoreRow = (resource) => async (entry) => {
 };
 
 // Delete in one request when the resource can; the grid follows afterwards
-async function removeRows(resource, entries) {
+export async function removeRows(resource, entries) {
   if (!resource.removeMany || entries.length === 1)
     return eachOrRevert(entries, removeRow(resource), restoreRow(resource));
   await resource.removeMany(entries.map((entry) => entry.row));
@@ -121,15 +127,22 @@ async function removeRows(resource, entries) {
 }
 
 // Rows are restored in their original order, so each lands at its own index
-const restoreRows = (resource, entries) =>
+export const restoreRows = (resource, entries) =>
   eachOrRevert(entries, restoreRow(resource), removeRow(resource));
 
-const editRows = (resource, entries, side, otherSide) =>
+export const editRows = (resource, entries, side, otherSide) =>
   eachOrRevert(
     entries,
     (entry, index) => applyEdit(resource, entry, side, index === 0),
     (entry) => applyEdit(resource, entry, otherSide, false),
   );
+
+// Row kinds touch the rows of their entries, in the resource's own table
+const touchesEntries = (resource) => (data) =>
+  data.entries.map((entry) => ({
+    table: resource.name,
+    id: entry.row[resource.idField],
+  }));
 
 const rowKinds = {
   edit: {
@@ -149,20 +162,26 @@ const rowKinds = {
   },
 };
 
+// The kinds of a step's resource: its own, then the row kinds
+const kindOf = (step) => {
+  const resource = getResource(step.resource);
+  return resource.kinds?.[step.kind] ?? rowKinds[step.kind];
+};
+
 /** Runs a step in `direction` ("undo" or "redo"); throws when it fails. */
 export const runStep = (step, direction) =>
-  rowKinds[step.kind][direction](getResource(step.resource), step.data);
+  kindOf(step)[direction](getResource(step.resource), step.data);
 
 /** What a step does, for tooltips and messages: "delete 3 transactions". */
 export function describeStep(step) {
   const { labels } = getResource(step.resource);
-  const count = step.data.entries.length;
+  const count = step.data.entries?.length ?? 1;
   const what = count === 1 ? labels.one : `${count} ${labels.many}`;
-  return `${rowKinds[step.kind].verb} ${what}`;
+  return `${kindOf(step).verb} ${what}`;
 }
 
-/** The server IDs of the rows a step touches. */
-export const touchedIds = (step) => {
-  const { idField } = getResource(step.resource);
-  return step.data.entries.map((entry) => entry.row[idField]);
+/** The rows a step touches: `[{ table, id }]`, with server IDs. */
+export const touchedRows = (step) => {
+  const resource = getResource(step.resource);
+  return (kindOf(step).touches ?? touchesEntries(resource))(step.data);
 };

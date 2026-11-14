@@ -16,7 +16,7 @@ import {
   describeStep,
   getResource,
   runStep,
-  touchedIds,
+  touchedRows,
 } from "./undoResources";
 
 const MAX_STEPS = 50;
@@ -64,8 +64,9 @@ export function dropStale({ table, data }) {
   const resource = getResource(table);
   if (!resource) return;
   const fresh = (step) =>
-    step.resource !== table ||
-    !touchedIds(step).includes(data[resource.idField]);
+    !touchedRows(step).some(
+      (row) => row.table === table && row.id === data[resource.idField],
+    );
   const before = past.length + future.length;
   past = past.filter(fresh);
   future = future.filter(fresh);
