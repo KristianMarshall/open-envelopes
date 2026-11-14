@@ -5,8 +5,6 @@
     - tab "Vendors"
     - tab "Display"
   - toolbar:
-    - button "Undo" [disabled]
-    - button "Redo" [disabled]
     - button "Add Account"
   - grid:
     - rowgroup:

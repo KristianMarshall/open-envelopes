@@ -1466,6 +1466,23 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     expect(await storedTransfer(page, 24)).toEqual(before);
   });
 
+  test("a transfer edit is undone from the Dashboard, with a message", async ({ page }) => {
+    await openTransfers(page, 25);
+    const before = await storedTransfer(page, 24);
+
+    await transferRow(page).getByRole("gridcell").nth(5).dblclick();
+    await transferRow(page).getByRole("gridcell").nth(5).getByRole("textbox").fill("Edited from afar");
+    await saveTransfer(page);
+    expect((await storedTransfer(page, 24)).catTranMemo).toBe("Edited from afar");
+
+    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(page).not.toHaveURL(/envelope-transfer/);
+    await undoRedoTransfer(page, "Undo");
+    await expect(page.getByRole("alert")).toHaveText("Undid: edit transfer");
+    await expect(page).not.toHaveURL(/envelope-transfer/);
+    expect(await storedTransfer(page, 24)).toEqual(before);
+  });
+
   test("the Extra checkbox is saved and undone like any other field", async ({ page }) => {
     await openTransfers(page, 25);
     const transfer = transferRow(page);
