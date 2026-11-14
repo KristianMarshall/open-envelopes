@@ -21,6 +21,20 @@
       media="(prefers-color-scheme: dark)"
       content="#272727"
     />
+    <!-- The page's colour before the app's styles load, so a dark device
+         doesn't flash white (the same backgrounds as MUI's light and dark
+         themes; the app's own styles replace it) -->
+    <style>
+      body {
+        margin: 0;
+        background-color: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #121212;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
