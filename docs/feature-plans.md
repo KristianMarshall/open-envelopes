@@ -48,6 +48,15 @@ another day:
   after it, full suite 389 passed. Not covered: added groups (the API can't
   delete a group).
 
+- **Budget assistant: planned** (2026-11-14), plan in
+  `docs/ai-assistant.md`. A chat panel opened from the top bar (MUI X Chat)
+  whose assistant works through tools, and the same tools served over MCP
+  for the user's own agent. Provider-neutral through the Vercel AI SDK,
+  Anthropic first. Eight phases on a `feature/assistant` branch, merged in
+  stages; the MVP is a read-only assistant. Four decisions are open in the
+  doc (AI SDK or Anthropic SDK, where MCP tokens come from, the default
+  model, approval for small writes).
+
 Bulk delete is finished: Transactions and Envelope Transfer (other grids
 probably don't need it), from the toolbar button or the Delete/Backspace key.
 

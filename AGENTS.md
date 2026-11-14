@@ -43,6 +43,9 @@ small speed-ups. Prefer the plainest code that does the job:
   saying what the module is for and how a page uses it.
 - Prefer a little repetition to an indirection that has to be traced to
   understand a page.
+- Lean on the library most people use for a job (a protocol, auth, a UI
+  component, an API client) instead of writing our own. A custom solution
+  needs proof first: say what the common library can't do here, and show it.
 - No new dependency without asking.
 - When a plan doesn't fit the code, stop and say so instead of working
   around it.

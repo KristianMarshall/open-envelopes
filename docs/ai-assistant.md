@@ -1,0 +1,352 @@
+# Budget assistant (chat, tools and MCP)
+
+Plan, 2026-11-14. Nothing is built yet. Library names and versions below were
+checked on that date; the AI libraries change quickly, so phase 0 confirms
+them before anything is built on top.
+
+## Goal
+
+- A chat panel reachable from every page through a button in the top bar, on
+  desktop and on phones.
+- The assistant can do anything the user can do in the app, through tools.
+- The same tools are served over MCP, so a user can connect their own agent
+  (Claude Code, Claude Desktop, claude.ai, ...) to their budget instead.
+- The LLM side is provider-neutral: Anthropic first, then OpenAI and anything
+  OpenAI-compatible (Ollama, Azure, ...).
+- Later: the assistant filters, groups and charts the user's data on request.
+- As little protocol code of our own as possible: the chat UI, the LLM calls,
+  MCP and OAuth all come from the libraries most people use for them.
+
+## The shape
+
+```
+              browser                                backend (Express)
+  ┌──────────────────────────┐        ┌──────────────────────────────────────┐
+  │ top bar button           │        │ POST /api/assistant/chat             │
+  │ Assistant panel          │  HTTP  │   AI SDK streamText ── LLM provider  │
+  │  MUI X Chat (ChatBox)    │◄──────►│        │ tools                       │
+  │  createAiSdkAdapter      │ stream │        ▼                             │
+  └──────────────────────────┘        │  Assistant/tools  (one registry)     │
+                                      │        ▲            │                │
+  ┌──────────────────────────┐  MCP   │        │ tools      ▼                │
+  │ the user's own agent     │◄──────►│ /mcp  MCP SDK     db/queries/*       │
+  │ (Claude Code, Desktop…)  │ +OAuth │       (bearer token)   (as today)    │
+  └──────────────────────────┘        └──────────────────────────────────────┘
+```
+
+One registry of tools sits on top of the existing `db/queries` modules. Two
+thin adapters expose it: one hands the tools to the in-app agent, one registers
+them on the MCP server. Routes, tools and MCP all end in the same query
+functions, so validation, SSE events and the rules of the app stay in one
+place.
+
+## Libraries
+
+| Job | Library | Why this one |
+| --- | --- | --- |
+| Chat UI | `@mui/x-chat` (9.0.0-alpha.22, MIT) | What was asked for. Streaming, markdown, tool calls with an approval step, conversation list, themed by our MUI theme. |
+| LLM calls, any provider | Vercel AI SDK: `ai` 7 + `@ai-sdk/anthropic` | The most used provider-neutral library. Another provider is another small package (`@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/azure`, an Ollama provider), not new code. MUI X Chat reads its stream format natively. |
+| Tool schemas | `zod` 4 | Both the AI SDK and the MCP SDK take zod schemas, so a tool's input is written once. |
+| MCP server | `@modelcontextprotocol/server` 2 + `/express` + `/node` | The official SDK. It serves Streamable HTTP, validates tool input and checks bearer tokens; we write no protocol code. |
+| OAuth authorization server | `oidc-provider` 9 (open decision 2) | The certified Node library. It has what the MCP spec asks for: PKCE, resource indicators, Client ID Metadata Documents and dynamic registration. |
+
+### The stream format decides most of it
+
+MUI X Chat's adapter returns a stream of typed chunks (`start`, `text-delta`,
+`tool-input-available`, `tool-approval-request`, `tool-output-available`,
+`finish`, ...). That format is the AI SDK's "UI message stream", and MUI ships
+`createAiSdkAdapter` for it. So the backend route is the AI SDK's `streamText`
+with our tools, piped to the response, and the frontend adapter is about ten
+lines of `fetch`. Writing our own adapter over a provider's SDK would mean
+translating every provider's events into those chunks ourselves, once per
+provider.
+
+### Why not the Anthropic SDK directly
+
+`@anthropic-ai/sdk` is the best fit if Anthropic were the only provider ever:
+new API features arrive there first, and its tool runner does the loop. But
+the goal names other providers, and with it we would own a provider interface,
+the stream translation above and a second implementation for OpenAI.
+`@ai-sdk/anthropic` calls Anthropic's own Messages API (it is not an OpenAI
+compatibility layer) and passes Anthropic-only settings through
+`providerOptions` (thinking, effort, prompt caching). The cost is that a
+brand-new Anthropic feature can take a while to appear there. This is open
+decision 1.
+
+### Things to know about the libraries
+
+- **MUI X Chat is an alpha.** Its API can change between releases. Keep it in
+  one folder (`src/Assistant/`), import it through a new `#mui-x/chat` module
+  like the other MUI X packages, and pin the exact version.
+- It depends on `@mui/x-internals` 9.18.0, and all MUI X packages must share
+  one copy (see "DataGrid" in `AGENTS.md`). So adopting it means bumping the
+  grid, pickers and charts from 9.17 to 9.18 first, as its own commit with a
+  full test run.
+- `ai` 7 and `oidc-provider` 9 are ESM-only; the backend is CommonJS. Node 24
+  can `require()` them. Phase 0 confirms it; `await import()` is the fallback.
+  The MCP packages ship CommonJS builds. `ai` 7 needs Node 22 or newer (we
+  use 24).
+- The MCP SDK's own authorization-server helpers are frozen in a legacy
+  package; its docs say to use a dedicated identity provider. That is why a
+  separate library is needed for that half.
+
+## The tool registry
+
+`eb-backend/Assistant/tools/`, one file per resource, mirroring `Routes/`:
+
+```js
+// Assistant/tools/vendors.js
+module.exports = [
+  {
+    name: "list_vendors",
+    description: "All vendors, with their default envelope.",
+    input: z.object({}),
+    readOnly: true,
+    run: () => vendorTable.getVendors(),
+  },
+  {
+    name: "create_vendor",
+    description: "Add a vendor.",
+    input: z.object({ vendorName: z.string(), categoryID: z.number().optional() }),
+    run: (args, ctx) =>
+      vendorTable.createVendor(vendorTable.vendorFromBody(args, true), ctx.sourceID),
+  },
+];
+```
+
+- A tool is plain data plus one function. `run` calls the same
+  `<thing>FromBody` and query function as the route, so a tool can't do what
+  the API refuses, and its writes send SSE events like any other.
+- `readOnly` drives two things: whether the chat asks before running it, and
+  the MCP `readOnlyHint` annotation.
+- `Assistant/tools/index.js` collects the files. `toAiSdkTools(tools, ctx)`
+  and `registerMcpTools(server, tools, ctx)` are the two adapters, a few
+  lines each.
+- Where a route does work inline today, that work moves into the query module
+  so the route and the tool share it.
+- Reads need more than the routes offer. The model can't take in every
+  transaction, so list tools take filters (date range, account, envelope,
+  vendor, text) and a row limit, and there are summary tools (spending by
+  envelope or vendor over a period, balances, the month's budget). These are
+  new query functions, written when their tool is.
+- Rough size: 25 to 30 tools covering transactions, envelope transfers, Got
+  Paid, envelopes and groups, accounts, vendors, net worth, and the reports.
+- An error from a tool goes back to the model as the tool's result (the
+  `ApiError` message), so it can correct itself.
+
+Not planned: a tool that runs raw SQL. It would bypass every rule above.
+
+## The chat route
+
+`POST /api/assistant/chat`, behind the normal session gate:
+
+- Takes the conversation's messages, runs `streamText` with the system prompt,
+  the tools and a step limit, and pipes the UI message stream back.
+- The system prompt explains the app's vocabulary (envelopes, Available to
+  Budget, Got Paid, debts are negative) and gives today's local date, which
+  the browser sends as the Got Paid button does.
+- Settings come from the backend's `.env`: `ASSISTANT_PROVIDER`
+  (`anthropic`), `ASSISTANT_MODEL`, and the provider's key
+  (`ANTHROPIC_API_KEY`). The key never reaches the browser. With no key the
+  feature is off: `GET /api/assistant` says so and the top bar shows no
+  button.
+- Default model: `claude-opus-5-5`, with adaptive thinking. It is one env
+  value to change; see open decision 3 for the cost side.
+- Limits: a step cap per message, a `max_tokens` cap, its own rate limit, and
+  the stop button aborts the request.
+- A model can decline a request (`stop_reason: "refusal"`); the route reports
+  that as a normal chat error.
+- Writes ask first. A tool that isn't `readOnly` produces a
+  `tool-approval-request`; the chat shows what it wants to do with Approve
+  and Deny, and it runs only after Approve. MUI X Chat and the AI SDK both
+  have this flow built in.
+
+For tests the provider is `mock` (the AI SDK's test model), so the e2e suite
+never calls a real LLM.
+
+## The panel
+
+- A button in the top bar, next to Undo and Redo.
+- Desktop and the inner screen: a drawer on the right, beside the page, so the
+  user watches the page change while talking. Phones (below 600px, the list
+  view breakpoint): a full-screen dialog, like the row edit dialog.
+- `src/Assistant/`: the panel, the adapter and the tool renderers. The chunk
+  is loaded lazily on first open, so it adds nothing to the initial load.
+- The MVP keeps the conversation in memory: it survives moving between pages
+  and is gone after a reload. Saved conversations are phase 5.
+- Changes the assistant makes reach the open page the way another tab's
+  changes do: SSE events update the grids and the loaders revalidate.
+
+## MCP server
+
+- `ALL /mcp` on the same backend, mounted before the `/api` session gate. It
+  takes a bearer token only, never the session cookie, so another site can't
+  ride on a signed-in browser.
+- Stateless Streamable HTTP: `createMcpHandler` builds a server per request
+  and registers the tools from the registry.
+- Protocol version 2026-07-28.
+- The frontend's nginx and SWAG must pass `/mcp`, `/.well-known/oauth-*` and
+  the OAuth endpoints through to the backend; today only `/api/` is proxied.
+
+### Authorization
+
+The MCP spec makes the server an OAuth 2.1 resource server. It publishes
+RFC 9728 metadata, answers 401 with a pointer to it, and accepts only tokens
+issued for it (the audience check). The MCP SDK does all of that:
+`requireBearerAuth`, `mcpAuthMetadataRouter`, and `expectedResource`. We
+supply one function that verifies a token.
+
+Something must issue the tokens. The plan is `oidc-provider` inside the
+backend:
+
+- The user adds the server's URL to their agent; the agent opens a browser to
+  our authorize page.
+- That page uses the session the app already has: sign in with the passkey if
+  needed, then a consent screen ("Claude Desktop wants to read and change
+  your budget").
+- Clients identify themselves with a Client ID Metadata Document, the spec's
+  first choice. Dynamic registration is deprecated in the spec but still what
+  some clients use, so it stays on as a fallback, rate limited.
+- PKCE and resource indicators are on. Tokens are short-lived with refresh
+  tokens. Scopes: `budget:read` and `budget:write`; a read-only token only
+  gets the `readOnly` tools.
+- `oidc-provider` stores clients, grants and tokens through an adapter. Ours
+  is one small MySQL table (a migration).
+- Settings gets a "Connected apps" list to revoke access.
+
+Our own code here is the token-verify function, the storage adapter, the
+consent page and the revoke list. The protocol itself is the two libraries.
+
+## Phases
+
+Work happens on a `feature/assistant` branch. Each phase is merged to `dev`
+when it is done and tested; with no API key set nothing is visible, so
+merging early is safe.
+
+**Phase 0: spike (not merged).** Prove the stack before committing to it:
+
+- bump MUI X to 9.18 and run the full suite;
+- render `ChatBox` in a drawer with MUI's echo adapter;
+- `require()` the AI SDK from the backend and stream one real answer with one
+  read tool into the chat;
+- write down what differs from this plan.
+
+**Phase 1: MVP, a read-only assistant.**
+
+- The registry with the read and summary tools.
+- The chat route with Anthropic.
+- The panel on desktop and phones.
+- Result: "how much did I spend on groceries last month?", "which envelopes
+  are over budget?".
+
+**Phase 2: changes, with approval.**
+
+- The write tools, each behind Approve / Deny.
+- The page updates through SSE.
+- Result: "add a $40 transaction at Costco from Groceries", "move $50 from
+  Dining to Gas".
+
+**Phase 3: MCP.**
+
+- The `/mcp` endpoint over the same registry.
+- `oidc-provider`, the consent page, the revoke list, the proxy rules.
+- Result: Claude Code or Claude Desktop connects to the budget.
+
+**Phase 4: other providers.**
+
+- `ASSISTANT_PROVIDER` accepts `openai` and `openai-compatible` (base URL and
+  key from `.env`), which covers Ollama and Azure.
+- A model picker in the panel if more than one is configured.
+
+**Phase 5: saved conversations.**
+
+- A conversations table; MUI X Chat's conversation list and history loading.
+
+**Phase 6: undo for the assistant's changes.**
+
+- A write tool's result carries the rows before and after; the panel pushes
+  them onto the global undo history as ordinary steps.
+- To design then: the tab's own SSE events must not drop those steps as
+  stale.
+
+**Phase 7: views and charts on request.**
+
+- Tools that run in the browser instead of the backend: open a page, and set
+  a grid's filters, sorting, grouping, aggregation and pivoting.
+- Data Grid Premium's AI Assistant already defines the shape of such a
+  request (`PromptResponse`: filters, sorting, grouping, aggregation,
+  pivoting, row selection, chart) and applies it to a grid. The tool reuses
+  it instead of inventing one.
+- Charts: the grid's charts integration (`chartsIntegration`,
+  `GridChartsRendererProxy`, `ChartsRenderer` from Charts Premium) draws a
+  chart from the grid's current view. A second option is a chart drawn inside
+  the chat from a tool's data, as a custom tool renderer.
+
+### Why this order
+
+- The registry comes first because both the chat and MCP stand on it.
+- Chat before MCP: the chat needs no new sign-in (it uses the session), so
+  the MVP is small. MCP's size is almost all OAuth.
+- Read-only before writes: the first merge can't change anyone's data, and
+  the tool descriptions and system prompt get tuned on safe questions.
+- If connecting an outside agent matters more than the in-app chat, phases 1
+  and 3 can swap: the registry and MCP first, the chat after.
+
+## Testing
+
+- **Registry:** an API test calls every read tool through a test-only route
+  or the MCP endpoint and checks its shape. Write tools are exercised in
+  `interactions`, since API tests must not insert rows.
+- **Chat:** page tests with the `mock` provider, scripted to call a tool,
+  ask for approval and answer.
+- **MCP:** the SDK's in-memory client for the tool list and calls; API tests
+  for the 401 challenge, the metadata documents and a token for the wrong
+  audience.
+- **Layout:** the panel joins the `screens-*` baselines (drawer on desktop,
+  dialog on the cover screen).
+
+## Risks
+
+- **Alpha chat library.** Mitigated by isolating it and pinning the version;
+  an upgrade is its own task.
+- **Cost.** Every message sends the tool list and the history. Prompt caching
+  on the system prompt and tools, the step cap and the list tools' row limits
+  keep it down.
+- **Privacy.** Budget data is sent to the provider for every question. The
+  feature is off without a key, and phase 4's Ollama support keeps it on the
+  user's own hardware.
+- **Wrong changes.** Every write needs Approve in the chat. Over MCP the
+  user's own agent decides; the tools carry the read-only and destructive
+  hints, and the scope can be read-only.
+- **A public OAuth server.** `/mcp` and the OAuth endpoints are reachable
+  from the internet. They get the rate limiter, and the feature has its own
+  switch (`MCP_ENABLED`), off by default.
+
+## Open decisions
+
+1. **AI SDK or the Anthropic SDK?** Recommended: the AI SDK, for the reasons
+   above. The Anthropic SDK is the better choice only if other providers are
+   dropped from the goal.
+2. **Where do MCP tokens come from?** Recommended: `oidc-provider` in the
+   backend (one deployment, passkey sign-in reused). The alternative is an
+   identity provider you already run (Authentik, Keycloak, ...): less code
+   here, but it must support resource indicators and client metadata
+   documents or dynamic registration, and it becomes a second thing to run.
+3. **Default model.** `claude-opus-5-5` ($4 / $20 per million tokens in and
+   out) is the plan's default. `claude-sonnet-5-5` ($2 / $10) and
+   `claude-haiku-5-5` ($0.10 / $0.50) are cheaper; it is one env value, and
+   phase 1 is the place to try them on real questions.
+4. **Should small writes skip approval?** The plan asks every time. A
+   "don't ask again for this conversation" option could come later.
+
+## Sources
+
+- MUI X Chat: adapters, the AI SDK adapter, tool calling and tool approval
+  (`mui.com/x/react-chat/`)
+- Data Grid: AI Assistant and Charts integration (`mui.com/x/react-data-grid/`)
+- MCP TypeScript SDK docs: `docs/serving/express.md`,
+  `docs/serving/authorization.md`, `docs/get-started/packages.md`
+  (github.com/modelcontextprotocol/typescript-sdk)
+- MCP authorization spec (modelcontextprotocol.io/specification, basic/authorization)
+- AI SDK: chatbot tool usage (ai-sdk.dev)
+- `oidc-provider` configuration reference (github.com/panva/node-oidc-provider)
