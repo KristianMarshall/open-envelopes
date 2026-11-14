@@ -145,9 +145,9 @@ export default function TransferEditDialog({
         newRow: true,
         catTranID: undefined,
       });
-      // Same as a saved row in the grid, minus the "new row" tint
-      const gridRow = { ...saved, gridRowID: saved.catTranID };
-      delete gridRow.newRow;
+      // Same as a row added and saved in the grid: `newRow: false` keeps the
+      // green "new row" tint, so the card just added stands out
+      const gridRow = { ...saved, gridRowID: saved.catTranID, newRow: false };
       apiRef.current.updateRows([gridRow]);
       history.recordSave(gridRow, { newRow: true });
     } else {

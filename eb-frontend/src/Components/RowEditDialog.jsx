@@ -6,6 +6,7 @@ import {
   Button,
   CircularProgress,
   Dialog,
+  DialogActions,
   DialogContent,
   Toolbar,
   Typography,
@@ -15,7 +16,8 @@ import { Delete } from "@mui/icons-material";
 /**
  * A full-screen dialog to edit or add one row, for grids in list view (which
  * has no inline editing). The fields are `children`; the owner keeps their
- * values and validates them.
+ * values and validates them. The title is at the top; Cancel and Save are in
+ * a bar at the bottom (above the on-screen keyboard while it is open).
  *
  * - `onSave()` runs on Save (and Enter in a text field). When it resolves the
  *   dialog closes through `onClose`, unless it returns `false` (the owner
@@ -92,6 +94,7 @@ export default function RowEditDialog({
   };
 
   const message = failure || error;
+  const viewport = useVisualViewport();
 
   return (
     <Dialog
@@ -100,6 +103,17 @@ export default function RowEditDialog({
       onClose={busy ? undefined : onClose}
       aria-labelledby={titleId}
       slotProps={{
+        // Fit the dialog to the part of the screen the keyboard leaves, so
+        // its bottom bar (Cancel, Save) sits just above the keyboard
+        root: viewport
+          ? {
+              style: {
+                top: viewport.top,
+                height: viewport.height,
+                bottom: "auto",
+              },
+            }
+          : undefined,
         paper: {
           component: "form",
           noValidate: true,
@@ -112,10 +126,7 @@ export default function RowEditDialog({
       }}
     >
       <AppBar position="relative" color="default" elevation={1}>
-        <Toolbar sx={{ gap: 1 }}>
-          <Button type="button" color="inherit" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
+        <Toolbar>
           {/* Not variant h6: the tests' screenshot.css hides the app title,
               `header .MuiTypography-h6`, and this bar is a <header> too */}
           <Typography
@@ -133,14 +144,6 @@ export default function RowEditDialog({
           >
             {title}
           </Typography>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={busy}
-            startIcon={busy ? <CircularProgress size={16} /> : undefined}
-          >
-            {saveLabel}
-          </Button>
         </Toolbar>
       </AppBar>
       <DialogContent>
@@ -162,6 +165,57 @@ export default function RowEditDialog({
           )}
         </Box>
       </DialogContent>
+      {/* At the bottom, within reach of a thumb on a tall phone */}
+      <DialogActions
+        sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: "divider", gap: 1 }}
+      >
+        <Button
+          type="button"
+          variant="outlined"
+          color="inherit"
+          disabled={busy}
+          onClick={onClose}
+          sx={{ flex: 1 }}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={busy}
+          startIcon={busy ? <CircularProgress size={16} /> : undefined}
+          sx={{ flex: 1 }}
+        >
+          {saveLabel}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
+}
+
+/**
+ * The visual viewport's top and height while an on-screen keyboard covers
+ * part of the layout viewport (Chrome on Android and Safari only shrink the
+ * visual one), else `null`.
+ */
+function useVisualViewport() {
+  const [viewport, setViewport] = useState(null);
+  useEffect(() => {
+    const visual = window.visualViewport;
+    if (!visual) return;
+    const update = () => {
+      const covered = window.innerHeight - visual.height > 1;
+      setViewport(
+        covered ? { top: visual.offsetTop, height: visual.height } : null,
+      );
+    };
+    update();
+    visual.addEventListener("resize", update);
+    visual.addEventListener("scroll", update);
+    return () => {
+      visual.removeEventListener("resize", update);
+      visual.removeEventListener("scroll", update);
+    };
+  }, []);
+  return viewport;
 }
