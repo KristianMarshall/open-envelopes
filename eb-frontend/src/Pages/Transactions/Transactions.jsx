@@ -23,6 +23,8 @@ import {
   deleteTransactions,
   saveTransactionRow,
 } from "../../Undo/resources/transaction";
+import { changesOf } from "../../Undo/undoResources";
+import { push } from "../../Undo/undoStack";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import {
   useLoaderData,
@@ -71,7 +73,10 @@ async function deleteTransactionRow(row, apiRef, revalidator, history) {
   revalidator.revalidate();
 }
 
-async function splitTransactionRow(row, apiRef, nextTransactionID) {
+// Halves the row's amount and saves the other half as a new transaction, one
+// undo step. The new row is saved at once (not left as an unsaved row in edit
+// mode), so that the whole split can be undone and redone as one step.
+async function splitTransactionRow(row, apiRef) {
   const gridRowID = getTransactionGridRowId(row);
   const rowMode = apiRef.current.getRowMode(gridRowID);
   const currentRow =
@@ -79,50 +84,61 @@ async function splitTransactionRow(row, apiRef, nextTransactionID) {
       ? apiRef.current.getRowWithUpdatedValues(gridRowID)
       : row;
 
-  const transactionTotal = currentRow.transactionAmt;
+  if (rowMode === "edit")
+    await apiRef.current.stopRowEditMode({ id: gridRowID });
 
-  const newMemo = currentRow.transactionMemo?.includes("(split)")
+  const memo = currentRow.transactionMemo?.includes("(split)")
     ? currentRow.transactionMemo
     : (currentRow.transactionMemo || "") + "(split)";
+  const half = Number((currentRow.transactionAmt / 2).toFixed(2));
 
-  if (rowMode === "edit")
-    await apiRef.current.stopRowEditMode({
-      id: getTransactionGridRowId(currentRow),
+  const original = { ...currentRow, newRow: false };
+  const halved = await saveTransactionRow({
+    ...original,
+    transactionAmt: half,
+    transactionMemo: memo,
+  });
+  let created;
+  try {
+    created = await saveTransactionRow({
+      transactionDate: currentRow.transactionDate,
+      transactionAmt: currentRow.transactionAmt - half,
+      categoryID: currentRow.categoryID,
+      accountID: currentRow.accountID,
+      vendorID: currentRow.vendorID,
+      transactionPending: currentRow.transactionPending,
+      transactionMemo: memo,
+      newRow: true,
     });
+  } catch (error) {
+    // Don't leave the amount halved without the other half
+    await saveTransactionRow(original).catch(() => {});
+    throw error;
+  }
 
-  //Update original row with half the amount
-  currentRow.transactionAmt = Number(
-    (currentRow.transactionAmt / 2).toFixed(2),
-  );
-  currentRow.transactionMemo = newMemo;
-  currentRow.newRow = false;
-  //TODO: screen doesn't update after this
-  await apiRef.current.updateRows([currentRow]);
-
-  //Create new split row with half the amount
-  let newRow = {
-    transactionID: nextTransactionID,
-    gridRowID: nextTransactionID,
-    transactionDate: currentRow.transactionDate,
-    transactionAmt: transactionTotal - currentRow.transactionAmt,
-    categoryID: currentRow.categoryID,
-    accountID: currentRow.accountID,
-    vendorID: currentRow.vendorID,
-    transactionPending: currentRow.transactionPending,
-    transactionMemo: newMemo,
-    newRow: true,
-    skipRowEqualCheck: true,
-  };
-  apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
-  apiRef.current.updateRows([newRow]);
-
-  //Start editing the new row
-  apiRef.current.startRowEditMode({
-    id: newRow.transactionID,
-    fieldToFocus: "categoryID",
+  // The new row sits right below the original (and has the green tint of a
+  // new row: `newRow` is false after the save, not undefined)
+  const newGridRow = { ...created, gridRowID: created.transactionID };
+  const index = apiRef.current.getAllRowIds().indexOf(gridRowID) + 1;
+  apiRef.current.updateRows([halved, newGridRow]);
+  await apiRef.current.setRowIndex(newGridRow.gridRowID, index);
+  push({
+    resource: "transaction",
+    kind: "split",
+    data: {
+      edit: {
+        id: gridRowID,
+        row: { ...halved },
+        changes: changesOf("transaction", halved, original),
+      },
+      create: { id: newGridRow.gridRowID, index, row: { ...newGridRow } },
+    },
   });
 
-  saveTransactionRow(currentRow);
+  apiRef.current.startRowEditMode({
+    id: newGridRow.gridRowID,
+    fieldToFocus: "categoryID",
+  });
 }
 
 // The list view's sort menu: it has no column headers to sort by
@@ -344,10 +360,8 @@ export default function Transactions() {
             icon={<CallSplit />}
             label="Split"
             onClick={() => {
-              splitTransactionRow(
-                params.row,
-                apiRef,
-                nextTransactionIDRef.current--,
+              splitTransactionRow(params.row, apiRef).catch((error) =>
+                setSnackbar({ children: error.message, severity: "error" }),
               );
             }}
             showInMenu

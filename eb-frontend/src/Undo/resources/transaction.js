@@ -3,7 +3,12 @@
 // and a step must run while the page isn't open.
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { defineUndoResource } from "../undoResources";
+import {
+  defineUndoResource,
+  editRows,
+  removeRows,
+  restoreRows,
+} from "../undoResources";
 
 const toISODate = (date) =>
   date instanceof DateTime ? date.toISODate() : date;
@@ -86,4 +91,30 @@ defineUndoResource("transaction", {
   remove: deleteTransaction,
   removeMany: deleteTransactions,
   labels: { one: "transaction", many: "transactions" },
+  kinds: {
+    // Split: the original with its amount halved (`edit`) and the new row
+    // (`create`), each an entry as in the row kinds. All or nothing.
+    split: {
+      verb: "split",
+      undo: async (resource, { edit, create }) => {
+        await removeRows(resource, [create]);
+        await editRows(resource, [edit], "from", "to").catch(async (error) => {
+          await restoreRows(resource, [create]);
+          throw error;
+        });
+      },
+      redo: async (resource, { edit, create }) => {
+        await editRows(resource, [edit], "to", "from");
+        await restoreRows(resource, [create]).catch(async (error) => {
+          await editRows(resource, [edit], "from", "to");
+          throw error;
+        });
+      },
+      touches: ({ edit, create }) =>
+        [edit, create].map((entry) => ({
+          table: "transaction",
+          id: entry.row.transactionID,
+        })),
+    },
+  },
 });
