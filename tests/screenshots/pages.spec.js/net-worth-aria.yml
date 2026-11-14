@@ -44,6 +44,8 @@
     - button "Add entry"
     - button "Undo" [disabled]
     - button "Redo" [disabled]
+    - button "Search"
+    - textbox "Search entries"
   - grid:
     - rowgroup:
       - row "Date Sort Amount Item Memo":

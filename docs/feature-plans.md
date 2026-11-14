@@ -299,8 +299,11 @@ and the wiring in its page (about half a day each once the pieces exist):
 - **Envelope Transfer**: card "From → To" with the amount; second line date
   and memo (and an "Extra" chip). Dialog: date, amount, from, to, memo,
   Extra. "Got Paid" stays a toolbar action.
-- **Net Worth entries**: card item and amount; second line date and memo.
-  Dialog: date, item, amount (sign by the item's type), memo.
+- **Net Worth entries** (done 2026-11-14): card item and amount; second line
+  date and memo. Dialog: date, item, amount (sign by the item's type), memo.
+  Not yet: creating a new item from the dialog (the desktop edit cell's
+  "Create new"); a failed delete closes the dialog without a message, as the
+  page's delete only logs it.
 - **Dashboard** (done 2026-11-13): Available to Budget is the first card,
   tinted, with the month's income and what was budgeted out of it. Group
   header rows are 36px headings with the group's balance. Each envelope card
@@ -311,8 +314,11 @@ and the wiring in its page (about half a day each once the pieces exist):
   read-only figures, and Delete only when the balance is 0. Add (toolbar)
   asks for the group too; moving an envelope to another group stays in
   Budget Config. No undo yet (the Dashboard has no grid history).
-  - Next: a "Move money here" button in the dialog that opens the transfer
-    dialog with this envelope as the destination.
+  - "Move money here" (done 2026-11-14): a button in the envelope's dialog
+    opens the transfer dialog (`TransferEditDialog`, which works without a
+    grid when given no `apiRef`/`history`, and takes `initial`) with this
+    envelope as the destination, Available to Budget as the source and an
+    overspent envelope's shortfall as the amount. No undo on the Dashboard.
 - **Budget Config and Accounts**: cards for envelopes (name, group, monthly
   budget, frequency) and accounts (name, balances, hidden), edited in
   dialogs; add group and add envelope in the toolbar.

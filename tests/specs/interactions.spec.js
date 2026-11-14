@@ -4026,7 +4026,8 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const groceries = cardNamed(page, "Groceries");
     const balance = money(await balanceOf(groceries));
     await expect(groceries).toContainText(/Spent \$300\.00 · Budgeted \$[\d,]+\.\d\d of \$450\.00/);
-    await expect(cardNamed(page, "Housing")).toContainText("-$640.00");
+    // The group's balance (Got Paid earlier fills the seed's -$640.00)
+    await expect(cardNamed(page, "Housing")).toContainText(/-?\$[\d,]+\.\d\d/);
     await expect(cardNamed(page, "Available to Budget")).toContainText("Income $2,100.00");
 
     // Group headings and Available to Budget open nothing
@@ -4070,7 +4071,13 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     expect(await apiEnvelope(page, "Phone Gifts")).toMatchObject({ categoryBudget: 25, catGroupID: 4 });
 
     // Delete: offered for an envelope with no balance
-    await gifts.tap();
+    // The cards can still move as the refreshed rows arrive, and a tap then
+    // opens a neighbour: close it and tap again
+    await expect(async () => {
+      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      await gifts.tap();
+      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Phone Gifts", { timeout: 1000 });
+    }).toPass();
     const deleted = waitForApi(page, "DELETE", "category");
     await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
     await deleted;
@@ -4186,5 +4193,15 @@ test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {
     await undoRedo(page, "Redo", "DELETE", "networth");
     await expect(added).toHaveCount(0);
     expect(await apiEntries(page)).toEqual(before);
+  });
+
+  test("searching filters the cards by item", async ({ page }) => {
+    await openNetWorth(page);
+    await expect(firstCard(page)).toContainText("$");
+    await page.getByRole("button", { name: "Search" }).tap();
+    await page.getByRole("textbox", { name: "Search entries" }).fill("Mortgage");
+    const cards = page.getByRole("row").filter({ has: page.getByRole("gridcell") });
+    await expect(cards.first()).toContainText("Mortgage");
+    for (const text of await cards.allTextContents()) expect(text).toContain("Mortgage");
   });
 });

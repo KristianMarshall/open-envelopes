@@ -1,7 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { currencyFormatter } from "../../utils/common";
+import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import { netWorthCardText } from "./netWorthCardText";
 
 /**
@@ -29,7 +29,13 @@ export function NetWorthCard({ row }) {
         <Typography noWrap sx={{ fontWeight: "bold", minWidth: 0 }}>
           {title}
         </Typography>
-        <Typography sx={{ fontWeight: "bold", flexShrink: 0 }}>
+        <Typography
+          sx={{
+            fontWeight: "bold",
+            flexShrink: 0,
+            color: getCurrencyColour(row.netWorthAmt),
+          }}
+        >
           {currencyFormatter.format(row.netWorthAmt)}
         </Typography>
       </Box>

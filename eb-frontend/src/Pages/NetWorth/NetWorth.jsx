@@ -31,6 +31,7 @@ import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
 } from "../../Hooks/useListView";
 import ListViewSortControl from "../../Components/ListViewSortControl";
+import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import { fetchWrapper } from "../../utils/api";
 import { netWorthListViewColumn } from "./netWorthListViewColumn";
 import NetWorthEditDialog from "./NetWorthEditDialog";
@@ -215,6 +216,10 @@ function TableToolbar({
       />
       {isListView && <ListViewSortControl options={LIST_VIEW_SORTS} />}
       <UndoRedoButtons />
+      <DataGridQuickFilter
+        label="Search entries"
+        clearLabel="Clear entry search"
+      />
     </Toolbar>
   );
 }
