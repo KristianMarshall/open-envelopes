@@ -4010,13 +4010,22 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
   const apiEnvelope = async (page, name) =>
     (await (await page.request.get("/api/category")).json()).find((category) => category.categoryName === name);
+  // A card's balance (its first amount) as a number, and an amount as the
+  // cards show it. Earlier tests (Got Paid) may have moved money into an
+  // envelope, so the tests read its balance instead of the seed's
+  const balanceOf = async (card) => {
+    await expect(card).toContainText("$");
+    const [amount] = (await card.textContent()).match(/-?\$[\d,]+\.\d\d/);
+    return Number(amount.replace(/[$,]/g, ""));
+  };
+  const money = (value) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
   test("cards show the month, and the dialog edits, adds and deletes envelopes", async ({ page }) => {
     test.slow();
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
-    await expect(groceries).toContainText("$461.41");
-    await expect(groceries).toContainText("Spent $300.00 · Budgeted $225.00 of $450.00");
+    const balance = money(await balanceOf(groceries));
+    await expect(groceries).toContainText(/Spent \$300\.00 · Budgeted \$[\d,]+\.\d\d of \$450\.00/);
     await expect(cardNamed(page, "Housing")).toContainText("-$640.00");
     await expect(cardNamed(page, "Available to Budget")).toContainText("Income $2,100.00");
 
@@ -4030,7 +4039,7 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await groceries.tap();
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
     await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Groceries");
-    await expect(editDialog).toContainText("$461.41");
+    await expect(editDialog).toContainText(balance);
     // An envelope with a balance can't be deleted
     await expect(editDialog.getByRole("button", { name: "Delete envelope" })).toHaveCount(0);
     await editDialog.getByRole("textbox", { name: "Budget" }).fill("=400+100");
@@ -4073,7 +4082,7 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     test.slow();
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
-    await expect(groceries).toContainText("$461.41");
+    const before = await balanceOf(groceries);
     await groceries.tap();
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
     await editDialog.getByRole("button", { name: "Move money here" }).tap();
@@ -4094,7 +4103,7 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await expect(transferDialog).toBeHidden();
 
     // The Dashboard's balances follow
-    await expect(groceries).toContainText("$501.41");
+    await expect(groceries).toContainText(money(before + 40));
     const transfer = (await (await page.request.get("/api/envelope-transfer")).json()).find((row) => row.catTranID === insertId);
     expect(transfer).toMatchObject({ catTranDate: "2022-12-20", catTranAmt: 40, fromCategoryID: 1 });
 
