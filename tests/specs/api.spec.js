@@ -218,6 +218,8 @@ test.describe("creating", () => {
     ["category", {}, /categoryName is required/],
     ["category", { categoryName: "" }, /categoryName can't be empty/],
     ["category", { categoryName: "API Envelope", categoryBudget: 1e9 }, /categoryBudget is too large/],
+    // An envelope comes back under its old ID only when that ID is free (undoing a delete)
+    ["category", { categoryName: "API Envelope", categoryID: 3 }, /An envelope with this ID exists/],
     ["category/group", {}, /catGroupName is required/],
     ["category/group", { catGroupName: 5 }, /catGroupName must be text/],
     ["vendor", {}, /vendorName is required/],

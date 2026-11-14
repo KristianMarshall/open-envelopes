@@ -56,7 +56,29 @@ function getCategoryBalance(filterHidden = false) {
                     ORDER BY c.CatGroupID, c.categoryID;`);
 }
 
-function createCategory(category, triggeringSessionID) {
+/**
+ * Creates an envelope. A given categoryID re-creates a deleted envelope under
+ * its old ID (undoing a delete), so transactions and transfers that reference
+ * it stay valid. An envelope that was only marked deleted (they are used)
+ * comes back with the given values; an ID in use by a live envelope is
+ * refused.
+ */
+async function createCategory(category, triggeringSessionID) {
+  if (category.categoryID !== undefined) {
+    const [existing] = await querySql(
+      `SELECT categoryDeleted FROM ${categoryTableName} WHERE categoryID = ?;`,
+      [category.categoryID]
+    );
+    if (existing && !existing.categoryDeleted)
+      throw new ApiError(400, "An envelope with this ID exists.");
+    if (existing) {
+      const result = await updateCategory(
+        { ...category, categoryDeleted: false },
+        triggeringSessionID
+      );
+      return { ...result, insertId: category.categoryID };
+    }
+  }
   return tableInsert(categoryTableName, category, triggeringSessionID);
 }
 

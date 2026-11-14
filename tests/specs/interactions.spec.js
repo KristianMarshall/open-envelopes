@@ -3506,7 +3506,178 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
   });
 });
 
-test("Budget Config turns an envelope's budget and frequency into a monthly amount", { tag: "@settings" }, async ({ page }) => {
+// Undo and redo on Budget Config. Each test leaves the envelopes as it found them.
+test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
+  const byId = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const field = (page, id, name) => byId(page, id).locator(`[data-field="${name}"]`);
+  const envelope = async (page, id) => (await getJson(page, "category")).find((category) => category.categoryID === id);
+  const undoEnvelope = (page, how, method) => undoRedo(page, how, method, "category");
+
+  async function openBudgetConfig(page) {
+    await page.goto("/settings");
+    await expect(row(page, "Internet")).toBeVisible();
+  }
+
+  async function saveByClickingAway(page) {
+    const saved = waitForApi(page, "PATCH", "category");
+    await row(page, "Rent").getByRole("gridcell").first().click();
+    await saved;
+  }
+
+  test("undo and redo cover every field of an edited envelope", async ({ page }) => {
+    await openBudgetConfig(page);
+    const before = await envelope(page, 4);
+    expect(before).toMatchObject({ categoryName: "Internet", categoryBudget: 80, timeOpID: 2, catGroupID: 3, categoryHidden: 0 });
+
+    await field(page, 4, "categoryName").dblclick();
+    await field(page, 4, "categoryName").getByRole("textbox").fill("Internet Plus");
+    await field(page, 4, "categoryBudget").getByRole("textbox").fill("95");
+    await field(page, 4, "timeOpID").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Yearly", exact: true }).click();
+    await field(page, 4, "catGroupID").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Everyday", exact: true }).click();
+    await field(page, 4, "categoryHidden").getByRole("checkbox").check();
+    await saveByClickingAway(page);
+    const edited = await envelope(page, 4);
+    expect(edited).toMatchObject({ categoryName: "Internet Plus", categoryBudget: 95, timeOpID: 1, catGroupID: 4, categoryHidden: 1 });
+
+    await undoEnvelope(page, "Undo", "PATCH");
+    expect(await envelope(page, 4)).toEqual(before);
+    await expect(field(page, 4, "categoryName")).toHaveText("Internet");
+    await expect(field(page, 4, "categoryBudget")).toHaveText("$80.00");
+    await expect(field(page, 4, "monthlyBudget")).toHaveText("$80.00");
+
+    await undoEnvelope(page, "Redo", "PATCH");
+    expect(await envelope(page, 4)).toEqual(edited);
+    await expect(field(page, 4, "categoryName")).toHaveText("Internet Plus");
+
+    await undoEnvelope(page, "Undo", "PATCH");
+    expect(await envelope(page, 4)).toEqual(before);
+  });
+
+  test("an added envelope is deleted by undo and comes back with its ID by redo", async ({ page }) => {
+    await openBudgetConfig(page);
+    const envelopes = (await getJson(page, "category")).length;
+
+    // The group's own Add button puts the row first in the group
+    await byId(page, "group-4").getByRole("button", { name: "Envelope" }).click();
+    await expect(byId(page, -1).getByRole("textbox").first()).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("Scratch Envelope");
+    // The grid takes the typed name after a short delay; saving sooner loses it
+    await page.waitForTimeout(400);
+    const created = waitForApi(page, "POST", "category");
+    await row(page, "Rent").getByRole("gridcell").first().click();
+    const { insertId } = await (await created).json();
+    expect(await envelope(page, insertId)).toMatchObject({ categoryName: "Scratch Envelope", catGroupID: 4 });
+
+    await undoEnvelope(page, "Undo", "DELETE");
+    expect(await envelope(page, insertId)).toBeUndefined();
+    await expect(row(page, "Scratch Envelope")).toHaveCount(0);
+
+    await undoEnvelope(page, "Redo", "POST");
+    expect(await envelope(page, insertId)).toMatchObject({ categoryName: "Scratch Envelope", catGroupID: 4 });
+    await expect(row(page, "Scratch Envelope")).toHaveCount(1);
+
+    // Edited after it was added: that's a step of its own
+    await field(page, -1, "categoryName").dblclick();
+    await field(page, -1, "categoryName").getByRole("textbox").fill("Scratch Two");
+    await saveByClickingAway(page);
+    await undoEnvelope(page, "Undo", "PATCH");
+    expect(await envelope(page, insertId)).toMatchObject({ categoryName: "Scratch Envelope" });
+
+    // Remove it for the tests that follow
+    await undoEnvelope(page, "Undo", "DELETE");
+    expect(await envelope(page, insertId)).toBeUndefined();
+    expect((await getJson(page, "category")).length).toBe(envelopes);
+  });
+
+  // An envelope with no balance. With `used`, transfers in and out reference it
+  // (so deleting it only marks it deleted) and are removed again afterwards.
+  for (const used of [false, true]) {
+    test(`a deleted envelope ${used ? "that transfers use " : ""}comes back with its ID and values`, async ({ page }) => {
+      const created = await page.request.post("/api/category", {
+        data: { categoryName: "Scratch Gone", catGroupID: 4, categoryBudget: 12.5, categoryHidden: true },
+      });
+      expect(created.ok()).toBe(true);
+      const { insertId: id } = await created.json();
+      const transferIDs = [];
+      if (used)
+        for (const [from, to] of [[1, id], [id, 1]]) {
+          const transfer = await page.request.post("/api/envelope-transfer", {
+            data: { catTranDate: "2022-12-20", catTranAmt: 10, fromCategoryID: from, toCategoryID: to },
+          });
+          expect(transfer.ok()).toBe(true);
+          transferIDs.push((await transfer.json()).insertId);
+        }
+      await openBudgetConfig(page);
+      const before = await envelope(page, id);
+      expect(before).toMatchObject({ categoryName: "Scratch Gone", categoryHidden: 1, categoryBudget: 12.5 });
+
+      const deleted = waitForApi(page, "DELETE", "category");
+      await byId(page, id).getByRole("button", { name: "Delete" }).click();
+      await deleted;
+      await expect(byId(page, id)).toHaveCount(0);
+
+      await undoEnvelope(page, "Undo", "POST");
+      await expect(byId(page, id)).toContainText("Scratch Gone");
+      expect(await envelope(page, id)).toEqual(before);
+
+      await undoEnvelope(page, "Redo", "DELETE");
+      await expect(byId(page, id)).toHaveCount(0);
+      expect(await envelope(page, id)).toEqual(used ? { ...before, categoryDeleted: 1 } : undefined);
+      await undoEnvelope(page, "Undo", "POST");
+      await expect(byId(page, id)).toContainText("Scratch Gone");
+      expect(await envelope(page, id)).toEqual(before);
+
+      // Remove it for the tests that follow
+      for (const catTranID of transferIDs)
+        expect((await page.request.delete("/api/envelope-transfer", { data: { id: catTranID } })).ok()).toBe(true);
+      expect((await page.request.delete("/api/category", { data: { id } })).ok()).toBe(true);
+    });
+  }
+
+  test.describe("an envelope with a balance", () => {
+    // The delete that asks first fails with this 400 before it is confirmed
+    test.use({ allowedProblems: /HTTP 400|status of 400/ });
+
+    test("is not brought back by undo: its balance has moved", async ({ page }) => {
+      const created = await page.request.post("/api/category", {
+        data: { categoryName: "Scratch Balance", catGroupID: 4, categoryBudget: 0 },
+      });
+      expect(created.ok()).toBe(true);
+      const { insertId } = await created.json();
+      const available = async () =>
+        (await getJson(page, "category/balance")).find((category) => category.categoryID === 1).Balance;
+      const before = await available();
+      const transfer = await page.request.post("/api/envelope-transfer", {
+        data: { catTranDate: "2022-12-20", catTranAmt: 25, fromCategoryID: 1, toCategoryID: insertId },
+      });
+      expect(transfer.ok()).toBe(true);
+
+      await openBudgetConfig(page);
+      await byId(page, insertId).getByRole("button", { name: "Delete" }).click();
+      const deleted = waitForApi(page, "DELETE", "category");
+      await page.getByRole("dialog", { name: "Envelope is in use" }).getByRole("button", { name: "Delete" }).click();
+      await deleted;
+      await expect(byId(page, insertId)).toHaveCount(0);
+      // The 25 went back to Available to Budget; undoing would not return it
+      expect(await available()).toBe(before);
+      await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+      // Remove the transfers for the tests that follow (the envelope stays, deleted)
+      const transfers = (await getJson(page, "envelope-transfer")).filter(
+        (t) => t.toCategoryID === insertId || t.fromCategoryID === insertId,
+      );
+      expect(transfers).toHaveLength(2);
+      for (const t of transfers)
+        expect((await page.request.delete("/api/envelope-transfer", { data: { id: t.catTranID } })).ok()).toBe(true);
+      expect(await available()).toBe(before);
+    });
+  });
+});
+
+test("Budget Config turns an envelope's budget and frequency into a monthly amount",{ tag: "@settings" }, async ({ page }) => {
   await page.goto("/settings");
   const envelope = row(page, "Emergency Fund");
   const cell = (name) => envelope.locator(`[data-field="${name}"]`);
