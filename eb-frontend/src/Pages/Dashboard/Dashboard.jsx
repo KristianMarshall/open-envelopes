@@ -8,7 +8,7 @@ import {
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, FileDownload } from "@mui/icons-material";
 import { useRef, useState } from "react";
@@ -22,6 +22,8 @@ import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { dashboardListViewColumn } from "./dashboardListViewColumn";
 import EnvelopeEditDialog from "./EnvelopeEditDialog";
+import TransferEditDialog from "../CatTransfer/TransferEditDialog";
+import { moveMoneyDefaults } from "./moveMoney";
 
 const AVAILABLE_TO_BUDGET = 1;
 // Height of a group's heading row in list view (px)
@@ -72,6 +74,7 @@ export default function Dashboard() {
   const apiRef = useGridApiRef();
   const { /* dates, */ dashboard = NO_ROWS, categoryGroups = [] } = useLoaderData();
 
+  const revalidator = useRevalidator();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryIDRef = useRef(dashboard.length);
@@ -104,6 +107,30 @@ export default function Dashboard() {
       slotProps: { toolbar: { onAdd: () => setDialogRow(null) } },
     },
   );
+
+  // "Move money here": the envelope dialog hands over to the transfer dialog
+  // (undefined = closed), which saves one transfer; the grid takes the new
+  // balances from the revalidated loader
+  const [transferInitial, setTransferInitial] = useState();
+  const moveMoneyHere = (row) => {
+    setDialogRow(undefined);
+    setTransferInitial(moveMoneyDefaults(row));
+  };
+  async function saveTransfer(row) {
+    const response = await fetchWrapper({
+      method: "POST",
+      url: "envelope-transfer",
+      body: {
+        catTranDate: row.catTranDate.toISODate(),
+        catTranAmt: row.catTranAmt,
+        fromCategoryID: row.fromCategoryID,
+        toCategoryID: row.toCategoryID,
+        catTranMemo: row.catTranMemo,
+        catTranExtra: row.catTranExtra,
+      },
+    });
+    return { ...row, catTranID: response.insertId };
+  }
 
   // The dialog's save: a new envelope goes to the top of its group
   async function saveFromDialog(values) {
@@ -361,7 +388,17 @@ export default function Dashboard() {
           )}
           onSave={saveFromDialog}
           onDelete={deleteFromDialog}
+          onMoveMoney={moveMoneyHere}
           onClose={() => setDialogRow(undefined)}
+        />
+      )}
+      {transferInitial !== undefined && (
+        <TransferEditDialog
+          row={null}
+          initial={transferInitial}
+          saveRow={saveTransfer}
+          onChange={() => revalidator.revalidate()}
+          onClose={() => setTransferInitial(undefined)}
         />
       )}
     </Grid>

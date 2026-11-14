@@ -1,13 +1,18 @@
 import { fetchWrapper } from "../../utils/api";
+import { buildMap } from "../../utils/common";
 import { withGroupBalances } from "./envelopeCardText";
 
 export async function loader({ request }) {
   const endDate = new URL(request.url).searchParams.get("endDate");
 
-  const [dates, dashboard, categoryGroups] = await fetchWrapper({
-    url: "dashboard",
-    searchParams: { endDate },
-  });
+  const [[dates, dashboard, categoryGroups], categories] = await Promise.all([
+    fetchWrapper({ url: "dashboard", searchParams: { endDate } }),
+    // The envelope pickers of the phone's "Move money here" dialog
+    fetchWrapper({ url: "category" }),
+  ]);
+  // Like Envelope Transfer, leave out the "Transfer" category
+  categories.splice(1, 1);
+  const categoryGroupMap = buildMap(categoryGroups, "catGroupID");
 
   //Splices in category group headers into the data
   let spliceLocation = [];
@@ -32,7 +37,14 @@ export async function loader({ request }) {
   // The list view's group headings show their group's balance
   withGroupBalances(dashboard);
 
-  return { dates, dashboard, categoryGroups, endDate };
+  return {
+    dates,
+    dashboard,
+    categoryGroups,
+    categories,
+    categoryGroupMap,
+    endDate,
+  };
 }
 
 export { default } from "./Dashboard";

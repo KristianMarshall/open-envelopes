@@ -4068,4 +4068,37 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await expect(gifts).toHaveCount(0);
     expect(await apiEnvelope(page, "Phone Gifts")).toBeUndefined();
   });
+
+  test("Move money here opens the transfer dialog for the envelope and saves it", async ({ page }) => {
+    test.slow();
+    await page.goto("/");
+    const groceries = cardNamed(page, "Groceries");
+    await expect(groceries).toContainText("$461.41");
+    await groceries.tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    await editDialog.getByRole("button", { name: "Move money here" }).tap();
+
+    // To is this envelope, From is Available to Budget; a full envelope has no amount
+    const transferDialog = page.getByRole("dialog", { name: "Add transfer" });
+    await expect(editDialog).toBeHidden();
+    await expect(transferDialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Groceries");
+    await expect(transferDialog.getByRole("combobox", { name: "From envelope" })).toHaveValue("Available to Budget");
+    await expect(transferDialog.getByRole("textbox", { name: "Amount" })).toHaveValue("");
+    await transferDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(transferDialog.getByText("Enter an amount above 0")).toBeVisible();
+
+    await transferDialog.getByRole("textbox", { name: "Amount" }).fill("=30+10");
+    const created = waitForApi(page, "POST", "envelope-transfer");
+    await transferDialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(transferDialog).toBeHidden();
+
+    // The Dashboard's balances follow
+    await expect(groceries).toContainText("$501.41");
+    const transfer = (await (await page.request.get("/api/envelope-transfer")).json()).find((row) => row.catTranID === insertId);
+    expect(transfer).toMatchObject({ catTranDate: "2022-12-20", catTranAmt: 40, fromCategoryID: 1 });
+
+    // Leave the data as it was
+    await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
+  });
 });

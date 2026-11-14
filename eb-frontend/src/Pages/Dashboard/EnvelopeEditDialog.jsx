@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, MenuItem, TextField, Typography } from "@mui/material";
+import { Box, Button, MenuItem, TextField, Typography } from "@mui/material";
 import RowEditDialog from "../../Components/RowEditDialog";
 import AmountField from "../../Components/AmountField";
 import { parseAmount } from "../../utils/amount";
@@ -27,12 +27,15 @@ function Stat({ label, value }) {
  * `row` is the Dashboard row to edit, or null for a new one. `onSave(values)`
  * gets `{ Envelope, categoryBudget, catGroupID }` and saves; `onDelete(row)`
  * deletes, and is only offered for an envelope with no balance.
+ * `onMoveMoney(row)`, when given, adds a "Move money here" button to an
+ * existing envelope.
  */
 export default function EnvelopeEditDialog({
   row,
   groups,
   onSave,
   onDelete,
+  onMoveMoney,
   onClose,
 }) {
   const isNew = row === null;
@@ -122,11 +125,18 @@ export default function EnvelopeEditDialog({
           ))}
         </TextField>
       ) : (
-        <Box sx={{ display: "flex", gap: 2 }}>
-          <Stat label="Balance" value={row.Balance} />
-          <Stat label="Activity" value={row.Activity} />
-          <Stat label="Budgeted" value={row["Total Budgeted"]} />
-        </Box>
+        <>
+          <Box sx={{ display: "flex", gap: 2 }}>
+            <Stat label="Balance" value={row.Balance} />
+            <Stat label="Activity" value={row.Activity} />
+            <Stat label="Budgeted" value={row["Total Budgeted"]} />
+          </Box>
+          {onMoveMoney && (
+            <Button variant="outlined" onClick={() => onMoveMoney(row)}>
+              Move money here
+            </Button>
+          )}
+        </>
       )}
     </RowEditDialog>
   );
