@@ -4111,3 +4111,80 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
   });
 });
+
+// The Net Worth entries' list view below 600px: item and amount cards, edited
+// in a dialog. The test leaves the data as it found it.
+test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const card = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const firstCard = (page) => page.getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
+  const apiEntries = async (page) => getJson(page, "networth");
+
+  test("cards show an entry, and the dialog adds, edits and deletes one with undo", async ({ page }) => {
+    test.slow();
+    await openNetWorth(page);
+    await expect(firstCard(page)).toContainText("$");
+    // No column headers in list view, and the page doesn't scroll sideways
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const before = await apiEntries(page);
+
+    // Add: the rules are the grid's (a numeric amount and an item)
+    await page.getByRole("button", { name: "Add entry" }).tap();
+    const addDialog = page.getByRole("dialog", { name: "Add entry" });
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(addDialog.getByText("Enter the amount as a number")).toBeVisible();
+    await expect(addDialog.getByText("Pick an asset or liability")).toBeVisible();
+    await addDialog.getByRole("textbox", { name: "Amount" }).fill("=8000/2");
+    await chooseOption(page, addDialog, "Item", "Mortgage");
+    await addDialog.getByRole("textbox", { name: "Memo" }).fill("Phone entry");
+    const created = waitForApi(page, "POST", "networth");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(addDialog).toBeHidden();
+
+    // A liability is saved as what is owed; today is the newest date
+    const added = card(page, insertId);
+    await expect(added).toContainText("Mortgage");
+    await expect(added).toContainText("-$4,000.00");
+    await expect(added).toContainText("Dec 20 · Phone entry");
+    await expect(added).toHaveClass(/newRow/);
+    expect((await apiEntries(page)).find((entry) => entry.netWorthID === insertId)).toMatchObject({
+      netWorthDate: "2022-12-20",
+      netWorthAmt: -4000,
+      netWorthMemo: "Phone entry",
+    });
+
+    // Edit: a tapped card opens the dialog; the amount is signed by the item
+    await added.tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit entry" });
+    await expect(editDialog.getByRole("textbox", { name: "Memo" })).toHaveValue("Phone entry");
+    await editDialog.getByRole("textbox", { name: "Amount" }).fill("4500");
+    const saved = waitForApi(page, "PATCH", "networth");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(editDialog).toBeHidden();
+    await expect(added).toContainText("-$4,500.00");
+    await undoRedo(page, "Undo", "PATCH", "networth");
+    await expect(added).toContainText("-$4,000.00");
+
+    // Delete it from its own dialog; undo brings it back, redo removes it
+    await added.tap();
+    const deleted = waitForApi(page, "DELETE", "networth");
+    await editDialog.getByRole("button", { name: "Delete entry" }).tap();
+    await deleted;
+    await expect(added).toHaveCount(0);
+    await undoRedo(page, "Undo", "POST", "networth");
+    await expect(added).toHaveCount(1);
+    await undoRedo(page, "Redo", "DELETE", "networth");
+    await expect(added).toHaveCount(0);
+    expect(await apiEntries(page)).toEqual(before);
+  });
+});
