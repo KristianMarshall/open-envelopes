@@ -1,4 +1,5 @@
 import { fetchWrapper } from "../../utils/api";
+import { withGroupBalances } from "./envelopeCardText";
 
 export async function loader({ request }) {
   const endDate = new URL(request.url).searchParams.get("endDate");
@@ -28,6 +29,8 @@ export async function loader({ request }) {
 
   //create id for each row for easier reference
   dashboard.forEach((row, index) => (row.id = index));
+  // The list view's group headings show their group's balance
+  withGroupBalances(dashboard);
 
   return { dates, dashboard, categoryGroups, endDate };
 }

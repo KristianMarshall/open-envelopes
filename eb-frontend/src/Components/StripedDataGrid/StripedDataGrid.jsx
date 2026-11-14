@@ -109,8 +109,11 @@ const StripedDataGrid = ({ ...props }) => {
     <Box
       sx={{
         height: "calc(100dvh - 100px)",
-        maxWidth: tableWidth,
-        minWidth: !isSmall && "30rem",
+        // A list of cards has no columns to size it by: it takes the width
+        // (and, beside other content, a line of its own)
+        ...(props.listView
+          ? { width: "100%" }
+          : { maxWidth: tableWidth, minWidth: !isSmall && "30rem" }),
       }}
     >
       <StripedDataGridTheme

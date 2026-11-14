@@ -101,8 +101,11 @@ CREATE PROCEDURE getDashboardTable(dateMonth DATE)
 BEGIN
 SET @toDate = LAST_DAY(dateMonth), @fromDate = DATE_SUB(dateMonth, INTERVAL DAYOFMONTH(dateMonth)-1 DAY);
 SELECT dateMonth as Date, @fromDate as "Start Date", @toDate as "End Date";
-SELECT category.categoryID, category.catGroupID, category.categoryHidden, category.categoryDeleted, category.categoryName as Envelope, cB.Balance, Activity, totalBudgeted as "Total Budgeted"
+SELECT category.categoryID, category.catGroupID, category.categoryHidden, category.categoryDeleted, category.categoryName as Envelope, cB.Balance, Activity, totalBudgeted as "Total Budgeted",
+	category.categoryBudget, freq.timeOpLength, freq.timeOpName
 FROM category
+LEFT JOIN timeOptions freq
+ON category.timeOpID = freq.timeOpID
 LEFT JOIN
 (SELECT  t.categoryID, SUM(transactionAmt) as Activity
 FROM transaction t

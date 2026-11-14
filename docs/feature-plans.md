@@ -301,10 +301,18 @@ and the wiring in its page (about half a day each once the pieces exist):
   Extra. "Got Paid" stays a toolbar action.
 - **Net Worth entries**: card item and amount; second line date and memo.
   Dialog: date, item, amount (sign by the item's type), memo.
-- **Dashboard**: row grouping or the group header rows become subheaders
-  (list view has no grouping UI, so the group rows render as full-width
-  subheader cards) and each envelope is a card with its budget, activity
-  and balance; budget editing in a dialog.
+- **Dashboard** (done 2026-11-13): Available to Budget is the first card,
+  tinted, with the month's income and what was budgeted out of it. Group
+  header rows are 36px headings with the group's balance. Each envelope card
+  shows name and balance, then "Spent X · Budgeted Y of Z" (Z is the monthly
+  budget) and a bar for how much of it was moved in this month. Tapping an
+  envelope opens a dialog: name and budget (for its frequency, with the
+  monthly amount as help text), its balance, activity and budgeted as
+  read-only figures, and Delete only when the balance is 0. Add (toolbar)
+  asks for the group too; moving an envelope to another group stays in
+  Budget Config. No undo yet (the Dashboard has no grid history).
+  - Next: a "Move money here" button in the dialog that opens the transfer
+    dialog with this envelope as the destination.
 - **Budget Config and Accounts**: cards for envelopes (name, group, monthly
   budget, frequency) and accounts (name, balances, hidden), edited in
   dialogs; add group and add envelope in the toolbar.

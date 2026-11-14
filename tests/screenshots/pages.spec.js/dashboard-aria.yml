@@ -26,12 +26,12 @@
         - columnheader "Category Budget"
         - columnheader
     - rowgroup:
-      - row "Available to Budget $20,400.00 $2,100.00 -$1,050.00":
+      - row "Available to Budget $20,400.00 $2,100.00 -$1,050.00 $2,100.00":
         - gridcell "Available to Budget"
         - gridcell "$20,400.00"
         - gridcell "$2,100.00"
         - gridcell "-$1,050.00"
-        - gridcell
+        - gridcell "$2,100.00"
         - gridcell
       - row "Housing":
         - gridcell "Housing"
@@ -40,20 +40,20 @@
         - gridcell
         - gridcell
         - gridcell
-      - row "Rent -$600.00 -$1,200.00 $600.00 more":
+      - row "Rent -$600.00 -$1,200.00 $600.00 $1,200.00 more":
         - gridcell "Rent"
         - gridcell "-$600.00"
         - gridcell "-$1,200.00"
         - gridcell "$600.00"
-        - gridcell
+        - gridcell "$1,200.00"
         - gridcell "more":
           - button "more"
-      - row "Internet -$40.00 -$80.00 $40.00 more":
+      - row "Internet -$40.00 -$80.00 $40.00 $80.00 more":
         - gridcell "Internet"
         - gridcell "-$40.00"
         - gridcell "-$80.00"
         - gridcell "$40.00"
-        - gridcell
+        - gridcell "$80.00"
         - gridcell "more":
           - button "more"
       - row "Everyday more":
@@ -64,20 +64,20 @@
         - gridcell
         - gridcell "more":
           - button "more"
-      - row "Groceries $461.41 -$300.00 $225.00 more":
+      - row "Groceries $461.41 -$300.00 $225.00 $450.00 more":
         - gridcell "Groceries"
         - gridcell "$461.41"
         - gridcell "-$300.00"
         - gridcell "$225.00"
-        - gridcell
+        - gridcell "$450.00"
         - gridcell "more":
           - button "more"
-      - row "Dining Out $253.37 -$42.18 $60.00 more":
+      - row "Dining Out $253.37 -$42.18 $60.00 $120.00 more":
         - gridcell "Dining Out"
         - gridcell "$253.37"
         - gridcell "-$42.18"
         - gridcell "$60.00"
-        - gridcell
+        - gridcell "$120.00"
         - gridcell "more":
           - button "more"
       - row "Savings Goals more":
@@ -88,20 +88,20 @@
         - gridcell
         - gridcell "more":
           - button "more"
-      - row "Vacation $525.00 $75.00 more":
+      - row "Vacation $525.00 $75.00 $150.00 more":
         - gridcell "Vacation"
         - gridcell "$525.00"
         - gridcell
         - gridcell "$75.00"
-        - gridcell
+        - gridcell "$150.00"
         - gridcell "more":
           - button "more"
-      - row "Emergency Fund $350.00 $50.00 more":
+      - row "Emergency Fund $350.00 $50.00 $100.00 more":
         - gridcell "Emergency Fund"
         - gridcell "$350.00"
         - gridcell
         - gridcell "$50.00"
-        - gridcell
+        - gridcell "$100.00"
         - gridcell "more":
           - button "more"
   - paragraph: "Rows per page:"

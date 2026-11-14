@@ -3994,3 +3994,78 @@ test.describe("Envelope Transfer list view on a phone", { tag: "@envelope-transf
     expect(await apiTransfers(page)).toEqual(before);
   });
 });
+
+// The Dashboard's list view below 600px: envelope cards under group headings,
+// edited in a dialog. The test leaves the data as it found it.
+test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const cardNamed = (page, name) =>
+    page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
+  const apiEnvelope = async (page, name) =>
+    (await (await page.request.get("/api/category")).json()).find((category) => category.categoryName === name);
+
+  test("cards show the month, and the dialog edits, adds and deletes envelopes", async ({ page }) => {
+    test.slow();
+    await page.goto("/");
+    const groceries = cardNamed(page, "Groceries");
+    await expect(groceries).toContainText("$461.41");
+    await expect(groceries).toContainText("Spent $300.00 · Budgeted $225.00 of $450.00");
+    await expect(cardNamed(page, "Housing")).toContainText("-$640.00");
+    await expect(cardNamed(page, "Available to Budget")).toContainText("Income $2,100.00");
+
+    // Group headings and Available to Budget open nothing
+    await cardNamed(page, "Housing").tap();
+    await cardNamed(page, "Available to Budget").tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // Edit: the budget saves and the card follows
+    const original = await apiEnvelope(page, "Groceries");
+    await groceries.tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Groceries");
+    await expect(editDialog).toContainText("$461.41");
+    // An envelope with a balance can't be deleted
+    await expect(editDialog.getByRole("button", { name: "Delete envelope" })).toHaveCount(0);
+    await editDialog.getByRole("textbox", { name: "Budget" }).fill("=400+100");
+    const saved = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(editDialog).toBeHidden();
+    await expect(groceries).toContainText("of $500.00");
+    expect((await apiEnvelope(page, "Groceries")).categoryBudget).toBe(500);
+    await page.request.patch("/api/category", { data: { categoryID: original.categoryID, categoryBudget: original.categoryBudget } });
+
+    // Add: the dialog asks for a group, and the card lands in it
+    await page.getByRole("button", { name: "Add envelope" }).tap();
+    const addDialog = page.getByRole("dialog", { name: "Add envelope" });
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(addDialog.getByText("Enter a name")).toBeVisible();
+    await expect(addDialog.getByText("Pick a group")).toBeVisible();
+    await addDialog.getByRole("textbox", { name: "Name" }).fill("Phone Gifts");
+    await addDialog.getByRole("textbox", { name: "Budget" }).fill("25");
+    await addDialog.getByRole("combobox", { name: "Group" }).tap();
+    await page.getByRole("option", { name: "Everyday" }).tap();
+    const created = waitForApi(page, "POST", "category");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await created;
+    await expect(addDialog).toBeHidden();
+    const gifts = cardNamed(page, "Phone Gifts");
+    await expect(gifts).toContainText("of $25.00");
+    expect(await apiEnvelope(page, "Phone Gifts")).toMatchObject({ categoryBudget: 25, catGroupID: 4 });
+
+    // Delete: offered for an envelope with no balance
+    await gifts.tap();
+    const deleted = waitForApi(page, "DELETE", "category");
+    await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
+    await deleted;
+    await expect(gifts).toHaveCount(0);
+    expect(await apiEnvelope(page, "Phone Gifts")).toBeUndefined();
+  });
+});

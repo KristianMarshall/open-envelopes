@@ -22,9 +22,6 @@ edit cell's plain format is intended.
   appended to the end of the rows and land on the last page until a reload.
   Envelope Transfer fixed this with a `sortComparator` on its `newRow` column
   (date, then ID, newest first); Transactions needs the same.
-- **The Dashboard's "Category Budget" column is always blank.** The
-  `Dashboard` SQL view has no budget column. Editing the cell does set the
-  envelope's budget; the cell should show the current one.
 - **Moving an envelope to another group doesn't show until a refresh.** In
   Settings > Budget Config, choosing a new Category Group saves, but the row
   stays under its old group until the page is reloaded.
