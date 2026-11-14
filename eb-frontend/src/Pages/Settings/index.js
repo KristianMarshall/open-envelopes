@@ -35,8 +35,11 @@ export async function loader() {
     });
   });
 
-  //create id for each row for easier reference
-  categories.forEach((row, index) => (row.id = index));
+  // The grid's row IDs (see getBudgetRowId): an envelope is known by its
+  // categoryID, a group header needs its own
+  categories.forEach((row) => {
+    if (row.header) row.gridRowID = `group-${row.catGroupID}`;
+  });
 
   return { categories, categoryGroups, catGroupMap, timeOptions, paycheque };
 }

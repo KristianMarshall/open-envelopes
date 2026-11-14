@@ -5,6 +5,8 @@
     - tab "Vendors"
     - tab "Display"
   - toolbar:
+    - button "Undo" [disabled]
+    - button "Redo" [disabled]
     - button "Add Group"
     - button "Add Envelope"
   - grid:

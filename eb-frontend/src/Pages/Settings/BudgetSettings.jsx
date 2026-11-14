@@ -1,16 +1,15 @@
 import {
   GridActionsCell,
   GridActionsCellItem,
-  GridRowModes,
   Toolbar as DataGridToolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import Grid from "@mui/material/Grid";
 import { fetchWrapper } from "../../utils/api";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
-import { useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
@@ -27,10 +26,15 @@ import {
 } from "@mui/material";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import UndoRedoButtons from "../../Components/UndoRedoButtons";
+import { useGridRowHistory } from "#mui-x/gridHistory";
+import { StateContext } from "../../Context";
+import useSSEvents from "../../Hooks/useSSEvents";
 
 function TableToolbar({ addCategory, addHeader }) {
   return (
     <DataGridToolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+      <UndoRedoButtons />
       <ToolbarActionButton
         label="Add Group"
         Icon={Add}
@@ -49,6 +53,75 @@ function TableToolbar({ addCategory, addHeader }) {
 // Stable fallback: a fresh [] each render would defeat the identity check below
 const NO_ROWS = [];
 
+// A group header has no categoryID, so the loader gives it a gridRowID; so
+// does a row added in the grid (a temporary one it keeps for its life)
+const getBudgetRowId = (row) => row.gridRowID ?? row.categoryID;
+const isNewBudgetRow = (row) => Boolean(row.newRow);
+
+// The database holds booleans as 0/1; the grid's edits make them true/false
+const toGridCategory = (category) =>
+  category.header
+    ? category
+    : { ...category, categoryHidden: Boolean(category.categoryHidden) };
+
+// The envelope as the API takes it. A new one has no ID yet (its categoryID
+// is a temporary grid ID); a restored one passes `newRow: false` and keeps its
+// old ID
+function categoryBody(row) {
+  return {
+    categoryID: row.newRow ? undefined : row.categoryID,
+    categoryName: row.categoryName,
+    categoryBudget: row.categoryBudget,
+    categoryHidden: row.categoryHidden,
+    catGroupID: row.catGroupID,
+    timeOpID: row.timeOpID,
+  };
+}
+
+// Also used by the sidebar, for the Available to Budget envelope
+function apiCallUpdateCategory(updatedRow) {
+  return fetchWrapper({
+    method: updatedRow.newRow ? "POST" : "PATCH",
+    url: "category",
+    body: categoryBody(updatedRow),
+  });
+}
+
+// Undo and redo save through these
+function saveCategoryStep(row) {
+  return apiCallUpdateCategory({ ...row, newRow: false });
+}
+
+// A deleted envelope comes back under its old ID, which transactions and
+// transfers reference
+function restoreCategory(row) {
+  return fetchWrapper({
+    method: "POST",
+    url: "category",
+    body: categoryBody({ ...row, newRow: false }),
+  });
+}
+
+function removeCategory(row) {
+  return fetchWrapper({
+    method: "DELETE",
+    url: "category",
+    body: { id: row.categoryID },
+  });
+}
+
+// Another session's undo brought a deleted envelope back: its event holds only
+// the cleared flag, so the full row comes from the server
+async function fetchCategoryRow(categoryID) {
+  const categories = await fetchWrapper({ url: "category" });
+  const category = categories.find((row) => row.categoryID === categoryID);
+  // Not the built-in envelopes (the sidebar edits Available to Budget), and
+  // not one that is still deleted
+  if (!category || category.catGroupID === 1 || category.categoryDeleted)
+    return undefined;
+  return toGridCategory(category);
+}
+
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
   const theme = useTheme();
@@ -66,76 +139,83 @@ export function BudgetSettings() {
     (option) => option.timeOpLength === 12,
   )?.timeOpID;
 
+  const revalidator = useRevalidator();
+  const { setSnackbar } = use(StateContext);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
-  const [rowModesModel, setRowModesModel] = useState({});
-  const [tableData, setTableData] = useState(categories);
-  const nextCategoryIDRef = useRef(categories.length);
+  // The grid takes its rows from the loader once and keeps them current
+  // itself (saves, deletes, undo, other sessions' events). Rows that follow
+  // every loader refresh would let a refresh that started before an undo land
+  // after it with older data, which makes the grid drop its undo history.
+  const [tableData] = useState(() => categories.map(toGridCategory));
+  // The sidebar adds up the budgets, so it follows the grid's rows
+  const [sidebarRows, setSidebarRows] = useState(tableData);
+  useEffect(() => {
+    const api = apiRef.current;
+    return api.subscribeEvent("rowsSet", () =>
+      setSidebarRows(Array.from(api.getRowModels().values())),
+    );
+  }, [apiRef]);
+  // Rows added in the grid get a temporary ID below 0 (no real ID is)
+  const nextRowIDRef = useRef(0);
+  useSSEvents(apiRef, "category", "categoryID", {
+    isRemoved: (data) => Boolean(data.categoryDeleted),
+    fetchRow: fetchCategoryRow,
+  });
+  // Undo/redo: edits, added envelopes and deleted envelopes. Group rows are
+  // not covered, nor a delete that moved the envelope's balance
+  const history = useGridRowHistory(apiRef, {
+    getRowId: getBudgetRowId,
+    isNewRow: isNewBudgetRow,
+    ignoreFields: ["newRow", "gridRowID", "moveBalance"],
+    save: saveCategoryStep,
+    restore: restoreCategory,
+    remove: removeCategory,
+    // The balances in the navigation and the group options follow the server
+    onChange: () => revalidator.revalidate(),
+    onError: (error) =>
+      setSnackbar({ children: error.message, severity: "error" }),
+  });
 
-  // Resync the grid rows when the loader data changes (adjusting state during render)
-  const [prevLoaderRows, setPrevLoaderRows] = useState(categories);
-  if (prevLoaderRows !== categories) {
-    setPrevLoaderRows(categories);
-    setTableData(categories);
-  }
-
-  function addCategory(catGroupID) {
+  async function addCategory(catGroupID) {
+    const tempID = --nextRowIDRef.current;
     const newCategory = {
-      id: nextCategoryIDRef.current++,
+      categoryID: tempID,
+      gridRowID: tempID,
       catGroupID,
       categoryBudget: 0,
+      categoryHidden: false,
       timeOpID: monthlyTimeOpID,
       categoryName: "New Envelope",
       newRow: true,
     };
 
-    const newRowIndex = tableData.findIndex(
-      (row) => row.catGroupID === catGroupID && !row.header,
-    );
-
-    setTableData(tableData.toSpliced(newRowIndex, 0, newCategory));
-
-    setRowModesModel((oldModel) => ({
-      ...oldModel,
-      [newCategory.id]: {
-        mode: GridRowModes.Edit,
-        fieldToFocus: "categoryName",
-      },
-    }));
+    // The row goes first in its group
+    const rowIDs = apiRef.current.getAllRowIds();
+    const index = rowIDs.findIndex((rowID) => {
+      const row = apiRef.current.getRow(rowID);
+      return row.catGroupID === catGroupID && !row.header;
+    });
+    apiRef.current.updateRows([newCategory]);
+    if (index >= 0) await apiRef.current.setRowIndex(tempID, index);
+    apiRef.current.startRowEditMode({
+      id: tempID,
+      fieldToFocus: "categoryName",
+    });
   }
   function addHeader() {
     const newCatGroup = {
-      id: nextCategoryIDRef.current++,
+      gridRowID: `new-group-${--nextRowIDRef.current}`,
       categoryName: "New Group",
       newRow: true,
       header: true,
     };
 
-    setTableData([...tableData, newCatGroup]);
-
-    setRowModesModel((oldModel) => ({
-      ...oldModel,
-      [newCatGroup.id]: {
-        mode: GridRowModes.Edit,
-        fieldToFocus: "categoryName",
-      },
-    }));
-  }
-
-  async function apiCallUpdateCategory(updatedRow) {
-    const response = await fetchWrapper({
-      method: updatedRow.newRow ? "POST" : "PATCH",
-      url: "category",
-      body: {
-        categoryID: updatedRow.categoryID,
-        categoryName: updatedRow.categoryName,
-        categoryBudget: updatedRow.categoryBudget,
-        categoryHidden: updatedRow.categoryHidden,
-        catGroupID: updatedRow.catGroupID,
-        timeOpID: updatedRow.timeOpID,
-      },
+    apiRef.current.updateRows([newCatGroup]);
+    apiRef.current.startRowEditMode({
+      id: newCatGroup.gridRowID,
+      fieldToFocus: "categoryName",
     });
-    return response;
   }
 
   async function updateCategory(updatedRow) {
@@ -143,29 +223,31 @@ export function BudgetSettings() {
 
     if (updatedRow.newRow) {
       updatedRow.newRow = false;
+      // The grid ID stays the temporary one: the row keeps its place and its
+      // undo history
       updatedRow.categoryID = response.insertId;
     }
 
     //TODO if catGroupID changed find new location to insert in the array
-    setTableData(
-      tableData.toSpliced(
-        tableData.findIndex((row) => row.id === updatedRow.id),
-        1,
-        updatedRow,
-      ),
-    );
     return updatedRow;
   }
 
   async function updateHeader(updatedRow) {
-    await fetchWrapper({
+    const response = await fetchWrapper({
       method: updatedRow.newRow ? "POST" : "PATCH",
       url: "category/group",
       body: {
         catGroupName: updatedRow.categoryName,
-        catGroupID: updatedRow.catGroupID,
+        catGroupID: updatedRow.newRow ? undefined : updatedRow.catGroupID,
       },
     });
+    if (updatedRow.newRow) {
+      // Now a saved group: renaming it again updates it, and envelopes can be
+      // added to it
+      updatedRow.newRow = false;
+      updatedRow.catGroupID = response.insertId;
+      revalidator.revalidate();
+    }
     return updatedRow;
   }
 
@@ -177,18 +259,21 @@ export function BudgetSettings() {
           url: "category",
           body: { id: row.categoryID, moveBalance: row.moveBalance },
         });
-      setTableData(
-        tableData.toSpliced(
-          tableData.findIndex((r) => r.id === row.id),
-          1,
-        ),
-      );
+      // Moving the balance to Available to Budget can't be undone with the
+      // envelope (the money would not come back), so that delete isn't
+      // recorded
+      if (!row.moveBalance) history.recordDelete(row);
+      apiRef.current.updateRows([
+        { gridRowID: getBudgetRowId(row), _action: "delete" },
+      ]);
+      revalidator.revalidate();
     } catch (error) {
       if (error.errorCode === 10) {
         setSelectedRow(row);
         setOpenDeleteDialog(true);
       } else {
         console.warn(error);
+        setSnackbar({ children: error.message, severity: "error" });
       }
     }
   }
@@ -300,7 +385,7 @@ export function BudgetSettings() {
         <Grid size={{ xs: 12, lg: 3 }}>
           {!isLarger && (
             <BudgetSettingsSidebar
-              tableData={tableData}
+              tableData={sidebarRows}
               apiCallUpdateCategory={apiCallUpdateCategory}
             />
           )}
@@ -311,6 +396,7 @@ export function BudgetSettings() {
             apiRef={apiRef}
             rows={tableData}
             columns={columns}
+            getRowId={getBudgetRowId}
             //autoPageSize
             autoHeight
             editMode="row"
@@ -324,15 +410,17 @@ export function BudgetSettings() {
                 addHeader,
               },
             }}
-            rowModesModel={rowModesModel}
+            historyEventHandlers={history.historyEventHandlers}
             isCellEditable={(params) =>
               !params.row.header || params.field === "categoryName"
             }
-            onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-            processRowUpdate={(updatedRow, originalRow) => {
+            processRowUpdate={async (updatedRow, originalRow) => {
               if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
                 if (updatedRow.header) return updateHeader(updatedRow);
-                else return updateCategory(updatedRow);
+                const savedRow = await updateCategory(updatedRow);
+                history.recordSave(savedRow, originalRow);
+                revalidator.revalidate();
+                return savedRow;
               } else return originalRow;
             }}
           />
@@ -342,7 +430,7 @@ export function BudgetSettings() {
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
         <MaterialToolbar />
         <BudgetSettingsSidebar
-          tableData={tableData}
+          tableData={sidebarRows}
           apiCallUpdateCategory={apiCallUpdateCategory}
         />
       </Drawer>
