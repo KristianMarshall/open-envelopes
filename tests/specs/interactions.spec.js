@@ -327,6 +327,98 @@ test("undo and redo work with the keyboard shortcuts", { tag: "@transactions" },
   await expect(memo("Weekly shop")).toBeVisible();
 });
 
+// The history is global: its buttons are in the top bar and a step runs on any
+// page (the grid shows the result when it is open)
+test("undo and redo from another page say what they did", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const memo = (text) => shopRow(page).getByRole("gridcell", { name: text, exact: true });
+
+  await startEditingShopRow(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop elsewhere");
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+
+  // Client-side navigation keeps the history
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page).not.toHaveURL(/transactions/);
+  await page.getByRole("button", { name: "Undo" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Undo edit transaction");
+
+  await undoRedo(page, "Undo");
+  await expect(page.getByRole("alert")).toHaveText("Undid: edit transaction");
+  // The page doesn't change
+  await expect(page).not.toHaveURL(/transactions/);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoRedo(page, "Redo");
+  await expect(page.getByRole("alert")).toHaveText("Redid: edit transaction");
+
+  // The grid fetches its rows when it opens; the step is still undoable there
+  await page.getByRole("link", { name: "Transactions" }).first().click();
+  await expect(memo("Weekly shop elsewhere")).toBeVisible();
+  await undoRedo(page, "Undo");
+  await expect(memo("Weekly shop")).toBeVisible();
+  await page.reload();
+  await expect(memo("Weekly shop")).toBeVisible();
+});
+
+test("Ctrl+Z works outside the grid, not in a dialog", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const memo = (text) => shopRow(page).getByRole("gridcell", { name: text, exact: true });
+
+  await startEditingShopRow(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop outside");
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+  await expect(memo("Weekly shop outside")).toBeVisible();
+
+  // A modal dialog owns the keyboard: nothing is undone behind it
+  await page.getByRole("checkbox", { name: "Select row" }).first().check();
+  await page.getByRole("button", { name: "Delete selected (1)" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const patches = [];
+  page.on("request", (request) => request.method() === "PATCH" && patches.push(request.url()));
+  await page.keyboard.press("ControlOrMeta+Z");
+  await page.waitForTimeout(300);
+  expect(patches).toEqual([]);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Focus is on the top bar, not in the grid
+  await page.getByRole("img", { name: "logo" }).click();
+  await undoRedo(page, "ControlOrMeta+Z");
+  await expect(page.getByRole("alert")).toHaveText("Undid: edit transaction");
+  await expect(memo("Weekly shop")).toBeVisible();
+});
+
+test("a step is dropped when a second session changes the row", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const memo = (text) => shopRow(page).getByRole("gridcell", { name: text, exact: true });
+
+  await startEditingShopRow(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Weekly shop mine");
+  const saved = waitForApi(page, "PATCH", "transaction");
+  await saveRowByClickingAway(page);
+  await saved;
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+
+  // The request has no tab ID, so the server tells this tab about it
+  const response = await page.request.patch("/api/transaction", {
+    data: { transactionID: 25, transactionMemo: "Weekly shop theirs" },
+  });
+  expect(response.ok()).toBe(true);
+  await expect(memo("Weekly shop theirs")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+  // Put the memo back for the tests that follow
+  await page.request.patch("/api/transaction", { data: { transactionID: 25, transactionMemo: "Weekly shop" } });
+  await expect(memo("Weekly shop")).toBeVisible();
+});
+
 test.describe("when saving an undo fails", { tag: "@transactions" }, () => {
   // The 500 this test provokes
   test.use({ allowedProblems: /HTTP 500|status of 500/ });
@@ -651,6 +743,7 @@ test.describe("deleting selected transactions", { tag: "@transactions" }, () => 
 
     // One Undo restores all three, with the same IDs and balances
     await undoRedo(page, "Undo", "POST");
+    await expect(page.getByRole("alert")).toHaveText("Undid: delete 3 transactions");
     await expect(page.getByText(/of 34$/)).toBeVisible();
     for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
     await expect.poll(() => balances(page)).toBe(before);
