@@ -22,6 +22,13 @@ import {
 import { Delete } from "@mui/icons-material";
 import { StateContext } from "../../Context";
 import { fetchWrapper } from "../../utils/api";
+import { changesOf } from "../../Undo/undoResources";
+import { push } from "../../Undo/undoStack";
+
+// Records a saved change in the undo history (the top bar). The dialog isn't a
+// grid, so the loaders' revalidation after an undo is what shows the result.
+const record = (resource, kind, entry) =>
+  push({ resource, kind, data: { entries: [entry] } });
 
 function TypeToggle({ label, value, onChange }) {
   return (
@@ -162,23 +169,44 @@ export default function NetWorthSettings({ open, onClose }) {
     }
   }
 
-  const updateAccount = (account, accountInNetWorth) =>
-    save({
+  async function updateAccount(account, accountInNetWorth) {
+    const key = `account-${account.accountID}`;
+    const before = {
+      accountID: account.accountID,
+      accountInNetWorth: Boolean(withOverrides(account, key).accountInNetWorth),
+    };
+    const saved = { ...before, accountInNetWorth };
+    const response = await save({
       method: "PATCH",
       url: "account",
-      body: { accountID: account.accountID, accountInNetWorth },
-      key: `account-${account.accountID}`,
+      body: saved,
+      key,
       override: { accountInNetWorth },
     });
+    if (response)
+      record("accountNetWorth", "edit", {
+        id: account.accountID,
+        row: saved,
+        changes: changesOf("accountNetWorth", saved, before),
+      });
+  }
 
-  const updateItem = (item, changes) =>
-    save({
+  async function updateItem(item, changes) {
+    const response = await save({
       method: "PATCH",
       url: "networth/category",
       body: { netWorthCatID: item.netWorthCatID, ...changes },
       key: `item-${item.netWorthCatID}`,
       override: changes,
     });
+    const saved = { ...item, ...changes };
+    if (response)
+      record("netWorthCategory", "edit", {
+        id: item.netWorthCatID,
+        row: saved,
+        changes: changesOf("netWorthCategory", saved, item),
+      });
+  }
 
   async function addItem() {
     const name = newName.trim();
@@ -188,19 +216,37 @@ export default function NetWorthSettings({ open, onClose }) {
       url: "networth/category",
       body: { netWorthCatName: name, netWorthCatType: newType },
     });
-    if (response) setNewName("");
+    if (!response) return;
+    setNewName("");
+    record("netWorthCategory", "create", {
+      id: response.insertId,
+      index: -1,
+      row: {
+        netWorthCatID: response.insertId,
+        netWorthCatName: name,
+        netWorthCatType: newType,
+        netWorthCatHidden: 0,
+        netWorthCatDeleted: 0,
+      },
+    });
   }
 
   async function deleteItem() {
     const item = itemToDelete;
     setItemToDelete(null);
-    await save({
+    const response = await save({
       method: "DELETE",
       url: "networth/category",
       body: { id: item.netWorthCatID },
       key: `item-${item.netWorthCatID}`,
       override: { netWorthCatDeleted: true },
     });
+    if (response)
+      record("netWorthCategory", "delete", {
+        id: item.netWorthCatID,
+        index: -1,
+        row: item,
+      });
   }
 
   return (

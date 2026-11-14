@@ -1,6 +1,6 @@
 // The envelope API calls the undo history uses, and its resource (the table is
 // `category`, the name its SSE events carry). Registered when the app starts
-// (see `index.js`). Group rows are not recorded (see BudgetSettings).
+// (see `index.js`). Added groups are not recorded (see BudgetSettings).
 import { fetchWrapper } from "../../utils/api";
 import {
   defineUndoResource,
@@ -11,11 +11,11 @@ import { deleteCatTransfer } from "./categoryTransfer";
 
 // The envelope as the API takes it. A new one has no ID yet (its categoryID
 // is a temporary grid ID); a restored one passes `newRow: false` and keeps its
-// old ID
+// old ID. The Dashboard's rows call the name `Envelope`
 function categoryBody(row) {
   return {
     categoryID: row.newRow ? undefined : row.categoryID,
-    categoryName: row.categoryName,
+    categoryName: row.categoryName ?? row.Envelope,
     categoryBudget: row.categoryBudget,
     categoryHidden: row.categoryHidden,
     catGroupID: row.catGroupID,
@@ -24,7 +24,7 @@ function categoryBody(row) {
 }
 
 // POSTs a new envelope (`newRow`) and PATCHes a saved one. Also used by the
-// Budget Config sidebar, for the Available to Budget envelope
+// Dashboard and by the Budget Config sidebar (Available to Budget)
 export const apiCallUpdateCategory = (updatedRow) =>
   fetchWrapper({
     method: updatedRow.newRow ? "POST" : "PATCH",
@@ -43,7 +43,7 @@ const restoreCategory = (row) =>
 
 // With `row.moveBalance` the server also moves the balance to Available to
 // Budget with a transfer, and its ID is left on the row (see `deleteMoved`)
-const removeCategory = async (row) => {
+export const removeCategory = async (row) => {
   const response = await fetchWrapper({
     method: "DELETE",
     url: "category",

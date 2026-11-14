@@ -116,9 +116,13 @@ export function BudgetSettings() {
     isRemoved: (data) => Boolean(data.categoryDeleted),
     fetchRow: fetchCategoryRow,
   });
-  // Undo and redo (the top bar): edits, added envelopes and deleted envelopes.
-  // Group rows are not covered
+  // Undo and redo (the top bar): edits, added envelopes, deleted envelopes
+  // (also with the balance moved) and renamed groups (not an added group)
   const history = useUndoGrid("category", apiRef, {
+    getRowId: getBudgetRowId,
+    isNewRow: isNewBudgetRow,
+  });
+  const groupHistory = useUndoGrid("catGroup", apiRef, {
     getRowId: getBudgetRowId,
     isNewRow: isNewBudgetRow,
   });
@@ -374,7 +378,13 @@ export function BudgetSettings() {
             }
             processRowUpdate={async (updatedRow, originalRow) => {
               if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-                if (updatedRow.header) return updateHeader(updatedRow);
+                if (updatedRow.header) {
+                  const savedHeader = await updateHeader(updatedRow);
+                  // A new group can't be undone (no way to delete one)
+                  if (!originalRow.newRow)
+                    groupHistory.recordSave(savedHeader, originalRow);
+                  return savedHeader;
+                }
                 const savedRow = await updateCategory(updatedRow);
                 history.recordSave(savedRow, originalRow);
                 revalidator.revalidate();

@@ -6,3 +6,6 @@ import "./category";
 import "./categoryTransfer";
 import "./netWorth";
 import "./vendor";
+import "./categoryGroup";
+import "./accountNetWorth";
+import "./netWorthCategory";
