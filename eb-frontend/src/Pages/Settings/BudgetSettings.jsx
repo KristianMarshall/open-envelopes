@@ -27,6 +27,7 @@ import {
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { apiCallUpdateCategory } from "../../Undo/resources/category";
+import { push } from "../../Undo/undoStack";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
@@ -116,7 +117,7 @@ export function BudgetSettings() {
     fetchRow: fetchCategoryRow,
   });
   // Undo and redo (the top bar): edits, added envelopes and deleted envelopes.
-  // Group rows are not covered, nor a delete that moved the envelope's balance
+  // Group rows are not covered
   const history = useUndoGrid("category", apiRef, {
     getRowId: getBudgetRowId,
     isNewRow: isNewBudgetRow,
@@ -198,16 +199,29 @@ export function BudgetSettings() {
 
   async function deleteCategory(row) {
     try {
-      if (!row.newRow)
-        await fetchWrapper({
-          method: "DELETE",
-          url: "category",
-          body: { id: row.categoryID, moveBalance: row.moveBalance },
-        });
-      // Moving the balance to Available to Budget can't be undone with the
-      // envelope (the money would not come back), so that delete isn't
-      // recorded
+      const response = row.newRow
+        ? undefined
+        : await fetchWrapper({
+            method: "DELETE",
+            url: "category",
+            body: { id: row.categoryID, moveBalance: row.moveBalance },
+          });
       if (!row.moveBalance) history.recordDelete(row);
+      else if (response?.transferID)
+        // One step: undo restores the envelope and deletes the balance
+        // transfer the delete made (see `deleteMoved` in resources/category.js)
+        push({
+          resource: "category",
+          kind: "deleteMoved",
+          data: {
+            entry: {
+              id: getBudgetRowId(row),
+              index: apiRef.current.getAllRowIds().indexOf(getBudgetRowId(row)),
+              row: { ...row, moveBalance: undefined },
+            },
+            transferID: response.transferID,
+          },
+        });
       apiRef.current.updateRows([
         { gridRowID: getBudgetRowId(row), _action: "delete" },
       ]);

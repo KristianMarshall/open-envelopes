@@ -1,9 +1,13 @@
 // The envelope API calls the undo history uses, and its resource (the table is
 // `category`, the name its SSE events carry). Registered when the app starts
-// (see `index.js`). Group rows and an envelope delete that moved its balance
-// are not recorded (see BudgetSettings).
+// (see `index.js`). Group rows are not recorded (see BudgetSettings).
 import { fetchWrapper } from "../../utils/api";
-import { defineUndoResource } from "../undoResources";
+import {
+  defineUndoResource,
+  removeRows,
+  restoreRows,
+} from "../undoResources";
+import { deleteCatTransfer } from "./categoryTransfer";
 
 // The envelope as the API takes it. A new one has no ID yet (its categoryID
 // is a temporary grid ID); a restored one passes `newRow: false` and keeps its
@@ -37,12 +41,16 @@ const restoreCategory = (row) =>
     body: categoryBody({ ...row, newRow: false }),
   });
 
-const removeCategory = (row) =>
-  fetchWrapper({
+// With `row.moveBalance` the server also moves the balance to Available to
+// Budget with a transfer, and its ID is left on the row (see `deleteMoved`)
+const removeCategory = async (row) => {
+  const response = await fetchWrapper({
     method: "DELETE",
     url: "category",
-    body: { id: row.categoryID },
+    body: { id: row.categoryID, moveBalance: row.moveBalance },
   });
+  if (row.moveBalance) row.transferID = response.transferID;
+};
 
 defineUndoResource("category", {
   idField: "categoryID",
@@ -51,4 +59,35 @@ defineUndoResource("category", {
   restore: restoreCategory,
   remove: removeCategory,
   labels: { one: "envelope", many: "envelopes" },
+  kinds: {
+    // An envelope deleted with its balance moved to Available to Budget:
+    // `{ entry, transferID }`, the entry as in the row kinds (without
+    // `moveBalance`) and the transfer the delete made. Undo restores the
+    // envelope and deletes the transfer, so the money is where it was.
+    deleteMoved: {
+      verb: "delete",
+      undo: async (resource, { entry, transferID }) => {
+        await restoreRows(resource, [entry]);
+        await deleteCatTransfer({ catTranID: transferID }).catch(
+          async (error) => {
+            await removeRows(resource, [entry]);
+            throw error;
+          },
+        );
+      },
+      // The delete makes a new transfer, so the step's ID is updated
+      redo: async (resource, data) => {
+        const entry = {
+          ...data.entry,
+          row: { ...data.entry.row, moveBalance: true },
+        };
+        await removeRows(resource, [entry]);
+        data.transferID = entry.row.transferID;
+      },
+      touches: ({ entry, transferID }) => [
+        { table: "category", id: entry.row.categoryID },
+        { table: "categoryTransfer", id: transferID },
+      ],
+    },
+  },
 });

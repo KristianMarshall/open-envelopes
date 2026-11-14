@@ -663,6 +663,46 @@ test("a deleted transaction can be restored and edited, and the edit undone", { 
   await expect(page.getByText(/of 35$/)).toBeVisible();
 });
 
+test("a split is undone and redone as one step", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 35);
+  const transactions = async () => getJson(page, "transaction");
+  const shop = async () => (await transactions()).find((t) => t.transactionID === 25);
+  const before = await shop();
+  expect(before.transactionAmt).toBe(-126.34);
+
+  await shopRow(page).getByRole("button", { name: "more" }).click();
+  const halved = waitForApi(page, "PATCH", "transaction");
+  const created = waitForApi(page, "POST", "transaction");
+  await page.getByRole("menuitem", { name: "Split" }).click();
+  await halved;
+  const { insertId } = await (await created).json();
+  await expect(page.getByText(/of 36$/)).toBeVisible();
+  expect(await shop()).toMatchObject({ transactionAmt: -63.17, transactionMemo: `${before.transactionMemo}(split)` });
+  const other = (await transactions()).find((t) => t.transactionID === insertId);
+  expect(other).toMatchObject({ transactionAmt: -63.17, transactionMemo: `${before.transactionMemo}(split)`, categoryID: before.categoryID });
+
+  // Both halves go with one Undo, with the new row still being edited
+  await undoRedo(page, "Undo", "DELETE");
+  await expect(page.getByRole("alert")).toHaveText("Undid: split transaction");
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+  expect(await shop()).toEqual(before);
+  expect((await transactions()).find((t) => t.transactionID === insertId)).toBeUndefined();
+  await expect(shopRow(page).getByRole("gridcell", { name: "$126.34" })).toBeVisible();
+
+  // Redo brings the new row back under its ID
+  await undoRedo(page, "Redo", "POST");
+  await expect(page.getByRole("alert")).toHaveText("Redid: split transaction");
+  await expect(page.getByText(/of 36$/)).toBeVisible();
+  expect(await shop()).toMatchObject({ transactionAmt: -63.17 });
+  expect((await transactions()).find((t) => t.transactionID === insertId)).toMatchObject({ transactionAmt: -63.17 });
+  await expect(page.locator(`[role="row"][data-id="${insertId}"]`)).toHaveCount(1);
+
+  // Back to the seeded data for the tests that follow
+  await undoRedo(page, "Undo", "DELETE");
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+  expect(await shop()).toEqual(before);
+});
+
 test("deleting a transaction restores the balances", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 35);
   await row(page, "Tue, Dec 20, 2022").getByRole("button", { name: "more" }).click();
@@ -3751,7 +3791,7 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     // The delete that asks first fails with this 400 before it is confirmed
     test.use({ allowedProblems: /HTTP 400|status of 400/ });
 
-    test("is not brought back by undo: its balance has moved", async ({ page }) => {
+    test("is deleted with its balance moved, and undo and redo move it back and forth", async ({ page }) => {
       const created = await page.request.post("/api/category", {
         data: { categoryName: "Scratch Balance", catGroupID: 4, categoryBudget: 0 },
       });
@@ -3771,9 +3811,32 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
       await page.getByRole("dialog", { name: "Envelope is in use" }).getByRole("button", { name: "Delete" }).click();
       await deleted;
       await expect(byId(page, insertId)).toHaveCount(0);
-      // The 25 went back to Available to Budget; undoing would not return it
+      // The 25 went back to Available to Budget
       expect(await available()).toBe(before);
-      await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+      const balanceTransfers = async () =>
+        (await getJson(page, "envelope-transfer")).filter((t) => t.fromCategoryID === insertId && t.toCategoryID === 1);
+      expect(await balanceTransfers()).toHaveLength(1);
+
+      // Undo brings the envelope back and takes the 25 out of Available again
+      await undoEnvelope(page, "Undo", "POST");
+      await expect(page.getByRole("alert")).toHaveText("Undid: delete envelope");
+      await expect(byId(page, insertId)).toContainText("Scratch Balance");
+      expect(await available()).toBe(before - 25);
+      expect(await balanceTransfers()).toHaveLength(0);
+      expect(await envelope(page, insertId)).toMatchObject({ categoryName: "Scratch Balance", categoryDeleted: 0 });
+
+      // Redo moves the balance again, with a new transfer
+      await undoEnvelope(page, "Redo", "DELETE");
+      await expect(page.getByRole("alert")).toHaveText("Redid: delete envelope");
+      await expect(byId(page, insertId)).toHaveCount(0);
+      expect(await available()).toBe(before);
+      expect(await balanceTransfers()).toHaveLength(1);
+
+      // The new transfer is the one undone next
+      await undoEnvelope(page, "Undo", "POST");
+      expect(await balanceTransfers()).toHaveLength(0);
+      await undoEnvelope(page, "Redo", "DELETE");
+      expect(await available()).toBe(before);
 
       // Remove the transfers for the tests that follow (the envelope stays, deleted)
       const transfers = (await getJson(page, "envelope-transfer")).filter(

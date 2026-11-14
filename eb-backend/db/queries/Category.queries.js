@@ -107,8 +107,9 @@ async function deleteCategory(body, triggeringSessionID) {
   );
   if (!category[0]) throw new ApiError(404, "Category not found");
 
+  let transferID; // the balance transfer's ID, for the response
   if (moveBalance) {
-    await createCatTransfer(
+    const transfer = await createCatTransfer(
       {
         catTranDate: DateTime.now().toISODate(),
         catTranAmt: category[0].Balance,
@@ -118,6 +119,7 @@ async function deleteCategory(body, triggeringSessionID) {
       },
       triggeringSessionID
     );
+    transferID = transfer.insertId;
   }
 
   if (
@@ -147,7 +149,7 @@ async function deleteCategory(body, triggeringSessionID) {
       );
     else throw error;
   }
-  return result;
+  return { ...result, transferID };
 }
 
 function createCategoryGroup(catGroup, triggeringSessionID) {
