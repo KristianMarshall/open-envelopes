@@ -82,10 +82,18 @@ SDK.
   one copy (see "DataGrid" in `AGENTS.md`). So adopting it means bumping the
   grid, pickers and charts from 9.17 to 9.18 first, as its own commit with a
   full test run.
-- `ai` 7 and `oidc-provider` 9 are ESM-only; the backend is CommonJS. Node 24
-  can `require()` them. Phase 0 confirms it; `await import()` is the fallback.
-  The MCP packages ship CommonJS builds. `ai` 7 needs Node 22 or newer (we
+- `ai` 7 and `oidc-provider` 9 are ESM-only; the backend is CommonJS.
+  Checked 2026-11-14: every package in this plan loads with a plain
+  `require()` (Node's `require(esm)`, on by default since 22.12), so the
+  backend stays CommonJS. `oidc-provider`'s class is
+  `require("oidc-provider").default`. `ai` 7 needs Node 22 or newer (we
   use 24).
+- Converting the backend to ESM is not part of this plan. It would touch
+  all 41 files that use `require`, the `__dirname` reads in `db/db.js`, and
+  the e2e clock preload (`tests/support/fixed-clock.cjs`): that patches the
+  CommonJS build of Luxon, and ESM `import` loads Luxon's separate ESM
+  build, so the pinned test date would silently stop applying. If it is ever
+  wanted, it is its own change with its own full test run.
 - The MCP SDK's own authorization-server helpers are frozen in a legacy
   package; its docs say to use a dedicated identity provider. That is why a
   separate library is needed for that half.
