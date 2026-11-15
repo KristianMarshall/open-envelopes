@@ -42,6 +42,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@ai-sdk/openai@npm:4.0.118":
+  version: 4.0.118
+  resolution: "@ai-sdk/openai@npm:4.0.118"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.38"
+    "@ai-sdk/provider-utils": "npm:5.0.81"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/301072cfac417da2ce0277228cfc691351a8934478f08ff8e256d6eb8e7c3352a04456fa0512b1be652f4eb64145d12dcafe74c82cefe1f8a9e88ead96570180
+  languageName: node
+  linkType: hard
+
 "@ai-sdk/provider-utils@npm:5.0.81":
   version: 5.0.81
   resolution: "@ai-sdk/provider-utils@npm:5.0.81"
@@ -1138,6 +1150,7 @@ __metadata:
   resolution: "envelope-budget-backend@workspace:."
   dependencies:
     "@ai-sdk/anthropic": "npm:4.0.105"
+    "@ai-sdk/openai": "npm:4.0.118"
     "@ai-sdk/openai-compatible": "npm:3.0.92"
     "@eslint/js": "npm:^10.0.1"
     "@modelcontextprotocol/express": "npm:2.0.2"

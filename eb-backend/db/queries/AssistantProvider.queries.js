@@ -42,6 +42,13 @@ const price = (value, name) => {
   return number;
 };
 
+const reasoningEffort = (value, name) => {
+  const supported = ["none", "low", "medium", "high", "xhigh", "max"];
+  if (!supported.includes(value))
+    throw new ApiError(400, `${name} must be ${supported.join(", ")}.`);
+  return value;
+};
+
 const providerColumns = {
   providerName: text(100, { allowEmpty: false }),
   providerKind: kind,
@@ -55,6 +62,7 @@ const modelColumns = {
   modelPriceInput: nullable(price),
   modelPriceOutput: nullable(price),
   modelPriceCached: nullable(price),
+  modelReasoningEffort: nullable(reasoningEffort),
 };
 
 /**
@@ -127,7 +135,8 @@ async function getProviders() {
 function getModelRows() {
   return querySql(
     `SELECT m.modelID, m.modelName, m.modelLabel, m.modelPriceInput,
-            m.modelPriceOutput, m.modelPriceCached, p.providerID,
+            m.modelPriceOutput, m.modelPriceCached, m.modelReasoningEffort,
+            p.providerID,
             p.providerName, p.providerKind, p.providerBaseURL,
             p.providerKeyCipher, p.providerKeyIV, p.providerKeyTag
      FROM assistantModel m JOIN assistantProvider p USING (providerID)

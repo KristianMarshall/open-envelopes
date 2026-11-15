@@ -6,6 +6,7 @@ const {
   publicModel,
   chooseModel,
   modelSettings,
+  isAzureOpenAIBaseURL,
 } = require("../Assistant/model");
 const { encryptKey } = require("../Assistant/secrets");
 
@@ -32,6 +33,37 @@ test("openai-compatible needs a base URL and a model, but no key", () => {
   });
   assert.equal(model.name, "llama3.1");
   assert.equal(model.id, "env");
+});
+
+test("Azure OpenAI uses the Responses API while other compatible endpoints remain on Chat Completions", () => {
+  assert.equal(isAzureOpenAIBaseURL("https://resource.openai.azure.com/openai/v1"), true);
+  assert.equal(isAzureOpenAIBaseURL("https://resource.services.ai.azure.com/openai/v1"), true);
+  assert.equal(isAzureOpenAIBaseURL("https://api.openai.com/v1"), false);
+  const azure = modelSettings({
+    kind: "openai-compatible",
+    name: "gpt-6-luna",
+    baseURL: "https://resource.services.ai.azure.com/openai/v1",
+    apiKey: "test-key",
+    reasoningEffort: "low",
+  });
+  assert.equal(azure.model.provider, "openai.responses");
+  assert.equal(azure.model.modelId, "gpt-6-luna");
+  assert.deepEqual(azure.providerOptions, { openai: { reasoningEffort: "low" } });
+  const azureDefault = modelSettings({
+    kind: "openai-compatible",
+    name: "gpt-6-luna",
+    baseURL: "https://resource.services.ai.azure.com/openai/v1",
+  });
+  assert.equal(azureDefault.providerOptions, undefined);
+  const compatible = modelSettings({ kind: "openai-compatible", name: "llama", baseURL: "http://localhost:11434/v1" });
+  assert.equal(compatible.model.provider, "assistant.chat");
+  const compatibleWithEffort = modelSettings({
+    kind: "openai-compatible",
+    name: "reasoning-model",
+    baseURL: "http://localhost:11434/v1",
+    reasoningEffort: "high",
+  });
+  assert.deepEqual(compatibleWithEffort.providerOptions, { assistant: { reasoningEffort: "high" } });
 });
 
 const entries = [

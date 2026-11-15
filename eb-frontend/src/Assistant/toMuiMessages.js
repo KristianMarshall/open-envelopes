@@ -38,9 +38,10 @@ const toMuiPart = (part) => {
  * @param {boolean} isStreaming - whether the last one is still arriving
  */
 export const toMuiMessages = (messages, isStreaming) =>
-  messages.map(({ id, role, parts }, index) => ({
+  messages.map(({ id, role, parts, metadata }, index) => ({
     id,
     role,
     parts: parts.map(toMuiPart),
+    metadata,
     status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
   }));

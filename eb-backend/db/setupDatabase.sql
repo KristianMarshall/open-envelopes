@@ -214,5 +214,6 @@ CREATE TABLE assistantModel
 	modelLabel			VARCHAR(100)	NOT NULL,
 	modelPriceInput		DECIMAL(10, 4),
 	modelPriceOutput	DECIMAL(10, 4),
-	modelPriceCached	DECIMAL(10, 4)
+	modelPriceCached	DECIMAL(10, 4),
+	modelReasoningEffort	VARCHAR(20)
 );

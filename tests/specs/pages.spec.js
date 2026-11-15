@@ -311,6 +311,33 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     await expect(panel(page).getByText("Chequing")).toBeHidden();
   });
 
+  test("the drawer can be resized with the pointer and keyboard, and remembers its width", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    const handle = panel(page).getByRole("separator", { name: "Resize assistant panel" });
+    const initialWidth = Number(await handle.getAttribute("aria-valuenow"));
+    const bounds = await handle.boundingBox();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x - 64, bounds.y + bounds.height / 2);
+    await page.mouse.up();
+    await expect
+      .poll(async () => Number(await handle.getAttribute("aria-valuenow")))
+      .toBeGreaterThan(initialWidth + 32);
+
+    const pointerWidth = Number(await handle.getAttribute("aria-valuenow"));
+    await handle.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(handle).toHaveAttribute("aria-valuenow", String(pointerWidth - 16));
+    const savedWidth = await handle.getAttribute("aria-valuenow");
+
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(
+      panel(page).getByRole("separator", { name: "Resize assistant panel" }),
+    ).toHaveAttribute("aria-valuenow", savedWidth);
+  });
+
   test("the conversation survives navigating and closing; New chat clears it", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open assistant" }).click();

@@ -292,6 +292,17 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     }
   });
 
+  test("chat accepts a conversation larger than the default JSON body limit", async ({ request }) => {
+    const response = await send(
+      request,
+      "POST",
+      "assistant/chat",
+      question("x".repeat(105 * 1024)),
+    );
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain('"modelID":"env"');
+  });
+
   test("the providers list holds the server's model and never a key", async ({ request }) => {
     const { providers, canStoreKeys } = await getJson(request, "assistant/providers");
     // The e2e backend sets ASSISTANT_SECRET_KEY (a refused key without one is a unit test)
@@ -314,6 +325,7 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       [{ ...good, models: [{ modelName: "m" }] }, /modelLabel/],
       [{ ...good, models: [{ modelName: "m", modelLabel: "M", modelPriceInput: -1 }] }, /modelPriceInput/],
       [{ ...good, models: [{ modelName: "m", modelLabel: "M", modelPriceOutput: "x" }] }, /modelPriceOutput/],
+      [{ ...good, models: [{ modelName: "m", modelLabel: "M", modelReasoningEffort: "invalid" }] }, /modelReasoningEffort/],
       [{ ...good, providerKind: "openai-compatible" }, /base URL/],
     ];
     for (const [body, message] of bad)
@@ -372,8 +384,8 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       await expectRefused(await send(request, "POST", "assistant/chat", { ...good, messages }), /messages/, JSON.stringify(messages));
     const tooMany = Array.from({ length: 61 }, (_, index) => ({ ...good.messages[0], id: `u${index}` }));
     await expectRefused(await send(request, "POST", "assistant/chat", { ...good, messages: tooMany }), /messages/, "61 messages");
-    // Over the JSON body limit
-    expect((await send(request, "POST", "assistant/chat", question("x".repeat(200_000)))).status()).toBe(413);
+    // Over the chat route's 1 MB JSON body limit
+    expect((await send(request, "POST", "assistant/chat", question("x".repeat(1_100_000)))).status()).toBe(413);
   });
 });
 

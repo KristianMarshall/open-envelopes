@@ -25,6 +25,7 @@ const newModel = () => ({
   modelName: "",
   modelLabel: "",
   prices: ["", "", ""],
+  reasoningEffort: "",
 });
 
 const modelToForm = (model) => ({
@@ -32,6 +33,7 @@ const modelToForm = (model) => ({
   modelID: model.modelID,
   modelName: model.modelName,
   modelLabel: model.modelLabel,
+  reasoningEffort: model.modelReasoningEffort ?? "",
   prices: [model.modelPriceInput, model.modelPriceOutput, model.modelPriceCached].map(
     (price) => (price === null ? "" : String(price)),
   ),
@@ -41,6 +43,15 @@ const modelToForm = (model) => ({
 const toPrice = (text) => (text.trim() === "" ? null : Number(text));
 
 const PRICE_FIELDS = ["Input $/M", "Output $/M", "Cached $/M"];
+const REASONING_EFFORTS = [
+  { value: "", label: "Provider default" },
+  { value: "none", label: "None" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "xhigh", label: "Extra high" },
+  { value: "max", label: "Max" },
+];
 
 export default function ProviderDialog({ provider, canStoreKeys, onClose, onSaved }) {
   const [name, setName] = useState(provider?.providerName ?? "");
@@ -86,6 +97,8 @@ export default function ProviderDialog({ provider, canStoreKeys, onClose, onSave
         modelPriceInput: toPrice(model.prices[0]),
         modelPriceOutput: toPrice(model.prices[1]),
         modelPriceCached: toPrice(model.prices[2]),
+        modelReasoningEffort:
+          kind === "openai-compatible" ? model.reasoningEffort || null : null,
       })),
     };
     if (key) body.providerKey = key;
@@ -118,7 +131,7 @@ export default function ProviderDialog({ provider, canStoreKeys, onClose, onSave
             label="Kind"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
-            helperText="OpenAI-compatible covers OpenAI, Ollama and Azure's v1 endpoint."
+            helperText="OpenAI-compatible covers OpenAI, Ollama and Azure's v1 endpoint; Azure uses the Responses API automatically."
           >
             <MenuItem value="anthropic">Anthropic</MenuItem>
             <MenuItem value="openai-compatible">OpenAI-compatible</MenuItem>
@@ -200,6 +213,22 @@ export default function ProviderDialog({ provider, canStoreKeys, onClose, onSave
                   />
                 ))}
               </Stack>
+              {kind === "openai-compatible" && (
+                <TextField
+                  select
+                  size="small"
+                  label="Reasoning effort"
+                  value={model.reasoningEffort}
+                  onChange={(e) => changeModel(index, { reasoningEffort: e.target.value })}
+                  helperText="Provider defaults and supported levels vary by model."
+                >
+                  {REASONING_EFFORTS.map((effort) => (
+                    <MenuItem key={effort.value} value={effort.value}>
+                      {effort.label}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
             </Stack>
           ))}
           <Button startIcon={<Add />} onClick={() => setModels((current) => [...current, newModel()])} sx={{ alignSelf: "flex-start" }}>

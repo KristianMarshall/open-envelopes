@@ -42,6 +42,7 @@ import {
   ChatComposerSendButton,
   ChatComposerToolbar,
   ChatMessageContent,
+  ReasoningPart,
   useMessageContext,
 } from "#mui-x/chat";
 import { StateContext } from "../Context";
@@ -50,15 +51,21 @@ import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import ModelPicker from "./ModelPicker";
 import { storedModelID, storeModelID } from "./modelChoice";
+import { reasoningTitle } from "./reasoningTitle";
 import { toMuiMessages } from "./toMuiMessages";
 import useAssistantUndo from "./useAssistantUndo";
+import {
+  clampAssistantDrawerWidth,
+  maxAssistantDrawerWidth,
+  MIN_ASSISTANT_DRAWER_WIDTH,
+  readAssistantDrawerWidth,
+  storeAssistantDrawerWidth,
+} from "./assistantDrawerWidth";
 import {
   conversationTotals,
   formatCost,
   formatTokens,
 } from "./usage";
-
-const DRAWER_WIDTH = 380;
 
 // A change's card keeps the raw arguments collapsed: its title says it
 const messageContent = {
@@ -69,6 +76,85 @@ const messageContent = {
       },
     },
   },
+};
+
+const ReasoningRoot = (props) => (
+  <Box
+    component="details"
+    {...props}
+    sx={{ my: 0.5, fontSize: "caption.fontSize" }}
+  />
+);
+
+const ReasoningSummary = ({ children, title, ...props }) => (
+  <Box
+    component="summary"
+    {...props}
+    title={title}
+    sx={{
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 0.625,
+      maxWidth: "100%",
+      py: 0.25,
+      color: "text.secondary",
+      cursor: "pointer",
+      userSelect: "none",
+      listStyleType: "none",
+      "&::-webkit-details-marker, &::marker": { display: "none" },
+      "&::after": {
+        content: '""',
+        display: "inline-block",
+        width: 5,
+        height: 5,
+        borderRight: "1.25px solid currentColor",
+        borderBottom: "1.25px solid currentColor",
+        transform: "rotate(-45deg)",
+        transition: "transform 150ms ease",
+        flexShrink: 0,
+        ml: 0.25,
+        opacity: 0.7,
+      },
+      "details[open] > &::after": { transform: "rotate(45deg)" },
+      "&:hover::after": { opacity: 1 },
+    }}
+  >
+    <Box
+      component="span"
+      sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+    >
+      {title || children}
+    </Box>
+  </Box>
+);
+
+const ReasoningContent = (props) => (
+  <Box
+    component="div"
+    {...props}
+    sx={{
+      mt: 0.5,
+      ml: 1,
+      pl: 1.25,
+      borderLeft: 1,
+      borderColor: "divider",
+      fontSize: "body2.fontSize",
+      color: "text.secondary",
+      whiteSpace: "pre-wrap",
+      lineHeight: 1.6,
+    }}
+  />
+);
+
+const partRenderers = {
+  reasoning: ({ part, ...props }) => (
+    <ReasoningPart
+      {...props}
+      part={part}
+      slots={{ root: ReasoningRoot, summary: ReasoningSummary, content: ReasoningContent }}
+      slotProps={{ summary: { title: reasoningTitle(part.text) } }}
+    />
+  ),
 };
 
 // The whole conversation goes with every request, with the user's local date
@@ -141,6 +227,9 @@ function MessageContentWithUsage(props) {
 export default function AssistantPanel({ open, onClose }) {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down(LIST_VIEW_BREAKPOINT));
+  const [drawerWidth, setDrawerWidth] = useState(readAssistantDrawerWidth);
+  const drawerWidthRef = useRef(drawerWidth);
+  const resizeStartRef = useRef(null);
   const { setSnackbar } = use(StateContext);
   const chat = useChat({
     transport,
@@ -199,6 +288,56 @@ export default function AssistantPanel({ open, onClose }) {
     }
   };
   const isStreaming = chat.status === "submitted" || chat.status === "streaming";
+
+  const updateDrawerWidth = (width) => {
+    const nextWidth = clampAssistantDrawerWidth(width, window.innerWidth);
+    drawerWidthRef.current = nextWidth;
+    setDrawerWidth(nextWidth);
+  };
+  const startDrawerResize = (event) => {
+    if (event.button !== 0) return;
+    resizeStartRef.current = {
+      pointerX: event.clientX,
+      width: clampAssistantDrawerWidth(drawerWidthRef.current, window.innerWidth),
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  const moveDrawerResize = (event) => {
+    if (!resizeStartRef.current) return;
+    updateDrawerWidth(
+      resizeStartRef.current.width + resizeStartRef.current.pointerX - event.clientX,
+    );
+  };
+  const finishDrawerResize = () => {
+    if (!resizeStartRef.current) return;
+    resizeStartRef.current = null;
+    storeAssistantDrawerWidth(drawerWidthRef.current);
+  };
+  const resizeDrawerByKeyboard = (event) => {
+    const step = event.shiftKey ? 64 : 16;
+    const width = clampAssistantDrawerWidth(drawerWidthRef.current, window.innerWidth);
+    let nextWidth;
+    switch (event.key) {
+      case "ArrowLeft":
+        nextWidth = width + step;
+        break;
+      case "ArrowRight":
+        nextWidth = width - step;
+        break;
+      case "Home":
+        nextWidth = MIN_ASSISTANT_DRAWER_WIDTH;
+        break;
+      case "End":
+        nextWidth = maxAssistantDrawerWidth(window.innerWidth);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    updateDrawerWidth(nextWidth);
+    storeAssistantDrawerWidth(drawerWidthRef.current);
+  };
 
   // The adapter is created once and reads the latest chat through a ref
   const chatRef = useRef(chat);
@@ -317,6 +456,7 @@ export default function AssistantPanel({ open, onClose }) {
         <ChatBox
           adapter={adapter}
           messages={messages}
+          partRenderers={partRenderers}
           slots={slots}
           slotProps={slotProps}
           features={{ attachments: false, conversationHeader: false }}
@@ -358,7 +498,7 @@ export default function AssistantPanel({ open, onClose }) {
       open={open}
       sx={{
         flexShrink: 0,
-        width: open ? DRAWER_WIDTH : 0,
+        width: open ? `min(${drawerWidth}px, 80vw)` : 0,
         transition: theme.transitions.create("width", {
           duration: theme.transitions.duration.shortest,
         }),
@@ -367,12 +507,55 @@ export default function AssistantPanel({ open, onClose }) {
         paper: {
           role: "complementary",
           "aria-label": "Assistant",
-          sx: { width: DRAWER_WIDTH, maxWidth: "100vw" },
+          sx: { width: drawerWidth, maxWidth: "80vw" },
         },
       }}
     >
       <Toolbar />
-      {content}
+      <Box sx={{ display: "flex", flexGrow: 1, minHeight: 0, minWidth: 0 }}>
+        <Box
+          role="separator"
+          aria-label="Resize assistant panel"
+          aria-orientation="vertical"
+          aria-valuemin={MIN_ASSISTANT_DRAWER_WIDTH}
+          aria-valuemax={maxAssistantDrawerWidth(window.innerWidth)}
+          aria-valuenow={clampAssistantDrawerWidth(drawerWidth, window.innerWidth)}
+          tabIndex={0}
+          onPointerDown={startDrawerResize}
+          onPointerMove={moveDrawerResize}
+          onPointerUp={finishDrawerResize}
+          onPointerCancel={finishDrawerResize}
+          onKeyDown={resizeDrawerByKeyboard}
+          sx={{
+            display: "flex",
+            flex: "0 0 12px",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRight: 1,
+            borderColor: "divider",
+            cursor: "col-resize",
+            touchAction: "none",
+            userSelect: "none",
+            "&::after": {
+              width: 2,
+              height: 36,
+              borderRadius: 1,
+              bgcolor: "text.disabled",
+              content: '""',
+            },
+            "&:hover::after, &:focus-visible::after": {
+              height: 48,
+              bgcolor: "primary.main",
+            },
+            "&:focus-visible": {
+              outline: "2px solid",
+              outlineColor: "primary.main",
+              outlineOffset: -2,
+            },
+          }}
+        />
+        {content}
+      </Box>
     </Drawer>
   );
 }

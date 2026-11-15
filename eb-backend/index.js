@@ -26,6 +26,8 @@ const { default: helmet } = require("helmet");
 const app = express();
 const port = process.env.PORT;
 const corsOrigin = process.env.CORS_ORIGIN.split(",");
+const jsonParser = express.json();
+const assistantChatJsonParser = express.json({ limit: "1mb" });
 
 app.set("trust proxy", 1);
 
@@ -39,7 +41,11 @@ app.use(rateLimiter);
 
 // JSON only: form posts (urlencoded, multipart) are what another site can send
 // without a CORS preflight, and the frontend never sends them
-app.use(express.json());
+app.use((req, res, next) => {
+  // Chat sends the whole conversation; defer its larger parser until after auth.
+  if (req.method === "POST" && req.path === "/api/assistant/chat") return next();
+  jsonParser(req, res, next);
+});
 
 // Use morgan to log requests in development environment only
 if (process.env.NODE_ENV === "development") {
@@ -97,6 +103,10 @@ app.use("/api", (req, res, next) => {
 });
 
 // we now can assume the user is authenticated
+app.use("/api/assistant/chat", (req, res, next) => {
+  if (req.method !== "POST") return next();
+  assistantChatJsonParser(req, res, next);
+});
 
 app.use("/api", mcp.api);
 

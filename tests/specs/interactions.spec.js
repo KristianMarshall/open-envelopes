@@ -5088,6 +5088,8 @@ test("a provider added in Settings gives the panel a model picker with token cou
   await dialog.getByLabel("API key").fill("sk-test-1234");
   const first = dialog.getByRole("group", { name: "Model 1" });
   await first.getByLabel("Model name").fill("claude-haiku-5-5");
+  await first.getByLabel("Reasoning effort").click();
+  await page.getByRole("option", { name: "Low" }).click();
   await expect(first.getByLabel("Input $/M")).toHaveValue("0.1");
   await expect(first.getByLabel("Output $/M")).toHaveValue("0.5");
   await expect(first.getByLabel("Cached $/M")).toHaveValue("");
@@ -5104,7 +5106,10 @@ test("a provider added in Settings gives the panel a model picker with token cou
   // The key never comes back
   const { providers } = await getJson(page, "assistant/providers");
   expect(JSON.stringify(providers)).not.toContain("sk-test-1234");
-  expect(providers.find((provider) => provider.providerName === "Test Cloud")).toMatchObject({ hasKey: true, providerKeyLast4: "1234" });
+  const savedProvider = providers.find((provider) => provider.providerName === "Test Cloud");
+  expect(savedProvider).toMatchObject({ hasKey: true, providerKeyLast4: "1234" });
+  expect(savedProvider.models[0].modelReasoningEffort).toBe("low");
+  expect(savedProvider.models[1].modelReasoningEffort).toBeNull();
 
   // The panel offers the models, grouped by provider
   await page.getByRole("button", { name: "Open assistant" }).click();

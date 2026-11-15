@@ -23,6 +23,20 @@ const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
 const ENV_ID = "env";
 const ENV_PROVIDER = "From server settings";
 
+const isAzureOpenAIBaseURL = (baseURL) => {
+  try {
+    const { hostname } = new URL(baseURL);
+    return (
+      hostname === "openai.azure.com" ||
+      hostname.endsWith(".openai.azure.com") ||
+      hostname === "services.ai.azure.com" ||
+      hostname.endsWith(".services.ai.azure.com")
+    );
+  } catch {
+    return false;
+  }
+};
+
 /** The environment's model as an entry, or null while it isn't configured */
 const envModel = (env = process.env) => {
   const entry = (kind, name, rest) => ({
@@ -65,6 +79,7 @@ const rowToModel = (row) => ({
   kind: row.providerKind,
   name: row.modelName,
   baseURL: row.providerBaseURL ?? undefined,
+  reasoningEffort: row.modelReasoningEffort ?? undefined,
   key: row.providerKeyCipher
     ? {
         cipher: row.providerKeyCipher,
@@ -109,13 +124,31 @@ function modelSettings(entry, env = process.env) {
   }
   const apiKey = entry.key ? decryptKey(entry.key, env) : entry.apiKey;
   if (entry.kind === "openai-compatible") {
+    if (isAzureOpenAIBaseURL(entry.baseURL)) {
+      const { createOpenAI } = require("@ai-sdk/openai");
+      const provider = createOpenAI({
+        baseURL: entry.baseURL,
+        apiKey: apiKey || undefined,
+      });
+      return {
+        model: provider.responses(entry.name),
+        ...(entry.reasoningEffort
+          ? { providerOptions: { openai: { reasoningEffort: entry.reasoningEffort } } }
+          : {}),
+      };
+    }
     const { createOpenAICompatible } = require("@ai-sdk/openai-compatible");
     const provider = createOpenAICompatible({
       name: "assistant",
       baseURL: entry.baseURL,
       apiKey: apiKey || undefined,
     });
-    return { model: provider.chatModel(entry.name) };
+    return {
+      model: provider.chatModel(entry.name),
+      ...(entry.reasoningEffort
+        ? { providerOptions: { assistant: { reasoningEffort: entry.reasoningEffort } } }
+        : {}),
+    };
   }
   const { createAnthropic } = require("@ai-sdk/anthropic");
   const provider = createAnthropic({
@@ -141,4 +174,5 @@ module.exports = {
   publicModel,
   chooseModel,
   modelSettings,
+  isAzureOpenAIBaseURL,
 };
