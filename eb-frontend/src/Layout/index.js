@@ -9,5 +9,14 @@ export async function loader() {
   } catch (error) {
     userError = error;
   }
-  return { user, userError };
+  // Whether the budget assistant is switched on (a button shows only then)
+  let assistantEnabled = false;
+  if (!userError) {
+    try {
+      assistantEnabled = (await fetchWrapper({ url: "assistant" })).enabled;
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  return { user, userError, assistantEnabled };
 }

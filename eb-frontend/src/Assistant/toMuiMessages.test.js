@@ -1,0 +1,73 @@
+import { expect, test } from "vitest";
+import { toMuiMessages } from "./toMuiMessages";
+import { toolLabel } from "./toolLabels";
+
+const messages = [
+  { id: "u1", role: "user", parts: [{ type: "text", text: "my accounts?" }] },
+  {
+    id: "a1",
+    role: "assistant",
+    parts: [
+      { type: "step-start" },
+      {
+        type: "tool-list_accounts",
+        toolCallId: "c1",
+        state: "output-available",
+        input: {},
+        output: [{ accountID: 1 }],
+      },
+      { type: "text", text: "One account.", state: "done" },
+    ],
+  },
+];
+
+test("text and step parts pass through, a tool part gets MUI's shape and a readable name", () => {
+  const [user, assistant] = toMuiMessages(messages, false);
+  expect(user.parts).toEqual([{ type: "text", text: "my accounts?" }]);
+  expect(assistant.parts[0]).toEqual({ type: "step-start" });
+  expect(assistant.parts[1]).toEqual({
+    type: "tool",
+    toolInvocation: {
+      toolCallId: "c1",
+      toolName: "Looked up accounts",
+      state: "output-available",
+      input: {},
+      output: [{ accountID: 1 }],
+      errorText: undefined,
+    },
+  });
+  expect(assistant.parts[2].text).toBe("One account.");
+});
+
+test("only the last message streams, and only while streaming", () => {
+  expect(toMuiMessages(messages, true).map((m) => m.status)).toEqual([
+    "sent",
+    "streaming",
+  ]);
+  expect(toMuiMessages(messages, false).map((m) => m.status)).toEqual([
+    "sent",
+    "sent",
+  ]);
+});
+
+test("a dynamic tool keeps its own name; an unknown tool is shown with spaces", () => {
+  const [message] = toMuiMessages(
+    [
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          {
+            type: "dynamic-tool",
+            toolName: "some_new_tool",
+            toolCallId: "c",
+            state: "input-available",
+          },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts[0].toolInvocation.toolName).toBe("some new tool");
+  expect(toolLabel("net_worth")).toBe("Checked net worth");
+});
