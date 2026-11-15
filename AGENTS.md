@@ -136,7 +136,7 @@ Plan and reasoning: `docs/got-paid-rework.md`. Logic in `eb-backend/db/AutoCatTr
 
 ### DataGrid
 
-- Current UI dependencies are Material UI 9.5.0 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance). All `@mui/x-*` packages must resolve to the same version (check `yarn why @mui/x-internals`); two copies of the grid break its context, so bump them together.
+- Current UI dependencies are Material UI 9.5.0 and MUI X 9.18.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance). All `@mui/x-*` packages must resolve to the same version (check `yarn why @mui/x-internals`); two copies of the grid break its context, so bump them together.
 - **MUI X plan:** the app uses MUI X Premium (Data Grid Premium, Date Pickers Pro and Charts Premium) only. Community support was removed; the `mui-x-community` branch keeps the last version where the app could switch to the free packages (`VITE_MUI_X_PLAN`, `yarn test:community`, `-community` baselines), so start from it if the app ever has to go back. Use Premium-only features (formulas, aggregation, row grouping, list view, `ChartsDataProviderPremium`, ...) directly.
   - `vite.config.js` aliases `#mui-x` to `src/MuiX/` (`dataGrid.js`, `datePickers.js`, `charts.js`, `gridBulkEdit.js`, `license.js`). Import everything from those modules (`import { useGridApiRef } from "#mui-x/dataGrid"`), never from `@mui/x-*` directly; each re-exports its whole package.
   - Premium's `DataGrid` export is a stub that throws; `#mui-x/dataGrid` exports `DataGridPremium` under the name `DataGrid`, which `StripedDataGrid` renders.
