@@ -1,6 +1,8 @@
 # Budget assistant (chat, tools and MCP)
 
-Plan, 2026-11-14. Nothing is built yet. Library names and versions below were
+Plan, 2026-11-14. Phase 0 (the spike) is done: findings in
+`docs/ai-assistant-spike.md`, folded in below. The read tools of phase 1 are
+built on `feature/assistant`. Library names and versions below were
 checked on that date; the AI libraries change quickly, so phase 0 confirms
 them before anything is built on top.
 
@@ -45,21 +47,31 @@ place.
 | Job | Library | Why this one |
 | --- | --- | --- |
 | Chat UI | `@mui/x-chat` (9.0.0-alpha.22, MIT) | What was asked for. Streaming, markdown, tool calls with an approval step, conversation list, themed by our MUI theme. |
-| LLM calls, any provider | Vercel AI SDK: `ai` 7 + `@ai-sdk/anthropic` | The most used provider-neutral library. Another provider is another small package (`@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/azure`, an Ollama provider), not new code. MUI X Chat reads its stream format natively. |
+| LLM calls, any provider | Vercel AI SDK: `ai` 7 + `@ai-sdk/anthropic`; `@ai-sdk/react` (`useChat`) in the browser | The most used provider-neutral library. Another provider is another small package (`@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/azure`, an Ollama provider), not new code. MUI X Chat reads its stream format natively. |
 | Tool schemas | `zod` 4 | Both the AI SDK and the MCP SDK take zod schemas, so a tool's input is written once. |
 | MCP server | `@modelcontextprotocol/server` 2 + `/express` + `/node` | The official SDK. It serves Streamable HTTP, validates tool input and checks bearer tokens; we write no protocol code. |
 | OAuth authorization server | `oidc-provider` 9 | The certified Node library. It has what the MCP spec asks for: PKCE, resource indicators, Client ID Metadata Documents and dynamic registration. |
 
 ### The stream format decides most of it
 
-MUI X Chat's adapter returns a stream of typed chunks (`start`, `text-delta`,
-`tool-input-available`, `tool-approval-request`, `tool-output-available`,
-`finish`, ...). That format is the AI SDK's "UI message stream", and MUI ships
-`createAiSdkAdapter` for it. So the backend route is the AI SDK's `streamText`
-with our tools, piped to the response, and the frontend adapter is about ten
-lines of `fetch`. Writing our own adapter over a provider's SDK would mean
-translating every provider's events into those chunks ourselves, once per
-provider.
+The backend route is the AI SDK's `streamText` with our tools, piped to the
+response as the AI SDK's "UI message stream". Writing our own adapter over a
+provider's SDK would mean translating every provider's events ourselves, once
+per provider.
+
+In the browser, the spike found that MUI X Chat (alpha.22) can show an
+approval request but can't send the answer back or start the follow-up reply:
+its `createAiSdkAdapter` has no `addToolApprovalResponse`, and it drops the
+approval's signature. So `useChat` from `@ai-sdk/react` owns the
+conversation (sending, streaming, approvals with their signature, the
+automatic follow-up after an approval, stop) and `ChatBox` only renders it,
+through its controlled `messages` prop. The glue is about 100 lines:
+`AssistantPanel.jsx` (an adapter whose `sendMessage` calls
+`chat.sendMessage` and returns an empty stream, and whose
+`addToolApprovalResponse` calls `chat.addToolApprovalResponse`) and
+`toMuiMessages.js`, a pure function converting the AI SDK's message parts to
+MUI's (unit tested). Checked in the spike: live streaming, Approve and Deny,
+stop, errors, and a forged approval refused.
 
 ### Why not the Anthropic SDK directly
 
@@ -82,6 +94,18 @@ SDK.
   one copy (see "DataGrid" in `AGENTS.md`). So adopting it means bumping the
   grid, pickers and charts from 9.17 to 9.18 first, as its own commit with a
   full test run.
+- API names as built (the spike checked them): approval is
+  `streamText({ toolApproval: { name: "user-approval" } })`, signed with
+  `experimental_toolApprovalSecret` (a new `.env` value,
+  `ASSISTANT_APPROVAL_SECRET`); the step limit is `stopWhen: isStepCount(n)`;
+  the response is `pipeUIMessageStreamToResponse({ response, stream:
+  toUIMessageStream({ stream: result.stream, tools, originalMessages }) })`;
+  `convertToModelMessages` is async.
+- MUI's Material `ChatBox` (alpha.22) has no stop button: we add one in a
+  composer slot. Errors in the automatic follow-up after an approval reach
+  `chat.error`, not MUI, so the panel shows that itself. MUI keeps its own
+  unused copy of the messages; retry, regenerate and saved conversations go
+  through `useChat`.
 - `ai` 7 and `oidc-provider` 9 are ESM-only; the backend is CommonJS.
   Checked 2026-11-14: every package in this plan loads with a plain
   `require()` (Node's `require(esm)`, on by default since 22.12), so the
@@ -165,13 +189,14 @@ Not planned: a tool that runs raw SQL. It would bypass every rule above.
 - A model can decline a request (`stop_reason: "refusal"`); the route reports
   that as a normal chat error.
 - Writes ask first by default (a setting can turn that off, see "Decided").
-  A tool that isn't `readOnly` produces a
-  `tool-approval-request`; the chat shows what it wants to do with Approve
-  and Deny, and it runs only after Approve. MUI X Chat and the AI SDK both
-  have this flow built in.
+  A tool that isn't `readOnly` produces a `tool-approval-request`; the chat
+  shows what it wants to do with Approve and Deny, and it runs only after
+  Approve. Approvals are signed, so a client can't approve a call the server
+  didn't ask about.
 
-For tests the provider is `mock` (the AI SDK's test model), so the e2e suite
-never calls a real LLM.
+For tests the provider is `mock` (`MockLanguageModelV4` from `ai/test`,
+`Assistant/mockModel.js`, scripted on the last message), so the e2e suite
+never calls a real LLM. Tests must not assert on its tool call IDs.
 
 ## The panel
 
@@ -232,7 +257,8 @@ Work happens on a `feature/assistant` branch. Each phase is merged to `dev`
 when it is done and tested; with no API key set nothing is visible, so
 merging early is safe.
 
-**Phase 0: spike (not merged).** Prove the stack before committing to it:
+**Phase 0: spike (done, not merged; branch kept as a reference).** Proved
+the stack:
 
 - bump MUI X to 9.18 and run the full suite;
 - render `ChatBox` in a drawer with MUI's echo adapter;
@@ -324,7 +350,7 @@ Developer-days, to be corrected after phase 0:
 
 | Phase | Days |
 | --- | --- |
-| 0 Spike | 1 |
+| 0 Spike | done |
 | 1 Read-only assistant (MVP) | 3-4 |
 | 2 Changes with approval | 2-3 |
 | 3 MCP and OAuth | 4-6 |
@@ -378,6 +404,9 @@ how useful the assistant is.
   switch (`MCP_ENABLED`), off by default.
 
 ## Decided (2026-11-14)
+
+0. **`useChat` owns the chat, MUI X Chat renders it** (after the spike; the
+   fallback was making Approve a plain "approved" message).
 
 1. **The AI SDK**, not the Anthropic SDK directly.
 2. **`oidc-provider` in the backend** issues the MCP tokens.
