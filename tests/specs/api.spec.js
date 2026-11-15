@@ -274,7 +274,54 @@ test.describe("assistant", { tag: "@assistant" }, () => {
   });
 
   test("says it is switched on (the tests use the mock model)", async ({ request }) => {
-    expect(await getJson(request, "assistant")).toEqual({ enabled: true, model: "claude-sonnet-5-5", approval: "ask", mcp: true });
+    expect(await getJson(request, "assistant")).toEqual({
+      enabled: true,
+      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", prices: null }],
+      approval: "ask",
+      mcp: true,
+    });
+  });
+
+  test("an unknown model falls back to the default, and the reply carries its usage", async ({ request }) => {
+    for (const modelID of ["9999", "", 3, { id: "env" }, null]) {
+      const response = await send(request, "POST", "assistant/chat", { ...question("hello"), modelID });
+      expect(response.status(), `modelID ${JSON.stringify(modelID)}`).toBe(200);
+      const stream = await response.text();
+      expect(stream).toContain('"modelID":"env"');
+      expect(stream).toContain('"usage":{"input":5,"output":5,"cachedInput":0}');
+    }
+  });
+
+  test("the providers list holds the server's model and never a key", async ({ request }) => {
+    const { providers, canStoreKeys } = await getJson(request, "assistant/providers");
+    // The e2e backend sets ASSISTANT_SECRET_KEY (a refused key without one is a unit test)
+    expect(canStoreKeys).toBe(true);
+    expect(providers).toEqual([
+      expect.objectContaining({ providerID: "env", providerName: "From server settings", readOnly: true, hasKey: false }),
+    ]);
+    expect(JSON.stringify(providers)).not.toMatch(/Cipher|KeyIV|KeyTag/);
+  });
+
+  test("provider requests with bad values are refused", async ({ request }) => {
+    const good = { providerName: "P", providerKind: "anthropic", models: [{ modelName: "m", modelLabel: "M" }] };
+    const bad = [
+      [{ ...good, providerName: "" }, /providerName/],
+      [{ providerKind: "anthropic" }, /providerName/],
+      [{ ...good, providerKind: "gemini" }, /providerKind/],
+      [{ ...good, providerBaseURL: "ftp://x" }, /providerBaseURL/],
+      [{ ...good, providerKey: "" }, /providerKey/],
+      [{ ...good, models: "m" }, /models/],
+      [{ ...good, models: [{ modelName: "m" }] }, /modelLabel/],
+      [{ ...good, models: [{ modelName: "m", modelLabel: "M", modelPriceInput: -1 }] }, /modelPriceInput/],
+      [{ ...good, models: [{ modelName: "m", modelLabel: "M", modelPriceOutput: "x" }] }, /modelPriceOutput/],
+      [{ ...good, providerKind: "openai-compatible" }, /base URL/],
+    ];
+    for (const [body, message] of bad)
+      await expectRefused(await send(request, "POST", "assistant/providers", body), message, JSON.stringify(body));
+    await expectRefused(await send(request, "PATCH", "assistant/providers/999999", { providerName: "P" }), /exist/, "PATCH missing");
+    await expectRefused(await send(request, "PATCH", "assistant/providers/abc", { providerName: "P" }), /ID/, "PATCH bad ID");
+    await expectRefused(await send(request, "DELETE", "assistant/providers/999999"), /exist/, "DELETE missing");
+    expect((await getJson(request, "assistant/providers")).providers).toHaveLength(1);
   });
 
   test("a chat request streams the model's tool call and its answer", async ({ request }) => {

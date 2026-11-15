@@ -60,8 +60,13 @@ export async function connectedAppsLoader() {
   return { grants: await fetchWrapper({ url: "oauth/grants" }) };
 }
 
+export async function assistantLoader() {
+  return fetchWrapper({ url: "assistant/providers" });
+}
+
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
 export { DisplaySettings } from "./DisplaySettings";
 export { ConnectedApps } from "./ConnectedApps";
+export { AssistantSettings } from "./AssistantSettings";

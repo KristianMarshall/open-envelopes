@@ -143,6 +143,17 @@ export const mainRoutes = [
             },
           },
           {
+            path: "assistant",
+            errorElement: <Error />,
+            async lazy() {
+              const module = await import("../Pages/Settings");
+              return {
+                Component: module.AssistantSettings,
+                loader: module.assistantLoader,
+              };
+            },
+          },
+          {
             path: "connected-apps",
             errorElement: <Error />,
             async lazy() {

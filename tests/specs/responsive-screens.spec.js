@@ -176,6 +176,8 @@ test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
   await panel.getByRole("textbox").fill("What are my accounts?");
   await panel.getByRole("textbox").press("Enter");
   await expect(panel.getByText(/The lookup returned \d+ item/)).toBeVisible();
+  // The reply's token counts (under it and in the header) arrive with the end of the stream
+  await expect(panel.getByText("10 in · 10 out")).toHaveCount(2);
   await expectScreenshot(page, testInfo, "assistant-answer");
 
   // Leave the shared page as it was found
