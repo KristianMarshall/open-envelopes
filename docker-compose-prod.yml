@@ -14,6 +14,23 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       SESSION_SECRET: ${SESSION_SECRET}
+      # Optional; empty means off or the default (the backend treats "" as unset)
+      RATE_LIMIT: ${RATE_LIMIT:-}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
+      # Budget assistant (AGENTS.md, "Budget assistant")
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-}
+      ASSISTANT_API_KEY: ${ASSISTANT_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ASSISTANT_SECRET_KEY: ${ASSISTANT_SECRET_KEY:-}
+      ASSISTANT_RATE_LIMIT: ${ASSISTANT_RATE_LIMIT:-}
+      # MCP server: any non-empty MCP_ENABLED turns it on (leave it empty, not
+      # "false", to keep it off); PUBLIC_URL is then required
+      MCP_ENABLED: ${MCP_ENABLED:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      OAUTH_REGISTRATION_LIMIT: ${OAUTH_REGISTRATION_LIMIT:-}
     ports:
       - ${BACKEND_PORT}:${BACKEND_PORT}
     # volumes:
