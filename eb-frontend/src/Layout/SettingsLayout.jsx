@@ -1,8 +1,10 @@
 import { Tab, Tabs } from "@mui/material";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useRouteLoaderData } from "react-router";
+import { routeIds } from "../Routes/routes";
 
 export default function SettingsLayout() {
   let location = useLocation();
+  const { mcpEnabled } = useRouteLoaderData(routeIds.main);
 
   return (
     <>
@@ -40,6 +42,15 @@ export default function SettingsLayout() {
           component={Link}
           nativeButton={false}
         />
+        {mcpEnabled && (
+          <Tab
+            value={"/settings/connected-apps"}
+            label="Connected apps"
+            to={"connected-apps"}
+            component={Link}
+            nativeButton={false}
+          />
+        )}
         <Tab
           value={"/settings/display"}
           label="Display"

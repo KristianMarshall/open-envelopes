@@ -22,6 +22,7 @@ const { isEnabled, getModelSettings, modelName } = require("../Assistant/model")
 const { systemPrompt } = require("../Assistant/systemPrompt");
 const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
 const { userTable } = require("../db/queries");
+const { mcpEnabled } = require("../Assistant/mount");
 
 const MAX_MESSAGES = 60;
 const MAX_STEPS = 8;
@@ -49,6 +50,7 @@ router.get(
       enabled,
       model: enabled ? modelName() : null,
       approval: await userTable.getAssistantApproval(req.user.userID),
+      mcp: mcpEnabled(),
     });
   }),
 );

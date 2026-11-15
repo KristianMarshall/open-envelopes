@@ -56,7 +56,12 @@ export async function vendorLoader() {
   return { vendors };
 }
 
+export async function connectedAppsLoader() {
+  return { grants: await fetchWrapper({ url: "oauth/grants" }) };
+}
+
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
 export { DisplaySettings } from "./DisplaySettings";
+export { ConnectedApps } from "./ConnectedApps";

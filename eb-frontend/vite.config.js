@@ -39,9 +39,19 @@ export default defineConfig(({ command, mode }) => {
         "budget.ourhippocampus.ca",
       ],
       open: env?.VITE_APP_OPEN_BROWSER === "true",
-      proxy: {
-        "/api": process.env.BACKEND_PROXY_TARGET || "http://localhost:3003",
-      },
+      // The backend serves the API and, when MCP_ENABLED, the MCP server and
+      // its OAuth endpoints, all under the app's own origin (PUBLIC_URL)
+      proxy: Object.fromEntries(
+        ["/api", "/mcp", "/oauth", "/.well-known/oauth-"].map((path) => [
+          path,
+          {
+            target: process.env.BACKEND_PROXY_TARGET || "http://localhost:3003",
+            // The backend builds the OAuth URLs from the Host it was called
+            // with, which must stay the app's (the string form rewrites it)
+            changeOrigin: false,
+          },
+        ])
+      ),
     },
     // Unit tests (yarn test): Vitest, for logic that needs no browser. Tests
     // sit beside their module as *.test.js

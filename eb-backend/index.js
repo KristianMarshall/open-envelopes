@@ -11,6 +11,7 @@ const MySQLStore = require("express-mysql-session")(session);
 const { connectionInfo } = require("./db/db.js");
 
 const authRoute = require("./Routes/Auth.route.js");
+const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
@@ -44,6 +45,12 @@ app.use(express.json());
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
+
+// The MCP server (off unless MCP_ENABLED): /mcp and /.well-known take a bearer
+// token only, so they come before the session; the routers are filled in by
+// startServer. See Assistant/mount.js.
+const mcp = createMcpRouters();
+app.use(mcp.beforeSession);
 
 // Passport / session setup
 
@@ -80,6 +87,9 @@ app.use(passport.authenticate("session"));
 
 app.use(eventSource);
 
+// /oauth/*, the MCP server's authorization server (uses the session)
+app.use(mcp.afterSession);
+
 app.use(authRoute);
 
 app.use("/api", (req, res, next) => {
@@ -87,6 +97,8 @@ app.use("/api", (req, res, next) => {
 });
 
 // we now can assume the user is authenticated
+
+app.use("/api", mcp.api);
 
 // Add all of our routes
 for (const route in routes) {
@@ -104,6 +116,7 @@ app.use(function (req, res) {
 async function startServer() {
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
+  await startMcp(mcp);
 
   app.listen(port, () => {
     console.log(`listening on port ${port}`);

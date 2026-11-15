@@ -17,10 +17,12 @@ const routes = {
   accountReports: "reports/account",
   settings: "settings",
   login: "/login",
+  connect: "/connect/:uid",
 };
 
 // IDs of routes whose loader data is read with useRouteLoaderData()
 const routeIds = {
+  main: "main",
   transactionRows: "transactionRows",
   catTransferRows: "catTransferRows",
 };

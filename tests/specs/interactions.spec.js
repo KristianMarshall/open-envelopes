@@ -4,7 +4,7 @@
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
 const http = require("http");
-const { BACKEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -4914,4 +4914,88 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
     await setAskFirst(page, true);
     expect((await getJson(page, "assistant")).approval).toBe("ask");
   });
+});
+
+// The MCP server's real OAuth flow, with the MCP SDK's own client: it is
+// turned away (401), registers itself, and the signed-in page approves it on
+// the consent screen. The token then lists the tools, calls one, shows up
+// under Settings > Connected apps, and Revoke ends its refresh token.
+test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
+  const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import("@modelcontextprotocol/client");
+  const baseUrl = `http://localhost:${FRONTEND_PORT}`;
+  // The client's redirect URI: a local server the page ends up at
+  const callbackServer = http.createServer((_req, res) => res.end("connected"));
+  await new Promise((resolve) => callbackServer.listen(0, resolve));
+  const redirectUrl = `http://localhost:${callbackServer.address().port}/callback`;
+
+  // The client's side of OAuth (the SDK's OAuthClientProvider), kept in memory
+  const store = {};
+  const authProvider = {
+    redirectUrl,
+    clientMetadata: {
+      client_name: "Test MCP client",
+      redirect_uris: [redirectUrl],
+      scope: "budget:read",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    },
+    clientInformation: (context) => (context ? store.info?.[context.issuer] : undefined),
+    saveClientInformation: (info, context) => context && ((store.info ??= {})[context.issuer] = info),
+    tokens: () => store.tokens,
+    saveTokens: (tokens) => (store.tokens = tokens),
+    state: () => (store.state = crypto.randomUUID()),
+    saveDiscoveryState: (state) => (store.discovery = state),
+    discoveryState: () => store.discovery,
+    redirectToAuthorization: (url) => (store.authUrl = url),
+    saveCodeVerifier: (verifier) => (store.verifier = verifier),
+    codeVerifier: () => store.verifier,
+  };
+  const newTransport = () => new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), { authProvider });
+
+  // No token yet: the client is told to authorize and gets its authorize URL
+  const transport = newTransport();
+  await expect(new Client({ name: "e2e", version: "1" }).connect(transport)).rejects.toBeInstanceOf(UnauthorizedError);
+
+  // The user approves on the consent page (the page is signed in)
+  await page.goto(store.authUrl.href);
+  await expect(page.getByText("Test MCP client wants to read your budget")).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await page.waitForURL(`${redirectUrl}?**`);
+  callbackServer.close();
+  const returned = new URL(page.url()).searchParams;
+  expect(returned.get("state")).toBe(store.state);
+  await transport.finishAuth(returned);
+  expect(store.tokens.refresh_token).toBeTruthy();
+
+  // The token works: the registry's tools are listed and one runs
+  const client = new Client({ name: "e2e", version: "1" });
+  await client.connect(newTransport());
+  const { tools } = await client.listTools();
+  const find = tools.find((tool) => tool.name === "find_transactions");
+  expect(find?.annotations?.readOnlyHint).toBe(true);
+  const result = await client.callTool({ name: "find_transactions", arguments: { limit: 2 } });
+  expect(result.isError).toBeFalsy();
+  expect(JSON.parse(result.content[0].text)).toBeTruthy();
+  await client.close();
+
+  // Connected apps lists it; Revoke removes it
+  await page.goto("/settings/connected-apps");
+  await expect(page.getByText("Test MCP client")).toBeVisible();
+  await expect(page.getByText("Reads the budget.")).toBeVisible();
+  const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
+  await page.getByRole("button", { name: "Revoke Test MCP client" }).click();
+  await revoked;
+  await expect(page.getByText("No apps are connected.")).toBeVisible();
+
+  // Its refresh token no longer gets a new access token
+  const refresh = await request.post(`${baseUrl}/oauth/token`, {
+    form: {
+      grant_type: "refresh_token",
+      client_id: store.info[`${baseUrl}/oauth`].client_id,
+      refresh_token: store.tokens.refresh_token,
+    },
+  });
+  expect(refresh.status()).toBe(400);
+  expect((await refresh.json()).error).toBe("invalid_grant");
 });

@@ -1,0 +1,86 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { SignJWT, generateKeyPair, exportJWK } = require("jose");
+const { z } = require("zod");
+const { registerMcpTools, makeVerifier } = require("../Assistant/mcp");
+const ApiError = require("../utils/ApiError");
+
+const ISSUER = "https://budget.example.com/oauth";
+const MCP_URL = "https://budget.example.com/mcp";
+
+test("every tool is registered, with hints and a write scope challenge for changes", async () => {
+  const registered = {};
+  const server = {
+    registerTool: (name, config, run) => (registered[name] = { config, run }),
+  };
+  const tools = [
+    { name: "read", description: "r", input: z.object({}), readOnly: true, run: () => [1] },
+    { name: "write", description: "w", input: z.object({}), run: () => ({ ok: true }) },
+    {
+      name: "delete",
+      description: "d",
+      input: z.object({}),
+      destructive: true,
+      run: () => {
+        throw new ApiError(400, "No such row");
+      },
+    },
+  ];
+  registerMcpTools(server, tools);
+
+  assert.deepEqual(registered.read.config.annotations, { readOnlyHint: true });
+  assert.equal(registered.read.config.scopeChallenge, undefined);
+  assert.deepEqual(registered.write.config.annotations, {
+    readOnlyHint: false,
+    destructiveHint: false,
+  });
+  assert.equal(registered.delete.config.annotations.destructiveHint, true);
+
+  // A token with only budget:read gets a challenge for the write scope
+  const challenge = (name, scopes) =>
+    registered[name].config.scopeChallenge?.({ authInfo: { scopes } });
+  assert.deepEqual(challenge("write", ["budget:read"]), { scopes: ["budget:write"] });
+  assert.equal(challenge("write", ["budget:read", "budget:write"]), undefined);
+
+  assert.deepEqual(await registered.read.run({}), {
+    content: [{ type: "text", text: "[1]" }],
+  });
+  // An ApiError's message goes back to the caller as the tool's error
+  assert.deepEqual(await registered.delete.run({}), {
+    isError: true,
+    content: [{ type: "text", text: "No such row" }],
+  });
+});
+
+test("the token verifier accepts our tokens for the MCP URL and refuses the rest", async () => {
+  const { privateKey, publicKey } = await generateKeyPair("ES256");
+  const other = await generateKeyPair("ES256");
+  const publicJwk = { ...(await exportJWK(publicKey)), alg: "ES256", use: "sig", kid: "k" };
+  const { verifyAccessToken } = makeVerifier({ issuer: ISSUER, mcpUrl: MCP_URL, publicJwk });
+
+  const sign = (claims = {}, { key = privateKey, issuer = ISSUER, audience = MCP_URL, expires = "10m" } = {}) =>
+    new SignJWT({ scope: "budget:read", client_id: "c", ...claims })
+      .setProtectedHeader({ alg: "ES256", kid: "k" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setSubject("1")
+      .setExpirationTime(expires)
+      .sign(key);
+
+  const info = await verifyAccessToken(await sign());
+  assert.deepEqual(info.scopes, ["budget:read"]);
+  assert.equal(info.clientId, "c");
+  assert.equal(info.resource.href, MCP_URL);
+
+  // Another audience verifies as a token, but has no resource: the gate refuses it
+  const elsewhere = await verifyAccessToken(await sign({}, { audience: "https://other/mcp" }));
+  assert.equal(elsewhere.resource, undefined);
+
+  for (const [what, token] of [
+    ["another key", await sign({}, { key: other.privateKey })],
+    ["another issuer", await sign({}, { issuer: "https://evil/oauth" })],
+    ["expired", await sign({}, { expires: Math.floor(Date.now() / 1000) - 60 })],
+    ["garbage", "not-a-token"],
+  ])
+    await assert.rejects(verifyAccessToken(token), { name: "OAuthError" }, what);
+});
