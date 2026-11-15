@@ -1,6 +1,7 @@
-// Read-only assistant tools for transactions: a filtered list and a summary.
+// Assistant tools for transactions: a filtered list and a summary (read-only),
+// and adding, changing and deleting them (they need approval).
 const { transactionTable } = require("../../db/queries");
-const { z, isoDate, rowID, limit } = require("./schemas");
+const { z, isoDate, rowID, limit, summary, assertDeleted } = require("./schemas");
 
 const AMOUNTS =
   "Amounts are dollars: money coming in is positive, money spent is negative " +
@@ -13,6 +14,19 @@ const filters = {
   categoryID: rowID("categoryID").optional().describe("An envelope's ID."),
   vendorID: rowID("vendorID").optional(),
 };
+
+// The tool's friendly argument names as the table's columns (undefined is
+// dropped by transactionFromBody; null clears a value)
+const toBody = (args) => ({
+  transactionID: args.transactionID,
+  transactionDate: args.date,
+  transactionAmt: args.amount,
+  accountID: args.accountID,
+  categoryID: args.categoryID,
+  vendorID: args.vendorID,
+  transactionMemo: args.memo,
+  transactionPending: args.pending,
+});
 
 module.exports = [
   {
@@ -55,5 +69,73 @@ module.exports = [
     }),
     readOnly: true,
     run: (args) => transactionTable.summarizeTransactions(args),
+  },
+  {
+    name: "create_transaction",
+    description:
+      "Adds a transaction. " +
+      AMOUNTS +
+      "accountID, categoryID (the envelope) and vendorID come from " +
+      "list_accounts, list_envelopes and list_vendors; a vendor that doesn't " +
+      "exist yet is added first with create_vendor. Income goes in " +
+      "'Available to Budget' (ID 1). Returns the new transactionID.",
+    input: z.object({
+      summary,
+      date: isoDate("date"),
+      amount: z.number(),
+      accountID: rowID("accountID"),
+      categoryID: rowID("categoryID").describe("An envelope's ID."),
+      vendorID: rowID("vendorID").optional(),
+      memo: z.string().max(255).optional(),
+      pending: z.boolean().optional(),
+    }),
+    readOnly: false,
+    run: async (args, ctx) => {
+      const result = await transactionTable.createTransaction(
+        transactionTable.transactionFromBody(toBody(args), true),
+        ctx.sourceID
+      );
+      return { transactionID: result.insertId };
+    },
+  },
+  {
+    name: "update_transaction",
+    description:
+      "Changes a transaction. Send only what changes; vendorID or memo " +
+      "set to null clears it. " +
+      AMOUNTS +
+      "transactionID comes from find_transactions.",
+    input: z.object({
+      summary,
+      transactionID: rowID("transactionID"),
+      date: isoDate("date").optional(),
+      amount: z.number().optional(),
+      accountID: rowID("accountID").optional(),
+      categoryID: rowID("categoryID").optional().describe("An envelope's ID."),
+      vendorID: rowID("vendorID").nullable().optional(),
+      memo: z.string().max(255).nullable().optional(),
+      pending: z.boolean().optional(),
+    }),
+    readOnly: false,
+    run: async (args, ctx) => {
+      await transactionTable.updateTransaction(
+        transactionTable.transactionFromBody(toBody(args), false),
+        ctx.sourceID
+      );
+      return { transactionID: args.transactionID };
+    },
+  },
+  {
+    name: "delete_transaction",
+    description:
+      "Deletes a transaction. transactionID comes from find_transactions.",
+    input: z.object({ summary, transactionID: rowID("transactionID") }),
+    readOnly: false,
+    destructive: true,
+    run: async ({ transactionID }, ctx) =>
+      assertDeleted(
+        await transactionTable.deleteTransaction(transactionID, ctx.sourceID),
+        "Transaction"
+      ),
   },
 ];

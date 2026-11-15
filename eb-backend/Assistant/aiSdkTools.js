@@ -1,5 +1,7 @@
 // Turns the tool registry (Assistant/tools) into the AI SDK's tool set for
 // streamText. `ctx` is { sourceID, today }, handed to every tool's run().
+// A tool that changes data has a `summary` argument for the approval card;
+// it is removed before run().
 // A thrown ApiError reaches the model as the tool's error, so it can correct
 // its arguments; any other error is logged and reported without details
 // (a database message could hold SQL); the original is the error's cause.
@@ -8,18 +10,18 @@ const ApiError = require("../utils/ApiError");
 
 const toAiSdkTools = (tools, ctx) =>
   Object.fromEntries(
-    tools.map(({ name, description, input, run }) => [
+    tools.map(({ name, description, input, readOnly, run }) => [
       name,
       tool({
         description,
         inputSchema: input,
-        execute: async (args) => {
+        execute: async ({ summary: _summary, ...args }) => {
           try {
             return await run(args, ctx);
           } catch (error) {
             if (error instanceof ApiError) throw error;
             console.error(error);
-            throw new Error("The lookup failed.", { cause: error });
+            throw new Error(readOnly ? "The lookup failed." : "The change failed.", { cause: error });
           }
         },
       }),

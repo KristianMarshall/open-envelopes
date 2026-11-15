@@ -5,8 +5,12 @@
 // composer sends to `useChat` and hands MUI an empty stream, because the reply
 // is already in `useChat`'s messages. The Material ChatBox has no stop button,
 // so the send button slot becomes one while a reply is streaming.
+// Changes wait for Approve or Deny on the tool's card: `useChat` posts the
+// continuation itself once every approval in the last message is answered
+// (the adapter forwards MUI's Approve and Deny to it), and the setting in the
+// header menu ("Ask before changes") is saved on the server.
 // From 600px the panel is a drawer beside the page, below that a full-screen dialog.
-import { AddComment, Close, Stop } from "@mui/icons-material";
+import { AddComment, Check, Close, Settings, Stop } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -14,6 +18,9 @@ import {
   Dialog,
   Drawer,
   IconButton,
+  ListItemIcon,
+  Menu,
+  MenuItem,
   Stack,
   Toolbar,
   Typography,
@@ -21,16 +28,31 @@ import {
   useTheme,
 } from "@mui/material";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+} from "ai";
 import { DateTime } from "luxon";
-import { useEffect, useMemo, useRef } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import { ChatBox, ChatComposerSendButton } from "#mui-x/chat";
+import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
-import { apiUrl, notifySignedOut } from "../utils/api";
+import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import { toMuiMessages } from "./toMuiMessages";
 
 const DRAWER_WIDTH = 380;
+
+// A change's card keeps the raw arguments collapsed: its title says it
+const messageContent = {
+  partProps: {
+    tool: {
+      defaultExpanded: {
+        "*": (ownerState) => (ownerState.section === "input" ? false : undefined),
+      },
+    },
+  },
+};
 
 // The whole conversation goes with every request, with the user's local date
 const transport = new DefaultChatTransport({
@@ -70,7 +92,34 @@ function StopButton({ onStop }) {
 export default function AssistantPanel({ open, onClose }) {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down(LIST_VIEW_BREAKPOINT));
-  const chat = useChat({ transport });
+  const { setSnackbar } = use(StateContext);
+  const chat = useChat({
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+  });
+
+  // The "Ask before changes" setting (kept on the server)
+  const [askFirst, setAskFirst] = useState(true);
+  const [menuAnchor, setMenuAnchor] = useState(null);
+  useEffect(() => {
+    fetchWrapper({ url: "assistant" })
+      .then((assistant) => setAskFirst(assistant.approval !== "allow"))
+      .catch(() => {}); // the default stays; the chat itself reports problems
+  }, []);
+  const toggleAskFirst = async () => {
+    const next = !askFirst;
+    setMenuAnchor(null);
+    try {
+      await fetchWrapper({
+        method: "PATCH",
+        url: "assistant/settings",
+        body: { approval: next ? "ask" : "allow" },
+      });
+      setAskFirst(next);
+    } catch (error) {
+      setSnackbar({ severity: "error", children: error.message });
+    }
+  };
   const isStreaming = chat.status === "submitted" || chat.status === "streaming";
 
   // The adapter is created once and reads the latest chat through a ref
@@ -94,6 +143,9 @@ export default function AssistantPanel({ open, onClose }) {
         }
         return emptyStream();
       },
+      addToolApprovalResponse: async ({ id, approved, reason }) => {
+        await chatRef.current.addToolApprovalResponse({ id, approved, reason });
+      },
     }),
     [],
   );
@@ -109,7 +161,10 @@ export default function AssistantPanel({ open, onClose }) {
     [isStreaming],
   );
   const slotProps = useMemo(
-    () => (isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
+    () => ({
+      messageContent,
+      ...(isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
+    }),
     [isStreaming, chat.stop],
   );
 
@@ -140,6 +195,27 @@ export default function AssistantPanel({ open, onClose }) {
         <Button startIcon={<AddComment />} onClick={newChat}>
           New chat
         </Button>
+        <IconButton
+          aria-label="Assistant settings"
+          aria-haspopup="menu"
+          onClick={(event) => setMenuAnchor(event.currentTarget)}
+        >
+          <Settings />
+        </IconButton>
+        <Menu
+          anchorEl={menuAnchor}
+          open={Boolean(menuAnchor)}
+          onClose={() => setMenuAnchor(null)}
+        >
+          <MenuItem
+            role="menuitemcheckbox"
+            aria-checked={askFirst}
+            onClick={toggleAskFirst}
+          >
+            <ListItemIcon>{askFirst && <Check />}</ListItemIcon>
+            Ask before changes
+          </MenuItem>
+        </Menu>
         <IconButton aria-label="Close assistant" edge="end" onClick={onClose}>
           <Close />
         </IconButton>

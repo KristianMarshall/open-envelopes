@@ -20,6 +20,8 @@ const tools = require("../Assistant/tools");
 const { toAiSdkTools } = require("../Assistant/aiSdkTools");
 const { isEnabled, getModelSettings, modelName } = require("../Assistant/model");
 const { systemPrompt } = require("../Assistant/systemPrompt");
+const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
+const { userTable } = require("../db/queries");
 
 const MAX_MESSAGES = 60;
 const MAX_STEPS = 8;
@@ -35,10 +37,31 @@ const chatLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-router.get("/assistant", (_req, res) => {
-  const enabled = isEnabled();
-  res.send({ enabled, model: enabled ? modelName() : null });
-});
+// The assistant's writes are announced to every tab, the one that asked
+// included (a tab's own ID would be skipped), so its open page updates
+const SSE_SOURCE_ID = "assistant";
+
+router.get(
+  "/assistant",
+  asyncHandler(async (req, res) => {
+    const enabled = isEnabled();
+    res.send({
+      enabled,
+      model: enabled ? modelName() : null,
+      approval: await userTable.getAssistantApproval(req.user.userID),
+    });
+  }),
+);
+
+// { approval: "ask" | "allow" }: whether changes wait for the user's Approve
+router.patch(
+  "/assistant/settings",
+  asyncHandler(async (req, res) => {
+    res.send(
+      await userTable.setAssistantApproval(req.user.userID, req.body?.approval),
+    );
+  }),
+);
 
 // A model refusal is an error in the chat, like a failed request
 const refusalAsError = () =>
@@ -68,7 +91,7 @@ router.post(
     const validated = await safeValidateUIMessages({ messages });
     if (!validated.success) throw new ApiError(400, "Invalid messages.");
 
-    const aiTools = toAiSdkTools(tools, { sourceID: req.eventSourceID, today: date });
+    const aiTools = toAiSdkTools(tools, { sourceID: SSE_SOURCE_ID, today: date });
     // Stop the model call when the browser goes away (stop button, closed tab)
     const abort = new AbortController();
     res.on("close", () => abort.abort());
@@ -78,6 +101,11 @@ router.post(
       system: systemPrompt(date),
       messages: await convertToModelMessages(validated.data, { tools: aiTools }),
       tools: aiTools,
+      toolApproval: toolApprovalFor(
+        tools,
+        await userTable.getAssistantApproval(req.user.userID),
+      ),
+      experimental_toolApprovalSecret: approvalSecret(),
       stopWhen: isStepCount(MAX_STEPS),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       abortSignal: abort.signal,
