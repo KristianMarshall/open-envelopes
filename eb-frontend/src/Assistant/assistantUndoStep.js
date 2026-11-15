@@ -62,3 +62,15 @@ export const changeOfPart = (part) =>
   part.type.startsWith("tool-") && part.state === "output-available"
     ? part.output?.change
     : undefined;
+
+/**
+ * The tool call IDs of the changes already finished in these messages, so
+ * those aren't pushed as undo steps (a conversation loaded from the server
+ * holds changes made earlier; a call still waiting for Approve isn't in it).
+ */
+export const finishedChangeIds = (messages) =>
+  messages.flatMap((message) =>
+    message.parts
+      .filter((part) => changeOfPart(part))
+      .map((part) => part.toolCallId),
+  );

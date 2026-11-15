@@ -1,7 +1,9 @@
 // The budget assistant: GET /api/assistant says whether it is switched on,
 // POST /api/assistant/chat runs one turn of the conversation. The browser
 // sends the whole conversation each time (the AI SDK's UI messages); the reply
-// streams back in the AI SDK's UI message stream. See docs/ai-assistant.md.
+// streams back in the AI SDK's UI message stream, and the finished
+// conversation is saved (AssistantConversations.route.js lists it). See
+// docs/ai-assistant.md.
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const {
@@ -27,7 +29,7 @@ const {
 } = require("../Assistant/model");
 const { systemPrompt } = require("../Assistant/systemPrompt");
 const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
-const { userTable } = require("../db/queries");
+const { userTable, assistantConversationTable } = require("../db/queries");
 const { mcpEnabled } = require("../Assistant/mount");
 
 const MAX_MESSAGES = 60;
@@ -111,7 +113,8 @@ router.post(
   "/assistant/chat",
   chatLimiter,
   asyncHandler(async (req, res) => {
-    const { messages, today, modelID } = req.body ?? {};
+    const { id, messages, today, modelID } = req.body ?? {};
+    const conversationID = assistantConversationTable.conversationID(id);
     // An unknown or missing modelID means the default model
     const model = chooseModel(await loadModels(), modelID);
     if (!model) throw new ApiError(404, "The assistant is not switched on.");
@@ -146,6 +149,11 @@ router.post(
         stream: result.stream,
         tools: aiTools,
         originalMessages: validated.data,
+        // The finished reply saves the conversation (a stopped one too)
+        onEnd: ({ messages: all }) =>
+          assistantConversationTable
+            .saveConversation(req.user.userID, conversationID, all)
+            .catch((error) => console.error("Saving the conversation failed:", error)),
         messageMetadata: ({ part }) =>
           part.type === "finish"
             ? usageMetadata(model.id, part.totalUsage, validated.data.at(-1))

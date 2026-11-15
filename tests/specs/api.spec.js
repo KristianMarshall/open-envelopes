@@ -7,7 +7,7 @@
 // the same database. What needs the UI, or data made by earlier tests, belongs
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
-const { BACKEND_PORT, FRONTEND_PORT } = require("../support/config.cjs");
+const { BACKEND_PORT, FRONTEND_PORT, STORAGE_STATE } = require("../support/config.cjs");
 
 async function getJson(request, path) {
   const response = await request.get(`/api/${path}`);
@@ -268,9 +268,23 @@ test.describe("Got Paid", { tag: "@envelope-transfer" }, () => {
 });
 
 test.describe("assistant", { tag: "@assistant" }, () => {
+  // Every finished chat saves its conversation under this ID; the last test
+  // below lists it, and afterAll removes it, so no row is left behind
+  const CHAT_ID = "api-test-chat";
   const question = (text) => ({
+    id: CHAT_ID,
     messages: [{ id: "u1", role: "user", parts: [{ type: "text", text }] }],
     today: "2022-12-20",
+  });
+  const conversationPath = (id) => `assistant/conversations/${id}`;
+
+  test.afterAll(async ({ playwright }) => {
+    const request = await playwright.request.newContext({
+      baseURL: `http://localhost:${BACKEND_PORT}`,
+      storageState: STORAGE_STATE,
+    });
+    await request.delete(`/api/${conversationPath(CHAT_ID)}`);
+    await request.dispose();
   });
 
   test("says it is switched on (the tests use the mock model)", async ({ request }) => {
@@ -384,8 +398,73 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       await expectRefused(await send(request, "POST", "assistant/chat", { ...good, messages }), /messages/, JSON.stringify(messages));
     const tooMany = Array.from({ length: 61 }, (_, index) => ({ ...good.messages[0], id: `u${index}` }));
     await expectRefused(await send(request, "POST", "assistant/chat", { ...good, messages: tooMany }), /messages/, "61 messages");
+    for (const id of [undefined, "", "a b", "../x", "x".repeat(65), 5])
+      await expectRefused(await send(request, "POST", "assistant/chat", { ...good, id }), /conversation ID/, `id ${id}`);
     // Over the chat route's 1 MB JSON body limit
     expect((await send(request, "POST", "assistant/chat", question("x".repeat(1_100_000)))).status()).toBe(413);
+  });
+});
+
+test.describe("assistant conversations", { tag: "@assistant" }, () => {
+  const ID = "api-test-saved";
+  const paths = (id) => `assistant/conversations/${id}`;
+
+  test.afterAll(async ({ playwright }) => {
+    const request = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: STORAGE_STATE });
+    await request.delete(`/api/${paths(ID)}`);
+    await request.dispose();
+  });
+
+  test("a finished chat is saved, and can be listed, opened, renamed and deleted", async ({ request }) => {
+    const has = async () => (await getJson(request, "assistant/conversations")).some((one) => one.id === ID);
+    expect(await has()).toBe(false);
+    const text = "  What are\n my   accounts?  ";
+    const reply = await send(request, "POST", "assistant/chat", {
+      id: ID,
+      messages: [{ id: "u1", role: "user", parts: [{ type: "text", text }] }],
+      today: "2022-12-20",
+    });
+    expect(reply.status()).toBe(200);
+    await reply.text();
+    // The save runs as the reply ends
+    await expect.poll(has).toBe(true);
+
+    const [listed] = (await getJson(request, "assistant/conversations")).filter((one) => one.id === ID);
+    expect(listed).toEqual({ id: ID, title: "What are my accounts?", updated: expect.any(String) });
+    const saved = await getJson(request, paths(ID));
+    expect(saved.id).toBe(ID);
+    // The question and the reply, with the tool call the mock model made
+    expect(saved.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(JSON.stringify(saved.messages[1])).toContain("tool-list_accounts");
+
+    const renamed = await send(request, "PATCH", paths(ID), { title: "  My accounts " });
+    expect(renamed.status()).toBe(200);
+    expect((await getJson(request, "assistant/conversations")).find((one) => one.id === ID).title).toBe("My accounts");
+
+    // Another reply keeps the title the user gave it
+    await (await send(request, "POST", "assistant/chat", { id: ID, messages: saved.messages.slice(0, 1), today: "2022-12-20" })).text();
+    await expect.poll(async () => (await getJson(request, paths(ID))).title).toBe("My accounts");
+
+    expect((await send(request, "DELETE", paths(ID))).status()).toBe(200);
+    expect(await has()).toBe(false);
+  });
+
+  test("a missing conversation is a 404 and bad IDs and titles are refused", async ({ request }) => {
+    for (const method of ["GET", "DELETE"])
+      expect((await send(request, method, paths("nobody"))).status(), method).toBe(404);
+    expect((await send(request, "PATCH", paths("nobody"), { title: "T" })).status()).toBe(404);
+    // Not an ID the chat could have made
+    for (const id of ["a b", "x".repeat(65)])
+      await expectRefused(await send(request, "GET", paths(encodeURIComponent(id))), /conversation ID/, `ID ${id}`);
+    for (const title of [undefined, "", "   ", "x".repeat(101), 4])
+      await expectRefused(await send(request, "PATCH", paths("nobody"), { title }), /title/, `title ${title}`);
+  });
+
+  test("the conversations need the session", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.get("/api/assistant/conversations")).status()).toBe(401);
+    expect((await anonymous.get(`/api/${paths(ID)}`)).status()).toBe(401);
+    await anonymous.dispose();
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changeOfPart, stepFromChange } from "./assistantUndoStep";
+import { changeOfPart, finishedChangeIds, stepFromChange } from "./assistantUndoStep";
 
 const vendor = { vendorID: 7, vendorName: "Costco" };
 
@@ -47,6 +47,18 @@ test("a group rename is saved under the name the group resource reads", () => {
     rows: [{ id: 2, before: { catGroupID: 2, catGroupName: "Home" }, after: { catGroupID: 2, catGroupName: "House" } }],
   });
   expect(step.data.entries[0].changes).toEqual({ categoryName: { from: "Home", to: "House" } });
+});
+
+test("the finished changes of loaded messages are listed, a pending call is not", () => {
+  const change = { table: "vendor", kind: "create", rows: [] };
+  const done = { type: "tool-create_vendor", toolCallId: "a", state: "output-available", output: { change } };
+  const waiting = { type: "tool-create_vendor", toolCallId: "b", state: "approval-requested" };
+  const read = { type: "tool-list_vendors", toolCallId: "c", state: "output-available", output: [] };
+  const messages = [
+    { role: "user", parts: [{ type: "text", text: "add" }] },
+    { role: "assistant", parts: [done, waiting, read, { type: "text", text: "ok" }] },
+  ];
+  expect(finishedChangeIds(messages)).toEqual(["a"]);
 });
 
 test("only a finished tool part with a change counts", () => {

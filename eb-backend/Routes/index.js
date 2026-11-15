@@ -10,6 +10,7 @@ const netWorth = require("./NetWorth.route.js");
 const user = require("./User.route.js");
 const assistant = require("./Assistant.route.js");
 const assistantProviders = require("./AssistantProviders.route.js");
+const assistantConversations = require("./AssistantConversations.route.js");
 const { router: events } = require("./Events.route.js");
 
 module.exports = {
@@ -25,5 +26,6 @@ module.exports = {
   user,
   assistant,
   assistantProviders,
+  assistantConversations,
   events,
 };

@@ -367,15 +367,19 @@ assistant").*
   in Settings (prefilled for the known models), since no provider API
   returns them; a model without a price shows tokens only.
 
-**Phase 5: saved conversations.**
+**Phase 5: saved conversations (built).**
 
-A browser refresh or switching device loses the chat today. Conversations
-are saved on the server instead:
+A browser refresh or switching device lost the chat. Conversations are
+saved on the server instead:
 
 - An `assistantConversation` table (user, title, created, updated, the
-  messages as the AI SDK's UI messages in JSON). The chat route saves the
-  conversation when a reply finishes (`toUIMessageStream`'s `onFinish` gives
-  the full message list), so nothing is lost if the tab closes mid-reply.
+  messages as the AI SDK's UI messages in JSON; keyed on user and the
+  conversation ID the chat sends). The chat route saves the conversation
+  when a reply finishes (`toUIMessageStream`'s `onEnd` gives the full message
+  list), so nothing is lost if the tab closes mid-reply.
+- Built with a plain Material popover list (`ConversationMenu.jsx`), not MUI
+  X Chat's conversation list: that one is a side pane with no rename or
+  delete, and too wide for the drawer.
 - The title is the first question, trimmed; a model-written title can come
   later if that reads poorly.
 - `GET /api/assistant/conversations` (title and date, newest first),

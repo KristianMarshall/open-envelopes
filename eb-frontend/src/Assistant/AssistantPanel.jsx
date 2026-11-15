@@ -12,9 +12,13 @@
 // The composer has a model picker (several models can be set up in Settings)
 // and the header shows the conversation's tokens and estimated cost, from the
 // usage each reply carries in its metadata (see usage.js).
+// The conversation is saved on the server after each reply; the open one's ID
+// is kept in localStorage, so a reload reopens it, and the header's history
+// button lists the saved ones (ConversationMenu). Switching makes `useChat` a
+// new chat (its `id` changes) that starts from the saved messages.
 // From 600px the panel is a drawer beside the page (resizable, at most 60% of
 // the window), below that a full-screen dialog.
-import { AddComment, Check, Close, Settings, Stop } from "@mui/icons-material";
+import { AddComment, Check, Close, History, Settings, Stop } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -49,6 +53,12 @@ import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
+import ConversationMenu from "./ConversationMenu";
+import {
+  newConversationID,
+  storedConversationID,
+  storeConversationID,
+} from "./conversationChoice";
 import ModelPicker from "./ModelPicker";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
@@ -147,11 +157,19 @@ export default function AssistantPanel({ open, onClose }) {
   const isPhone = useMediaQuery(theme.breakpoints.down(LIST_VIEW_BREAKPOINT));
   const [drawerWidth, setDrawerWidth] = useState(readAssistantDrawerWidth);
   const { setSnackbar } = use(StateContext);
+  const [initialID] = useState(storedConversationID);
+  const [conversation, setConversation] = useState(() => ({
+    id: initialID ?? newConversationID(),
+    messages: [],
+  }));
   const chat = useChat({
+    id: conversation.id,
+    messages: conversation.messages,
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   });
-  useAssistantUndo(chat.messages);
+  const markSeen = useAssistantUndo(chat.messages);
+  const [historyAnchor, setHistoryAnchor] = useState(null);
 
   // The "Ask before changes" setting (kept on the server) and the models
   // (fetched whenever the panel opens: Settings may have changed them)
@@ -254,10 +272,47 @@ export default function AssistantPanel({ open, onClose }) {
     [isStreaming, chat.stop, models, modelID],
   );
 
-  const newChat = () => {
+  // Reopens the conversation of the last visit (once the panel first opens),
+  // unless the user has already started typing
+  useEffect(() => {
+    if (!initialID) return;
+    let ignore = false;
+    fetchWrapper({ url: `assistant/conversations/${encodeURIComponent(initialID)}` })
+      .then((saved) => {
+        if (ignore || chatRef.current.messages.length > 0) return;
+        markSeen(saved.messages);
+        chatRef.current.setMessages(saved.messages);
+      })
+      .catch(() => {}); // deleted since: the empty chat stays
+    return () => {
+      ignore = true;
+    };
+  }, [initialID, markSeen]);
+
+  // A conversation with messages is what a reload reopens (an empty one isn't
+  // saved on the server yet, so its ID is forgotten)
+  const hasMessages = chat.messages.length > 0;
+  useEffect(() => {
+    storeConversationID(hasMessages ? conversation.id : undefined);
+  }, [conversation.id, hasMessages]);
+
+  const showConversation = (id, saved) => {
     chat.stop();
-    chat.setMessages([]);
-    chat.clearError();
+    setConversation({ id, messages: saved });
+  };
+  const newChat = () => showConversation(newConversationID(), []);
+  const openConversation = async (id) => {
+    setHistoryAnchor(null);
+    if (id === conversation.id) return;
+    try {
+      const saved = await fetchWrapper({
+        url: `assistant/conversations/${encodeURIComponent(id)}`,
+      });
+      markSeen(saved.messages);
+      showConversation(id, saved.messages);
+    } catch (error) {
+      setSnackbar({ severity: "error", children: error.message });
+    }
   };
 
   const content = (
@@ -290,9 +345,27 @@ export default function AssistantPanel({ open, onClose }) {
             </Typography>
           )}
         </Box>
-        <Button startIcon={<AddComment />} onClick={newChat}>
+        <Button
+          startIcon={<AddComment />}
+          onClick={newChat}
+          sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+        >
           New chat
         </Button>
+        <IconButton
+          aria-label="Conversations"
+          aria-haspopup="true"
+          onClick={(event) => setHistoryAnchor(event.currentTarget)}
+        >
+          <History />
+        </IconButton>
+        <ConversationMenu
+          anchorEl={historyAnchor}
+          onClose={() => setHistoryAnchor(null)}
+          currentID={conversation.id}
+          onOpen={openConversation}
+          onDeleted={(id) => id === conversation.id && newChat()}
+        />
         <IconButton
           aria-label="Assistant settings"
           aria-haspopup="menu"

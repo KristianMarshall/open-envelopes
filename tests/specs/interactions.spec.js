@@ -5147,3 +5147,65 @@ test("a provider added in Settings gives the panel a model picker with token cou
   await expect(panel).toBeVisible();
   await expect(picker).toHaveCount(0);
 });
+
+// Saved conversations: the chat is kept on the server, the open one's ID in
+// the browser. A reload reopens it; the header's list reopens, renames and
+// deletes others. Opening a saved conversation must not push its old changes
+// onto the undo history again.
+test("a conversation survives a reload and can be reopened, renamed and deleted", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const done = panel.getByText("Done, the change was made.");
+  const list = page.getByRole("list", { name: "Saved conversations" });
+  const openList = () => panel.getByRole("button", { name: "Conversations" }).click();
+  const saved = async () => (await getJson(page, "assistant/conversations")).find((one) => one.title === "add vendor Saved Vendor");
+
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("add vendor Saved Vendor");
+  await panel.getByRole("textbox").press("Enter");
+  await panel.getByRole("button", { name: "Approve" }).click();
+  await expect(done).toBeVisible();
+  // Undo the vendor, so the data is as it was (the conversation keeps the change)
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  // Saved once the reply, with its change, has finished
+  await expect
+    .poll(async () => {
+      const found = await saved();
+      return found ? JSON.stringify(await getJson(page, `assistant/conversations/${found.id}`)) : "";
+    })
+    .toContain("Done, the change was made.");
+
+  // A reload: the conversation is back, and its old change is not an undo step
+  await page.reload();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(panel.getByText("add vendor Saved Vendor")).toBeVisible();
+  await expect(done).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(panel.getByLabel("Conversation usage")).toBeVisible();
+
+  // New chat is empty; the list reopens the old one
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await expect(done).toHaveCount(0);
+  await openList();
+  await list.getByRole("button", { name: /^add vendor Saved Vendor \d/ }).first().click();
+  await expect(done).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+  // Rename it; the new title is on the server
+  await openList();
+  await page.getByRole("button", { name: "Rename add vendor Saved Vendor" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename conversation" });
+  await rename.getByRole("textbox", { name: "Title" }).fill("Saved chat");
+  await rename.getByRole("button", { name: "Save" }).click();
+  await expect(rename).toBeHidden();
+  await expect(list.getByRole("button", { name: /^Saved chat \d/ })).toBeVisible();
+  expect(await saved()).toBeUndefined();
+
+  // Delete it: it leaves the list, and the open conversation becomes a new chat
+  await page.getByRole("button", { name: "Delete Saved chat" }).click();
+  await expect(list.getByRole("button", { name: /^Saved chat \d/ })).toHaveCount(0);
+  await expect(done).toHaveCount(0);
+  expect((await getJson(page, "assistant/conversations")).some((one) => one.title === "Saved chat")).toBe(false);
+});

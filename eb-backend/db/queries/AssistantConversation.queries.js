@@ -1,0 +1,107 @@
+// The assistant's saved conversations (table assistantConversation, migration
+// 013): one row per user and conversation ID, the messages as JSON text. Every
+// query is scoped to a user, so one user can't read or change another's.
+// These use querySql, not the table* helpers: no page shows the table, so no
+// SSE events are needed.
+const ApiError = require("../../utils/ApiError");
+const { querySql } = require("../db");
+const { text } = require("../../utils/pickColumns");
+
+const TITLE_MAX = 60;
+
+/** The conversation ID the browser's chat sends: at most 64 of [A-Za-z0-9_-]. */
+const conversationID = (value) => {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(value))
+    throw new ApiError(400, "Invalid conversation ID.");
+  return value;
+};
+
+/** A title the user typed: text, not empty, at most 100 characters. */
+const conversationTitle = (value) =>
+  text(100, { allowEmpty: false })(value, "title").trim();
+
+/** A new conversation's title: its first question, on one line, shortened. */
+const titleFromMessages = (messages) => {
+  const first = messages.find((message) => message.role === "user");
+  const question = (first?.parts ?? [])
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (question === "") return "New chat";
+  return question.length > TITLE_MAX
+    ? `${question.slice(0, TITLE_MAX - 1).trimEnd()}…`
+    : question;
+};
+
+/** Saves the conversation's messages; a new one gets its title from them. */
+async function saveConversation(userID, id, messages) {
+  await querySql(
+    `INSERT INTO assistantConversation
+      (userID, conversationID, conversationTitle, conversationMessages)
+     VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+      conversationMessages = VALUES(conversationMessages),
+      conversationUpdated = CURRENT_TIMESTAMP;`,
+    [userID, id, titleFromMessages(messages), JSON.stringify(messages)],
+  );
+}
+
+/** The user's conversations without their messages, the latest first. */
+async function listConversations(userID) {
+  return querySql(
+    `SELECT conversationID AS id, conversationTitle AS title,
+       conversationUpdated AS updated
+     FROM assistantConversation
+     WHERE userID = ?
+     ORDER BY conversationUpdated DESC, conversationID;`,
+    [userID],
+  );
+}
+
+/** One conversation with its messages; 404 when the user has no such one. */
+async function getConversation(userID, id) {
+  const [row] = await querySql(
+    `SELECT conversationID AS id, conversationTitle AS title,
+       conversationMessages
+     FROM assistantConversation
+     WHERE userID = ? AND conversationID = ?;`,
+    [userID, id],
+  );
+  if (!row) throw new ApiError(404, "That conversation doesn't exist.");
+  return {
+    id: row.id,
+    title: row.title,
+    messages: JSON.parse(row.conversationMessages),
+  };
+}
+
+async function renameConversation(userID, id, title) {
+  const result = await querySql(
+    `UPDATE assistantConversation SET conversationTitle = ?
+     WHERE userID = ? AND conversationID = ?;`,
+    [title, userID, id],
+  );
+  if (result.affectedRows === 0)
+    throw new ApiError(404, "That conversation doesn't exist.");
+}
+
+async function deleteConversation(userID, id) {
+  const result = await querySql(
+    `DELETE FROM assistantConversation WHERE userID = ? AND conversationID = ?;`,
+    [userID, id],
+  );
+  if (result.affectedRows === 0)
+    throw new ApiError(404, "That conversation doesn't exist.");
+}
+
+module.exports = {
+  conversationID,
+  conversationTitle,
+  titleFromMessages,
+  saveConversation,
+  listConversations,
+  getConversation,
+  renameConversation,
+  deleteConversation,
+};

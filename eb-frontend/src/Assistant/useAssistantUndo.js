@@ -3,9 +3,15 @@
 // per tool call). Called once from AssistantPanel, whose conversation stays
 // mounted. See assistantUndoStep.js for the step, and "Budget assistant" in
 // AGENTS.md for why the tab's own SSE events must not drop it (MainLayout).
-import { useEffect, useRef } from "react";
+// It returns `markSeen(messages)`: call it before showing a saved
+// conversation, so changes made in an earlier session aren't pushed again.
+import { useCallback, useEffect, useRef } from "react";
 import { push } from "../Undo/undoStack";
-import { changeOfPart, stepFromChange } from "./assistantUndoStep";
+import {
+  changeOfPart,
+  finishedChangeIds,
+  stepFromChange,
+} from "./assistantUndoStep";
 
 export default function useAssistantUndo(messages) {
   const recordedRef = useRef(new Set());
@@ -20,4 +26,9 @@ export default function useAssistantUndo(messages) {
       }
     }
   }, [messages]);
+
+  return useCallback((loaded) => {
+    for (const toolCallId of finishedChangeIds(loaded))
+      recordedRef.current.add(toolCallId);
+  }, []);
 }
