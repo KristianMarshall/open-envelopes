@@ -335,6 +335,12 @@ the stack:
   its key and the models to offer. They are saved in the database; a key is
   write-only (the API never sends it back, only whether one is set). The
   `.env` values stay as the starting configuration.
+- Azure OpenAI v1 endpoints use the AI SDK's native Responses API provider.
+  Other OpenAI-compatible services, such as Ollama, continue using Chat
+  Completions. Azure routing is selected by the endpoint hostname.
+- OpenAI-compatible models can set a per-model reasoning effort in Settings.
+  Leaving it on "Provider default" sends no override; available levels depend
+  on the model and provider.
 - Keys are encrypted at rest: AES-256-GCM from Node's built-in `crypto`, a
   random IV per key, with the master key in the backend's `.env`
   (`ASSISTANT_SECRET_KEY`, separate from `SESSION_SECRET`) and never in the
@@ -363,7 +369,74 @@ assistant").*
 
 **Phase 5: saved conversations.**
 
-- A conversations table; MUI X Chat's conversation list and history loading.
+A browser refresh or switching device loses the chat today. Conversations
+are saved on the server instead:
+
+- An `assistantConversation` table (user, title, created, updated, the
+  messages as the AI SDK's UI messages in JSON). The chat route saves the
+  conversation when a reply finishes (`toUIMessageStream`'s `onFinish` gives
+  the full message list), so nothing is lost if the tab closes mid-reply.
+- The title is the first question, trimmed; a model-written title can come
+  later if that reads poorly.
+- `GET /api/assistant/conversations` (title and date, newest first),
+  `GET .../:id` (the messages), `DELETE .../:id`, and a rename.
+- The panel: a conversation list (MUI X Chat has one, with history loading;
+  the panel's header menu or a side list on wide screens), "New chat" starts
+  one, and the open conversation's ID is remembered per browser, so a reload
+  reopens it. `useChat` gets the saved messages as its starting messages.
+- Old conversations are kept until deleted; a setting to delete ones older
+  than N months can come later.
+
+**Phase 5b: memory.**
+
+The assistant should know how this user budgets, why past decisions were
+made, and what earlier chats covered, without the user repeating it.
+
+- **What it stores:** short notes, each with a kind, the text, and when and
+  in which conversation it was written:
+  - `preference`: how the user budgets and wants help ("pays the credit card
+    in full each month", "cover overspending from Dining Out first", "keep
+    answers short").
+  - `decision`: a change and its reason ("raised Groceries to $500 in Nov
+    2026 because prices went up").
+  - `goal`: a target and date ("$3,000 in Vacation by June 2027").
+  - `fact`: lasting facts about the money ("paid every second Friday", "car
+    insurance is due each March", "Costco is groceries unless the memo says
+    gas").
+- **How it uses them:** every chat's system prompt gets the user's notes
+  (they are short; when they grow past a limit, only the newest and the
+  goals and preferences, with a `search_memory` tool for the rest). Tools:
+  `remember` (new note), `update_memory`, `forget`, and `search_memory`
+  (also searches saved conversations' titles and summaries, for "what did
+  we talk about last month?").
+- **Conversation summaries:** when a conversation is saved, the model writes
+  a few lines on what was discussed and decided (one cheap call, the
+  smallest configured model), stored with the conversation and used by
+  `search_memory`.
+- **No approval for notes, but always visible:** the chat shows
+  "Remembered: …" as a collapsed tool call, and Settings > Assistant gets a
+  "Memory" list to read, edit and delete notes, and a switch to turn memory
+  off. Writing a note changes no budget data, so it doesn't wait for
+  Approve.
+- **What it must not store:** account or card numbers, passwords, anything
+  the user asks it to forget, and guesses. The prompt says so, and notes
+  are capped in length.
+- **MCP:** the memory tools are in the registry, so an outside agent shares
+  the same notes (read with `budget:read`, write with `budget:write`).
+- **Privacy:** notes go to the model provider with every chat, like the
+  budget data. The Settings switch turns memory off entirely.
+
+Ideas for what else the assistant could remember or offer, to be picked
+from once memory exists:
+
+- A monthly check-in it can start: what changed since last month, envelopes
+  that keep running short, goals on or off track.
+- Irregular yearly costs it has seen in the transactions (insurance, gifts,
+  subscriptions), offered as notes with a suggested monthly amount.
+- Which vendor goes with which envelope, learned from how the user files
+  transactions, used when it adds one.
+- Patterns the user has accepted or turned down ("don't suggest cutting
+  Coffee again"), so it doesn't repeat advice.
 
 **Phase 6: undo for the assistant's changes (built).**
 
@@ -400,6 +473,7 @@ Developer-days, to be corrected after phase 0:
 | 4 Providers and model picker | 2-3 |
 | 4b Tokens and cost | 1 |
 | 5 Saved conversations | 2 |
+| 5b Memory | 2-3 |
 | 6 Undo | 1-2 |
 | 7 Views and charts | 4-6 |
 
