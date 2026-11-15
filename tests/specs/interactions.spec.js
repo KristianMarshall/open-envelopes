@@ -5060,3 +5060,85 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
     expect(await vendorID(page, "Deleted Vendor")).toBeUndefined();
   });
 });
+
+// Providers and models chosen in Settings, the model picker in the panel and
+// the token counts (the mock model answers for every provider while
+// ASSISTANT_PROVIDER=mock; each reply reports 5 tokens in and 5 out).
+test("a provider added in Settings gives the panel a model picker with token counts", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const picker = panel.getByRole("combobox", { name: "Model" });
+  const ask = async (text) => {
+    await panel.getByRole("textbox").fill(text);
+    await panel.getByRole("textbox").press("Enter");
+  };
+
+  // The server's own model is listed, read-only
+  await page.goto("/settings/assistant");
+  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  await expect(page.getByText("From server settings")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit From server settings" })).toHaveCount(0);
+
+  // Add a provider with a key and two models: a known one gets its prices
+  await page.getByRole("button", { name: "Add provider" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add provider" });
+  await dialog.getByRole("textbox", { name: /^Name/ }).fill("Test Cloud");
+  await dialog.getByLabel("Kind").click();
+  await page.getByRole("option", { name: "OpenAI-compatible" }).click();
+  await dialog.getByLabel("Base URL").fill("http://localhost:1/v1");
+  await dialog.getByLabel("API key").fill("sk-test-1234");
+  const first = dialog.getByRole("group", { name: "Model 1" });
+  await first.getByLabel("Model name").fill("claude-haiku-5-5");
+  await expect(first.getByLabel("Input $/M")).toHaveValue("0.1");
+  await expect(first.getByLabel("Output $/M")).toHaveValue("0.5");
+  await expect(first.getByLabel("Cached $/M")).toHaveValue("");
+  await first.getByLabel("Label", { exact: true }).fill("Haiku test");
+  await dialog.getByRole("button", { name: "Add model" }).click();
+  const second = dialog.getByRole("group", { name: "Model 2" });
+  await second.getByLabel("Model name").fill("plain-model");
+  await second.getByLabel("Label", { exact: true }).fill("Plain test");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Key •••• 1234")).toBeVisible();
+  await expect(page.getByText("Haiku test")).toBeVisible();
+
+  // The key never comes back
+  const { providers } = await getJson(page, "assistant/providers");
+  expect(JSON.stringify(providers)).not.toContain("sk-test-1234");
+  expect(providers.find((provider) => provider.providerName === "Test Cloud")).toMatchObject({ hasKey: true, providerKeyLast4: "1234" });
+
+  // The panel offers the models, grouped by provider
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(picker).toBeVisible();
+  await picker.click();
+  await expect(page.getByRole("listbox").getByText("Test Cloud")).toBeVisible();
+  await page.getByRole("option", { name: "Haiku test" }).click();
+  const haikuID = (await getJson(page, "assistant")).models.find((model) => model.label === "Haiku test").id;
+
+  // The request names the model; the reply shows its tokens, the header the total and estimate
+  const chat = page.waitForRequest((request) => request.url().endsWith("/api/assistant/chat"));
+  await ask("hello");
+  expect((await chat).postDataJSON().modelID).toBe(haikuID);
+  // Under the reply and in the header
+  await expect(panel.getByText("5 in · 5 out")).toHaveCount(2);
+  await expect(panel.getByLabel("Conversation usage")).toHaveText("5 in · 5 out · < $0.01");
+
+  // Another model mid-conversation: its replies have no price, so the total is tokens only
+  await picker.click();
+  await page.getByRole("option", { name: "Plain test" }).click();
+  await ask("hello again");
+  await expect(panel.getByLabel("Conversation usage")).toHaveText("10 in · 10 out");
+
+  // The choice is remembered by this browser
+  await page.reload();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(picker).toContainText("Plain test");
+
+  // Deleting the provider leaves one model, so the picker goes away
+  await page.goto("/settings/assistant");
+  await page.getByRole("button", { name: "Delete Test Cloud" }).click();
+  await page.getByRole("dialog", { name: "Delete provider" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Test Cloud")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(panel).toBeVisible();
+  await expect(picker).toHaveCount(0);
+});

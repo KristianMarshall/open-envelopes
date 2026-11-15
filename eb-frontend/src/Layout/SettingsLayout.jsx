@@ -42,6 +42,13 @@ export default function SettingsLayout() {
           component={Link}
           nativeButton={false}
         />
+        <Tab
+          value={"/settings/assistant"}
+          label="Assistant"
+          to={"assistant"}
+          component={Link}
+          nativeButton={false}
+        />
         {mcpEnabled && (
           <Tab
             value={"/settings/connected-apps"}

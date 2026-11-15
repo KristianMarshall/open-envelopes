@@ -19,7 +19,12 @@ const { parseISODate } = require("../utils/common");
 const { validTabId } = require("../Middleware/eventSource");
 const tools = require("../Assistant/tools");
 const { toAiSdkTools } = require("../Assistant/aiSdkTools");
-const { isEnabled, getModelSettings, modelName } = require("../Assistant/model");
+const {
+  loadModels,
+  publicModel,
+  chooseModel,
+  modelSettings,
+} = require("../Assistant/model");
 const { systemPrompt } = require("../Assistant/systemPrompt");
 const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
 const { userTable } = require("../db/queries");
@@ -51,10 +56,10 @@ const sseSourceID = (req) => {
 router.get(
   "/assistant",
   asyncHandler(async (req, res) => {
-    const enabled = isEnabled();
+    const models = await loadModels();
     res.send({
-      enabled,
-      model: enabled ? modelName() : null,
+      enabled: models.length > 0,
+      models: models.map(publicModel),
       approval: await userTable.getAssistantApproval(req.user.userID),
       mcp: mcpEnabled(),
     });
@@ -70,6 +75,23 @@ router.patch(
     );
   }),
 );
+
+// What a reply's metadata says about the model and its tokens (shown in the
+// panel). A reply that continues the last assistant message (after an
+// approval) adds to the tokens that message already had.
+const usageMetadata = (modelID, usage, lastMessage) => {
+  const before =
+    lastMessage?.role === "assistant" ? lastMessage.metadata?.usage : undefined;
+  const sum = (key, tokens) => (before?.[key] ?? 0) + (tokens ?? 0);
+  return {
+    modelID,
+    usage: {
+      input: sum("input", usage.inputTokens),
+      output: sum("output", usage.outputTokens),
+      cachedInput: sum("cachedInput", usage.inputTokenDetails?.cacheReadTokens),
+    },
+  };
+};
 
 // A model refusal is an error in the chat, like a failed request
 const refusalAsError = () =>
@@ -89,8 +111,10 @@ router.post(
   "/assistant/chat",
   chatLimiter,
   asyncHandler(async (req, res) => {
-    if (!isEnabled()) throw new ApiError(404, "The assistant is not switched on.");
-    const { messages, today } = req.body ?? {};
+    const { messages, today, modelID } = req.body ?? {};
+    // An unknown or missing modelID means the default model
+    const model = chooseModel(await loadModels(), modelID);
+    if (!model) throw new ApiError(404, "The assistant is not switched on.");
     const date = parseISODate(today);
     if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_MESSAGES)
       throw new ApiError(400, "Invalid messages.");
@@ -105,7 +129,7 @@ router.post(
     res.on("close", () => abort.abort());
 
     const result = streamText({
-      ...getModelSettings(),
+      ...modelSettings(model),
       system: systemPrompt(date),
       messages: await convertToModelMessages(validated.data, { tools: aiTools }),
       tools: aiTools,
@@ -124,6 +148,10 @@ router.post(
         stream: result.stream,
         tools: aiTools,
         originalMessages: validated.data,
+        messageMetadata: ({ part }) =>
+          part.type === "finish"
+            ? usageMetadata(model.id, part.totalUsage, validated.data.at(-1))
+            : undefined,
       }).pipeThrough(refusalAsError()),
     });
   }),

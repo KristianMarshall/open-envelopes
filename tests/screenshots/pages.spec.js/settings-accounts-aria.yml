@@ -3,6 +3,7 @@
     - tab "Budget Config"
     - tab "Accounts" [selected]
     - tab "Vendors"
+    - tab "Assistant"
     - tab "Connected apps"
     - tab "Display"
   - toolbar:

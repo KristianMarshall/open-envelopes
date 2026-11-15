@@ -9,6 +9,9 @@
 // continuation itself once every approval in the last message is answered
 // (the adapter forwards MUI's Approve and Deny to it), and the setting in the
 // header menu ("Ask before changes") is saved on the server.
+// The composer has a model picker (several models can be set up in Settings)
+// and the header shows the conversation's tokens and estimated cost, from the
+// usage each reply carries in its metadata (see usage.js).
 // From 600px the panel is a drawer beside the page, below that a full-screen dialog.
 import { AddComment, Check, Close, Settings, Stop } from "@mui/icons-material";
 import {
@@ -33,14 +36,27 @@ import {
   lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
 import { DateTime } from "luxon";
-import { use, useEffect, useMemo, useRef, useState } from "react";
-import { ChatBox, ChatComposerSendButton } from "#mui-x/chat";
+import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChatBox,
+  ChatComposerSendButton,
+  ChatComposerToolbar,
+  ChatMessageContent,
+  useMessageContext,
+} from "#mui-x/chat";
 import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
+import ModelPicker from "./ModelPicker";
+import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
 import useAssistantUndo from "./useAssistantUndo";
+import {
+  conversationTotals,
+  formatCost,
+  formatTokens,
+} from "./usage";
 
 const DRAWER_WIDTH = 380;
 
@@ -60,7 +76,7 @@ const transport = new DefaultChatTransport({
   api: apiUrl("assistant/chat"),
   credentials: "include",
   headers: { "x-tab-id": tabId },
-  body: () => ({ today: DateTime.now().toISODate() }),
+  body: () => ({ today: DateTime.now().toISODate(), modelID: storedModelID() }),
   // An expired session opens the sign-in dialog, like any other API call
   fetch: async (input, init) => {
     const response = await fetch(input, init);
@@ -90,6 +106,38 @@ function StopButton({ onStop }) {
   );
 }
 
+// The composer's button row with the model picker before the send button
+function ComposerToolbar({ models, modelID, onModelChange, children, ...props }) {
+  return (
+    <ChatComposerToolbar {...props}>
+      <ModelPicker models={models} value={modelID} onChange={onModelChange} />
+      {children}
+    </ChatComposerToolbar>
+  );
+}
+
+// The usage of each reply by message ID, from useChat's messages: MUI's own
+// copy of a message doesn't carry its metadata
+const UsageContext = createContext({});
+
+// A reply's bubble with its token counts under it (the grid's free "error" row)
+function MessageContentWithUsage(props) {
+  const usage = use(UsageContext)[useMessageContext().messageId];
+  return (
+    <>
+      <ChatMessageContent {...props} />
+      {usage && (
+        <Typography
+          variant="caption"
+          sx={{ gridArea: "error", color: "text.secondary", px: 0.5 }}
+        >
+          {formatTokens(usage)}
+        </Typography>
+      )}
+    </>
+  );
+}
+
 export default function AssistantPanel({ open, onClose }) {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down(LIST_VIEW_BREAKPOINT));
@@ -100,14 +148,42 @@ export default function AssistantPanel({ open, onClose }) {
   });
   useAssistantUndo(chat.messages);
 
-  // The "Ask before changes" setting (kept on the server)
+  // The "Ask before changes" setting (kept on the server) and the models
+  // (fetched whenever the panel opens: Settings may have changed them)
   const [askFirst, setAskFirst] = useState(true);
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [models, setModels] = useState([]);
+  const [choice, setChoice] = useState(storedModelID);
   useEffect(() => {
+    if (!open) return;
     fetchWrapper({ url: "assistant" })
-      .then((assistant) => setAskFirst(assistant.approval !== "allow"))
+      .then((assistant) => {
+        setAskFirst(assistant.approval !== "allow");
+        setModels(assistant.models);
+      })
       .catch(() => {}); // the default stays; the chat itself reports problems
-  }, []);
+  }, [open]);
+  // The remembered model if it still exists, else the first (the default)
+  const modelID = models.some((model) => model.id === choice)
+    ? choice
+    : (models[0]?.id ?? "");
+  const changeModel = (newID) => {
+    storeModelID(newID);
+    setChoice(newID);
+  };
+  const usageByMessage = useMemo(
+    () =>
+      Object.fromEntries(
+        chat.messages
+          .filter((message) => message.metadata?.usage)
+          .map((message) => [message.id, message.metadata.usage]),
+      ),
+    [chat.messages],
+  );
+  const totals = useMemo(
+    () => conversationTotals(chat.messages, models),
+    [chat.messages, models],
+  );
   const toggleAskFirst = async () => {
     const next = !askFirst;
     setMenuAnchor(null);
@@ -159,15 +235,18 @@ export default function AssistantPanel({ open, onClose }) {
   const slots = useMemo(
     () => ({
       composerSendButton: isStreaming ? StopButton : ChatComposerSendButton,
+      composerToolbar: ComposerToolbar,
+      messageContent: MessageContentWithUsage,
     }),
     [isStreaming],
   );
   const slotProps = useMemo(
     () => ({
       messageContent,
+      composerToolbar: { models, modelID, onModelChange: changeModel },
       ...(isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
     }),
-    [isStreaming, chat.stop],
+    [isStreaming, chat.stop, models, modelID],
   );
 
   const newChat = () => {
@@ -191,9 +270,21 @@ export default function AssistantPanel({ open, onClose }) {
           borderColor: "divider",
         }}
       >
-        <Typography variant="h6" component="h2" sx={{ flexGrow: 1 }}>
-          Assistant
-        </Typography>
+        <Box sx={{ flexGrow: 1 }}>
+          <Typography variant="h6" component="h2">
+            Assistant
+          </Typography>
+          {totals && (
+            <Typography
+              variant="caption"
+              aria-label="Conversation usage"
+              sx={{ color: "text.secondary" }}
+            >
+              {formatTokens(totals)}
+              {totals.cost !== null && ` · ${formatCost(totals.cost)}`}
+            </Typography>
+          )}
+        </Box>
         <Button startIcon={<AddComment />} onClick={newChat}>
           New chat
         </Button>
@@ -222,14 +313,16 @@ export default function AssistantPanel({ open, onClose }) {
           <Close />
         </IconButton>
       </Stack>
-      <ChatBox
-        adapter={adapter}
-        messages={messages}
-        slots={slots}
-        slotProps={slotProps}
-        features={{ attachments: false, conversationHeader: false }}
-        sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
-      />
+      <UsageContext value={usageByMessage}>
+        <ChatBox
+          adapter={adapter}
+          messages={messages}
+          slots={slots}
+          slotProps={slotProps}
+          features={{ attachments: false, conversationHeader: false }}
+          sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
+        />
+      </UsageContext>
       {chat.error && (
         <Alert severity="error" onClose={() => chat.clearError()}>
           {errorText(chat.error)}

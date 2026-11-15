@@ -1,45 +1,75 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { isEnabled, modelName } = require("../Assistant/model");
+const crypto = require("node:crypto");
+const {
+  envModel,
+  publicModel,
+  chooseModel,
+  modelSettings,
+} = require("../Assistant/model");
+const { encryptKey } = require("../Assistant/secrets");
 
-test("the assistant is off unless its provider is configured", () => {
-  assert.equal(isEnabled({}), false);
-  assert.equal(isEnabled({ ASSISTANT_PROVIDER: "other" }), false);
-  assert.equal(isEnabled({ ASSISTANT_PROVIDER: "anthropic" }), false);
-  assert.equal(isEnabled({ ASSISTANT_PROVIDER: "openai-compatible", ASSISTANT_MODEL: "m" }), false);
-  assert.equal(isEnabled({ ASSISTANT_PROVIDER: "openai-compatible", ASSISTANT_BASE_URL: "http://x/v1" }), false);
+test("the environment has no model unless its provider is configured", () => {
+  assert.equal(envModel({}), null);
+  assert.equal(envModel({ ASSISTANT_PROVIDER: "other" }), null);
+  assert.equal(envModel({ ASSISTANT_PROVIDER: "anthropic" }), null);
+  assert.equal(envModel({ ASSISTANT_PROVIDER: "openai-compatible", ASSISTANT_MODEL: "m" }), null);
+  assert.equal(envModel({ ASSISTANT_PROVIDER: "openai-compatible", ASSISTANT_BASE_URL: "http://x/v1" }), null);
 });
 
 test("anthropic needs a key and defaults the model", () => {
   const env = { ASSISTANT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" };
-  assert.equal(modelName(env), "claude-sonnet-5-5");
-  assert.equal(modelName({ ...env, ASSISTANT_MODEL: "claude-x" }), "claude-x");
+  assert.equal(envModel(env).name, "claude-sonnet-5-5");
+  assert.equal(envModel({ ...env, ASSISTANT_MODEL: "claude-x" }).name, "claude-x");
+  assert.equal(envModel(env).provider, "From server settings");
 });
 
 test("openai-compatible needs a base URL and a model, but no key", () => {
-  const env = {
+  const model = envModel({
     ASSISTANT_PROVIDER: "openai-compatible",
     ASSISTANT_BASE_URL: "http://localhost:11434/v1",
     ASSISTANT_MODEL: "llama3.1",
-  };
-  assert.equal(isEnabled(env), true);
-  assert.equal(modelName(env), "llama3.1");
+  });
+  assert.equal(model.name, "llama3.1");
+  assert.equal(model.id, "env");
 });
 
-test("the models are built for each provider", () => {
-  const settings = (env) => {
-    const saved = { ...process.env };
-    Object.assign(process.env, env);
-    try {
-      return require("../Assistant/model").getModelSettings();
-    } finally {
-      process.env = saved;
-    }
-  };
-  const compatible = settings({ ASSISTANT_PROVIDER: "openai-compatible", ASSISTANT_BASE_URL: "http://x/v1", ASSISTANT_MODEL: "dep" });
+const entries = [
+  { id: "env", label: "A", provider: "P", prices: null },
+  { id: "3", label: "B", provider: "Q", prices: { input: 1, output: 2, cached: null } },
+];
+
+test("a request gets the model it names, else the first one", () => {
+  assert.equal(chooseModel(entries, "3").label, "B");
+  assert.equal(chooseModel(entries, "99").label, "A");
+  assert.equal(chooseModel(entries, undefined).label, "A");
+  assert.equal(chooseModel(entries, { id: "3" }).label, "A");
+  assert.equal(chooseModel([], "3"), undefined);
+});
+
+test("the browser's view of a model holds no connection data", () => {
+  const model = { ...entries[1], key: { cipher: "c" }, apiKey: "k", baseURL: "u", name: "n", kind: "anthropic" };
+  assert.deepEqual(Object.keys(publicModel(model)).sort(), ["id", "label", "prices", "provider"]);
+});
+
+test("each kind of provider builds its own model; only Anthropic gets its options", () => {
+  const compatible = modelSettings({ kind: "openai-compatible", name: "dep", baseURL: "http://x/v1" }, {});
   assert.equal(compatible.model.modelId, "dep");
   assert.equal(compatible.providerOptions, undefined);
-  const anthropic = settings({ ASSISTANT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" });
-  assert.equal(anthropic.model.modelId, "claude-sonnet-5-5");
+  const anthropic = modelSettings({ kind: "anthropic", name: "claude-x", apiKey: "k" }, {});
+  assert.equal(anthropic.model.modelId, "claude-x");
   assert.equal(anthropic.providerOptions.anthropic.thinking.type, "adaptive");
+});
+
+test("a stored key is decrypted when the model is built", () => {
+  const env = { ASSISTANT_SECRET_KEY: crypto.randomBytes(32).toString("base64") };
+  const key = encryptKey("sk-test", env);
+  assert.equal(modelSettings({ kind: "anthropic", name: "m", key }, env).model.modelId, "m");
+  assert.throws(() => modelSettings({ kind: "anthropic", name: "m", key }, {}), /ASSISTANT_SECRET_KEY/);
+});
+
+test("the mock provider answers for every model", () => {
+  const settings = modelSettings({ kind: "openai-compatible", name: "other", baseURL: "http://x/v1" }, { ASSISTANT_PROVIDER: "mock" });
+  assert.equal(settings.providerOptions, undefined);
+  assert.equal(settings.model.provider, "mock-provider");
 });

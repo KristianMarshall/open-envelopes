@@ -328,7 +328,7 @@ the stack:
   Claude Desktop connecting.
 - Result: Claude Code or Claude Desktop connects to the budget.
 
-**Phase 4: providers and models chosen in the app.**
+**Phase 4: providers and models chosen in the app (built).**
 
 - A Settings section lists the providers: Anthropic, OpenAI and
   OpenAI-compatible (a base URL, which covers Ollama and Azure), each with
@@ -348,7 +348,12 @@ the stack:
 - The chat request names the model; the backend only accepts one that is
   configured.
 
-**Phase 4b: token counts and cost estimates.**
+*Built as planned. Details: the provider's own models are edited in the same
+dialog, the `.env` model is a read-only entry ("From server settings"), and
+the model picker is the composer toolbar slot. See AGENTS.md ("Budget
+assistant").*
+
+**Phase 4b: token counts and cost estimates (built).**
 
 - The AI SDK reports the tokens of every response (input, output, cached).
   The panel shows them per message and per conversation.

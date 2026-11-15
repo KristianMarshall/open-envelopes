@@ -1,56 +1,130 @@
-// Which language model the assistant uses, from the environment:
-//   ASSISTANT_PROVIDER  "anthropic", "openai-compatible" or "mock" (the e2e
-//                       tests); unset or anything else = the assistant is off
-//   ASSISTANT_MODEL     anthropic: the model, default claude-sonnet-5-5;
-//                       openai-compatible: required (e.g. gpt-4o, llama3.1)
-//   ANTHROPIC_API_KEY   anthropic: read by @ai-sdk/anthropic; without it the assistant is off
-//   ASSISTANT_API_KEY   openai-compatible: optional (Ollama needs none)
-//   ASSISTANT_BASE_URL  openai-compatible: required, e.g. https://api.openai.com/v1
-//                       or an Ollama server's http://host:11434/v1
-// `isEnabled()` tells the route whether the assistant exists at all;
-// `getModelSettings()` returns the streamText options that depend on the
-// provider (model and providerOptions).
-const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
+// Which language models the assistant can use. They come from two places:
+//  - the environment, one model (shown in the app as "From server settings"):
+//      ASSISTANT_PROVIDER  "anthropic", "openai-compatible" or "mock" (the e2e
+//                          tests); unset or anything else = none
+//      ASSISTANT_MODEL     anthropic: the model, default claude-sonnet-5-5;
+//                          openai-compatible: required (e.g. gpt-4o, llama3.1)
+//      ANTHROPIC_API_KEY   anthropic: required
+//      ASSISTANT_API_KEY   openai-compatible: optional (Ollama needs none)
+//      ASSISTANT_BASE_URL  openai-compatible: required, e.g. https://api.openai.com/v1
+//                          or an Ollama server's http://host:11434/v1
+//  - the database: the providers and models saved in Settings (keys encrypted,
+//    see secrets.js).
+// A model entry is { id, label, provider, kind, name, baseURL, apiKey | key,
+// prices }: id "env" for the environment's, else the database modelID as text.
+// `loadModels()` lists them (the environment's first, so it is the default),
+// `chooseModel()` picks the one a chat request names, else the default, and
+// `modelSettings()` gives the streamText options for it. With
+// ASSISTANT_PROVIDER=mock every entry answers from the scripted model.
+const { getModelRows } = require("../db/queries").assistantProviderTable;
+const { decryptKey } = require("./secrets");
 
-/** The model's name for the given environment (null while the assistant is off) */
-const modelName = (env = process.env) => {
+const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
+const ENV_ID = "env";
+const ENV_PROVIDER = "From server settings";
+
+/** The environment's model as an entry, or null while it isn't configured */
+const envModel = (env = process.env) => {
+  const entry = (kind, name, rest) => ({
+    id: ENV_ID,
+    label: name,
+    provider: ENV_PROVIDER,
+    kind,
+    name,
+    prices: null,
+    ...rest,
+  });
   switch (env.ASSISTANT_PROVIDER) {
     case "anthropic":
       return env.ANTHROPIC_API_KEY
-        ? env.ASSISTANT_MODEL || DEFAULT_ANTHROPIC_MODEL
+        ? entry("anthropic", env.ASSISTANT_MODEL || DEFAULT_ANTHROPIC_MODEL, {
+            apiKey: env.ANTHROPIC_API_KEY,
+          })
         : null;
     case "openai-compatible":
       return env.ASSISTANT_BASE_URL && env.ASSISTANT_MODEL
-        ? env.ASSISTANT_MODEL
+        ? entry("openai-compatible", env.ASSISTANT_MODEL, {
+            baseURL: env.ASSISTANT_BASE_URL,
+            apiKey: env.ASSISTANT_API_KEY || undefined,
+          })
         : null;
     case "mock":
-      return DEFAULT_ANTHROPIC_MODEL;
+      return entry("anthropic", DEFAULT_ANTHROPIC_MODEL, {});
     default:
       return null;
   }
 };
 
-const isEnabled = (env = process.env) => modelName(env) !== null;
+const priceOrNull = (value) => (value === null ? null : Number(value));
 
-const getModelSettings = () => {
-  const { ASSISTANT_PROVIDER, ASSISTANT_BASE_URL, ASSISTANT_API_KEY } =
-    process.env;
-  const name = modelName();
-  if (ASSISTANT_PROVIDER === "mock") {
+/** A database row (see getModelRows) as an entry; the key stays encrypted */
+const rowToModel = (row) => ({
+  id: String(row.modelID),
+  label: row.modelLabel,
+  provider: row.providerName,
+  kind: row.providerKind,
+  name: row.modelName,
+  baseURL: row.providerBaseURL ?? undefined,
+  key: row.providerKeyCipher
+    ? {
+        cipher: row.providerKeyCipher,
+        iv: row.providerKeyIV,
+        tag: row.providerKeyTag,
+      }
+    : null,
+  prices:
+    row.modelPriceInput === null &&
+    row.modelPriceOutput === null &&
+    row.modelPriceCached === null
+      ? null
+      : {
+          input: priceOrNull(row.modelPriceInput),
+          output: priceOrNull(row.modelPriceOutput),
+          cached: priceOrNull(row.modelPriceCached),
+        },
+});
+
+/** Every model the assistant can use, the environment's first */
+async function loadModels(env = process.env) {
+  const rows = await getModelRows();
+  return [envModel(env), ...rows.map(rowToModel)].filter(Boolean);
+}
+
+/** What the browser needs to know about a model (never a key) */
+const publicModel = ({ id, label, provider, prices }) => ({
+  id,
+  label,
+  provider,
+  prices,
+});
+
+/** The model a request names, else the default (the first); undefined when there are none */
+const chooseModel = (models, requestedID) =>
+  models.find((model) => model.id === requestedID) ?? models[0];
+
+/** The streamText options (model, providerOptions) for an entry */
+function modelSettings(entry, env = process.env) {
+  if (env.ASSISTANT_PROVIDER === "mock") {
     return { model: require("./mockModel").createMockModel() };
   }
-  if (ASSISTANT_PROVIDER === "openai-compatible") {
+  const apiKey = entry.key ? decryptKey(entry.key, env) : entry.apiKey;
+  if (entry.kind === "openai-compatible") {
     const { createOpenAICompatible } = require("@ai-sdk/openai-compatible");
     const provider = createOpenAICompatible({
       name: "assistant",
-      baseURL: ASSISTANT_BASE_URL,
-      apiKey: ASSISTANT_API_KEY || undefined,
+      baseURL: entry.baseURL,
+      apiKey: apiKey || undefined,
     });
-    return { model: provider.chatModel(name) };
+    return { model: provider.chatModel(entry.name) };
   }
-  const { anthropic } = require("@ai-sdk/anthropic");
+  const { createAnthropic } = require("@ai-sdk/anthropic");
+  const provider = createAnthropic({
+    apiKey: apiKey || undefined,
+    baseURL: entry.baseURL,
+  });
   return {
-    model: anthropic(name),
+    model: provider(entry.name),
+    // Only Anthropic's models understand these options
     providerOptions: {
       anthropic: {
         thinking: { type: "adaptive" },
@@ -59,6 +133,12 @@ const getModelSettings = () => {
       },
     },
   };
-};
+}
 
-module.exports = { isEnabled, getModelSettings, modelName };
+module.exports = {
+  envModel,
+  loadModels,
+  publicModel,
+  chooseModel,
+  modelSettings,
+};
