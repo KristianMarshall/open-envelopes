@@ -71,3 +71,29 @@ test("a dynamic tool keeps its own name; an unknown tool is shown with spaces", 
   expect(message.parts[0].toolInvocation.toolName).toBe("some new tool");
   expect(toolLabel("net_worth")).toBe("Checked net worth");
 });
+
+test("a change's card title is its label and the summary the model wrote", () => {
+  const [message] = toMuiMessages(
+    [
+      {
+        id: "a2",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-create_vendor",
+            toolCallId: "c2",
+            state: "approval-requested",
+            input: { summary: "Add the vendor Costco", vendorName: "Costco" },
+            approval: { id: "ap1" },
+          },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts[0].toolInvocation.toolName).toBe(
+    "Add vendor: Add the vendor Costco",
+  );
+  expect(message.parts[0].toolInvocation.state).toBe("approval-requested");
+  expect(message.parts[0].toolInvocation.approvalId).toBe("ap1");
+});

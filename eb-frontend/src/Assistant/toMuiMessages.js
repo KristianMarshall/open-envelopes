@@ -1,23 +1,32 @@
 // Converts the AI SDK's UI messages (owned by useChat) to the messages MUI X
 // Chat's ChatBox renders. Text and reasoning parts have the same shape in both;
 // a tool part is `tool-<name>` (or `dynamic-tool`) in the AI SDK and
-// `{ type: "tool", toolInvocation }` in MUI.
+// `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
+// a `summary` argument (a sentence for the user): it follows the tool's label
+// in the card's title, so the approval card says what will happen.
 import { toolLabel } from "./toolLabels";
+
+const toolTitle = (toolName, input) =>
+  typeof input?.summary === "string"
+    ? `${toolLabel(toolName)}: ${input.summary}`
+    : toolLabel(toolName);
 
 const toMuiPart = (part) => {
   if (part.type === "dynamic-tool" || part.type.startsWith("tool-")) {
-    const { toolCallId, state, input, output, errorText } = part;
+    const { toolCallId, state, input, output, errorText, approval } = part;
     const toolName =
       part.type === "dynamic-tool" ? part.toolName : part.type.slice(5);
     return {
       type: "tool",
       toolInvocation: {
         toolCallId,
-        toolName: toolLabel(toolName),
+        toolName: toolTitle(toolName, input),
         state,
         input,
         output,
         errorText,
+        // The id Approve and Deny answer with (useChat's addToolApprovalResponse)
+        approvalId: approval?.id,
       },
     };
   }

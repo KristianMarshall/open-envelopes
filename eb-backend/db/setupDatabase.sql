@@ -52,6 +52,7 @@ CREATE TABLE user
 	userFirstName		VARCHAR(255),
 	userLastName		VARCHAR(255),
 	userEmail		    VARCHAR(255)	NOT NULL    UNIQUE,
+	userAssistantApproval	VARCHAR(5)	NOT NULL	DEFAULT 'ask',
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 

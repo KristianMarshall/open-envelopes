@@ -1,6 +1,10 @@
 // A scripted language model for ASSISTANT_PROVIDER=mock (the e2e tests; the AI
 // SDK's own test model). It reads only the newest message of the prompt:
-//   a tool result            -> answers in text, saying how many items came back
+//   a read tool's result     -> answers in text, saying how many items came back
+//   a denied tool call       -> says nothing was changed
+//   a change's result        -> says it was made
+//   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
+//   "delete vendor <id>"     -> calls delete_vendor
 //   text with "accounts"     -> calls list_accounts
 //   text with "vendors"      -> calls list_vendors
 //   text with "boom"         -> fails, to show the chat's error line
@@ -25,12 +29,12 @@ const textChunks = (text) => [
   finish("stop"),
 ];
 
-const toolChunks = (toolName) => [
+const toolChunks = (toolName, input = {}) => [
   {
     type: "tool-call",
     toolCallId: `mock-${toolName}-${Date.now()}`,
     toolName,
-    input: "{}",
+    input: JSON.stringify(input),
   },
   finish("tool-calls"),
 ];
@@ -39,8 +43,11 @@ const script = (prompt) => {
   const last = prompt[prompt.length - 1];
   if (last.role === "tool") {
     const output = last.content.find((part) => part.type === "tool-result")?.output;
+    if (output?.type === "execution-denied")
+      return textChunks("Okay, I did not change anything.");
     if (output?.type !== "json") return textChunks("The lookup failed.");
-    const count = Array.isArray(output.value) ? output.value.length : 1;
+    if (!Array.isArray(output.value)) return textChunks("Done, the change was made.");
+    const count = output.value.length;
     return textChunks(`The lookup returned ${count} item(s).`);
   }
   const text = last.content
@@ -48,6 +55,18 @@ const script = (prompt) => {
     .map((part) => part.text)
     .join(" ");
   if (/boom/i.test(text)) throw new Error("mock model failure");
+  const add = /add vendor (.+)/i.exec(text);
+  if (add)
+    return toolChunks("create_vendor", {
+      summary: `Add the vendor ${add[1]}`,
+      vendorName: add[1],
+    });
+  const remove = /delete vendor (\d+)/i.exec(text);
+  if (remove)
+    return toolChunks("delete_vendor", {
+      summary: `Delete vendor ${remove[1]}`,
+      vendorID: Number(remove[1]),
+    });
   if (/accounts/i.test(text)) return toolChunks("list_accounts");
   if (/vendors/i.test(text)) return toolChunks("list_vendors");
   return textChunks("I can look up your accounts or vendors.");

@@ -13,7 +13,7 @@ test("every tool has a name, description, zod input, readOnly and run", () => {
     assert.ok(tool.description.length > 40, `${tool.name} description`);
     assert.equal(typeof tool.input.safeParse, "function", tool.name);
     assert.equal(typeof tool.run, "function", tool.name);
-    assert.equal(tool.readOnly, true, `${tool.name} must be readOnly`);
+    assert.equal(typeof tool.readOnly, "boolean", `${tool.name} readOnly`);
   }
 });
 
@@ -27,6 +27,10 @@ test("inputs accept valid examples", () => {
     list_accounts: {},
     list_envelopes: {},
     list_vendors: {},
+    list_envelope_groups: {},
+    list_frequencies: {},
+    list_net_worth_items: {},
+    list_net_worth_entries: { netWorthCatID: 2 },
     got_paid_preview: {},
     budget_month: { date: "2022-12-20" },
     find_transactions: {
@@ -45,7 +49,8 @@ test("inputs accept valid examples", () => {
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
   };
-  assert.deepEqual(Object.keys(valid).sort(), tools.map((t) => t.name).sort());
+  const readTools = tools.filter((tool) => tool.readOnly).map((t) => t.name);
+  assert.deepEqual(Object.keys(valid).sort(), readTools.sort());
   for (const [name, args] of Object.entries(valid))
     assert.ok(byName(name).input.safeParse(args).success, name);
 });
@@ -73,4 +78,42 @@ test("a bad date gives a message that names the field", () => {
     from: "yesterday",
   });
   assert.match(result.error.issues[0].message, /from must be a real date/);
+});
+
+test("tool names are unique", () => {
+  const names = tools.map((tool) => tool.name);
+  assert.equal(new Set(names).size, names.length);
+});
+
+test("every tool that changes data asks for a summary and deletes are destructive", () => {
+  const writes = tools.filter((tool) => !tool.readOnly);
+  assert.ok(writes.length >= 24);
+  for (const tool of writes) {
+    assert.ok(tool.input.shape.summary, `${tool.name} has a summary`);
+    assert.equal(tool.input.safeParse({}).success, false, tool.name);
+    assert.equal(
+      tool.destructive === true,
+      tool.name.startsWith("delete_"),
+      `${tool.name} destructive flag`
+    );
+  }
+  for (const tool of tools.filter((tool) => tool.readOnly))
+    assert.equal(tool.input.shape.summary, undefined, tool.name);
+});
+
+test("a write tool's arguments are checked before anything runs", () => {
+  const create = byName("create_transaction").input;
+  const good = {
+    summary: "Add a $40.00 transaction",
+    date: "2022-12-20",
+    amount: -40,
+    accountID: 1,
+    categoryID: 3,
+  };
+  assert.equal(create.safeParse(good).success, true);
+  assert.equal(create.safeParse({ ...good, summary: undefined }).success, false);
+  assert.equal(create.safeParse({ ...good, date: "20/12/2022" }).success, false);
+  assert.equal(create.safeParse({ ...good, accountID: 0 }).success, false);
+  const clearMemo = { summary: "Clear the memo", transactionID: 5, memo: null };
+  assert.equal(byName("update_transaction").input.safeParse(clearMemo).success, true);
 });

@@ -4830,3 +4830,88 @@ test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {
     for (const text of await cards.allTextContents()) expect(text).toContain("Mortgage");
   });
 });
+
+// The assistant's changes (the mock model: "add vendor <name>" and "delete
+// vendor <id>" call create_vendor and delete_vendor). Each changes the data
+// through the same queries as the API, behind Approve unless the setting is off.
+test.describe("assistant changes", { tag: "@assistant" }, () => {
+  const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
+  const vendorRow = (page, name) => page.getByRole("row", { name: new RegExp(name) });
+  const vendors = async (page) => (await getJson(page, "vendor")).filter((vendor) => !vendor.vendorDeleted);
+  const vendorID = async (page, name) => (await vendors(page)).find((vendor) => vendor.vendorName === name)?.vendorID;
+  const ask = async (page, text) => {
+    await panel(page).getByRole("textbox").fill(text);
+    await panel(page).getByRole("textbox").press("Enter");
+  };
+  // The Vendors settings page with the assistant open beside it
+  const open = async (page) => {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page)).toBeVisible();
+  };
+  const setAskFirst = async (page, wanted) => {
+    await panel(page).getByRole("button", { name: "Assistant settings" }).click();
+    const item = page.getByRole("menuitemcheckbox", { name: "Ask before changes" });
+    if ((await item.getAttribute("aria-checked")) === String(wanted)) return page.keyboard.press("Escape");
+    const saved = waitForApi(page, "PATCH", "assistant/settings");
+    await item.click();
+    await saved;
+  };
+
+  test("a change waits for Approve, shows what it does, and the open page updates", async ({ page }) => {
+    await open(page);
+    await ask(page, "add vendor Assistant Vendor");
+    await expect(panel(page).getByText("Add vendor: Add the vendor Assistant Vendor")).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Approve" })).toBeVisible();
+    // The raw arguments stay collapsed, and nothing changed yet
+    await expect(panel(page).getByText("vendorName")).toBeHidden();
+    expect(await vendorID(page, "Assistant Vendor")).toBeUndefined();
+
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText("Done, the change was made.")).toBeVisible();
+    // The grid of this very tab got the SSE event
+    await expect(vendorRow(page, "Assistant Vendor")).toBeVisible();
+    const id = await vendorID(page, "Assistant Vendor");
+    expect(id).toBeDefined();
+
+    // A delete asks too
+    await ask(page, `delete vendor ${id}`);
+    await expect(panel(page).getByText(`Delete vendor: Delete vendor ${id}`)).toBeVisible();
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(vendorRow(page, "Assistant Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Assistant Vendor")).toBeUndefined();
+  });
+
+  test("Deny changes nothing", async ({ page }) => {
+    await open(page);
+    await ask(page, "add vendor Denied Vendor");
+    await panel(page).getByRole("button", { name: "Deny" }).click();
+    await expect(panel(page).getByText("Okay, I did not change anything.")).toBeVisible();
+    await expect(vendorRow(page, "Denied Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Denied Vendor")).toBeUndefined();
+  });
+
+  test("with Ask before changes off, the change happens without a card", async ({ page }) => {
+    await open(page);
+    await setAskFirst(page, false);
+    expect((await getJson(page, "assistant")).approval).toBe("allow");
+
+    await ask(page, "add vendor Allowed Vendor");
+    await expect(panel(page).getByText("Done, the change was made.")).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Approve" })).toHaveCount(0);
+    await expect(vendorRow(page, "Allowed Vendor")).toBeVisible();
+
+    await ask(page, `delete vendor ${await vendorID(page, "Allowed Vendor")}`);
+    await expect(vendorRow(page, "Allowed Vendor")).toHaveCount(0);
+
+    // The setting is kept on the server and shown again after a reload
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await panel(page).getByRole("button", { name: "Assistant settings" }).click();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Ask before changes" })).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await setAskFirst(page, true);
+    expect((await getJson(page, "assistant")).approval).toBe("ask");
+  });
+});
