@@ -7,6 +7,7 @@
 // the same database. What needs the UI, or data made by earlier tests, belongs
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
+const { BACKEND_PORT, FRONTEND_PORT } = require("../support/config.cjs");
 
 async function getJson(request, path) {
   const response = await request.get(`/api/${path}`);
@@ -273,7 +274,7 @@ test.describe("assistant", { tag: "@assistant" }, () => {
   });
 
   test("says it is switched on (the tests use the mock model)", async ({ request }) => {
-    expect(await getJson(request, "assistant")).toEqual({ enabled: true, model: "claude-sonnet-5-5" });
+    expect(await getJson(request, "assistant")).toEqual({ enabled: true, model: "claude-sonnet-5-5", mcp: true });
   });
 
   test("a chat request streams the model's tool call and its answer", async ({ request }) => {
@@ -297,6 +298,66 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     await expectRefused(await send(request, "POST", "assistant/chat", { ...good, messages: tooMany }), /messages/, "61 messages");
     // Over the JSON body limit
     expect((await send(request, "POST", "assistant/chat", question("x".repeat(200_000)))).status()).toBe(413);
+  });
+});
+
+test.describe("MCP server", { tag: "@mcp" }, () => {
+  // The e2e backend's PUBLIC_URL is the frontend's origin (Vite proxies to us)
+  const publicUrl = `http://localhost:${FRONTEND_PORT}`;
+  const metadata = "/.well-known/oauth-protected-resource/mcp";
+
+  test("without a token /mcp answers 401 and says where the metadata is", async ({ request }) => {
+    const response = await request.post("/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+    expect(response.status()).toBe(401);
+    const challenge = response.headers()["www-authenticate"];
+    expect(challenge).toMatch(/^Bearer /);
+    expect(challenge).toContain(`resource_metadata="${publicUrl}${metadata}"`);
+    expect(challenge).toContain('scope="budget:read"');
+  });
+
+  test("a garbage token, and the app's session cookie alone, are refused", async ({ request }) => {
+    // The saved session's cookie goes with every `request` call
+    for (const headers of [{ Authorization: "Bearer not-a-token" }, { Authorization: "Bearer a.b.c" }, {}]) {
+      const response = await request.post("/mcp", { headers, data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+      expect(response.status(), JSON.stringify(headers)).toBe(401);
+    }
+  });
+
+  test("the metadata documents point at the issuer and the MCP URL", async ({ request }) => {
+    const protectedResource = await (await request.get(metadata)).json();
+    expect(protectedResource.resource).toBe(`${publicUrl}/mcp`);
+    expect(protectedResource.authorization_servers).toEqual([`${publicUrl}/oauth`]);
+
+    // The same document at the root form and at the issuer's path
+    for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/oauth"]) {
+      const server = await (await request.get(path)).json();
+      expect(server, path).toMatchObject({
+        issuer: `${publicUrl}/oauth`,
+        authorization_endpoint: `${publicUrl}/oauth/auth`,
+        token_endpoint: `${publicUrl}/oauth/token`,
+        registration_endpoint: `${publicUrl}/oauth/reg`,
+        scopes_supported: ["budget:read", "budget:write"],
+        code_challenge_methods_supported: ["S256"],
+        client_id_metadata_document_supported: true,
+      });
+    }
+
+    // The signing key: one persisted ES256 public key, never the private half
+    const { keys } = await (await request.get("/oauth/jwks")).json();
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatchObject({ kty: "EC", crv: "P-256", alg: "ES256", use: "sig" });
+    expect(keys[0].d).toBeUndefined();
+  });
+
+  test("consent and Connected apps need the session, and an unknown request is a 404", async ({ request, playwright }) => {
+    expect(await getJson(request, "oauth/grants")).toEqual([]);
+    expect((await send(request, "GET", "oauth/interaction/nope")).status()).toBe(404);
+    expect((await send(request, "DELETE", "oauth/grants/nope")).status()).toBe(404);
+    // Without the session cookie
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.get("/api/oauth/grants")).status()).toBe(401);
+    expect((await anonymous.get("/api/oauth/interaction/nope")).status()).toBe(401);
+    await anonymous.dispose();
   });
 });
 

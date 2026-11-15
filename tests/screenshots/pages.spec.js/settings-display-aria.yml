@@ -3,6 +3,7 @@
     - tab "Budget Config"
     - tab "Accounts"
     - tab "Vendors"
+    - tab "Connected apps"
     - tab "Display" [selected]
   - heading "Display" [level=2]
   - text: Row density

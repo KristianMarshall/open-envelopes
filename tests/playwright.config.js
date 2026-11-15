@@ -187,6 +187,10 @@ module.exports = defineConfig({
         // The assistant answers from a scripted model; no key needed
         ASSISTANT_PROVIDER: "mock",
         ASSISTANT_RATE_LIMIT: "100000",
+        // The MCP server and its OAuth endpoints, reached through the Vite
+        // dev server like the app (see the "@mcp" tests)
+        MCP_ENABLED: "1",
+        PUBLIC_URL: frontendUrl,
         CORS_ORIGIN: frontendUrl,
         SESSION_SECRET: "eb-test-session-secret",
         MYSQL_HOST: "127.0.0.1",

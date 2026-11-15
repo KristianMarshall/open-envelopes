@@ -3,6 +3,7 @@
     - tab "Budget Config"
     - tab "Accounts" [selected]
     - tab "Vendors"
+    - tab "Connected apps"
     - tab "Display"
   - toolbar:
     - button "Add Account"

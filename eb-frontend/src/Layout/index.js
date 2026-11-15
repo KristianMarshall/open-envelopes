@@ -10,13 +10,17 @@ export async function loader() {
     userError = error;
   }
   // Whether the budget assistant is switched on (a button shows only then)
+  // and whether the MCP server is (Settings has a Connected apps tab then)
   let assistantEnabled = false;
+  let mcpEnabled = false;
   if (!userError) {
     try {
-      assistantEnabled = (await fetchWrapper({ url: "assistant" })).enabled;
+      const assistant = await fetchWrapper({ url: "assistant" });
+      assistantEnabled = assistant.enabled;
+      mcpEnabled = assistant.mcp;
     } catch (error) {
       console.error(error);
     }
   }
-  return { user, userError, assistantEnabled };
+  return { user, userError, assistantEnabled, mcpEnabled };
 }

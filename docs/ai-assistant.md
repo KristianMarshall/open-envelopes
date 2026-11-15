@@ -219,8 +219,15 @@ never calls a real LLM. Tests must not assert on its tool call IDs.
 - Stateless Streamable HTTP: `createMcpHandler` builds a server per request
   and registers the tools from the registry.
 - Protocol version 2026-07-28.
-- The frontend's nginx and SWAG must pass `/mcp`, `/.well-known/oauth-*` and
-  the OAuth endpoints through to the backend; today only `/api/` is proxied.
+- Built (phase 3): see AGENTS.md, "MCP server". Switch it on with
+  `MCP_ENABLED=1` and `PUBLIC_URL=https://<host>`. `today` for tools is the
+  server's local date.
+- The frontend's nginx (`nginx.conf`) passes `/mcp` (unbuffered), `/oauth/`
+  and `/.well-known/oauth-*` to the backend. SWAG needs the same locations in
+  the site's proxy conf: `/mcp` with `proxy_buffering off`, `/oauth/` and
+  `/.well-known/oauth-` as plain proxies, all with the real `Host` and
+  `X-Forwarded-Proto` (the backend trusts one proxy hop) and, if you gate by
+  path, allowed without the SWAG login (the agent has no browser session).
 
 ### Authorization
 

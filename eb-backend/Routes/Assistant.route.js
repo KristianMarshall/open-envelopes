@@ -20,6 +20,7 @@ const tools = require("../Assistant/tools");
 const { toAiSdkTools } = require("../Assistant/aiSdkTools");
 const { isEnabled, getModelSettings, modelName } = require("../Assistant/model");
 const { systemPrompt } = require("../Assistant/systemPrompt");
+const { mcpEnabled } = require("../Assistant/mount");
 
 const MAX_MESSAGES = 60;
 const MAX_STEPS = 8;
@@ -37,7 +38,7 @@ const chatLimiter = rateLimit({
 
 router.get("/assistant", (_req, res) => {
   const enabled = isEnabled();
-  res.send({ enabled, model: enabled ? modelName() : null });
+  res.send({ enabled, model: enabled ? modelName() : null, mcp: mcpEnabled() });
 });
 
 // A model refusal is an error in the chat, like a failed request

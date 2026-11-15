@@ -26,6 +26,7 @@ export const mainRoutes = [
   },
   {
     path: routes.root,
+    id: routeIds.main,
     element: <MainLayout />,
     errorElement: <Error />,
     // Shown while the initial loaders run (was RouterProvider fallbackElement)
@@ -142,6 +143,17 @@ export const mainRoutes = [
             },
           },
           {
+            path: "connected-apps",
+            errorElement: <Error />,
+            async lazy() {
+              const module = await import("../Pages/Settings");
+              return {
+                Component: module.ConnectedApps,
+                loader: module.connectedAppsLoader,
+              };
+            },
+          },
+          {
             path: "display",
             errorElement: <Error />,
             async lazy() {
@@ -150,6 +162,15 @@ export const mainRoutes = [
             },
           },
         ],
+      },
+      {
+        // The consent screen of the MCP server's OAuth flow
+        path: routes.connect,
+        errorElement: <Error />,
+        async lazy() {
+          const module = await import("../Pages/Connect");
+          return { Component: module.default, loader: module.loader };
+        },
       },
       {
         // Unknown URLs render the error page inside the layout
