@@ -34,6 +34,8 @@ const tools = require("./tools");
  */
 const registerMcpTools = (server, toolList) => {
   for (const tool of toolList) {
+    // A browser tool needs the user's page, which an outside agent doesn't have
+    if (tool.browser) continue;
     server.registerTool(
       tool.name,
       {

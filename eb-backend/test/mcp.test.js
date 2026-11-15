@@ -15,6 +15,7 @@ test("every tool is registered, with hints and a write scope challenge for chang
   };
   const tools = [
     { name: "read", description: "r", input: z.object({}), readOnly: true, run: () => [1] },
+    { name: "page", description: "p", input: z.object({}), readOnly: true, browser: true },
     { name: "write", description: "w", input: z.object({}), run: () => ({ ok: true }) },
     {
       name: "delete",
@@ -28,6 +29,8 @@ test("every tool is registered, with hints and a write scope challenge for chang
   ];
   registerMcpTools(server, tools);
 
+  // A browser tool needs the user's page, so an outside agent doesn't get it
+  assert.equal(registered.page, undefined);
   assert.deepEqual(registered.read.config.annotations, { readOnlyHint: true });
   assert.equal(registered.read.config.scopeChallenge, undefined);
   assert.deepEqual(registered.write.config.annotations, {

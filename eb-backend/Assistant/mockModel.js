@@ -8,6 +8,9 @@
 //   "remember <text>"        -> calls remember with kind preference (no approval)
 //   "Summarize the conversation below" (the summary call, answered by
 //                               doGenerate) -> a canned summary
+//   "show transactions over N" -> calls open_page, then set_grid_view (a filter),
+//                                in one step (browser tools: the panel answers)
+//   text with "chart"        -> calls show_chart with fixed data
 //   text with "accounts"     -> calls list_accounts
 //   text with "vendors"      -> calls list_vendors
 //   text with "boom"         -> fails, to show the chat's error line
@@ -32,20 +35,31 @@ const textChunks = (text) => [
   finish("stop"),
 ];
 
-const toolChunks = (toolName, input = {}) => [
-  {
+// One step with one or more calls: [[toolName, input], ...]
+const callChunks = (calls) => [
+  ...calls.map(([toolName, input]) => ({
     type: "tool-call",
     toolCallId: `mock-${toolName}-${Date.now()}`,
     toolName,
     input: JSON.stringify(input),
-  },
+  })),
   finish("tool-calls"),
 ];
+const toolChunks = (toolName, input = {}) => callChunks([[toolName, input]]);
+
+const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
 
 const script = (prompt) => {
   const last = prompt[prompt.length - 1];
   if (last.role === "tool") {
-    const output = last.content.find((part) => part.type === "tool-result")?.output;
+    const results = last.content.filter((part) => part.type === "tool-result");
+    if (results.some((part) => BROWSER_TOOLS.includes(part.toolName)))
+      return textChunks(
+        results.every((part) => part.output?.type === "json")
+          ? "Here it is."
+          : "That did not work.",
+      );
+    const output = results[0]?.output;
     if (output?.type === "execution-denied")
       return textChunks("Okay, I did not change anything.");
     if (output?.type !== "json") return textChunks("The lookup failed.");
@@ -71,6 +85,25 @@ const script = (prompt) => {
     return toolChunks("delete_vendor", {
       summary: `Delete vendor ${remove[1]}`,
       vendorID: Number(remove[1]),
+    });
+  const over = /show transactions over (\d+)/i.exec(text);
+  if (over)
+    return callChunks([
+      ["open_page", { page: "transactions" }],
+      [
+        "set_grid_view",
+        {
+          grid: "transactions",
+          filters: [{ column: "transactionAmt", operator: ">", value: Number(over[1]) }],
+        },
+      ],
+    ]);
+  if (/chart/i.test(text))
+    return toolChunks("show_chart", {
+      kind: "bar",
+      title: "Spending by envelope",
+      labels: ["Groceries", "Rent", "Fun"],
+      series: [{ name: "Spent", values: [250, 1200, 80] }],
     });
   if (/accounts/i.test(text)) return toolChunks("list_accounts");
   if (/vendors/i.test(text)) return toolChunks("list_vendors");

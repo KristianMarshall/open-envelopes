@@ -6,7 +6,8 @@
 // caller strips before run(); `destructive: true` marks deletes. `approval:
 // false` (the memory notes only) is a change that runs without asking: it
 // touches no budget data, and has no summary. ctx also has userID and, in the
-// chat, conversationID.
+// chat, conversationID. A tool with `browser: true` has no run(): the chat
+// panel does it on the open page.
 // See docs/ai-assistant.md.
 module.exports = [
   ...require("./accounts"),
@@ -17,4 +18,5 @@ module.exports = [
   ...require("./netWorth"),
   ...require("./reports"),
   ...require("./memory"),
+  ...require("./browser"),
 ];

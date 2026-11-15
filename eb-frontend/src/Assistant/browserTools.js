@@ -1,0 +1,70 @@
+// Runs the assistant's browser tools (backend: tools/browser.js) in the chat
+// panel: the model's call has no server side, so the panel does it and answers
+// with the output, and `useChat` then continues the conversation.
+//   open_page      navigates to a page of the app
+//   set_grid_view  sets the open page's grid view (gridView.js, assistantGrids.js)
+//   show_chart     nothing to do here: the chat draws it from the call's input
+//                  (ChartPartRenderer.jsx)
+// A thrown Error is the tool's error result: the model sees its message.
+import { routes } from "../Routes/routes";
+import { applyGridResponse, waitForGrid } from "./assistantGrids";
+import { describeColumns, toPromptResponse } from "./gridView";
+
+const absolute = (path) => (path.startsWith("/") ? path : `/${path}`);
+
+// The names open_page takes, with the paths of the router's routes
+export const PAGE_PATHS = {
+  dashboard: absolute(routes.Dashboard),
+  transactions: absolute(routes.Transactions),
+  envelope_transfer: absolute(routes.catTran),
+  net_worth: absolute(routes.NetWorth),
+  account_reports: absolute(routes.accountReports),
+  settings: absolute(routes.settings),
+};
+
+// The page each grid lives on, for the message when it isn't open
+const GRID_PAGES = {
+  transactions: "transactions",
+  envelope_transfers: "envelope_transfer",
+  net_worth_entries: "net_worth",
+};
+
+const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
+export const isBrowserTool = (toolName) => BROWSER_TOOLS.includes(toolName);
+
+const setGridView = async (input, gridWaitMs) => {
+  const apiRef = await waitForGrid(input.grid, gridWaitMs);
+  if (!apiRef)
+    throw new Error(
+      `The ${input.grid} table isn't open. Call open_page with "${GRID_PAGES[input.grid]}" first.`,
+    );
+  const columns = apiRef.current.getAllColumns();
+  await applyGridResponse(apiRef, toPromptResponse(input, columns));
+  return {
+    grid: input.grid,
+    applied: true,
+    totalRows: apiRef.current.getRowsCount(),
+    columns: describeColumns(columns),
+  };
+};
+
+/**
+ * @param {string} toolName
+ * @param {object} input - the call's arguments
+ * @param {{ navigate: Function, gridWaitMs?: number }} env - React Router's
+ *   navigate; how long set_grid_view waits for a page's grid to open
+ * @returns {Promise<object>} the tool's output
+ */
+export const runBrowserTool = async (toolName, input, { navigate, gridWaitMs }) => {
+  switch (toolName) {
+    case "open_page":
+      await navigate(PAGE_PATHS[input.page]);
+      return { opened: input.page };
+    case "set_grid_view":
+      return setGridView(input, gridWaitMs);
+    case "show_chart":
+      return { shown: true };
+    default:
+      throw new Error(`Unknown tool ${toolName}.`);
+  }
+};

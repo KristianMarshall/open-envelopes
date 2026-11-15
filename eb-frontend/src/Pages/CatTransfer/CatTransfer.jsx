@@ -38,6 +38,7 @@ import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
 import { Stack } from "@mui/system";
 import useSSEvents from "../../Hooks/useSSEvents";
+import { useAssistantGrid } from "../../Assistant/assistantGrids";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
@@ -218,6 +219,8 @@ export default function CatTransfer() {
   const apiRef = useGridApiRef();
   const revalidator = useRevalidator();
   useSSEvents(apiRef, "categoryTransfer", "catTranID");
+  // Lets the budget assistant set this grid's view (filters, grouping, ...)
+  const assistantGridProps = useAssistantGrid("envelope_transfers", apiRef);
   const { categories, autoTransferTotal } = useLoaderData();
   const catTransfer = useRouteLoaderData(routeIds.catTransferRows);
   const [snackbar, setSnackbar] = useState(null);
@@ -422,6 +425,7 @@ export default function CatTransfer() {
         checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
         {...listViewProps}
+        {...assistantGridProps}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (updatedRow.newRow || !equalRow(updatedRow, originalRow)) {
             const savedRow = await saveCatTransferRow(updatedRow);

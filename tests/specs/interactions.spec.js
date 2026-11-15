@@ -5263,3 +5263,43 @@ test("the assistant remembers a note without asking, and Settings lists, edits a
   await expect(memory.getByText("No notes yet.")).toBeVisible();
   expect(await notes()).toEqual([]);
 });
+
+// Browser tools: the model's call runs in the panel (open a page, set the
+// page's grid view, draw a chart) and the conversation continues by itself.
+// The mock answers "show transactions over 100" with open_page and
+// set_grid_view (an amount filter) and "chart" with show_chart.
+test("the assistant opens a page and sets its table's filter", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("show transactions over 100");
+  await panel.getByRole("textbox").press("Enter");
+
+  // No approval card: the page changes and the answer follows the tool results
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  // Amounts over 100 only: paycheques stay, the rent (negative) rows go
+  await expect(page.getByRole("gridcell", { name: "Paycheque" }).first()).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "September rent" })).toHaveCount(0);
+});
+
+test("the assistant draws a chart in the chat", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByRole("textbox").fill("draw a chart");
+  await panel.getByRole("textbox").press("Enter");
+
+  const chart = panel.getByRole("figure", { name: "Spending by envelope" });
+  await expect(chart).toBeVisible();
+  await expect(chart.getByText("Spent", { exact: true })).toBeVisible();
+  await expect(chart.locator("svg").first()).toBeVisible();
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  // The chart fits the panel instead of widening it
+  const [chartBox, panelBox] = await Promise.all([chart.boundingBox(), panel.boundingBox()]);
+  expect(chartBox.x + chartBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+});

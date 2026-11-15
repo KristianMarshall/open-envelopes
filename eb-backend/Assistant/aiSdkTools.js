@@ -10,21 +10,27 @@ const ApiError = require("../utils/ApiError");
 
 const toAiSdkTools = (tools, ctx) =>
   Object.fromEntries(
-    tools.map(({ name, description, input, readOnly, run }) => [
+    tools.map(({ name, description, input, readOnly, browser, run }) => [
       name,
-      tool({
-        description,
-        inputSchema: input,
-        execute: async ({ summary: _summary, ...args }) => {
-          try {
-            return await run(args, ctx);
-          } catch (error) {
-            if (error instanceof ApiError) throw error;
-            console.error(error);
-            throw new Error(readOnly ? "The lookup failed." : "The change failed.", { cause: error });
-          }
-        },
-      }),
+      // A browser tool has no execute: the stream ends at its call and the
+      // chat panel answers it
+      browser
+        ? tool({ description, inputSchema: input })
+        : tool({
+            description,
+            inputSchema: input,
+            execute: async ({ summary: _summary, ...args }) => {
+              try {
+                return await run(args, ctx);
+              } catch (error) {
+                if (error instanceof ApiError) throw error;
+                console.error(error);
+                throw new Error(readOnly ? "The lookup failed." : "The change failed.", {
+                  cause: error,
+                });
+              }
+            },
+          }),
     ]),
   );
 

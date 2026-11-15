@@ -116,3 +116,19 @@ test("a remembered note's card title is Remembered and the note", () => {
   expect(title("search_memory", { query: "coffee" })).toBe("Searched memory");
   expect(title("forget", { memoryID: 3 })).toBe("Forgot a note");
 });
+
+test("a show_chart call becomes a data-chart part that carries its input", () => {
+  const input = { kind: "bar", labels: ["a"], series: [{ name: "s", values: [1] }] };
+  const part = (state) => ({ type: "tool-show_chart", toolCallId: "c2", state, input });
+  const [message] = toMuiMessages(
+    [{ id: "a2", role: "assistant", parts: [part("output-available")] }],
+    false,
+  );
+  expect(message.parts).toEqual([{ type: "data-chart", id: "c2", data: input }]);
+  // Still streaming its arguments: nothing to draw yet
+  const [streaming] = toMuiMessages(
+    [{ id: "a3", role: "assistant", parts: [part("input-streaming")] }],
+    true,
+  );
+  expect(streaming.parts).toEqual([]);
+});
