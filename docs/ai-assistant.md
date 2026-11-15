@@ -251,6 +251,35 @@ backend:
 Our own code here is the token-verify function, the storage adapter, the
 consent page and the revoke list. The protocol itself is the two libraries.
 
+The OAuth spike (`docs/ai-assistant-oauth-spike.md`) ran this end to end
+with the MCP SDK's own client, in both client ID metadata and dynamic
+registration modes: 401 challenge, discovery, PKCE, consent through the
+session, an ES256 JWT for the `/mcp` audience, refresh, and the read tools.
+Wrong-audience, tampered and cookie-only requests are refused. What it adds
+to the plan:
+
+- **Mount order:** `/mcp` and `/.well-known/*` before the session middleware;
+  `/oauth/*` and `/interaction/*` after it.
+- **Signing key:** our own ES256 key, persisted (`.env` or a file), so tokens
+  survive a restart and the MCP verifier checks them locally.
+- **Consent page:** an SPA page calling JSON endpoints, not a server-rendered
+  form. Helmet's `form-action 'self'` would block a form's redirect to the
+  client, and the backend parses JSON only. Signed out, it goes to the app's
+  sign-in with a return address first.
+- **Write scope:** clients ask for the scope in the 401 challenge
+  (`budget:read`), so write tools use the SDK's per-tool `scopeChallenge`
+  (`requireScopes("budget:write")`) to make the client ask again. Not yet
+  tried.
+- **Revoking** a connected app ends its refresh token at once; its current
+  access token lives until it expires (10 minutes).
+- **Proxy:** SWAG and nginx pass `/mcp`, `/oauth/`, `/interaction/` and
+  `/.well-known/*` to the backend with the real `Host` (the SDK's host check
+  refuses others) and no buffering on `/mcp`; `PUBLIC_URL` sets the issuer.
+- **Storage:** one `oauthStore` table for every `oidc-provider` model (about
+  80 lines plus a migration); not run in the spike.
+- Pin `@modelcontextprotocol/express` >= 2.0.2 (2.0.1 ignored
+  `expectedResource`).
+
 ## Phases
 
 Work happens on a `feature/assistant` branch. Each phase is merged to `dev`
@@ -287,9 +316,9 @@ the stack:
 
 - The `/mcp` endpoint over the same registry.
 - `oidc-provider`, the consent page, the revoke list, the proxy rules.
-- Starts with its own short spike: `oidc-provider` mounted in the Express
-  app, signing in through the passkey session, and one real client (Claude
-  Code) connecting. This is the least certain part of the plan.
+- Its spike is done (see "Authorization"). Still to check by hand: a passkey
+  sign-in through the consent page in a real browser, and Claude Code or
+  Claude Desktop connecting.
 - Result: Claude Code or Claude Desktop connects to the budget.
 
 **Phase 4: providers and models chosen in the app.**
