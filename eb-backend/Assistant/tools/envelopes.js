@@ -9,6 +9,7 @@ const {
   settings,
 } = require("../../db/queries");
 const { z, isoDate, rowID, summary } = require("./schemas");
+const { recorded } = require("./recorded");
 
 module.exports = [
   {
@@ -137,13 +138,18 @@ module.exports = [
       categoryHidden: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (envelope, ctx) => {
-      const result = await categoryTable.createCategory(
-        categoryTable.categoryFromBody(envelope, true),
-        ctx.sourceID
-      );
-      return { categoryID: result.insertId };
-    },
+    run: recorded(
+      "category",
+      "create",
+      (_args, result) => result.categoryID,
+      async (envelope, ctx) => {
+        const result = await categoryTable.createCategory(
+          categoryTable.categoryFromBody(envelope, true),
+          ctx.sourceID
+        );
+        return { categoryID: result.insertId };
+      }
+    ),
   },
   {
     name: "update_envelope",
@@ -163,13 +169,18 @@ module.exports = [
       categoryHidden: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (envelope, ctx) => {
-      await categoryTable.updateCategory(
-        categoryTable.categoryFromBody(envelope, false),
-        ctx.sourceID
-      );
-      return { categoryID: envelope.categoryID };
-    },
+    run: recorded(
+      "category",
+      "update",
+      (args) => args.categoryID,
+      async (envelope, ctx) => {
+        await categoryTable.updateCategory(
+          categoryTable.categoryFromBody(envelope, false),
+          ctx.sourceID
+        );
+        return { categoryID: envelope.categoryID };
+      }
+    ),
   },
   {
     name: "delete_envelope",
@@ -184,13 +195,18 @@ module.exports = [
     }),
     readOnly: false,
     destructive: true,
-    run: async ({ categoryID, moveBalance }, ctx) => {
-      await categoryTable.deleteCategory(
-        { id: categoryID, moveBalance },
-        ctx.sourceID
-      );
-      return { deleted: true };
-    },
+    run: recorded(
+      "category",
+      "delete",
+      (args) => args.categoryID,
+      async ({ categoryID, moveBalance }, ctx) => {
+        const { transferID } = await categoryTable.deleteCategory(
+          { id: categoryID, moveBalance },
+          ctx.sourceID
+        );
+        return { deleted: true, transferID };
+      }
+    ),
   },
   {
     name: "create_envelope_group",
@@ -215,12 +231,17 @@ module.exports = [
       catGroupName: z.string().max(255),
     }),
     readOnly: false,
-    run: async (group, ctx) => {
-      await categoryTable.updateCategoryGroup(
-        categoryTable.categoryGroupFromBody(group, false),
-        ctx.sourceID
-      );
-      return { catGroupID: group.catGroupID };
-    },
+    run: recorded(
+      "catGroup",
+      "update",
+      (args) => args.catGroupID,
+      async (group, ctx) => {
+        await categoryTable.updateCategoryGroup(
+          categoryTable.categoryGroupFromBody(group, false),
+          ctx.sourceID
+        );
+        return { catGroupID: group.catGroupID };
+      }
+    ),
   },
 ];

@@ -4999,3 +4999,64 @@ test("an MCP client connects through the consent page and is revoked in Settings
   expect(refresh.status()).toBe(400);
   expect((await refresh.json()).error).toBe("invalid_grant");
 });
+
+// The assistant's changes are steps of the global undo history, like the
+// user's own: the top bar's Undo and Redo (and the open Vendors grid) follow.
+test.describe("assistant undo", { tag: "@assistant" }, () => {
+  const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
+  const vendorRow = (page, name) => page.getByRole("row", { name: new RegExp(name) });
+  const vendorID = async (page, name) =>
+    (await getJson(page, "vendor")).find((vendor) => !vendor.vendorDeleted && vendor.vendorName === name)?.vendorID;
+  const askAndApprove = async (page, text) => {
+    await panel(page).getByRole("textbox").fill(text);
+    await panel(page).getByRole("textbox").press("Enter");
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText("Done, the change was made.").last()).toBeVisible();
+  };
+  const snackbar = (page, text) => expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+
+  test("an added vendor is undone and redone from the top bar", async ({ page }) => {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+
+    await askAndApprove(page, "add vendor Undo Vendor");
+    await expect(vendorRow(page, "Undo Vendor")).toBeVisible();
+
+    // The asking tab's own SSE event didn't drop the step
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: add vendor");
+    await expect(vendorRow(page, "Undo Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Undo Vendor")).toBeUndefined();
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await snackbar(page, "Redid: add vendor");
+    await expect(vendorRow(page, "Undo Vendor")).toBeVisible();
+    expect(await vendorID(page, "Undo Vendor")).toBeDefined();
+
+    // Leave the data as it was
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(vendorRow(page, "Undo Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Undo Vendor")).toBeUndefined();
+  });
+
+  test("a vendor the assistant deleted comes back with its ID, and goes again on redo", async ({ page }) => {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+
+    await askAndApprove(page, "add vendor Deleted Vendor");
+    const id = await vendorID(page, "Deleted Vendor");
+    await askAndApprove(page, `delete vendor ${id}`);
+    await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: delete vendor");
+    await expect(vendorRow(page, "Deleted Vendor")).toBeVisible();
+    expect(await vendorID(page, "Deleted Vendor")).toBe(id);
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Deleted Vendor")).toBeUndefined();
+  });
+});

@@ -40,6 +40,7 @@ import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import { toMuiMessages } from "./toMuiMessages";
+import useAssistantUndo from "./useAssistantUndo";
 
 const DRAWER_WIDTH = 380;
 
@@ -97,6 +98,7 @@ export default function AssistantPanel({ open, onClose }) {
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   });
+  useAssistantUndo(chat.messages);
 
   // The "Ask before changes" setting (kept on the server)
   const [askFirst, setAskFirst] = useState(true);

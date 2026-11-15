@@ -1,0 +1,52 @@
+// Wraps a write tool's run() so its result also carries what the browser's
+// undo history needs: `change: { table, kind, rows: [{ id, before, after }] }`
+// with the rows as the database holds them (before is missing for a create,
+// after for a delete). The panel turns it into an undo step (see
+// eb-frontend/src/Assistant/assistantUndoStep.js). A tool that can't be
+// undone with the existing undo resources (accounts, added groups) isn't wrapped.
+const { querySql } = require("../../db/db");
+const { tablePrimaryKeys } = require("../../db/constants");
+
+const readRows = async (table, ids) => {
+  if (ids.length === 0) return [];
+  return querySql("SELECT * FROM ?? WHERE ?? IN (?);", [
+    table,
+    tablePrimaryKeys[table],
+    ids,
+  ]);
+};
+
+/**
+ * @param {string} table - The table, as the undo resources name it
+ * @param {"create"|"update"|"delete"} kind
+ * @param {(args, result) => number|number[]} idsOf - The changed rows' IDs.
+ *   Called with the arguments only (before the change) for an update or
+ *   delete, and with the result too for the rows to read afterwards
+ * @param {Function} run - The tool's run(args, ctx), resolving to an object.
+ *   A `transferID` in it moves into the change (an envelope deleted with its
+ *   balance moved).
+ */
+const recorded = (table, kind, idsOf, run) => async (args, ctx) => {
+  const toList = (ids) => [ids].flat();
+  const beforeRows =
+    kind === "create" ? [] : await readRows(table, toList(idsOf(args)));
+  const raw = await run(args, ctx);
+  const { transferID, ...result } = raw;
+  const ids = toList(idsOf(args, raw));
+  const afterRows = kind === "delete" ? [] : await readRows(table, ids);
+  const idField = tablePrimaryKeys[table];
+  const find = (rows, id) => rows.find((row) => row[idField] === id);
+  const change = {
+    table,
+    kind,
+    rows: ids.map((id) => ({
+      id,
+      before: find(beforeRows, id),
+      after: find(afterRows, id),
+    })),
+  };
+  if (transferID !== undefined) change.transferID = transferID;
+  return { ...result, change };
+};
+
+module.exports = { recorded };

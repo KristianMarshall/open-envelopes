@@ -3,6 +3,7 @@
 // approval. The report itself is net_worth (reports.js).
 const { netWorthTable, netWorthCategoryTable } = require("../../db/queries");
 const { z, isoDate, rowID, summary, assertDeleted } = require("./schemas");
+const { recorded } = require("./recorded");
 
 const SIGN =
   "Enter the amount as a positive number; the item's type decides the sign " +
@@ -76,13 +77,18 @@ module.exports = [
       memo: z.string().max(255).optional(),
     }),
     readOnly: false,
-    run: async (args, ctx) => {
-      const result = await netWorthTable.createNetWorthTransaction(
-        entryBody(args),
-        ctx.sourceID
-      );
-      return { netWorthID: result.insertId };
-    },
+    run: recorded(
+      "netWorth",
+      "create",
+      (_args, result) => result.netWorthID,
+      async (args, ctx) => {
+        const result = await netWorthTable.createNetWorthTransaction(
+          entryBody(args),
+          ctx.sourceID
+        );
+        return { netWorthID: result.insertId };
+      }
+    ),
   },
   {
     name: "update_net_worth_entry",
@@ -100,13 +106,18 @@ module.exports = [
       memo: z.string().max(255).nullable().optional(),
     }),
     readOnly: false,
-    run: async (args, ctx) => {
-      await netWorthTable.updateNetWorthTransaction(
-        entryBody(args),
-        ctx.sourceID
-      );
-      return { netWorthID: args.netWorthID };
-    },
+    run: recorded(
+      "netWorth",
+      "update",
+      (args) => args.netWorthID,
+      async (args, ctx) => {
+        await netWorthTable.updateNetWorthTransaction(
+          entryBody(args),
+          ctx.sourceID
+        );
+        return { netWorthID: args.netWorthID };
+      }
+    ),
   },
   {
     name: "delete_net_worth_entry",
@@ -116,11 +127,16 @@ module.exports = [
     input: z.object({ summary, netWorthID: rowID("netWorthID") }),
     readOnly: false,
     destructive: true,
-    run: async ({ netWorthID }, ctx) =>
-      assertDeleted(
-        await netWorthTable.deleteNetWorthTransaction(netWorthID, ctx.sourceID),
-        "Net worth entry"
-      ),
+    run: recorded(
+      "netWorth",
+      "delete",
+      (args) => args.netWorthID,
+      async ({ netWorthID }, ctx) =>
+        assertDeleted(
+          await netWorthTable.deleteNetWorthTransaction(netWorthID, ctx.sourceID),
+          "Net worth entry"
+        )
+    ),
   },
   {
     name: "create_net_worth_item",
@@ -134,13 +150,18 @@ module.exports = [
       netWorthCatHidden: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (item, ctx) => {
-      const result = await netWorthCategoryTable.createNetWorthCategory(
-        item,
-        ctx.sourceID
-      );
-      return { netWorthCatID: result.insertId };
-    },
+    run: recorded(
+      "netWorthCategory",
+      "create",
+      (_args, result) => result.netWorthCatID,
+      async (item, ctx) => {
+        const result = await netWorthCategoryTable.createNetWorthCategory(
+          item,
+          ctx.sourceID
+        );
+        return { netWorthCatID: result.insertId };
+      }
+    ),
   },
   {
     name: "update_net_worth_item",
@@ -156,10 +177,15 @@ module.exports = [
       netWorthCatHidden: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (item, ctx) => {
-      await netWorthCategoryTable.updateNetWorthCategory(item, ctx.sourceID);
-      return { netWorthCatID: item.netWorthCatID };
-    },
+    run: recorded(
+      "netWorthCategory",
+      "update",
+      (args) => args.netWorthCatID,
+      async (item, ctx) => {
+        await netWorthCategoryTable.updateNetWorthCategory(item, ctx.sourceID);
+        return { netWorthCatID: item.netWorthCatID };
+      }
+    ),
   },
   {
     name: "delete_net_worth_item",
@@ -170,13 +196,18 @@ module.exports = [
     input: z.object({ summary, netWorthCatID: rowID("netWorthCatID") }),
     readOnly: false,
     destructive: true,
-    run: async ({ netWorthCatID }, ctx) =>
-      assertDeleted(
-        await netWorthCategoryTable.deleteNetWorthCategory(
-          netWorthCatID,
-          ctx.sourceID
-        ),
-        "Net worth item"
-      ),
+    run: recorded(
+      "netWorthCategory",
+      "delete",
+      (args) => args.netWorthCatID,
+      async ({ netWorthCatID }, ctx) =>
+        assertDeleted(
+          await netWorthCategoryTable.deleteNetWorthCategory(
+            netWorthCatID,
+            ctx.sourceID
+          ),
+          "Net worth item"
+        )
+    ),
   },
 ];

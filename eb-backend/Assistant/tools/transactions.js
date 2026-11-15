@@ -2,6 +2,7 @@
 // and adding, changing and deleting them (they need approval).
 const { transactionTable } = require("../../db/queries");
 const { z, isoDate, rowID, limit, summary, assertDeleted } = require("./schemas");
+const { recorded } = require("./recorded");
 
 const AMOUNTS =
   "Amounts are dollars: money coming in is positive, money spent is negative " +
@@ -90,13 +91,18 @@ module.exports = [
       pending: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (args, ctx) => {
-      const result = await transactionTable.createTransaction(
-        transactionTable.transactionFromBody(toBody(args), true),
-        ctx.sourceID
-      );
-      return { transactionID: result.insertId };
-    },
+    run: recorded(
+      "transaction",
+      "create",
+      (_args, result) => result.transactionID,
+      async (args, ctx) => {
+        const result = await transactionTable.createTransaction(
+          transactionTable.transactionFromBody(toBody(args), true),
+          ctx.sourceID
+        );
+        return { transactionID: result.insertId };
+      }
+    ),
   },
   {
     name: "update_transaction",
@@ -117,13 +123,18 @@ module.exports = [
       pending: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (args, ctx) => {
-      await transactionTable.updateTransaction(
-        transactionTable.transactionFromBody(toBody(args), false),
-        ctx.sourceID
-      );
-      return { transactionID: args.transactionID };
-    },
+    run: recorded(
+      "transaction",
+      "update",
+      (args) => args.transactionID,
+      async (args, ctx) => {
+        await transactionTable.updateTransaction(
+          transactionTable.transactionFromBody(toBody(args), false),
+          ctx.sourceID
+        );
+        return { transactionID: args.transactionID };
+      }
+    ),
   },
   {
     name: "delete_transaction",
@@ -132,10 +143,15 @@ module.exports = [
     input: z.object({ summary, transactionID: rowID("transactionID") }),
     readOnly: false,
     destructive: true,
-    run: async ({ transactionID }, ctx) =>
-      assertDeleted(
-        await transactionTable.deleteTransaction(transactionID, ctx.sourceID),
-        "Transaction"
-      ),
+    run: recorded(
+      "transaction",
+      "delete",
+      (args) => args.transactionID,
+      async ({ transactionID }, ctx) =>
+        assertDeleted(
+          await transactionTable.deleteTransaction(transactionID, ctx.sourceID),
+          "Transaction"
+        )
+    ),
   },
 ];
