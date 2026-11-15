@@ -451,7 +451,7 @@ from once memory exists:
   source `assistant:<tab ID>` and `MainLayout` skips `dropStale` for it.
 - Not undoable (no resource can): accounts and added envelope groups.
 
-**Phase 7: views and charts on request.**
+**Phase 7: views and charts on request (built).**
 
 - Tools that run in the browser instead of the backend: open a page, and set
   a grid's filters, sorting, grouping, aggregation and pivoting.
@@ -463,6 +463,12 @@ from once memory exists:
   `GridChartsRendererProxy`, `ChartsRenderer` from Charts Premium) draws a
   chart from the grid's current view. A second option is a chart drawn inside
   the chat from a tool's data, as a custom tool renderer.
+
+*Built: details in AGENTS.md, "Budget assistant". `PromptResponse`'s apply
+function isn't exported, but `apiRef.aiAssistant.processPrompt()` applies a
+response that the grid's `onPrompt` returns, so the tool hands over a
+ready-made one. Only the chart drawn in the chat was built; the grid's
+`chartsIntegration` needs a chart panel on each page and is a follow-up.*
 
 ### Rough effort
 

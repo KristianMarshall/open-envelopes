@@ -5,6 +5,9 @@
 // composer sends to `useChat` and hands MUI an empty stream, because the reply
 // is already in `useChat`'s messages. The Material ChatBox has no stop button,
 // so the send button slot becomes one while a reply is streaming.
+// Browser tools (open a page, set a grid's view, draw a chart; browserTools.js)
+// have no server side: `onToolCall` runs them here and adds the output, and
+// `useChat` then continues the conversation like it does after an approval.
 // Changes wait for Approve or Deny on the tool's card: `useChat` posts the
 // continuation itself once every approval in the last message is answered
 // (the adapter forwards MUI's Approve and Deny to it), and the setting in the
@@ -39,9 +42,11 @@ import { useChat } from "@ai-sdk/react";
 import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithApprovalResponses,
+  lastAssistantMessageIsCompleteWithToolCalls,
 } from "ai";
 import { DateTime } from "luxon";
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   ChatBox,
   ChatComposerSendButton,
@@ -53,6 +58,8 @@ import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
+import { isBrowserTool, runBrowserTool } from "./browserTools";
+import ChartPartRenderer from "./ChartPartRenderer";
 import ConversationMenu from "./ConversationMenu";
 import {
   newConversationID,
@@ -83,7 +90,16 @@ const messageContent = {
   },
 };
 
-const partRenderers = { reasoning: ReasoningPartRenderer };
+const partRenderers = {
+  reasoning: ReasoningPartRenderer,
+  "data-chart": ChartPartRenderer,
+};
+
+// The conversation continues by itself after the user's Approve or Deny and
+// after the browser tools' outputs were added
+const sendAutomaticallyWhen = (options) =>
+  lastAssistantMessageIsCompleteWithApprovalResponses(options) ||
+  lastAssistantMessageIsCompleteWithToolCalls(options);
 
 // The whole conversation goes with every request, with the user's local date
 const transport = new DefaultChatTransport({
@@ -162,11 +178,35 @@ export default function AssistantPanel({ open, onClose }) {
     id: initialID ?? newConversationID(),
     messages: [],
   }));
+  // The latest chat and navigate, for callbacks made once (useChat's
+  // onToolCall, the adapter)
+  const chatRef = useRef(null);
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  });
   const chat = useChat({
     id: conversation.id,
     messages: conversation.messages,
     transport,
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    sendAutomaticallyWhen,
+    onToolCall: ({ toolCall }) => {
+      if (!isBrowserTool(toolCall.toolName)) return;
+      const answer = { tool: toolCall.toolName, toolCallId: toolCall.toolCallId };
+      // Not awaited: the output is added once the tool has run
+      runBrowserTool(toolCall.toolName, toolCall.input, {
+        navigate: (path) => navigateRef.current(path),
+      }).then(
+        (output) => chatRef.current.addToolOutput({ ...answer, output }),
+        (error) =>
+          chatRef.current.addToolOutput({
+            ...answer,
+            state: "output-error",
+            errorText: error.message,
+          }),
+      );
+    },
   });
   const markSeen = useAssistantUndo(chat.messages);
   const [historyAnchor, setHistoryAnchor] = useState(null);
@@ -224,7 +264,6 @@ export default function AssistantPanel({ open, onClose }) {
   const isStreaming = chat.status === "submitted" || chat.status === "streaming";
 
   // The adapter is created once and reads the latest chat through a ref
-  const chatRef = useRef(chat);
   useEffect(() => {
     chatRef.current = chat;
   });

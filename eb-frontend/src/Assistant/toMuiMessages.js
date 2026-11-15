@@ -4,6 +4,8 @@
 // `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
 // a `summary` argument (a sentence for the user): it follows the tool's label
 // in the card's title, so the approval card says what will happen.
+// A show_chart call becomes a `data-chart` part (its input is the chart),
+// which ChartPartRenderer draws; until its input has arrived it has no part.
 import { toolLabel } from "./toolLabels";
 
 const toolTitle = (toolName, input) =>
@@ -12,6 +14,11 @@ const toolTitle = (toolName, input) =>
     : toolLabel(toolName);
 
 const toMuiPart = (part) => {
+  if (part.type === "tool-show_chart") {
+    return part.state === "input-streaming"
+      ? null
+      : { type: "data-chart", id: part.toolCallId, data: part.input };
+  }
   if (part.type === "dynamic-tool" || part.type.startsWith("tool-")) {
     const { toolCallId, state, input, output, errorText, approval } = part;
     const toolName =
@@ -41,7 +48,7 @@ export const toMuiMessages = (messages, isStreaming) =>
   messages.map(({ id, role, parts, metadata }, index) => ({
     id,
     role,
-    parts: parts.map(toMuiPart),
+    parts: parts.map(toMuiPart).filter(Boolean),
     metadata,
     status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
   }));

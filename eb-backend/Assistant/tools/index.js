@@ -3,7 +3,8 @@
 // ctx is { sourceID, today } (the SSE source ID of the change, see
 // Routes/Assistant.route.js, and the user's local date as yyyy-MM-dd). A tool
 // that isn't readOnly asks for approval, and has a `summary` argument the
-// caller strips before run(); `destructive: true` marks deletes.
+// caller strips before run(); `destructive: true` marks deletes. A tool with
+// `browser: true` has no run(): the chat panel does it on the open page.
 // See docs/ai-assistant.md.
 module.exports = [
   ...require("./accounts"),
@@ -13,4 +14,5 @@ module.exports = [
   ...require("./envelopeTransfers"),
   ...require("./netWorth"),
   ...require("./reports"),
+  ...require("./browser"),
 ];

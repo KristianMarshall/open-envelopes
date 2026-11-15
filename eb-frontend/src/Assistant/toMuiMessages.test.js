@@ -97,3 +97,19 @@ test("a change's card title is its label and the summary the model wrote", () =>
   expect(message.parts[0].toolInvocation.state).toBe("approval-requested");
   expect(message.parts[0].toolInvocation.approvalId).toBe("ap1");
 });
+
+test("a show_chart call becomes a data-chart part that carries its input", () => {
+  const input = { kind: "bar", labels: ["a"], series: [{ name: "s", values: [1] }] };
+  const part = (state) => ({ type: "tool-show_chart", toolCallId: "c2", state, input });
+  const [message] = toMuiMessages(
+    [{ id: "a2", role: "assistant", parts: [part("output-available")] }],
+    false,
+  );
+  expect(message.parts).toEqual([{ type: "data-chart", id: "c2", data: input }]);
+  // Still streaming its arguments: nothing to draw yet
+  const [streaming] = toMuiMessages(
+    [{ id: "a3", role: "assistant", parts: [part("input-streaming")] }],
+    true,
+  );
+  expect(streaming.parts).toEqual([]);
+});

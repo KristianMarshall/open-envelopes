@@ -1,0 +1,140 @@
+// Assistant tools that run in the browser, not on the server (`browser: true`,
+// no run()). The model's call reaches the chat panel, which does it on the
+// open page (eb-frontend/src/Assistant/browserTools.js) and answers with the
+// tool's output. They only change what the user sees, so they never ask for
+// approval, and MCP leaves them out (an outside agent has no page).
+const { z } = require("zod");
+
+const PAGES = [
+  "dashboard",
+  "transactions",
+  "envelope_transfer",
+  "net_worth",
+  "account_reports",
+  "settings",
+];
+const GRIDS = ["transactions", "envelope_transfers", "net_worth_entries"];
+const AGGREGATIONS = ["sum", "avg", "min", "max", "size"];
+
+const filterValue = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+  z.array(z.number()),
+]);
+
+module.exports = [
+  {
+    name: "open_page",
+    description:
+      "Opens one of the app's pages for the user (it is shown on their screen). " +
+      "Use it before set_grid_view when the table you need is on another page.",
+    input: z.object({ page: z.enum(PAGES) }),
+    readOnly: true,
+    browser: true,
+  },
+  {
+    name: "set_grid_view",
+    description:
+      "Shows the user's data in the table on their screen the way they asked: " +
+      "filters, sorting, grouping rows, totals (aggregation) and pivoting. Every call " +
+      "describes the WHOLE view: anything you leave out is cleared, so repeat the " +
+      "parts that should stay. The page must be open (open_page first); the result " +
+      "lists the table's columns (field, header, type, filter operators). " +
+      "Fields: transactions = transactionDate, transactionAmt, categoryID (Envelope), " +
+      "accountID, vendorID, transactionMemo, transactionPending; envelope_transfers = " +
+      "catTranDate, catTranAmt, fromCategoryID, toCategoryID, catTranMemo, catTranExtra; " +
+      "net_worth_entries = netWorthDate, netWorthAmt, netWorthCatID (Item), netWorthMemo. " +
+      "Envelope, account, vendor and item columns are chosen by NAME as the user sees " +
+      'them (e.g. value "Groceries" with operator "is", or an array of names with ' +
+      '"isAnyOf"); no IDs are needed. Dates are yyyy-MM-dd; amounts are signed ' +
+      "numbers (spending is negative). Operators: text contains, equals, startsWith, " +
+      "endsWith, isEmpty, isNotEmpty; numbers =, !=, >, >=, <, <=; dates is, not, " +
+      "after, onOrAfter, before, onOrBefore; names is, not, isAnyOf; yes/no columns " +
+      "is (true or false).",
+    input: z.object({
+      grid: z.enum(GRIDS),
+      filters: z
+        .array(
+          z.object({
+            column: z.string().describe("A column's field."),
+            operator: z.string(),
+            value: filterValue
+              .optional()
+              .describe("Not needed for isEmpty and isNotEmpty."),
+          }),
+        )
+        .max(10)
+        .optional(),
+      filterOperator: z
+        .enum(["and", "or"])
+        .optional()
+        .describe("How the filters combine (default and)."),
+      sorting: z
+        .array(
+          z.object({ column: z.string(), direction: z.enum(["asc", "desc"]) }),
+        )
+        .max(5)
+        .optional(),
+      grouping: z
+        .array(z.string())
+        .max(4)
+        .optional()
+        .describe("Columns to group the rows by, outermost first."),
+      aggregation: z
+        .record(z.string(), z.enum(AGGREGATIONS))
+        .optional()
+        .describe(
+          'Column field -> total to show for it, e.g. { "transactionAmt": "sum" }.',
+        ),
+      pivoting: z
+        .object({
+          rows: z.array(z.string()),
+          columns: z.array(
+            z.object({ column: z.string(), direction: z.enum(["asc", "desc"]) }),
+          ),
+          values: z.array(
+            z.object({ column: z.string(), function: z.enum(AGGREGATIONS) }),
+          ),
+        })
+        .optional()
+        .describe(
+          "A pivot table (rows by columns, with totals); leave out for a plain table.",
+        ),
+    }),
+    readOnly: true,
+    browser: true,
+  },
+  {
+    name: "show_chart",
+    description:
+      "Draws a bar, line or pie chart in the chat from numbers you already have " +
+      "(look them up with the read tools first, e.g. spending_summary). labels name " +
+      "the categories or points; each series has one value per label. A pie chart " +
+      "uses the first series only. Use it for an answer in the conversation; to see " +
+      "or filter the user's own table, use set_grid_view.",
+    input: z
+      .object({
+        kind: z.enum(["bar", "line", "pie"]),
+        title: z.string().max(100).optional(),
+        labels: z.array(z.string().max(60)).min(1).max(60),
+        series: z
+          .array(
+            z.object({
+              name: z.string().max(60),
+              values: z.array(z.number()).min(1).max(60),
+            }),
+          )
+          .min(1)
+          .max(6),
+      })
+      .refine(
+        ({ labels, series }) =>
+          series.every(({ values }) => values.length === labels.length),
+        "Every series needs exactly one value per label.",
+      ),
+    readOnly: true,
+    browser: true,
+  },
+];

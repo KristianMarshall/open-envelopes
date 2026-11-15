@@ -12,7 +12,8 @@ test("every tool has a name, description, zod input, readOnly and run", () => {
     assert.match(tool.name, /^[a-z]+(_[a-z]+)*$/, tool.name);
     assert.ok(tool.description.length > 40, `${tool.name} description`);
     assert.equal(typeof tool.input.safeParse, "function", tool.name);
-    assert.equal(typeof tool.run, "function", tool.name);
+    // A browser tool is run by the chat panel, so it has no run()
+    assert.equal(typeof tool.run, tool.browser ? "undefined" : "function", tool.name);
     assert.equal(typeof tool.readOnly, "boolean", `${tool.name} readOnly`);
   }
 });
@@ -48,6 +49,19 @@ test("inputs accept valid examples", () => {
     list_envelope_transfers: { categoryID: 3, limit: 10 },
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
+    open_page: { page: "net_worth" },
+    set_grid_view: {
+      grid: "transactions",
+      filters: [{ column: "transactionAmt", operator: ">", value: 100 }],
+      sorting: [{ column: "transactionDate", direction: "desc" }],
+      grouping: ["categoryID"],
+      aggregation: { transactionAmt: "sum" },
+    },
+    show_chart: {
+      kind: "pie",
+      labels: ["Groceries", "Rent"],
+      series: [{ name: "Spent", values: [250, 1200] }],
+    },
   };
   const readTools = tools.filter((tool) => tool.readOnly).map((t) => t.name);
   assert.deepEqual(Object.keys(valid).sort(), readTools.sort());
@@ -71,6 +85,22 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
   refuses("budget_month", { date: "2022-12" });
   refuses("list_envelope_transfers", { categoryID: "5" });
   refuses("account_reports", { months: 61 });
+  refuses("open_page", { page: "login" });
+  refuses("set_grid_view", { grid: "accounts" });
+  refuses("set_grid_view", { grid: "transactions", aggregation: { transactionAmt: "median" } });
+  refuses("show_chart", { kind: "donut", labels: ["a"], series: [{ name: "s", values: [1] }] });
+  // One value per label in every series
+  refuses("show_chart", { kind: "bar", labels: ["a", "b"], series: [{ name: "s", values: [1] }] });
+});
+
+test("browser tools are read-only, so they never ask for approval", () => {
+  const browserTools = tools.filter((tool) => tool.browser);
+  assert.deepEqual(browserTools.map((tool) => tool.name).sort(), [
+    "open_page",
+    "set_grid_view",
+    "show_chart",
+  ]);
+  for (const tool of browserTools) assert.equal(tool.readOnly, true, tool.name);
 });
 
 test("a bad date gives a message that names the field", () => {
