@@ -48,6 +48,7 @@ test("inputs accept valid examples", () => {
     list_envelope_transfers: { categoryID: 3, limit: 10 },
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
+    search_memory: { query: "coffee budget" },
   };
   const readTools = tools.filter((tool) => tool.readOnly).map((t) => t.name);
   assert.deepEqual(Object.keys(valid).sort(), readTools.sort());
@@ -86,7 +87,8 @@ test("tool names are unique", () => {
 });
 
 test("every tool that changes data asks for a summary and deletes are destructive", () => {
-  const writes = tools.filter((tool) => !tool.readOnly);
+  // The memory notes run without approval and have no summary (see below)
+  const writes = tools.filter((tool) => !tool.readOnly && tool.approval !== false);
   assert.ok(writes.length >= 24);
   for (const tool of writes) {
     assert.ok(tool.input.shape.summary, `${tool.name} has a summary`);

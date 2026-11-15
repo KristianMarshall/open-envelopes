@@ -5,6 +5,9 @@
 //   a change's result        -> says it was made
 //   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
 //   "delete vendor <id>"     -> calls delete_vendor
+//   "remember <text>"        -> calls remember with kind preference (no approval)
+//   "Summarize the conversation below" (the summary call, answered by
+//                               doGenerate) -> a canned summary
 //   text with "accounts"     -> calls list_accounts
 //   text with "vendors"      -> calls list_vendors
 //   text with "boom"         -> fails, to show the chat's error line
@@ -55,6 +58,8 @@ const script = (prompt) => {
     .map((part) => part.text)
     .join(" ");
   if (/boom/i.test(text)) throw new Error("mock model failure");
+  const note = /^remember (.+)/i.exec(text);
+  if (note) return toolChunks("remember", { kind: "preference", text: note[1] });
   const add = /add vendor (.+)/i.exec(text);
   if (add)
     return toolChunks("create_vendor", {
@@ -72,8 +77,31 @@ const script = (prompt) => {
   return textChunks("I can look up your accounts or vendors.");
 };
 
+// The text of the newest message of a prompt
+const lastText = (prompt) =>
+  prompt[prompt.length - 1].content
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join(" ");
+
+const MOCK_SUMMARY = "Mock summary of the conversation.";
+
 const createMockModel = () =>
   new MockLanguageModelV4({
+    // generateText (the conversation summary) takes this path
+    doGenerate: async ({ prompt }) => ({
+      content: [
+        {
+          type: "text",
+          text: lastText(prompt).startsWith("Summarize the conversation below")
+            ? MOCK_SUMMARY
+            : "I can look up your accounts or vendors.",
+        },
+      ],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    }),
     doStream: async ({ prompt }) => ({
       stream: simulateReadableStream({ chunks: script(prompt), chunkDelayInMs: null }),
     }),

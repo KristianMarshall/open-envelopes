@@ -47,8 +47,12 @@ const registerMcpTools = (server, toolList) => {
             },
         ...(!tool.readOnly && { scopeChallenge: requireScopes("budget:write") }),
       },
-      async ({ summary: _summary, ...args }) => {
-        const ctx = { sourceID: "assistant", today: DateTime.now().toISODate() };
+      async ({ summary: _summary, ...args }, extra) => {
+        const ctx = {
+          sourceID: "assistant",
+          today: DateTime.now().toISODate(),
+          userID: Number(extra?.authInfo?.extra?.userID),
+        };
         try {
           const result = await tool.run(args, ctx);
           return { content: [{ type: "text", text: JSON.stringify(result) }] };

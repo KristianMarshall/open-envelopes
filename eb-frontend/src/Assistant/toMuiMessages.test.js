@@ -97,3 +97,22 @@ test("a change's card title is its label and the summary the model wrote", () =>
   expect(message.parts[0].toolInvocation.state).toBe("approval-requested");
   expect(message.parts[0].toolInvocation.approvalId).toBe("ap1");
 });
+
+test("a remembered note's card title is Remembered and the note", () => {
+  const title = (toolName, input) =>
+    toMuiMessages(
+      [
+        {
+          id: "a3",
+          role: "assistant",
+          parts: [{ type: `tool-${toolName}`, toolCallId: "c3", state: "output-available", input }],
+        },
+      ],
+      false,
+    )[0].parts[0].toolInvocation.toolName;
+  expect(title("remember", { kind: "preference", text: "Keep answers short" })).toBe(
+    "Remembered: Keep answers short",
+  );
+  expect(title("search_memory", { query: "coffee" })).toBe("Searched memory");
+  expect(title("forget", { memoryID: 3 })).toBe("Forgot a note");
+});

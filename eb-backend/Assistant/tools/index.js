@@ -3,7 +3,10 @@
 // ctx is { sourceID, today } (the SSE source ID of the change, see
 // Routes/Assistant.route.js, and the user's local date as yyyy-MM-dd). A tool
 // that isn't readOnly asks for approval, and has a `summary` argument the
-// caller strips before run(); `destructive: true` marks deletes.
+// caller strips before run(); `destructive: true` marks deletes. `approval:
+// false` (the memory notes only) is a change that runs without asking: it
+// touches no budget data, and has no summary. ctx also has userID and, in the
+// chat, conversationID.
 // See docs/ai-assistant.md.
 module.exports = [
   ...require("./accounts"),
@@ -13,4 +16,5 @@ module.exports = [
   ...require("./envelopeTransfers"),
   ...require("./netWorth"),
   ...require("./reports"),
+  ...require("./memory"),
 ];

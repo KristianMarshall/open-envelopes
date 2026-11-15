@@ -61,7 +61,11 @@ export async function connectedAppsLoader() {
 }
 
 export async function assistantLoader() {
-  return fetchWrapper({ url: "assistant/providers" });
+  const [providers, memory] = await Promise.all([
+    fetchWrapper({ url: "assistant/providers" }),
+    fetchWrapper({ url: "assistant/memory" }),
+  ]);
+  return { ...providers, memory };
 }
 
 export { BudgetSettings } from "./BudgetSettings";

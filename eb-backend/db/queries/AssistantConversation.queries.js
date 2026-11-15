@@ -95,7 +95,29 @@ async function deleteConversation(userID, id) {
     throw new ApiError(404, "That conversation doesn't exist.");
 }
 
+/** What the summary rule needs: the saved summary (or null) and the message count it covered. */
+async function getSummaryState(userID, id) {
+  const [row] = await querySql(
+    `SELECT conversationSummary AS summary, conversationSummaryCount AS summaryCount
+     FROM assistantConversation WHERE userID = ? AND conversationID = ?;`,
+    [userID, id],
+  );
+  return row ?? { summary: null, summaryCount: 0 };
+}
+
+/** Stores a summary and the number of messages it covers. */
+async function saveSummary(userID, id, summary, messageCount) {
+  await querySql(
+    `UPDATE assistantConversation
+     SET conversationSummary = ?, conversationSummaryCount = ?
+     WHERE userID = ? AND conversationID = ?;`,
+    [summary, messageCount, userID, id],
+  );
+}
+
 module.exports = {
+  getSummaryState,
+  saveSummary,
   conversationID,
   conversationTitle,
   titleFromMessages,

@@ -405,6 +405,38 @@ test.describe("assistant", { tag: "@assistant" }, () => {
   });
 });
 
+// The memory notes are made by the assistant (the page test in
+// interactions.spec.js covers that), so only reads and refusals are tested here:
+// an insert would use up an auto-increment ID.
+test.describe("assistant memory", { tag: "@assistant" }, () => {
+  test("memory starts on with no notes, and the switch refuses anything but a boolean", async ({ request }) => {
+    expect(await getJson(request, "assistant/memory")).toEqual({ enabled: true, notes: [] });
+    for (const enabled of ["yes", 1, null, undefined])
+      await expectRefused(await send(request, "PATCH", "assistant/memory", { enabled }), /enabled must be true or false/, `enabled ${enabled}`);
+    expect((await getJson(request, "assistant/memory")).enabled).toBe(true);
+  });
+
+  test("a note that doesn't exist answers 404, a bad edit or ID 400", async ({ request }) => {
+    const missing = "assistant/memory/999999";
+    expect((await send(request, "PATCH", missing, { memoryText: "x" })).status()).toBe(404);
+    expect((await send(request, "DELETE", missing)).status()).toBe(404);
+    await expectRefused(await send(request, "PATCH", missing, {}), /Nothing to update/, "empty edit");
+    await expectRefused(await send(request, "PATCH", missing, { memoryKind: "guess" }), /memoryKind must be one of/, "kind");
+    await expectRefused(await send(request, "PATCH", missing, { memoryText: "  " }), /can't be empty/, "blank text");
+    await expectRefused(await send(request, "PATCH", missing, { memoryText: "x".repeat(501) }), /at most 500/, "long text");
+    await expectRefused(await send(request, "PATCH", "assistant/memory/abc", { memoryText: "x" }), /Invalid note ID/, "ID");
+    await expectRefused(await send(request, "DELETE", "assistant/memory/0"), /Invalid note ID/, "ID 0");
+  });
+
+  test("memory needs the session", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.get("/api/assistant/memory")).status()).toBe(401);
+    expect((await anonymous.patch("/api/assistant/memory", { data: { enabled: false } })).status()).toBe(401);
+    expect((await anonymous.delete("/api/assistant/memory/1")).status()).toBe(401);
+    await anonymous.dispose();
+  });
+});
+
 test.describe("assistant conversations", { tag: "@assistant" }, () => {
   const ID = "api-test-saved";
   const paths = (id) => `assistant/conversations/${id}`;

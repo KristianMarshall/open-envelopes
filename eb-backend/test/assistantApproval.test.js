@@ -13,6 +13,10 @@ test("the approval secret comes from the session secret", () => {
 test("only tools that change data ask, and not when the setting is allow", () => {
   const asks = toolApprovalFor(tools, "ask");
   for (const tool of tools)
-    assert.equal(asks[tool.name], tool.readOnly ? undefined : "user-approval", tool.name);
+    assert.equal(
+      asks[tool.name],
+      tool.readOnly || tool.approval === false ? undefined : "user-approval",
+      tool.name,
+    );
   assert.deepEqual(toolApprovalFor(tools, "allow"), {});
 });

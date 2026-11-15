@@ -53,6 +53,7 @@ CREATE TABLE user
 	userLastName		VARCHAR(255),
 	userEmail		    VARCHAR(255)	NOT NULL    UNIQUE,
 	userAssistantApproval	VARCHAR(5)	NOT NULL	DEFAULT 'ask',
+	userAssistantMemory		BOOLEAN		NOT NULL	DEFAULT 1,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -232,5 +233,23 @@ CREATE TABLE assistantConversation
 	conversationCreated		DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
 	conversationUpdated		DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
 	conversationMessages	LONGTEXT		NOT NULL,
+	conversationSummary		TEXT			NULL,
+	conversationSummaryCount	SMALLINT	NOT NULL	DEFAULT 0,
 	PRIMARY KEY (userID, conversationID)
+);
+
+-- The assistant's memory notes (migration 014): what it remembers about how
+-- the user budgets. Every query is scoped to a user.
+CREATE TABLE assistantMemory
+(
+	memoryID				MEDIUMINT		NOT NULL	AUTO_INCREMENT		PRIMARY KEY,
+	userID					MEDIUMINT		NOT NULL,
+		CONSTRAINT	assistantMemory_fk_user
+		FOREIGN KEY(userID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	memoryKind				VARCHAR(10)		NOT NULL,
+	memoryText				VARCHAR(500)	NOT NULL,
+	memoryCreated			DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	memoryUpdated			DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	memoryConversationID	VARCHAR(64)		NULL
 );

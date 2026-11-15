@@ -3,13 +3,16 @@
 // a tool part is `tool-<name>` (or `dynamic-tool`) in the AI SDK and
 // `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
 // a `summary` argument (a sentence for the user): it follows the tool's label
-// in the card's title, so the approval card says what will happen.
+// in the card's title, so the approval card says what will happen. A memory
+// note (remember) has no summary: its text follows the label instead.
 import { toolLabel } from "./toolLabels";
 
-const toolTitle = (toolName, input) =>
-  typeof input?.summary === "string"
-    ? `${toolLabel(toolName)}: ${input.summary}`
+const toolTitle = (toolName, input) => {
+  const detail = toolName === "remember" ? input?.text : input?.summary;
+  return typeof detail === "string"
+    ? `${toolLabel(toolName)}: ${detail}`
     : toolLabel(toolName);
+};
 
 const toMuiPart = (part) => {
   if (part.type === "dynamic-tool" || part.type.startsWith("tool-")) {

@@ -5209,3 +5209,57 @@ test("a conversation survives a reload and can be reopened, renamed and deleted"
   await expect(done).toHaveCount(0);
   expect((await getJson(page, "assistant/conversations")).some((one) => one.title === "Saved chat")).toBe(false);
 });
+
+// The assistant's memory: a note it writes needs no Approve, shows as a
+// "Remembered" card, and is listed in Settings > Assistant > Memory, where it
+// can be edited and deleted; the switch there turns memory off.
+test("the assistant remembers a note without asking, and Settings lists, edits and deletes it", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const memory = page.getByRole("region", { name: "Memory" });
+  const notes = async () => (await getJson(page, "assistant/memory")).notes;
+
+  await page.goto("/settings/assistant");
+  await expect(memory.getByText("No notes yet.")).toBeVisible();
+
+  // The empty chat suggests starters; a click fills the composer
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "Monthly check-in" }).click();
+  await expect(panel.getByRole("textbox")).toHaveValue(/^Do my monthly check-in/);
+  await panel.getByRole("textbox").fill("remember keep answers short");
+  await panel.getByRole("textbox").press("Enter");
+
+  // A collapsed card titled with the note, and no Approve step
+  await expect(panel.getByText("Remembered: keep answers short")).toBeVisible();
+  await expect(panel.getByText("Done, the change was made.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(panel.getByText("memoryKind")).toBeHidden();
+  const [note] = await notes();
+  expect(note).toMatchObject({ memoryKind: "preference", memoryText: "keep answers short" });
+  expect(note.memoryConversationID).toEqual(expect.any(String));
+
+  // Settings lists it; edit its text and kind
+  await page.goto("/settings/assistant");
+  await expect(memory.getByText("keep answers short")).toBeVisible();
+  await memory.getByRole("button", { name: `Edit note ${note.memoryID}` }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit note" });
+  await dialog.getByLabel("Kind").click();
+  await page.getByRole("option", { name: "fact" }).click();
+  await dialog.getByRole("textbox", { name: "Note" }).fill("pays the card in full");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(memory.getByText("pays the card in full")).toBeVisible();
+  expect((await notes())[0]).toMatchObject({ memoryKind: "fact", memoryText: "pays the card in full" });
+
+  // The switch hides the notes (they are kept) and is saved on the server
+  await memory.getByRole("switch", { name: "Remember things about how I budget" }).click();
+  await expect(memory.getByText("pays the card in full")).toHaveCount(0);
+  await expect.poll(async () => (await getJson(page, "assistant/memory")).enabled).toBe(false);
+  expect(await notes()).toHaveLength(1);
+  await memory.getByRole("switch", { name: "Remember things about how I budget" }).click();
+  await expect(memory.getByText("pays the card in full")).toBeVisible();
+
+  // Delete it
+  await memory.getByRole("button", { name: `Delete note ${note.memoryID}` }).click();
+  await expect(memory.getByText("No notes yet.")).toBeVisible();
+  expect(await notes()).toEqual([]);
+});

@@ -19,7 +19,8 @@ const { asyncHandler } = require("../Middleware");
 const ApiError = require("../utils/ApiError");
 const { parseISODate } = require("../utils/common");
 const { validTabId } = require("../Middleware/eventSource");
-const tools = require("../Assistant/tools");
+const allTools = require("../Assistant/tools");
+const memoryToolNames = require("../Assistant/tools/memory").map((tool) => tool.name);
 const { toAiSdkTools } = require("../Assistant/aiSdkTools");
 const {
   loadModels,
@@ -29,7 +30,12 @@ const {
 } = require("../Assistant/model");
 const { systemPrompt } = require("../Assistant/systemPrompt");
 const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
-const { userTable, assistantConversationTable } = require("../db/queries");
+const {
+  userTable,
+  assistantConversationTable,
+  assistantMemoryTable,
+} = require("../db/queries");
+const { summarizeConversation } = require("../Assistant/summary");
 const { mcpEnabled } = require("../Assistant/mount");
 
 const MAX_MESSAGES = 60;
@@ -126,7 +132,19 @@ router.post(
     const validated = await safeValidateUIMessages({ messages });
     if (!validated.success) throw new ApiError(400, "Invalid messages.");
 
-    const aiTools = toAiSdkTools(tools, { sourceID: sseSourceID(req), today: date });
+    // With the user's memory off there are no memory tools and no notes
+    const userID = req.user.userID;
+    const memoryOn = await assistantMemoryTable.getMemoryEnabled(userID);
+    const tools = memoryOn
+      ? allTools
+      : allTools.filter((tool) => !memoryToolNames.includes(tool.name));
+    const notes = memoryOn ? await assistantMemoryTable.listMemory(userID) : undefined;
+    const aiTools = toAiSdkTools(tools, {
+      sourceID: sseSourceID(req),
+      today: date,
+      userID,
+      conversationID,
+    });
     // Stop the model call when the browser goes away (stop button, closed tab)
     const abort = new AbortController();
     res.on("close", () => abort.abort());
@@ -134,7 +152,7 @@ router.post(
     const approval = await userTable.getAssistantApproval(req.user.userID);
     const result = streamText({
       ...modelSettings(model),
-      system: systemPrompt(date, approval),
+      system: systemPrompt(date, approval, notes),
       messages: await convertToModelMessages(validated.data, { tools: aiTools }),
       tools: aiTools,
       toolApproval: toolApprovalFor(tools, approval),
@@ -149,10 +167,21 @@ router.post(
         stream: result.stream,
         tools: aiTools,
         originalMessages: validated.data,
-        // The finished reply saves the conversation (a stopped one too)
+        // The finished reply saves the conversation (a stopped one too); a
+        // summary of it follows in the background (see Assistant/summary.js)
         onEnd: ({ messages: all }) =>
           assistantConversationTable
-            .saveConversation(req.user.userID, conversationID, all)
+            .saveConversation(userID, conversationID, all)
+            .then(() =>
+              memoryOn
+                ? summarizeConversation({
+                    userID,
+                    conversationID,
+                    messages: all,
+                    settings: modelSettings(model),
+                  })
+                : undefined,
+            )
             .catch((error) => console.error("Saving the conversation failed:", error)),
         messageMetadata: ({ part }) =>
           part.type === "finish"

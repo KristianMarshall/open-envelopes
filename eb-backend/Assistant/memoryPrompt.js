@@ -1,0 +1,52 @@
+// The user's memory notes as a block of the system prompt, and the rules for
+// using them. Pure, so it is unit-tested (test/assistantMemoryPrompt.test.js).
+// A long list is cut to the limits: goals and preferences first, then the
+// newest of the rest, and the prompt says search_memory finds the others.
+const MAX_NOTES = 40;
+const MAX_CHARS = 4000;
+
+const FIRST_KINDS = ["goal", "preference"];
+
+/**
+ * The notes that go into the prompt, at most `maxNotes` and `maxChars` of
+ * text: goals and preferences first, then the others, each group newest first.
+ * `notes` come newest first (listMemory). Returns the chosen notes (in that
+ * order) and whether some were left out.
+ */
+const chooseNotes = (notes, { maxNotes = MAX_NOTES, maxChars = MAX_CHARS } = {}) => {
+  const ordered = [
+    ...notes.filter((note) => FIRST_KINDS.includes(note.memoryKind)),
+    ...notes.filter((note) => !FIRST_KINDS.includes(note.memoryKind)),
+  ];
+  const chosen = [];
+  let chars = 0;
+  for (const note of ordered) {
+    if (chosen.length >= maxNotes || chars + note.memoryText.length > maxChars) break;
+    chosen.push(note);
+    chars += note.memoryText.length;
+  }
+  return { chosen, leftOut: chosen.length < ordered.length };
+};
+
+const memoryRules = `Memory:
+- You keep short notes about how this user budgets, with remember, update_memory and forget (they run at once, without asking). search_memory looks through the notes and earlier chats' summaries, e.g. for "what did we talk about last month?".
+- Remember: how the user budgets and wants help (preference), why they made a change (decision), a target with a date (goal), and lasting facts (pay schedule, yearly bills, which vendor goes in which envelope). Also note advice they turned down, so you don't repeat it ("don't suggest cutting Coffee again").
+- Never store account or card numbers, passwords, anything the user asks you to forget, or guesses. If they ask you to forget something, use forget.
+- Keep each note to one short sentence. If a note already covers it, update_memory instead of adding another. Don't note things you can look up with the tools (balances, transactions).`;
+
+/** The memory section of the system prompt: the rules and the notes. */
+const memorySection = (notes, limits) => {
+  const { chosen, leftOut } = chooseNotes(notes, limits);
+  const lines = chosen.map((note) => `- [${note.memoryID}] ${note.memoryKind}: ${note.memoryText}`);
+  return [
+    memoryRules,
+    chosen.length === 0
+      ? "You have no notes about this user yet."
+      : `What you remember about this user (the number is the note's ID, for update_memory and forget):\n${lines.join("\n")}`,
+    leftOut ? "There are more notes than are listed here; search_memory finds the rest." : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+module.exports = { MAX_NOTES, MAX_CHARS, chooseNotes, memorySection };

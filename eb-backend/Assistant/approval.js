@@ -12,13 +12,16 @@ const approvalSecret = (env = process.env) =>
     .update("assistant-tool-approval")
     .digest("hex");
 
-/** The streamText `toolApproval` map: every tool that changes data asks, unless the setting is "allow". */
+/**
+ * The streamText `toolApproval` map: every tool that changes data asks, unless
+ * the setting is "allow" or the tool says `approval: false` (memory notes).
+ */
 const toolApprovalFor = (tools, mode) =>
   mode === "allow"
     ? {}
     : Object.fromEntries(
         tools
-          .filter((tool) => !tool.readOnly)
+          .filter((tool) => !tool.readOnly && tool.approval !== false)
           .map((tool) => [tool.name, "user-approval"]),
       );
 

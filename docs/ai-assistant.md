@@ -391,7 +391,7 @@ saved on the server instead:
 - Old conversations are kept until deleted; a setting to delete ones older
   than N months can come later.
 
-**Phase 5b: memory.**
+**Phase 5b: memory (built).**
 
 The assistant should know how this user budgets, why past decisions were
 made, and what earlier chats covered, without the user repeating it.

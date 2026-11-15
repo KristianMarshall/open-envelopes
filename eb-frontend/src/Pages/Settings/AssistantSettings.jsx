@@ -16,13 +16,14 @@ import {
   Typography,
 } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
+import { MemorySettings } from "./MemorySettings";
 import ProviderDialog from "./ProviderDialog";
 
 // The budget assistant's providers and the models each offers (the chat
 // panel's model picker lists them). The server's own provider, from its .env,
 // is listed read-only. Keys are write-only: only "•••• last4" is shown.
 export function AssistantSettings() {
-  const { providers, canStoreKeys } = useLoaderData();
+  const { providers, canStoreKeys, memory } = useLoaderData();
   const revalidator = useRevalidator();
   const [error, setError] = useState(null);
   // undefined: closed, null: a new provider, else the provider being edited
@@ -104,6 +105,7 @@ export function AssistantSettings() {
           ))}
         </List>
       )}
+      <MemorySettings memory={memory} />
       {dialogProvider !== undefined && (
         <ProviderDialog
           provider={dialogProvider}

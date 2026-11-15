@@ -85,6 +85,18 @@ const messageContent = {
 
 const partRenderers = { reasoning: ReasoningPartRenderer };
 
+// Starter prompts, shown by ChatBox while the conversation is empty; a click
+// fills the composer, so the user can change it before sending
+const suggestions = [
+  {
+    label: "Monthly check-in",
+    value:
+      "Do my monthly check-in: what changed since last month, which envelopes keep running short, and whether my goals are on or off track.",
+  },
+  { label: "Where did my money go this month?", value: "Where did my money go this month?" },
+  { label: "Which envelopes are overspent?", value: "Which envelopes are overspent right now?" },
+];
+
 // The whole conversation goes with every request, with the user's local date
 const transport = new DefaultChatTransport({
   api: apiUrl("assistant/chat"),
@@ -398,7 +410,12 @@ export default function AssistantPanel({ open, onClose }) {
           partRenderers={partRenderers}
           slots={slots}
           slotProps={slotProps}
-          features={{ attachments: false, conversationHeader: false }}
+          suggestions={suggestions}
+          features={{
+            attachments: false,
+            conversationHeader: false,
+            suggestions: !hasMessages,
+          }}
           sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
         />
       </UsageContext>
