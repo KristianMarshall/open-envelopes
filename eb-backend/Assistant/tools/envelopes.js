@@ -1,0 +1,247 @@
+// Assistant tools for envelopes (categories), their groups and the budget
+// pages built on them (the Dashboard month, the Got Paid preview): lookups,
+// and changes that need approval.
+const { DateTime } = require("luxon");
+const {
+  categoryTable,
+  dashboard,
+  catTransferTable,
+  settings,
+} = require("../../db/queries");
+const { z, isoDate, rowID, summary } = require("./schemas");
+const { recorded } = require("./recorded");
+
+module.exports = [
+  {
+    name: "list_envelopes",
+    description:
+      "All envelopes with ID, group, budget, frequency, monthlyBudget " +
+      "(budget as a monthly amount) and balance, all in dollars. A positive " +
+      "balance is money available to spend in that envelope. 'Available to " +
+      "Budget' (ID 1) holds money not yet given to an envelope. Hidden " +
+      "envelopes are flagged hidden: true.",
+    input: z.object({}),
+    readOnly: true,
+    run: async () =>
+      (await categoryTable.getEnvelopes()).map((envelope) => ({
+        categoryID: envelope.categoryID,
+        name: envelope.categoryName,
+        group: envelope.catGroupName,
+        hidden: Boolean(envelope.categoryHidden),
+        budget: envelope.categoryBudget,
+        frequency: envelope.frequency ?? "Monthly",
+        monthlyBudget: envelope.monthlyBudget,
+        balance: envelope.balance,
+      })),
+  },
+  {
+    name: "budget_month",
+    description:
+      "The Dashboard for the month containing `date` (yyyy-MM-dd): for each " +
+      "visible envelope its group, balance at the month's end, activity " +
+      "(transactions in the month; spending is negative), budgeted (net " +
+      "money moved in by envelope transfers in the month) and monthly " +
+      "budget, all in dollars.",
+    input: z.object({ date: isoDate("date") }),
+    readOnly: true,
+    run: async ({ date }) => {
+      const [[month], envelopes, groups] = await dashboard.getDashboard(
+        DateTime.fromISO(date)
+      );
+      const groupNames = new Map(
+        groups.map((group) => [group.catGroupID, group.catGroupName])
+      );
+      return {
+        from: month["Start Date"],
+        to: month["End Date"],
+        envelopes: envelopes.map((row) => ({
+          categoryID: row.categoryID,
+          name: row.Envelope,
+          group: groupNames.get(row.catGroupID) ?? null,
+          balance: row.Balance ?? 0,
+          activity: row.Activity ?? 0,
+          budgeted: row["Total Budgeted"] ?? 0,
+          monthlyBudget:
+            Math.round(
+              ((row.categoryBudget ?? 0) * (row.timeOpLength ?? 12) * 100) / 12
+            ) / 100,
+        })),
+      };
+    },
+  },
+  {
+    name: "got_paid_preview",
+    description:
+      "PREVIEW ONLY, changes nothing: the envelope transfers the Got Paid " +
+      "button would make today, from Available to Budget into each envelope " +
+      "that is short of its monthly budget. Amounts are dollars moved.",
+    input: z.object({}),
+    readOnly: true,
+    run: async (_args, ctx) => {
+      const [transfers, envelopes] = await Promise.all([
+        catTransferTable.autoCatTransfer(ctx.today),
+        categoryTable.getEnvelopes(),
+      ]);
+      const names = new Map(
+        envelopes.map((envelope) => [envelope.categoryID, envelope.categoryName])
+      );
+      return {
+        date: ctx.today,
+        total:
+          transfers.reduce((sum, t) => sum + Math.round(t.catTranAmt * 100), 0) /
+          100,
+        transfers: transfers.map((transfer) => ({
+          toEnvelope: names.get(transfer.toCategoryID),
+          amount: transfer.catTranAmt,
+        })),
+      };
+    },
+  },
+  {
+    name: "list_envelope_groups",
+    description:
+      "The envelope groups (the headings envelopes are listed under) with " +
+      "their IDs. catGroupID is what create_envelope and update_envelope take.",
+    input: z.object({}),
+    readOnly: true,
+    run: async () =>
+      (await categoryTable.getCategoryGroups()).map(
+        ({ catGroupID, catGroupName }) => ({ catGroupID, catGroupName })
+      ),
+  },
+  {
+    name: "list_frequencies",
+    description:
+      "The budget frequencies an envelope can have (weekly, monthly, ...) " +
+      "with their IDs. timeOpID is what create_envelope and update_envelope " +
+      "take; an envelope with none is budgeted monthly.",
+    input: z.object({}),
+    readOnly: true,
+    run: async () =>
+      (await settings.getTimeOptions()).map(({ timeOpID, timeOpName }) => ({
+        timeOpID,
+        timeOpName,
+      })),
+  },
+  {
+    name: "create_envelope",
+    description:
+      "Adds an envelope. categoryBudget is dollars per its frequency " +
+      "(timeOpID from list_frequencies, none = monthly); catGroupID from " +
+      "list_envelope_groups. Returns the new categoryID.",
+    input: z.object({
+      summary,
+      categoryName: z.string().max(255),
+      categoryBudget: z.number().optional(),
+      timeOpID: rowID("timeOpID").optional(),
+      catGroupID: rowID("catGroupID").optional(),
+      categoryHidden: z.boolean().optional(),
+    }),
+    readOnly: false,
+    run: recorded(
+      "category",
+      "create",
+      (_args, result) => result.categoryID,
+      async (envelope, ctx) => {
+        const result = await categoryTable.createCategory(
+          categoryTable.categoryFromBody(envelope, true),
+          ctx.sourceID
+        );
+        return { categoryID: result.insertId };
+      }
+    ),
+  },
+  {
+    name: "update_envelope",
+    description:
+      "Changes an envelope: rename it, hide it, set its budget (dollars per " +
+      "its frequency), frequency or group. Send only what changes; " +
+      "categoryBudget, timeOpID or catGroupID set to null clears it. " +
+      "categoryID comes from list_envelopes. This doesn't move money; use " +
+      "create_envelope_transfer.",
+    input: z.object({
+      summary,
+      categoryID: rowID("categoryID"),
+      categoryName: z.string().max(255).optional(),
+      categoryBudget: z.number().nullable().optional(),
+      timeOpID: rowID("timeOpID").nullable().optional(),
+      catGroupID: rowID("catGroupID").nullable().optional(),
+      categoryHidden: z.boolean().optional(),
+    }),
+    readOnly: false,
+    run: recorded(
+      "category",
+      "update",
+      (args) => args.categoryID,
+      async (envelope, ctx) => {
+        await categoryTable.updateCategory(
+          categoryTable.categoryFromBody(envelope, false),
+          ctx.sourceID
+        );
+        return { categoryID: envelope.categoryID };
+      }
+    ),
+  },
+  {
+    name: "delete_envelope",
+    description:
+      "Deletes an envelope. One with money in it is refused unless " +
+      "moveBalance is true, which first moves its balance to Available to " +
+      "Budget. categoryID comes from list_envelopes.",
+    input: z.object({
+      summary,
+      categoryID: rowID("categoryID"),
+      moveBalance: z.boolean().optional(),
+    }),
+    readOnly: false,
+    destructive: true,
+    run: recorded(
+      "category",
+      "delete",
+      (args) => args.categoryID,
+      async ({ categoryID, moveBalance }, ctx) => {
+        const { transferID } = await categoryTable.deleteCategory(
+          { id: categoryID, moveBalance },
+          ctx.sourceID
+        );
+        return { deleted: true, transferID };
+      }
+    ),
+  },
+  {
+    name: "create_envelope_group",
+    description: "Adds an envelope group. Returns the new catGroupID.",
+    input: z.object({ summary, catGroupName: z.string().max(255) }),
+    readOnly: false,
+    run: async (group, ctx) => {
+      const result = await categoryTable.createCategoryGroup(
+        categoryTable.categoryGroupFromBody(group, true),
+        ctx.sourceID
+      );
+      return { catGroupID: result.insertId };
+    },
+  },
+  {
+    name: "rename_envelope_group",
+    description:
+      "Renames an envelope group. catGroupID comes from list_envelope_groups.",
+    input: z.object({
+      summary,
+      catGroupID: rowID("catGroupID"),
+      catGroupName: z.string().max(255),
+    }),
+    readOnly: false,
+    run: recorded(
+      "catGroup",
+      "update",
+      (args) => args.catGroupID,
+      async (group, ctx) => {
+        await categoryTable.updateCategoryGroup(
+          categoryTable.categoryGroupFromBody(group, false),
+          ctx.sourceID
+        );
+        return { catGroupID: group.catGroupID };
+      }
+    ),
+  },
+];

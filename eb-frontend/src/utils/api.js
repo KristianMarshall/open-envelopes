@@ -18,6 +18,16 @@ export const setSignedOutHandler = (handler) => {
   };
 };
 
+/** For a request that doesn't go through fetchWrapper (the assistant's stream): says the session is gone */
+export const notifySignedOut = () => signedOutHandler?.();
+
+/** The full URL of an API path, the way fetchWrapper builds it */
+export const apiUrl = (url) => {
+  const _url = new URL(url, baseUrl + "/api/");
+  if (port) _url.port = port;
+  return _url.toString();
+};
+
 const isAuthFormUrl = (url) => /^\/?(login|register)(\/|$)/.test(url);
 
 export const fetchWrapper = async ({

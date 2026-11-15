@@ -3,6 +3,8 @@
     - tab "Budget Config" [selected]
     - tab "Accounts"
     - tab "Vendors"
+    - tab "Assistant"
+    - tab "Connected apps"
     - tab "Display"
   - toolbar:
     - button "Add Group"

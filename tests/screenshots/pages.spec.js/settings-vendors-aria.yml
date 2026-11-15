@@ -3,6 +3,8 @@
     - tab "Budget Config"
     - tab "Accounts"
     - tab "Vendors" [selected]
+    - tab "Assistant"
+    - tab "Connected apps"
     - tab "Display"
   - toolbar:
     - button "Add Vendor"

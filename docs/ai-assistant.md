@@ -1,6 +1,8 @@
 # Budget assistant (chat, tools and MCP)
 
-Plan, 2026-11-14. Nothing is built yet. Library names and versions below were
+Plan, 2026-11-14. Phase 0 (the spike) is done: findings in
+`docs/ai-assistant-spike.md`, folded in below. The read tools of phase 1 are
+built on `feature/assistant`. Library names and versions below were
 checked on that date; the AI libraries change quickly, so phase 0 confirms
 them before anything is built on top.
 
@@ -45,21 +47,31 @@ place.
 | Job | Library | Why this one |
 | --- | --- | --- |
 | Chat UI | `@mui/x-chat` (9.0.0-alpha.22, MIT) | What was asked for. Streaming, markdown, tool calls with an approval step, conversation list, themed by our MUI theme. |
-| LLM calls, any provider | Vercel AI SDK: `ai` 7 + `@ai-sdk/anthropic` | The most used provider-neutral library. Another provider is another small package (`@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/azure`, an Ollama provider), not new code. MUI X Chat reads its stream format natively. |
+| LLM calls, any provider | Vercel AI SDK: `ai` 7 + `@ai-sdk/anthropic`; `@ai-sdk/react` (`useChat`) in the browser | The most used provider-neutral library. Another provider is another small package (`@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/azure`, an Ollama provider), not new code. MUI X Chat reads its stream format natively. |
 | Tool schemas | `zod` 4 | Both the AI SDK and the MCP SDK take zod schemas, so a tool's input is written once. |
 | MCP server | `@modelcontextprotocol/server` 2 + `/express` + `/node` | The official SDK. It serves Streamable HTTP, validates tool input and checks bearer tokens; we write no protocol code. |
 | OAuth authorization server | `oidc-provider` 9 | The certified Node library. It has what the MCP spec asks for: PKCE, resource indicators, Client ID Metadata Documents and dynamic registration. |
 
 ### The stream format decides most of it
 
-MUI X Chat's adapter returns a stream of typed chunks (`start`, `text-delta`,
-`tool-input-available`, `tool-approval-request`, `tool-output-available`,
-`finish`, ...). That format is the AI SDK's "UI message stream", and MUI ships
-`createAiSdkAdapter` for it. So the backend route is the AI SDK's `streamText`
-with our tools, piped to the response, and the frontend adapter is about ten
-lines of `fetch`. Writing our own adapter over a provider's SDK would mean
-translating every provider's events into those chunks ourselves, once per
-provider.
+The backend route is the AI SDK's `streamText` with our tools, piped to the
+response as the AI SDK's "UI message stream". Writing our own adapter over a
+provider's SDK would mean translating every provider's events ourselves, once
+per provider.
+
+In the browser, the spike found that MUI X Chat (alpha.22) can show an
+approval request but can't send the answer back or start the follow-up reply:
+its `createAiSdkAdapter` has no `addToolApprovalResponse`, and it drops the
+approval's signature. So `useChat` from `@ai-sdk/react` owns the
+conversation (sending, streaming, approvals with their signature, the
+automatic follow-up after an approval, stop) and `ChatBox` only renders it,
+through its controlled `messages` prop. The glue is about 100 lines:
+`AssistantPanel.jsx` (an adapter whose `sendMessage` calls
+`chat.sendMessage` and returns an empty stream, and whose
+`addToolApprovalResponse` calls `chat.addToolApprovalResponse`) and
+`toMuiMessages.js`, a pure function converting the AI SDK's message parts to
+MUI's (unit tested). Checked in the spike: live streaming, Approve and Deny,
+stop, errors, and a forged approval refused.
 
 ### Why not the Anthropic SDK directly
 
@@ -82,6 +94,18 @@ SDK.
   one copy (see "DataGrid" in `AGENTS.md`). So adopting it means bumping the
   grid, pickers and charts from 9.17 to 9.18 first, as its own commit with a
   full test run.
+- API names as built (the spike checked them): approval is
+  `streamText({ toolApproval: { name: "user-approval" } })`, signed with
+  `experimental_toolApprovalSecret` (a new `.env` value,
+  `ASSISTANT_APPROVAL_SECRET`); the step limit is `stopWhen: isStepCount(n)`;
+  the response is `pipeUIMessageStreamToResponse({ response, stream:
+  toUIMessageStream({ stream: result.stream, tools, originalMessages }) })`;
+  `convertToModelMessages` is async.
+- MUI's Material `ChatBox` (alpha.22) has no stop button: we add one in a
+  composer slot. Errors in the automatic follow-up after an approval reach
+  `chat.error`, not MUI, so the panel shows that itself. MUI keeps its own
+  unused copy of the messages; retry, regenerate and saved conversations go
+  through `useChat`.
 - `ai` 7 and `oidc-provider` 9 are ESM-only; the backend is CommonJS.
   Checked 2026-11-14: every package in this plan loads with a plain
   `require()` (Node's `require(esm)`, on by default since 22.12), so the
@@ -165,13 +189,14 @@ Not planned: a tool that runs raw SQL. It would bypass every rule above.
 - A model can decline a request (`stop_reason: "refusal"`); the route reports
   that as a normal chat error.
 - Writes ask first by default (a setting can turn that off, see "Decided").
-  A tool that isn't `readOnly` produces a
-  `tool-approval-request`; the chat shows what it wants to do with Approve
-  and Deny, and it runs only after Approve. MUI X Chat and the AI SDK both
-  have this flow built in.
+  A tool that isn't `readOnly` produces a `tool-approval-request`; the chat
+  shows what it wants to do with Approve and Deny, and it runs only after
+  Approve. Approvals are signed, so a client can't approve a call the server
+  didn't ask about.
 
-For tests the provider is `mock` (the AI SDK's test model), so the e2e suite
-never calls a real LLM.
+For tests the provider is `mock` (`MockLanguageModelV4` from `ai/test`,
+`Assistant/mockModel.js`, scripted on the last message), so the e2e suite
+never calls a real LLM. Tests must not assert on its tool call IDs.
 
 ## The panel
 
@@ -194,8 +219,15 @@ never calls a real LLM.
 - Stateless Streamable HTTP: `createMcpHandler` builds a server per request
   and registers the tools from the registry.
 - Protocol version 2026-07-28.
-- The frontend's nginx and SWAG must pass `/mcp`, `/.well-known/oauth-*` and
-  the OAuth endpoints through to the backend; today only `/api/` is proxied.
+- Built (phase 3): see AGENTS.md, "MCP server". Switch it on with
+  `MCP_ENABLED=1` and `PUBLIC_URL=https://<host>`. `today` for tools is the
+  server's local date.
+- The frontend's nginx (`nginx.conf`) passes `/mcp` (unbuffered), `/oauth/`
+  and `/.well-known/oauth-*` to the backend. SWAG needs the same locations in
+  the site's proxy conf: `/mcp` with `proxy_buffering off`, `/oauth/` and
+  `/.well-known/oauth-` as plain proxies, all with the real `Host` and
+  `X-Forwarded-Proto` (the backend trusts one proxy hop) and, if you gate by
+  path, allowed without the SWAG login (the agent has no browser session).
 
 ### Authorization
 
@@ -226,13 +258,43 @@ backend:
 Our own code here is the token-verify function, the storage adapter, the
 consent page and the revoke list. The protocol itself is the two libraries.
 
+The OAuth spike (`docs/ai-assistant-oauth-spike.md`) ran this end to end
+with the MCP SDK's own client, in both client ID metadata and dynamic
+registration modes: 401 challenge, discovery, PKCE, consent through the
+session, an ES256 JWT for the `/mcp` audience, refresh, and the read tools.
+Wrong-audience, tampered and cookie-only requests are refused. What it adds
+to the plan:
+
+- **Mount order:** `/mcp` and `/.well-known/*` before the session middleware;
+  `/oauth/*` and `/interaction/*` after it.
+- **Signing key:** our own ES256 key, persisted (`.env` or a file), so tokens
+  survive a restart and the MCP verifier checks them locally.
+- **Consent page:** an SPA page calling JSON endpoints, not a server-rendered
+  form. Helmet's `form-action 'self'` would block a form's redirect to the
+  client, and the backend parses JSON only. Signed out, it goes to the app's
+  sign-in with a return address first.
+- **Write scope:** clients ask for the scope in the 401 challenge
+  (`budget:read`), so write tools use the SDK's per-tool `scopeChallenge`
+  (`requireScopes("budget:write")`) to make the client ask again. Not yet
+  tried.
+- **Revoking** a connected app ends its refresh token at once; its current
+  access token lives until it expires (10 minutes).
+- **Proxy:** SWAG and nginx pass `/mcp`, `/oauth/`, `/interaction/` and
+  `/.well-known/*` to the backend with the real `Host` (the SDK's host check
+  refuses others) and no buffering on `/mcp`; `PUBLIC_URL` sets the issuer.
+- **Storage:** one `oauthStore` table for every `oidc-provider` model (about
+  80 lines plus a migration); not run in the spike.
+- Pin `@modelcontextprotocol/express` >= 2.0.2 (2.0.1 ignored
+  `expectedResource`).
+
 ## Phases
 
 Work happens on a `feature/assistant` branch. Each phase is merged to `dev`
 when it is done and tested; with no API key set nothing is visible, so
 merging early is safe.
 
-**Phase 0: spike (not merged).** Prove the stack before committing to it:
+**Phase 0: spike (done, not merged; branch kept as a reference).** Proved
+the stack:
 
 - bump MUI X to 9.18 and run the full suite;
 - render `ChatBox` in a drawer with MUI's echo adapter;
@@ -261,18 +323,24 @@ merging early is safe.
 
 - The `/mcp` endpoint over the same registry.
 - `oidc-provider`, the consent page, the revoke list, the proxy rules.
-- Starts with its own short spike: `oidc-provider` mounted in the Express
-  app, signing in through the passkey session, and one real client (Claude
-  Code) connecting. This is the least certain part of the plan.
+- Its spike is done (see "Authorization"). Still to check by hand: a passkey
+  sign-in through the consent page in a real browser, and Claude Code or
+  Claude Desktop connecting.
 - Result: Claude Code or Claude Desktop connects to the budget.
 
-**Phase 4: providers and models chosen in the app.**
+**Phase 4: providers and models chosen in the app (built).**
 
 - A Settings section lists the providers: Anthropic, OpenAI and
   OpenAI-compatible (a base URL, which covers Ollama and Azure), each with
   its key and the models to offer. They are saved in the database; a key is
   write-only (the API never sends it back, only whether one is set). The
   `.env` values stay as the starting configuration.
+- Azure OpenAI v1 endpoints use the AI SDK's native Responses API provider.
+  Other OpenAI-compatible services, such as Ollama, continue using Chat
+  Completions. Azure routing is selected by the endpoint hostname.
+- OpenAI-compatible models can set a per-model reasoning effort in Settings.
+  Leaving it on "Provider default" sends no override; available levels depend
+  on the model and provider.
 - Keys are encrypted at rest: AES-256-GCM from Node's built-in `crypto`, a
   random IV per key, with the master key in the backend's `.env`
   (`ASSISTANT_SECRET_KEY`, separate from `SESSION_SECRET`) and never in the
@@ -286,7 +354,12 @@ merging early is safe.
 - The chat request names the model; the backend only accepts one that is
   configured.
 
-**Phase 4b: token counts and cost estimates.**
+*Built as planned. Details: the provider's own models are edited in the same
+dialog, the `.env` model is a read-only entry ("From server settings"), and
+the model picker is the composer toolbar slot. See AGENTS.md ("Budget
+assistant").*
+
+**Phase 4b: token counts and cost estimates (built).**
 
 - The AI SDK reports the tokens of every response (input, output, cached).
   The panel shows them per message and per conversation.
@@ -294,18 +367,91 @@ merging early is safe.
   in Settings (prefilled for the known models), since no provider API
   returns them; a model without a price shows tokens only.
 
-**Phase 5: saved conversations.**
+**Phase 5: saved conversations (built).**
 
-- A conversations table; MUI X Chat's conversation list and history loading.
+A browser refresh or switching device lost the chat. Conversations are
+saved on the server instead:
 
-**Phase 6: undo for the assistant's changes.**
+- An `assistantConversation` table (user, title, created, updated, the
+  messages as the AI SDK's UI messages in JSON; keyed on user and the
+  conversation ID the chat sends). The chat route saves the conversation
+  when a reply finishes (`toUIMessageStream`'s `onEnd` gives the full message
+  list), so nothing is lost if the tab closes mid-reply.
+- Built with a plain Material popover list (`ConversationMenu.jsx`), not MUI
+  X Chat's conversation list: that one is a side pane with no rename or
+  delete, and too wide for the drawer.
+- The title is the first question, trimmed; a model-written title can come
+  later if that reads poorly.
+- `GET /api/assistant/conversations` (title and date, newest first),
+  `GET .../:id` (the messages), `DELETE .../:id`, and a rename.
+- The panel: a conversation list (MUI X Chat has one, with history loading;
+  the panel's header menu or a side list on wide screens), "New chat" starts
+  one, and the open conversation's ID is remembered per browser, so a reload
+  reopens it. `useChat` gets the saved messages as its starting messages.
+- Old conversations are kept until deleted; a setting to delete ones older
+  than N months can come later.
 
-- A write tool's result carries the rows before and after; the panel pushes
-  them onto the global undo history as ordinary steps.
-- To design then: the tab's own SSE events must not drop those steps as
-  stale.
+**Phase 5b: memory (built).**
 
-**Phase 7: views and charts on request.**
+The assistant should know how this user budgets, why past decisions were
+made, and what earlier chats covered, without the user repeating it.
+
+- **What it stores:** short notes, each with a kind, the text, and when and
+  in which conversation it was written:
+  - `preference`: how the user budgets and wants help ("pays the credit card
+    in full each month", "cover overspending from Dining Out first", "keep
+    answers short").
+  - `decision`: a change and its reason ("raised Groceries to $500 in Nov
+    2026 because prices went up").
+  - `goal`: a target and date ("$3,000 in Vacation by June 2027").
+  - `fact`: lasting facts about the money ("paid every second Friday", "car
+    insurance is due each March", "Costco is groceries unless the memo says
+    gas").
+- **How it uses them:** every chat's system prompt gets the user's notes
+  (they are short; when they grow past a limit, only the newest and the
+  goals and preferences, with a `search_memory` tool for the rest). Tools:
+  `remember` (new note), `update_memory`, `forget`, and `search_memory`
+  (also searches saved conversations' titles and summaries, for "what did
+  we talk about last month?").
+- **Conversation summaries:** when a conversation is saved, the model writes
+  a few lines on what was discussed and decided (one cheap call, the
+  smallest configured model), stored with the conversation and used by
+  `search_memory`.
+- **No approval for notes, but always visible:** the chat shows
+  "Remembered: …" as a collapsed tool call, and Settings > Assistant gets a
+  "Memory" list to read, edit and delete notes, and a switch to turn memory
+  off. Writing a note changes no budget data, so it doesn't wait for
+  Approve.
+- **What it must not store:** account or card numbers, passwords, anything
+  the user asks it to forget, and guesses. The prompt says so, and notes
+  are capped in length.
+- **MCP:** the memory tools are in the registry, so an outside agent shares
+  the same notes (read with `budget:read`, write with `budget:write`).
+- **Privacy:** notes go to the model provider with every chat, like the
+  budget data. The Settings switch turns memory off entirely.
+
+Ideas for what else the assistant could remember or offer, to be picked
+from once memory exists:
+
+- A monthly check-in it can start: what changed since last month, envelopes
+  that keep running short, goals on or off track.
+- Irregular yearly costs it has seen in the transactions (insurance, gifts,
+  subscriptions), offered as notes with a suggested monthly amount.
+- Which vendor goes with which envelope, learned from how the user files
+  transactions, used when it adds one.
+- Patterns the user has accepted or turned down ("don't suggest cutting
+  Coffee again"), so it doesn't repeat advice.
+
+**Phase 6: undo for the assistant's changes (built).**
+
+- A write tool's result carries the rows before and after (`recorded()` in
+  `tools/recorded.js`); the panel pushes them onto the global undo history as
+  ordinary steps (`useAssistantUndo`, `assistantUndoStep.js`).
+- The tab's own SSE events don't drop those steps: the chat's writes use the
+  source `assistant:<tab ID>` and `MainLayout` skips `dropStale` for it.
+- Not undoable (no resource can): accounts and added envelope groups.
+
+**Phase 7: views and charts on request (built).**
 
 - Tools that run in the browser instead of the backend: open a page, and set
   a grid's filters, sorting, grouping, aggregation and pivoting.
@@ -318,19 +464,26 @@ merging early is safe.
   chart from the grid's current view. A second option is a chart drawn inside
   the chat from a tool's data, as a custom tool renderer.
 
+*Built: details in AGENTS.md, "Budget assistant". `PromptResponse`'s apply
+function isn't exported, but `apiRef.aiAssistant.processPrompt()` applies a
+response that the grid's `onPrompt` returns, so the tool hands over a
+ready-made one. Only the chart drawn in the chat was built; the grid's
+`chartsIntegration` needs a chart panel on each page and is a follow-up.*
+
 ### Rough effort
 
 Developer-days, to be corrected after phase 0:
 
 | Phase | Days |
 | --- | --- |
-| 0 Spike | 1 |
+| 0 Spike | done |
 | 1 Read-only assistant (MVP) | 3-4 |
 | 2 Changes with approval | 2-3 |
 | 3 MCP and OAuth | 4-6 |
 | 4 Providers and model picker | 2-3 |
 | 4b Tokens and cost | 1 |
 | 5 Saved conversations | 2 |
+| 5b Memory | 2-3 |
 | 6 Undo | 1-2 |
 | 7 Views and charts | 4-6 |
 
@@ -378,6 +531,9 @@ how useful the assistant is.
   switch (`MCP_ENABLED`), off by default.
 
 ## Decided (2026-11-14)
+
+0. **`useChat` owns the chat, MUI X Chat renders it** (after the spike; the
+   fallback was making Approve a plain "approved" message).
 
 1. **The AI SDK**, not the Anthropic SDK directly.
 2. **`oidc-provider` in the backend** issues the MCP tokens.

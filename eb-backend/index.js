@@ -11,6 +11,7 @@ const MySQLStore = require("express-mysql-session")(session);
 const { connectionInfo } = require("./db/db.js");
 
 const authRoute = require("./Routes/Auth.route.js");
+const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
@@ -25,6 +26,8 @@ const { default: helmet } = require("helmet");
 const app = express();
 const port = process.env.PORT;
 const corsOrigin = process.env.CORS_ORIGIN.split(",");
+const jsonParser = express.json();
+const assistantChatJsonParser = express.json({ limit: "1mb" });
 
 app.set("trust proxy", 1);
 
@@ -38,12 +41,22 @@ app.use(rateLimiter);
 
 // JSON only: form posts (urlencoded, multipart) are what another site can send
 // without a CORS preflight, and the frontend never sends them
-app.use(express.json());
+app.use((req, res, next) => {
+  // Chat sends the whole conversation; defer its larger parser until after auth.
+  if (req.method === "POST" && req.path === "/api/assistant/chat") return next();
+  jsonParser(req, res, next);
+});
 
 // Use morgan to log requests in development environment only
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
+
+// The MCP server (off unless MCP_ENABLED): /mcp and /.well-known take a bearer
+// token only, so they come before the session; the routers are filled in by
+// startServer. See Assistant/mount.js.
+const mcp = createMcpRouters();
+app.use(mcp.beforeSession);
 
 // Passport / session setup
 
@@ -80,6 +93,9 @@ app.use(passport.authenticate("session"));
 
 app.use(eventSource);
 
+// /oauth/*, the MCP server's authorization server (uses the session)
+app.use(mcp.afterSession);
+
 app.use(authRoute);
 
 app.use("/api", (req, res, next) => {
@@ -87,6 +103,12 @@ app.use("/api", (req, res, next) => {
 });
 
 // we now can assume the user is authenticated
+app.use("/api/assistant/chat", (req, res, next) => {
+  if (req.method !== "POST") return next();
+  assistantChatJsonParser(req, res, next);
+});
+
+app.use("/api", mcp.api);
 
 // Add all of our routes
 for (const route in routes) {
@@ -104,6 +126,7 @@ app.use(function (req, res) {
 async function startServer() {
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
+  await startMcp(mcp);
 
   app.listen(port, () => {
     console.log(`listening on port ${port}`);

@@ -1,0 +1,134 @@
+import { expect, test } from "vitest";
+import { toMuiMessages } from "./toMuiMessages";
+import { toolLabel } from "./toolLabels";
+
+const messages = [
+  { id: "u1", role: "user", parts: [{ type: "text", text: "my accounts?" }] },
+  {
+    id: "a1",
+    role: "assistant",
+    parts: [
+      { type: "step-start" },
+      {
+        type: "tool-list_accounts",
+        toolCallId: "c1",
+        state: "output-available",
+        input: {},
+        output: [{ accountID: 1 }],
+      },
+      { type: "text", text: "One account.", state: "done" },
+    ],
+  },
+];
+
+test("text and step parts pass through, a tool part gets MUI's shape and a readable name", () => {
+  const [user, assistant] = toMuiMessages(messages, false);
+  expect(user.parts).toEqual([{ type: "text", text: "my accounts?" }]);
+  expect(assistant.parts[0]).toEqual({ type: "step-start" });
+  expect(assistant.parts[1]).toEqual({
+    type: "tool",
+    toolInvocation: {
+      toolCallId: "c1",
+      toolName: "Looked up accounts",
+      state: "output-available",
+      input: {},
+      output: [{ accountID: 1 }],
+      errorText: undefined,
+    },
+  });
+  expect(assistant.parts[2].text).toBe("One account.");
+});
+
+test("only the last message streams, and only while streaming", () => {
+  expect(toMuiMessages(messages, true).map((m) => m.status)).toEqual([
+    "sent",
+    "streaming",
+  ]);
+  expect(toMuiMessages(messages, false).map((m) => m.status)).toEqual([
+    "sent",
+    "sent",
+  ]);
+});
+
+test("a dynamic tool keeps its own name; an unknown tool is shown with spaces", () => {
+  const [message] = toMuiMessages(
+    [
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          {
+            type: "dynamic-tool",
+            toolName: "some_new_tool",
+            toolCallId: "c",
+            state: "input-available",
+          },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts[0].toolInvocation.toolName).toBe("some new tool");
+  expect(toolLabel("net_worth")).toBe("Checked net worth");
+});
+
+test("a change's card title is its label and the summary the model wrote", () => {
+  const [message] = toMuiMessages(
+    [
+      {
+        id: "a2",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-create_vendor",
+            toolCallId: "c2",
+            state: "approval-requested",
+            input: { summary: "Add the vendor Costco", vendorName: "Costco" },
+            approval: { id: "ap1" },
+          },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts[0].toolInvocation.toolName).toBe(
+    "Add vendor: Add the vendor Costco",
+  );
+  expect(message.parts[0].toolInvocation.state).toBe("approval-requested");
+  expect(message.parts[0].toolInvocation.approvalId).toBe("ap1");
+});
+
+test("a remembered note's card title is Remembered and the note", () => {
+  const title = (toolName, input) =>
+    toMuiMessages(
+      [
+        {
+          id: "a3",
+          role: "assistant",
+          parts: [{ type: `tool-${toolName}`, toolCallId: "c3", state: "output-available", input }],
+        },
+      ],
+      false,
+    )[0].parts[0].toolInvocation.toolName;
+  expect(title("remember", { kind: "preference", text: "Keep answers short" })).toBe(
+    "Remembered: Keep answers short",
+  );
+  expect(title("search_memory", { query: "coffee" })).toBe("Searched memory");
+  expect(title("forget", { memoryID: 3 })).toBe("Forgot a note");
+});
+
+test("a show_chart call becomes a data-chart part that carries its input", () => {
+  const input = { kind: "bar", labels: ["a"], series: [{ name: "s", values: [1] }] };
+  const part = (state) => ({ type: "tool-show_chart", toolCallId: "c2", state, input });
+  const [message] = toMuiMessages(
+    [{ id: "a2", role: "assistant", parts: [part("output-available")] }],
+    false,
+  );
+  expect(message.parts).toEqual([{ type: "data-chart", id: "c2", data: input }]);
+  // Still streaming its arguments: nothing to draw yet
+  const [streaming] = toMuiMessages(
+    [{ id: "a3", role: "assistant", parts: [part("input-streaming")] }],
+    true,
+  );
+  expect(streaming.parts).toEqual([]);
+});

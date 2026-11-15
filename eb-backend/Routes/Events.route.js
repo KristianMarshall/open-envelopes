@@ -38,9 +38,14 @@ router.get("/events", (req, res) => {
  *   client is skipped so a change doesn't echo back into the tab that made it.
  */
 const sendEvent = (event, triggeringSessionID) => {
+  // The assistant's changes name their source ("assistant:<tab ID>"), so the
+  // tab that asked can keep its undo steps; other sources stay private
+  const payload = triggeringSessionID?.startsWith("assistant:")
+    ? { ...event, source: triggeringSessionID }
+    : event;
   clients.forEach((client) => {
     if (client.sourceID === triggeringSessionID) return;
-    client.res.write(`data: ${JSON.stringify(event)}\n\n`);
+    client.res.write(`data: ${JSON.stringify(payload)}\n\n`);
     client.res.flush();
   });
 };

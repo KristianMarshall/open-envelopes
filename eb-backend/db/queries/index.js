@@ -8,6 +8,9 @@ const netWorthCategoryTable = require("./NetWorthCategory.queries.js");
 const dashboard = require("./Dashboard.queries.js");
 const reports = require("./Reports.queries.js");
 const settings = require("./Settings.queries.js");
+const assistantProviderTable = require("./AssistantProvider.queries.js");
+const assistantConversationTable = require("./AssistantConversation.queries.js");
+const assistantMemoryTable = require("./AssistantMemory.queries.js");
 const userTable = require("./User.queries.js");
 
 module.exports = {
@@ -19,6 +22,9 @@ module.exports = {
   netWorthTable,
   netWorthCategoryTable,
   userTable,
+  assistantProviderTable,
+  assistantConversationTable,
+  assistantMemoryTable,
   dashboard,
   reports,
   settings,

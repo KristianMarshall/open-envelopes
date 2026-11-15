@@ -67,6 +67,56 @@ function getCatTransfers(page, take) {
   return querySql(query, values);
 }
 
+/**
+ * Finds envelope transfers for the assistant: newest first, at most `limit`
+ * rows (default 50, max 200). `categoryID` matches transfers into or out of
+ * that envelope. `matched` and `total` cover every match.
+ */
+async function findCatTransfers({ from, to, categoryID, limit = 50 } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200)
+    throw new ApiError(400, "limit must be a whole number from 1 to 200.");
+  const where = [];
+  const values = [];
+  if (from !== undefined) {
+    where.push("cT.catTranDate >= ?");
+    values.push(parseISODate(from));
+  }
+  if (to !== undefined) {
+    where.push("cT.catTranDate <= ?");
+    values.push(parseISODate(to));
+  }
+  if (categoryID !== undefined) {
+    where.push("(cT.fromCategoryID = ? OR cT.toCategoryID = ?)");
+    const id = parseId(categoryID);
+    values.push(id, id);
+  }
+  const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const joins = `FROM categoryTransfer cT
+    JOIN category fC ON fC.categoryID = cT.fromCategoryID
+    JOIN category tC ON tC.categoryID = cT.toCategoryID`;
+  const [rows, [summary]] = await Promise.all([
+    querySql(
+      `SELECT cT.catTranID, cT.catTranDate AS date, cT.catTranAmt AS amount,
+              fC.categoryName AS fromEnvelope, tC.categoryName AS toEnvelope,
+              cT.catTranMemo AS memo, cT.catTranExtra AS extra
+       ${joins} ${clause}
+       ORDER BY cT.catTranDate DESC, cT.catTranID DESC
+       LIMIT ?;`,
+      [...values, limit]
+    ),
+    querySql(
+      `SELECT COUNT(*) AS matched, COALESCE(SUM(cT.catTranAmt), 0) AS total
+       ${joins} ${clause};`,
+      values
+    ),
+  ]);
+  return {
+    rows: rows.map((row) => ({ ...row, extra: Boolean(row.extra) })),
+    matched: summary.matched,
+    total: summary.total,
+  };
+}
+
 function createCatTransfer(catTransfer, triggeringSessionID) {
   return tableInsert(tableName, catTransfer, triggeringSessionID);
 }
@@ -135,6 +185,7 @@ module.exports = {
   catTransferFromBody,
   deleteCatTransfers,
   getCatTransfers,
+  findCatTransfers,
   createCatTransfer,
   updateCatTransfer,
   deleteCatTransfer,

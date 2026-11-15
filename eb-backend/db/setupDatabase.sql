@@ -52,6 +52,8 @@ CREATE TABLE user
 	userFirstName		VARCHAR(255),
 	userLastName		VARCHAR(255),
 	userEmail		    VARCHAR(255)	NOT NULL    UNIQUE,
+	userAssistantApproval	VARCHAR(5)	NOT NULL	DEFAULT 'ask',
+	userAssistantMemory		BOOLEAN		NOT NULL	DEFAULT 1,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -139,6 +141,25 @@ CREATE TABLE netWorth
 		REFERENCES netWorthCategory(netWorthCatID)
 );
 
+-- Storage for oidc-provider (the MCP server's OAuth sessions, grants, tokens
+-- and registered clients), plus its ES256 signing key (model 'SigningKey').
+-- One row per model and ID; the tokens carry a grantId so a grant can be
+-- revoked with everything issued under it. Times are Unix seconds.
+CREATE TABLE oauthStore
+(
+	model			VARCHAR(64)		NOT NULL,
+	id				VARCHAR(255)	NOT NULL,
+	payload			LONGTEXT		NOT NULL,
+	grantId			VARCHAR(255),
+	uid				VARCHAR(255),
+	expiresAt		BIGINT,
+	consumedAt		BIGINT,
+	PRIMARY KEY (model, id),
+	INDEX oauthStore_grantId (grantId),
+	INDEX oauthStore_uid (uid),
+	INDEX oauthStore_expiresAt (expiresAt)
+);
+
 CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
@@ -167,4 +188,68 @@ INSERT INTO timeOptions VALUES
 -- categoryID, categoryName, categoryHidden, categoryDeleted, categoryBudget, categoryTime, categoryDate, catGroupID
 INSERT INTO category VALUES 
 (0, 'Available to Budget', 	DEFAULT, DEFAULT, 0,	 	 2, NULL, 1),
-(0, 'Account Transfer', 	DEFAULT, DEFAULT, NULL,	   NULL, NULL, 1);
+(0, 'Account Transfer', 	DEFAULT, DEFAULT, NULL,	   NULL, NULL, 1);-- The budget assistant's providers and models, chosen in Settings. A key is
+-- stored encrypted (AES-256-GCM, see Assistant/secrets.js): the ciphertext, its
+-- IV and auth tag are base64 text, and only the last four characters of the
+-- key are kept readable. Prices are per million tokens, in dollars.
+CREATE TABLE assistantProvider
+(
+	providerID			MEDIUMINT		NOT NULL	AUTO_INCREMENT	PRIMARY KEY,
+	providerName		VARCHAR(100)	NOT NULL,
+	providerKind		ENUM('anthropic', 'openai-compatible')	NOT NULL,
+	providerBaseURL		VARCHAR(500),
+	providerKeyCipher	TEXT,
+	providerKeyIV		VARCHAR(32),
+	providerKeyTag		VARCHAR(32),
+	providerKeyLast4	VARCHAR(4)
+);
+
+CREATE TABLE assistantModel
+(
+	modelID				MEDIUMINT		NOT NULL	AUTO_INCREMENT	PRIMARY KEY,
+	providerID			MEDIUMINT		NOT NULL,
+		CONSTRAINT	assistantModel_fk_assistantProvider
+		FOREIGN KEY(providerID)
+		REFERENCES assistantProvider(providerID) ON DELETE CASCADE,
+	modelName			VARCHAR(200)	NOT NULL,
+	modelLabel			VARCHAR(100)	NOT NULL,
+	modelPriceInput		DECIMAL(10, 4),
+	modelPriceOutput	DECIMAL(10, 4),
+	modelPriceCached	DECIMAL(10, 4),
+	modelReasoningEffort	VARCHAR(20)
+);
+-- The budget assistant's saved conversations, one row per user and
+-- conversation. The ID is the one the browser's chat sends with each request
+-- (at most 64 characters of A-Z, a-z, 0-9, _ and -), so there is no
+-- auto-increment. The messages are the AI SDK's UI messages as JSON text.
+CREATE TABLE assistantConversation
+(
+	userID					MEDIUMINT		NOT NULL,
+		CONSTRAINT	assistantConversation_fk_user
+		FOREIGN KEY(userID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	conversationID			VARCHAR(64)		NOT NULL,
+	conversationTitle		VARCHAR(100)	NOT NULL,
+	conversationCreated		DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	conversationUpdated		DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	conversationMessages	LONGTEXT		NOT NULL,
+	conversationSummary		TEXT			NULL,
+	conversationSummaryCount	SMALLINT	NOT NULL	DEFAULT 0,
+	PRIMARY KEY (userID, conversationID)
+);
+
+-- The assistant's memory notes (migration 014): what it remembers about how
+-- the user budgets. Every query is scoped to a user.
+CREATE TABLE assistantMemory
+(
+	memoryID				MEDIUMINT		NOT NULL	AUTO_INCREMENT		PRIMARY KEY,
+	userID					MEDIUMINT		NOT NULL,
+		CONSTRAINT	assistantMemory_fk_user
+		FOREIGN KEY(userID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	memoryKind				VARCHAR(10)		NOT NULL,
+	memoryText				VARCHAR(500)	NOT NULL,
+	memoryCreated			DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	memoryUpdated			DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	memoryConversationID	VARCHAR(64)		NULL
+);

@@ -20,6 +20,7 @@ import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
+import AssistantHost from "../Assistant/AssistantHost";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
@@ -40,12 +41,13 @@ export default function MainLayout() {
   });
   let eventCallbacksRef = useRef([]);
 
-  const { userError } = useLoaderData();
+  const { userError, assistantEnabled } = useLoaderData();
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
   const [darkMode, setDarkMode] = useState(prefersDarkMode);
   const [snackbar, setSnackbar] = useState(null);
   const [loginOpen, setLoginOpen] = useState(userError ? true : false);
   const [density, setDensity] = useGridDensity();
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const theme = useMemo(
     () =>
@@ -110,8 +112,9 @@ export default function MainLayout() {
     };
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
-      // Another tab changed this row: steps that touch it are stale
-      dropStale(data);
+      // Another tab changed this row: steps that touch it are stale. This
+      // tab's own assistant made a change for the user, whose step stays
+      if (data.source !== `assistant:${tabId}`) dropStale(data);
       //For every event, call all the callbacks with the events data
       eventCallbacksRef.current.forEach((callback) => callback(data));
       clearTimeout(revalidateTimer);
@@ -151,6 +154,9 @@ export default function MainLayout() {
             setRightSidebarOpen,
             setSnackbar,
             setLoginOpen,
+            assistantEnabled,
+            assistantOpen,
+            setAssistantOpen,
             density,
             setDensity,
             eventCallbacks: eventCallbacksRef,
@@ -180,6 +186,7 @@ export default function MainLayout() {
                 </Box>
               </Container>
             </Box>
+            {assistantEnabled && <AssistantHost />}
           </Box>
           {!!snackbar && (
             <Snackbar

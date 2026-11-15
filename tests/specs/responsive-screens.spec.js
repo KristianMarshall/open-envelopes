@@ -161,6 +161,31 @@ test("envelope balances sidebar", { tag: "@layout" }, async ({ page }, testInfo)
 // Under 600px the grid is a list of cards and rows are edited in a dialog
 const LIST_VIEW_BELOW = 600;
 
+// The assistant is a drawer beside the page, a full-screen dialog under 600px
+test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("dashboard"));
+  await press(page.getByRole("button", { name: "Open assistant" }), device);
+  const panel =
+    device.width < LIST_VIEW_BELOW
+      ? page.getByRole("dialog", { name: "Assistant" })
+      : page.getByRole("complementary", { name: "Assistant" });
+  await expect(panel).toBeVisible();
+  await expectScreenshot(page, testInfo, "assistant-empty");
+
+  await panel.getByRole("textbox").fill("What are my accounts?");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(panel.getByText(/The lookup returned \d+ item/)).toBeVisible();
+  // The reply's token counts (under it and in the header) arrive with the end of the stream
+  await expect(panel.getByText("10 in · 10 out")).toHaveCount(2);
+  await expectScreenshot(page, testInfo, "assistant-answer");
+
+  // Leave the shared page as it was found
+  await press(panel.getByRole("button", { name: "New chat" }), device);
+  await press(panel.getByRole("button", { name: "Close assistant" }), device);
+  await expect(panel).toBeHidden();
+});
+
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("transactions"));

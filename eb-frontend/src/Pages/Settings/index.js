@@ -56,7 +56,21 @@ export async function vendorLoader() {
   return { vendors };
 }
 
+export async function connectedAppsLoader() {
+  return { grants: await fetchWrapper({ url: "oauth/grants" }) };
+}
+
+export async function assistantLoader() {
+  const [providers, memory] = await Promise.all([
+    fetchWrapper({ url: "assistant/providers" }),
+    fetchWrapper({ url: "assistant/memory" }),
+  ]);
+  return { ...providers, memory };
+}
+
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
 export { DisplaySettings } from "./DisplaySettings";
+export { ConnectedApps } from "./ConnectedApps";
+export { AssistantSettings } from "./AssistantSettings";

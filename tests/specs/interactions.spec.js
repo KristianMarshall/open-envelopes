@@ -4,7 +4,7 @@
 const { test, expect } = require("../support/test");
 const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
 const http = require("http");
-const { BACKEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -4829,4 +4829,477 @@ test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {
     await expect(cards.first()).toContainText("Mortgage");
     for (const text of await cards.allTextContents()) expect(text).toContain("Mortgage");
   });
+});
+
+// The assistant's changes (the mock model: "add vendor <name>" and "delete
+// vendor <id>" call create_vendor and delete_vendor). Each changes the data
+// through the same queries as the API, behind Approve unless the setting is off.
+test.describe("assistant changes", { tag: "@assistant" }, () => {
+  const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
+  const vendorRow = (page, name) => page.getByRole("row", { name: new RegExp(name) });
+  const vendors = async (page) => (await getJson(page, "vendor")).filter((vendor) => !vendor.vendorDeleted);
+  const vendorID = async (page, name) => (await vendors(page)).find((vendor) => vendor.vendorName === name)?.vendorID;
+  const ask = async (page, text) => {
+    await panel(page).getByRole("textbox").fill(text);
+    await panel(page).getByRole("textbox").press("Enter");
+  };
+  // The Vendors settings page with the assistant open beside it
+  const open = async (page) => {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page)).toBeVisible();
+  };
+  const setAskFirst = async (page, wanted) => {
+    await panel(page).getByRole("button", { name: "Assistant settings" }).click();
+    const item = page.getByRole("menuitemcheckbox", { name: "Ask before changes" });
+    if ((await item.getAttribute("aria-checked")) === String(wanted)) return page.keyboard.press("Escape");
+    const saved = waitForApi(page, "PATCH", "assistant/settings");
+    await item.click();
+    await saved;
+  };
+
+  test("a change waits for Approve, shows what it does, and the open page updates", async ({ page }) => {
+    await open(page);
+    await ask(page, "add vendor Assistant Vendor");
+    await expect(panel(page).getByText("Add vendor: Add the vendor Assistant Vendor")).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Approve" })).toBeVisible();
+    // The raw arguments stay collapsed, and nothing changed yet
+    await expect(panel(page).getByText("vendorName")).toBeHidden();
+    expect(await vendorID(page, "Assistant Vendor")).toBeUndefined();
+
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText("Done, the change was made.")).toBeVisible();
+    // The grid of this very tab got the SSE event
+    await expect(vendorRow(page, "Assistant Vendor")).toBeVisible();
+    const id = await vendorID(page, "Assistant Vendor");
+    expect(id).toBeDefined();
+
+    // A delete asks too
+    await ask(page, `delete vendor ${id}`);
+    await expect(panel(page).getByText(`Delete vendor: Delete vendor ${id}`)).toBeVisible();
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(vendorRow(page, "Assistant Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Assistant Vendor")).toBeUndefined();
+  });
+
+  test("Deny changes nothing", async ({ page }) => {
+    await open(page);
+    await ask(page, "add vendor Denied Vendor");
+    await panel(page).getByRole("button", { name: "Deny" }).click();
+    await expect(panel(page).getByText("Okay, I did not change anything.")).toBeVisible();
+    await expect(vendorRow(page, "Denied Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Denied Vendor")).toBeUndefined();
+  });
+
+  test("with Ask before changes off, the change happens without a card", async ({ page }) => {
+    await open(page);
+    await setAskFirst(page, false);
+    expect((await getJson(page, "assistant")).approval).toBe("allow");
+
+    await ask(page, "add vendor Allowed Vendor");
+    await expect(panel(page).getByText("Done, the change was made.")).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Approve" })).toHaveCount(0);
+    await expect(vendorRow(page, "Allowed Vendor")).toBeVisible();
+
+    await ask(page, `delete vendor ${await vendorID(page, "Allowed Vendor")}`);
+    await expect(vendorRow(page, "Allowed Vendor")).toHaveCount(0);
+
+    // The setting is kept on the server and shown again after a reload
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await panel(page).getByRole("button", { name: "Assistant settings" }).click();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Ask before changes" })).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await setAskFirst(page, true);
+    expect((await getJson(page, "assistant")).approval).toBe("ask");
+  });
+});
+
+// The MCP server's real OAuth flow, with the MCP SDK's own client: it is
+// turned away (401), registers itself, and the signed-in page approves it on
+// the consent screen. The token then lists the tools, calls one, shows up
+// under Settings > Connected apps, and Revoke ends its refresh token.
+test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
+  const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import("@modelcontextprotocol/client");
+  const baseUrl = `http://localhost:${FRONTEND_PORT}`;
+  // The client's redirect URI: a local server the page ends up at
+  const callbackServer = http.createServer((_req, res) => res.end("connected"));
+  await new Promise((resolve) => callbackServer.listen(0, resolve));
+  const redirectUrl = `http://localhost:${callbackServer.address().port}/callback`;
+
+  // The client's side of OAuth (the SDK's OAuthClientProvider), kept in memory
+  const store = {};
+  const authProvider = {
+    redirectUrl,
+    clientMetadata: {
+      client_name: "Test MCP client",
+      redirect_uris: [redirectUrl],
+      scope: "budget:read",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    },
+    clientInformation: (context) => (context ? store.info?.[context.issuer] : undefined),
+    saveClientInformation: (info, context) => context && ((store.info ??= {})[context.issuer] = info),
+    tokens: () => store.tokens,
+    saveTokens: (tokens) => (store.tokens = tokens),
+    state: () => (store.state = crypto.randomUUID()),
+    saveDiscoveryState: (state) => (store.discovery = state),
+    discoveryState: () => store.discovery,
+    redirectToAuthorization: (url) => (store.authUrl = url),
+    saveCodeVerifier: (verifier) => (store.verifier = verifier),
+    codeVerifier: () => store.verifier,
+  };
+  const newTransport = () => new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), { authProvider });
+
+  // No token yet: the client is told to authorize and gets its authorize URL
+  const transport = newTransport();
+  await expect(new Client({ name: "e2e", version: "1" }).connect(transport)).rejects.toBeInstanceOf(UnauthorizedError);
+
+  // The user approves on the consent page (the page is signed in)
+  await page.goto(store.authUrl.href);
+  await expect(page.getByText("Test MCP client wants to read your budget")).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await page.waitForURL(`${redirectUrl}?**`);
+  callbackServer.close();
+  const returned = new URL(page.url()).searchParams;
+  expect(returned.get("state")).toBe(store.state);
+  await transport.finishAuth(returned);
+  expect(store.tokens.refresh_token).toBeTruthy();
+
+  // The token works: the registry's tools are listed and one runs
+  const client = new Client({ name: "e2e", version: "1" });
+  await client.connect(newTransport());
+  const { tools } = await client.listTools();
+  const find = tools.find((tool) => tool.name === "find_transactions");
+  expect(find?.annotations?.readOnlyHint).toBe(true);
+  const result = await client.callTool({ name: "find_transactions", arguments: { limit: 2 } });
+  expect(result.isError).toBeFalsy();
+  expect(JSON.parse(result.content[0].text)).toBeTruthy();
+  await client.close();
+
+  // Connected apps lists it; Revoke removes it
+  await page.goto("/settings/connected-apps");
+  await expect(page.getByText("Test MCP client")).toBeVisible();
+  await expect(page.getByText("Reads the budget.")).toBeVisible();
+  const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
+  await page.getByRole("button", { name: "Revoke Test MCP client" }).click();
+  await revoked;
+  await expect(page.getByText("No apps are connected.")).toBeVisible();
+
+  // Its refresh token no longer gets a new access token
+  const refresh = await request.post(`${baseUrl}/oauth/token`, {
+    form: {
+      grant_type: "refresh_token",
+      client_id: store.info[`${baseUrl}/oauth`].client_id,
+      refresh_token: store.tokens.refresh_token,
+    },
+  });
+  expect(refresh.status()).toBe(400);
+  expect((await refresh.json()).error).toBe("invalid_grant");
+});
+
+// The assistant's changes are steps of the global undo history, like the
+// user's own: the top bar's Undo and Redo (and the open Vendors grid) follow.
+test.describe("assistant undo", { tag: "@assistant" }, () => {
+  const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
+  const vendorRow = (page, name) => page.getByRole("row", { name: new RegExp(name) });
+  const vendorID = async (page, name) =>
+    (await getJson(page, "vendor")).find((vendor) => !vendor.vendorDeleted && vendor.vendorName === name)?.vendorID;
+  const askAndApprove = async (page, text) => {
+    await panel(page).getByRole("textbox").fill(text);
+    await panel(page).getByRole("textbox").press("Enter");
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText("Done, the change was made.").last()).toBeVisible();
+  };
+  const snackbar = (page, text) => expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+
+  test("an added vendor is undone and redone from the top bar", async ({ page }) => {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+
+    await askAndApprove(page, "add vendor Undo Vendor");
+    await expect(vendorRow(page, "Undo Vendor")).toBeVisible();
+
+    // The asking tab's own SSE event didn't drop the step
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: add vendor");
+    await expect(vendorRow(page, "Undo Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Undo Vendor")).toBeUndefined();
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await snackbar(page, "Redid: add vendor");
+    await expect(vendorRow(page, "Undo Vendor")).toBeVisible();
+    expect(await vendorID(page, "Undo Vendor")).toBeDefined();
+
+    // Leave the data as it was
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(vendorRow(page, "Undo Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Undo Vendor")).toBeUndefined();
+  });
+
+  test("a vendor the assistant deleted comes back with its ID, and goes again on redo", async ({ page }) => {
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+
+    await askAndApprove(page, "add vendor Deleted Vendor");
+    const id = await vendorID(page, "Deleted Vendor");
+    await askAndApprove(page, `delete vendor ${id}`);
+    await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: delete vendor");
+    await expect(vendorRow(page, "Deleted Vendor")).toBeVisible();
+    expect(await vendorID(page, "Deleted Vendor")).toBe(id);
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
+    expect(await vendorID(page, "Deleted Vendor")).toBeUndefined();
+  });
+});
+
+// Providers and models chosen in Settings, the model picker in the panel and
+// the token counts (the mock model answers for every provider while
+// ASSISTANT_PROVIDER=mock; each reply reports 5 tokens in and 5 out).
+test("a provider added in Settings gives the panel a model picker with token counts", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const picker = panel.getByRole("combobox", { name: "Model" });
+  const ask = async (text) => {
+    await panel.getByRole("textbox").fill(text);
+    await panel.getByRole("textbox").press("Enter");
+  };
+
+  // The server's own model is listed, read-only
+  await page.goto("/settings/assistant");
+  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  await expect(page.getByText("From server settings")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit From server settings" })).toHaveCount(0);
+
+  // Add a provider with a key and two models: a known one gets its prices
+  await page.getByRole("button", { name: "Add provider" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add provider" });
+  await dialog.getByRole("textbox", { name: /^Name/ }).fill("Test Cloud");
+  await dialog.getByLabel("Kind").click();
+  await page.getByRole("option", { name: "OpenAI-compatible" }).click();
+  await dialog.getByLabel("Base URL").fill("http://localhost:1/v1");
+  await dialog.getByLabel("API key").fill("sk-test-1234");
+  const first = dialog.getByRole("group", { name: "Model 1" });
+  await first.getByLabel("Model name").fill("claude-haiku-5-5");
+  await first.getByLabel("Reasoning effort").click();
+  await page.getByRole("option", { name: "Low" }).click();
+  await expect(first.getByLabel("Input $/M")).toHaveValue("0.1");
+  await expect(first.getByLabel("Output $/M")).toHaveValue("0.5");
+  await expect(first.getByLabel("Cached $/M")).toHaveValue("");
+  await first.getByLabel("Label", { exact: true }).fill("Haiku test");
+  await dialog.getByRole("button", { name: "Add model" }).click();
+  const second = dialog.getByRole("group", { name: "Model 2" });
+  await second.getByLabel("Model name").fill("plain-model");
+  await second.getByLabel("Label", { exact: true }).fill("Plain test");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Key •••• 1234")).toBeVisible();
+  await expect(page.getByText("Haiku test")).toBeVisible();
+
+  // The key never comes back
+  const { providers } = await getJson(page, "assistant/providers");
+  expect(JSON.stringify(providers)).not.toContain("sk-test-1234");
+  const savedProvider = providers.find((provider) => provider.providerName === "Test Cloud");
+  expect(savedProvider).toMatchObject({ hasKey: true, providerKeyLast4: "1234" });
+  expect(savedProvider.models[0].modelReasoningEffort).toBe("low");
+  expect(savedProvider.models[1].modelReasoningEffort).toBeNull();
+
+  // The panel offers the models, grouped by provider
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(picker).toBeVisible();
+  await picker.click();
+  await expect(page.getByRole("listbox").getByText("Test Cloud")).toBeVisible();
+  await page.getByRole("option", { name: "Haiku test" }).click();
+  const haikuID = (await getJson(page, "assistant")).models.find((model) => model.label === "Haiku test").id;
+
+  // The request names the model; the reply shows its tokens, the header the total and estimate
+  const chat = page.waitForRequest((request) => request.url().endsWith("/api/assistant/chat"));
+  await ask("hello");
+  expect((await chat).postDataJSON().modelID).toBe(haikuID);
+  // Under the reply and in the header
+  await expect(panel.getByText("5 in · 5 out")).toHaveCount(2);
+  await expect(panel.getByLabel("Conversation usage")).toHaveText("5 in · 5 out · < $0.01");
+
+  // Another model mid-conversation: its replies have no price, so the total is tokens only
+  await picker.click();
+  await page.getByRole("option", { name: "Plain test" }).click();
+  await ask("hello again");
+  await expect(panel.getByLabel("Conversation usage")).toHaveText("10 in · 10 out");
+
+  // The choice is remembered by this browser
+  await page.reload();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(picker).toContainText("Plain test");
+
+  // Deleting the provider leaves one model, so the picker goes away
+  await page.goto("/settings/assistant");
+  await page.getByRole("button", { name: "Delete Test Cloud" }).click();
+  await page.getByRole("dialog", { name: "Delete provider" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Test Cloud")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(panel).toBeVisible();
+  await expect(picker).toHaveCount(0);
+});
+
+// Saved conversations: the chat is kept on the server, the open one's ID in
+// the browser. A reload reopens it; the header's list reopens, renames and
+// deletes others. Opening a saved conversation must not push its old changes
+// onto the undo history again.
+test("a conversation survives a reload and can be reopened, renamed and deleted", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const done = panel.getByText("Done, the change was made.");
+  const list = page.getByRole("list", { name: "Saved conversations" });
+  const openList = () => panel.getByRole("button", { name: "Conversations" }).click();
+  const saved = async () => (await getJson(page, "assistant/conversations")).find((one) => one.title === "add vendor Saved Vendor");
+
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("add vendor Saved Vendor");
+  await panel.getByRole("textbox").press("Enter");
+  await panel.getByRole("button", { name: "Approve" }).click();
+  await expect(done).toBeVisible();
+  // Undo the vendor, so the data is as it was (the conversation keeps the change)
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  // Saved once the reply, with its change, has finished
+  await expect
+    .poll(async () => {
+      const found = await saved();
+      return found ? JSON.stringify(await getJson(page, `assistant/conversations/${found.id}`)) : "";
+    })
+    .toContain("Done, the change was made.");
+
+  // A reload: the conversation is back, and its old change is not an undo step
+  await page.reload();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(panel.getByText("add vendor Saved Vendor")).toBeVisible();
+  await expect(done).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(panel.getByLabel("Conversation usage")).toBeVisible();
+
+  // New chat is empty; the list reopens the old one
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await expect(done).toHaveCount(0);
+  await openList();
+  await list.getByRole("button", { name: /^add vendor Saved Vendor \d/ }).first().click();
+  await expect(done).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+  // Rename it; the new title is on the server
+  await openList();
+  await page.getByRole("button", { name: "Rename add vendor Saved Vendor" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename conversation" });
+  await rename.getByRole("textbox", { name: "Title" }).fill("Saved chat");
+  await rename.getByRole("button", { name: "Save" }).click();
+  await expect(rename).toBeHidden();
+  await expect(list.getByRole("button", { name: /^Saved chat \d/ })).toBeVisible();
+  expect(await saved()).toBeUndefined();
+
+  // Delete it: it leaves the list, and the open conversation becomes a new chat
+  await page.getByRole("button", { name: "Delete Saved chat" }).click();
+  await expect(list.getByRole("button", { name: /^Saved chat \d/ })).toHaveCount(0);
+  await expect(done).toHaveCount(0);
+  expect((await getJson(page, "assistant/conversations")).some((one) => one.title === "Saved chat")).toBe(false);
+});
+
+// The assistant's memory: a note it writes needs no Approve, shows as a
+// "Remembered" card, and is listed in Settings > Assistant > Memory, where it
+// can be edited and deleted; the switch there turns memory off.
+test("the assistant remembers a note without asking, and Settings lists, edits and deletes it", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const memory = page.getByRole("region", { name: "Memory" });
+  const notes = async () => (await getJson(page, "assistant/memory")).notes;
+
+  await page.goto("/settings/assistant");
+  await expect(memory.getByText("No notes yet.")).toBeVisible();
+
+  // The empty chat suggests starters; a click fills the composer
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "Monthly check-in" }).click();
+  await expect(panel.getByRole("textbox")).toHaveValue(/^Do my monthly check-in/);
+  await panel.getByRole("textbox").fill("remember keep answers short");
+  await panel.getByRole("textbox").press("Enter");
+
+  // A collapsed card titled with the note, and no Approve step
+  await expect(panel.getByText("Remembered: keep answers short")).toBeVisible();
+  await expect(panel.getByText("Done, the change was made.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(panel.getByText("memoryKind")).toBeHidden();
+  const [note] = await notes();
+  expect(note).toMatchObject({ memoryKind: "preference", memoryText: "keep answers short" });
+  expect(note.memoryConversationID).toEqual(expect.any(String));
+
+  // Settings lists it; edit its text and kind
+  await page.goto("/settings/assistant");
+  await expect(memory.getByText("keep answers short")).toBeVisible();
+  await memory.getByRole("button", { name: `Edit note ${note.memoryID}` }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit note" });
+  await dialog.getByLabel("Kind").click();
+  await page.getByRole("option", { name: "fact" }).click();
+  await dialog.getByRole("textbox", { name: "Note" }).fill("pays the card in full");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(memory.getByText("pays the card in full")).toBeVisible();
+  expect((await notes())[0]).toMatchObject({ memoryKind: "fact", memoryText: "pays the card in full" });
+
+  // The switch hides the notes (they are kept) and is saved on the server
+  await memory.getByRole("switch", { name: "Remember things about how I budget" }).click();
+  await expect(memory.getByText("pays the card in full")).toHaveCount(0);
+  await expect.poll(async () => (await getJson(page, "assistant/memory")).enabled).toBe(false);
+  expect(await notes()).toHaveLength(1);
+  await memory.getByRole("switch", { name: "Remember things about how I budget" }).click();
+  await expect(memory.getByText("pays the card in full")).toBeVisible();
+
+  // Delete it
+  await memory.getByRole("button", { name: `Delete note ${note.memoryID}` }).click();
+  await expect(memory.getByText("No notes yet.")).toBeVisible();
+  expect(await notes()).toEqual([]);
+});
+
+// Browser tools: the model's call runs in the panel (open a page, set the
+// page's grid view, draw a chart) and the conversation continues by itself.
+// The mock answers "show transactions over 100" with open_page and
+// set_grid_view (an amount filter) and "chart" with show_chart.
+test("the assistant opens a page and sets its table's filter", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("show transactions over 100");
+  await panel.getByRole("textbox").press("Enter");
+
+  // No approval card: the page changes and the answer follows the tool results
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  // Amounts over 100 only: paycheques stay, the rent (negative) rows go
+  await expect(page.getByRole("gridcell", { name: "Paycheque" }).first()).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "September rent" })).toHaveCount(0);
+});
+
+test("the assistant draws a chart in the chat", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByRole("textbox").fill("draw a chart");
+  await panel.getByRole("textbox").press("Enter");
+
+  const chart = panel.getByRole("figure", { name: "Spending by envelope" });
+  await expect(chart).toBeVisible();
+  await expect(chart.getByText("Spent", { exact: true })).toBeVisible();
+  await expect(chart.locator("svg").first()).toBeVisible();
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  // The chart fits the panel instead of widening it
+  const [chartBox, panelBox] = await Promise.all([chart.boundingBox(), panel.boundingBox()]);
+  expect(chartBox.x + chartBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
 });

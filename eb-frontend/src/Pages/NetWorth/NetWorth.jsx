@@ -21,6 +21,7 @@ import MonthSelector from "../../Components/MonthSelector";
 import ChartOptions from "../../Components/ChartOptions";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import useSSEvents from "../../Hooks/useSSEvents";
+import { useAssistantGrid } from "../../Assistant/assistantGrids";
 import { deleteEntry, saveEntry } from "../../Undo/resources/netWorth";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import StripedDataGrid from "../../Components/StripedDataGrid";
@@ -253,6 +254,8 @@ export default function NetWorth() {
     },
   );
   useSSEvents(apiRef, "netWorth", "netWorthID");
+  // Lets the budget assistant set this grid's view (filters, grouping, ...)
+  const assistantGridProps = useAssistantGrid("net_worth_entries", apiRef);
   // The grid's rows are the loader's at first. After that the grid keeps them
   // current itself (edits, undo, SSE events): following every loader refresh
   // would replace them with a response that can be older than an undo, and the
@@ -740,6 +743,7 @@ export default function NetWorth() {
         slotProps={gridSlotProps}
         initialState={gridInitialState}
         {...listViewProps}
+        {...assistantGridProps}
         processRowUpdate={processRowUpdate}
       />
       {dialogRow !== undefined && (

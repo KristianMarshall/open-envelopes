@@ -1,0 +1,195 @@
+// The budget assistant: GET /api/assistant says whether it is switched on,
+// POST /api/assistant/chat runs one turn of the conversation. The browser
+// sends the whole conversation each time (the AI SDK's UI messages); the reply
+// streams back in the AI SDK's UI message stream, and the finished
+// conversation is saved (AssistantConversations.route.js lists it). See
+// docs/ai-assistant.md.
+const express = require("express");
+const { rateLimit } = require("express-rate-limit");
+const {
+  streamText,
+  convertToModelMessages,
+  toUIMessageStream,
+  pipeUIMessageStreamToResponse,
+  safeValidateUIMessages,
+  isStepCount,
+} = require("ai");
+const router = express.Router();
+const { asyncHandler } = require("../Middleware");
+const ApiError = require("../utils/ApiError");
+const { parseISODate } = require("../utils/common");
+const { validTabId } = require("../Middleware/eventSource");
+const allTools = require("../Assistant/tools");
+const memoryToolNames = require("../Assistant/tools/memory").map((tool) => tool.name);
+const { toAiSdkTools } = require("../Assistant/aiSdkTools");
+const {
+  loadModels,
+  publicModel,
+  chooseModel,
+  modelSettings,
+} = require("../Assistant/model");
+const { systemPrompt } = require("../Assistant/systemPrompt");
+const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
+const {
+  userTable,
+  assistantConversationTable,
+  assistantMemoryTable,
+} = require("../db/queries");
+const { summarizeConversation } = require("../Assistant/summary");
+const { mcpEnabled } = require("../Assistant/mount");
+
+const MAX_MESSAGES = 60;
+const MAX_STEPS = 8;
+// Thinking counts towards it, so leave room for both
+const MAX_OUTPUT_TOKENS = 32000;
+
+// Each chat request costs money, so it has its own, lower limit per IP
+// (ASSISTANT_RATE_LIMIT per 15 minutes; the e2e backend raises it)
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.ASSISTANT_RATE_LIMIT) || 100,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+
+// The assistant's writes are announced to every tab, the one that asked
+// included (a tab's own ID would be skipped), so its open page updates. The
+// source is "assistant:<tab ID>" (the asking tab's, from x-tab-id): events
+// carry it, so that tab can tell they are its own assistant's (see MainLayout)
+const sseSourceID = (req) => {
+  const tab = validTabId(req.get("x-tab-id"));
+  return tab ? `assistant:${tab}` : "assistant";
+};
+
+router.get(
+  "/assistant",
+  asyncHandler(async (req, res) => {
+    const models = await loadModels();
+    res.send({
+      enabled: models.length > 0,
+      models: models.map(publicModel),
+      approval: await userTable.getAssistantApproval(req.user.userID),
+      mcp: mcpEnabled(),
+    });
+  }),
+);
+
+// { approval: "ask" | "allow" }: whether changes wait for the user's Approve
+router.patch(
+  "/assistant/settings",
+  asyncHandler(async (req, res) => {
+    res.send(
+      await userTable.setAssistantApproval(req.user.userID, req.body?.approval),
+    );
+  }),
+);
+
+// What a reply's metadata says about the model and its tokens (shown in the
+// panel). A reply that continues the last assistant message (after an
+// approval) adds to the tokens that message already had.
+const usageMetadata = (modelID, usage, lastMessage) => {
+  const before =
+    lastMessage?.role === "assistant" ? lastMessage.metadata?.usage : undefined;
+  const sum = (key, tokens) => (before?.[key] ?? 0) + (tokens ?? 0);
+  return {
+    modelID,
+    usage: {
+      input: sum("input", usage.inputTokens),
+      output: sum("output", usage.outputTokens),
+      cachedInput: sum("cachedInput", usage.inputTokenDetails?.cacheReadTokens),
+    },
+  };
+};
+
+// A model refusal is an error in the chat, like a failed request
+const refusalAsError = () =>
+  new TransformStream({
+    transform(chunk, controller) {
+      if (chunk.type === "finish" && chunk.finishReason === "content-filter") {
+        controller.enqueue({
+          type: "error",
+          errorText: "The assistant declined to answer that.",
+        });
+      }
+      controller.enqueue(chunk);
+    },
+  });
+
+router.post(
+  "/assistant/chat",
+  chatLimiter,
+  asyncHandler(async (req, res) => {
+    const { id, messages, today, modelID } = req.body ?? {};
+    const conversationID = assistantConversationTable.conversationID(id);
+    // An unknown or missing modelID means the default model
+    const model = chooseModel(await loadModels(), modelID);
+    if (!model) throw new ApiError(404, "The assistant is not switched on.");
+    const date = parseISODate(today);
+    if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_MESSAGES)
+      throw new ApiError(400, "Invalid messages.");
+    if (messages.some((message) => message?.role !== "user" && message?.role !== "assistant"))
+      throw new ApiError(400, "Invalid messages.");
+    const validated = await safeValidateUIMessages({ messages });
+    if (!validated.success) throw new ApiError(400, "Invalid messages.");
+
+    // With the user's memory off there are no memory tools and no notes
+    const userID = req.user.userID;
+    const memoryOn = await assistantMemoryTable.getMemoryEnabled(userID);
+    const tools = memoryOn
+      ? allTools
+      : allTools.filter((tool) => !memoryToolNames.includes(tool.name));
+    const notes = memoryOn ? await assistantMemoryTable.listMemory(userID) : undefined;
+    const aiTools = toAiSdkTools(tools, {
+      sourceID: sseSourceID(req),
+      today: date,
+      userID,
+      conversationID,
+    });
+    // Stop the model call when the browser goes away (stop button, closed tab)
+    const abort = new AbortController();
+    res.on("close", () => abort.abort());
+
+    const approval = await userTable.getAssistantApproval(req.user.userID);
+    const result = streamText({
+      ...modelSettings(model),
+      system: systemPrompt(date, approval, notes),
+      messages: await convertToModelMessages(validated.data, { tools: aiTools }),
+      tools: aiTools,
+      toolApproval: toolApprovalFor(tools, approval),
+      experimental_toolApprovalSecret: approvalSecret(),
+      stopWhen: isStepCount(MAX_STEPS),
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      abortSignal: abort.signal,
+    });
+    await pipeUIMessageStreamToResponse({
+      response: res,
+      stream: toUIMessageStream({
+        stream: result.stream,
+        tools: aiTools,
+        originalMessages: validated.data,
+        // The finished reply saves the conversation (a stopped one too); a
+        // summary of it follows in the background (see Assistant/summary.js)
+        onEnd: ({ messages: all }) =>
+          assistantConversationTable
+            .saveConversation(userID, conversationID, all)
+            .then(() =>
+              memoryOn
+                ? summarizeConversation({
+                    userID,
+                    conversationID,
+                    messages: all,
+                    settings: modelSettings(model),
+                  })
+                : undefined,
+            )
+            .catch((error) => console.error("Saving the conversation failed:", error)),
+        messageMetadata: ({ part }) =>
+          part.type === "finish"
+            ? usageMetadata(model.id, part.totalUsage, validated.data.at(-1))
+            : undefined,
+      }).pipeThrough(refusalAsError()),
+    });
+  }),
+);
+
+module.exports = router;

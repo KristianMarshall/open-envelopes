@@ -18,6 +18,7 @@ import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
+import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
 import packageInfo from "../../../package.json";
 
@@ -93,6 +94,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             </Typography>
           </Typography>
           <UndoTopBarButtons />
+          <AssistantButton />
           <IconButton
             color="inherit"
             aria-label="account of current user"

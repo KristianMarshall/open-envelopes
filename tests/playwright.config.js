@@ -184,6 +184,15 @@ module.exports = defineConfig({
         NODE_ENV: "test",
         // The suite sends more than the default 5000 requests in 15 minutes
         RATE_LIMIT: "100000",
+        // The assistant answers from a scripted model; no key needed
+        ASSISTANT_PROVIDER: "mock",
+        ASSISTANT_RATE_LIMIT: "100000",
+        // Lets the tests save a provider's key (32 bytes in base64; a test-only value)
+        ASSISTANT_SECRET_KEY: "dGVzdC1hc3Npc3RhbnQtc2VjcmV0LWtleS0zMmJ5dGU=",
+        // The MCP server and its OAuth endpoints, reached through the Vite
+        // dev server like the app (see the "@mcp" tests)
+        MCP_ENABLED: "1",
+        PUBLIC_URL: frontendUrl,
         CORS_ORIGIN: frontendUrl,
         SESSION_SECRET: "eb-test-session-secret",
         MYSQL_HOST: "127.0.0.1",

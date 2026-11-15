@@ -34,6 +34,7 @@ import {
 import { routeIds } from "../../Routes/routes";
 import { use, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
+import { useAssistantGrid } from "../../Assistant/assistantGrids";
 import { equalRow } from "../../utils/common";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
@@ -229,6 +230,8 @@ export default function Transactions() {
   });
   const nextTransactionIDRef = useRef(0);
   useSSEvents(apiRef, "transaction", "transactionID");
+  // Lets the budget assistant set this grid's view (filters, grouping, ...)
+  const assistantGridProps = useAssistantGrid("transactions", apiRef);
   const { accounts, categories, vendors } = useLoaderData();
   const transactions = useRouteLoaderData(routeIds.transactionRows);
   const [tableData] = useState(transactions || []);
@@ -398,6 +401,7 @@ export default function Transactions() {
         checkboxSelectionVisibleOnly
         disableRowSelectionOnClick
         {...listViewProps}
+        {...assistantGridProps}
         sx={{
           '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
             {

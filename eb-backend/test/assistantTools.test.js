@@ -1,0 +1,151 @@
+// Checks the assistant's tool registry without a database: every tool is
+// well-formed and its zod input accepts good arguments and refuses bad ones.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const tools = require("../Assistant/tools");
+
+const byName = (name) => tools.find((tool) => tool.name === name);
+
+test("every tool has a name, description, zod input, readOnly and run", () => {
+  assert.ok(tools.length > 0);
+  for (const tool of tools) {
+    assert.match(tool.name, /^[a-z]+(_[a-z]+)*$/, tool.name);
+    assert.ok(tool.description.length > 40, `${tool.name} description`);
+    assert.equal(typeof tool.input.safeParse, "function", tool.name);
+    // A browser tool is run by the chat panel, so it has no run()
+    assert.equal(typeof tool.run, tool.browser ? "undefined" : "function", tool.name);
+    assert.equal(typeof tool.readOnly, "boolean", `${tool.name} readOnly`);
+  }
+});
+
+test("tool names are unique", () => {
+  const names = tools.map((tool) => tool.name);
+  assert.equal(new Set(names).size, names.length);
+});
+
+test("inputs accept valid examples", () => {
+  const valid = {
+    list_accounts: {},
+    list_envelopes: {},
+    list_vendors: {},
+    list_envelope_groups: {},
+    list_frequencies: {},
+    list_net_worth_items: {},
+    list_net_worth_entries: { netWorthCatID: 2 },
+    got_paid_preview: {},
+    budget_month: { date: "2022-12-20" },
+    find_transactions: {
+      from: "2022-12-01",
+      to: "2022-12-31",
+      accountID: 1,
+      categoryID: 5,
+      vendorID: 1,
+      text: "shop",
+      minAmount: -200,
+      maxAmount: -1.5,
+      limit: 200,
+    },
+    spending_summary: { groupBy: "envelope", from: "2022-09-01" },
+    list_envelope_transfers: { categoryID: 3, limit: 10 },
+    net_worth: {},
+    account_reports: { endDate: "2022-12-31", months: 6 },
+    search_memory: { query: "coffee budget" },
+    open_page: { page: "net_worth" },
+    set_grid_view: {
+      grid: "transactions",
+      filters: [{ column: "transactionAmt", operator: ">", value: 100 }],
+      sorting: [{ column: "transactionDate", direction: "desc" }],
+      grouping: ["categoryID"],
+      aggregation: { transactionAmt: "sum" },
+    },
+    show_chart: {
+      kind: "pie",
+      labels: ["Groceries", "Rent"],
+      series: [{ name: "Spent", values: [250, 1200] }],
+    },
+  };
+  const readTools = tools.filter((tool) => tool.readOnly).map((t) => t.name);
+  assert.deepEqual(Object.keys(valid).sort(), readTools.sort());
+  for (const [name, args] of Object.entries(valid))
+    assert.ok(byName(name).input.safeParse(args).success, name);
+});
+
+test("inputs refuse bad dates, IDs, limits and groupings", () => {
+  const refuses = (name, args) =>
+    assert.equal(byName(name).input.safeParse(args).success, false, name);
+  refuses("find_transactions", { from: "2022-02-30" });
+  refuses("find_transactions", { to: "12/20/2022" });
+  refuses("find_transactions", { limit: 500 });
+  refuses("find_transactions", { limit: 0 });
+  refuses("find_transactions", { accountID: 0 });
+  refuses("find_transactions", { categoryID: 1.5 });
+  refuses("find_transactions", { text: "x".repeat(101) });
+  refuses("spending_summary", { groupBy: "category" });
+  refuses("spending_summary", {});
+  refuses("budget_month", {});
+  refuses("budget_month", { date: "2022-12" });
+  refuses("list_envelope_transfers", { categoryID: "5" });
+  refuses("account_reports", { months: 61 });
+  refuses("open_page", { page: "login" });
+  refuses("set_grid_view", { grid: "accounts" });
+  refuses("set_grid_view", { grid: "transactions", aggregation: { transactionAmt: "median" } });
+  refuses("show_chart", { kind: "donut", labels: ["a"], series: [{ name: "s", values: [1] }] });
+  // One value per label in every series
+  refuses("show_chart", { kind: "bar", labels: ["a", "b"], series: [{ name: "s", values: [1] }] });
+});
+
+test("browser tools are read-only, so they never ask for approval", () => {
+  const browserTools = tools.filter((tool) => tool.browser);
+  assert.deepEqual(browserTools.map((tool) => tool.name).sort(), [
+    "open_page",
+    "set_grid_view",
+    "show_chart",
+  ]);
+  for (const tool of browserTools) assert.equal(tool.readOnly, true, tool.name);
+});
+
+test("a bad date gives a message that names the field", () => {
+  const result = byName("find_transactions").input.safeParse({
+    from: "yesterday",
+  });
+  assert.match(result.error.issues[0].message, /from must be a real date/);
+});
+
+test("tool names are unique", () => {
+  const names = tools.map((tool) => tool.name);
+  assert.equal(new Set(names).size, names.length);
+});
+
+test("every tool that changes data asks for a summary and deletes are destructive", () => {
+  // The memory notes run without approval and have no summary (see below)
+  const writes = tools.filter((tool) => !tool.readOnly && tool.approval !== false);
+  assert.ok(writes.length >= 24);
+  for (const tool of writes) {
+    assert.ok(tool.input.shape.summary, `${tool.name} has a summary`);
+    assert.equal(tool.input.safeParse({}).success, false, tool.name);
+    assert.equal(
+      tool.destructive === true,
+      tool.name.startsWith("delete_"),
+      `${tool.name} destructive flag`
+    );
+  }
+  for (const tool of tools.filter((tool) => tool.readOnly))
+    assert.equal(tool.input.shape.summary, undefined, tool.name);
+});
+
+test("a write tool's arguments are checked before anything runs", () => {
+  const create = byName("create_transaction").input;
+  const good = {
+    summary: "Add a $40.00 transaction",
+    date: "2022-12-20",
+    amount: -40,
+    accountID: 1,
+    categoryID: 3,
+  };
+  assert.equal(create.safeParse(good).success, true);
+  assert.equal(create.safeParse({ ...good, summary: undefined }).success, false);
+  assert.equal(create.safeParse({ ...good, date: "20/12/2022" }).success, false);
+  assert.equal(create.safeParse({ ...good, accountID: 0 }).success, false);
+  const clearMemo = { summary: "Clear the memo", transactionID: 5, memo: null };
+  assert.equal(byName("update_transaction").input.safeParse(clearMemo).success, true);
+});
