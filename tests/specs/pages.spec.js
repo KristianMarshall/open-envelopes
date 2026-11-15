@@ -285,7 +285,85 @@ test.describe("settings", { tag: "@settings" }, () => {
   });
 });
 
-test("unknown routes show the error page in the app layout", { tag: "@layout" }, async ({
+// The budget assistant answers from the mock model (ASSISTANT_PROVIDER=mock):
+// "accounts" makes it call list_accounts, then it says how many items came back
+test.describe("assistant", { tag: "@assistant" }, () => {
+  // Desktop: a drawer beside the page
+  const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
+  const ask = async (container, text) => {
+    await container.getByRole("textbox").fill(text);
+    await container.getByRole("textbox").press("Enter");
+  };
+
+  test("answers with a read tool call, which stays collapsed", async ({ page }) => {
+    await page.goto("/");
+    await expect(row(page, "Rent")).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page)).toBeVisible();
+    // The page stays usable beside it
+    await expect(row(page, "Rent")).toBeVisible();
+
+    await ask(panel(page), "What are my accounts?");
+    await expect(panel(page).getByText("What are my accounts?")).toBeVisible();
+    await expect(panel(page).getByText("Looked up accounts")).toBeVisible();
+    await expect(panel(page).getByText(/The lookup returned \d+ item/)).toBeVisible();
+    // Collapsed: the tool's result isn't on show
+    await expect(panel(page).getByText("Chequing")).toBeHidden();
+  });
+
+  test("the conversation survives navigating and closing; New chat clears it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "Any vendors?");
+    await expect(panel(page).getByText("Looked up vendors")).toBeVisible();
+
+    await page.getByRole("link", { name: "Transactions" }).click();
+    await expect(page).toHaveURL(/\/transactions/);
+    await expect(panel(page).getByText("Any vendors?")).toBeVisible();
+
+    await panel(page).getByRole("button", { name: "Close assistant" }).click();
+    await expect(panel(page)).toBeHidden();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page).getByText("Looked up vendors")).toBeVisible();
+
+    await panel(page).getByRole("button", { name: "New chat" }).click();
+    await expect(panel(page).getByText("Any vendors?")).toBeHidden();
+    await expect(panel(page).getByText("Looked up vendors")).toBeHidden();
+  });
+
+  test.describe("when the request fails", () => {
+    // The route's own 500 is expected
+    test.use({ allowedProblems: /500/ });
+
+    test("an error line shows the backend's message", async ({ page }) => {
+      await page.route("**/api/assistant/chat", (route) =>
+        route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Model unavailable" }) }),
+      );
+      await page.goto("/");
+      await page.getByRole("button", { name: "Open assistant" }).click();
+      await ask(panel(page), "Hello");
+      await expect(panel(page).getByRole("alert")).toContainText("Model unavailable");
+    });
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 480, height: 1120 } });
+
+    test("opens as a full-screen dialog", async ({ page }) => {
+      await page.goto("/");
+      await page.getByRole("button", { name: "Open assistant" }).click();
+      const dialog = page.getByRole("dialog", { name: "Assistant" });
+      await expect(dialog).toBeVisible();
+      await ask(dialog, "What are my accounts?");
+      await expect(dialog.getByText("Looked up accounts")).toBeVisible();
+      await expect(dialog.getByText(/The lookup returned \d+ item/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Close assistant" }).click();
+      await expect(dialog).toBeHidden();
+    });
+  });
+});
+
+test("unknown routes show the error page in the app layout",{ tag: "@layout" }, async ({
   page,
 }) => {
   await page.goto("/does-not-exist");
