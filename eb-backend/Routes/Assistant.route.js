@@ -16,6 +16,7 @@ const router = express.Router();
 const { asyncHandler } = require("../Middleware");
 const ApiError = require("../utils/ApiError");
 const { parseISODate } = require("../utils/common");
+const { validTabId } = require("../Middleware/eventSource");
 const tools = require("../Assistant/tools");
 const { toAiSdkTools } = require("../Assistant/aiSdkTools");
 const { isEnabled, getModelSettings, modelName } = require("../Assistant/model");
@@ -39,8 +40,13 @@ const chatLimiter = rateLimit({
 });
 
 // The assistant's writes are announced to every tab, the one that asked
-// included (a tab's own ID would be skipped), so its open page updates
-const SSE_SOURCE_ID = "assistant";
+// included (a tab's own ID would be skipped), so its open page updates. The
+// source is "assistant:<tab ID>" (the asking tab's, from x-tab-id): events
+// carry it, so that tab can tell they are its own assistant's (see MainLayout)
+const sseSourceID = (req) => {
+  const tab = validTabId(req.get("x-tab-id"));
+  return tab ? `assistant:${tab}` : "assistant";
+};
 
 router.get(
   "/assistant",
@@ -93,7 +99,7 @@ router.post(
     const validated = await safeValidateUIMessages({ messages });
     if (!validated.success) throw new ApiError(400, "Invalid messages.");
 
-    const aiTools = toAiSdkTools(tools, { sourceID: SSE_SOURCE_ID, today: date });
+    const aiTools = toAiSdkTools(tools, { sourceID: sseSourceID(req), today: date });
     // Stop the model call when the browser goes away (stop button, closed tab)
     const abort = new AbortController();
     res.on("close", () => abort.abort());

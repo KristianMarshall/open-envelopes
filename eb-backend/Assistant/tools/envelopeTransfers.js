@@ -2,6 +2,7 @@
 // including Got Paid's): a list, and changes that need approval.
 const { catTransferTable } = require("../../db/queries");
 const { z, isoDate, rowID, limit, summary, assertDeleted } = require("./schemas");
+const { recorded } = require("./recorded");
 
 // The tool's friendly argument names as the table's columns
 const toBody = (args) => ({
@@ -50,13 +51,18 @@ module.exports = [
       extra: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (args, ctx) => {
-      const result = await catTransferTable.createCatTransfer(
-        catTransferTable.catTransferFromBody(toBody(args), true),
-        ctx.sourceID
-      );
-      return { catTranID: result.insertId };
-    },
+    run: recorded(
+      "categoryTransfer",
+      "create",
+      (_args, result) => result.catTranID,
+      async (args, ctx) => {
+        const result = await catTransferTable.createCatTransfer(
+          catTransferTable.catTransferFromBody(toBody(args), true),
+          ctx.sourceID
+        );
+        return { catTranID: result.insertId };
+      }
+    ),
   },
   {
     name: "update_envelope_transfer",
@@ -74,13 +80,18 @@ module.exports = [
       extra: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (args, ctx) => {
-      await catTransferTable.updateCatTransfer(
-        catTransferTable.catTransferFromBody(toBody(args), false),
-        ctx.sourceID
-      );
-      return { catTranID: args.catTranID };
-    },
+    run: recorded(
+      "categoryTransfer",
+      "update",
+      (args) => args.catTranID,
+      async (args, ctx) => {
+        await catTransferTable.updateCatTransfer(
+          catTransferTable.catTransferFromBody(toBody(args), false),
+          ctx.sourceID
+        );
+        return { catTranID: args.catTranID };
+      }
+    ),
   },
   {
     name: "delete_envelope_transfer",
@@ -90,11 +101,16 @@ module.exports = [
     input: z.object({ summary, catTranID: rowID("catTranID") }),
     readOnly: false,
     destructive: true,
-    run: async ({ catTranID }, ctx) =>
-      assertDeleted(
-        await catTransferTable.deleteCatTransfer(catTranID, ctx.sourceID),
-        "Envelope transfer"
-      ),
+    run: recorded(
+      "categoryTransfer",
+      "delete",
+      (args) => args.catTranID,
+      async ({ catTranID }, ctx) =>
+        assertDeleted(
+          await catTransferTable.deleteCatTransfer(catTranID, ctx.sourceID),
+          "Envelope transfer"
+        )
+    ),
   },
   {
     name: "got_paid",
@@ -105,13 +121,19 @@ module.exports = [
       "got paid. Returns the transfers made.",
     input: z.object({ summary }),
     readOnly: false,
-    run: async (_args, ctx) =>
-      (await catTransferTable.autoCatTransferInsert(ctx.today, ctx.sourceID)).map(
-        ({ catTranID, toCategoryID, catTranAmt }) => ({
+    run: recorded(
+      "categoryTransfer",
+      "create",
+      (_args, result) => result.transfers.map((transfer) => transfer.catTranID),
+      async (_args, ctx) => ({
+        transfers: (
+          await catTransferTable.autoCatTransferInsert(ctx.today, ctx.sourceID)
+        ).map(({ catTranID, toCategoryID, catTranAmt }) => ({
           catTranID,
           toCategoryID,
           amount: catTranAmt,
-        })
-      ),
+        })),
+      })
+    ),
   },
 ];

@@ -1,6 +1,7 @@
 // Assistant tools for vendors (payees): a list, and changes that need approval.
 const { vendorTable } = require("../../db/queries");
 const { z, rowID, summary } = require("./schemas");
+const { recorded } = require("./recorded");
 
 module.exports = [
   {
@@ -22,13 +23,18 @@ module.exports = [
       "was deleted comes back. Returns the new vendorID.",
     input: z.object({ summary, vendorName: z.string().max(255) }),
     readOnly: false,
-    run: async ({ vendorName }, ctx) => {
-      const result = await vendorTable.createVendor(
-        vendorTable.vendorFromBody({ vendorName }, true),
-        ctx.sourceID
-      );
-      return { vendorID: result.insertId };
-    },
+    run: recorded(
+      "vendor",
+      "create",
+      (_args, result) => result.vendorID,
+      async ({ vendorName }, ctx) => {
+        const result = await vendorTable.createVendor(
+          vendorTable.vendorFromBody({ vendorName }, true),
+          ctx.sourceID
+        );
+        return { vendorID: result.insertId };
+      }
+    ),
   },
   {
     name: "rename_vendor",
@@ -39,13 +45,18 @@ module.exports = [
       vendorName: z.string().max(255),
     }),
     readOnly: false,
-    run: async ({ vendorID, vendorName }, ctx) => {
-      await vendorTable.updateVendor(
-        vendorTable.vendorFromBody({ vendorID, vendorName }, false),
-        ctx.sourceID
-      );
-      return { vendorID };
-    },
+    run: recorded(
+      "vendor",
+      "update",
+      (args) => args.vendorID,
+      async ({ vendorID, vendorName }, ctx) => {
+        await vendorTable.updateVendor(
+          vendorTable.vendorFromBody({ vendorID, vendorName }, false),
+          ctx.sourceID
+        );
+        return { vendorID };
+      }
+    ),
   },
   {
     name: "delete_vendor",
@@ -55,9 +66,14 @@ module.exports = [
     input: z.object({ summary, vendorID: rowID("vendorID") }),
     readOnly: false,
     destructive: true,
-    run: async ({ vendorID }, ctx) => {
-      await vendorTable.deleteVendor(vendorID, ctx.sourceID);
-      return { deleted: true };
-    },
+    run: recorded(
+      "vendor",
+      "delete",
+      (args) => args.vendorID,
+      async ({ vendorID }, ctx) => {
+        await vendorTable.deleteVendor(vendorID, ctx.sourceID);
+        return { deleted: true };
+      }
+    ),
   },
 ];

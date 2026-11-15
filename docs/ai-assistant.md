@@ -360,12 +360,14 @@ the stack:
 
 - A conversations table; MUI X Chat's conversation list and history loading.
 
-**Phase 6: undo for the assistant's changes.**
+**Phase 6: undo for the assistant's changes (built).**
 
-- A write tool's result carries the rows before and after; the panel pushes
-  them onto the global undo history as ordinary steps.
-- To design then: the tab's own SSE events must not drop those steps as
-  stale.
+- A write tool's result carries the rows before and after (`recorded()` in
+  `tools/recorded.js`); the panel pushes them onto the global undo history as
+  ordinary steps (`useAssistantUndo`, `assistantUndoStep.js`).
+- The tab's own SSE events don't drop those steps: the chat's writes use the
+  source `assistant:<tab ID>` and `MainLayout` skips `dropStale` for it.
+- Not undoable (no resource can): accounts and added envelope groups.
 
 **Phase 7: views and charts on request.**
 

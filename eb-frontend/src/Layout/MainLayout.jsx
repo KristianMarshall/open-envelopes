@@ -112,8 +112,9 @@ export default function MainLayout() {
     };
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
-      // Another tab changed this row: steps that touch it are stale
-      dropStale(data);
+      // Another tab changed this row: steps that touch it are stale. This
+      // tab's own assistant made a change for the user, whose step stays
+      if (data.source !== `assistant:${tabId}`) dropStale(data);
       //For every event, call all the callbacks with the events data
       eventCallbacksRef.current.forEach((callback) => callback(data));
       clearTimeout(revalidateTimer);

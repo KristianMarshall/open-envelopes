@@ -1,0 +1,59 @@
+import { expect, test } from "vitest";
+import { changeOfPart, stepFromChange } from "./assistantUndoStep";
+
+const vendor = { vendorID: 7, vendorName: "Costco" };
+
+test("a create becomes a create step with the made row", () => {
+  expect(
+    stepFromChange({ table: "vendor", kind: "create", rows: [{ id: 7, after: vendor }] }),
+  ).toEqual({
+    resource: "vendor",
+    kind: "create",
+    data: { entries: [{ id: 7, index: -1, row: vendor }] },
+  });
+});
+
+test("Got Paid's transfers are one step with an entry each", () => {
+  const rows = [1, 2].map((id) => ({ id, after: { catTranID: id } }));
+  const step = stepFromChange({ table: "categoryTransfer", kind: "create", rows });
+  expect(step.data.entries.map((entry) => entry.id)).toEqual([1, 2]);
+});
+
+test("an update keeps only the fields that changed, and no change is no step", () => {
+  const after = { ...vendor, vendorName: "Costco Wholesale" };
+  const step = stepFromChange({ table: "vendor", kind: "update", rows: [{ id: 7, before: vendor, after }] });
+  expect(step.kind).toBe("edit");
+  expect(step.data.entries).toEqual([
+    { id: 7, row: after, changes: { vendorName: { from: "Costco", to: "Costco Wholesale" } } },
+  ]);
+  expect(stepFromChange({ table: "vendor", kind: "update", rows: [{ id: 7, before: vendor, after: vendor }] })).toBeUndefined();
+});
+
+test("a delete holds the row before; with a moved balance it is a deleteMoved step", () => {
+  const rows = [{ id: 7, before: vendor }];
+  expect(stepFromChange({ table: "vendor", kind: "delete", rows }).data.entries[0].row).toEqual(vendor);
+  const envelope = { id: 3, before: { categoryID: 3, categoryName: "Food" } };
+  expect(stepFromChange({ table: "category", kind: "delete", rows: [envelope], transferID: 91 })).toEqual({
+    resource: "category",
+    kind: "deleteMoved",
+    data: { entry: { id: 3, index: -1, row: envelope.before }, transferID: 91 },
+  });
+});
+
+test("a group rename is saved under the name the group resource reads", () => {
+  const step = stepFromChange({
+    table: "catGroup",
+    kind: "update",
+    rows: [{ id: 2, before: { catGroupID: 2, catGroupName: "Home" }, after: { catGroupID: 2, catGroupName: "House" } }],
+  });
+  expect(step.data.entries[0].changes).toEqual({ categoryName: { from: "Home", to: "House" } });
+});
+
+test("only a finished tool part with a change counts", () => {
+  const change = { table: "vendor", kind: "create", rows: [] };
+  const done = { type: "tool-create_vendor", state: "output-available", output: { change } };
+  expect(changeOfPart(done)).toBe(change);
+  expect(changeOfPart({ ...done, state: "input-available" })).toBeUndefined();
+  expect(changeOfPart({ type: "tool-list_vendors", state: "output-available", output: [] })).toBeUndefined();
+  expect(changeOfPart({ type: "text", text: "hi" })).toBeUndefined();
+});
