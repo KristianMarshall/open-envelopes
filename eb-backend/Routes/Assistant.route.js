@@ -23,7 +23,8 @@ const { systemPrompt } = require("../Assistant/systemPrompt");
 
 const MAX_MESSAGES = 60;
 const MAX_STEPS = 8;
-const MAX_OUTPUT_TOKENS = 4000;
+// Thinking counts towards it, so leave room for both
+const MAX_OUTPUT_TOKENS = 16000;
 
 // Each chat request costs money, so it has its own, lower limit per IP
 // (ASSISTANT_RATE_LIMIT per 15 minutes; the e2e backend raises it)
