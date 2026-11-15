@@ -2,12 +2,15 @@
 export const DEFAULT_ASSISTANT_DRAWER_WIDTH = 380;
 export const MIN_ASSISTANT_DRAWER_WIDTH = 320;
 const MAX_ASSISTANT_DRAWER_WIDTH = 1220;
+// The drawer is at most this share of the window (the CSS uses it as vw, so
+// it narrows with the window without a resize listener)
+export const MAX_DRAWER_VW = 60;
 const STORAGE_KEY = "assistantDrawerWidth";
 
 export const maxAssistantDrawerWidth = (viewportWidth) =>
   Math.max(
     MIN_ASSISTANT_DRAWER_WIDTH,
-    Math.min(MAX_ASSISTANT_DRAWER_WIDTH, Math.floor(viewportWidth * 0.6)),
+    Math.min(MAX_ASSISTANT_DRAWER_WIDTH, Math.floor((viewportWidth * MAX_DRAWER_VW) / 100)),
   );
 
 export const clampAssistantDrawerWidth = (width, viewportWidth) => {

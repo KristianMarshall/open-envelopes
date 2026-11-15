@@ -128,15 +128,13 @@ router.post(
     const abort = new AbortController();
     res.on("close", () => abort.abort());
 
+    const approval = await userTable.getAssistantApproval(req.user.userID);
     const result = streamText({
       ...modelSettings(model),
-      system: systemPrompt(date),
+      system: systemPrompt(date, approval),
       messages: await convertToModelMessages(validated.data, { tools: aiTools }),
       tools: aiTools,
-      toolApproval: toolApprovalFor(
-        tools,
-        await userTable.getAssistantApproval(req.user.userID),
-      ),
+      toolApproval: toolApprovalFor(tools, approval),
       experimental_toolApprovalSecret: approvalSecret(),
       stopWhen: isStepCount(MAX_STEPS),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
