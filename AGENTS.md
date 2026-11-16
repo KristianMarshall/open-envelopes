@@ -10,7 +10,7 @@ Use Node 24 (the Docker images' version). React Router 8, Vite 8 and ESLint 10 n
 - `yarn start` - Run dev server with nodemon (watches .js, .sql, .json, .env)
 - `yarn lint` - Run ESLint (exits on warnings)
 - `yarn test` - Unit tests (`node --test`, files in `test/*.test.js`; well under a second)
-- `MYSQL_DATABASE=<new name> node scripts/demoData.js` - Fill an empty database with about six months of realistic data up to today, for the dev site (refuses a database that has transactions; no user, so register afterwards)
+- `MYSQL_DATABASE=<new name> node scripts/demoData.js` - Fill an empty database with just over a year of realistic data up to today, for the dev site (refuses a database that has transactions; no user, so register afterwards)
 
 **Frontend (eb-frontend):**
 

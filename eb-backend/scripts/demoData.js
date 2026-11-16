@@ -1,4 +1,4 @@
-// Fills an empty database with about six months of realistic budget data,
+// Fills an empty database with just over a year of realistic budget data,
 // up to today, for the dev site. Run it against a database that has no
 // transactions yet (it refuses otherwise); the backend creates the schema on
 // the first connect if the database doesn't exist:
@@ -17,9 +17,9 @@ const { querySql } = db;
 const { createAccount } = require("../db/queries/Account.queries");
 const { autoCatTransferInsert } = require("../db/queries/CategoryTransfer.queries");
 
-const START = DateTime.fromISO("2026-05-01");
+const START = DateTime.fromISO("2025-10-01");
 const TODAY = DateTime.now().startOf("day");
-const FIRST_PAYDAY = DateTime.fromISO("2026-05-08"); // every second Friday
+const FIRST_PAYDAY = DateTime.fromISO("2025-10-10"); // every second Friday
 const PAYCHEQUE = 2480.0;
 
 // Small seeded random generator (mulberry32)
@@ -65,9 +65,9 @@ const GROUPS = {
     ["Hobbies", 40, 2],
   ],
   "Savings Goals": [
-    ["Emergency Fund", 300, 2],
-    ["Vacation", 200, 2],
-    ["Car Replacement", 100, 2],
+    ["Emergency Fund", 500, 2],
+    ["Vacation", 250, 2],
+    ["Car Replacement", 250, 2],
     ["Christmas", 600, 1],
     ["Dental", 300, 1],
   ],
@@ -84,7 +84,7 @@ const VENDORS = {
   hobbies: ["Michaels", "Amazon", "Sport Chek"],
   gifts: ["Amazon", "Indigo", "Winners"],
   parking: ["Green P Parking", "Impark"],
-  fixed: ["Maple Property Management", "Hydro One", "Rogers", "Bell", "Square One Insurance", "Intact Insurance", "Netflix", "Spotify", "Toyota Financial", "Kal Tire", "Jiffy Lube", "Air Canada", "Airbnb", "Shoppers Drug Mart"],
+  fixed: ["Maple Property Management", "Hydro One", "Rogers", "Bell", "Square One Insurance", "Intact Insurance", "Netflix", "Spotify", "Toyota Financial", "Kal Tire", "Jiffy Lube", "Air Canada", "Airbnb", "Shoppers Drug Mart", "Canada Revenue Agency", "Dentistry on Main", "Best Buy", "LCBO"],
 };
 
 async function main() {
@@ -170,7 +170,7 @@ async function main() {
     if (d === 1) spend(day, 1650, "Rent", "Maple Property Management", `${month} rent`);
     if (d === 3) spend(day, 28, "Tenant Insurance", "Square One Insurance");
     if (d === 5) spend(day, 385, "Car Payment", "Toyota Financial");
-    if (d === 8) spend(day, between(68, 118), "Hydro", "Hydro One");
+    if (d === 8) spend(day, [12, 1, 2, 3].includes(day.month) ? between(112, 158) : between(68, 105), "Hydro", "Hydro One");
     if (d === 12) spend(day, 85, "Internet", "Rogers");
     if (d === 15) spend(day, 160, "Car Insurance", "Intact Insurance");
     if (d === 18) spend(day, 65, "Phone", "Bell");
@@ -199,6 +199,21 @@ async function main() {
 
     // Events
     const iso = day.toISODate();
+    if (iso === "2025-10-31") spend(day, 34.2, "Household", "Dollarama", "Halloween candy");
+    if (iso === "2025-11-08") spend(day, 89.5, "Car Maintenance", "Kal Tire", "Winter tire swap");
+    if (iso === "2025-11-29") spend(day, 219.99, "Christmas", "Best Buy", "Black Friday gifts");
+    if (iso === "2025-12-06") spend(day, 142.35, "Christmas", "Amazon", "Christmas gifts");
+    if (iso === "2025-12-13") spend(day, 96.8, "Christmas", "Indigo", "Christmas gifts");
+    if (iso === "2025-12-20") spend(day, 74.25, "Christmas", "LCBO", "Holiday party");
+    if (iso === "2025-12-23") spend(day, 186.42, "Groceries", "Loblaws", "Christmas dinner");
+    if (iso === "2025-12-26") spend(day, 118.6, "Clothing", "Winners", "Boxing Day");
+    if (iso === "2025-12-31") spend(day, 92.4, "Dining Out", "The Keg", "New Year's Eve");
+    if (iso === "2026-01-15") spend(day, 79.99, "Hobbies", "Michaels", "New year project");
+    if (iso === "2026-02-14") spend(day, 128.75, "Dining Out", "The Keg", "Valentine's dinner");
+    if (iso === "2026-02-24") spend(day, 185, "Dental", "Dentistry on Main", "Checkup and cleaning");
+    if (iso === "2026-03-14") spend(day, 64.99, "Entertainment", "Ticketmaster", "Raptors tickets");
+    if (iso === "2026-04-11") spend(day, 54.9, "Car Maintenance", "Kal Tire", "Summer tire swap");
+    if (iso === "2026-04-28") income(day, 1240.36, "Tax refund");
     if (iso === "2026-05-23") spend(day, 45, "Gifts", "Indigo", "Mom's birthday");
     if (iso === "2026-06-20") spend(day, 62.5, "Gifts", "Amazon", "Father's Day");
     if (iso === "2026-07-11") spend(day, 94.99, "Car Maintenance", "Jiffy Lube", "Oil change");
@@ -219,7 +234,7 @@ async function main() {
 
     // A little cash from the bank now and then, and savings after the second paycheque
     if (d === 10 && chance(0.6)) accountTransfer(day, 60, "Chequing", "Cash", "ATM withdrawal");
-    if (isPayday && ++paydays % 2 === 0) accountTransfer(day, 400, "Chequing", "Savings", "Monthly savings");
+    if (isPayday && ++paydays % 2 === 0) accountTransfer(day, 750, "Chequing", "Savings", "Monthly savings");
 
     await flush();
     if (isPayday) await autoCatTransferInsert(iso, "demoData");
@@ -234,10 +249,10 @@ async function main() {
 
   // Net worth: month-end values for investments, the car and its loan
   const items = [
-    ["TFSA", "asset", 18400, (v) => v + 250 + between(-180, 420)],
-    ["RRSP", "asset", 31200, (v) => v + 300 + between(-350, 650)],
-    ["Car (2021 Corolla)", "asset", 21500, (v) => v - between(180, 260)],
-    ["Car Loan", "liability", -14820, (v) => v + 385 - 62],
+    ["TFSA", "asset", 15200, (v) => v + 250 + between(-180, 420)],
+    ["RRSP", "asset", 27400, (v) => v + 300 + between(-350, 650)],
+    ["Car (2021 Corolla)", "asset", 23100, (v) => v - between(180, 260)],
+    ["Car Loan", "liability", -17080, (v) => v + 385 - 62],
   ];
   for (const [name, type, start, next] of items) {
     const { insertId } = await querySql("INSERT INTO netWorthCategory (netWorthCatName, netWorthCatType) VALUES (?, ?);", [name, type]);
