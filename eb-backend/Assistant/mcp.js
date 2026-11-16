@@ -21,12 +21,13 @@ const { jwtVerify, createLocalJWKSet } = require("jose");
 const { DateTime } = require("luxon");
 const ApiError = require("../utils/ApiError");
 const tools = require("./tools");
+const { SCOPES } = require("./oauth");
 
 /**
  * Registers every tool of the registry on an McpServer. A read-only tool is
- * annotated `readOnlyHint`; any other asks for the `budget:write` scope with a
- * scope challenge (a token without it gets 403 insufficient_scope, which makes
- * the client ask the user again for the larger scope) and `destructiveHint`
+ * annotated `readOnlyHint` and needs `budget:read`; any other needs
+ * `budget:write` (a token without the scope gets 403 insufficient_scope) and
+ * is annotated `destructiveHint`
  * when the tool says `destructive`. `today` is the server's local date, since
  * an agent doesn't send one; a tool that takes dates takes them explicitly.
  * A write tool's `summary` argument (for the chat's approval card) stays in
@@ -47,7 +48,7 @@ const registerMcpTools = (server, toolList) => {
               readOnlyHint: false,
               destructiveHint: Boolean(tool.destructive),
             },
-        ...(!tool.readOnly && { scopeChallenge: requireScopes("budget:write") }),
+        scopeChallenge: requireScopes(tool.readOnly ? "budget:read" : "budget:write"),
       },
       async ({ summary: _summary, ...args }, mcpCtx) => {
         const ctx = {
@@ -123,14 +124,22 @@ const mountMcp = (router, { issuer, mcpUrl, publicJwk, oauthMetadata }) => {
   const resource = new URL(mcpUrl);
   const auth = requireBearerAuth({
     verifier: makeVerifier({ issuer, mcpUrl, publicJwk }),
-    requiredScopes: ["budget:read"],
+    // No scope in the 401 challenge: the client then asks for every scope in
+    // scopes_supported, so one consent covers reads and changes. (Claude's
+    // clients don't come back for budget:write after a 403; they tell the
+    // user to reconnect.) The client's own per-tool permissions decide
+    // whether a change needs the user's OK. Each tool checks its scope.
     resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource),
     expectedResource: resource,
   });
   const handler = toNodeHandler(createMcpHandler(buildServer));
 
   router.use(
-    mcpAuthMetadataRouter({ oauthMetadata, resourceServerUrl: resource }),
+    mcpAuthMetadataRouter({
+      oauthMetadata,
+      resourceServerUrl: resource,
+      scopesSupported: SCOPES,
+    }),
   );
   // The same document for clients that look for it at the issuer's path
   router.get("/.well-known/oauth-authorization-server/oauth", (_req, res) => {

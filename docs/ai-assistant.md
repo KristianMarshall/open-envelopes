@@ -273,10 +273,15 @@ to the plan:
   form. Helmet's `form-action 'self'` would block a form's redirect to the
   client, and the backend parses JSON only. Signed out, it goes to the app's
   sign-in with a return address first.
-- **Write scope:** clients ask for the scope in the 401 challenge
-  (`budget:read`), so write tools use the SDK's per-tool `scopeChallenge`
-  (`requireScopes("budget:write")`) to make the client ask again. Not yet
-  tried.
+- **Write scope:** the 401 challenge names no scope, so the client asks for
+  the protected resource metadata's `scopes_supported` (`budget:read
+  budget:write`) and one consent covers both. Each tool checks its own scope
+  (`scopeChallenge`: `requireScopes("budget:read")` or `"budget:write"`).
+  The first version asked for `budget:read` only and relied on step-up after
+  a 403, but Claude's clients (tried November 2026) don't step up: they tell
+  the user to reconnect. Whether a change needs the user's OK is then the
+  client's own per-tool permission (Claude asks for write tools by default).
+  A client that asks for `budget:read` itself still gets a read-only token.
 - **Revoking** a connected app ends its refresh token at once; its current
   access token lives until it expires (10 minutes).
 - **Proxy:** SWAG and nginx pass `/mcp`, `/oauth/`, `/interaction/` and

@@ -515,7 +515,8 @@ test.describe("MCP server", { tag: "@mcp" }, () => {
     const challenge = response.headers()["www-authenticate"];
     expect(challenge).toMatch(/^Bearer /);
     expect(challenge).toContain(`resource_metadata="${publicUrl}${metadata}"`);
-    expect(challenge).toContain('scope="budget:read"');
+    // No scope: the client asks for scopes_supported, read and write at once
+    expect(challenge).not.toContain("scope=");
   });
 
   test("a garbage token, and the app's session cookie alone, are refused", async ({ request }) => {
@@ -530,6 +531,7 @@ test.describe("MCP server", { tag: "@mcp" }, () => {
     const protectedResource = await (await request.get(metadata)).json();
     expect(protectedResource.resource).toBe(`${publicUrl}/mcp`);
     expect(protectedResource.authorization_servers).toEqual([`${publicUrl}/oauth`]);
+    expect(protectedResource.scopes_supported).toEqual(["budget:read", "budget:write"]);
 
     // The same document at the root form and at the issuer's path
     for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/oauth"]) {

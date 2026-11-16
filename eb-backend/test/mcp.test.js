@@ -33,7 +33,6 @@ test("every tool is registered, with hints and a write scope challenge for chang
   // A browser tool needs the user's page, so an outside agent doesn't get it
   assert.equal(registered.page, undefined);
   assert.deepEqual(registered.read.config.annotations, { readOnlyHint: true });
-  assert.equal(registered.read.config.scopeChallenge, undefined);
   assert.deepEqual(registered.write.config.annotations, {
     readOnlyHint: false,
     destructiveHint: false,
@@ -45,6 +44,9 @@ test("every tool is registered, with hints and a write scope challenge for chang
     registered[name].config.scopeChallenge?.({ authInfo: { scopes } });
   assert.deepEqual(challenge("write", ["budget:read"]), { scopes: ["budget:write"] });
   assert.equal(challenge("write", ["budget:read", "budget:write"]), undefined);
+  // Reads need budget:read (a token for another scope gets nothing)
+  assert.deepEqual(challenge("read", []), { scopes: ["budget:read"] });
+  assert.equal(challenge("read", ["budget:read"]), undefined);
 
   assert.deepEqual(await registered.read.run({}), {
     content: [{ type: "text", text: "[1]" }],
