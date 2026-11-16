@@ -8,7 +8,7 @@ import {
   subscribeAssistantDrawerWidth,
 } from "../../Assistant/assistantDrawerWidth";
 import { StateContext } from "../../Context";
-import { use, useEffect, useSyncExternalStore } from "react";
+import { use, useEffect, useState, useSyncExternalStore } from "react";
 
 const drawerWidth = 300;
 
@@ -24,18 +24,26 @@ export default function RightSidebar() {
 
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
 
+  // Open beside the page from the bg breakpoint, closed below it. On the
+  // render that crosses it the open state is still the old one, and the
+  // temporary (modal) drawer must not open then: after a drag of the
+  // assistant's drawer its closing never finished, leaving the app hidden
+  const [syncedFor, setSyncedFor] = useState(isBig);
   useEffect(() => {
     setRightSidebarOpen(isBig);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- set together with the open state above, which lives in MainLayout
+    setSyncedFor(isBig);
   }, [isBig, setRightSidebarOpen]);
+  const open = rightSidebarOpen && syncedFor === isBig;
 
   return (
     <Drawer
       variant={!isBig ? "temporary" : "persistent"}
       anchor="right"
-      open={rightSidebarOpen}
+      open={open}
       onClose={() => setRightSidebarOpen(false)}
       sx={{
-        width: rightSidebarOpen ? drawerWidth : 0,
+        width: open ? drawerWidth : 0,
         flexShrink: 0,
         transition: theme.transitions.create("width", {
           easing: theme.transitions.easing.sharp,
