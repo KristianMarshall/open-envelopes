@@ -1,16 +1,26 @@
 import AccountBalance from "./AccountBalance";
 import CategoryBalance from "./CategoryBalance";
 import { useLocation } from "react-router";
-import { useMediaQuery, useTheme, List, Toolbar, Drawer } from "@mui/material";
+import { useTheme, List, Toolbar, Drawer } from "@mui/material";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import {
+  getAssistantDrawerWidth,
+  subscribeAssistantDrawerWidth,
+} from "../../Assistant/assistantDrawerWidth";
 import { StateContext } from "../../Context";
-import { use, useEffect } from "react";
+import { use, useEffect, useSyncExternalStore } from "react";
 
 const drawerWidth = 300;
 
 export default function RightSidebar() {
   const theme = useTheme();
   let location = useLocation();
-  const isBig = useMediaQuery(theme.breakpoints.up("bg"));
+  const isBig = usePageMediaQuery("up", "bg");
+  // The assistant drawer is fixed at the window edge: stay left of it
+  const assistantWidth = useSyncExternalStore(
+    subscribeAssistantDrawerWidth,
+    getAssistantDrawerWidth,
+  );
 
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
 
@@ -33,6 +43,7 @@ export default function RightSidebar() {
         }),
         [`& .MuiDrawer-paper`]: {
           width: drawerWidth,
+          right: isBig ? assistantWidth : 0,
           boxSizing: "border-box",
         },
       }}

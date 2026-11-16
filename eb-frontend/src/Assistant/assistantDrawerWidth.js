@@ -36,6 +36,24 @@ export const readAssistantDrawerWidth = () => {
   }
 };
 
+// The width the drawer takes beside the page right now (0 closed or on a
+// phone), for the page's layout breakpoints (Hooks/usePageMediaQuery.js).
+let shownWidth = 0;
+const listeners = new Set();
+
+export const publishAssistantDrawerWidth = (width) => {
+  if (width === shownWidth) return;
+  shownWidth = width;
+  listeners.forEach((listener) => listener());
+};
+
+export const subscribeAssistantDrawerWidth = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+export const getAssistantDrawerWidth = () => shownWidth;
+
 export const storeAssistantDrawerWidth = (width) => {
   try {
     localStorage.setItem(STORAGE_KEY, String(width));

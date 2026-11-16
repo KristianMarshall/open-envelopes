@@ -21,9 +21,8 @@ import {
   DialogTitle,
   Drawer,
   Toolbar as MaterialToolbar,
-  useMediaQuery,
-  useTheme,
 } from "@mui/material";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { apiCallUpdateCategory } from "../../Undo/resources/category";
@@ -78,8 +77,7 @@ async function fetchCategoryRow(categoryID) {
 
 export function BudgetSettings() {
   const apiRef = useGridApiRef();
-  const theme = useTheme();
-  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
+  const isLarger = usePageMediaQuery("up", "lg");
   const {
     categories = NO_ROWS,
     categoryGroups = [],

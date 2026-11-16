@@ -26,8 +26,8 @@ import {
   MenuItem,
   OutlinedInput,
   Select,
-  useMediaQuery,
 } from "@mui/material";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import { useMemo, useRef, useState } from "react";
 import {
   compactCurrencyFormatter,
@@ -97,8 +97,8 @@ export default function AccountReports() {
     urlFilterCategories,
   } = useLoaderData();
 
-  const isLargerThanMd = useMediaQuery(theme.breakpoints.up("md"));
-  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const isLargerThanMd = usePageMediaQuery("up", "md");
+  const isSmall = usePageMediaQuery("down", "sm");
   const legendDirection = isSmall ? "horizontal" : "vertical";
   const legendPosition = isSmall
     ? { horizontal: "center", vertical: "bottom" }

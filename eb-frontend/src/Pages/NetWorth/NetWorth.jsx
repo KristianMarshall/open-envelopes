@@ -5,9 +5,9 @@ import {
   Popover,
   Stack,
   Typography,
-  useMediaQuery,
   useTheme,
 } from "@mui/material";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import {
   GridActionsCell,
   GridActionsCellItem,
@@ -224,7 +224,7 @@ export default function NetWorth() {
   const searchParams = new URL(window.location.href).searchParams;
   const { revalidate } = useRevalidator();
   const theme = useTheme();
-  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const isSmall = usePageMediaQuery("down", "sm");
   const [infoAnchor, setInfoAnchor] = useState(null);
   const {
     netWorthTransactions = [],
