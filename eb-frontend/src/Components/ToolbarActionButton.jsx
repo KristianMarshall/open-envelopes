@@ -1,5 +1,6 @@
-import { Button, Tooltip, useMediaQuery, useTheme } from "@mui/material";
+import { Button, Tooltip } from "@mui/material";
 import { ToolbarButton } from "#mui-x/dataGrid";
+import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 
 /**
  * A grid toolbar action. It shows its label from the sm breakpoint up; below
@@ -24,8 +25,7 @@ export default function ToolbarActionButton({
   size,
   disabled = false,
 }) {
-  const theme = useTheme();
-  const iconOnly = useMediaQuery(theme.breakpoints.down("sm"));
+  const iconOnly = usePageMediaQuery("down", "sm");
 
   const button = iconOnly ? (
     <ToolbarButton

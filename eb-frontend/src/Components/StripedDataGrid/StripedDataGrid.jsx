@@ -1,7 +1,8 @@
-import { Box, alpha, styled, useMediaQuery, useTheme } from "@mui/material";
+import { Box, alpha, styled } from "@mui/material";
 import { DataGrid, gridClasses } from "#mui-x/dataGrid";
 import { use, useState } from "react";
 import { StateContext } from "../../Context";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
 const ODD_OPACITY = 0.2;
 
@@ -93,8 +94,7 @@ const calcTableWidth = (columns, visibilityModel, checkboxSelection) => {
 };
 
 const StripedDataGrid = ({ ...props }) => {
-  const theme = useTheme();
-  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const isSmall = usePageMediaQuery("down", "sm");
   const { setSnackbar, density } = use(StateContext);
 
   const [tableWidth, setTableWidth] = useState(() =>

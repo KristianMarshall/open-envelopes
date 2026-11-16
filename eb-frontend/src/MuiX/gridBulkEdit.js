@@ -42,7 +42,8 @@
 //   starts editing the focused cell with an empty value (it doesn't clear a
 //   range), and with rows checked `DeleteSelectedButton` asks to delete them.
 import { useEffect, useMemo, useRef } from "react";
-import { useMediaQuery, useTheme } from "@mui/material";
+import { useMediaQuery } from "@mui/material";
+import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import {
   gridFocusCellSelector,
   gridPaginatedVisibleSortedGridRowIdsSelector,
@@ -63,9 +64,8 @@ const bump = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
  * range selection and the fill handle can be used.
  */
 export function useBulkEditAvailable() {
-  const theme = useTheme();
   const finePointer = useMediaQuery("(pointer: fine)");
-  const wide = useMediaQuery(theme.breakpoints.up("md"));
+  const wide = usePageMediaQuery("up", "md");
   return finePointer && wide;
 }
 

@@ -1,6 +1,6 @@
 import { use } from "react";
-import { useMediaQuery, useTheme } from "@mui/material";
 import { StateContext } from "../Context";
+import usePageMediaQuery from "./usePageMediaQuery";
 
 /**
  * Grids switch to MUI X's list view (one card per row, edited in a dialog)
@@ -49,11 +49,8 @@ const cardRowHeight = (density) => {
  * @returns {{ isListView: boolean, gridProps: object }}
  */
 export default function useListView(listViewColumn, extraProps) {
-  const theme = useTheme();
   const { density } = use(StateContext);
-  const isListView = useMediaQuery(
-    theme.breakpoints.down(LIST_VIEW_BREAKPOINT),
-  );
+  const isListView = usePageMediaQuery("down", LIST_VIEW_BREAKPOINT);
   const gridProps = isListView
     ? {
         listView: true,

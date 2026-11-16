@@ -1,12 +1,12 @@
 import { Outlet } from "react-router";
 import RightSidebar from "../../Components/RightSidebar";
-import { Box, useTheme } from "@mui/system";
+import { Box } from "@mui/system";
 import AccountBalance from "../../Components/RightSidebar/AccountBalance";
-import { List, useMediaQuery } from "@mui/material";
+import { List } from "@mui/material";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
 export default function AccountBalanceLayout() {
-  const theme = useTheme();
-  const isBig = useMediaQuery(theme.breakpoints.up("bg"));
+  const isBig = usePageMediaQuery("up", "bg");
 
   return (
     <Box
