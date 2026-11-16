@@ -25,7 +25,6 @@ import { AddComment, Check, Close, History, Settings, Stop } from "@mui/icons-ma
 import {
   Alert,
   Box,
-  Button,
   Dialog,
   Drawer,
   IconButton,
@@ -34,6 +33,7 @@ import {
   MenuItem,
   Stack,
   Toolbar,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -83,19 +83,22 @@ import {
   formatTokens,
 } from "./usage";
 
-// A change's card keeps the raw arguments collapsed: its title says it
+// A tool card keeps the arguments and the result collapsed (its title says
+// what happened; MUI would open the result of a call that just finished) and
+// lets a long title wrap
 const messageContent = {
   partProps: {
     tool: {
       defaultExpanded: {
-        "*": (ownerState) => (ownerState.section === "input" ? false : undefined),
+        "*": (ownerState) => (ownerState.section ? false : undefined),
       },
+      slotProps: { title: { sx: { whiteSpace: "normal" } } },
     },
   },
 };
 
 const partRenderers = {
-  reasoning: ReasoningPartRenderer,
+  "data-reasoning": ReasoningPartRenderer,
   "data-chart": ChartPartRenderer,
 };
 
@@ -206,6 +209,7 @@ export default function AssistantPanel({ open, onClose }) {
   // The latest chat and navigate, for callbacks made once (useChat's
   // onToolCall, the adapter)
   const chatRef = useRef(null);
+  const contentRef = useRef(null);
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
   useEffect(() => {
@@ -331,6 +335,10 @@ export default function AssistantPanel({ open, onClose }) {
     () => ({
       messageContent,
       composerToolbar: { models, modelID, onModelChange: changeModel },
+      // A click on a suggestion fills the composer; then Enter can send it
+      suggestions: {
+        onClick: () => contentRef.current?.querySelector("textarea")?.focus(),
+      },
       ...(isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
     }),
     [isStreaming, chat.stop, models, modelID],
@@ -379,9 +387,21 @@ export default function AssistantPanel({ open, onClose }) {
     }
   };
 
+  const usageText = totals
+    ? formatTokens(totals) +
+      (totals.cost !== null ? ` · ${formatCost(totals.cost)}` : "")
+    : "";
+
   const content = (
     <Box
-      sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}
+      ref={contentRef}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        flexGrow: 1,
+        minHeight: 0,
+        minWidth: 0,
+      }}
     >
       <Stack
         direction="row"
@@ -394,28 +414,28 @@ export default function AssistantPanel({ open, onClose }) {
           borderColor: "divider",
         }}
       >
-        <Box sx={{ flexGrow: 1 }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           <Typography variant="h6" component="h2">
             Assistant
           </Typography>
           {totals && (
-            <Typography
-              variant="caption"
-              aria-label="Conversation usage"
-              sx={{ color: "text.secondary" }}
-            >
-              {formatTokens(totals)}
-              {totals.cost !== null && ` · ${formatCost(totals.cost)}`}
-            </Typography>
+            <Tooltip title={usageText}>
+              <Typography
+                variant="caption"
+                noWrap
+                aria-label="Conversation usage"
+                sx={{ display: "block", color: "text.secondary" }}
+              >
+                {usageText}
+              </Typography>
+            </Tooltip>
           )}
         </Box>
-        <Button
-          startIcon={<AddComment />}
-          onClick={newChat}
-          sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
-        >
-          New chat
-        </Button>
+        <Tooltip title="New chat">
+          <IconButton aria-label="New chat" onClick={newChat}>
+            <AddComment />
+          </IconButton>
+        </Tooltip>
         <IconButton
           aria-label="Conversations"
           aria-haspopup="true"

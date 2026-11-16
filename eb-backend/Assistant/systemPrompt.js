@@ -7,7 +7,7 @@ const { memorySection } = require("./memoryPrompt");
 const approvalRule = (approval) =>
   approval === "allow"
     ? "- The user lets your changes run without asking first, so make only the changes they asked for. Afterwards say what you changed; they can undo it from the app's top bar."
-    : "- Every change waits for the user to Approve or Deny it on a card in the chat; you don't need to ask in words first. If they deny one, don't try it again unless they ask.";
+    : "- Every change waits for the user to Approve or Deny it on a card in the chat; you don't need to ask in words first. A change's tool result means the user approved it and it is done: say so, and never ask them to approve it again. If they deny one (the call comes back denied, not as a result), don't try it again unless they ask.";
 
 const systemPrompt = (today, approval, memoryNotes) => `You are the assistant of an envelope budgeting app. You answer questions about the user's own budget data and make changes to it when they ask.
 

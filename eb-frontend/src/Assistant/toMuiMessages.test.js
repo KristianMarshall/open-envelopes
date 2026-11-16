@@ -72,7 +72,7 @@ test("a dynamic tool keeps its own name; an unknown tool is shown with spaces", 
   expect(toolLabel("net_worth")).toBe("Checked net worth");
 });
 
-test("a change's card title is its label and the summary the model wrote", () => {
+test("a change's card title is the summary the model wrote", () => {
   const [message] = toMuiMessages(
     [
       {
@@ -91,9 +91,7 @@ test("a change's card title is its label and the summary the model wrote", () =>
     ],
     false,
   );
-  expect(message.parts[0].toolInvocation.toolName).toBe(
-    "Add vendor: Add the vendor Costco",
-  );
+  expect(message.parts[0].toolInvocation.toolName).toBe("Add the vendor Costco");
   expect(message.parts[0].toolInvocation.state).toBe("approval-requested");
   expect(message.parts[0].toolInvocation.approvalId).toBe("ap1");
 });
@@ -131,4 +129,28 @@ test("a show_chart call becomes a data-chart part that carries its input", () =>
     true,
   );
   expect(streaming.parts).toEqual([]);
+});
+
+test("a message's reasoning parts become one part where the first was", () => {
+  const [message] = toMuiMessages(
+    [
+      {
+        id: "a3",
+        role: "assistant",
+        parts: [
+          { type: "reasoning", text: "**First**\nlooking" },
+          { type: "tool-list_accounts", toolCallId: "c", state: "input-available", input: {} },
+          { type: "reasoning", text: "Second" },
+          { type: "text", text: "Done." },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts.map((part) => part.type)).toEqual([
+    "data-reasoning",
+    "tool",
+    "text",
+  ]);
+  expect(message.parts[0].data).toEqual({ texts: ["**First**\nlooking", "Second"] });
 });

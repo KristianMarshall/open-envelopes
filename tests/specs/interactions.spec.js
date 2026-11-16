@@ -4862,7 +4862,7 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
   test("a change waits for Approve, shows what it does, and the open page updates", async ({ page }) => {
     await open(page);
     await ask(page, "add vendor Assistant Vendor");
-    await expect(panel(page).getByText("Add vendor: Add the vendor Assistant Vendor")).toBeVisible();
+    await expect(panel(page).getByText("Add the vendor Assistant Vendor")).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Approve" })).toBeVisible();
     // The raw arguments stay collapsed, and nothing changed yet
     await expect(panel(page).getByText("vendorName")).toBeHidden();
@@ -4877,7 +4877,7 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
 
     // A delete asks too
     await ask(page, `delete vendor ${id}`);
-    await expect(panel(page).getByText(`Delete vendor: Delete vendor ${id}`)).toBeVisible();
+    await expect(panel(page).getByText(`Delete vendor ${id}`, { exact: true })).toBeVisible();
     await panel(page).getByRole("button", { name: "Approve" }).click();
     await expect(vendorRow(page, "Assistant Vendor")).toHaveCount(0);
     expect(await vendorID(page, "Assistant Vendor")).toBeUndefined();

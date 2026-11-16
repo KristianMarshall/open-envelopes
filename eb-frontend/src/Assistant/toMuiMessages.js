@@ -3,17 +3,20 @@
 // a tool part is `tool-<name>` (or `dynamic-tool`) in the AI SDK and
 // `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
 // a `summary` argument (a sentence for the user): it follows the tool's label
-// in the card's title, so the approval card says what will happen. A memory
+// is the card's title, so the approval card says what will happen. A memory
 // note (remember) has no summary: its text follows the label instead.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
 // which ChartPartRenderer draws; until its input has arrived it has no part.
+// A message's reasoning parts become one `data-reasoning` part holding their
+// texts, where the first one was (ReasoningPartRenderer lists them).
 import { toolLabel } from "./toolLabels";
 
+// A change's summary already says what will happen, so it is the whole title
 const toolTitle = (toolName, input) => {
-  const detail = toolName === "remember" ? input?.text : input?.summary;
-  return typeof detail === "string"
-    ? `${toolLabel(toolName)}: ${detail}`
-    : toolLabel(toolName);
+  if (toolName === "remember" && typeof input?.text === "string") {
+    return `${toolLabel(toolName)}: ${input.text}`;
+  }
+  return typeof input?.summary === "string" ? input.summary : toolLabel(toolName);
 };
 
 const toMuiPart = (part) => {
@@ -43,6 +46,18 @@ const toMuiPart = (part) => {
   return part;
 };
 
+const mergeReasoning = (parts) => {
+  const texts = parts.filter((p) => p.type === "reasoning").map((p) => p.text);
+  if (texts.length === 0) return parts;
+  let placed = false;
+  return parts.flatMap((part) => {
+    if (part.type !== "reasoning") return [part];
+    if (placed) return [];
+    placed = true;
+    return [{ type: "data-reasoning", id: "reasoning", data: { texts } }];
+  });
+};
+
 /**
  * @param {Array} messages - useChat's messages
  * @param {boolean} isStreaming - whether the last one is still arriving
@@ -51,7 +66,7 @@ export const toMuiMessages = (messages, isStreaming) =>
   messages.map(({ id, role, parts, metadata }, index) => ({
     id,
     role,
-    parts: parts.map(toMuiPart).filter(Boolean),
+    parts: mergeReasoning(parts).map(toMuiPart).filter(Boolean),
     metadata,
     status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
   }));
