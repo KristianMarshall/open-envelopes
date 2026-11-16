@@ -2,9 +2,9 @@
 // Chat's ChatBox renders. Text and reasoning parts have the same shape in both;
 // a tool part is `tool-<name>` (or `dynamic-tool`) in the AI SDK and
 // `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
-// a `summary` argument (a sentence for the user): it follows the tool's label
-// is the card's title, so the approval card says what will happen. A memory
-// note (remember) has no summary: its text follows the label instead.
+// a `summary` argument (a sentence for the user): it is the card's whole
+// title, so the approval card says what will happen. A memory note (remember)
+// has no summary: its text follows the label instead.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
 // which ChartPartRenderer draws; until its input has arrived it has no part.
 // A message's reasoning parts become one `data-reasoning` part holding their
