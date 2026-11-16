@@ -70,7 +70,11 @@ import ModelPicker from "./ModelPicker";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
 import useAssistantUndo from "./useAssistantUndo";
-import { MAX_DRAWER_VW, readAssistantDrawerWidth } from "./assistantDrawerWidth";
+import {
+  MAX_DRAWER_VW,
+  publishAssistantDrawerWidth,
+  readAssistantDrawerWidth,
+} from "./assistantDrawerWidth";
 import DrawerResizeHandle from "./DrawerResizeHandle";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
 import {
@@ -184,6 +188,15 @@ export default function AssistantPanel({ open, onClose }) {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down(LIST_VIEW_BREAKPOINT));
   const [drawerWidth, setDrawerWidth] = useState(readAssistantDrawerWidth);
+  // Tell the page how much room the drawer takes (usePageMediaQuery)
+  useEffect(() => {
+    const shown =
+      open && !isPhone
+        ? Math.min(drawerWidth, (window.innerWidth * MAX_DRAWER_VW) / 100)
+        : 0;
+    publishAssistantDrawerWidth(Math.floor(shown));
+    return () => publishAssistantDrawerWidth(0);
+  }, [open, isPhone, drawerWidth]);
   const { setSnackbar } = use(StateContext);
   const [initialID] = useState(storedConversationID);
   const [conversation, setConversation] = useState(() => ({
