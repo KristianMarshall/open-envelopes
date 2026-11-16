@@ -49,11 +49,12 @@ const registerMcpTools = (server, toolList) => {
             },
         ...(!tool.readOnly && { scopeChallenge: requireScopes("budget:write") }),
       },
-      async ({ summary: _summary, ...args }, extra) => {
+      async ({ summary: _summary, ...args }, mcpCtx) => {
         const ctx = {
           sourceID: "assistant",
           today: DateTime.now().toISODate(),
-          userID: Number(extra?.authInfo?.extra?.userID),
+          // The SDK puts the verified token's info under ctx.http (v2)
+          userID: Number(mcpCtx?.http?.authInfo?.extra?.userID),
         };
         try {
           const result = await tool.run(args, ctx);

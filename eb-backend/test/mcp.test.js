@@ -15,6 +15,7 @@ test("every tool is registered, with hints and a write scope challenge for chang
   };
   const tools = [
     { name: "read", description: "r", input: z.object({}), readOnly: true, run: () => [1] },
+    { name: "who", description: "u", input: z.object({}), readOnly: true, run: (_args, ctx) => ctx.userID },
     { name: "page", description: "p", input: z.object({}), readOnly: true, browser: true },
     { name: "write", description: "w", input: z.object({}), run: () => ({ ok: true }) },
     {
@@ -47,6 +48,10 @@ test("every tool is registered, with hints and a write scope challenge for chang
 
   assert.deepEqual(await registered.read.run({}), {
     content: [{ type: "text", text: "[1]" }],
+  });
+  // The user is the token's subject, which the SDK passes as ctx.http.authInfo
+  assert.deepEqual(await registered.who.run({}, { http: { authInfo: { extra: { userID: "7" } } } }), {
+    content: [{ type: "text", text: "7" }],
   });
   // An ApiError's message goes back to the caller as the tool's error
   assert.deepEqual(await registered.delete.run({}), {
