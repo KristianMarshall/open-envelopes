@@ -4,6 +4,7 @@
 // These use querySql, not the table* helpers: no page shows the table, so no
 // SSE events are needed.
 const ApiError = require("../../utils/ApiError");
+const { generateId } = require("ai");
 const { querySql } = require("../db");
 const { text } = require("../../utils/pickColumns");
 
@@ -72,7 +73,11 @@ async function getConversation(userID, id) {
   return {
     id: row.id,
     title: row.title,
-    messages: JSON.parse(row.conversationMessages),
+    // Replies saved before the chat route set generateMessageId (v2.18.2)
+    // have the ID "", which the panel drops; give them one
+    messages: JSON.parse(row.conversationMessages).map((message) =>
+      message.id ? message : { ...message, id: generateId() },
+    ),
   };
 }
 

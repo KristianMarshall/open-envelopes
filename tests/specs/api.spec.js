@@ -457,7 +457,10 @@ test.describe("assistant conversations", { tag: "@assistant" }, () => {
       today: "2022-12-20",
     });
     expect(reply.status()).toBe(200);
-    await reply.text();
+    // The reply's ID is sent to the browser and saved, so both have the same
+    // one (a reply saved with the ID "" went missing when reopened)
+    const replyID = (await reply.text()).match(/"type":"start","messageId":"([^"]+)"/)?.[1];
+    expect(replyID).toBeTruthy();
     // The save runs as the reply ends
     await expect.poll(has).toBe(true);
 
@@ -467,6 +470,7 @@ test.describe("assistant conversations", { tag: "@assistant" }, () => {
     expect(saved.id).toBe(ID);
     // The question and the reply, with the tool call the mock model made
     expect(saved.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(saved.messages.map((message) => message.id)).toEqual(["u1", replyID]);
     expect(JSON.stringify(saved.messages[1])).toContain("tool-list_accounts");
 
     const renamed = await send(request, "PATCH", paths(ID), { title: "  My accounts " });

@@ -13,6 +13,7 @@ const {
   pipeUIMessageStreamToResponse,
   safeValidateUIMessages,
   isStepCount,
+  generateId,
 } = require("ai");
 const router = express.Router();
 const { asyncHandler } = require("../Middleware");
@@ -167,6 +168,9 @@ router.post(
         stream: result.stream,
         tools: aiTools,
         originalMessages: validated.data,
+        // Without it a new reply has the ID "" in the saved conversation,
+        // and the panel drops a message with no ID when it is reopened
+        generateMessageId: generateId,
         // The finished reply saves the conversation (a stopped one too); a
         // summary of it follows in the background (see Assistant/summary.js)
         onEnd: ({ messages: all }) =>
