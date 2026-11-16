@@ -26,10 +26,12 @@ export default function RightSidebar() {
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
 
   // Open beside the page from the bg breakpoint, closed below it. On the
-  // render that crosses it the open state is still the old one, and the
-  // temporary (modal) drawer must not open then: after a drag of the
-  // assistant's drawer its closing never finished, leaving the app hidden
-  const [syncedFor, setSyncedFor] = useState(isBig);
+  // render that crosses it, or the first one of a page with the open state
+  // left from a wider page, the open state is still the old one, and the
+  // temporary (modal) drawer must not open then (after a drag of the
+  // assistant's drawer its closing never finished, leaving the app hidden):
+  // only the top bar's button opens it, once the state is synced
+  const [syncedFor, setSyncedFor] = useState(isBig ? true : null);
   useEffect(() => {
     setRightSidebarOpen(isBig);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- set together with the open state above, which lives in MainLayout

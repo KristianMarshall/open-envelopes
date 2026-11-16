@@ -4935,7 +4935,8 @@ test("an MCP client connects through the consent page and is revoked in Settings
     clientMetadata: {
       client_name: "Test MCP client",
       redirect_uris: [redirectUrl],
-      scope: "budget:read",
+      // What a connect asks for since the 401 names no scope (see docs/ai-assistant.md)
+      scope: "budget:read budget:write",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
@@ -4959,7 +4960,7 @@ test("an MCP client connects through the consent page and is revoked in Settings
 
   // The user approves on the consent page (the page is signed in)
   await page.goto(store.authUrl.href);
-  await expect(page.getByText("Test MCP client wants to read your budget")).toBeVisible();
+  await expect(page.getByText("Test MCP client wants to read and change your budget")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
   callbackServer.close();
@@ -4982,7 +4983,7 @@ test("an MCP client connects through the consent page and is revoked in Settings
   // Connected apps lists it; Revoke removes it
   await page.goto("/settings/connected-apps");
   await expect(page.getByText("Test MCP client")).toBeVisible();
-  await expect(page.getByText("Reads the budget.")).toBeVisible();
+  await expect(page.getByText("Reads and changes the budget.")).toBeVisible();
   const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
   await page.getByRole("button", { name: "Revoke Test MCP client" }).click();
   await revoked;
