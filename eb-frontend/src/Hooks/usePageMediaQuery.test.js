@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
-import { pageBreakpointQuery } from "./usePageMediaQuery";
+import { pageMatches } from "./usePageMediaQuery";
 
-test("without a drawer it is the breakpoint itself", () => {
-  expect(pageBreakpointQuery("up", 1050, 0)).toBe("(min-width:1050px)");
-  expect(pageBreakpointQuery("down", 600, 0)).toBe("(max-width:599.95px)");
+test("down is below the breakpoint", () => {
+  expect(pageMatches("down", 600, 599)).toBe(true);
+  expect(pageMatches("down", 600, 600)).toBe(false);
 });
 
-test("the drawer's width moves the breakpoint right", () => {
-  expect(pageBreakpointQuery("up", 1050, 380)).toBe("(min-width:1430px)");
-  expect(pageBreakpointQuery("down", 600, 380)).toBe("(max-width:979.95px)");
+test("up is from the breakpoint", () => {
+  expect(pageMatches("up", 1050, 1050)).toBe(true);
+  expect(pageMatches("up", 1050, 1049)).toBe(false);
 });

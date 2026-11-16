@@ -21,11 +21,13 @@ import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
 import packageInfo from "../../../package.json";
+import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
 function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
   const location = useLocation();
   const theme = useTheme();
-  const isBig = useMediaQuery(theme.breakpoints.up("bg"));
+  // The Accounts panel is beside the page from this width (RightSidebar)
+  const isBig = usePageMediaQuery("up", "bg");
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [anchorEl, setAnchorEl] = useState(null);

@@ -16,7 +16,8 @@ export default function RightSidebar() {
   const theme = useTheme();
   let location = useLocation();
   const isBig = usePageMediaQuery("up", "bg");
-  // The assistant drawer is fixed at the window edge: stay left of it
+  // The assistant drawer is fixed at the window edge: stay left of it, also
+  // as the temporary drawer the top bar opens
   const assistantWidth = useSyncExternalStore(
     subscribeAssistantDrawerWidth,
     getAssistantDrawerWidth,
@@ -51,7 +52,7 @@ export default function RightSidebar() {
         }),
         [`& .MuiDrawer-paper`]: {
           width: drawerWidth,
-          right: isBig ? assistantWidth : 0,
+          right: assistantWidth,
           boxSizing: "border-box",
         },
       }}

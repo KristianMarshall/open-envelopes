@@ -21,6 +21,7 @@ import { fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
 import AssistantHost from "../Assistant/AssistantHost";
+import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
@@ -40,6 +41,9 @@ export default function MainLayout() {
     revalidatorRef.current = revalidator;
   });
   let eventCallbacksRef = useRef([]);
+  // Pages decide their layout by this area's width (usePageMediaQuery)
+  const mainRef = useRef(null);
+  useEffect(() => observePageWidth(mainRef.current), []);
 
   const { userError, assistantEnabled } = useLoaderData();
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
@@ -176,6 +180,7 @@ export default function MainLayout() {
             />
             <Box
               component="main"
+              ref={mainRef}
               sx={{ flexGrow: 1, px: { xs: 2, sm: 3 }, overflow: "auto" }}
             >
               <Container maxWidth="xl" disableGutters>
