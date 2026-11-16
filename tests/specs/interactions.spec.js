@@ -4862,7 +4862,7 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
   test("a change waits for Approve, shows what it does, and the open page updates", async ({ page }) => {
     await open(page);
     await ask(page, "add vendor Assistant Vendor");
-    await expect(panel(page).getByText("Add the vendor Assistant Vendor")).toBeVisible();
+    await expect(panel(page).getByText("Add the vendor Assistant Vendor", { exact: true })).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Approve" })).toBeVisible();
     // The raw arguments stay collapsed, and nothing changed yet
     await expect(panel(page).getByText("vendorName")).toBeHidden();
