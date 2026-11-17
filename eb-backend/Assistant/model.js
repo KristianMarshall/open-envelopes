@@ -46,6 +46,7 @@ const envModel = (env = process.env) => {
     kind,
     name,
     prices: null,
+    vision: true,
     ...rest,
   });
   switch (env.ASSISTANT_PROVIDER) {
@@ -80,6 +81,7 @@ const rowToModel = (row) => ({
   name: row.modelName,
   baseURL: row.providerBaseURL ?? undefined,
   reasoningEffort: row.modelReasoningEffort ?? undefined,
+  vision: Boolean(row.modelVision),
   key: row.providerKeyCipher
     ? {
         cipher: row.providerKeyCipher,
@@ -106,11 +108,12 @@ async function loadModels(env = process.env) {
 }
 
 /** What the browser needs to know about a model (never a key) */
-const publicModel = ({ id, label, provider, prices }) => ({
+const publicModel = ({ id, label, provider, prices, vision }) => ({
   id,
   label,
   provider,
   prices,
+  vision,
 });
 
 /** The model a request names, else the default (the first); undefined when there are none */

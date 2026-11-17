@@ -1,6 +1,7 @@
 // The assistant's saved conversations (table assistantConversation, migration
 // 013): one row per user and conversation ID, the messages as JSON text. Every
 // query is scoped to a user, so one user can't read or change another's.
+// The conversation's images are in assistantAttachment (AssistantAttachment.queries.js).
 // These use querySql, not the table* helpers: no page shows the table, so no
 // SSE events are needed.
 const ApiError = require("../../utils/ApiError");
@@ -98,6 +99,11 @@ async function deleteConversation(userID, id) {
   );
   if (result.affectedRows === 0)
     throw new ApiError(404, "That conversation doesn't exist.");
+  // The images its messages hold go with it
+  await querySql(
+    `DELETE FROM assistantAttachment WHERE userID = ? AND attachmentConversationID = ?;`,
+    [userID, id],
+  );
 }
 
 /** What the summary rule needs: the saved summary (or null) and the message count it covered. */

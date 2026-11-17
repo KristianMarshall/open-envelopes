@@ -11,6 +11,7 @@ const settings = require("./Settings.queries.js");
 const assistantProviderTable = require("./AssistantProvider.queries.js");
 const assistantConversationTable = require("./AssistantConversation.queries.js");
 const assistantMemoryTable = require("./AssistantMemory.queries.js");
+const assistantAttachmentTable = require("./AssistantAttachment.queries.js");
 const userTable = require("./User.queries.js");
 
 module.exports = {
@@ -25,6 +26,7 @@ module.exports = {
   assistantProviderTable,
   assistantConversationTable,
   assistantMemoryTable,
+  assistantAttachmentTable,
   dashboard,
   reports,
   settings,

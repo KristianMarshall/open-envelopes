@@ -23,6 +23,7 @@ test("anthropic needs a key and defaults the model", () => {
   assert.equal(envModel(env).name, "claude-sonnet-5-5");
   assert.equal(envModel({ ...env, ASSISTANT_MODEL: "claude-x" }).name, "claude-x");
   assert.equal(envModel(env).provider, "From server settings");
+  assert.equal(envModel(env).vision, true);
 });
 
 test("openai-compatible needs a base URL and a model, but no key", () => {
@@ -67,8 +68,8 @@ test("Azure OpenAI uses the Responses API while other compatible endpoints remai
 });
 
 const entries = [
-  { id: "env", label: "A", provider: "P", prices: null },
-  { id: "3", label: "B", provider: "Q", prices: { input: 1, output: 2, cached: null } },
+  { id: "env", label: "A", provider: "P", prices: null, vision: true },
+  { id: "3", label: "B", provider: "Q", prices: { input: 1, output: 2, cached: null }, vision: false },
 ];
 
 test("a request gets the model it names, else the first one", () => {
@@ -81,7 +82,8 @@ test("a request gets the model it names, else the first one", () => {
 
 test("the browser's view of a model holds no connection data", () => {
   const model = { ...entries[1], key: { cipher: "c" }, apiKey: "k", baseURL: "u", name: "n", kind: "anthropic" };
-  assert.deepEqual(Object.keys(publicModel(model)).sort(), ["id", "label", "prices", "provider"]);
+  assert.deepEqual(Object.keys(publicModel(model)).sort(), ["id", "label", "prices", "provider", "vision"]);
+  assert.equal(publicModel(model).vision, false);
 });
 
 test("each kind of provider builds its own model; only Anthropic gets its options", () => {

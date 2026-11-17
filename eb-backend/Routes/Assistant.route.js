@@ -3,7 +3,8 @@
 // sends the whole conversation each time (the AI SDK's UI messages); the reply
 // streams back in the AI SDK's UI message stream, and the finished
 // conversation is saved (AssistantConversations.route.js lists it). See
-// docs/ai-assistant.md.
+// docs/ai-assistant.md. A user message may hold images (file parts that name an
+// upload, see AssistantAttachments.route.js and Assistant/modelImages.js).
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const {
@@ -35,9 +36,16 @@ const {
   userTable,
   assistantConversationTable,
   assistantMemoryTable,
+  assistantAttachmentTable,
 } = require("../db/queries");
 const { summarizeConversation } = require("../Assistant/summary");
 const { historyForModel } = require("../Assistant/modelHistory");
+const {
+  checkImageParts,
+  allImageIDs,
+  modelImageIDs,
+  withModelImages,
+} = require("../Assistant/modelImages");
 const { mcpEnabled } = require("../Assistant/mount");
 
 const MAX_MESSAGES = 60;
@@ -145,6 +153,7 @@ router.post(
       throw new ApiError(400, "Invalid messages.");
     const validated = await safeValidateUIMessages({ messages });
     if (!validated.success) throw new ApiError(400, "Invalid messages.");
+    checkImageParts(validated.data);
 
     // With the user's memory off there are no memory tools and no notes
     const userID = req.user.userID;
@@ -163,14 +172,34 @@ router.post(
     const abort = new AbortController();
     res.on("close", () => abort.abort());
 
+    // The newest images go to the model as data (a model without vision
+    // gets none); the conversation takes over the uploads
+    const loadedImages = new Map(
+      (
+        await assistantAttachmentTable.getAttachments(
+          userID,
+          model.vision ? modelImageIDs(validated.data) : [],
+        )
+      ).map((row) => [
+        row.id,
+        { mediaType: row.mediaType, base64: row.data.toString("base64") },
+      ]),
+    );
+    await assistantAttachmentTable.claimAttachments(
+      userID,
+      conversationID,
+      allImageIDs(validated.data),
+    );
+
     const approval = await userTable.getAssistantApproval(req.user.userID);
     const result = streamText({
       ...modelSettings(model),
       system: systemPrompt(date, approval, notes),
       // Without a failed reply's unanswered reasoning (Assistant/modelHistory.js)
-      messages: await convertToModelMessages(historyForModel(validated.data), {
-        tools: aiTools,
-      }),
+      messages: await convertToModelMessages(
+        withModelImages(historyForModel(validated.data), loadedImages, model.vision),
+        { tools: aiTools },
+      ),
       tools: aiTools,
       toolApproval: toolApprovalFor(tools, approval),
       experimental_toolApprovalSecret: approvalSecret(),

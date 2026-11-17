@@ -290,7 +290,7 @@ test.describe("assistant", { tag: "@assistant" }, () => {
   test("says it is switched on (the tests use the mock model)", async ({ request }) => {
     expect(await getJson(request, "assistant")).toEqual({
       enabled: true,
-      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", prices: null }],
+      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", prices: null, vision: true }],
       approval: "ask",
       mcp: true,
     });
@@ -402,6 +402,60 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       await expectRefused(await send(request, "POST", "assistant/chat", { ...good, id }), /conversation ID/, `id ${id}`);
     // Over the chat route's 1 MB JSON body limit
     expect((await send(request, "POST", "assistant/chat", question("x".repeat(1_100_000)))).status()).toBe(413);
+  });
+});
+
+// A successful upload inserts a row (the page test in interactions.spec.js
+// covers that), so only refusals and reads are tested here.
+test.describe("assistant images", { tag: "@assistant" }, () => {
+  const upload = (request, body, contentType, query = "") =>
+    request.fetch(`/api/assistant/attachments${query}`, {
+      method: "POST",
+      data: body,
+      headers: { "Content-Type": contentType },
+    });
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const filePart = (url) => ({ type: "file", mediaType: "image/png", filename: "a.png", url });
+  const withFiles = (...parts) => ({
+    id: "images-api-test",
+    messages: [{ id: "u1", role: "user", parts: [{ type: "text", text: "hi" }, ...parts] }],
+    today: "2022-12-20",
+  });
+
+  test("an upload that isn't a JPEG, PNG, WebP or GIF is refused", async ({ request }) => {
+    const message = /Attach a JPEG, PNG, WebP or GIF image/;
+    await expectRefused(await upload(request, png, "text/plain"), message, "wrong content type");
+    await expectRefused(await upload(request, Buffer.from("just some text"), "image/png"), message, "text sent as a PNG");
+    await expectRefused(await upload(request, Buffer.alloc(0), "image/png"), message, "empty body");
+    await expectRefused(await upload(request, png, "image/png", `?name=${"x".repeat(201)}`), /200 characters/, "long name");
+  });
+
+  test("an image over 2 MB answers 413", async ({ request }) => {
+    const big = Buffer.concat([png, Buffer.alloc(2.5 * 1024 * 1024)]);
+    const response = await upload(request, big, "image/png");
+    expect(response.status()).toBe(413);
+    expect((await response.json()).error).toBe("That image is larger than 2 MB.");
+  });
+
+  test("an image that doesn't exist answers 404", async ({ request }) => {
+    const response = await send(request, "GET", "assistant/attachments/999999");
+    expect(response.status()).toBe(404);
+    expect((await response.json()).error).toBe("That image doesn't exist.");
+  });
+
+  test("a chat message's images must be uploads, at most 4", async ({ request }) => {
+    await expectRefused(
+      await send(request, "POST", "assistant/chat", withFiles(filePart("data:image/png;base64,iVBORw0KGgo="))),
+      /uploaded first/,
+      "data URL",
+    );
+    await expectRefused(
+      await send(request, "POST", "assistant/chat", withFiles(filePart("https://example.com/a.png"))),
+      /uploaded first/,
+      "outside URL",
+    );
+    const five = Array.from({ length: 5 }, (_, index) => filePart(`/api/assistant/attachments/${index + 1}`));
+    await expectRefused(await send(request, "POST", "assistant/chat", withFiles(...five)), /At most 4 images/, "5 images");
   });
 });
 

@@ -24,3 +24,14 @@ test("provider models accept supported reasoning efforts or the provider default
     (error) => error instanceof ApiError && error.status === 400 && /modelReasoningEffort/.test(error.message),
   );
 });
+
+test("provider models accept the vision flag", () => {
+  const body = providerBody(null);
+  body.models[0].modelVision = false;
+  assert.equal(providerFromBody(body, true).models[0].modelVision, false);
+  body.models[0].modelVision = "maybe";
+  assert.throws(
+    () => providerFromBody(body, true),
+    (error) => error instanceof ApiError && error.status === 400 && /modelVision/.test(error.message),
+  );
+});

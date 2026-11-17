@@ -14,6 +14,7 @@ const {
   text,
   amount,
   nullable,
+  flag,
 } = require("../../utils/pickColumns");
 const { encryptKey } = require("../../Assistant/secrets");
 
@@ -63,6 +64,7 @@ const modelColumns = {
   modelPriceOutput: nullable(price),
   modelPriceCached: nullable(price),
   modelReasoningEffort: nullable(reasoningEffort),
+  modelVision: flag,
 };
 
 /**
@@ -135,7 +137,7 @@ async function getProviders() {
 function getModelRows() {
   return querySql(
     `SELECT m.modelID, m.modelName, m.modelLabel, m.modelPriceInput,
-            m.modelPriceOutput, m.modelPriceCached, m.modelReasoningEffort,
+            m.modelPriceOutput, m.modelPriceCached, m.modelReasoningEffort, m.modelVision,
             p.providerID,
             p.providerName, p.providerKind, p.providerBaseURL,
             p.providerKeyCipher, p.providerKeyIV, p.providerKeyTag
