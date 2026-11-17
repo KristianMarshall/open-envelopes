@@ -371,6 +371,15 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       await ask(panel(page), "Hello");
       await expect(panel(page).getByRole("alert")).toContainText("Model unavailable");
     });
+
+    test("a model call that fails mid-chat says why", async ({ page }) => {
+      await page.goto("/");
+      await page.getByRole("button", { name: "Open assistant" }).click();
+      await ask(panel(page), "boom");
+      // The mock model throws; the route sends its message, not "An error occurred."
+      await expect(panel(page).getByRole("alert")).toContainText("The assistant failed: mock model failure");
+      await expect(panel(page).getByRole("alert")).not.toContainText("failed: The assistant failed");
+    });
   });
 
   test.describe("on a phone", () => {

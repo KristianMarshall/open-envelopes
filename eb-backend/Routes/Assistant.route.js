@@ -37,6 +37,7 @@ const {
   assistantMemoryTable,
 } = require("../db/queries");
 const { summarizeConversation } = require("../Assistant/summary");
+const { historyForModel } = require("../Assistant/modelHistory");
 const { mcpEnabled } = require("../Assistant/mount");
 
 const MAX_MESSAGES = 60;
@@ -103,6 +104,18 @@ const usageMetadata = (modelID, usage, lastMessage) => {
 };
 
 // A model refusal is an error in the chat, like a failed request
+// A failed model call (the provider refused the request, the network
+// dropped, ...) shows its own message in the panel instead of the AI SDK's
+// default "An error occurred.", and is logged here
+const CHAT_ERROR_PREFIX = "The assistant failed: ";
+const chatErrorText = (error) => {
+  const message = error instanceof Error ? error.message : String(error);
+  // The AI SDK hands this text back once more when the reply ends
+  if (message.startsWith(CHAT_ERROR_PREFIX)) return message;
+  console.error("Assistant chat failed:", error);
+  return `${CHAT_ERROR_PREFIX}${message}`.slice(0, 500);
+};
+
 const refusalAsError = () =>
   new TransformStream({
     transform(chunk, controller) {
@@ -154,7 +167,10 @@ router.post(
     const result = streamText({
       ...modelSettings(model),
       system: systemPrompt(date, approval, notes),
-      messages: await convertToModelMessages(validated.data, { tools: aiTools }),
+      // Without a failed reply's unanswered reasoning (Assistant/modelHistory.js)
+      messages: await convertToModelMessages(historyForModel(validated.data), {
+        tools: aiTools,
+      }),
       tools: aiTools,
       toolApproval: toolApprovalFor(tools, approval),
       experimental_toolApprovalSecret: approvalSecret(),
@@ -171,6 +187,9 @@ router.post(
         // Without it a new reply has the ID "" in the saved conversation,
         // and the panel drops a message with no ID when it is reopened
         generateMessageId: generateId,
+        onError: chatErrorText,
+        // Tool errors keep their own text: the model reads it again next time
+        redactToolErrors: false,
         // The finished reply saves the conversation (a stopped one too); a
         // summary of it follows in the background (see Assistant/summary.js)
         onEnd: ({ messages: all }) =>

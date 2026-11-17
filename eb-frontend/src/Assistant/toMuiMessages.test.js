@@ -192,3 +192,14 @@ test("a message whose reasoning is all empty gets no reasoning row", () => {
   );
   expect(message.parts.map((part) => part.type)).toEqual(["text"]);
 });
+
+test("an assistant message with nothing to show is left out unless it is still arriving", () => {
+  const messages = [
+    { id: "u", role: "user", parts: [{ type: "text", text: "Hi" }] },
+    { id: "a", role: "assistant", parts: [] },
+    { id: "u2", role: "user", parts: [{ type: "text", text: "Again" }] },
+    { id: "a2", role: "assistant", parts: [] },
+  ];
+  expect(toMuiMessages(messages, false).map((message) => message.id)).toEqual(["u", "u2"]);
+  expect(toMuiMessages(messages, true).map((message) => message.id)).toEqual(["u", "u2", "a2"]);
+});

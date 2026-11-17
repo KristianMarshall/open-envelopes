@@ -66,10 +66,19 @@ const mergeReasoning = (parts) => {
  * @param {boolean} isStreaming - whether the last one is still arriving
  */
 export const toMuiMessages = (messages, isStreaming) =>
-  messages.map(({ id, role, parts, metadata }, index) => ({
-    id,
-    role,
-    parts: mergeReasoning(parts).map(toMuiPart).filter(Boolean),
-    metadata,
-    status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
-  }));
+  messages
+    .map(({ id, role, parts, metadata }, index) => ({
+      id,
+      role,
+      parts: mergeReasoning(parts).map(toMuiPart).filter(Boolean),
+      metadata,
+      status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
+    }))
+    // A reply that failed before it said anything would be an empty bubble
+    // (the error shows below the chat); one still arriving stays
+    .filter(
+      (message) =>
+        message.role !== "assistant" ||
+        message.parts.length > 0 ||
+        message.status === "streaming",
+    );
