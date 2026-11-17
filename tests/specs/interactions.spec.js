@@ -677,9 +677,9 @@ test("a split is undone and redone as one step", { tag: "@transactions" }, async
   await halved;
   const { insertId } = await (await created).json();
   await expect(page.getByText(/of 36$/)).toBeVisible();
-  expect(await shop()).toMatchObject({ transactionAmt: -63.17, transactionMemo: `${before.transactionMemo}(split)` });
+  expect(await shop()).toMatchObject({ transactionAmt: -63.17, transactionMemo: `${before.transactionMemo} (split)` });
   const other = (await transactions()).find((t) => t.transactionID === insertId);
-  expect(other).toMatchObject({ transactionAmt: -63.17, transactionMemo: `${before.transactionMemo}(split)`, categoryID: before.categoryID });
+  expect(other).toMatchObject({ transactionAmt: -63.17, transactionMemo: `${before.transactionMemo} (split)`, categoryID: before.categoryID });
 
   // Both halves go with one Undo, with the new row still being edited
   await undoRedo(page, "Undo", "DELETE");
@@ -3140,7 +3140,8 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await page.waitForTimeout(500);
     ownTab.request.destroy();
     otherTab.request.destroy();
-    expect(ownTab.received).toEqual([]);
+    // Only the stream's keep-alive comments (": ping"), no events
+    expect(ownTab.received.join("")).not.toContain("data:");
     await page.reload();
     await expect(page.getByText(/of 4$/)).toBeVisible();
   });
@@ -3724,9 +3725,9 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
     const select = page.locator("#category-select"); // by id: with the menu open the page is aria-hidden
     // Nothing excluded: the field says so, and its label stays above the outline
-    await expect(select).toHaveText("All Categories");
+    await expect(select).toHaveText("None");
     await expect(page.locator("#category-select-label")).toHaveClass(/MuiInputLabel-shrink/);
-    await expect(page.locator("fieldset legend")).toHaveText("Filter Categories");
+    await expect(page.locator("fieldset legend")).toHaveText("Exclude envelopes");
 
     await select.click();
     const options = page.getByRole("listbox").getByRole("option");
@@ -3749,7 +3750,7 @@ test.describe("account reports", { tag: "@account-reports" }, () => {
     await options.first().click();
     await cleared;
     await expect(page).not.toHaveURL(/filterCategories/);
-    await expect(select).toHaveText("All Categories");
+    await expect(select).toHaveText("None");
     await expect(options.first()).toHaveText("Select all");
 
     // A single category makes the toggle partial: "Select all" again
@@ -4048,7 +4049,7 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     let text;
     if (["Chequing", "Savings", "Cash"].includes(name)) text = await sidebarItem(page, name).innerText();
     else {
-      await page.getByRole("button", { name: "toggle-right-sidebar" }).tap();
+      await page.getByRole("button", { name: "Envelope balances" }).tap();
       text = await sidebarItem(page, name).innerText();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("heading", { name: "Envelopes" })).toBeHidden();
@@ -4397,7 +4398,7 @@ test.describe("Envelope Transfer list view on a phone", { tag: "@envelope-transf
   test("cards show a transfer, and the dialog adds, edits and deletes one with undo", async ({ page }) => {
     test.slow();
     await page.goto("/envelope-transfer");
-    await expect(firstCard(page)).toContainText("→");
+    await expect(firstCard(page)).toContainText("From ");
     // No column headers, no selection checkboxes and no bulk delete in list view
     await expect(page.getByRole("columnheader")).toHaveCount(0);
     await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -4425,9 +4426,9 @@ test.describe("Envelope Transfer list view on a phone", { tag: "@envelope-transf
 
     // Today is the newest date, so the card is first
     const added = card(page, insertId);
-    await expect(added).toContainText("Available to Budget → Vacation");
+    await expect(added).toContainText("Vacation");
     await expect(added).toContainText("$12.50");
-    await expect(added).toContainText("Dec 20 · Phone transfer");
+    await expect(added).toContainText("Dec 20 · From Available to Budget · Phone transfer");
     await expect(firstCard(page)).toHaveAttribute("data-id", String(insertId));
     expect(await apiTransfer(page, insertId)).toMatchObject({
       catTranDate: "2022-12-20",
@@ -5190,7 +5191,7 @@ test("a conversation survives a reload and can be reopened, renamed and deleted"
   await panel.getByRole("button", { name: "New chat" }).click();
   await expect(done).toHaveCount(0);
   await openList();
-  await list.getByRole("button", { name: /^add vendor Saved Vendor \d/ }).first().click();
+  await list.getByRole("button", { name: /^add vendor Saved Vendor \w{3}, / }).first().click();
   await expect(done).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 
@@ -5201,12 +5202,12 @@ test("a conversation survives a reload and can be reopened, renamed and deleted"
   await rename.getByRole("textbox", { name: "Title" }).fill("Saved chat");
   await rename.getByRole("button", { name: "Save" }).click();
   await expect(rename).toBeHidden();
-  await expect(list.getByRole("button", { name: /^Saved chat \d/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Saved chat \w{3}, / })).toBeVisible();
   expect(await saved()).toBeUndefined();
 
   // Delete it: it leaves the list, and the open conversation becomes a new chat
   await page.getByRole("button", { name: "Delete Saved chat" }).click();
-  await expect(list.getByRole("button", { name: /^Saved chat \d/ })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^Saved chat \w{3}, / })).toHaveCount(0);
   await expect(done).toHaveCount(0);
   expect((await getJson(page, "assistant/conversations")).some((one) => one.title === "Saved chat")).toBe(false);
 });
@@ -5241,7 +5242,7 @@ test("the assistant remembers a note without asking, and Settings lists, edits a
   // Settings lists it; edit its text and kind
   await page.goto("/settings/assistant");
   await expect(memory.getByText("keep answers short")).toBeVisible();
-  await memory.getByRole("button", { name: `Edit note ${note.memoryID}` }).click();
+  await memory.getByRole("button", { name: "Edit note: keep answers short" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit note" });
   await dialog.getByLabel("Kind").click();
   await page.getByRole("option", { name: "fact" }).click();
@@ -5260,7 +5261,7 @@ test("the assistant remembers a note without asking, and Settings lists, edits a
   await expect(memory.getByText("pays the card in full")).toBeVisible();
 
   // Delete it
-  await memory.getByRole("button", { name: `Delete note ${note.memoryID}` }).click();
+  await memory.getByRole("button", { name: "Delete note: pays the card in full" }).click();
   await expect(memory.getByText("No notes yet.")).toBeVisible();
   expect(await notes()).toEqual([]);
 });

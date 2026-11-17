@@ -23,7 +23,7 @@ import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
 import packageInfo from "../../../package.json";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
-function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
+function TopBar({ setSidebarOpen, sidebarOpen }) {
   const location = useLocation();
   const theme = useTheme();
   // The Accounts panel is beside the page from this width (RightSidebar)
@@ -109,10 +109,11 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
             routes.Transactions,
             routes.catTran,
           ].includes(location.pathname) && (
-            <Tooltip title="Toggle Envelope Sidebar" enterDelay={750}>
+            <Tooltip title="Show or hide envelope balances" enterDelay={750}>
               <IconButton
                 color="inherit"
-                aria-label="toggle-right-sidebar"
+                aria-label="Envelope balances"
+                aria-expanded={rightSidebarOpen}
                 onClick={() => {
                   setRightSidebarOpen(!rightSidebarOpen);
                   if (isSmall) setSidebarOpen(false);
@@ -131,12 +132,7 @@ function TopBar({ setSidebarOpen, sidebarOpen, darkMode, setDarkMode }) {
           )}
         </Toolbar>
       </AppBar>
-      <AccountMenu
-        anchorEl={anchorEl}
-        setAnchorEl={setAnchorEl}
-        setDarkMode={setDarkMode}
-        darkMode={darkMode}
-      />
+      <AccountMenu anchorEl={anchorEl} setAnchorEl={setAnchorEl} />
     </>
   );
 }

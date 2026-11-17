@@ -154,3 +154,41 @@ test("a message's reasoning parts become one part where the first was", () => {
   ]);
   expect(message.parts[0].data).toEqual({ texts: ["**First**\nlooking", "Second"] });
 });
+
+test("reasoning with no text is left out", () => {
+  const [message] = toMuiMessages(
+    [
+      {
+        id: "a4",
+        role: "assistant",
+        parts: [
+          { type: "reasoning", text: "" },
+          { type: "reasoning", text: "Checking\nmore" },
+          { type: "reasoning", text: "  " },
+          { type: "text", text: "Done." },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts[0].data).toEqual({ texts: ["Checking\nmore"] });
+  expect(message.parts.map((part) => part.type)).toEqual(["data-reasoning", "text"]);
+});
+
+test("a message whose reasoning is all empty gets no reasoning row", () => {
+  const [, message] = toMuiMessages(
+    [
+      { id: "u", role: "user", parts: [{ type: "text", text: "Hi" }] },
+      {
+        id: "a6",
+        role: "assistant",
+        parts: [
+          { type: "reasoning", text: "" },
+          { type: "text", text: "Done." },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(message.parts.map((part) => part.type)).toEqual(["text"]);
+});

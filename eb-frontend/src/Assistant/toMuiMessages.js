@@ -46,13 +46,16 @@ const toMuiPart = (part) => {
   return part;
 };
 
+// Some providers (Azure's GPT models) send reasoning with no text; a step
+// with nothing to read is left out, and so is the row when no step has text
 const mergeReasoning = (parts) => {
-  const texts = parts.filter((p) => p.type === "reasoning").map((p) => p.text);
-  if (texts.length === 0) return parts;
+  const texts = parts
+    .filter((p) => p.type === "reasoning" && p.text.trim())
+    .map((p) => p.text);
   let placed = false;
   return parts.flatMap((part) => {
     if (part.type !== "reasoning") return [part];
-    if (placed) return [];
+    if (placed || texts.length === 0) return [];
     placed = true;
     return [{ type: "data-reasoning", id: "reasoning", data: { texts } }];
   });

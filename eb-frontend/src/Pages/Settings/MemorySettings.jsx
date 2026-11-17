@@ -76,12 +76,12 @@ export function MemorySettings({ memory }) {
                 sx={{ alignItems: "flex-start", gap: 1 }}
                 secondaryAction={
                   <Stack direction="row">
-                    <Button aria-label={`Edit note ${note.memoryID}`} onClick={() => setEditing(note)}>
+                    <Button aria-label={`Edit note: ${note.memoryText}`} onClick={() => setEditing(note)}>
                       Edit
                     </Button>
                     <Button
                       color="error"
-                      aria-label={`Delete note ${note.memoryID}`}
+                      aria-label={`Delete note: ${note.memoryText}`}
                       onClick={() => change({ method: "DELETE", url: `assistant/memory/${note.memoryID}` })}
                     >
                       Delete

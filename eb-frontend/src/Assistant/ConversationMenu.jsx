@@ -132,7 +132,8 @@ export default function ConversationMenu({
                 <ListItemText
                   primary={conversation.title}
                   secondary={DateTime.fromISO(conversation.updated).toLocaleString(
-                    DateTime.DATETIME_SHORT,
+                    // Like the app's dates ("Mon, 16 Nov 2026"), with the time
+                    DateTime.DATETIME_MED_WITH_WEEKDAY,
                   )}
                   slotProps={{ primary: { noWrap: true } }}
                 />

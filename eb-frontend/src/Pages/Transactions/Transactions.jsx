@@ -90,7 +90,7 @@ async function splitTransactionRow(row, apiRef) {
 
   const memo = currentRow.transactionMemo?.includes("(split)")
     ? currentRow.transactionMemo
-    : (currentRow.transactionMemo || "") + "(split)";
+    : [currentRow.transactionMemo, "(split)"].filter(Boolean).join(" ");
   const half = Number((currentRow.transactionAmt / 2).toFixed(2));
 
   const original = { ...currentRow, newRow: false };

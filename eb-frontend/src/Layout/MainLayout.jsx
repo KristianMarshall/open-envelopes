@@ -2,7 +2,6 @@ import { Outlet, useLoaderData, useRevalidator } from "react-router";
 import {
   Box,
   CssBaseline,
-  createTheme,
   ThemeProvider,
   Toolbar,
   useMediaQuery,
@@ -12,10 +11,10 @@ import {
 import { AdapterLuxon, LocalizationProvider } from "#mui-x/datePickers";
 import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Container } from "@mui/system";
 import { StateContext } from "../Context";
-import mainTheme from "../Theme/MainTheme";
+import appTheme from "../Theme/MainTheme";
 import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { tabId } from "../utils/tabId";
@@ -46,24 +45,12 @@ export default function MainLayout() {
   useEffect(() => observePageWidth(mainRef.current), []);
 
   const { userError, assistantEnabled } = useLoaderData();
-  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
-  const [darkMode, setDarkMode] = useState(prefersDarkMode);
   const [snackbar, setSnackbar] = useState(null);
   const [loginOpen, setLoginOpen] = useState(userError ? true : false);
   const [density, setDensity] = useGridDensity();
   const [assistantOpen, setAssistantOpen] = useState(false);
 
-  const theme = useMemo(
-    () =>
-      createTheme({
-        palette: {
-          mode: darkMode ? "dark" : "light",
-        },
-        ...mainTheme,
-      }),
-    [darkMode]
-  );
-  const isLarger = useMediaQuery(theme.breakpoints.up("lg"));
+  const isLarger = useMediaQuery(appTheme.breakpoints.up("lg"));
   const [sidebarOpen, setSidebarOpen] = useState(isLarger);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(isLarger);
 
@@ -151,7 +138,7 @@ export default function MainLayout() {
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
-      <ThemeProvider theme={theme}>
+      <ThemeProvider theme={appTheme} noSsr disableTransitionOnChange>
         <StateContext
           value={{
             rightSidebarOpen,
@@ -171,8 +158,6 @@ export default function MainLayout() {
             <TopBar
               sidebarOpen={sidebarOpen}
               setSidebarOpen={setSidebarOpen}
-              darkMode={darkMode}
-              setDarkMode={setDarkMode}
             />
             <Sidebar
               sidebarOpen={sidebarOpen}

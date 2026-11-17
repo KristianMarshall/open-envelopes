@@ -278,19 +278,20 @@ export default function AccountReports() {
             width: { xs: "100%", sm: "auto" },
           }}
         >
-          <InputLabel id="category-select-label" shrink>Filter Categories</InputLabel>
+          {/* The picked envelopes are left out of the activity chart */}
+          <InputLabel id="category-select-label" shrink>Exclude envelopes</InputLabel>
           <Select
             labelId="category-select-label"
             id="category-select"
             multiple
             autoWidth
             value={categorySelect}
-            label="Filter Categories"
+            label="Exclude envelopes"
             displayEmpty
-            input={<OutlinedInput label="Filter Categories" notched />}
+            input={<OutlinedInput label="Exclude envelopes" notched />}
             renderValue={(selected) =>
               selected.length === 0
-                ? "All Categories"
+                ? "None"
                 : selected.length === categories.length
                   ? "All excluded"
                   : selected

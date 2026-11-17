@@ -14,22 +14,22 @@ const row = {
 };
 const date = shortDate("2022-12-05");
 
-test("the title says where the money went, the details when and why", () => {
+test("the title says where the money went, the details when, from where and why", () => {
   expect(transferCardText(row, categoryMap)).toEqual({
-    title: "Available to Budget → Rent",
-    details: `${date} · Auto Transfer 1`,
+    title: "Rent",
+    details: `${date} · From Available to Budget · Auto Transfer 1`,
   });
 });
 
-test("without a memo the details are the date", () => {
+test("without a memo the details are the date and the source", () => {
   for (const catTranMemo of [null, undefined, ""])
     expect(transferCardText({ ...row, catTranMemo }, categoryMap).details).toBe(
-      date,
+      `${date} · From Available to Budget`,
     );
 });
 
 test("an envelope that can't be found is named as unknown", () => {
   expect(
     transferCardText({ ...row, toCategoryID: 404 }, categoryMap).title,
-  ).toBe("Available to Budget → Unknown envelope");
+  ).toBe("Unknown envelope");
 });

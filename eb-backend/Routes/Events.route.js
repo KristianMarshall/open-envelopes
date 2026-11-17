@@ -6,6 +6,16 @@ const router = express.Router();
 
 let clients = [];
 
+// A proxy closes a stream that stays quiet (SWAG after 240 seconds), and the
+// page clears its undo history when the stream reopens, so a comment line
+// keeps it busy. The first one also gets the gzipped stream's first bytes
+// out at once, so the page's `open` fires on connect.
+const PING_MS = 30_000;
+const ping = (res) => {
+  res.write(": ping\n\n");
+  res.flush();
+};
+
 router.get("/events", (req, res) => {
   const allowedOrigins = process.env.CORS_ORIGIN.split(",");
   const origin = req.headers.origin;
@@ -18,6 +28,8 @@ router.get("/events", (req, res) => {
     Connection: "keep-alive",
   });
   res.flushHeaders();
+  ping(res);
+  const pingTimer = setInterval(() => ping(res), PING_MS);
 
   // Each tab sends its own ID; fall back to the session for clients without one
   clients.push({
@@ -27,6 +39,7 @@ router.get("/events", (req, res) => {
 
   // If the client closes the connection, stop sending events
   req.on("close", () => {
+    clearInterval(pingTimer);
     clients = clients.filter((client) => client.res !== res);
   });
 });

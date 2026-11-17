@@ -152,7 +152,7 @@ test("envelope balances sidebar", { tag: "@layout" }, async ({ page }, testInfo)
   // Open on wide screens, a drawer on narrow ones
   const startsOpen = device.width >= RIGHT_SIDEBAR_OPEN_FROM;
   const envelopes = page.getByRole("heading", { name: "Envelopes" });
-  await press(page.getByRole("button", { name: "toggle-right-sidebar" }), device);
+  await press(page.getByRole("button", { name: "Envelope balances" }), device);
   if (startsOpen) await expect(envelopes).toBeHidden();
   else await expect(envelopes).toBeVisible();
   await expectScreenshot(page, testInfo, startsOpen ? "envelopes-closed" : "envelopes-open");

@@ -46,7 +46,7 @@ import {
 } from "ai";
 import { DateTime } from "luxon";
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useRevalidator } from "react-router";
 import {
   ChatBox,
   ChatComposerSendButton,
@@ -107,6 +107,14 @@ const partRenderers = {
 const sendAutomaticallyWhen = (options) =>
   lastAssistantMessageIsCompleteWithApprovalResponses(options) ||
   lastAssistantMessageIsCompleteWithToolCalls(options);
+
+// Memory has no SSE events: after a reply that saved, changed or deleted a
+// note, the page's loaders run again so Settings > Memory shows it
+const MEMORY_TOOLS = ["tool-remember", "tool-update_memory", "tool-forget"];
+const changedMemory = (message) =>
+  message.parts.some(
+    (part) => MEMORY_TOOLS.includes(part.type) && part.state === "output-available",
+  );
 
 // Starter prompts, shown by ChatBox while the conversation is empty; a click
 // fills the composer, so the user can change it before sending
@@ -212,14 +220,20 @@ export default function AssistantPanel({ open, onClose }) {
   const contentRef = useRef(null);
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
+  const revalidator = useRevalidator();
+  const revalidatorRef = useRef(revalidator);
   useEffect(() => {
     navigateRef.current = navigate;
+    revalidatorRef.current = revalidator;
   });
   const chat = useChat({
     id: conversation.id,
     messages: conversation.messages,
     transport,
     sendAutomaticallyWhen,
+    onFinish: ({ message }) => {
+      if (changedMemory(message)) revalidatorRef.current.revalidate();
+    },
     onToolCall: ({ toolCall }) => {
       if (!isBrowserTool(toolCall.toolName)) return;
       const answer = { tool: toolCall.toolName, toolCallId: toolCall.toolCallId };

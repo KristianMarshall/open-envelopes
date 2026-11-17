@@ -1,3 +1,5 @@
+import { createTheme } from "@mui/material";
+
 const mainTheme = {
   breakpoints: {
     values: {
@@ -47,4 +49,12 @@ const mainTheme = {
   },
 };
 
-export default mainTheme;
+// Light and dark schemes: Material UI follows the device's setting until the
+// user picks one (Settings > Display or the account menu), and keeps that
+// choice in localStorage. Wrap with `<ThemeProvider theme={appTheme} noSsr>`.
+const appTheme = createTheme({
+  colorSchemes: { light: true, dark: true },
+  ...mainTheme,
+});
+
+export default appTheme;

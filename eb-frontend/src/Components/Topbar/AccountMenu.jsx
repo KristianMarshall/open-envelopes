@@ -5,7 +5,7 @@ import {
   PersonAdd,
   Settings,
 } from "@mui/icons-material";
-import { Menu, MenuItem, ListItemIcon } from "@mui/material";
+import { Menu, MenuItem, ListItemIcon, useColorScheme } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import Register from "../../Pages/Login/attestation-register";
 import { use } from "react";
@@ -13,13 +13,11 @@ import { Link } from "react-router";
 import { routes } from "../../Routes/routes";
 import { StateContext } from "../../Context";
 
-export default function AccountMenu({
-  anchorEl,
-  setAnchorEl,
-  darkMode,
-  setDarkMode,
-}) {
+export default function AccountMenu({ anchorEl, setAnchorEl }) {
   const { setLoginOpen, setSnackbar } = use(StateContext);
+  // Saved by Material UI (also chosen in Settings > Display)
+  const { mode, systemMode, setMode } = useColorScheme();
+  const darkMode = (mode === "system" ? systemMode : mode) === "dark";
 
   const handleClose = () => {
     setAnchorEl(null);
@@ -57,7 +55,7 @@ export default function AccountMenu({
       <MenuItem
         onClick={() => {
           handleClose();
-          setDarkMode(!darkMode);
+          setMode(darkMode ? "light" : "dark");
         }}
       >
         <ListItemIcon>

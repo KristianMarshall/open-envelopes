@@ -5,58 +5,58 @@ import {
   ListItemText,
   Tooltip,
 } from "@mui/material";
-import { NavLink } from "react-router";
+import { NavLink, useMatch, useResolvedPath } from "react-router";
 
+// One sidebar entry: the list item's button is the link itself, so it is one
+// Tab stop (NavLink also marks the current page with aria-current)
 export default function SidebarLink({
   sidebarRoute,
   sidebarOpen,
   setSidebarOpen,
   isSmall,
 }) {
+  const { pathname } = useResolvedPath(sidebarRoute.path);
+  // The Dashboard ("/") is current only on its own page, the others also on
+  // their sub-pages (Settings' tabs)
+  const isActive = !!useMatch({ path: pathname, end: pathname === "/" });
+
   return (
-    <NavLink
-      to={sidebarRoute.path}
-      onClick={() => {
-        if (isSmall) setSidebarOpen(false);
-      }}
-      style={{
-        textDecoration: "none",
-        color: "inherit",
-      }}
-    >
-      {({ isActive }) => (
-        <ListItem disablePadding sx={{ display: "block" }}>
-          <Tooltip
-            title={sidebarRoute.name}
-            placement="right"
-            disableHoverListener={sidebarOpen}
-            arrow
+    <ListItem disablePadding sx={{ display: "block" }}>
+      <Tooltip
+        title={sidebarRoute.name}
+        placement="right"
+        disableHoverListener={sidebarOpen}
+        arrow
+      >
+        <ListItemButton
+          component={NavLink}
+          nativeButton={false}
+          to={sidebarRoute.path}
+          onClick={() => {
+            if (isSmall) setSidebarOpen(false);
+          }}
+          selected={isActive}
+          sx={{
+            minHeight: 48,
+            justifyContent: isSmall || sidebarOpen ? "initial" : "center",
+            px: 2.5,
+          }}
+        >
+          <ListItemIcon
+            sx={{
+              minWidth: 0,
+              mr: isSmall || sidebarOpen ? 3 : "auto",
+              justifyContent: "center",
+            }}
           >
-            <ListItemButton
-              selected={isActive}
-              sx={{
-                minHeight: 48,
-                justifyContent: isSmall || sidebarOpen ? "initial" : "center",
-                px: 2.5,
-              }}
-            >
-              <ListItemIcon
-                sx={{
-                  minWidth: 0,
-                  mr: isSmall || sidebarOpen ? 3 : "auto",
-                  justifyContent: "center",
-                }}
-              >
-                {sidebarRoute.icon}
-              </ListItemIcon>
-              <ListItemText
-                primary={sidebarRoute.name}
-                sx={{ opacity: isSmall || sidebarOpen ? 1 : 0 }}
-              />
-            </ListItemButton>
-          </Tooltip>
-        </ListItem>
-      )}
-    </NavLink>
+            {sidebarRoute.icon}
+          </ListItemIcon>
+          <ListItemText
+            primary={sidebarRoute.name}
+            sx={{ opacity: isSmall || sidebarOpen ? 1 : 0 }}
+          />
+        </ListItemButton>
+      </Tooltip>
+    </ListItem>
   );
 }

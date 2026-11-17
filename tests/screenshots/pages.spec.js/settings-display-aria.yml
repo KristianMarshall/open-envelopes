@@ -7,6 +7,9 @@
     - tab "Connected apps"
     - tab "Display" [selected]
   - heading "Display" [level=2]
+  - text: Theme
+  - combobox "Theme": System
+  - paragraph: System follows this device's light or dark setting. Saved on this device only.
   - text: Row density
   - combobox "Row density": Compact
   - paragraph: The height of the rows in every table. Saved on this device only.

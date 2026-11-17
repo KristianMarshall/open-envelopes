@@ -187,7 +187,7 @@ test("account reports toolbar lines up on a small screen", { tag: tagsFor("accou
   await openPage(page, pageNamed("account-reports"));
 
   const main = page.getByRole("main");
-  const categories = await main.getByRole("combobox", { name: "Filter Categories" }).boundingBox();
+  const categories = await main.getByRole("combobox", { name: "Exclude envelopes" }).boundingBox();
   const options = await main.getByRole("group", { name: "Chart options" }).boundingBox();
   const prevMonth = await main.getByRole("button", { name: "Previous month" }).boundingBox();
   await expect(main.getByRole("combobox", { name: "Filter Accounts" })).toHaveCount(0);
@@ -264,7 +264,7 @@ test.describe("navigation", { tag: "@layout" }, () => {
     // Open by default on wide screens, a drawer behind the top bar's button
     // on narrow ones
     const heading = page.getByRole("heading", { name: "Envelopes" });
-    const toggle = page.getByRole("button", { name: "toggle-right-sidebar" });
+    const toggle = page.getByRole("button", { name: "Envelope balances" });
     const wasOpen = await heading.isVisible();
     if (!wasOpen) await press(toggle, device);
     try {
