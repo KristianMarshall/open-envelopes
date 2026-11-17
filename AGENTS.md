@@ -280,6 +280,7 @@ One history for the whole app (plan and reasons: `docs/global-undo.md`), in `src
 ### Authentication
 
 - Passkeys via `@simplewebauthn/server` (`Services/passkey.service.js`) and `@simplewebauthn/browser` (`Pages/Login/`)
+- `GET /api/register/open` (public) answers `{ open }`, true only while the `user` table is empty (`isRegistrationOpen`, which `registrationOptions` also uses); `Login.jsx` asks once on mount: when open it starts in Register mode with a short hint, when closed it hides the Register link, and while loading or on failure it shows the usual Sign In page
 - Legacy credentials fall back to `passport-fido2-webauthn` when the passkey options response returns `legacy: true`; Passport also manages the session (`req.login`)
 - Any 401 from `fetchWrapper` (so loaders too), except the `login/*` and `register/*` calls, runs the handler `MainLayout` registers with `setSignedOutHandler` (`utils/api.js`): it opens the sign-in dialog, which closes the event stream, and signing in revalidates the page the user was on. A refused event stream asks `/api/user`, whose 401 does the same. The route `Error` page renders nothing for a 401
 - MySQL-backed sessions with 1-week cookie max-age

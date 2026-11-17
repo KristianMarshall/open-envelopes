@@ -222,6 +222,8 @@ test.describe("signed out", { tag: "@login" }, () => {
   test("sign-in dialog", async ({ page }, testInfo) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
+    // The page has asked whether registration is open and hidden the link
+    await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
     await expectScreenshot(page, testInfo, "sign-in");
   });
 });

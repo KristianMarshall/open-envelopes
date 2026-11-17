@@ -46,8 +46,8 @@ async function addSavedPasskey(page) {
 }
 
 async function submitLoginForm(page, email, { register = false } = {}) {
-  await page.getByRole("heading", { name: "Sign In" }).waitFor();
-  if (register) await page.getByRole("button", { name: "Register" }).click();
+  // On an install with no account the page opens in Register mode by itself
+  await page.getByRole("heading", { name: register ? "Register" : "Sign In" }).waitFor();
   await page.getByLabel("Email or Username").fill(email);
   await page.getByRole("button", { name: "Submit" }).click();
   await page.getByLabel("Email or Username").waitFor({ state: "detached" });

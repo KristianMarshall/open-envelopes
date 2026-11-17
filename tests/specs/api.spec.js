@@ -251,6 +251,10 @@ test.describe("creating", () => {
   });
 });
 
+test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
+  expect(await getJson(request, "register/open")).toEqual({ open: false });
+});
+
 test.describe("Got Paid", { tag: "@envelope-transfer" }, () => {
   test("refuses a missing or invalid date", async ({ request }) => {
     const before = await getJson(request, "envelope-transfer");

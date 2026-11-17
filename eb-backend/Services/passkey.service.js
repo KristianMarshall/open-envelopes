@@ -33,6 +33,16 @@ function authenticateSession(req, user) {
 }
 
 class PasskeyService {
+  /** Registration is open only while no user exists */
+  isRegistrationOpen = async () => {
+    const userCount = await querySql("SELECT COUNT(*) AS count FROM user;");
+    return Number(userCount[0].count) === 0;
+  };
+
+  registrationOpen = asyncHandler(async (req, res) => {
+    res.json({ open: await this.isRegistrationOpen() });
+  });
+
   registrationOptions = asyncHandler(async (req, res) => {
     let userID = null;
     let userEmail = String(req.body?.email || "").trim();
@@ -71,8 +81,7 @@ class PasskeyService {
         "SELECT userID FROM user WHERE userEmail = ?;",
         [userEmail]
       );
-      const userCount = await querySql("SELECT COUNT(*) AS count FROM user;");
-      if (existingUsers.length > 0 || Number(userCount[0].count) > 0) {
+      if (existingUsers.length > 0 || !(await this.isRegistrationOpen())) {
         throw new ApiError(401, "Sign in before registering another passkey");
       }
     }
