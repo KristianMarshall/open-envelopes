@@ -183,7 +183,8 @@ INSERT INTO timeOptions VALUES
 (0, 'Monthly', 		12),
 (0, 'Bi-Weekly',	26),
 (0, 'Weekly', 		52),
-(0, 'Daily', 		365);
+(0, 'Daily', 		365),
+(0, 'Semi-Monthly',	24);
 
 -- categoryID, categoryName, categoryHidden, categoryDeleted, categoryBudget, categoryTime, categoryDate, catGroupID
 INSERT INTO category VALUES 

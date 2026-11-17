@@ -251,6 +251,11 @@ test.describe("creating", () => {
   });
 });
 
+test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { tag: "@settings" }, async ({ request }) => {
+  const names = (await getJson(request, "settings/timeOptions")).map((option) => `${option.timeOpName} ${option.timeOpLength}`);
+  expect(names).toEqual(["Yearly 1", "Monthly 12", "Semi-Monthly 24", "Bi-Weekly 26", "Weekly 52", "Daily 365"]);
+});
+
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
   expect(await getJson(request, "register/open")).toEqual({ open: false });
 });

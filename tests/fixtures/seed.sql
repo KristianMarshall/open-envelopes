@@ -6,7 +6,7 @@
 -- Built-in rows from setupDatabase.sql:
 --   catGroup 1 'Built-in', 2 'No Group'
 --   category 1 'Available to Budget', 2 'Account Transfer'
---   timeOptions 1 Yearly, 2 Monthly, 3 Bi-Weekly, 4 Weekly, 5 Daily
+--   timeOptions 1 Yearly, 2 Monthly, 3 Bi-Weekly, 4 Weekly, 5 Daily, 6 Semi-Monthly
 
 -- A $2,100 paycheque every two weeks, so auto transfers split each budget
 -- over two paycheques a month
