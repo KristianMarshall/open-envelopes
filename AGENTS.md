@@ -294,6 +294,8 @@ One history for the whole app (plan and reasons: `docs/global-undo.md`), in `src
 **Frontend (.env):** `VITE_APP_BACKEND_URL`, `VITE_APP_BACKEND_PORT`, `VITE_APP_PORT`; optional `VITE_MUI_LICENSE_KEY` (MUI X license key; never commit one, and like any `VITE_` variable it ends up in the bundle)
 **Root (.env):** Used by the docker-compose files (`VITE_APP_PORT`, `BACKEND_PORT`, `MYSQL_*`, etc.); they also pass `VITE_MUI_LICENSE_KEY` to the frontend image build as a build arg (optional). The compose files pass the backend only the variables they list (the `.env` file isn't in the image): a new backend variable must be added to the `backend` environment of `docker-compose.yml`, `docker-compose-prod.yml` and `docker-compose-localDb.yml` as `NAME: ${NAME:-}` (the backend treats an empty value as unset), and set in the stack's variables in Portainer; the assistant's, MCP's and the rate limits' are there
 
+**Self-hosting** (plan: `docs/self-hosting.md`): `README.md` is for someone installing the app, `docs/guide.md` (screenshots in `docs/images/`, taken from the demo data) for someone using it. A self-hosted install runs `docker-compose-localDb.yml` (MariaDB 12.0.2 in the stack, defaults for everything but `SESSION_SECRET` and `MYSQL_ROOT_PASSWORD`, only the frontend's port published) with the root `.env` that `scripts/setup.sh` makes from `.env.example` (random secrets; it never overwrites an existing `.env`). `eb-backend/.env.example` and `eb-frontend/.env.example` are for development. A new variable goes in `.env.example` too, and a change to setup is checked from a fresh `git clone` with only the README's commands. `.dockerignore` keeps `.env*` out of the images.
+
 ### File Organization
 
 ```

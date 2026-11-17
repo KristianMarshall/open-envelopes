@@ -1,6 +1,8 @@
 # Self-hosting: from clone to a running app
 
 Plan, 17 Nov 2026. Our first user outside the team runs their own copy.
+Built in v2.19.4 (17 Nov 2026); AGENTS.md ("Self-hosting", under
+Environment Variables) says where things are.
 
 ## Goal
 
@@ -127,6 +129,16 @@ register at `http://localhost:3000`, add an account and a transaction,
 restart the stack and sign in again. Then the demo data step on a second
 clone, which also gives the guide its screenshots. This is the acceptance test; anything I had to do that the README
 doesn't say is a bug in the README.
+
+## Found while checking it
+
+- The `/login` page crashed right after a successful sign-in or
+  registration (it has no dialog to close); it now goes to the Dashboard.
+- The sign-in dialog stays mounted, so it now asks whether registration is
+  open each time it opens (after the first account is made it would still
+  have offered Register).
+- A new database's first start logged an SQL error stack for the
+  `schemaVersion` table it was about to create; that check no longer logs.
 
 ## Not in scope
 
