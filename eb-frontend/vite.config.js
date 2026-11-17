@@ -22,6 +22,12 @@ export default defineConfig(({ command, mode }) => {
           "safari-pinned-tab.svg",
         ],
         manifest: manifestConfig,
+        workbox: {
+          // The service worker answers other navigations with the app's
+          // index.html; these are the backend's (an assistant image opened in
+          // a tab, the OAuth sign-in pages), so they go to the network
+          navigateFallbackDenylist: [/^\/api\//, /^\/mcp/, /^\/oauth\//, /^\/\.well-known\//],
+        },
       }),
     ],
     resolve: {

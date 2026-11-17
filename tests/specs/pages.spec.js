@@ -379,6 +379,9 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       // The mock model throws; the route sends its message, not "An error occurred."
       await expect(panel(page).getByRole("alert")).toContainText("The assistant failed: mock model failure");
       await expect(panel(page).getByRole("alert")).not.toContainText("failed: The assistant failed");
+      // Shown just above the composer
+      const [alert, input] = await Promise.all([panel(page).getByRole("alert").boundingBox(), panel(page).getByRole("textbox").boundingBox()]);
+      expect(alert.y + alert.height).toBeLessThanOrEqual(input.y);
     });
   });
 

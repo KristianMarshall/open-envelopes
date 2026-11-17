@@ -52,6 +52,7 @@ import { createContext, use, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useRevalidator } from "react-router";
 import {
   ChatBox,
+  chatComposerClasses,
   ChatComposerSendButton,
   ChatComposerToolbar,
   ChatMessageContent,
@@ -205,6 +206,30 @@ function MessageContentWithUsage(props) {
         </Typography>
       )}
     </>
+  );
+}
+
+// The panel's alerts and the Approve all bar, shown just above the composer
+const NoticesContext = createContext(null);
+
+// The thread's root (ChatBox's `conversationRoot` slot): MUI's own styles
+// plus the notices after the messages; `order` keeps the composer below them
+const threadStyles = {
+  display: "flex",
+  flexDirection: "column",
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  overflow: "hidden",
+  [`& > .${chatComposerClasses.root}`]: { order: 1 },
+};
+// eslint-disable-next-line no-unused-vars -- MUI's slot state, not a DOM attribute
+function ThreadRoot({ children, ownerState, ...props }) {
+  return (
+    <Box {...props} sx={threadStyles}>
+      {children}
+      {use(NoticesContext)}
+    </Box>
   );
 }
 
@@ -376,6 +401,7 @@ export default function AssistantPanel({ open, onClose }) {
       composerSendButton: isStreaming ? StopButton : ChatComposerSendButton,
       composerToolbar: ComposerToolbar,
       messageContent: MessageContentWithUsage,
+      conversationRoot: ThreadRoot,
     }),
     [isStreaming],
   );
@@ -440,6 +466,24 @@ export default function AssistantPanel({ open, onClose }) {
       (totals.cost !== null ? ` · ${formatCost(totals.cost)}` : "")
     : "";
 
+  const notices = (
+    <>
+      {!isStreaming && (
+        <ApproveAllBar
+          approvalIDs={waitingApprovals(chat.messages)}
+          onRespond={adapter.addToolApprovalResponse}
+        />
+      )}
+      {(attachError || chat.error) && (
+        <Alert
+          severity="error"
+          onClose={() => (attachError ? setAttachError(null) : chat.clearError())}
+        >
+          {attachError ?? errorText(chat.error)}
+        </Alert>
+      )}
+    </>
+  );
   const content = (
     <Box
       ref={contentRef}
@@ -524,41 +568,29 @@ export default function AssistantPanel({ open, onClose }) {
         </IconButton>
       </Stack>
       <UsageContext value={usageByMessage}>
-        <ChatBox
-          adapter={adapter}
-          messages={messages}
-          partRenderers={partRenderers}
-          slots={slots}
-          slotProps={slotProps}
-          suggestions={suggestions}
-          features={{
-            attachments: attachmentsAllowed
-              ? {
-                  acceptedMimeTypes: IMAGE_TYPES,
-                  maxFileCount: MAX_ATTACHMENTS,
-                  onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
-                }
-              : false,
-            conversationHeader: false,
-            suggestions: !hasMessages,
-          }}
-          sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
-        />
+        <NoticesContext value={notices}>
+          <ChatBox
+            adapter={adapter}
+            messages={messages}
+            partRenderers={partRenderers}
+            slots={slots}
+            slotProps={slotProps}
+            suggestions={suggestions}
+            features={{
+              attachments: attachmentsAllowed
+                ? {
+                    acceptedMimeTypes: IMAGE_TYPES,
+                    maxFileCount: MAX_ATTACHMENTS,
+                    onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
+                  }
+                : false,
+              conversationHeader: false,
+              suggestions: !hasMessages,
+            }}
+            sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
+          />
+        </NoticesContext>
       </UsageContext>
-      {!isStreaming && (
-        <ApproveAllBar
-          approvalIDs={waitingApprovals(chat.messages)}
-          onRespond={adapter.addToolApprovalResponse}
-        />
-      )}
-      {(attachError || chat.error) && (
-        <Alert
-          severity="error"
-          onClose={() => (attachError ? setAttachError(null) : chat.clearError())}
-        >
-          {attachError ?? errorText(chat.error)}
-        </Alert>
-      )}
     </Box>
   );
 

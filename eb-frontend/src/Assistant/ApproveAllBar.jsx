@@ -1,4 +1,4 @@
-// Under the chat while the newest reply has two or more changes waiting:
+// Above the composer while the newest reply has two or more changes waiting:
 // "Approve all" or "Deny all" answers every card at once. Each answer goes
 // through the panel's `onRespond` (useChat's addToolApprovalResponse), the
 // same as a card's own button, so useChat sends one continuation once the
@@ -30,17 +30,23 @@ export default function ApproveAllBar({ approvalIDs, onRespond }) {
             size="small"
             disabled={busy}
             onClick={() => respondAll(true)}
+            sx={{ whiteSpace: "nowrap" }}
           >
             Approve all
           </Button>
-          <Button size="small" disabled={busy} onClick={() => respondAll(false)}>
+          <Button
+            size="small"
+            disabled={busy}
+            onClick={() => respondAll(false)}
+            sx={{ whiteSpace: "nowrap" }}
+          >
             Deny all
           </Button>
         </Stack>
       }
       sx={{ alignItems: "center" }}
     >
-      {approvalIDs.length} changes are waiting
+      {approvalIDs.length} changes waiting
     </Alert>
   );
 }

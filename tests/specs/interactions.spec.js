@@ -4895,10 +4895,13 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
 
   test("several waiting changes are denied or approved all at once", async ({ page }) => {
     await open(page);
-    const bar = panel(page).getByRole("alert").filter({ hasText: "changes are waiting" });
+    const bar = panel(page).getByRole("alert").filter({ hasText: "changes waiting" });
 
     await ask(page, "add vendors Batch One and Batch Two");
-    await expect(bar).toHaveText(/2 changes are waiting/);
+    await expect(bar).toHaveText(/2 changes waiting/);
+    // Just above the composer, where it stays in sight
+    const [barBox, input] = await Promise.all([bar.boundingBox(), panel(page).getByRole("textbox").boundingBox()]);
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(input.y);
     await bar.getByRole("button", { name: "Deny all" }).click();
     await expect(panel(page).getByText("Okay, I did not change anything.")).toBeVisible();
     await expect(bar).toHaveCount(0);
