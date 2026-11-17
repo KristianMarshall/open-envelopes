@@ -136,6 +136,10 @@ message.
 
 ## Known limits
 
+- Pasting an image into the text box (v2.19.1) is ours: MUI X Chat only
+  takes files from its attach button. `PasteImagesTextArea.jsx` applies the
+  same type and count rules and calls the composer's `addAttachment`.
+
 - A failed shrink or upload clears the composer (MUI X Chat empties it
   when the message is sent), so the user picks the images and types the
   text again; the alert says what went wrong.

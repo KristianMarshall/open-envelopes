@@ -5308,8 +5308,8 @@ test("the assistant draws a chart in the chat", { tag: "@assistant" }, async ({ 
 
 // Images: an attached image is shrunk and uploaded, the message carries its
 // URL, the model gets it (the mock says how many it sees), and the saved
-// conversation shows it again after a reload. Deleting the conversation
-// deletes the image. A 2x2 PNG keeps it fast.
+// conversation shows it again after a reload. A pasted image is attached the
+// same way. Deleting the conversation deletes the image. A 2x2 PNG keeps it fast.
 test("an image attached in the chat reaches the model and comes back after a reload", { tag: "@assistant" }, async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Assistant" });
   const image = panel.getByRole("img", { name: "receipt.png" });
@@ -5347,6 +5347,18 @@ test("an image attached in the chat reaches the model and comes back after a rel
   await page.getByRole("button", { name: "Open assistant" }).click();
   await expect(image).toBeVisible();
   await expect.poll(loaded).toBe(true);
+
+  // A pasted image (a screenshot) is attached like a picked one
+  await panel.getByRole("textbox").evaluate((textarea, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([bytes], "pasted.png", { type: "image/png" }));
+    textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, png.toString("base64"));
+  await panel.getByRole("textbox").fill("and this one");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(panel.getByText("I see 1 image(s).")).toHaveCount(2);
+  await expect(panel.getByRole("img", { name: "pasted.png" })).toBeVisible();
 
   // Deleting the conversation deletes its image
   const response = await page.request.delete(`/api/assistant/conversations/${(await saved()).id}`);

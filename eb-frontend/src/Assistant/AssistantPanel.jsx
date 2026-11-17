@@ -19,6 +19,8 @@
 // is kept in localStorage, so a reload reopens it, and the header's history
 // button lists the saved ones (ConversationMenu). Switching makes `useChat` a
 // new chat (its `id` changes) that starts from the saved messages.
+// Images can be attached (a model with vision) or pasted (PasteImagesTextArea);
+// the adapter shrinks and uploads them before sending.
 // From 600px the panel is a drawer beside the page (resizable, at most 60% of
 // the window), below that a full-screen dialog.
 import { AddComment, Check, Close, History, Settings, Stop } from "@mui/icons-material";
@@ -67,6 +69,7 @@ import {
   storeConversationID,
 } from "./conversationChoice";
 import ModelPicker from "./ModelPicker";
+import PasteImagesTextArea from "./PasteImagesTextArea";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
 import useAssistantUndo from "./useAssistantUndo";
@@ -366,6 +369,7 @@ export default function AssistantPanel({ open, onClose }) {
   );
   const slots = useMemo(
     () => ({
+      composerInput: PasteImagesTextArea,
       composerSendButton: isStreaming ? StopButton : ChatComposerSendButton,
       composerToolbar: ComposerToolbar,
       messageContent: MessageContentWithUsage,
