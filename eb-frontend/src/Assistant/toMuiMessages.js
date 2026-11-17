@@ -9,6 +9,9 @@
 // which ChartPartRenderer draws; until its input has arrived it has no part.
 // A message's reasoning parts become one `data-reasoning` part holding their
 // texts, where the first one was (ReasoningPartRenderer lists them).
+// An attached image (a `file` part) has a URL like /api/assistant/attachments/<id>,
+// which becomes the backend's full URL so the image loads in development too.
+import { apiUrl } from "../utils/api";
 import { toolLabel } from "./toolLabels";
 
 // A change's summary already says what will happen, so it is the whole title
@@ -20,6 +23,9 @@ const toolTitle = (toolName, input) => {
 };
 
 const toMuiPart = (part) => {
+  if (part.type === "file" && part.url.startsWith("/api/")) {
+    return { ...part, url: apiUrl(part.url.slice("/api/".length)) };
+  }
   if (part.type === "tool-show_chart") {
     return part.state === "input-streaming"
       ? null

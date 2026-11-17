@@ -1,4 +1,10 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+
+// utils/api.js reads window.location when it loads, and the tests run in Node
+vi.hoisted(() => {
+  globalThis.window = { location: { origin: "http://localhost" } };
+});
+
 import { toMuiMessages } from "./toMuiMessages";
 import { toolLabel } from "./toolLabels";
 
@@ -202,4 +208,30 @@ test("an assistant message with nothing to show is left out unless it is still a
   ];
   expect(toMuiMessages(messages, false).map((message) => message.id)).toEqual(["u", "u2"]);
   expect(toMuiMessages(messages, true).map((message) => message.id)).toEqual(["u", "u2", "a2"]);
+});
+
+test("an attached image's /api URL becomes the backend's full URL", () => {
+  const [user] = toMuiMessages(
+    [
+      {
+        id: "u2",
+        role: "user",
+        parts: [
+          { type: "text", text: "this receipt" },
+          {
+            type: "file",
+            mediaType: "image/png",
+            filename: "receipt.png",
+            url: "/api/assistant/attachments/abc",
+          },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(user.parts[1]).toMatchObject({
+    type: "file",
+    filename: "receipt.png",
+    url: expect.stringMatching(/^https?:\/\/.+\/api\/assistant\/attachments\/abc$/),
+  });
 });
