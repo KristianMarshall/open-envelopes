@@ -1,8 +1,9 @@
 // Makes a picked image small enough to upload (the server takes at most 2 MB)
 // and to send to a model: the long edge is cut to 1568px (what the models
-// read anyway) and the file recompressed in a web worker with
-// browser-image-compression. The AssistantPanel's adapter calls
-// `shrinkImage(file)` for each attachment before `uploadAttachment`.
+// read anyway) and the file recompressed with browser-image-compression, on
+// the main thread (its web worker would load the library from a CDN). The
+// AssistantPanel's adapter calls `shrinkImage(file)` for each attachment
+// before `uploadAttachment`.
 // `planShrink` holds the decisions and is unit-tested.
 import imageCompression from "browser-image-compression";
 
@@ -32,7 +33,7 @@ export const shrinkImage = async (file) => {
     maxSizeMB: 1.5,
     maxWidthOrHeight: 1568,
     initialQuality: 0.85,
-    useWebWorker: true,
+    useWebWorker: false,
     fileType: file.type,
   });
 };

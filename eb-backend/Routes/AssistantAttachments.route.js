@@ -57,6 +57,9 @@ router.get(
       parseId(req.params.id, "That image doesn't exist."),
     );
     res.set("Cache-Control", "private, max-age=31536000, immutable");
+    // helmet's default (same-origin) would hide it from a page on another
+    // port of the same host: the Vite dev server calling the backend directly
+    res.set("Cross-Origin-Resource-Policy", "same-site");
     res.type(image.mediaType).send(image.data);
   }),
 );

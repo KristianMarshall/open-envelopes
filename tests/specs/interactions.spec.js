@@ -5305,3 +5305,51 @@ test("the assistant draws a chart in the chat", { tag: "@assistant" }, async ({ 
   const [chartBox, panelBox] = await Promise.all([chart.boundingBox(), panel.boundingBox()]);
   expect(chartBox.x + chartBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
 });
+
+// Images: an attached image is shrunk and uploaded, the message carries its
+// URL, the model gets it (the mock says how many it sees), and the saved
+// conversation shows it again after a reload. Deleting the conversation
+// deletes the image. A 2x2 PNG keeps it fast.
+test("an image attached in the chat reaches the model and comes back after a reload", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const image = panel.getByRole("img", { name: "receipt.png" });
+  const loaded = () => image.evaluate((img) => img.complete && img.naturalWidth > 0);
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==",
+    "base64",
+  );
+
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByLabel("Upload file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: png });
+  await panel.getByRole("textbox").fill("what is on this receipt");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(panel.getByText("I see 1 image(s).")).toBeVisible();
+  await expect(image).toBeVisible();
+  await expect.poll(loaded).toBe(true);
+
+  // Saved with the upload's URL, not the bytes
+  const saved = async () => (await getJson(page, "assistant/conversations")).find((one) => one.title === "what is on this receipt");
+  let url;
+  await expect
+    .poll(async () => {
+      const found = await saved();
+      const conversation = found ? await getJson(page, `assistant/conversations/${found.id}`) : { messages: [] };
+      url = conversation.messages.flatMap((message) => message.parts).find((part) => part.type === "file")?.url;
+      return url ?? "";
+    })
+    .toMatch(/^\/api\/assistant\/attachments\/\d+$/);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(image).toBeVisible();
+  await expect.poll(loaded).toBe(true);
+
+  // Deleting the conversation deletes its image
+  const response = await page.request.delete(`/api/assistant/conversations/${(await saved()).id}`);
+  expect(response.ok()).toBe(true);
+  expect((await page.request.get(url)).status()).toBe(404);
+});
