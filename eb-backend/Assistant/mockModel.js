@@ -4,6 +4,7 @@
 //   a read tool's result     -> answers in text, saying how many items came back
 //   a denied tool call       -> says nothing was changed
 //   a change's result        -> says it was made
+//   "add vendors <a> and <b>" -> calls create_vendor twice, in one step
 //   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
 //   "delete vendor <id>"     -> calls delete_vendor
 //   "remember <text>"        -> calls remember with kind preference (no approval)
@@ -38,9 +39,9 @@ const textChunks = (text) => [
 
 // One step with one or more calls: [[toolName, input], ...]
 const callChunks = (calls) => [
-  ...calls.map(([toolName, input]) => ({
+  ...calls.map(([toolName, input], index) => ({
     type: "tool-call",
-    toolCallId: `mock-${toolName}-${Date.now()}`,
+    toolCallId: `mock-${toolName}-${Date.now()}-${index}`,
     toolName,
     input: JSON.stringify(input),
   })),
@@ -77,6 +78,14 @@ const script = (prompt) => {
   if (/boom/i.test(text)) throw new Error("mock model failure");
   const note = /^remember (.+)/i.exec(text);
   if (note) return toolChunks("remember", { kind: "preference", text: note[1] });
+  const addTwo = /add vendors (.+) and (.+)/i.exec(text);
+  if (addTwo)
+    return callChunks(
+      addTwo.slice(1).map((name) => [
+        "create_vendor",
+        { summary: `Add the vendor ${name}`, vendorName: name },
+      ]),
+    );
   const add = /add vendor (.+)/i.exec(text);
   if (add)
     return toolChunks("create_vendor", {

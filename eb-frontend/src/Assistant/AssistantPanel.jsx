@@ -11,7 +11,8 @@
 // Changes wait for Approve or Deny on the tool's card: `useChat` posts the
 // continuation itself once every approval in the last message is answered
 // (the adapter forwards MUI's Approve and Deny to it), and the setting in the
-// header menu ("Ask before changes") is saved on the server.
+// header menu ("Ask before changes") is saved on the server. With several
+// changes waiting, ApproveAllBar answers them all at once.
 // The composer has a model picker (several models can be set up in Settings)
 // and the header shows the conversation's tokens and estimated cost, from the
 // usage each reply carries in its metadata (see usage.js).
@@ -60,6 +61,7 @@ import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
+import ApproveAllBar from "./ApproveAllBar";
 import { isBrowserTool, runBrowserTool } from "./browserTools";
 import ChartPartRenderer from "./ChartPartRenderer";
 import ConversationMenu from "./ConversationMenu";
@@ -73,6 +75,7 @@ import PasteImagesTextArea from "./PasteImagesTextArea";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
 import useAssistantUndo from "./useAssistantUndo";
+import { waitingApprovals } from "./waitingApprovals";
 import {
   MAX_DRAWER_VW,
   publishAssistantDrawerWidth,
@@ -542,6 +545,12 @@ export default function AssistantPanel({ open, onClose }) {
           sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
         />
       </UsageContext>
+      {!isStreaming && (
+        <ApproveAllBar
+          approvalIDs={waitingApprovals(chat.messages)}
+          onRespond={adapter.addToolApprovalResponse}
+        />
+      )}
       {(attachError || chat.error) && (
         <Alert
           severity="error"

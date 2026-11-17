@@ -4893,6 +4893,31 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
     expect(await vendorID(page, "Denied Vendor")).toBeUndefined();
   });
 
+  test("several waiting changes are denied or approved all at once", async ({ page }) => {
+    await open(page);
+    const bar = panel(page).getByRole("alert").filter({ hasText: "changes are waiting" });
+
+    await ask(page, "add vendors Batch One and Batch Two");
+    await expect(bar).toHaveText(/2 changes are waiting/);
+    await bar.getByRole("button", { name: "Deny all" }).click();
+    await expect(panel(page).getByText("Okay, I did not change anything.")).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    expect(await vendorID(page, "Batch One")).toBeUndefined();
+
+    await ask(page, "add vendors Batch Three and Batch Four");
+    await bar.getByRole("button", { name: "Approve all" }).click();
+    await expect(panel(page).getByText("Done, the change was made.")).toBeVisible();
+    await expect(vendorRow(page, "Batch Three")).toBeVisible();
+    await expect(vendorRow(page, "Batch Four")).toBeVisible();
+    await expect(bar).toHaveCount(0);
+
+    // Leave the vendors as they were
+    for (const name of ["Batch Three", "Batch Four"]) {
+      const response = await page.request.delete("/api/vendor", { data: { vendorID: await vendorID(page, name) } });
+      expect(response.ok()).toBe(true);
+    }
+  });
+
   test("with Ask before changes off, the change happens without a card", async ({ page }) => {
     await open(page);
     await setAskFirst(page, false);
