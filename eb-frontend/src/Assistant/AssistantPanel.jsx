@@ -76,7 +76,10 @@ import {
   readAssistantDrawerWidth,
 } from "./assistantDrawerWidth";
 import DrawerResizeHandle from "./DrawerResizeHandle";
+import ImagePartRenderer from "./ImagePartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
+import { IMAGE_TYPES, shrinkImage } from "./shrinkImage";
+import { uploadAttachment } from "./uploadAttachment";
 import {
   conversationTotals,
   formatCost,
@@ -100,7 +103,11 @@ const messageContent = {
 const partRenderers = {
   "data-reasoning": ReasoningPartRenderer,
   "data-chart": ChartPartRenderer,
+  file: ImagePartRenderer,
 };
+
+const MAX_ATTACHMENTS = 4;
+const ATTACHMENT_RULES = `Attach JPEG, PNG, WebP or GIF images, at most ${MAX_ATTACHMENTS}.`;
 
 // The conversation continues by itself after the user's Approve or Deny and
 // after the browser tools' outputs were added
@@ -260,6 +267,8 @@ export default function AssistantPanel({ open, onClose }) {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [models, setModels] = useState([]);
   const [choice, setChoice] = useState(storedModelID);
+  // Why the last attachment couldn't be sent (shrinking or uploading failed)
+  const [attachError, setAttachError] = useState(null);
   useEffect(() => {
     if (!open) return;
     fetchWrapper({ url: "assistant" })
@@ -273,6 +282,7 @@ export default function AssistantPanel({ open, onClose }) {
   const modelID = models.some((model) => model.id === choice)
     ? choice
     : (models[0]?.id ?? "");
+  const attachmentsAllowed = models.find((model) => model.id === modelID)?.vision;
   const changeModel = (newID) => {
     storeModelID(newID);
     setChoice(newID);
@@ -312,15 +322,32 @@ export default function AssistantPanel({ open, onClose }) {
   });
   const adapter = useMemo(
     () => ({
-      sendMessage: async ({ message, signal }) => {
+      sendMessage: async ({ message, attachments, signal }) => {
         const text = message.parts
           .map((part) => (part.type === "text" ? part.text : ""))
           .join("");
         const onAbort = () => chatRef.current.stop();
         signal.addEventListener("abort", onAbort, { once: true });
+        setAttachError(null);
         try {
+          // The images go up first; one that fails sends nothing
+          let files;
+          if (attachments?.length > MAX_ATTACHMENTS) {
+            setAttachError(ATTACHMENT_RULES);
+            return emptyStream();
+          }
+          try {
+            files = await Promise.all(
+              (attachments ?? []).map(async ({ file }) =>
+                uploadAttachment(await shrinkImage(file)),
+              ),
+            );
+          } catch (error) {
+            setAttachError(error.message);
+            return emptyStream();
+          }
           // A failed request doesn't reject: it sets chat.error, shown below
-          await chatRef.current.sendMessage({ text });
+          await chatRef.current.sendMessage({ text, files });
         } finally {
           signal.removeEventListener("abort", onAbort);
         }
@@ -498,16 +525,25 @@ export default function AssistantPanel({ open, onClose }) {
           slotProps={slotProps}
           suggestions={suggestions}
           features={{
-            attachments: false,
+            attachments: attachmentsAllowed
+              ? {
+                  acceptedMimeTypes: IMAGE_TYPES,
+                  maxFileCount: MAX_ATTACHMENTS,
+                  onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
+                }
+              : false,
             conversationHeader: false,
             suggestions: !hasMessages,
           }}
           sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
         />
       </UsageContext>
-      {chat.error && (
-        <Alert severity="error" onClose={() => chat.clearError()}>
-          {errorText(chat.error)}
+      {(attachError || chat.error) && (
+        <Alert
+          severity="error"
+          onClose={() => (attachError ? setAttachError(null) : chat.clearError())}
+        >
+          {attachError ?? errorText(chat.error)}
         </Alert>
       )}
     </Box>

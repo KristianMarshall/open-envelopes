@@ -30,6 +30,7 @@
     "@simplewebauthn/browser": "^14",
     "ai": "7.0.173",
     "base64url": "^3.0.1",
+    "browser-image-compression": "2.0.2",
     "fast-formula-parser": "^1.0.19",
     "luxon": "^3.7.2",
     "react": "^19.3.1",

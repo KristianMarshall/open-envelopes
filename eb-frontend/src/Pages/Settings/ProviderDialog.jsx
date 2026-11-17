@@ -6,9 +6,11 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   MenuItem,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from "@mui/material";
@@ -26,6 +28,7 @@ const newModel = () => ({
   modelLabel: "",
   prices: ["", "", ""],
   reasoningEffort: "",
+  vision: true,
 });
 
 const modelToForm = (model) => ({
@@ -34,6 +37,7 @@ const modelToForm = (model) => ({
   modelName: model.modelName,
   modelLabel: model.modelLabel,
   reasoningEffort: model.modelReasoningEffort ?? "",
+  vision: Boolean(model.modelVision),
   prices: [model.modelPriceInput, model.modelPriceOutput, model.modelPriceCached].map(
     (price) => (price === null ? "" : String(price)),
   ),
@@ -94,6 +98,7 @@ export default function ProviderDialog({ provider, canStoreKeys, onClose, onSave
         ...(model.modelID ? { modelID: model.modelID } : {}),
         modelName: model.modelName.trim(),
         modelLabel: model.modelLabel.trim() || model.modelName.trim(),
+        modelVision: model.vision,
         modelPriceInput: toPrice(model.prices[0]),
         modelPriceOutput: toPrice(model.prices[1]),
         modelPriceCached: toPrice(model.prices[2]),
@@ -213,6 +218,15 @@ export default function ProviderDialog({ provider, canStoreKeys, onClose, onSave
                   />
                 ))}
               </Stack>
+              <FormControlLabel
+                label="Accepts images"
+                control={
+                  <Switch
+                    checked={model.vision}
+                    onChange={(e) => changeModel(index, { vision: e.target.checked })}
+                  />
+                }
+              />
               {kind === "openai-compatible" && (
                 <TextField
                   select
