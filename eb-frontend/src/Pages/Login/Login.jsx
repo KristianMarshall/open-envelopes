@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   Avatar,
@@ -14,6 +14,7 @@ import LoginApi from "./assertion-login";
 import { useRevalidator } from "react-router";
 import Register from "./attestation-register";
 import { Stack } from "@mui/system";
+import { fetchWrapper } from "../../utils/api";
 
 const style = {
   position: "absolute",
@@ -32,6 +33,22 @@ export default function Login({ open = true, setOpen }) {
   const login = useMemo(() => new LoginApi(), []);
   const [email, setEmail] = useState("");
   const [register, setRegister] = useState(false);
+  // Whether no account exists yet; unknown (null) while asking or if that fails
+  const [registrationOpen, setRegistrationOpen] = useState(null);
+
+  useEffect(() => {
+    let ignore = false;
+    fetchWrapper({ url: "register/open" })
+      .then(({ open }) => {
+        if (ignore) return;
+        setRegistrationOpen(open);
+        if (open) setRegister(true);
+      })
+      .catch(() => {}); // Keep the usual Sign In page
+    return () => {
+      ignore = true;
+    };
+  }, []);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -94,6 +111,11 @@ export default function Login({ open = true, setOpen }) {
               gap: 2,
             }}
           >
+            {registrationOpen && (
+              <Typography variant="body2">
+                No account yet: register with a passkey to start your budget.
+              </Typography>
+            )}
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
               fullWidth
@@ -114,13 +136,15 @@ export default function Login({ open = true, setOpen }) {
             >
               Submit
             </Button>
-            <Button
-              onClick={() => setRegister(!register)}
-              variant="text"
-              color="primary"
-            >
-              {register ? "Sign in" : "Register"}
-            </Button>
+            {registrationOpen !== false && (
+              <Button
+                onClick={() => setRegister(!register)}
+                variant="text"
+                color="primary"
+              >
+                {register ? "Sign in" : "Register"}
+              </Button>
+            )}
           </Box>
         </Stack>
       </Box>

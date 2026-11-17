@@ -16,6 +16,8 @@ test("sign in, log out and sign back in with a passkey", { tag: "@login" }, asyn
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
+  // The page has asked whether registration is open and hidden the link
+  await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
   await expect(page).toHaveScreenshot("sign-in.png");
   // No event stream while signed out
   expect(streamRequests).toHaveLength(0);
@@ -98,12 +100,8 @@ test("an expired session opens the sign-in dialog, closes the stream and signing
 test("registration is closed once an account exists", { tag: "@login" }, async ({ page }) => {
   await page.goto("/");
   await page.getByRole("heading", { name: "Sign In" }).waitFor();
-  await page.getByRole("button", { name: "Register" }).click();
-  await page.getByLabel("Email or Username").fill("someone-else@example.com");
-  await page.getByRole("button", { name: "Submit" }).click();
-
-  await expect(page.getByRole("alert").filter({ hasText: "401" })).toHaveText(
-    "401: Sign in before registering another passkey",
-  );
-  await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
+  // The page asks the backend, which says no, and hides the link
+  await expect(page.getByRole("button", { name: "Submit" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+  await expect(page.getByText("No account yet")).toHaveCount(0);
 });

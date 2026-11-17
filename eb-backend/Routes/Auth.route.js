@@ -23,6 +23,7 @@ router.post(
 router.post("/api/login/public-key/challenge", auth.getChallengeFrom(store));
 router.post("/api/login/passkey/options", passkeys.authenticationOptions);
 router.post("/api/login/passkey/verify", passkeys.verifyAuthentication);
+router.get("/api/register/open", passkeys.registrationOpen);
 router.post("/api/register/passkey/options", passkeys.registrationOptions);
 router.post("/api/register/passkey/verify", passkeys.verifyRegistration);
 
