@@ -89,7 +89,9 @@ const connectDatabase = async () => {
   }
 
   try {
-    const dbSchemaVersionTable = await querySql(
+    // Not querySql: on a new database the missing table is expected, and its
+    // error log would look like a failure on the first start
+    const [dbSchemaVersionTable] = await pool.query(
       `SELECT * from schemaVersion ORDER BY version DESC`
     );
 

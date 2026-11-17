@@ -105,3 +105,13 @@ test("registration is closed once an account exists", { tag: "@login" }, async (
   await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
   await expect(page.getByText("No account yet")).toHaveCount(0);
 });
+
+// The /login page has no dialog to close: signing in there goes to the Dashboard
+test("signing in on the /login page goes to the Dashboard", { tag: "@login" }, async ({ page }) => {
+  const authenticator = await addSavedPasskey(page);
+  await page.goto("/login");
+  await submitLoginForm(page, TEST_USER_EMAIL);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(dashboardHeading(page)).toBeVisible();
+  await savePasskey(authenticator);
+});

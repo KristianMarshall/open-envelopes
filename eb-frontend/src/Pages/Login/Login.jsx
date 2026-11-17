@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import LoginApi from "./assertion-login";
-import { useRevalidator } from "react-router";
+import { useNavigate, useRevalidator } from "react-router";
 import Register from "./attestation-register";
 import { Stack } from "@mui/system";
 import { fetchWrapper } from "../../utils/api";
@@ -30,32 +30,39 @@ const style = {
 
 export default function Login({ open = true, setOpen }) {
   const revalidator = useRevalidator();
+  const navigate = useNavigate();
   const login = useMemo(() => new LoginApi(), []);
   const [email, setEmail] = useState("");
   const [register, setRegister] = useState(false);
-  // Whether no account exists yet; unknown (null) while asking or if that fails
+  // Whether no account exists yet; unknown (null) while asking or if that fails.
+  // Asked each time the dialog opens: MainLayout keeps it mounted, and the
+  // answer changes once the first account is registered
   const [registrationOpen, setRegistrationOpen] = useState(null);
 
   useEffect(() => {
+    if (!open) return;
     let ignore = false;
     fetchWrapper({ url: "register/open" })
-      .then(({ open }) => {
+      .then((answer) => {
         if (ignore) return;
-        setRegistrationOpen(open);
-        if (open) setRegister(true);
+        setRegistrationOpen(answer.open);
+        setRegister(answer.open);
       })
       .catch(() => {}); // Keep the usual Sign In page
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [open]);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // The dialog (MainLayout) closes and reloads the page's data; the /login
+  // page has no dialog to close, so it goes to the Dashboard
   const loginSuccess = useCallback(async () => {
+    if (!setOpen) return navigate("/");
     revalidator.revalidate();
     setOpen(false);
-  }, [setOpen, revalidator]);
+  }, [setOpen, revalidator, navigate]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
