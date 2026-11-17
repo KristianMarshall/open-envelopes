@@ -24,7 +24,7 @@
     "@mui/x-chat": "^9.0.0-alpha.22",
     "@mui/x-data-grid": "^9.17.0",
     "@mui/x-data-grid-premium": "^9.17.0",
-    "@mui/x-date-pickers": "^9.17.0",
+    "@mui/x-date-pickers": "^9.18.0",
     "@mui/x-date-pickers-pro": "^9.17.0",
     "@mui/x-license-pro": "^6.10.2",
     "@simplewebauthn/browser": "^14",
