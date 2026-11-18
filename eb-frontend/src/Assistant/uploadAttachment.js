@@ -1,4 +1,4 @@
-// Uploads one image for a chat message: the raw bytes go in the body (the
+// Uploads one image or CSV file for a chat message: the raw bytes go in the body (the
 // name in the query), and the answer is the file part the message carries.
 // fetchWrapper only sends JSON, so this does its own fetch and treats errors
 // the way it does (an ApiError with the server's message; a 401 means signed out).
@@ -6,8 +6,11 @@ import ApiError from "../utils/ApiError";
 import { apiUrl, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
 
+// What a browser may call a CSV file (Windows says application/vnd.ms-excel)
+export const CSV_TYPES = ["text/csv", "text/plain", "application/vnd.ms-excel"];
+
 /**
- * @param {File} file - an already shrunk image
+ * @param {File} file - an already shrunk image, or a CSV file as it is
  * @returns {Promise<{ type: "file", mediaType: string, filename: string, url: string }>}
  */
 export const uploadAttachment = async (file) => {
@@ -30,7 +33,7 @@ export const uploadAttachment = async (file) => {
     if (response.status === 401) notifySignedOut();
     throw new ApiError(
       response.status,
-      json.error || `Uploading the image failed (${response.status}).`,
+      json.error || `Uploading the file failed (${response.status}).`,
     );
   }
   return {

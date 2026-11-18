@@ -1,10 +1,12 @@
-// The images in the assistant's chat, the pure parts. A message holds an
-// image as a file part whose URL is an upload (/api/assistant/attachments/<id>,
-// see Routes/AssistantAttachments.route.js). The chat route checks the parts
-// with `checkImageParts`, loads the bytes of `modelImageIDs(...)` from the
-// database and sends the model `withModelImages(...)`: the newest few images
-// as data URLs, every other one as a line of text (to the model they would
-// cost tokens each turn). The saved conversation keeps the URLs.
+// The attachments in the assistant's chat, the pure parts: images and CSV
+// files. A message holds one as a file part whose URL is an upload
+// (/api/assistant/attachments/<id>, see Routes/AssistantAttachments.route.js).
+// The chat route checks the parts with `checkImageParts`, loads the bytes of
+// `modelImageIDs(...)` from the database and sends the model
+// `withModelImages(...)`: the newest few attachments in full (an image as a
+// data URL, a CSV as text; to a model without vision an image is a line of
+// text), every other one as a line of text (they would cost tokens each turn).
+// The saved conversation keeps the URLs.
 
 const MAX_IMAGES_PER_MESSAGE = 4;
 const MAX_IMAGES_FOR_MODEL = 4;
@@ -29,6 +31,22 @@ const sniffImageType = (bytes) => {
   )
     return "image/webp";
   return undefined;
+};
+
+const MAX_CSV_BYTES = 200 * 1024;
+const CSV_MEDIA_TYPE = "text/csv";
+// What a browser or a client may call a CSV file
+const CSV_UPLOAD_TYPES = [CSV_MEDIA_TYPE, "text/plain", "application/vnd.ms-excel"];
+
+/** True for an upload that is a text file: not empty, valid UTF-8, no NUL bytes */
+const isCsvText = (bytes) => {
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.includes(0)) return false;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /** The ID an attachment URL names, or undefined for any other URL */
@@ -67,13 +85,13 @@ const modelImageIDs = (messages) => [
 /**
  * The messages as the model gets them.
  * @param {Array} messages - UI messages whose file parts passed `checkImageParts`
- * @param {Map<number, {mediaType: string, base64: string}>} loaded - the
- *   newest images' data, by ID (an ID missing from it is no longer available)
+ * @param {Map<number, {mediaType: string, data: Buffer}>} loaded - the
+ *   newest attachments' bytes, by ID (an ID missing from it is no longer available)
  * @param {boolean} vision - false for a model that can't read images: then
- *   every image is text
+ *   every image is text (a CSV is text to every model)
  */
 const withModelImages = (messages, loaded, vision) => {
-  const seeable = new Set(vision ? modelImageIDs(messages) : []);
+  const seeable = new Set(modelImageIDs(messages));
   const textPart = (text) => ({ type: "text", text });
   return messages.map((message) => ({
     ...message,
@@ -81,21 +99,29 @@ const withModelImages = (messages, loaded, vision) => {
       if (!isFile(part)) return part;
       const id = attachmentID(part.url);
       if (!seeable.has(id))
-        return textPart(`[Image attached earlier: ${part.filename ?? "image"}]`);
+        return textPart(`[File attached earlier: ${part.filename ?? "file"}]`);
       const image = loaded.get(id);
-      if (!image) return textPart("[An image that is no longer available]");
+      if (!image) return textPart("[A file that is no longer available]");
+      if (image.mediaType === CSV_MEDIA_TYPE)
+        return textPart(`Attached file ${part.filename ?? "file"}:\n${image.data.toString("utf8")}`);
+      if (!vision)
+        return textPart(`[File attached earlier: ${part.filename ?? "file"}]`);
       return {
         type: "file",
         mediaType: image.mediaType,
         filename: part.filename,
-        url: `data:${image.mediaType};base64,${image.base64}`,
+        url: `data:${image.mediaType};base64,${image.data.toString("base64")}`,
       };
     }),
   }));
 };
 
 module.exports = {
+  MAX_CSV_BYTES,
+  CSV_MEDIA_TYPE,
+  CSV_UPLOAD_TYPES,
   sniffImageType,
+  isCsvText,
   attachmentID,
   checkImageParts,
   allImageIDs,

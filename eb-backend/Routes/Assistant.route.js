@@ -3,7 +3,7 @@
 // sends the whole conversation each time (the AI SDK's UI messages); the reply
 // streams back in the AI SDK's UI message stream, and the finished
 // conversation is saved (AssistantConversations.route.js lists it). See
-// docs/ai-assistant.md. A user message may hold images (file parts that name an
+// docs/ai-assistant.md. A user message may hold images or CSV files (file parts that name an
 // upload, see AssistantAttachments.route.js and Assistant/modelImages.js).
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
@@ -172,18 +172,14 @@ router.post(
     const abort = new AbortController();
     res.on("close", () => abort.abort());
 
-    // The newest images go to the model as data (a model without vision
-    // gets none); the conversation takes over the uploads
+    // The newest attachments go to the model; the conversation takes over the uploads
     const loadedImages = new Map(
       (
         await assistantAttachmentTable.getAttachments(
           userID,
-          model.vision ? modelImageIDs(validated.data) : [],
+          modelImageIDs(validated.data),
         )
-      ).map((row) => [
-        row.id,
-        { mediaType: row.mediaType, base64: row.data.toString("base64") },
-      ]),
+      ).map((row) => [row.id, { mediaType: row.mediaType, data: row.data }]),
     );
     await assistantAttachmentTable.claimAttachments(
       userID,

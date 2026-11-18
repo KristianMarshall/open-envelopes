@@ -439,6 +439,19 @@ test.describe("assistant images", { tag: "@assistant" }, () => {
     await expectRefused(await upload(request, png, "image/png", `?name=${"x".repeat(201)}`), /200 characters/, "long name");
   });
 
+  test("an upload sent as a CSV must be a UTF-8 text file", async ({ request }) => {
+    const message = /Attach a JPEG, PNG, WebP or GIF image, or a CSV file/;
+    await expectRefused(await upload(request, png, "text/csv"), message, "an image sent as a CSV");
+    await expectRefused(await upload(request, Buffer.from([0x61, 0xff, 0xfe, 0x62]), "text/csv"), message, "not UTF-8");
+    await expectRefused(await upload(request, Buffer.from("a,b\n1,2"), "image/png"), message, "a CSV sent as a PNG");
+  });
+
+  test("a CSV over 200 KB answers 413", async ({ request }) => {
+    const response = await upload(request, Buffer.alloc(201 * 1024, "a"), "text/csv");
+    expect(response.status()).toBe(413);
+    expect((await response.json()).error).toBe("That file is larger than 200 KB.");
+  });
+
   test("an image over 2 MB answers 413", async ({ request }) => {
     const big = Buffer.concat([png, Buffer.alloc(2.5 * 1024 * 1024)]);
     const response = await upload(request, big, "image/png");
