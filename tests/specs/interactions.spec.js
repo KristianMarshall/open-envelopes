@@ -3871,6 +3871,49 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     expect(await groupName()).toBe("Savings Goals");
   });
 
+  test("a new group is deleted from its row, undone and redone", async ({ page }) => {
+    await openBudgetConfig(page);
+    const groups = async () => (await getJson(page, "category/group")).map((group) => group.catGroupName);
+    const before = await groups();
+    expect(before).not.toContain("Scratch Group");
+
+    // Adding a group is a step of its own: Undo deletes it, Redo adds it again
+    await page.getByRole("button", { name: "Add Group" }).click();
+    await page.getByRole("textbox").fill("Scratch Group");
+    const created = waitForApi(page, "POST", "category/group");
+    await row(page, "Rent").getByRole("gridcell").first().click();
+    await created;
+    const scratch = page.getByRole("row", { name: /^Scratch Group/ });
+    await expect(scratch).toBeVisible();
+    expect(await groups()).toContain("Scratch Group");
+
+    await undoRedo(page, "Undo", "DELETE", "category/group");
+    await expect(page.getByRole("alert")).toHaveText("Undid: add group");
+    expect(await groups()).toEqual(before);
+    await expect(scratch).toHaveCount(0);
+
+    await undoRedo(page, "Redo", "POST", "category/group");
+    expect(await groups()).toContain("Scratch Group");
+    await expect(scratch).toBeVisible();
+
+    // The Delete action on the empty group's row; a group with envelopes has none
+    await expect(page.getByRole("row", { name: /^Housing/ }).getByRole("button", { name: "Delete group" })).toHaveCount(0);
+    const deleted = waitForApi(page, "DELETE", "category/group");
+    await scratch.getByRole("button", { name: "Delete group" }).click();
+    await deleted;
+    expect(await groups()).toEqual(before);
+    await expect(scratch).toHaveCount(0);
+
+    await undoRedo(page, "Undo", "POST", "category/group");
+    await expect(page.getByRole("alert")).toHaveText("Undid: delete group");
+    expect(await groups()).toContain("Scratch Group");
+    await expect(scratch).toBeVisible();
+
+    await undoRedo(page, "Redo", "DELETE", "category/group");
+    expect(await groups()).toEqual(before);
+    await expect(scratch).toHaveCount(0);
+  });
+
   // An envelope with no balance. With `used`, transfers in and out reference it
   // (so deleting it only marks it deleted) and are removed again afterwards.
   for (const used of [false, true]) {

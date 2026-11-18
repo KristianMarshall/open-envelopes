@@ -35,6 +35,7 @@ const LABELS = {
   delete_envelope: "Delete envelope",
   create_envelope_group: "Add envelope group",
   rename_envelope_group: "Rename envelope group",
+  delete_envelope_group: "Delete envelope group",
   create_account: "Add account",
   update_account: "Change account",
   delete_account: "Delete account",
