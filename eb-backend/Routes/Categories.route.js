@@ -70,6 +70,15 @@ router
         next(error);
       }
     })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      const result = await categoryTable.deleteCategoryGroup(
+        req.body?.catGroupID,
+        req.eventSourceID
+      );
+      res.send(result);
+    })
   );
 
 router.get(

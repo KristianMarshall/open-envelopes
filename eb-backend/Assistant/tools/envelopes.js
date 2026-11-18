@@ -217,13 +217,18 @@ module.exports = [
     description: "Adds an envelope group. Returns the new catGroupID.",
     input: z.object({ summary, catGroupName: z.string().max(255) }),
     readOnly: false,
-    run: async (group, ctx) => {
-      const result = await categoryTable.createCategoryGroup(
-        categoryTable.categoryGroupFromBody(group, true),
-        ctx.sourceID
-      );
-      return { catGroupID: result.insertId };
-    },
+    run: recorded(
+      "catGroup",
+      "create",
+      (_args, result) => result.catGroupID,
+      async (group, ctx) => {
+        const result = await categoryTable.createCategoryGroup(
+          categoryTable.categoryGroupFromBody(group, true),
+          ctx.sourceID
+        );
+        return { catGroupID: result.insertId };
+      }
+    ),
   },
   {
     name: "rename_envelope_group",
@@ -245,6 +250,25 @@ module.exports = [
           ctx.sourceID
         );
         return { catGroupID: group.catGroupID };
+      }
+    ),
+  },
+  {
+    name: "delete_envelope_group",
+    description:
+      "Deletes an envelope group. Only an empty one: move or delete its " +
+      "envelopes first (update_envelope with another catGroupID). " +
+      "catGroupID comes from list_envelope_groups.",
+    input: z.object({ summary, catGroupID: rowID("catGroupID") }),
+    readOnly: false,
+    destructive: true,
+    run: recorded(
+      "catGroup",
+      "delete",
+      (args) => args.catGroupID,
+      async ({ catGroupID }, ctx) => {
+        await categoryTable.deleteCategoryGroup(catGroupID, ctx.sourceID);
+        return { deleted: true };
       }
     ),
   },

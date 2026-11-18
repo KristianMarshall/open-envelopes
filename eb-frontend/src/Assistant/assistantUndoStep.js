@@ -3,7 +3,7 @@
 // after }], transferID? }`, rows as the database holds them) into a step for
 // the global undo history (`Undo/undoStack.js`), or undefined when nothing
 // changed. Pure: no React, no registry. The table is the undo resource's name.
-// Tools the backend doesn't record (accounts, added envelope groups) never
+// Tools the backend doesn't record (accounts) never
 // reach it, since the existing resources can't undo them.
 
 // An envelope group's resource saves the name as `categoryName` (it shares

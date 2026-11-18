@@ -77,6 +77,15 @@ test.describe("deletes", () => {
     await expectInvalidIdsRefused(request, "vendor", (vendorID) => ({ vendorID }), "vendor", (r) => r.vendorID);
     await expectInvalidIdsRefused(request, "category", (id) => ({ id }), "category", (r) => r.categoryID);
   });
+
+  test("an envelope group delete refuses invalid IDs, a missing group and a group with envelopes", { tag: "@settings" }, async ({ request }) => {
+    await expectInvalidIdsRefused(request, "category/group", (catGroupID) => ({ catGroupID }), "category/group", (r) => r.catGroupID);
+    const groups = await getJson(request, "category/group");
+    expect((await send(request, "DELETE", "category/group", { catGroupID: 999999 })).status()).toBe(404);
+    // Housing (3) has envelopes
+    await expectRefused(await send(request, "DELETE", "category/group", { catGroupID: 3 }), /Move or delete the envelopes/, "group with envelopes");
+    expect(await getJson(request, "category/group")).toEqual(groups);
+  });
 });
 
 test.describe("updates", () => {
@@ -223,6 +232,8 @@ test.describe("creating", () => {
     ["category", { categoryName: "API Envelope", categoryID: 3 }, /An envelope with this ID exists/],
     ["category/group", {}, /catGroupName is required/],
     ["category/group", { catGroupName: 5 }, /catGroupName must be text/],
+    // A group comes back under its old ID only when that ID is free (undoing a delete)
+    ["category/group", { catGroupName: "API Group", catGroupID: 3 }, /An envelope group with this ID exists/],
     ["vendor", {}, /vendorName is required/],
     ["vendor", { vendorName: " " }, /vendorName can't be empty/],
     ["vendor", { vendorName: "API Vendor", vendorID: -2 }, /vendorID must be a positive integer/],

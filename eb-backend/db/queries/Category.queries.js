@@ -1,7 +1,13 @@
 const { DateTime } = require("luxon");
 const ApiError = require("../../utils/ApiError");
 const { parseId } = require("../../utils/common");
-const { querySql, tableInsert, tableUpdate, tableDelete } = require("../db");
+const {
+  querySql,
+  tableInsert,
+  tableUpdate,
+  tableDelete,
+  transactionWrapper,
+} = require("../db");
 const { createCatTransfer } = require("./CategoryTransfer.queries");
 const {
   pickColumns,
@@ -172,7 +178,16 @@ async function deleteCategory(body, triggeringSessionID) {
   return { ...result, transferID };
 }
 
-function createCategoryGroup(catGroup, triggeringSessionID) {
+/** Creates a group. A given catGroupID re-creates a deleted one under its old ID (undoing a delete); an ID in use is refused. */
+async function createCategoryGroup(catGroup, triggeringSessionID) {
+  if (catGroup.catGroupID !== undefined) {
+    const [existing] = await querySql(
+      `SELECT catGroupID FROM ${categoryGroupTableName} WHERE catGroupID = ?;`,
+      [catGroup.catGroupID]
+    );
+    if (existing)
+      throw new ApiError(400, "An envelope group with this ID exists.");
+  }
   return tableInsert(categoryGroupTableName, catGroup, triggeringSessionID);
 }
 
@@ -184,6 +199,47 @@ function updateCategoryGroup(catGroup, triggeringSessionID) {
     "catGroupID",
     triggeringSessionID
   );
+}
+
+/**
+ * Deletes an envelope group. Only an empty one: envelopes that are only marked
+ * deleted are taken out of it first (the foreign key would refuse otherwise).
+ */
+async function deleteCategoryGroup(catGroupID, triggeringSessionID) {
+  parseId(catGroupID, "Invalid category group ID provided.");
+  let result;
+  await transactionWrapper(async (connection) => {
+    const [group] = await querySql(
+      `SELECT catGroupID FROM ${categoryGroupTableName} WHERE catGroupID = ?;`,
+      [catGroupID],
+      connection
+    );
+    if (!group) throw new ApiError(404, "Envelope group not found.");
+    const [{ envelopes }] = await querySql(
+      `SELECT COUNT(*) AS envelopes FROM ${categoryTableName}
+        WHERE catGroupID = ? AND categoryDeleted = 0;`,
+      [catGroupID],
+      connection
+    );
+    if (envelopes > 0)
+      throw new ApiError(
+        400,
+        "Move or delete the envelopes in this group first."
+      );
+    await querySql(
+      `UPDATE ${categoryTableName} SET catGroupID = NULL WHERE catGroupID = ?;`,
+      [catGroupID],
+      connection
+    );
+    result = await tableDelete(
+      categoryGroupTableName,
+      "catGroupID",
+      catGroupID,
+      triggeringSessionID,
+      connection
+    );
+  });
+  return result;
 }
 
 module.exports = {
@@ -198,4 +254,5 @@ module.exports = {
   deleteCategory,
   updateCategoryGroup,
   createCategoryGroup,
+  deleteCategoryGroup,
 };

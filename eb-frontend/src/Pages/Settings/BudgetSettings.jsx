@@ -115,7 +115,7 @@ export function BudgetSettings() {
     fetchRow: fetchCategoryRow,
   });
   // Undo and redo (the top bar): edits, added envelopes, deleted envelopes
-  // (also with the balance moved) and renamed groups (not an added group)
+  // (also with the balance moved), and added, renamed and deleted groups
   const history = useUndoGrid("category", apiRef, {
     getRowId: getBudgetRowId,
     isNewRow: isNewBudgetRow,
@@ -239,6 +239,26 @@ export function BudgetSettings() {
     }
   }
 
+  // Only an empty group can be deleted (the API refuses one with envelopes);
+  // a group that isn't saved yet is just removed
+  async function deleteHeader(row) {
+    try {
+      if (!row.newRow) {
+        await fetchWrapper({
+          method: "DELETE",
+          url: "category/group",
+          body: { catGroupID: row.catGroupID },
+        });
+        groupHistory.recordDelete(row);
+      }
+      apiRef.current.updateRows([{ ...row, _action: "delete" }]);
+      revalidator.revalidate();
+    } catch (error) {
+      console.warn(error);
+      setSnackbar({ children: error.message, severity: "error" });
+    }
+  }
+
   const handleClose = () => {
     setSelectedRow(null);
     setOpenDeleteDialog(false);
@@ -317,7 +337,7 @@ export function BudgetSettings() {
     {
       field: "Actions",
       type: "actions",
-      width: 45,
+      width: 80,
       renderCell: (params) => (
         <GridActionsCell {...params}>
           {params.row.header ? (
@@ -335,6 +355,16 @@ export function BudgetSettings() {
               }}
             />
           )}
+          {params.row.header &&
+            !sidebarRows.some(
+              (row) => !row.header && row.catGroupID === params.row.catGroupID,
+            ) && (
+              <GridActionsCellItem
+                icon={<Delete />}
+                label="Delete group"
+                onClick={() => deleteHeader(params.row)}
+              />
+            )}
         </GridActionsCell>
       ),
     },
@@ -378,9 +408,7 @@ export function BudgetSettings() {
               if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
                 if (updatedRow.header) {
                   const savedHeader = await updateHeader(updatedRow);
-                  // A new group can't be undone (no way to delete one)
-                  if (!originalRow.newRow)
-                    groupHistory.recordSave(savedHeader, originalRow);
+                  groupHistory.recordSave(savedHeader, originalRow);
                   return savedHeader;
                 }
                 const savedRow = await updateCategory(updatedRow);
