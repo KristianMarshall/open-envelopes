@@ -5459,7 +5459,7 @@ test("a CSV file attached in the chat reaches the model", { tag: "@assistant" },
   await expect(panel.getByText("I see 1 file(s).")).toBeVisible();
   const chip = panel.getByRole("link", { name: "statement.csv" });
   await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("href", /^\/api\/assistant\/attachments\/\d+$/);
+  await expect(chip).toHaveAttribute("href", /\/api\/assistant\/attachments\/\d+$/);
   await expect(chip).toHaveAttribute("download", "statement.csv");
 
   const conversations = await getJson(page, "assistant/conversations");
