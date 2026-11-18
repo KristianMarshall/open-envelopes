@@ -68,6 +68,15 @@ function getEnvelopes() {
                    ORDER BY c.catGroupID, c.categoryID;`);
 }
 
+/** Whether the budget has envelopes of its own (any besides the two built-in ones) */
+async function hasOwnEnvelopes() {
+  const [row] = await querySql(`SELECT EXISTS (
+                                  SELECT 1 FROM category
+                                  WHERE categoryDeleted = 0 AND categoryID NOT IN (1, 2)
+                                ) AS found;`);
+  return Boolean(row.found);
+}
+
 function getCategoryBalance(filterHidden = false) {
   return querySql(`SELECT c.categoryID, c.categoryName, Balance FROM CategoryBalance cB
                     JOIN category c
@@ -191,6 +200,7 @@ module.exports = {
   categoryGroupFromBody,
   getCategories,
   getEnvelopes,
+  hasOwnEnvelopes,
   getCategoryGroups,
   getCategoryBalance,
   createCategory,

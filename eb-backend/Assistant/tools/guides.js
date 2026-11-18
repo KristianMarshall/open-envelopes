@@ -16,8 +16,8 @@ const tools = [
     description:
       "The step-by-step procedure for setting up a new budget from the " +
       "user's bank statements (accounts, transactions, envelopes, pay). " +
-      "Call it first when the budget has no envelopes besides Available to " +
-      "Budget, or the user asks to set up or rebuild their budget, then " +
+      "Call it first when the budget has no envelopes besides the built-in " +
+      "Available to Budget and Account Transfer, or the user asks to set up or rebuild their budget, then " +
       "follow it.",
     input: z.object({}),
     readOnly: true,

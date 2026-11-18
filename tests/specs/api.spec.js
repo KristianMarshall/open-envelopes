@@ -317,6 +317,8 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", prices: null, vision: true }],
       approval: "ask",
       mcp: true,
+      // The test budget has envelopes of its own
+      budgetEmpty: false,
     });
   });
 

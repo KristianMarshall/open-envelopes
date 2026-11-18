@@ -34,6 +34,7 @@ const { systemPrompt } = require("../Assistant/systemPrompt");
 const { approvalSecret, toolApprovalFor } = require("../Assistant/approval");
 const {
   userTable,
+  categoryTable,
   assistantConversationTable,
   assistantMemoryTable,
   assistantAttachmentTable,
@@ -80,6 +81,8 @@ router.get(
       models: models.map(publicModel),
       approval: await userTable.getAssistantApproval(req.user.userID),
       mcp: mcpEnabled(),
+      // The panel offers "Set up my budget" only while there is nothing to set up
+      budgetEmpty: !(await categoryTable.hasOwnEnvelopes()),
     });
   }),
 );

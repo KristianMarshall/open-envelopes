@@ -5350,6 +5350,18 @@ test("the Set up my budget suggestion makes the assistant read the setup guide",
   await expect(page.getByText(/of \d+$/)).toBeVisible();
   await page.getByRole("button", { name: "Open assistant" }).click();
   await panel.getByRole("button", { name: "New chat" }).click();
+  // The test budget has envelopes, so there is nothing to set up
+  await expect(panel.getByRole("button", { name: "Monthly check-in" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Set up my budget" })).toHaveCount(0);
+
+  // An empty budget (as GET /api/assistant reports it) offers it first; the
+  // panel asks again each time it opens
+  await page.route("**/api/assistant", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), budgetEmpty: true } });
+  });
+  await panel.getByRole("button", { name: "Close assistant" }).click();
+  await page.getByRole("button", { name: "Open assistant" }).click();
   await panel.getByRole("button", { name: "Set up my budget" }).click();
   await expect(panel.getByRole("textbox")).toHaveValue("Help me set up my budget from my bank statements.");
   await panel.getByRole("textbox").press("Enter");

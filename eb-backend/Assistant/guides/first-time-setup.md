@@ -21,6 +21,7 @@ Rules:
 
 ## 3. Work out the envelopes and propose a plan
 - Group the spending: rent, groceries, gas, phone, subscriptions, eating out...
+- Put the envelopes in a few groups the user will recognise. Start from these, keep only the ones their spending needs, and rename freely: Housing (rent or mortgage, utilities, internet), Transportation (gas, car insurance, transit, maintenance), Everyday (groceries, eating out, household), Bills & Subscriptions (phone, streaming, memberships), Irregular (yearly bills, gifts, car registration), Savings Goals (emergency fund, vacation). Never use the built-in groups ("Built-in", "No Group") for new envelopes.
 - Find bills that come less often than monthly (insurance, car registration, annual fees) and give them their real frequency (list_frequencies).
 - Find the income: the paycheque amount and how often it comes (weekly, bi-weekly, semi-monthly, monthly).
 - Show a short table: group, envelope, budget, frequency, and the reason ("Groceries: $612 over 9 trips last month, so $625 a month"). Add the paycheque amount and frequency. Ask for changes, and do nothing else until they agree.

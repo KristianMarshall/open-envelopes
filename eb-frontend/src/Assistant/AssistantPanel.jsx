@@ -132,9 +132,10 @@ const changedMemory = (message) =>
   );
 
 // Starter prompts, shown by ChatBox while the conversation is empty; a click
-// fills the composer, so the user can change it before sending
+// fills the composer, so the user can change it before sending. "Set up my
+// budget" comes first, and only while the budget has no envelopes of its own
+// (GET /api/assistant's budgetEmpty)
 const suggestions = [
-  { label: "Set up my budget", value: "Help me set up my budget from my bank statements." },
   {
     label: "Monthly check-in",
     value:
@@ -142,6 +143,10 @@ const suggestions = [
   },
   { label: "Where did my money go this month?", value: "Where did my money go this month?" },
   { label: "Which envelopes are overspent?", value: "Which envelopes are overspent right now?" },
+];
+const setupSuggestions = [
+  { label: "Set up my budget", value: "Help me set up my budget from my bank statements." },
+  ...suggestions,
 ];
 
 // The whole conversation goes with every request, with the user's local date
@@ -299,6 +304,7 @@ export default function AssistantPanel({ open, onClose }) {
   const [askFirst, setAskFirst] = useState(true);
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [models, setModels] = useState([]);
+  const [budgetEmpty, setBudgetEmpty] = useState(false);
   const [choice, setChoice] = useState(storedModelID);
   // Why the last attachment couldn't be sent (shrinking or uploading failed)
   const [attachError, setAttachError] = useState(null);
@@ -308,6 +314,7 @@ export default function AssistantPanel({ open, onClose }) {
       .then((assistant) => {
         setAskFirst(assistant.approval !== "allow");
         setModels(assistant.models);
+        setBudgetEmpty(assistant.budgetEmpty);
       })
       .catch(() => {}); // the default stays; the chat itself reports problems
   }, [open]);
@@ -577,7 +584,7 @@ export default function AssistantPanel({ open, onClose }) {
             partRenderers={partRenderers}
             slots={slots}
             slotProps={slotProps}
-            suggestions={suggestions}
+            suggestions={budgetEmpty ? setupSuggestions : suggestions}
             features={{
               attachments: {
                 acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
