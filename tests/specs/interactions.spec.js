@@ -5315,6 +5315,22 @@ test("the assistant opens a page and sets its table's filter", { tag: "@assistan
   await expect(page.getByRole("gridcell", { name: "September rent" })).toHaveCount(0);
 });
 
+test("the Set up my budget suggestion makes the assistant read the setup guide", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByRole("button", { name: "Set up my budget" }).click();
+  await expect(panel.getByRole("textbox")).toHaveValue("Help me set up my budget from my bank statements.");
+  await panel.getByRole("textbox").press("Enter");
+
+  // A read tool: no Approve step, a card with its label, then the answer
+  await expect(panel.getByText("Read the setup guide")).toBeVisible();
+  await expect(panel.getByText("Let's set up your budget.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+});
+
 test("the assistant draws a chart in the chat", { tag: "@assistant" }, async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Assistant" });
   await page.goto("/settings/vendors");

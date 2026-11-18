@@ -74,6 +74,9 @@ with `ASSISTANT_SECRET_KEY`, which `setup.sh` put in `.env`; keep that value,
 or you'll need to enter the keys again. A model can also be set in `.env`
 instead (see `.env.example`).
 
+With a model connected, "Set up my budget" in the assistant does the first
+steps for you from a bank statement (a photo or a CSV file).
+
 ### Connecting an AI agent (MCP)
 
 The app can also be an MCP server, so an agent such as Claude Code can read

@@ -7,6 +7,7 @@
 //   "add vendors <a> and <b>" -> calls create_vendor twice, in one step
 //   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
 //   "delete vendor <id>"     -> calls delete_vendor
+//   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
 //   "remember <text>"        -> calls remember with kind preference (no approval)
 //   "Summarize the conversation below" (the summary call, answered by
 //                               doGenerate) -> a canned summary
@@ -61,6 +62,8 @@ const script = (prompt) => {
           ? "Here it is."
           : "That did not work.",
       );
+    if (results.some((part) => part.toolName === "read_setup_guide"))
+      return textChunks("Let's set up your budget.");
     const output = results[0]?.output;
     if (output?.type === "execution-denied")
       return textChunks("Okay, I did not change anything.");
@@ -76,6 +79,7 @@ const script = (prompt) => {
   const images = last.content.filter((part) => part.type === "file").length;
   if (images > 0) return textChunks(`I see ${images} image(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
+  if (/set up my budget/i.test(text)) return toolChunks("read_setup_guide");
   const note = /^remember (.+)/i.exec(text);
   if (note) return toolChunks("remember", { kind: "preference", text: note[1] });
   const addTwo = /add vendors (.+) and (.+)/i.exec(text);

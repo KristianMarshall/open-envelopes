@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { SignJWT, generateKeyPair, exportJWK } = require("jose");
 const { z } = require("zod");
-const { registerMcpTools, makeVerifier } = require("../Assistant/mcp");
+const { registerMcpTools, registerMcpPrompts, makeVerifier } = require("../Assistant/mcp");
 const ApiError = require("../utils/ApiError");
 
 const ISSUER = "https://budget.example.com/oauth";
@@ -60,6 +60,15 @@ test("every tool is registered, with hints and a write scope challenge for chang
     isError: true,
     content: [{ type: "text", text: "No such row" }],
   });
+});
+
+test("the setup guide is an MCP prompt", async () => {
+  const prompts = {};
+  registerMcpPrompts({ registerPrompt: (name, config, run) => (prompts[name] = { config, run }) });
+  const { messages } = await prompts["first-time-setup"].run();
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].role, "user");
+  assert.match(messages[0].content.text, /^# First-time budget setup/);
 });
 
 test("the token verifier accepts our tokens for the MCP URL and refuses the rest", async () => {

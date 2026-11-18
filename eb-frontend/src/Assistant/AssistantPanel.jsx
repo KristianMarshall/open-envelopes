@@ -133,6 +133,7 @@ const changedMemory = (message) =>
 // Starter prompts, shown by ChatBox while the conversation is empty; a click
 // fills the composer, so the user can change it before sending
 const suggestions = [
+  { label: "Set up my budget", value: "Help me set up my budget from my bank statements." },
   {
     label: "Monthly check-in",
     value:
