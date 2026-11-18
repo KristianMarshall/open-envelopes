@@ -50,6 +50,7 @@ test("inputs accept valid examples", () => {
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
     search_memory: { query: "coffee budget" },
+    read_setup_guide: {},
     open_page: { page: "net_worth" },
     set_grid_view: {
       grid: "transactions",
@@ -148,4 +149,13 @@ test("a write tool's arguments are checked before anything runs", () => {
   assert.equal(create.safeParse({ ...good, accountID: 0 }).success, false);
   const clearMemo = { summary: "Clear the memo", transactionID: 5, memo: null };
   assert.equal(byName("update_transaction").input.safeParse(clearMemo).success, true);
+});
+
+test("read_setup_guide is read-only and returns the guide", async () => {
+  const tool = byName("read_setup_guide");
+  assert.equal(tool.readOnly, true);
+  assert.equal(tool.input.safeParse({}).success, true);
+  const { guide } = await tool.run({}, {});
+  assert.match(guide, /^# First-time budget setup/);
+  assert.match(guide, /create_transactions/);
 });

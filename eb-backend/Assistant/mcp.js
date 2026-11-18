@@ -21,6 +21,7 @@ const { jwtVerify, createLocalJWKSet } = require("jose");
 const { DateTime } = require("luxon");
 const ApiError = require("../utils/ApiError");
 const tools = require("./tools");
+const { setupGuide } = require("./tools/guides");
 const { SCOPES } = require("./oauth");
 
 /**
@@ -79,10 +80,26 @@ const registerMcpTools = (server, toolList) => {
   }
 };
 
+/** The setup guide as a prompt, which Claude clients offer as a slash command */
+const registerMcpPrompts = (server) => {
+  server.registerPrompt(
+    "first-time-setup",
+    {
+      title: "Set up my budget",
+      description:
+        "Set up the budget from bank statements: accounts, transactions, envelopes and pay.",
+    },
+    () => ({
+      messages: [{ role: "user", content: { type: "text", text: setupGuide } }],
+    }),
+  );
+};
+
 /** A new McpServer per request (stateless) */
 const buildServer = () => {
   const server = new McpServer({ name: "envelope-budget", version: "1.0.0" });
   registerMcpTools(server, tools);
+  registerMcpPrompts(server);
   return server;
 };
 
@@ -153,4 +170,4 @@ const mountMcp = (router, { issuer, mcpUrl, publicJwk, oauthMetadata }) => {
   );
 };
 
-module.exports = { mountMcp, registerMcpTools, makeVerifier };
+module.exports = { mountMcp, registerMcpTools, registerMcpPrompts, makeVerifier };

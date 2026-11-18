@@ -15,6 +15,7 @@ const LABELS = {
   list_net_worth_items: "Looked up net worth items",
   list_net_worth_entries: "Looked up net worth entries",
   search_memory: "Searched memory",
+  read_setup_guide: "Read the setup guide",
   remember: "Remembered",
   update_memory: "Updated a note",
   forget: "Forgot a note",

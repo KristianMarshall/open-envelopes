@@ -41,6 +41,13 @@ same total; the envelopes only say what the money is *for*.
    **Got Paid** button on Envelope Transfer (below) does it for every envelope
    at once.
 
+With an AI model connected (Settings > Assistant), you can skip steps 2 to 4:
+open the assistant and choose **Set up my budget**. It asks for your accounts
+and statements (photos or CSV files), proposes envelopes from your spending
+and, once you agree, adds them and the transactions. Have ready the statements
+since the date you want to start from, and each account's opening balance on
+that date.
+
 ## Dashboard
 
 One month of your budget: each envelope's **Balance** (what's left),

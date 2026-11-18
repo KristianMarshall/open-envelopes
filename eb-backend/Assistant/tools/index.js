@@ -18,5 +18,6 @@ module.exports = [
   ...require("./netWorth"),
   ...require("./reports"),
   ...require("./memory"),
+  ...require("./guides").tools,
   ...require("./browser"),
 ];
