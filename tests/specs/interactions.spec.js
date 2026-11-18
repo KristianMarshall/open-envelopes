@@ -3778,6 +3778,41 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     await saved;
   }
 
+  // The assistant sets the pay through the API: the open page's fields follow
+  test("the pay fields follow a pay change saved elsewhere", async ({ page }) => {
+    await openBudgetConfig(page);
+    const pay = page.getByLabel("Avg Paycheque");
+    const frequency = page.getByRole("combobox", { name: "Frequency" });
+    await expect(pay).toHaveValue("2100");
+    await expect(frequency).toHaveText("Bi-Weekly");
+    const before = await envelope(page, 1);
+    const weekly = (await getJson(page, "settings/timeOptions")).find((option) => option.timeOpName === "Weekly");
+
+    // Not this tab's request (no tab ID), so the page gets the SSE event
+    const change = { categoryID: 1, categoryBudget: 950, timeOpID: weekly.timeOpID };
+    expect((await page.request.patch("/api/category", { data: change })).ok()).toBe(true);
+    await expect(pay).toHaveValue("950");
+    await expect(frequency).toHaveText("Weekly");
+
+    const restore = { categoryID: 1, categoryBudget: before.categoryBudget, timeOpID: before.timeOpID };
+    expect((await page.request.patch("/api/category", { data: restore })).ok()).toBe(true);
+    await expect(pay).toHaveValue("2100");
+    await expect(frequency).toHaveText("Bi-Weekly");
+
+    // An envelope with no group comes first from the API; the pay is still
+    // Available to Budget's (the assistant can make such an envelope)
+    const yearly = (await getJson(page, "settings/timeOptions")).find((option) => option.timeOpName === "Yearly");
+    const created = await page.request.post("/api/category", {
+      data: { categoryName: "No Group Yet", categoryBudget: 1000, timeOpID: yearly.timeOpID },
+    });
+    expect(created.ok()).toBe(true);
+    await page.reload();
+    await expect(pay).toHaveValue("2100");
+    await expect(frequency).toHaveText("Bi-Weekly");
+    const { insertId } = await created.json();
+    expect((await page.request.delete("/api/category", { data: { id: insertId } })).ok()).toBe(true);
+  });
+
   test("undo and redo cover every field of an edited envelope", async ({ page }) => {
     await openBudgetConfig(page);
     const before = await envelope(page, 4);

@@ -8,7 +8,9 @@ export async function loader() {
     fetchWrapper({ url: "settings/timeOptions" }),
   ]);
 
-  const paycheque = categories[0] || {};
+  // The pay is Available to Budget's budget and frequency. Not the first row:
+  // an envelope with no group sorts before the built-in group
+  const paycheque = categories.find((category) => category.categoryID === 1) ?? {};
 
   //Removes built in categories and deleted categories
   categories = categories.filter(

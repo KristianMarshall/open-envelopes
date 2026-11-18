@@ -16,10 +16,20 @@ import {
   monthlyBudget,
 } from "../../utils/common";
 
-export default function BudgetSettingsSidebar({
-  tableData,
-  apiCallUpdateCategory,
-}) {
+// The pay fields start from the saved pay (Available to Budget's budget and
+// frequency). A change saved elsewhere (the assistant, another tab, an undo)
+// revalidates the loader, and the new key starts the fields again from it.
+export default function BudgetSettingsSidebar(props) {
+  const { paycheque } = useLoaderData();
+  return (
+    <PaySettings
+      key={`${paycheque.categoryBudget}|${paycheque.timeOpID}`}
+      {...props}
+    />
+  );
+}
+
+function PaySettings({ tableData, apiCallUpdateCategory }) {
   const { timeOptions, paycheque } = useLoaderData();
 
   const [frequencyInput, setFrequencyInput] = useState(
