@@ -7,6 +7,8 @@
 //   "add vendors <a> and <b>" -> calls create_vendor twice, in one step
 //   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
 //   "delete vendor <id>"     -> calls delete_vendor
+//   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
+//                               an existing vendor, one at a new one)
 //   "remember <text>"        -> calls remember with kind preference (no approval)
 //   "Summarize the conversation below" (the summary call, answered by
 //                               doGenerate) -> a canned summary
@@ -91,6 +93,14 @@ const script = (prompt) => {
     return toolChunks("create_vendor", {
       summary: `Add the vendor ${add[1]}`,
       vendorName: add[1],
+    });
+  if (/import 2 transactions/i.test(text))
+    return toolChunks("create_transactions", {
+      summary: "Import 2 transactions",
+      transactions: [
+        { date: "2022-12-19", amount: -12.5, accountID: 1, categoryID: 5, vendorName: "freshmart" },
+        { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
+      ],
     });
   const remove = /delete vendor (\d+)/i.exec(text);
   if (remove)

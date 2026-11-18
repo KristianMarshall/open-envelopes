@@ -12,6 +12,7 @@
 // An attached image (a `file` part) has a URL like /api/assistant/attachments/<id>,
 // which becomes the backend's full URL so the image loads in development too.
 import { apiUrl } from "../utils/api";
+import { importTitle } from "./importTitle";
 import { toolLabel } from "./toolLabels";
 
 // A change's summary already says what will happen, so it is the whole title
@@ -19,7 +20,12 @@ const toolTitle = (toolName, input) => {
   if (toolName === "remember" && typeof input?.text === "string") {
     return `${toolLabel(toolName)}: ${input.text}`;
   }
-  return typeof input?.summary === "string" ? input.summary : toolLabel(toolName);
+  if (typeof input?.summary !== "string") return toolLabel(toolName);
+  // The import's card also shows totals worked out from its rows
+  if (toolName === "create_transactions" && input.transactions?.length > 0) {
+    return importTitle(input.summary, input.transactions);
+  }
+  return input.summary;
 };
 
 const toMuiPart = (part) => {

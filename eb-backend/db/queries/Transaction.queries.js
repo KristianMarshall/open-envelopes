@@ -6,7 +6,9 @@ const {
   tableUpdate,
   tableDelete,
   tableDeleteMany,
+  transactionWrapper,
 } = require("../db");
+const { vendorIDsByName } = require("./Vendor.queries");
 const {
   pickColumns,
   id,
@@ -209,7 +211,49 @@ function deleteTransactions(ids, triggeringSessionID) {
   );
 }
 
+const MAX_IMPORT = 100;
+
+/**
+ * Adds several transactions in one database transaction: all or nothing. Each
+ * row is a transaction body (see transactionFromBody) that may also carry a
+ * `vendorName` instead of a vendorID: it is matched to a vendor
+ * case-insensitively, and a missing vendor is created.
+ *
+ * @param {Object[]} rows - 1 to 100 rows
+ * @returns {Promise<{ transactionIDs: number[], newVendors: string[] }>}
+ */
+async function createTransactions(rows, triggeringSessionID) {
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_IMPORT)
+    throw new ApiError(400, `Send 1 to ${MAX_IMPORT} transactions.`);
+  // Everything is checked before anything is written
+  const transactions = rows.map((row) => transactionFromBody(row, true));
+  const names = rows.map((row) => row.vendorName?.trim() ?? "");
+
+  const transactionIDs = [];
+  let newVendors;
+  await transactionWrapper(async (connection) => {
+    const vendors = await vendorIDsByName(
+      names.filter(Boolean),
+      triggeringSessionID,
+      connection
+    );
+    newVendors = vendors.newVendors;
+    for (const [index, transaction] of transactions.entries()) {
+      if (names[index])
+        transaction.vendorID = vendors.ids.get(names[index].toLowerCase());
+      const result = await createTransaction(
+        transaction,
+        triggeringSessionID,
+        connection
+      );
+      transactionIDs.push(result.insertId);
+    }
+  });
+  return { transactionIDs, newVendors };
+}
+
 module.exports = {
+  createTransactions,
   transactionFromBody,
   deleteTransactions,
   getTransactions,

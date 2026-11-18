@@ -1,6 +1,6 @@
 const transactionTable = require("./Transaction.queries");
 const ApiError = require("../../utils/ApiError");
-const { toBoolean } = require("../../utils/common");
+const { toBoolean, parseISODate } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
@@ -52,6 +52,18 @@ function validateAccountPatch(body) {
     )
       throw new ApiError(400, "startingBalance must be a number.");
     account.startingBalance = body.startingBalance;
+  }
+
+  // The date of the starting balance's transaction (default: today). One day
+  // of slack, since the user's date can be ahead of the server's (UTC).
+  if (body.startingDate !== undefined && body.startingDate !== null) {
+    const startingDate = parseISODate(
+      body.startingDate,
+      "startingDate must be a date as yyyy-MM-dd."
+    );
+    if (startingDate > DateTime.now().plus({ days: 1 }).toISODate())
+      throw new ApiError(400, "startingDate can't be in the future.");
+    account.startingDate = startingDate;
   }
   return account;
 }
@@ -131,6 +143,7 @@ function getSettings() {
                           a.accountInNetWorth,
                           aB.startTransactionID,
                           t.transactionAmt as startingBalance,
+                          t.transactionDate as startingDate,
                           aB.balance as balance, 
                           aPB.balance as pendingBalance 
                    FROM AccountBalance aB
@@ -145,12 +158,13 @@ function getSettings() {
 function createStartTransaction(
   balance,
   accountID,
+  startingDate,
   triggeringSessionID,
   connection
 ) {
   return transactionTable.createTransaction(
     {
-      transactionDate: DateTime.now().toISODate(),
+      transactionDate: startingDate ?? DateTime.now().toISODate(),
       transactionAmt: balance,
       transactionMemo: `Starting balance`,
       accountID,
@@ -197,7 +211,9 @@ async function reactivateAccount(
 async function createAccount(body, triggeringSessionID) {
   const account = validateAccountPost(body);
   const balance = account.startingBalance;
+  const startingDate = account.startingDate;
   delete account.startingBalance;
+  delete account.startingDate;
 
   let result;
   await transactionWrapper(async (connection) => {
@@ -236,6 +252,7 @@ async function createAccount(body, triggeringSessionID) {
       const startTransactionResult = await createStartTransaction(
         balance,
         insertResult.insertId,
+        startingDate,
         triggeringSessionID,
         connection
       );
@@ -257,7 +274,9 @@ async function createAccount(body, triggeringSessionID) {
 async function updateAccount(body, triggeringSessionID) {
   const account = validateAccountPatch(body);
   const balance = account.startingBalance;
+  const startingDate = account.startingDate;
   delete account.startingBalance;
+  delete account.startingDate;
   let removeStartTransactionID;
   let startTransactionID;
 
@@ -267,7 +286,7 @@ async function updateAccount(body, triggeringSessionID) {
     if (account.accountName !== undefined)
       await assertNameFree(account.accountName, account.accountID, connection);
 
-    if (balance !== undefined) {
+    if (balance !== undefined || startingDate !== undefined) {
       // The client's row can be stale, so look the start transaction up
       const [current] = await querySql(
         `SELECT startTransactionID FROM ${accountTableName}
@@ -277,29 +296,42 @@ async function updateAccount(body, triggeringSessionID) {
       );
       startTransactionID = current?.startTransactionID;
 
-      if (balance !== 0) {
-        if (startTransactionID) {
-          await transactionTable.updateTransaction(
-            { transactionID: startTransactionID, transactionAmt: balance },
-            triggeringSessionID,
-            connection
-          );
-        } else {
-          const startTransaction = await createStartTransaction(
-            balance,
-            account.accountID,
-            triggeringSessionID,
-            connection
-          );
-          account.startTransactionID = startTransaction.insertId;
-          startTransactionID = startTransaction.insertId;
-        }
-      } else if (startTransactionID) {
+      if (balance === 0) {
         // A balance of 0 removes the start transaction (what undoing the
         // first setting of a starting balance needs)
-        account.startTransactionID = null;
-        removeStartTransactionID = startTransactionID;
-        startTransactionID = null;
+        if (startTransactionID) {
+          account.startTransactionID = null;
+          removeStartTransactionID = startTransactionID;
+          startTransactionID = null;
+        }
+      } else if (startTransactionID) {
+        await transactionTable.updateTransaction(
+          {
+            transactionID: startTransactionID,
+            // tableUpdate can't take undefined: leave out what isn't sent
+            ...(balance !== undefined && { transactionAmt: balance }),
+            ...(startingDate !== undefined && {
+              transactionDate: startingDate,
+            }),
+          },
+          triggeringSessionID,
+          connection
+        );
+      } else if (balance === undefined) {
+        throw new ApiError(
+          400,
+          "This account has no starting balance; send startingBalance with startingDate."
+        );
+      } else {
+        const startTransaction = await createStartTransaction(
+          balance,
+          account.accountID,
+          startingDate,
+          triggeringSessionID,
+          connection
+        );
+        account.startTransactionID = startTransaction.insertId;
+        startTransactionID = startTransaction.insertId;
       }
     }
 

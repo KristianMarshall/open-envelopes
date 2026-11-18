@@ -22,6 +22,7 @@ const LABELS = {
   set_grid_view: "Set up the table",
   show_chart: "Drew a chart",
   create_transaction: "Add transaction",
+  create_transactions: "Add transactions",
   update_transaction: "Change transaction",
   delete_transaction: "Delete transaction",
   create_envelope_transfer: "Move money between envelopes",
