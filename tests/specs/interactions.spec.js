@@ -4943,6 +4943,35 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
     await setAskFirst(page, true);
     expect((await getJson(page, "assistant")).approval).toBe("ask");
   });
+
+  // An import is one card with totals worked out from its rows, one change
+  // (two transactions, one at a new vendor) and one undo step
+  test("an import shows its totals, adds the rows and is undone in one step", async ({ page }) => {
+    await open(page);
+    await ask(page, "import 2 transactions");
+    await expect(
+      panel(page).getByText("Import 2 transactions (2 transactions, $100.00 in, $12.50 out, Dec 19)", { exact: true }),
+    ).toBeVisible();
+    expect(await vendorID(page, "Imported Vendor")).toBeUndefined();
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText("Done, the change was made.")).toBeVisible();
+
+    // Moving between pages keeps the undo history; the new rows are on Transactions
+    await page.getByRole("link", { name: "Transactions" }).first().click();
+    const imported = (vendor, amount) =>
+      page.getByRole("row").filter({ hasText: "Dec 19, 2022" }).filter({ hasText: vendor }).filter({ hasText: amount });
+    await expect(imported("FreshMart", "12.50")).toHaveCount(1);
+    await expect(imported("Imported Vendor", "100.00")).toHaveCount(1);
+
+    // One Undo removes both
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(imported("FreshMart", "12.50")).toHaveCount(0);
+    await expect(imported("Imported Vendor", "100.00")).toHaveCount(0);
+
+    // The vendor the import created stays; remove it to leave the data as it was
+    const response = await page.request.delete("/api/vendor", { data: { vendorID: await vendorID(page, "Imported Vendor") } });
+    expect(response.ok()).toBe(true);
+  });
 });
 
 // The MCP server's real OAuth flow, with the MCP SDK's own client: it is

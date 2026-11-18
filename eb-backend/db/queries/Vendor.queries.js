@@ -78,6 +78,51 @@ async function createVendor(vendor, triggeringSessionID) {
   return result;
 }
 
+/**
+ * Gives each name its vendor's ID, case-insensitively: an existing vendor
+ * is used (one that was only marked deleted is brought back), a missing one
+ * is created. Runs on the caller's transaction connection.
+ *
+ * @param {string[]} names
+ * @returns {Promise<{ ids: Map<string, number>, newVendors: string[] }>}
+ *   `ids` is keyed by the lower-cased name; `newVendors` holds the names
+ *   created or brought back, as they were written first.
+ */
+async function vendorIDsByName(names, triggeringSessionID, connection) {
+  const ids = new Map();
+  const newVendors = [];
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (ids.has(key)) continue;
+    const [existing] = await querySql(
+      `SELECT vendorID, vendorDeleted FROM vendor WHERE LOWER(vendorName) = ?;`,
+      [key],
+      connection
+    );
+    if (existing) {
+      ids.set(key, existing.vendorID);
+      if (!existing.vendorDeleted) continue;
+      await tableUpdate(
+        "vendor",
+        { vendorID: existing.vendorID, vendorDeleted: false },
+        "vendorID",
+        triggeringSessionID,
+        connection
+      );
+    } else {
+      const { insertId } = await tableInsert(
+        "vendor",
+        vendorFromBody({ vendorName: name }, true),
+        triggeringSessionID,
+        connection
+      );
+      ids.set(key, insertId);
+    }
+    newVendors.push(name);
+  }
+  return { ids, newVendors };
+}
+
 function updateVendor(vendor, triggeringSessionID) {
   parseId(vendor?.vendorID, "Invalid vendor ID provided.");
   return tableUpdate("vendor", vendor, "vendorID", triggeringSessionID);
@@ -113,6 +158,7 @@ module.exports = {
   vendorFromBody,
   getVendors,
   createVendor,
+  vendorIDsByName,
   updateVendor,
   deleteVendor,
 };

@@ -73,20 +73,21 @@ module.exports = [
     name: "got_paid_preview",
     description:
       "PREVIEW ONLY, changes nothing: the envelope transfers the Got Paid " +
-      "button would make today, from Available to Budget into each envelope " +
+      "button would make today (or on date, yyyy-MM-dd), from Available to Budget into each envelope " +
       "that is short of its monthly budget. Amounts are dollars moved.",
-    input: z.object({}),
+    input: z.object({ date: isoDate("date").optional() }),
     readOnly: true,
-    run: async (_args, ctx) => {
+    run: async (args, ctx) => {
+      const date = args.date ?? ctx.today;
       const [transfers, envelopes] = await Promise.all([
-        catTransferTable.autoCatTransfer(ctx.today),
+        catTransferTable.autoCatTransfer(date),
         categoryTable.getEnvelopes(),
       ]);
       const names = new Map(
         envelopes.map((envelope) => [envelope.categoryID, envelope.categoryName])
       );
       return {
-        date: ctx.today,
+        date,
         total:
           transfers.reduce((sum, t) => sum + Math.round(t.catTranAmt * 100), 0) /
           100,
@@ -155,7 +156,10 @@ module.exports = [
     name: "update_envelope",
     description:
       "Changes an envelope: rename it, hide it, set its budget (dollars per " +
-      "its frequency), frequency or group. Send only what changes; " +
+      "its frequency), frequency or group. The pay is Available to Budget's " +
+      "(ID 1) budget and frequency: set its categoryBudget (the average " +
+      "paycheque, dollars) and timeOpID (how often you are paid). Send only " +
+      "what changes; " +
       "categoryBudget, timeOpID or catGroupID set to null clears it. " +
       "categoryID comes from list_envelopes. This doesn't move money; use " +
       "create_envelope_transfer.",

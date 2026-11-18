@@ -2,6 +2,7 @@
 // including Got Paid's): a list, and changes that need approval.
 const { catTransferTable } = require("../../db/queries");
 const { z, isoDate, rowID, limit, summary, assertDeleted } = require("./schemas");
+const ApiError = require("../../utils/ApiError");
 const { recorded } = require("./recorded");
 
 // The tool's friendly argument names as the table's columns
@@ -14,6 +15,13 @@ const toBody = (args) => ({
   catTranMemo: args.memo,
   catTranExtra: args.extra,
 });
+
+// Got Paid's date: the one given (not after today) or today
+const paidDate = (date, ctx) => {
+  if (date !== undefined && date > ctx.today)
+    throw new ApiError(400, "date can't be after today.");
+  return date ?? ctx.today;
+};
 
 module.exports = [
   {
@@ -115,19 +123,27 @@ module.exports = [
   {
     name: "got_paid",
     description:
-      "Runs Got Paid for today: moves money from Available to Budget into " +
+      "Runs Got Paid (for today, or for date): moves money from Available to Budget into " +
       "each envelope that is short of its monthly budget (see " +
       "got_paid_preview for what it will do). Only when the user says they " +
-      "got paid. Returns the transfers made.",
-    input: z.object({ summary }),
+      "got paid. date (yyyy-MM-dd, default today, not after today) is the " +
+      "transfers' date and the month they budget for. Returns the " +
+      "transfers made.",
+    input: z.object({
+      summary,
+      date: isoDate("date").optional(),
+    }),
     readOnly: false,
     run: recorded(
       "categoryTransfer",
       "create",
       (_args, result) => result.transfers.map((transfer) => transfer.catTranID),
-      async (_args, ctx) => ({
+      async (args, ctx) => ({
         transfers: (
-          await catTransferTable.autoCatTransferInsert(ctx.today, ctx.sourceID)
+          await catTransferTable.autoCatTransferInsert(
+            paidDate(args.date, ctx),
+            ctx.sourceID
+          )
         ).map(({ catTranID, toCategoryID, catTranAmt }) => ({
           catTranID,
           toCategoryID,

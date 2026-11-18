@@ -105,6 +105,51 @@ module.exports = [
     ),
   },
   {
+    name: "create_transactions",
+    description:
+      "Adds up to 100 transactions at once, all or nothing, as one change " +
+      "the user approves and can undo in one step (use it to import a bank " +
+      "statement; create_transaction is for a single one). " +
+      AMOUNTS +
+      "Each row has date, amount, accountID, categoryID (the envelope, from " +
+      "list_envelopes) and optionally vendorName (matched to an existing " +
+      "vendor ignoring case, otherwise a new vendor is created), memo and " +
+      "pending. Income goes in 'Available to Budget' (ID 1). Returns " +
+      "transactionIDs (in the order sent) and newVendors (the vendor names " +
+      "created).",
+    input: z.object({
+      summary,
+      transactions: z
+        .array(
+          z.object({
+            date: isoDate("date"),
+            amount: z.number(),
+            accountID: rowID("accountID"),
+            categoryID: rowID("categoryID").describe("An envelope's ID."),
+            vendorName: z.string().max(255).optional(),
+            memo: z.string().max(255).optional(),
+            pending: z.boolean().optional(),
+          })
+        )
+        .min(1)
+        .max(100),
+    }),
+    readOnly: false,
+    run: recorded(
+      "transaction",
+      "create",
+      (_args, result) => result.transactionIDs,
+      ({ transactions }, ctx) =>
+        transactionTable.createTransactions(
+          transactions.map((row) => ({
+            ...toBody(row),
+            vendorName: row.vendorName,
+          })),
+          ctx.sourceID
+        )
+    ),
+  },
+  {
     name: "update_transaction",
     description:
       "Changes a transaction. Send only what changes; vendorID or memo " +

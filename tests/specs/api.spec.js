@@ -251,6 +251,21 @@ test.describe("creating", () => {
   });
 });
 
+test("an account's startingDate must be a real date that isn't in the future", { tag: "@settings" }, async ({ request }) => {
+  // Refused before anything reaches the database
+  const before = await getJson(request, "account/settings");
+  for (const startingDate of ["2099-01-01", "2022-02-30", "20/12/2022", 5]) {
+    const body = { accountName: "Dated", startingBalance: 5, startingDate };
+    await expectRefused(await send(request, "POST", "account", body), /startingDate/, `POST ${startingDate}`);
+    await expectRefused(
+      await send(request, "PATCH", "account", { accountID: before[0].accountID, startingDate }),
+      /startingDate/,
+      `PATCH ${startingDate}`,
+    );
+  }
+  expect(await getJson(request, "account/settings")).toEqual(before);
+});
+
 test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { tag: "@settings" }, async ({ request }) => {
   const names = (await getJson(request, "settings/timeOptions")).map((option) => `${option.timeOpName} ${option.timeOpLength}`);
   expect(names).toEqual(["Yearly 1", "Monthly 12", "Semi-Monthly 24", "Bi-Weekly 26", "Weekly 52", "Daily 365"]);

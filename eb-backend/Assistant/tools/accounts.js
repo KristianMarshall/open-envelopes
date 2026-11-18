@@ -1,6 +1,6 @@
 // Assistant tools for accounts: the balances, and changes that need approval.
 const { accountTable } = require("../../db/queries");
-const { z, rowID, summary } = require("./schemas");
+const { z, isoDate, rowID, summary } = require("./schemas");
 
 module.exports = [
   {
@@ -25,17 +25,23 @@ module.exports = [
     description:
       "Adds an account. startingBalance (dollars; negative for a debt only " +
       "if the user says so) becomes its opening transaction in Available to " +
-      "Budget. Returns the new accountID.",
+      "Budget, dated startingDate (yyyy-MM-dd, default today; use the " +
+      "date the balance is as of, not in the future). Returns the new " +
+      "accountID.",
     input: z.object({
       summary,
       accountName: z.string().max(255),
       startingBalance: z.number().optional(),
+      startingDate: isoDate("startingDate").optional(),
       accountHidden: z.boolean().optional(),
       accountInNetWorth: z.boolean().optional(),
     }),
     readOnly: false,
     run: async (account, ctx) => {
-      const result = await accountTable.createAccount(account, ctx.sourceID);
+      const result = await accountTable.createAccount(
+        { startingDate: ctx.today, ...account },
+        ctx.sourceID
+      );
       return { accountID: result.insertId };
     },
   },
@@ -44,13 +50,16 @@ module.exports = [
     description:
       "Changes an account: rename it, hide it, include it in net worth, or " +
       "set its starting balance (dollars; 0 removes the opening " +
-      "transaction). Send only what changes. accountID comes from " +
+      "transaction). startingDate (yyyy-MM-dd) moves that opening " +
+      "transaction's date; the account needs a starting balance already or " +
+      "one sent with it. Send only what changes. accountID comes from " +
       "list_accounts.",
     input: z.object({
       summary,
       accountID: rowID("accountID"),
       accountName: z.string().max(255).optional(),
       startingBalance: z.number().optional(),
+      startingDate: isoDate("startingDate").optional(),
       accountHidden: z.boolean().optional(),
       accountInNetWorth: z.boolean().optional(),
     }),
