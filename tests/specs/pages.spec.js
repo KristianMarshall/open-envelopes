@@ -358,6 +358,40 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     await expect(panel(page).getByText("Looked up vendors")).toBeHidden();
   });
 
+  test("while a reply streams, Stop takes the send button's place and the toolbar keeps its layout", async ({ page }) => {
+    // Hold the request, so the panel stays in its streaming state
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/assistant/chat", async (route) => {
+      await held;
+      await route.continue();
+    });
+    // A second model shows the model picker, the toolbar's third item
+    await page.route("**/api/assistant", async (route) => {
+      const response = await route.fetch();
+      const assistant = await response.json();
+      const second = { ...assistant.models[0], id: "second", label: "Second model" };
+      await route.fulfill({ response, json: { ...assistant, models: [...assistant.models, second] } });
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "Any vendors?");
+
+    const stop = panel(page).getByRole("button", { name: "Stop" });
+    await expect(stop).toBeVisible();
+    const composer = await panel(page).locator('[class*="MuiChatComposer-root"]').boundingBox();
+    const attach = await panel(page).locator('[class*="MuiChatComposer-attachButton"]').boundingBox();
+    const picker = await panel(page).getByText("claude-sonnet-5-5").boundingBox();
+    const stopBox = await stop.boundingBox();
+    // Stop at the right end, the attach button still right after the picker
+    expect(composer.x + composer.width - (stopBox.x + stopBox.width)).toBeLessThan(24);
+    expect(attach.x - (picker.x + picker.width)).toBeLessThan(32);
+
+    release();
+    await expect(panel(page).getByText("Looked up vendors")).toBeVisible();
+    await expect(stop).toHaveCount(0);
+  });
+
   test.describe("when the request fails", () => {
     // The route's own 500 is expected
     test.use({ allowedProblems: /500/ });

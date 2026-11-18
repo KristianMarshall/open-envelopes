@@ -176,9 +176,12 @@ const errorText = (error) => {
 const emptyStream = () =>
   new ReadableStream({ start: (controller) => controller.close() });
 
+// In the send button's place, so like it (MUI's own style) it pushes itself
+// to the right end of the toolbar; otherwise the toolbar spreads its items
+// and the attach button moves to the middle
 function StopButton({ onStop }) {
   return (
-    <IconButton aria-label="Stop" color="primary" onClick={onStop}>
+    <IconButton aria-label="Stop" color="primary" onClick={onStop} sx={{ marginInlineStart: "auto" }}>
       <Stop />
     </IconButton>
   );
