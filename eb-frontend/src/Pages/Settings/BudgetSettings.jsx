@@ -356,6 +356,7 @@ export function BudgetSettings() {
             />
           )}
           {params.row.header &&
+            params.row.catGroupID > 2 &&
             !sidebarRows.some(
               (row) => !row.header && row.catGroupID === params.row.catGroupID,
             ) && (

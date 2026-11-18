@@ -216,6 +216,10 @@ function updateCategoryGroup(catGroup, triggeringSessionID) {
  */
 async function deleteCategoryGroup(catGroupID, triggeringSessionID) {
   parseId(catGroupID, "Invalid category group ID provided.");
+  // "Built-in" holds Available to Budget and Account Transfer; "No Group" is
+  // where envelopes go without one
+  if (Number(catGroupID) <= 2)
+    throw new ApiError(400, "The built-in groups can't be deleted.");
   let result;
   await transactionWrapper(async (connection) => {
     const [group] = await querySql(

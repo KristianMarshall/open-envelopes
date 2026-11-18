@@ -18,22 +18,23 @@ export async function loader() {
 
   const catGroupMap = buildMap(categoryGroups, "catGroupID");
 
-  //Splices in category group headers into the data
-  let spliceLocation = [];
-  let lastCatGroupId = -1;
-  categories.forEach((row, index) => {
-    if (row.catGroupID !== lastCatGroupId) {
-      lastCatGroupId = row.catGroupID;
-      spliceLocation.push({ index, catGroupID: row.catGroupID });
-    }
+  // Each group's header, then its envelopes. A group with none still shows,
+  // so it can be filled or deleted; envelopes without a known group come last
+  const header = (catGroupID) => ({
+    categoryName: catGroupMap[catGroupID]?.catGroupName,
+    catGroupID,
+    header: true,
   });
-  spliceLocation.forEach((catGroup, i) => {
-    categories.splice(catGroup.index + i, 0, {
-      categoryName: catGroupMap[catGroup.catGroupID]?.catGroupName,
-      catGroupID: catGroup.catGroupID,
-      header: true,
-    });
-  });
+  const orphans = categories.filter((row) => !catGroupMap[row.catGroupID]);
+  categories = [
+    ...categoryGroups
+      .toSorted((a, b) => a.catGroupID - b.catGroupID)
+      .flatMap((group) => [
+        header(group.catGroupID),
+        ...categories.filter((row) => row.catGroupID === group.catGroupID),
+      ]),
+    ...(orphans.length > 0 ? [header(null), ...orphans] : []),
+  ];
 
   // The grid's row IDs (see getBudgetRowId): an envelope is known by its
   // categoryID, a group header needs its own

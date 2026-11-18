@@ -84,6 +84,7 @@ test.describe("deletes", () => {
     expect((await send(request, "DELETE", "category/group", { catGroupID: 999999 })).status()).toBe(404);
     // Housing (3) has envelopes
     await expectRefused(await send(request, "DELETE", "category/group", { catGroupID: 3 }), /Move or delete the envelopes/, "group with envelopes");
+    await expectRefused(await send(request, "DELETE", "category/group", { catGroupID: 2 }), /built-in groups/, "built-in group");
     expect(await getJson(request, "category/group")).toEqual(groups);
   });
 });
