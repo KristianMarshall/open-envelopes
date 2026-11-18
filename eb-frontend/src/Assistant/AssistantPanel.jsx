@@ -20,8 +20,9 @@
 // is kept in localStorage, so a reload reopens it, and the header's history
 // button lists the saved ones (ConversationMenu). Switching makes `useChat` a
 // new chat (its `id` changes) that starts from the saved messages.
-// Images can be attached (a model with vision) or pasted (PasteImagesTextArea);
-// the adapter shrinks and uploads them before sending.
+// CSV files can be attached, and images with a model that has vision (also
+// pasted: PasteImagesTextArea); the adapter shrinks images and uploads
+// everything before sending.
 // From 600px the panel is a drawer beside the page (resizable, at most 60% of
 // the window), below that a full-screen dialog.
 import { AddComment, Check, Close, History, Settings, Stop } from "@mui/icons-material";
@@ -86,7 +87,7 @@ import DrawerResizeHandle from "./DrawerResizeHandle";
 import ImagePartRenderer from "./ImagePartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
 import { IMAGE_TYPES, shrinkImage } from "./shrinkImage";
-import { uploadAttachment } from "./uploadAttachment";
+import { CSV_TYPES, uploadAttachment } from "./uploadAttachment";
 import {
   conversationTotals,
   formatCost,
@@ -114,7 +115,7 @@ const partRenderers = {
 };
 
 const MAX_ATTACHMENTS = 4;
-const ATTACHMENT_RULES = `Attach JPEG, PNG, WebP or GIF images, at most ${MAX_ATTACHMENTS}.`;
+const ATTACHMENT_RULES = `Attach CSV files (up to 200 KB) or, with a model that reads images, JPEG, PNG, WebP or GIF images: at most ${MAX_ATTACHMENTS}.`;
 
 // The conversation continues by itself after the user's Approve or Deny and
 // after the browser tools' outputs were added
@@ -313,7 +314,7 @@ export default function AssistantPanel({ open, onClose }) {
   const modelID = models.some((model) => model.id === choice)
     ? choice
     : (models[0]?.id ?? "");
-  const attachmentsAllowed = models.find((model) => model.id === modelID)?.vision;
+  const vision = models.find((model) => model.id === modelID)?.vision;
   const changeModel = (newID) => {
     storeModelID(newID);
     setChoice(newID);
@@ -370,7 +371,7 @@ export default function AssistantPanel({ open, onClose }) {
           try {
             files = await Promise.all(
               (attachments ?? []).map(async ({ file }) =>
-                uploadAttachment(await shrinkImage(file)),
+                uploadAttachment(file.type.startsWith("image/") ? await shrinkImage(file) : file),
               ),
             );
           } catch (error) {
@@ -577,13 +578,11 @@ export default function AssistantPanel({ open, onClose }) {
             slotProps={slotProps}
             suggestions={suggestions}
             features={{
-              attachments: attachmentsAllowed
-                ? {
-                    acceptedMimeTypes: IMAGE_TYPES,
-                    maxFileCount: MAX_ATTACHMENTS,
-                    onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
-                  }
-                : false,
+              attachments: {
+                acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
+                maxFileCount: MAX_ATTACHMENTS,
+                onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
+              },
               conversationHeader: false,
               suggestions: !hasMessages,
             }}

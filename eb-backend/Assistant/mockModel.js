@@ -1,6 +1,7 @@
 // A scripted language model for ASSISTANT_PROVIDER=mock (the e2e tests; the AI
 // SDK's own test model). It reads only the newest message of the prompt:
 //   a user message with images -> "I see N image(s)." (checked first)
+//   a user message with CSV files -> "I see N file(s)." (a CSV reaches the model as text "Attached file <name>:")
 //   a read tool's result     -> answers in text, saying how many items came back
 //   a denied tool call       -> says nothing was changed
 //   a change's result        -> says it was made
@@ -75,6 +76,10 @@ const script = (prompt) => {
     .join(" ");
   const images = last.content.filter((part) => part.type === "file").length;
   if (images > 0) return textChunks(`I see ${images} image(s).`);
+  const csvFiles = last.content.filter(
+    (part) => part.type === "text" && part.text.startsWith("Attached file "),
+  ).length;
+  if (csvFiles > 0) return textChunks(`I see ${csvFiles} file(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
   const note = /^remember (.+)/i.exec(text);
   if (note) return toolChunks("remember", { kind: "preference", text: note[1] });

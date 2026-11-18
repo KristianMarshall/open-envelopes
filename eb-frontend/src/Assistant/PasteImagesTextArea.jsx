@@ -13,7 +13,7 @@ export default function PasteImagesTextArea({ onPaste, ...props }) {
   const pasteFiles = (event) => {
     onPaste?.(event);
     const files = Array.from(event.clipboardData?.files ?? []);
-    // Attachments off (a model without vision) or nothing but text
+    // Attachments off or nothing but text
     if (!config || files.length === 0) return;
     // Text copied with the image (a page's selection) still goes in the field
     if (!event.clipboardData.getData("text/plain")) event.preventDefault();

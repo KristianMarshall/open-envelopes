@@ -5393,3 +5393,32 @@ test("an image attached in the chat reaches the model and comes back after a rel
   expect(response.ok()).toBe(true);
   expect((await page.request.get(url)).status()).toBe(404);
 });
+
+// CSV files: attachable with every model, uploaded as they are, shown as a
+// chip with the file's name that links to the download. The mock says how many
+// files it sees (a CSV reaches the model as text).
+test("a CSV file attached in the chat reaches the model", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByLabel("Upload file").setInputFiles({
+    name: "statement.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Date,Amount\n2022-12-01,-5.00\n"),
+  });
+  await panel.getByRole("textbox").fill("what is in this statement");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(panel.getByText("I see 1 file(s).")).toBeVisible();
+  const chip = panel.getByRole("link", { name: "statement.csv" });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute("href", /^\/api\/assistant\/attachments\/\d+$/);
+  await expect(chip).toHaveAttribute("download", "statement.csv");
+
+  const conversations = await getJson(page, "assistant/conversations");
+  const found = conversations.find((one) => one.title === "what is in this statement");
+  const response = await page.request.delete(`/api/assistant/conversations/${found.id}`);
+  expect(response.ok()).toBe(true);
+});

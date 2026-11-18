@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const ApiError = require("../utils/ApiError");
 const {
   sniffImageType,
+  isCsvText,
   attachmentID,
   checkImageParts,
   modelImageIDs,
@@ -55,18 +56,18 @@ test("the model sees the newest 4 images of the conversation", () => {
 });
 
 const loaded = (...ids) =>
-  new Map(ids.map((id) => [id, { mediaType: "image/jpeg", base64: `B${id}` }]));
+  new Map(ids.map((id) => [id, { mediaType: "image/jpeg", data: Buffer.from(`B${id}`) }]));
 
 test("newest images become data, older ones and missing ones text", () => {
   const messages = [user(file(1), file(2)), user(file(3)), user(file(4), file(5))];
   const [first, , last] = withModelImages(messages, loaded(2, 3, 4), true);
   assert.deepEqual(first.parts.slice(1), [
-    { type: "text", text: "[Image attached earlier: p1.png]" },
-    { type: "file", mediaType: "image/jpeg", filename: "p2.png", url: "data:image/jpeg;base64,B2" },
+    { type: "text", text: "[File attached earlier: p1.png]" },
+    { type: "file", mediaType: "image/jpeg", filename: "p2.png", url: `data:image/jpeg;base64,${Buffer.from("B2").toString("base64")}` },
   ]);
   assert.deepEqual(last.parts.slice(1), [
-    { type: "file", mediaType: "image/jpeg", filename: "p4.png", url: "data:image/jpeg;base64,B4" },
-    { type: "text", text: "[An image that is no longer available]" },
+    { type: "file", mediaType: "image/jpeg", filename: "p4.png", url: `data:image/jpeg;base64,${Buffer.from("B4").toString("base64")}` },
+    { type: "text", text: "[A file that is no longer available]" },
   ]);
   // The messages themselves are untouched
   assert.equal(messages[0].parts[1].url, "/api/assistant/attachments/1");
@@ -74,5 +75,39 @@ test("newest images become data, older ones and missing ones text", () => {
 
 test("a model without vision gets every image as text", () => {
   const [message] = withModelImages([user(file(1))], loaded(1), false);
-  assert.deepEqual(message.parts[1], { type: "text", text: "[Image attached earlier: p1.png]" });
+  assert.deepEqual(message.parts[1], { type: "text", text: "[File attached earlier: p1.png]" });
+});
+
+test("a CSV is a text file: UTF-8, no NUL bytes, not empty", () => {
+  assert.equal(isCsvText(Buffer.from("date,amount\n2022-12-01,5.00\n")), true);
+  assert.equal(isCsvText(Buffer.from("café,1\n")), true);
+  assert.equal(isCsvText(Buffer.from([0x61, 0x00, 0x62])), false);
+  assert.equal(isCsvText(Buffer.from([0xff, 0xfe, 0x61])), false);
+  assert.equal(isCsvText(Buffer.alloc(0)), false);
+  assert.equal(isCsvText("text"), false);
+  assert.equal(isCsvText(undefined), false);
+});
+
+const csv = (id, filename = `s${id}.csv`) => ({
+  type: "file",
+  mediaType: "text/csv",
+  filename,
+  url: `/api/assistant/attachments/${id}`,
+});
+
+test("a CSV reaches every model as text, counted with the images", () => {
+  const rows = new Map([[3, { mediaType: "text/csv", data: Buffer.from("a,b\n1,2") }]]);
+  for (const vision of [true, false]) {
+    const [message] = withModelImages([user(csv(3))], rows, vision);
+    assert.deepEqual(message.parts[1], { type: "text", text: "Attached file s3.csv:\na,b\n1,2" });
+  }
+  // The newest 4 attachments of both kinds; an older CSV is a line of text
+  const messages = [user(csv(1), file(2)), user(csv(3), file(4), file(5))];
+  assert.deepEqual(modelImageIDs(messages), [2, 3, 4, 5]);
+  const [first] = withModelImages(messages, rows, true);
+  assert.deepEqual(first.parts[1], { type: "text", text: "[File attached earlier: s1.csv]" });
+  assert.deepEqual(withModelImages([user(csv(9))], new Map(), true)[0].parts[1], {
+    type: "text",
+    text: "[A file that is no longer available]",
+  });
 });

@@ -1,9 +1,23 @@
-// Shows an attached image in the chat. MUI X Chat's own `file` part is a
+// Shows an attached file in the chat. MUI X Chat's own `file` part is a
 // 20px chip, too small to see what was attached, so AssistantPanel passes this
-// as the `file` part's renderer. A click opens the image full size in a new tab.
-import { Box } from "@mui/material";
+// as the `file` part's renderer. An image shows full width (a click opens it
+// full size in a new tab); a CSV file is a chip with its name that downloads it.
+import { InsertDriveFile } from "@mui/icons-material";
+import { Box, Chip } from "@mui/material";
 
 export default function ImagePartRenderer({ part }) {
+  if (part.mediaType === "text/csv") {
+    return (
+      <Chip
+        component="a"
+        href={part.url}
+        download={part.filename}
+        clickable
+        icon={<InsertDriveFile />}
+        label={part.filename ?? "file.csv"}
+      />
+    );
+  }
   if (!part.mediaType?.startsWith("image/")) return null;
   return (
     <Box
