@@ -19,7 +19,8 @@ export async function loader() {
   const catGroupMap = buildMap(categoryGroups, "catGroupID");
 
   // Each group's header, then its envelopes. A group with none still shows,
-  // so it can be filled or deleted; envelopes without a known group come last
+  // so it can be filled or deleted (except the built-in "No Group", which
+  // can't be); envelopes without a known group come last
   const header = (catGroupID) => ({
     categoryName: catGroupMap[catGroupID]?.catGroupName,
     catGroupID,
@@ -29,10 +30,11 @@ export async function loader() {
   categories = [
     ...categoryGroups
       .toSorted((a, b) => a.catGroupID - b.catGroupID)
-      .flatMap((group) => [
-        header(group.catGroupID),
-        ...categories.filter((row) => row.catGroupID === group.catGroupID),
-      ]),
+      .flatMap((group) => {
+        const rows = categories.filter((row) => row.catGroupID === group.catGroupID);
+        if (group.catGroupID === 2 && rows.length === 0) return [];
+        return [header(group.catGroupID), ...rows];
+      }),
     ...(orphans.length > 0 ? [header(null), ...orphans] : []),
   ];
 
