@@ -1,5 +1,7 @@
 # Global undo and redo
 
+**Status: shipped** (2.16.0 and 2.17.0). Not built: the conflict check (409), see the end of this file and `docs/status.md`.
+
 Plan, 2026-11-14. Phases 1-4 built the same day (see "Undo and redo" in
 `AGENTS.md` for how to use it and what is covered). As built, the row
 kinds are three (`edit`, `create`, `delete`, each with one or more rows)

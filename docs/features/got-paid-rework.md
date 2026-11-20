@@ -1,5 +1,7 @@
 # Got Paid rework
 
+**Status: shipped** (2.9.0). Summary in AGENTS.md, "Got Paid, monthly budgets and Extra transfers".
+
 Agreed 2026-11-07. Builds on the Got Paid undo work (one undo step per click,
 SSE events, new rows shown at the top).
 

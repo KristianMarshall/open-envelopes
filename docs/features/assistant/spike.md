@@ -1,5 +1,7 @@
 # Budget assistant, phase 0 spike: findings (2026-11-14)
 
+**Status: reference.** Phase 0 findings; folded into `plan.md` and AGENTS.md.
+
 Throwaway code on branch `worktree-agent-a4a0e6b292718b2d8` (not to be merged):
 `eb-backend/Assistant/{chat,mockModel}.js`, `eb-backend/Routes/Assistant.route.js`,
 `eb-frontend/src/MuiX/chat.js`, `eb-frontend/src/Assistant/AssistantPanel.jsx`, a
@@ -15,7 +17,7 @@ button in `Topbar.jsx`. Run on Node 24.22.2 (also loaded fine in the 22.21 shell
 | 4 Panel | Works. Streaming text and tool calls (read tool) render in `ChatBox`. |
 | 5 Approval round trip | **Server side works; MUI X Chat's `createAiSdkAdapter` does NOT complete it.** Approve/Deny just flips the UI state and sends nothing. Plan phase 2 needs a decision (below). |
 
-## Differences from `docs/ai-assistant.md` (API names, versions)
+## Differences from `docs/features/assistant/plan.md` (API names, versions)
 
 - `needsApproval` on a tool still exists (deprecated); the new way is the
   `toolApproval` option of `streamText`: `toolApproval: { create_vendor: "user-approval" }`

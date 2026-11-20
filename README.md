@@ -6,9 +6,9 @@ one, so you always know what's left to spend. It also tracks your net worth
 and has an optional AI assistant that can answer questions about your budget
 and make changes for you to approve.
 
-![The Dashboard: this month's envelopes, their budgets and balances](docs/images/dashboard.png)
+![The Dashboard: this month's envelopes, their budgets and balances](docs/user/images/dashboard.png)
 
-**[How to use it →](docs/guide.md)**
+**[How to use it →](docs/user/guide.md)**
 
 ## Quick start
 
@@ -27,7 +27,7 @@ register: the first visit creates your account with a passkey (your
 fingerprint, face or device PIN; there is no password). An install holds one
 person's budget, so registration closes after that.
 
-Next: [first steps in the guide](docs/guide.md#first-steps).
+Next: [first steps in the guide](docs/user/guide.md#first-steps).
 
 ---
 

@@ -9,7 +9,7 @@ name: Deploy
 # GitHub's own runners can't reach SWAG, because the router only lets in
 # Canadian and US addresses. From TrueNAS the request loops back through the
 # router to SWAG. DEPLOY_TOKEN, if set, is sent as the X-Deploy-Token header
-# that SWAG's webhook rule checks. See docs/deploy-runner.md.
+# that SWAG's webhook rule checks. See docs/ops/deploy-runner.md.
 on:
   push:
     branches: [dev, master]

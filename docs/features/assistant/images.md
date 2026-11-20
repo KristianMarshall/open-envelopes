@@ -1,5 +1,7 @@
 # Images in the budget assistant
 
+**Status: shipped** (2.19.0). Summary in AGENTS.md, "Images and CSV files".
+
 Plan, 16 Nov 2026. Built in v2.19.0 (17 Nov 2026); AGENTS.md ("Images" under
 "Budget assistant") describes the code.
 

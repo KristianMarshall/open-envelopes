@@ -1,5 +1,7 @@
 # First-time setup with the assistant
 
+**Status: shipped** (2.20.0). Summary in AGENTS.md, "First-time setup (guide)".
+
 Plan for v2.20.0. A new user with a model connected can say "set up my budget"
 and the assistant walks them through it: accounts, at least a month of
 transactions (a photo of the statement, a CSV export, or typed in), then
@@ -129,7 +131,7 @@ stops after 8 steps.
 
 - README: under "The budget assistant", two lines: with a model connected,
   "Set up my budget" in the assistant does the first steps from a statement.
-- `docs/guide.md`, "First steps": the same, with what to have ready (the
+- `docs/user/guide.md`, "First steps": the same, with what to have ready (the
   statements since the start date, opening balances).
 - AGENTS.md: the guide tool, the new tool and arguments, CSV attachments.
 

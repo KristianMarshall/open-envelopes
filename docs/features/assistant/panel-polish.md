@@ -1,6 +1,8 @@
 # Assistant panel polish and the drawer beside the page
 
-Follow-up to the QA of 2026-11-15 (`docs/qa-dev-2026-11-15.md`). Two parts,
+**Status: shipped** (2.18.x).
+
+Follow-up to the QA of 2026-11-15 (`docs/archive/qa/qa-dev-2026-11-15.md`). Two parts,
 done by two agents in their own worktrees, then merged, checked in the
 browser and tested once with the full e2e suite.
 

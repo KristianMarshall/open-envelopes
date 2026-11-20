@@ -1,5 +1,7 @@
 # High-level code review (2026-11-12)
 
+**Status: archived.** The top five findings were fixed 2026-11-12. The "Smaller things" list at the end was not worked through: dead code (`db/oldQueries.js`), the old license import, the legacy login path and `multipleStatements` (the SSE heartbeat was done); see `docs/status.md`.
+
 A quick read of the backend core (`index.js`, `db/db.js`, middleware, routes,
 queries, auth services) and the frontend core (`utils/api.js`, `MainLayout`,
 route loaders, the Transactions and Envelope Transfer pages, the SSE and

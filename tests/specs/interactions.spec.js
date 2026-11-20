@@ -5071,7 +5071,7 @@ test("an MCP client connects through the consent page and is revoked in Settings
     clientMetadata: {
       client_name: "Test MCP client",
       redirect_uris: [redirectUrl],
-      // What a connect asks for since the 401 names no scope (see docs/ai-assistant.md)
+      // What a connect asks for since the 401 names no scope (see docs/features/assistant/plan.md)
       scope: "budget:read budget:write",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

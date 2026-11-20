@@ -1,7 +1,9 @@
 # Prototype: MUI X formulas on Budget Config
 
+**Status: parked.** Prototype findings for `budget-config-formulas.md`.
+
 Throwaway prototype (MUI X Data Grid Premium 9.17), answering the ten questions
-of `docs/feature-plans.md` section 2. Not production code; not for merging.
+of `docs/status.md` section 2. Not production code; not for merging.
 
 Prototype code, for reference, on branch `prototype/formulas` (2026-11-08):
 

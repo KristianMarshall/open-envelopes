@@ -1,8 +1,10 @@
 # Prototype: cell selection, fill handle and paste for bulk edits (Transactions)
 
-Throwaway prototype of option A in `docs/feature-plans.md` section 1. Findings only; the code, on branch `prototype/fill-handle` (2026-11-08), is for reference and is not meant to be merged as is.
+**Status: archived.** Built as "Bulk edit: fill handle and paste" (AGENTS.md).
 
-Setup: MUI X Premium 9.17.0. `Transactions.jsx` got `cellSelection`, `cellSelectionFillHandle`, per-column `pastedValueParser`s, `onClipboardPasteStart/End`, `onProcessRowUpdateError`. `gridHistory.js` got `recordSaveMany`. Probes are `@probe` tests at the top of `tests/specs/interactions.spec.js` (they reset the transactions table through `docker exec` between probes). Screenshots are in `docs/prototype-fill-handle/`.
+Throwaway prototype of option A in `docs/status.md` section 1. Findings only; the code, on branch `prototype/fill-handle` (2026-11-08), is for reference and is not meant to be merged as is.
+
+Setup: MUI X Premium 9.17.0. `Transactions.jsx` got `cellSelection`, `cellSelectionFillHandle`, per-column `pastedValueParser`s, `onClipboardPasteStart/End`, `onProcessRowUpdateError`. `gridHistory.js` got `recordSaveMany`. Probes are `@probe` tests at the top of `tests/specs/interactions.spec.js` (they reset the transactions table through `docker exec` between probes). Screenshots are in `docs/archive/prototypes/fill-handle/`.
 
 ## 1. Does it coexist with row editing and the custom edit cells?
 

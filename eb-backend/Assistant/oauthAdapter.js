@@ -2,7 +2,7 @@
 // interactions, grants, authorization codes, refresh tokens and registered
 // clients, one row each (model + id, payload as JSON). `new MysqlAdapter(model)`
 // is what the provider's `adapter` option wants. JWT access tokens are not
-// stored. See docs/ai-assistant.md ("MCP server").
+// stored. See docs/features/assistant/plan.md ("MCP server").
 const { querySql } = require("../db/db");
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);

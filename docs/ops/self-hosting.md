@@ -1,5 +1,7 @@
 # Self-hosting: from clone to a running app
 
+**Status: shipped** (2.19.4). The README and `docs/user/guide.md` are the result; this file keeps the reasoning.
+
 Plan, 17 Nov 2026. Our first user outside the team runs their own copy.
 Built in v2.19.4 (17 Nov 2026); AGENTS.md ("Self-hosting", under
 Environment Variables) says where things are.
@@ -111,7 +113,7 @@ files, which don't change).
    license key, updating (`git pull`, the same `up -d --build`; migrations
    run on start) and backups (`mariadb-dump`).
 
-**`docs/guide.md`**, a short guide to using the app, one section per page
+**`docs/user/guide.md`**, a short guide to using the app, one section per page
 with a screenshot and a few sentences on what it is for: the envelope idea
 (money in the bank is split into envelopes; spending comes out of one),
 first steps (accounts, envelopes and monthly budgets in Settings, the
@@ -119,7 +121,7 @@ starting balance in Available to Budget), then Transactions, Got Paid and
 Envelope Transfer, the Dashboard, Net Worth, Account Reports, undo, the
 assistant, and the phone layout. Screenshots come from the demo data
 (`scripts/demoData.js`) on the stack step 5 starts, at desktop size, saved
-in `docs/images/`.
+in `docs/user/images/`.
 
 ### 5. Check it end to end
 

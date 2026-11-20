@@ -1,4 +1,4 @@
-// Assistant tools for the memory notes (see docs/ai-assistant.md, "Phase 5b").
+// Assistant tools for the memory notes (see docs/features/assistant/plan.md, "Phase 5b").
 // Notes change no budget data, so the writes have `approval: false` (no
 // Approve card, see approval.js), but they are not readOnly: over MCP they need
 // the budget:write scope. They aren't recorded for undo; the user edits or

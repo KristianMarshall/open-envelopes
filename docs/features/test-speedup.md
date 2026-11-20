@@ -1,5 +1,7 @@
 # Faster end-to-end tests
 
+**Status: phases 1 to 5a shipped** (2026-11-07). Not started: 5b, parallel `interactions` (see "Results" below and `docs/status.md`).
+
 Plan for cutting the Playwright suite's run time (November 2026).
 
 ## Where the time goes today

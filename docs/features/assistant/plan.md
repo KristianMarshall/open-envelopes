@@ -1,7 +1,9 @@
 # Budget assistant (chat, tools and MCP)
 
+**Status: shipped** (phases 0 to 7 and MCP, 2.12 to 2.18). How it works now: AGENTS.md, "Budget assistant" and "MCP server". Open follow-up: the grid's own chart panel (`chartsIntegration`); see `docs/status.md`.
+
 Plan, 2026-11-14. Phase 0 (the spike) is done: findings in
-`docs/ai-assistant-spike.md`, folded in below. The read tools of phase 1 are
+`docs/features/assistant/spike.md`, folded in below. The read tools of phase 1 are
 built on `feature/assistant`. Library names and versions below were
 checked on that date; the AI libraries change quickly, so phase 0 confirms
 them before anything is built on top.
@@ -258,7 +260,7 @@ backend:
 Our own code here is the token-verify function, the storage adapter, the
 consent page and the revoke list. The protocol itself is the two libraries.
 
-The OAuth spike (`docs/ai-assistant-oauth-spike.md`) ran this end to end
+The OAuth spike (`docs/features/assistant/oauth-spike.md`) ran this end to end
 with the MCP SDK's own client, in both client ID metadata and dynamic
 registration modes: 401 challenge, discovery, PKCE, consent through the
 session, an ES256 JWT for the `/mcp` audience, refresh, and the read tools.

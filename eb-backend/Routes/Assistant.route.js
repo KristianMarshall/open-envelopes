@@ -3,7 +3,7 @@
 // sends the whole conversation each time (the AI SDK's UI messages); the reply
 // streams back in the AI SDK's UI message stream, and the finished
 // conversation is saved (AssistantConversations.route.js lists it). See
-// docs/ai-assistant.md. A user message may hold images or CSV files (file parts that name an
+// docs/features/assistant/plan.md. A user message may hold images or CSV files (file parts that name an
 // upload, see AssistantAttachments.route.js and Assistant/modelImages.js).
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");

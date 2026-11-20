@@ -2,8 +2,8 @@
 // mounted at /oauth, issuing short-lived ES256 JWT access tokens whose
 // audience is the MCP URL. Sign-in and consent are the app's own SPA page
 // (/connect/:uid) talking to Routes in oauthInteraction.js. Setup, reasons and
-// the options that were needed: docs/ai-assistant.md and
-// docs/ai-assistant-oauth-spike.md.
+// the options that were needed: docs/features/assistant/plan.md and
+// docs/features/assistant/oauth-spike.md.
 const { default: Provider, errors } = require("oidc-provider");
 const { MysqlAdapter } = require("./oauthAdapter");
 

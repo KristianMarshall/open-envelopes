@@ -8,7 +8,7 @@
 // touches no budget data, and has no summary. ctx also has userID and, in the
 // chat, conversationID. A tool with `browser: true` has no run(): the chat
 // panel does it on the open page.
-// See docs/ai-assistant.md.
+// See docs/features/assistant/plan.md.
 module.exports = [
   ...require("./accounts"),
   ...require("./envelopes"),

@@ -1,6 +1,8 @@
 # Spike: MCP endpoint + OAuth authorization server
 
-Throwaway spike for `docs/ai-assistant.md` ("MCP server", "Authorization").
+**Status: reference.** The OAuth and MCP spike; built as `eb-backend/Assistant/oauth.js` and `mcp.js`.
+
+Throwaway spike for `docs/features/assistant/plan.md` ("MCP server", "Authorization").
 Not for merge. Code: `eb-backend/Assistant/{mcp,oauth,mount}.js` (about 280
 lines), a few lines in `eb-backend/index.js`, and `spike-client/` (a real MCP
 OAuth client, a cookie helper and curl checks, about 250 lines).
