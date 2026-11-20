@@ -40,7 +40,7 @@ const {
   assistantAttachmentTable,
 } = require("../db/queries");
 const { summarizeConversation } = require("../Assistant/summary");
-const { historyForModel } = require("../Assistant/modelHistory");
+const { historyForModel, newestMessages } = require("../Assistant/modelHistory");
 const {
   checkImageParts,
   allImageIDs,
@@ -49,7 +49,9 @@ const {
 } = require("../Assistant/modelImages");
 const { mcpEnabled } = require("../Assistant/mount");
 
-const MAX_MESSAGES = 60;
+// The whole chat comes in each request; the model gets its newest messages
+// (newestMessages), so this only bounds the request
+const MAX_MESSAGES = 1000;
 const MAX_STEPS = 8;
 // Thinking counts towards it, so leave room for both
 const MAX_OUTPUT_TOKENS = 32000;
@@ -191,12 +193,17 @@ router.post(
     );
 
     const approval = await userTable.getAssistantApproval(req.user.userID);
+    // A long chat: the newest messages, and the saved summary of the rest
+    const history = newestMessages(validated.data);
+    const earlier = history.leftOut
+      ? { summary: (await assistantConversationTable.getSummaryState(userID, conversationID)).summary }
+      : undefined;
     const result = streamText({
       ...modelSettings(model),
-      system: systemPrompt(date, approval, notes),
+      system: systemPrompt(date, approval, notes, earlier),
       // Without a failed reply's unanswered reasoning (Assistant/modelHistory.js)
       messages: await convertToModelMessages(
-        withModelImages(historyForModel(validated.data), loadedImages, model.vision),
+        withModelImages(historyForModel(history.messages), loadedImages, model.vision),
         { tools: aiTools },
       ),
       tools: aiTools,

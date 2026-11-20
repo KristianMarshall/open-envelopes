@@ -36,4 +36,23 @@ const historyForModel = (messages) =>
     )
     .filter((message) => message.role !== "assistant" || message.parts.some(isOutput));
 
-module.exports = { historyForModel };
+// A long chat goes to the model as its newest messages only: it keeps
+// working (the request holds the whole chat, which is saved as it is) and
+// each reply costs less. The cut starts at a question, so the model's history
+// starts with the user, as Anthropic's API requires.
+const MAX_MODEL_MESSAGES = 40;
+
+/**
+ * @param {Array} messages - the chat's UI messages
+ * @returns {{ messages: Array, leftOut: boolean }} the newest messages, at
+ *   most MAX_MODEL_MESSAGES, starting with a user message, and whether older
+ *   ones were left out
+ */
+const newestMessages = (messages) => {
+  if (messages.length <= MAX_MODEL_MESSAGES) return { messages, leftOut: false };
+  const newest = messages.slice(-MAX_MODEL_MESSAGES);
+  const firstQuestion = newest.findIndex((message) => message.role === "user");
+  return { messages: newest.slice(Math.max(firstQuestion, 0)), leftOut: true };
+};
+
+module.exports = { MAX_MODEL_MESSAGES, historyForModel, newestMessages };

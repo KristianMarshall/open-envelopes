@@ -124,7 +124,7 @@ message.
 
 - At most 4 images per message, 2 MB each after shrinking (the server
   answers 400 above that).
-- The chat's 1 MB JSON limit stays as it is: the messages carry URLs only.
+- The chat's JSON limit (1 MB then, 5 MB since 2.20.4) didn't need raising for images: the messages carry URLs only.
 - Uploads fall under the app's general rate limit, not the chat's own:
   an upload costs no model tokens.
 - The server stores the type it reads from the file's first bytes, not

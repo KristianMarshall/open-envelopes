@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { memoryFromBody } = require("../db/queries/AssistantMemory.queries");
 const { chooseNotes, memorySection, MAX_NOTES } = require("../Assistant/memoryPrompt");
 const { systemPrompt } = require("../Assistant/systemPrompt");
-const { needsSummary, transcript, MIN_NEW_MESSAGES } = require("../Assistant/summary");
+const { needsSummary, transcript, summaryPrompt, MIN_NEW_MESSAGES } = require("../Assistant/summary");
 const { toolApprovalFor } = require("../Assistant/approval");
 const tools = require("../Assistant/tools");
 
@@ -66,6 +66,22 @@ test("the system prompt has the notes only when memory is on", () => {
   assert.match(withMemory, /\[7\] preference: keep answers short/);
   assert.match(withMemory, /turned down/);
   assert.match(systemPrompt("2022-12-20", "ask", []), /no notes about this user yet/);
+});
+
+test("a long chat's prompt says older messages are left out, with the saved summary", () => {
+  assert.doesNotMatch(systemPrompt("2022-12-20", "ask", undefined), /chat is long/);
+  assert.match(systemPrompt("2022-12-20", "ask", undefined, { summary: null }), /chat is long/);
+  assert.match(
+    systemPrompt("2022-12-20", "ask", undefined, { summary: "Set up 3 accounts." }),
+    /summary of the chat so far: Set up 3 accounts\./,
+  );
+});
+
+test("a new summary is written from the previous one and the messages since", () => {
+  assert.equal(summaryPrompt(null, "User: hi"), "Summarize the conversation below.\n\nUser: hi");
+  const prompt = summaryPrompt("Set up 3 accounts.", "User: now the envelopes");
+  assert.match(prompt, /summary so far:\nSet up 3 accounts\./);
+  assert.match(prompt, /since then:\n\nUser: now the envelopes$/);
 });
 
 test("a conversation needs a summary when it has none or has grown by 6 messages", () => {

@@ -27,7 +27,7 @@ const app = express();
 const port = process.env.PORT;
 const corsOrigin = process.env.CORS_ORIGIN.split(",");
 const jsonParser = express.json();
-const assistantChatJsonParser = express.json({ limit: "1mb" });
+const assistantChatJsonParser = express.json({ limit: "5mb" });
 
 app.set("trust proxy", 1);
 

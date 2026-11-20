@@ -2,12 +2,15 @@
 // writes a few lines on what was discussed and decided, stored with the
 // conversation (search_memory looks through them). One extra model call, so
 // it is made only when the conversation has no summary yet or has grown by
-// MIN_NEW_MESSAGES since the last one. A failure is logged and ignored.
+// MIN_NEW_MESSAGES since the last one. A new summary is written from the
+// previous one and the messages since, so a long chat's start stays in it (a
+// long chat goes to the model as its newest messages and this summary). A
+// failure is logged and ignored.
 const { generateText } = require("ai");
 const { assistantConversationTable } = require("../db/queries");
 
 const MIN_NEW_MESSAGES = 6;
-// The newest part of a long conversation is what the summary is made from
+// At most this much of the messages since the last summary (the newest part)
 const MAX_TRANSCRIPT_CHARS = 12000;
 const MAX_SUMMARY_CHARS = 1000;
 
@@ -34,7 +37,15 @@ const transcript = (messages) => {
 const SYSTEM =
   "You write short summaries of conversations between a user and a budgeting assistant. " +
   "Say in two to four plain sentences what was discussed and what was decided or changed. " +
+  "When there is a summary so far, write one summary of the whole conversation: keep what " +
+  "it says that still holds and add what came after. " +
   "Leave out account or card numbers and passwords.";
+
+/** The prompt: the summary so far (if any) and the newer part of the conversation. */
+const summaryPrompt = (previous, body) =>
+  previous
+    ? `The summary so far:\n${previous}\n\nThe conversation since then:\n\n${body}`
+    : `Summarize the conversation below.\n\n${body}`;
 
 /**
  * Summarises the saved conversation when the rule says so. `settings` is
@@ -44,12 +55,13 @@ async function summarizeConversation({ userID, conversationID, messages, setting
   try {
     const state = await assistantConversationTable.getSummaryState(userID, conversationID);
     if (!needsSummary(state, messages.length)) return;
-    const body = transcript(messages);
+    // With a summary, only the messages it doesn't cover yet
+    const body = transcript(state.summary ? messages.slice(state.summaryCount) : messages);
     if (body === "") return;
     const { text } = await generateText({
       ...settings,
       system: SYSTEM,
-      prompt: `Summarize the conversation below.\n\n${body}`,
+      prompt: summaryPrompt(state.summary, body),
       maxOutputTokens: 2000,
     });
     const summary = text.trim().slice(0, MAX_SUMMARY_CHARS);
@@ -60,4 +72,4 @@ async function summarizeConversation({ userID, conversationID, messages, setting
   }
 }
 
-module.exports = { MIN_NEW_MESSAGES, needsSummary, transcript, summarizeConversation };
+module.exports = { MIN_NEW_MESSAGES, needsSummary, transcript, summaryPrompt, summarizeConversation };
