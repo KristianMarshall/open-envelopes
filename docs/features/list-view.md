@@ -1,6 +1,6 @@
 # List view on phones
 
-**Status: shipped** for Transactions, Envelope Transfer, the Dashboard and Net Worth entries. How a grid adopts it: AGENTS.md ("List view on phones"). Not built: cards for Budget Config and Accounts (see `docs/status.md`).
+**Status: shipped** for Transactions, Envelope Transfer, the Dashboard, Net Worth entries and Budget Config. How a grid adopts it: AGENTS.md ("List view on phones"). Not built: cards for Accounts (see `docs/status.md`).
 
 The text below is the original plan and per-grid notes.
 
@@ -67,7 +67,19 @@ and the wiring in its page (about half a day each once the pieces exist):
     grid when given no `apiRef`/`history`, and takes `initial`) with this
     envelope as the destination, Available to Budget as the source and an
     overspent envelope's shortfall as the amount. No undo on the Dashboard.
-- **Budget Config and Accounts**: cards for envelopes (name, group, monthly
-  budget, frequency) and accounts (name, balances, hidden), edited in
-  dialogs; add group and add envelope in the toolbar.
+- **Budget Config** (done): an envelope card shows name and monthly budget,
+  then group, frequency (with the per-period budget when not monthly) and
+  "Hidden" (`budgetCardText.js`); group headers are 36px headings. Tapping
+  an envelope opens `BudgetEnvelopeDialog` (name, group, budget with the
+  monthly amount as help text, frequency, hidden, Delete, which asks about a
+  balance as the grid does); tapping a heading opens `BudgetGroupDialog`
+  (rename, and Delete for an empty group). The toolbar's Add group and Add
+  envelope open the dialogs empty. Saves and deletes record the same undo
+  steps as the grid (`history`, `groupHistory`, `deleteMoved`). No sort or
+  search (the rows are in group order and a filter would orphan the
+  headings), and the pay sidebar sits above the cards as before. Changing an
+  envelope's group in the dialog leaves its card under the old heading until
+  the page is reloaded, as on the desktop grid (its TODO).
+- **Accounts** (not built): cards for accounts (name, balances, hidden),
+  edited in dialogs.
 - Vendors is a single column and may only need the narrow grid it has.
