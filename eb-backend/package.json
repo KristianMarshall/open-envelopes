@@ -13,7 +13,6 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@simplewebauthn/server": "^14",
     "ai": "7.0.173",
-    "base64url": "^3.0.1",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
@@ -28,7 +27,6 @@
     "mysql2": "^3.24.6",
     "oidc-provider": "9.15.0",
     "passport": "^0.7.0",
-    "passport-fido2-webauthn": "^0.1.0",
     "zod": "^4.6.7"
   },
   "scripts": {

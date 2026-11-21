@@ -7,7 +7,7 @@
 // the same database. What needs the UI, or data made by earlier tests, belongs
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
-const { BACKEND_PORT, FRONTEND_PORT, STORAGE_STATE } = require("../support/config.cjs");
+const { BACKEND_PORT, FRONTEND_PORT, STORAGE_STATE, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 async function getJson(request, path) {
   const response = await request.get(`/api/${path}`);
@@ -285,6 +285,65 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
 
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
   expect(await getJson(request, "register/open")).toEqual({ open: false });
+});
+
+test.describe("passkey sign-in", { tag: "@login" }, () => {
+  // A session of its own: these calls keep a pending challenge in it
+  let anonymous;
+  test.beforeEach(async ({ playwright }) => {
+    anonymous = await playwright.request.newContext({
+      baseURL: `http://localhost:${BACKEND_PORT}`,
+      storageState: { cookies: [], origins: [] },
+    });
+  });
+  test.afterEach(() => anonymous.dispose());
+
+  test("options without an email list no passkeys; with the user's email they list theirs", async () => {
+    const usernameless = await (await send(anonymous, "POST", "login/passkey/options", {})).json();
+    expect(usernameless.allowCredentials).toEqual([]);
+    expect(usernameless.challenge).toBeTruthy();
+    expect(usernameless).not.toHaveProperty("legacy");
+
+    const withEmail = await (await send(anonymous, "POST", "login/passkey/options", { email: TEST_USER_EMAIL })).json();
+    expect(withEmail.allowCredentials).toHaveLength(1);
+    // An unknown email gets the same as none
+    const unknown = await (await send(anonymous, "POST", "login/passkey/options", { email: "nobody@example.com" })).json();
+    expect(unknown.allowCredentials).toEqual([]);
+    await expectRefused(await send(anonymous, "POST", "login/passkey/options", { email: 5 }), /email must be text/, "email type");
+  });
+
+  test("verify refuses an unknown passkey and a missing challenge", async () => {
+    await expectRefused(await send(anonymous, "POST", "login/passkey/verify", { id: "nope" }), /expired/, "no challenge");
+    await send(anonymous, "POST", "login/passkey/options", {});
+    const response = await send(anonymous, "POST", "login/passkey/verify", {
+      id: "bm90LWEtcGFzc2tleQ",
+      rawId: "bm90LWEtcGFzc2tleQ",
+      type: "public-key",
+      response: { clientDataJSON: "e30", authenticatorData: "AA", signature: "AA", userHandle: "AA" },
+      clientExtensionResults: {},
+    });
+    expect(response.status()).toBe(401);
+    expect((await response.json()).error).toBe("Passkey not recognised");
+    // The challenge was used up
+    await expectRefused(await send(anonymous, "POST", "login/passkey/verify", { id: "nope" }), /expired/, "used challenge");
+  });
+
+  test("the legacy routes are gone", async () => {
+    expect((await send(anonymous, "POST", "login/public-key/challenge", { email: TEST_USER_EMAIL })).status()).toBe(404);
+    expect((await send(anonymous, "POST", "login/public-key", {})).status()).toBe(404);
+  });
+
+  test("registration options are refused while a user exists, and adding a passkey needs the session", async () => {
+    const response = await send(anonymous, "POST", "register/passkey/options", { email: "new@example.com" });
+    expect(response.status()).toBe(401);
+    expect((await response.json()).error).toMatch(/Registration is closed/);
+    expect((await send(anonymous, "POST", "passkeys/options", {})).status()).toBe(401);
+    expect((await send(anonymous, "POST", "passkeys/verify", {})).status()).toBe(401);
+  });
+});
+
+test("adding a passkey without a pending request is refused", { tag: "@login" }, async ({ request }) => {
+  await expectRefused(await send(request, "POST", "passkeys/verify", {}), /expired/, "no challenge");
 });
 
 test.describe("Got Paid", { tag: "@envelope-transfer" }, () => {

@@ -18,7 +18,9 @@ same total; the envelopes only say what the money is *for*.
 ## First steps
 
 1. **Register.** The first visit asks for an email or username and creates a
-   passkey on your device. Sign in later with the same passkey.
+   passkey on your device. Later the sign-in screen asks for that passkey by
+   itself; if you dismiss the prompt, use **Sign in with passkey**, or type
+   your email or username and choose **Continue**.
 
    ![Registering on a new install](images/register.png)
 

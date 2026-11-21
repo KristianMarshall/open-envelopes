@@ -2,7 +2,7 @@
 // change the seeded data, so the project runs after "pages" and the tests run
 // in order, each starting from the previous one's state.
 const { test, expect } = require("../support/test");
-const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
+const { addSavedPasskey, savePasskey, signIn } = require("../support/passkey");
 const http = require("http");
 const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
@@ -3533,8 +3533,8 @@ async function openObserver(
   const observer = await context.newPage();
   await observer.clock.setFixedTime(new Date(TEST_NOW));
   const authenticator = await addSavedPasskey(observer);
-  await observer.goto(path);
-  await submitLoginForm(observer, TEST_USER_EMAIL);
+  // The sign-in screen signs in by itself with the saved passkey
+  await signIn(observer, () => observer.goto(path));
   await savePasskey(authenticator);
   if (reloadAfterSignIn) await observer.reload();
   await ready(observer);

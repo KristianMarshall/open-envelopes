@@ -11,4 +11,14 @@ const rateLimiter = rateLimit({
   legacyHeaders: false, // Disable the `X-RateLimit-*` headers.
 });
 
-module.exports = rateLimiter;
+// The public sign-in, registration and link routes have their own, lower
+// limit (AUTH_RATE_LIMIT per IP per 15 minutes; the e2e backend raises it):
+// each options request makes a session row for an anonymous client.
+const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.AUTH_RATE_LIMIT) || 100,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+
+module.exports = { rateLimiter, authRateLimiter };

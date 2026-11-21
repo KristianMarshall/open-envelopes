@@ -4,12 +4,30 @@
 // Registration is only open while no account exists, so the setup project
 // registers the single test user and saves its passkey. Tests that need
 // another session for that user import the saved passkey and sign in.
+//
+// The sign-in screen tries one passkey prompt by itself each time it opens.
+// The virtual authenticator answers at once, so:
+// - with the saved passkey in the authenticator when the screen opens, the
+//   screen signs in by itself: `signIn(page, open)`;
+// - to use the button or the email path, the authenticator must have no
+//   passkey while the screen opens (`addVirtualAuthenticator`, or
+//   `hidePasskey` before logging out), so the automatic try fails; then
+//   `signInWithButton` waits for that try to end (the screen then starts its
+//   autofill request, a second options request), adds the saved passkey and
+//   clicks.
+// Each authenticator holds at most one passkey: credentials[0] is the one
+// savePasskey saves. Tests that make other passkeys use another
+// authenticator, in their own context, and never save it.
 const fs = require("fs");
 const path = require("path");
+const { expect } = require("@playwright/test");
 
 const { AUTH_DIR } = require("./config.cjs");
 
 const CREDENTIAL_FILE = path.join(AUTH_DIR, "passkey.json");
+const SIGN_IN_HEADING = "Sign in to Envelope Budget";
+
+const isApi = (pathname) => (response) => new URL(response.url()).pathname === pathname;
 
 async function addVirtualAuthenticator(page) {
   const cdp = await page.context().newCDPSession(page);
@@ -36,21 +54,85 @@ async function savePasskey({ cdp, authenticatorId }) {
   fs.writeFileSync(CREDENTIAL_FILE, JSON.stringify(credentials[0]));
 }
 
-async function addSavedPasskey(page) {
-  const authenticator = await addVirtualAuthenticator(page);
-  await authenticator.cdp.send("WebAuthn.addCredential", {
-    authenticatorId: authenticator.authenticatorId,
+async function addSavedCredential({ cdp, authenticatorId }) {
+  await cdp.send("WebAuthn.addCredential", {
+    authenticatorId,
     credential: JSON.parse(fs.readFileSync(CREDENTIAL_FILE, "utf8")),
   });
+}
+
+async function addSavedPasskey(page) {
+  const authenticator = await addVirtualAuthenticator(page);
+  await addSavedCredential(authenticator);
   return authenticator;
 }
 
-async function submitLoginForm(page, email, { register = false } = {}) {
-  // On an install with no account the page opens in Register mode by itself
-  await page.getByRole("heading", { name: register ? "Register" : "Sign In" }).waitFor();
-  await page.getByLabel("Email or Username").fill(email);
-  await page.getByRole("button", { name: "Submit" }).click();
-  await page.getByLabel("Email or Username").waitFor({ state: "detached" });
+// Saves the passkey (its counter) and takes it out of the authenticator, so
+// the next opening of the sign-in screen can't sign in by itself
+async function hidePasskey(authenticator) {
+  await savePasskey(authenticator);
+  await authenticator.cdp.send("WebAuthn.clearCredentials", {
+    authenticatorId: authenticator.authenticatorId,
+  });
 }
 
-module.exports = { addVirtualAuthenticator, addSavedPasskey, savePasskey, submitLoginForm };
+// Runs `open` (a goto, a click that leads to the sign-in screen) and waits
+// for the screen's automatic try to sign in with the authenticator's passkey
+async function signIn(page, open) {
+  const verified = page.waitForResponse(isApi("/api/login/passkey/verify"));
+  await open();
+  if (!(await verified).ok()) throw new Error("The automatic passkey sign-in failed");
+  await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor({ state: "detached" });
+}
+
+// Opens the sign-in screen with `open` while the authenticator is empty,
+// then signs in with the button (or, given `email`, the email path)
+async function signInWithButton(page, authenticator, open, { email } = {}) {
+  let optionsRequests = 0;
+  const countOptions = (request) => {
+    if (new URL(request.url()).pathname === "/api/login/passkey/options") optionsRequests++;
+  };
+  page.on("request", countOptions);
+  try {
+    await open();
+    await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor();
+    // The automatic try failed and autofill started
+    await expect
+      .poll(() => optionsRequests, { message: "the sign-in screen starts its autofill request" })
+      .toBeGreaterThanOrEqual(2);
+  } finally {
+    page.off("request", countOptions);
+  }
+  await addSavedCredential(authenticator);
+  const verified = page.waitForResponse(isApi("/api/login/passkey/verify"));
+  if (email) {
+    await page.getByLabel("Email or username").fill(email);
+    await page.getByRole("button", { name: "Continue" }).click();
+  } else {
+    await page.getByRole("button", { name: "Sign in with passkey" }).click();
+  }
+  if (!(await verified).ok()) throw new Error("The passkey sign-in failed");
+  await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor({ state: "detached" });
+}
+
+// The first account, on the screen a fresh install shows
+async function registerFirstUser(page, email) {
+  await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor();
+  await page.getByLabel("Email or username").fill(email);
+  const verified = page.waitForResponse(isApi("/api/register/passkey/verify"));
+  await page.getByRole("button", { name: "Create passkey" }).click();
+  if (!(await verified).ok()) throw new Error("Registration failed");
+  await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor({ state: "detached" });
+}
+
+module.exports = {
+  SIGN_IN_HEADING,
+  addVirtualAuthenticator,
+  addSavedPasskey,
+  addSavedCredential,
+  savePasskey,
+  hidePasskey,
+  signIn,
+  signInWithButton,
+  registerFirstUser,
+};
