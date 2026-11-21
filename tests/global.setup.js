@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { test: setup } = require("./support/test");
-const { addVirtualAuthenticator, savePasskey, submitLoginForm } = require("./support/passkey");
+const { addVirtualAuthenticator, savePasskey, registerFirstUser } = require("./support/passkey");
 const {
   MYSQL_CONTAINER,
   MYSQL_PASSWORD,
@@ -28,7 +28,7 @@ setup.describe(() => {
   setup("register test user", async ({ page }) => {
     const authenticator = await addVirtualAuthenticator(page);
     await page.goto("/");
-    await submitLoginForm(page, TEST_USER_EMAIL, { register: true });
+    await registerFirstUser(page, TEST_USER_EMAIL);
     await savePasskey(authenticator);
     await page.context().storageState({ path: STORAGE_STATE });
   });

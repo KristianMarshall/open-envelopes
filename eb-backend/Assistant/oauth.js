@@ -6,6 +6,7 @@
 // docs/features/assistant/oauth-spike.md.
 const { default: Provider, errors } = require("oidc-provider");
 const { MysqlAdapter } = require("./oauthAdapter");
+const { userTable } = require("../db/queries");
 
 const SCOPES = ["budget:read", "budget:write"];
 const ACCESS_TOKEN_TTL = 600; // seconds
@@ -36,11 +37,12 @@ const createProvider = ({ publicUrl, privateJwk }) => {
       Interaction: 600,
       Session: 7 * DAY,
     },
-    // The only account is the signed-in user, identified by userID
-    findAccount: async (_ctx, id) => ({
-      accountId: id,
-      claims: async () => ({ sub: id }),
-    }),
+    // The only account is the signed-in user, identified by userID; a
+    // removed user's refresh token then finds no account and is refused
+    findAccount: async (_ctx, id) =>
+      (await userTable.userExists(id))
+        ? { accountId: id, claims: async () => ({ sub: id }) }
+        : undefined,
     claims: { openid: ["sub"] },
     features: {
       devInteractions: { enabled: false },

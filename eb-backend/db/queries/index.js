@@ -13,6 +13,8 @@ const assistantConversationTable = require("./AssistantConversation.queries.js")
 const assistantMemoryTable = require("./AssistantMemory.queries.js");
 const assistantAttachmentTable = require("./AssistantAttachment.queries.js");
 const userTable = require("./User.queries.js");
+const passkeyTable = require("./Passkey.queries.js");
+const passkeyLinkTable = require("./PasskeyLink.queries.js");
 
 module.exports = {
   transactionTable,
@@ -23,6 +25,8 @@ module.exports = {
   netWorthTable,
   netWorthCategoryTable,
   userTable,
+  passkeyTable,
+  passkeyLinkTable,
   assistantProviderTable,
   assistantConversationTable,
   assistantMemoryTable,

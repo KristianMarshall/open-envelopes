@@ -232,9 +232,10 @@ test.describe("signed out", { tag: "@login" }, () => {
 
   test("sign-in dialog", async ({ page }, testInfo) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
-    // The page has asked whether registration is open and hidden the link
-    await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+    // No virtual authenticator: the screen's own passkey try can't sign in,
+    // and it changes nothing on screen while it is pending
+    await expect(page.getByRole("heading", { name: "Sign in to Envelope Budget" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeFocused();
     await expectScreenshot(page, testInfo, "sign-in");
   });
 });

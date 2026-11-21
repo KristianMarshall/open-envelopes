@@ -17,6 +17,8 @@ const routes = {
   accountReports: "reports/account",
   settings: "settings",
   login: "/login",
+  // An invite or reset link from Settings > Users (the token is the fragment)
+  link: "/link",
   connect: "/connect/:uid",
 };
 

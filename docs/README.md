@@ -21,6 +21,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 ## Plans
 
+- [Sign-in rework, users and one-time links](plans/login-and-users.md) (planned)
 - [Formulas in Budget Config](plans/budget-config-formulas.md) (parked) and its [prototype findings](plans/budget-config-formulas-prototype.md)
 
 ## Archive

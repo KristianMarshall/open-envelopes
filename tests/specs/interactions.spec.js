@@ -2,7 +2,13 @@
 // change the seeded data, so the project runs after "pages" and the tests run
 // in order, each starting from the previous one's state.
 const { test, expect } = require("../support/test");
-const { addSavedPasskey, savePasskey, submitLoginForm } = require("../support/passkey");
+const {
+  SIGN_IN_HEADING,
+  addSavedPasskey,
+  addVirtualAuthenticator,
+  savePasskey,
+  signIn,
+} = require("../support/passkey");
 const http = require("http");
 const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
@@ -3533,8 +3539,8 @@ async function openObserver(
   const observer = await context.newPage();
   await observer.clock.setFixedTime(new Date(TEST_NOW));
   const authenticator = await addSavedPasskey(observer);
-  await observer.goto(path);
-  await submitLoginForm(observer, TEST_USER_EMAIL);
+  // The sign-in screen signs in by itself with the saved passkey
+  await signIn(observer, () => observer.goto(path));
   await savePasskey(authenticator);
   if (reloadAfterSignIn) await observer.reload();
   await ready(observer);
@@ -5133,6 +5139,156 @@ test.describe("assistant changes", { tag: "@assistant" }, () => {
 // turned away (401), registers itself, and the signed-in page approves it on
 // the consent screen. The token then lists the tools, calls one, shows up
 // under Settings > Connected apps, and Revoke ends its refresh token.
+// Settings > Users (docs/plans/login-and-users.md): someone joins by an
+// invite link, a reset link replaces their passkey, and removing them signs
+// them out. Each person has their own browser context and virtual
+// authenticator; the test user's saved passkey isn't touched.
+async function newPerson(browser) {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(TEST_NOW));
+  const authenticator = await addVirtualAuthenticator(page);
+  return { context, page, authenticator };
+}
+
+// Makes a link in Settings > Users and reads it from the dialog (shown once)
+async function makeLink(page, open, { email } = {}) {
+  await open();
+  if (email) await page.getByLabel("Their email or username").fill(email);
+  await page.getByRole("button", { name: "Make link" }).click();
+  const url = await page.getByLabel("Link").inputValue();
+  await expect(page.getByText(/It works once, until/)).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  return url;
+}
+
+test("an invite link adds a member, a reset link replaces their passkey and removing them signs them out", { tag: ["@settings", "@login"] }, async ({ page, browser }) => {
+  test.slow();
+  const SAM = "sam@example.com";
+  await page.goto("/settings/users");
+  await expect(page.getByText(`${TEST_USER_EMAIL} (you)`)).toBeVisible();
+
+  const inviteUrl = await makeLink(page, () => page.getByRole("button", { name: "Invite someone" }).click(), {
+    email: SAM,
+  });
+  expect(new URL(inviteUrl).pathname).toBe("/link");
+  await expect(page.getByText(`Invite for ${SAM}`)).toBeVisible();
+
+  // Sam opens it in their own browser and makes a passkey
+  const laptop = await newPerson(browser);
+  const phone = await newPerson(browser);
+  try {
+    await laptop.page.goto(inviteUrl);
+    await expect(laptop.page.getByRole("heading", { name: "Join the household's budget" })).toBeVisible();
+    await expect(laptop.page.getByText(`invited you. Create a passkey for ${SAM}`)).toBeVisible();
+    // The token left the address bar
+    await expect(laptop.page).toHaveURL(/\/link$/);
+    await laptop.page.getByRole("button", { name: "Create passkey" }).click();
+    await expect(laptop.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    const signedInAs = await laptop.context.request.get(`http://localhost:${BACKEND_PORT}/api/user`);
+    expect((await signedInAs.json())[0].userEmail).toBe(SAM);
+
+    // The link works once
+    const reused = await laptop.context.newPage();
+    await reused.goto(inviteUrl);
+    await expect(reused.getByRole("heading", { name: "This link was already used." })).toBeVisible();
+    await reused.close();
+
+    // The household lists Sam; the invite is no longer open
+    await page.reload();
+    await expect(page.getByRole("listitem").filter({ hasText: SAM })).toContainText(
+      "Joined Dec 20, 2022 · 1 passkey · last sign-in Dec 20, 2022",
+    );
+    await expect(page.getByText("No open links.")).toBeVisible();
+
+    // A reset link: Sam's new phone gets a passkey, the laptop's stops working
+    const resetUrl = await makeLink(page, () =>
+      page.getByRole("button", { name: `Reset link for ${SAM}` }).click(),
+    );
+    await expect(page.getByText(`Reset link for ${SAM}`, { exact: true })).toBeVisible();
+    await phone.page.goto(resetUrl);
+    await expect(phone.page.getByRole("heading", { name: `A new passkey for ${SAM}` })).toBeVisible();
+    await expect(phone.page.getByText("connected apps (Claude Code, ...) must connect again")).toBeVisible();
+    await phone.page.getByRole("button", { name: "Create passkey" }).click();
+    await expect(phone.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // The laptop was signed out (its event stream was closed too, which opens
+    // the sign-in dialog by itself a little later; a reload doesn't wait for
+    // that); its own passkey is refused when the sign-in screen tries it
+    await laptop.page.reload();
+    await expect(laptop.page.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+    await expect(laptop.page.getByText("Passkey not recognised")).toBeVisible();
+
+    // An open invite can be cancelled
+    await makeLink(page, () => page.getByRole("button", { name: "Invite someone" }).click(), {
+      email: "pat@example.com",
+    });
+    await page.getByRole("button", { name: "Cancel the link for pat@example.com" }).click();
+    await expect(page.getByText("No open links.")).toBeVisible();
+
+    // Removing Sam signs the phone out
+    await page.getByRole("button", { name: `Remove ${SAM}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: SAM })).toHaveCount(0);
+    await phone.page.reload();
+    await expect(phone.page.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+  } finally {
+    await laptop.context.close();
+    await phone.context.close();
+  }
+});
+
+// Your passkeys: the test user adds one with a second virtual authenticator
+// (the saved passkey is left alone), signs in with it elsewhere, renames it
+// and removes it, which signs that device out
+test("a passkey added under Your passkeys signs in, is renamed, and removing it signs its device out", { tag: "@settings" }, async ({ page, browser }) => {
+  test.slow();
+  const authenticator = await addVirtualAuthenticator(page);
+  await page.goto("/settings/users");
+  const yours = page.getByRole("list", { name: "Your passkeys" });
+  await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Work laptop");
+  await page.getByRole("dialog").getByRole("button", { name: "Create passkey" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(yours.getByRole("listitem")).toHaveCount(2);
+  await expect(yours.getByRole("listitem").filter({ hasText: "Work laptop" })).toContainText("Added Dec 20, 2022");
+  // With two, either can be removed
+  await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeEnabled();
+
+  // The new passkey signs in on another device by itself
+  const { credentials } = await authenticator.cdp.send("WebAuthn.getCredentials", {
+    authenticatorId: authenticator.authenticatorId,
+  });
+  const laptop = await newPerson(browser);
+  try {
+    await laptop.authenticator.cdp.send("WebAuthn.addCredential", {
+      authenticatorId: laptop.authenticator.authenticatorId,
+      credential: credentials[0],
+    });
+    await signIn(laptop.page, () => laptop.page.goto("/"));
+    await expect(laptop.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // Renamed
+    await page.getByRole("button", { name: "Rename Work laptop" }).click();
+    await page.getByRole("dialog").getByLabel("Name").fill("Old laptop");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(yours.getByRole("listitem").filter({ hasText: "Old laptop" })).toBeVisible();
+
+    // Removed: the laptop is signed out, and the passkey no longer signs in
+    await page.getByRole("button", { name: "Remove Old laptop" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(yours.getByRole("listitem")).toHaveCount(1);
+    await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeDisabled();
+    await laptop.page.reload();
+    await expect(laptop.page.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+    await expect(laptop.page.getByText("Passkey not recognised")).toBeVisible();
+  } finally {
+    await laptop.context.close();
+  }
+});
+
 test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import("@modelcontextprotocol/client");
   const baseUrl = `http://localhost:${FRONTEND_PORT}`;

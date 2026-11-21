@@ -1,60 +1,49 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-
-import {
-  Avatar,
-  Button,
-  TextField,
-  Box,
-  Typography,
-  Alert,
-  Modal,
-} from "@mui/material";
+// The sign-in screen, as a modal: MainLayout opens it for any 401 (closing
+// revalidates the page the user was on), and the /login route shows it alone
+// (signing in goes to the Dashboard). While no account exists it shows the
+// first account's registration instead (PasskeySetup).
+import { useCallback, useEffect, useState } from "react";
+import { Avatar, Box, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
-import LoginApi from "./assertion-login";
 import { useNavigate, useRevalidator } from "react-router";
-import Register from "./attestation-register";
-import { Stack } from "@mui/system";
 import { fetchWrapper } from "../../utils/api";
+import SignInForm from "./SignInForm";
+import PasskeySetup from "./PasskeySetup";
+import { createPasskey } from "./passkeyCeremonies";
+import { rememberSignInName } from "./lastSignInName";
 
 const style = {
   position: "absolute",
   top: "50%",
   left: "50%",
   transform: "translate(-50%, -50%)",
-  minWidth: 300,
+  width: "min(28rem, calc(100% - 32px))",
+  maxHeight: "calc(100% - 32px)",
+  overflowY: "auto",
   bgcolor: "background.paper",
-  borderRadius: "3rem",
+  borderRadius: 4,
   boxShadow: 24,
-  p: 4,
+  p: { xs: 3, sm: 4 },
 };
 
 export default function Login({ open = true, setOpen }) {
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  const login = useMemo(() => new LoginApi(), []);
-  const [email, setEmail] = useState("");
-  const [register, setRegister] = useState(false);
-  // Whether no account exists yet; unknown (null) while asking or if that fails.
-  // Asked each time the dialog opens: MainLayout keeps it mounted, and the
-  // answer changes once the first account is registered
-  const [registrationOpen, setRegistrationOpen] = useState(null);
+  // "unknown" while asking, "open" while no account exists, else "closed"
+  // (also when asking fails). Asked each time the screen opens: MainLayout
+  // keeps it mounted, and the answer changes once the first account exists.
+  const [registration, setRegistration] = useState("unknown");
 
   useEffect(() => {
     if (!open) return;
     let ignore = false;
     fetchWrapper({ url: "register/open" })
-      .then((answer) => {
-        if (ignore) return;
-        setRegistrationOpen(answer.open);
-        setRegister(answer.open);
-      })
-      .catch(() => {}); // Keep the usual Sign In page
+      .then((answer) => !ignore && setRegistration(answer.open ? "open" : "closed"))
+      .catch(() => !ignore && setRegistration("closed"));
     return () => {
       ignore = true;
     };
   }, [open]);
-  const [error, setError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // The dialog (MainLayout) closes and reloads the page's data; the /login
   // page has no dialog to close, so it goes to the Dashboard
@@ -64,96 +53,34 @@ export default function Login({ open = true, setOpen }) {
     setOpen(false);
   }, [setOpen, revalidator, navigate]);
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-
-    if (email === "") {
-      setError("Email or Username is required");
-      setIsSubmitting(false);
-
-      return;
-    } else setError(null);
-
-    try {
-      if (!register) {
-        await login.init(event, loginSuccess);
-      } else {
-        const passkeyRegistration = new Register();
-        await passkeyRegistration.init(event, loginSuccess);
-      }
-    } catch (submitError) {
-      setError(submitError.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+  const registerFirstAccount = async (email) => {
+    const answer = await createPasskey("register/passkey", { email });
+    rememberSignInName(answer.userEmail);
+    await loginSuccess();
   };
 
   return (
-    <Modal
-      slotProps={{ backdrop: { sx: { backdropFilter: "blur(4px)" } } }}
-      open={open}
-    >
+    <Modal slotProps={{ backdrop: { sx: { backdropFilter: "blur(4px)" } } }} open={open}>
       <Box sx={style}>
-        <Stack
-          sx={{
-            alignItems: "center",
-            gap: 2,
-          }}
-        >
-          <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
-            <LockOutlined />
-          </Avatar>
-          <Typography component="h1" variant="h5">
-            {register ? "Register" : "Sign In"}
-          </Typography>
-          <Box
-            component="form"
-            onSubmit={handleSubmit}
-            noValidate
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 2,
-            }}
-          >
-            {registrationOpen && (
-              <Typography variant="body2">
-                No account yet: register with a passkey to start your budget.
-              </Typography>
-            )}
-            {error && <Alert severity="error">{error}</Alert>}
-            <TextField
-              fullWidth
-              label="Email or Username"
-              name="email"
-              type="text"
-              id="email"
-              autoComplete={"given-name"}
-              autoFocus
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={isSubmitting}
-            >
-              Submit
-            </Button>
-            {registrationOpen !== false && (
-              <Button
-                onClick={() => setRegister(!register)}
-                variant="text"
-                color="primary"
-              >
-                {register ? "Sign in" : "Register"}
-              </Button>
-            )}
-          </Box>
-        </Stack>
+        {registration === "open" ? (
+          <PasskeySetup
+            title="Set up Envelope Budget"
+            intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users."
+            askName
+            lastStep="Your budget opens, empty and ready for your accounts and envelopes."
+            onCreate={registerFirstAccount}
+          />
+        ) : (
+          <Stack sx={{ alignItems: "center", gap: 2 }}>
+            <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
+              <LockOutlined />
+            </Avatar>
+            <Typography component="h1" variant="h5">
+              Sign in to Envelope Budget
+            </Typography>
+            <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
+          </Stack>
+        )}
       </Box>
     </Modal>
   );

@@ -8,6 +8,8 @@ const reports = require("./Reports.route.js");
 const settings = require("./Settings.route.js");
 const netWorth = require("./NetWorth.route.js");
 const user = require("./User.route.js");
+const passkeys = require("./Passkeys.route.js");
+const users = require("./Users.route.js");
 const assistant = require("./Assistant.route.js");
 const assistantProviders = require("./AssistantProviders.route.js");
 const assistantConversations = require("./AssistantConversations.route.js");
@@ -26,6 +28,8 @@ module.exports = {
   settings,
   netWorth,
   user,
+  passkeys,
+  users,
   assistant,
   assistantProviders,
   assistantConversations,

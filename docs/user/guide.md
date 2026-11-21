@@ -18,7 +18,9 @@ same total; the envelopes only say what the money is *for*.
 ## First steps
 
 1. **Register.** The first visit asks for an email or username and creates a
-   passkey on your device. Sign in later with the same passkey.
+   passkey on your device. Later the sign-in screen asks for that passkey by
+   itself; if you dismiss the prompt, use **Sign in with passkey**, or type
+   your email or username and choose **Continue**.
 
    ![Registering on a new install](images/register.png)
 
@@ -113,6 +115,19 @@ time. Exclude envelopes (Account Transfer, say) to see real spending only.
 The arrows in the top bar undo and redo your last changes on any page
 (Ctrl+Z, Ctrl+Shift+Z): edits, added and deleted rows, a whole paste or a
 Got Paid as one step. Hover to see what the step was.
+
+## Users and passkeys
+
+Everyone in your household can share the budget. In Settings > Users,
+**Invite someone** makes a link (it works once, for a day): send it to them,
+and opening it creates their passkey. Someone who lost their passkey gets a
+**Reset link** (it works once, for an hour); using it replaces their old
+passkeys and signs them out elsewhere. **Remove** takes someone out of the
+household; the budget itself doesn't change. **Your passkeys**, at the end
+of the page, lists your own: add one for another device or a security key,
+give them names, and remove one you no longer use (not your only one);
+devices that signed in with a removed passkey are signed out. None of this
+can be undone.
 
 ## The budget assistant
 

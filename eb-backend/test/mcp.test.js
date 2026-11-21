@@ -75,14 +75,16 @@ test("the token verifier accepts our tokens for the MCP URL and refuses the rest
   const { privateKey, publicKey } = await generateKeyPair("ES256");
   const other = await generateKeyPair("ES256");
   const publicJwk = { ...(await exportJWK(publicKey)), alg: "ES256", use: "sig", kid: "k" };
-  const { verifyAccessToken } = makeVerifier({ issuer: ISSUER, mcpUrl: MCP_URL, publicJwk });
+  // User 1 exists, user 2 was removed
+  const userExists = async (sub) => sub === "1";
+  const { verifyAccessToken } = makeVerifier({ issuer: ISSUER, mcpUrl: MCP_URL, publicJwk, userExists });
 
-  const sign = (claims = {}, { key = privateKey, issuer = ISSUER, audience = MCP_URL, expires = "10m" } = {}) =>
+  const sign = (claims = {}, { key = privateKey, issuer = ISSUER, audience = MCP_URL, expires = "10m", subject = "1" } = {}) =>
     new SignJWT({ scope: "budget:read", client_id: "c", ...claims })
       .setProtectedHeader({ alg: "ES256", kid: "k" })
       .setIssuer(issuer)
       .setAudience(audience)
-      .setSubject("1")
+      .setSubject(subject)
       .setExpirationTime(expires)
       .sign(key);
 
@@ -100,6 +102,7 @@ test("the token verifier accepts our tokens for the MCP URL and refuses the rest
     ["another issuer", await sign({}, { issuer: "https://evil/oauth" })],
     ["expired", await sign({}, { expires: Math.floor(Date.now() / 1000) - 60 })],
     ["garbage", "not-a-token"],
+    ["a removed user's", await sign({}, { subject: "2" })],
   ])
     await assert.rejects(verifyAccessToken(token), { name: "OAuthError" }, what);
 });

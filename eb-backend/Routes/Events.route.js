@@ -35,6 +35,10 @@ router.get("/events", (req, res) => {
   clients.push({
     res,
     sourceID: validTabId(req.query.tabId) || req.sessionID,
+    // So removing a user, a reset of their passkeys or removing the passkey a
+    // session signed in with can close the streams of the ended sessions
+    userID: req.user.userID,
+    sessionID: req.sessionID,
   });
 
   // If the client closes the connection, stop sending events
@@ -63,4 +67,21 @@ const sendEvent = (event, triggeringSessionID) => {
   });
 };
 
-module.exports = { router, sendEvent };
+/**
+ * Ends the open streams of a user who was removed or signed out everywhere:
+ * the browser reconnects, is refused, and the page opens the sign-in dialog.
+ */
+const closeUserStreams = (userID) => {
+  clients
+    .filter((client) => client.userID === Number(userID))
+    .forEach((client) => client.res.end());
+};
+
+/** The same for the streams of some sessions (see endPasskeySessions) */
+const closeSessionStreams = (sessionIDs) => {
+  clients
+    .filter((client) => sessionIDs.includes(client.sessionID))
+    .forEach((client) => client.res.end());
+};
+
+module.exports = { router, sendEvent, closeUserStreams, closeSessionStreams };

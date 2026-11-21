@@ -43,6 +43,13 @@ export default function SettingsLayout() {
           nativeButton={false}
         />
         <Tab
+          value={"/settings/users"}
+          label="Users"
+          to={"users"}
+          component={Link}
+          nativeButton={false}
+        />
+        <Tab
           value={"/settings/assistant"}
           label="Assistant"
           to={"assistant"}

@@ -61,6 +61,15 @@ export async function vendorLoader() {
   return { vendors };
 }
 
+export async function usersLoader() {
+  const [users, links, passkeys] = await Promise.all([
+    fetchWrapper({ url: "users" }),
+    fetchWrapper({ url: "users/links" }),
+    fetchWrapper({ url: "passkeys" }),
+  ]);
+  return { users, links, passkeys };
+}
+
 export async function connectedAppsLoader() {
   return { grants: await fetchWrapper({ url: "oauth/grants" }) };
 }
@@ -78,4 +87,5 @@ export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
 export { DisplaySettings } from "./DisplaySettings";
 export { ConnectedApps } from "./ConnectedApps";
+export { UserSettings } from "./UserSettings";
 export { AssistantSettings } from "./AssistantSettings";

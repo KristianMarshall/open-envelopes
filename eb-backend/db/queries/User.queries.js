@@ -1,11 +1,124 @@
 const ApiError = require("../../utils/ApiError");
-const { querySql } = require("../db");
+const { querySql, transactionWrapper } = require("../db");
 
 const approvalModes = ["ask", "allow"];
 
-function getUser(id) {
+function getUser(id, connection) {
   const query = `SELECT * FROM user WHERE userID = ?;`;
-  return querySql(query, [id]);
+  return querySql(query, [id], connection);
+}
+
+/** The user with this email or username, or undefined */
+async function findUserByEmail(userEmail, connection) {
+  const [user] = await querySql(
+    "SELECT userID, userEmail FROM user WHERE userEmail = ?;",
+    [userEmail],
+    connection,
+  );
+  return user;
+}
+
+/**
+ * Registration (of the first account) is open only while no user exists.
+ * `lock` (inside a transactionWrapper) holds the table until the commit.
+ */
+async function isRegistrationOpen(connection, { lock = false } = {}) {
+  const rows = await querySql(
+    `SELECT userID FROM user LIMIT 1${lock ? " FOR UPDATE" : ""};`,
+    [],
+    connection,
+  );
+  return rows.length === 0;
+}
+
+/** Whether a user with this ID exists (the MCP token checks) */
+async function userExists(userID) {
+  const rows = await querySql("SELECT userID FROM user WHERE userID = ?;", [Number(userID)]);
+  return rows.length > 0;
+}
+
+/**
+ * The household for Settings > Users: every user with their passkey count
+ * and last sign-in, oldest first; `you` marks the signed-in one.
+ */
+async function listUsers(currentUserID) {
+  const users = await querySql(
+    `SELECT u.userID, u.userEmail, u.createdAt,
+       COUNT(p.publicKeyCredentialID) AS passkeys,
+       MAX(p.credentialLastUsed) AS lastSignIn,
+       u.userID = ? AS you
+     FROM user u LEFT JOIN publicKeyCredential p ON p.userID = u.userID
+     GROUP BY u.userID, u.userEmail, u.createdAt
+     ORDER BY u.createdAt, u.userID;`,
+    [currentUserID],
+  );
+  return users.map((user) => ({ ...user, passkeys: Number(user.passkeys), you: Boolean(user.you) }));
+}
+
+/**
+ * Removes another user. Every user row is locked first: two people removing
+ * each other at the same moment must not both succeed, since a household with
+ * no user reopens registration to anyone. Since the caller stays, the last
+ * user can't be removed. The cascades remove their passkeys, links and
+ * assistant data; their OAuth grants and tokens go too. The caller ends their
+ * sessions and event streams after the commit.
+ */
+async function removeUser(callerID, userID) {
+  await transactionWrapper(async (connection) => {
+    const users = await querySql("SELECT userID FROM user FOR UPDATE;", [], connection);
+    const ids = users.map((user) => Number(user.userID));
+    if (!ids.includes(Number(callerID))) throw new ApiError(401, "Unauthorized");
+    if (Number(userID) === Number(callerID))
+      throw new ApiError(400, "You can't remove yourself. Ask someone else in your household to remove you.");
+    if (!ids.includes(Number(userID))) throw new ApiError(404, "User not found");
+    await deleteOAuthRows(userID, connection);
+    await querySql("DELETE FROM user WHERE userID = ?;", [userID], connection);
+  });
+}
+
+/**
+ * Deletes everything the MCP server's OAuth provider keeps for a user:
+ * grants, refresh tokens, codes and its own sessions all carry the user's ID
+ * as `accountId` (oauthStore, migration 010; the signing key carries none).
+ */
+function deleteOAuthRows(userID, connection) {
+  return querySql(
+    "DELETE FROM oauthStore WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.accountId')) = ?;",
+    [String(userID)],
+    connection,
+  );
+}
+
+/** Signs a user out everywhere: deletes their rows in express-mysql-session's table */
+function endSessions(userID) {
+  return querySql(
+    "DELETE FROM sessions WHERE JSON_EXTRACT(data, '$.passport.user.id') = ?;",
+    [Number(userID)],
+  );
+}
+
+/**
+ * Signs out the sessions that signed in with a passkey (the session's
+ * `passkeyID`), except `keepSessionID`; returns the IDs of those ended
+ */
+async function endPasskeySessions(passkeyID, keepSessionID) {
+  const sessions = await querySql(
+    "SELECT session_id FROM sessions WHERE JSON_EXTRACT(data, '$.passkeyID') = ? AND session_id <> ?;",
+    [Number(passkeyID), keepSessionID],
+  );
+  const ids = sessions.map((session) => session.session_id);
+  if (ids.length > 0) await querySql("DELETE FROM sessions WHERE session_id IN (?);", [ids]);
+  return ids;
+}
+
+/** Adds a user and returns `{ userID, userEmail }` */
+async function insertUser(userEmail, connection) {
+  const result = await querySql(
+    "INSERT INTO user (userEmail) VALUES (?);",
+    [userEmail],
+    connection,
+  );
+  return { userID: result.insertId, userEmail };
 }
 
 /** Whether the assistant asks before making changes: "ask" or "allow". */
@@ -29,6 +142,15 @@ async function setAssistantApproval(userID, approval) {
 
 module.exports = {
   getUser,
+  findUserByEmail,
+  isRegistrationOpen,
+  insertUser,
+  userExists,
+  listUsers,
+  removeUser,
+  deleteOAuthRows,
+  endSessions,
+  endPasskeySessions,
   getAssistantApproval,
   setAssistantApproval,
 };

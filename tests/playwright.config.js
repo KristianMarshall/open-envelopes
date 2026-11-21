@@ -184,6 +184,8 @@ module.exports = defineConfig({
         NODE_ENV: "test",
         // The suite sends more than the default 5000 requests in 15 minutes
         RATE_LIMIT: "100000",
+        // and signs in more often than a person would from one IP
+        AUTH_RATE_LIMIT: "100000",
         // The assistant answers from a scripted model; no key needed
         ASSISTANT_PROVIDER: "mock",
         ASSISTANT_RATE_LIMIT: "100000",

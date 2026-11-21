@@ -63,14 +63,38 @@ CREATE TABLE publicKeyCredential
 	userID						MEDIUMINT		NOT NULL,
 		CONSTRAINT	publicKeyCredential_fk_user
 		FOREIGN KEY(userID)				
-		REFERENCES user(userID),
+		REFERENCES user(userID) ON DELETE CASCADE,
 	externalID					VARCHAR(255)	NOT NULL,
+		CONSTRAINT	publicKeyCredential_externalID	UNIQUE (externalID),
 	userHandle 			BLOB,
-	publicKey					VARCHAR(1028),
-	webAuthnPublicKey			BLOB,
+	webAuthnPublicKey			BLOB			NOT NULL,
 	signatureCounter			INT UNSIGNED	NOT NULL	DEFAULT 0,
 	transports					JSON,
-	createdAt					TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
+	createdAt					TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	credentialLastUsed			TIMESTAMP		NULL		DEFAULT NULL,
+	credentialName				VARCHAR(64)		NULL		DEFAULT NULL,
+	credentialBackedUp			BOOLEAN			NOT NULL	DEFAULT 0
+);
+
+-- One-time invite and reset links (Settings > Users); only the SHA-256 of
+-- the token is kept. See migration 018.
+CREATE TABLE passkeyLink
+(
+	linkID			MEDIUMINT		NOT NULL	AUTO_INCREMENT	PRIMARY KEY,
+	linkTokenHash	CHAR(64)		NOT NULL	UNIQUE,
+	linkKind		VARCHAR(6)		NOT NULL,
+	linkEmail		VARCHAR(255),
+	linkUserID		MEDIUMINT,
+		CONSTRAINT	passkeyLink_fk_user
+		FOREIGN KEY(linkUserID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	linkCreatedBy	MEDIUMINT		NOT NULL,
+		CONSTRAINT	passkeyLink_fk_createdBy
+		FOREIGN KEY(linkCreatedBy)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	linkCreated		TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	linkExpires		TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
+	linkUsed		TIMESTAMP		NULL		DEFAULT NULL
 );
 
 CREATE TABLE transaction
