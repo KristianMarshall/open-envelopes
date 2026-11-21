@@ -328,9 +328,10 @@ test.describe("passkey sign-in", { tag: "@login" }, () => {
     await expectRefused(await send(anonymous, "POST", "login/passkey/verify", { id: "nope" }), /expired/, "used challenge");
   });
 
-  test("the legacy routes are gone", async () => {
-    expect((await send(anonymous, "POST", "login/public-key/challenge", { email: TEST_USER_EMAIL })).status()).toBe(404);
-    expect((await send(anonymous, "POST", "login/public-key", {})).status()).toBe(404);
+  // Signed in, since without a session any unknown /api route gets the gate's 401
+  test("the legacy routes are gone", async ({ request }) => {
+    expect((await send(request, "POST", "login/public-key/challenge", { email: TEST_USER_EMAIL })).status()).toBe(404);
+    expect((await send(request, "POST", "login/public-key", {})).status()).toBe(404);
   });
 
   test("registration options are refused while a user exists, and adding a passkey needs the session", async () => {

@@ -5156,7 +5156,7 @@ async function makeLink(page, open, { email } = {}) {
   await open();
   if (email) await page.getByLabel("Their email or username").fill(email);
   await page.getByRole("button", { name: "Make link" }).click();
-  const url = await page.getByLabel("Link").inputValue();
+  const url = await page.getByRole("textbox", { name: "Link" }).inputValue();
   await expect(page.getByText(/It works once, until/)).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   return url;

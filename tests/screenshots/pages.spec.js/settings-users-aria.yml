@@ -1,0 +1,30 @@
+- main:
+  - tablist "settings nav tabs":
+    - tab "Budget Config"
+    - tab "Accounts"
+    - tab "Vendors"
+    - tab "Users" [selected]
+    - tab "Assistant"
+    - tab "Connected apps"
+    - tab "Display"
+  - heading "Users" [level=2]
+  - paragraph: Everyone here shares this one budget. Anyone signed in can invite people, make a reset link for someone who lost their passkey, or remove someone.
+  - button "Invite someone"
+  - list "Household":
+    - listitem:
+      - text: tester@example.com (you)
+      - paragraph: Joined Dec 20, 2022 · 1 passkey · last sign-in Dec 20, 2022
+  - separator
+  - heading "Open links" [level=3]
+  - paragraph: No open links.
+  - separator
+  - heading "Your passkeys" [level=3]
+  - paragraph: Each passkey signs you in on its own. Add one for another device or a security key; a synced passkey is already on your other devices that share its password manager.
+  - list "Your passkeys":
+    - listitem:
+      - text: Passkey Signed in with it
+      - paragraph: Added Dec 20, 2022 · last used Dec 20, 2022
+      - button "Rename Passkey": Rename
+      - button "Remove Passkey" [disabled]: Remove
+  - paragraph: Your only passkey can't be removed. Add another one first.
+  - button "Add a passkey"

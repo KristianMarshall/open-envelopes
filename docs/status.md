@@ -1,16 +1,15 @@
 # Status
 
-Last updated 2026-11-19 (v2.20.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **List view cards for Budget Config** (envelopes, edited in a dialog), on an agent's worktree branch. [list-view](features/list-view.md)
-- **Login rework and user management:** usernameless passkey sign-in with autofill, legacy login removed, Settings > Users with invite and reset links, your own passkeys. Plan first, on an agent's worktree branch.
+Nothing recorded. Add a line here with the branch when work starts.
 
 ## Next (agreed or obvious, not started)
 
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
-- **List view cards for Accounts** (accounts edited in a dialog; Budget Config is in progress). [list-view](features/list-view.md)
+- **List view cards for Accounts** (accounts edited in a dialog). [list-view](features/list-view.md)
 
 ## Ideas (not planned)
 
@@ -26,12 +25,13 @@ Last updated 2026-11-19 (v2.20.4). One place for what is open; the history is in
 
 ## Loose ends from reviews
 
-- The code review's "Smaller things" were not worked through: dead code (`eb-backend/db/oldQueries.js`, `rotateArray`), the license import from `@mui/x-license-pro` (should be `@mui/x-license`), the legacy login path (about 400 lines and two dependencies, if the user's passkey has no `webAuthnPublicKey`), `multipleStatements: true` on the shared pool. The SSE heartbeat is done. [review](archive/code-review-2026-11.md)
+- The code review's "Smaller things" were not worked through: dead code (`eb-backend/db/oldQueries.js`, `rotateArray`), the license import from `@mui/x-license-pro` (should be `@mui/x-license`), `multipleStatements: true` on the shared pool. The SSE heartbeat is done. [review](archive/code-review-2026-11.md)
 
 ## Done (newest first)
 
 | Version      | What                                                                                                    | Doc                                                                         |
 | ------------ | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 2.21.0       | Passkey-first sign-in (usernameless, autofill), legacy login removed; Settings > Users with invite and reset links, your passkeys; Budget Config list view; abbreviated token counts | [login-and-users](features/login-and-users.md), [list-view](features/list-view.md) |
 | 2.20.x       | First-time setup with the assistant; delete envelope groups; long chats keep working                    | [setup guide](features/assistant/setup-guide.md)                            |
 | 2.19.x       | Self-hosting (compose, setup script, README, guide); images and CSV in the assistant; Approve all       | [self-hosting](ops/self-hosting.md), [images](features/assistant/images.md) |
 | 2.18.x       | Assistant panel polish, drawer beside the page, QA fixes                                                | [panel polish](features/assistant/panel-polish.md)                          |

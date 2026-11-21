@@ -23,8 +23,8 @@ function startAutofill(onSignedIn, setError) {
     .then((supported) => supported && signInWithPasskey({ autofill: true }))
     .then((userEmail) => userEmail && onSignedIn(userEmail))
     .catch((error) => {
-      const message = passkeyErrorText(error);
-      if (message && error?.name !== "NotAllowedError") setError(message);
+      // Only the server refusing a picked passkey is worth a message
+      if (error instanceof ApiError) setError(passkeyErrorText(error));
     });
 }
 

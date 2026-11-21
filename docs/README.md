@@ -13,6 +13,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 ## Features
 
 - Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md)
+- [Sign-in rework, users and one-time links](features/login-and-users.md)
 - [Global undo and redo](features/global-undo.md)
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
 - [List view on phones](features/list-view.md)
@@ -21,7 +22,6 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 ## Plans
 
-- [Sign-in rework, users and one-time links](plans/login-and-users.md) (planned)
 - [Formulas in Budget Config](plans/budget-config-formulas.md) (parked) and its [prototype findings](plans/budget-config-formulas-prototype.md)
 
 ## Archive

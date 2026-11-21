@@ -1,6 +1,6 @@
 # Sign-in rework, users and one-time links
 
-**Status: in progress** (2026-11-20). Plan approved with the decisions in "Decided" at the end; phases 1 to 3 being built.
+**Status: shipped** in 2.21.0 (2026-11-21). How it works now: AGENTS.md ("Authentication"). The text below is the plan as approved, with the decisions in "Decided" at the end.
 
 The app has one shared budget. Users are members of a household who share it:
 the budget tables have no `userID`, and only the assistant's tables are per
