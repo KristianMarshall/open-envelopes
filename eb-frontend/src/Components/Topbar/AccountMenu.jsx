@@ -1,14 +1,12 @@
 import {
   Brightness4,
   Brightness7,
+  Key,
   Logout,
-  PersonAdd,
   Settings,
 } from "@mui/icons-material";
 import { Menu, MenuItem, ListItemIcon, useColorScheme } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
-import { createPasskey } from "../../Pages/Login/passkeyCeremonies";
-import { passkeyErrorText } from "../../Pages/Login/passkeyErrorText";
 import { use } from "react";
 import { Link } from "react-router";
 import { routes } from "../../Routes/routes";
@@ -35,24 +33,18 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
     }
   };
 
-  const registerPasskey = async () => {
-    handleClose();
-    try {
-      await createPasskey("passkeys");
-      setSnackbar({ severity: "success", children: "Passkey registered" });
-    } catch (error) {
-      const message = passkeyErrorText(error);
-      if (message) setSnackbar({ severity: "error", children: message });
-    }
-  };
-
   return (
     <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
-      <MenuItem onClick={registerPasskey}>
+      <MenuItem
+        component={Link}
+        nativeButton={false}
+        to={`/${routes.settings}/users`}
+        onClick={handleClose}
+      >
         <ListItemIcon>
-          <PersonAdd fontSize="small" />
+          <Key fontSize="small" />
         </ListItemIcon>
-        Register Passkey
+        Your passkeys
       </MenuItem>
       <MenuItem
         onClick={() => {

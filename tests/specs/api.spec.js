@@ -394,6 +394,36 @@ test.describe("users and links", { tag: "@settings" }, () => {
   });
 });
 
+// Your passkeys. Refusals only (adding one needs a browser)
+test.describe("your passkeys", { tag: "@settings" }, () => {
+  test("lists the saved session's passkey as the one it signed in with", async ({ request }) => {
+    const passkeys = await getJson(request, "passkeys");
+    expect(passkeys).toHaveLength(1);
+    expect(passkeys[0]).toMatchObject({ name: null, current: true });
+    expect(passkeys[0]).toHaveProperty("backedUp");
+    expect(passkeys[0]).not.toHaveProperty("webAuthnPublicKey");
+  });
+
+  test("the only passkey can't be removed; a bad name, an unknown or malformed ID is refused", async ({ request }) => {
+    const [only] = await getJson(request, "passkeys");
+    await expectRefused(await send(request, "DELETE", `passkeys/${only.passkeyID}`), /only passkey/, "last one");
+    expect((await send(request, "DELETE", "passkeys/99999")).status()).toBe(404);
+    expect((await send(request, "PATCH", "passkeys/99999", { credentialName: "x" })).status()).toBe(404);
+    await expectRefused(await send(request, "PATCH", `passkeys/${only.passkeyID}`, { credentialName: "x".repeat(65) }), /at most 64/, "long name");
+    await expectRefused(await send(request, "PATCH", `passkeys/${only.passkeyID}`, {}), /credentialName is required/, "no name");
+    await expectRefused(await send(request, "DELETE", "passkeys/abc"), /Invalid passkey ID/, "ID");
+    expect(await getJson(request, "passkeys")).toEqual([only]);
+  });
+
+  test("they need the session", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.get("/api/passkeys")).status()).toBe(401);
+    expect((await anonymous.patch("/api/passkeys/1", { data: { credentialName: "x" } })).status()).toBe(401);
+    expect((await anonymous.delete("/api/passkeys/1")).status()).toBe(401);
+    await anonymous.dispose();
+  });
+});
+
 test("adding a passkey without a pending request is refused", { tag: "@login" }, async ({ request }) => {
   await expectRefused(await send(request, "POST", "passkeys/verify", {}), /expired/, "no challenge");
 });

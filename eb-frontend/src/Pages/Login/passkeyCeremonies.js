@@ -1,7 +1,8 @@
 // The passkey ceremonies on @simplewebauthn/browser: signing in (by the
 // button, the email path or the field's autofill) and making a passkey (the
 // first account, a link, or one more for the signed-in user). Each is an
-// options request, the browser's prompt and a verify request.
+// options request, the browser's prompt and a verify request. Also the
+// browser signal after removing a passkey (Settings > Users).
 //
 // The session holds one pending challenge, so every request goes through one
 // queue: a click never asks for options while an earlier attempt's options or
@@ -13,6 +14,7 @@ import {
   startAuthentication,
   startRegistration,
   browserSupportsWebAuthnAutofill,
+  sendSignal,
   WebAuthnAbortService,
 } from "@simplewebauthn/browser";
 import { fetchWrapper } from "../../utils/api";
@@ -61,6 +63,22 @@ export const autofillSupported = () => browserSupportsWebAuthnAutofill();
 export function cancelPasskeyRequest() {
   latestAttempt++;
   WebAuthnAbortService.cancelCeremony();
+}
+
+/**
+ * After removing a passkey: tells the browser which of the user's passkeys
+ * still work, so a password manager that supports it hides the removed one.
+ * Best effort: most browsers don't support it yet, and nothing depends on it.
+ * @param {{ rpID: string, userHandle: string, credentialIDs: string[] }} accepted
+ */
+export function signalAcceptedPasskeys({ rpID, userHandle, credentialIDs }) {
+  if (!userHandle) return;
+  sendSignal({
+    signalName: "allAcceptedCredentials",
+    rpID,
+    userID: userHandle,
+    allAcceptedCredentialIDs: credentialIDs,
+  }).catch(() => {});
 }
 
 /**

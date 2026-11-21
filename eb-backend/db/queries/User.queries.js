@@ -97,6 +97,20 @@ function endSessions(userID) {
   );
 }
 
+/**
+ * Signs out the sessions that signed in with a passkey (the session's
+ * `passkeyID`), except `keepSessionID`; returns the IDs of those ended
+ */
+async function endPasskeySessions(passkeyID, keepSessionID) {
+  const sessions = await querySql(
+    "SELECT session_id FROM sessions WHERE JSON_EXTRACT(data, '$.passkeyID') = ? AND session_id <> ?;",
+    [Number(passkeyID), keepSessionID],
+  );
+  const ids = sessions.map((session) => session.session_id);
+  if (ids.length > 0) await querySql("DELETE FROM sessions WHERE session_id IN (?);", [ids]);
+  return ids;
+}
+
 /** Adds a user and returns `{ userID, userEmail }` */
 async function insertUser(userEmail, connection) {
   const result = await querySql(
@@ -136,6 +150,7 @@ module.exports = {
   removeUser,
   deleteOAuthRows,
   endSessions,
+  endPasskeySessions,
   getAssistantApproval,
   setAssistantApproval,
 };

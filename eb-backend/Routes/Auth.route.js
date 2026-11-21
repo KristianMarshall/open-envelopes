@@ -57,8 +57,8 @@ router.post(
       throw new ApiError(400, "Invalid passkey response");
 
     const passkey = await passkeyTable.findPasskey(credentialID);
-    const counter = await passkeys.checkSignIn(req.body, passkey, pending);
-    await passkeyTable.recordSignIn(passkey.publicKeyCredentialID, counter);
+    const signedIn = await passkeys.checkSignIn(req.body, passkey, pending);
+    await passkeyTable.recordSignIn(passkey.publicKeyCredentialID, signedIn);
 
     const [user] = await userTable.getUser(passkey.userID);
     await passkeys.signInSession(req, user, passkey.publicKeyCredentialID);

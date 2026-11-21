@@ -72,7 +72,8 @@ function signInOptions(passkeys) {
  * the pending state: the passkey belongs to the user the email path asked
  * for, if it named one; a returned user handle is the passkey's own (it may
  * be left out only when the request listed passkeys); then the signature,
- * counter, origin and RP ID. Returns the new counter, or throws 401.
+ * counter, origin and RP ID. Returns `{ newCounter, credentialBackedUp }`,
+ * or throws 401.
  */
 async function checkSignIn(response, passkey, pending) {
   if (!passkey) throw notRecognised();
@@ -108,7 +109,7 @@ async function checkSignIn(response, passkey, pending) {
     throw notRecognised();
   }
   if (!verification.verified) throw notRecognised();
-  return verification.authenticationInfo.newCounter;
+  return verification.authenticationInfo;
 }
 
 /**
@@ -137,7 +138,7 @@ async function newPasskeyOptions(userName, userHandle = crypto.randomBytes(32), 
 
 /**
  * Checks the browser's answer for a new passkey against the pending challenge.
- * @returns {Promise<{ credentialID: string, publicKey: Buffer, counter: number, transports: string[] }>}
+ * @returns {Promise<{ credentialID: string, publicKey: Buffer, counter: number, transports: string[], backedUp: boolean }>}
  */
 async function checkNewPasskey(response, pending) {
   let verification;
@@ -155,12 +156,13 @@ async function checkNewPasskey(response, pending) {
   if (!verification.verified || !verification.registrationInfo)
     throw new ApiError(400, "Passkey registration could not be verified");
 
-  const { credential } = verification.registrationInfo;
+  const { credential, credentialBackedUp } = verification.registrationInfo;
   return {
     credentialID: credential.id,
     publicKey: Buffer.from(credential.publicKey),
     counter: credential.counter,
     transports: credential.transports || [],
+    backedUp: credentialBackedUp,
   };
 }
 

@@ -62,11 +62,12 @@ export async function vendorLoader() {
 }
 
 export async function usersLoader() {
-  const [users, links] = await Promise.all([
+  const [users, links, passkeys] = await Promise.all([
     fetchWrapper({ url: "users" }),
     fetchWrapper({ url: "users/links" }),
+    fetchWrapper({ url: "passkeys" }),
   ]);
-  return { users, links };
+  return { users, links, passkeys };
 }
 
 export async function connectedAppsLoader() {

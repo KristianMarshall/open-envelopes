@@ -123,7 +123,11 @@ Everyone in your household can share the budget. In Settings > Users,
 and opening it creates their passkey. Someone who lost their passkey gets a
 **Reset link** (it works once, for an hour); using it replaces their old
 passkeys and signs them out elsewhere. **Remove** takes someone out of the
-household; the budget itself doesn't change. None of this can be undone.
+household; the budget itself doesn't change. **Your passkeys**, at the end
+of the page, lists your own: add one for another device or a security key,
+give them names, and remove one you no longer use (not your only one);
+devices that signed in with a removed passkey are signed out. None of this
+can be undone.
 
 ## The budget assistant
 

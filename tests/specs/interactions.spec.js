@@ -5161,6 +5161,57 @@ test("an invite link adds a member, a reset link replaces their passkey and remo
   }
 });
 
+// Your passkeys: the test user adds one with a second virtual authenticator
+// (the saved passkey is left alone), signs in with it elsewhere, renames it
+// and removes it, which signs that device out
+test("a passkey added under Your passkeys signs in, is renamed, and removing it signs its device out", { tag: "@settings" }, async ({ page, browser }) => {
+  test.slow();
+  const authenticator = await addVirtualAuthenticator(page);
+  await page.goto("/settings/users");
+  const yours = page.getByRole("list", { name: "Your passkeys" });
+  await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Work laptop");
+  await page.getByRole("dialog").getByRole("button", { name: "Create passkey" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(yours.getByRole("listitem")).toHaveCount(2);
+  await expect(yours.getByRole("listitem").filter({ hasText: "Work laptop" })).toContainText("Added Dec 20, 2022");
+  // With two, either can be removed
+  await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeEnabled();
+
+  // The new passkey signs in on another device by itself
+  const { credentials } = await authenticator.cdp.send("WebAuthn.getCredentials", {
+    authenticatorId: authenticator.authenticatorId,
+  });
+  const laptop = await newPerson(browser);
+  try {
+    await laptop.authenticator.cdp.send("WebAuthn.addCredential", {
+      authenticatorId: laptop.authenticator.authenticatorId,
+      credential: credentials[0],
+    });
+    await signIn(laptop.page, () => laptop.page.goto("/"));
+    await expect(laptop.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // Renamed
+    await page.getByRole("button", { name: "Rename Work laptop" }).click();
+    await page.getByRole("dialog").getByLabel("Name").fill("Old laptop");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(yours.getByRole("listitem").filter({ hasText: "Old laptop" })).toBeVisible();
+
+    // Removed: the laptop is signed out, and the passkey no longer signs in
+    await page.getByRole("button", { name: "Remove Old laptop" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(yours.getByRole("listitem")).toHaveCount(1);
+    await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeDisabled();
+    await laptop.page.reload();
+    await expect(laptop.page.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+    await expect(laptop.page.getByText("Passkey not recognised")).toBeVisible();
+  } finally {
+    await laptop.context.close();
+  }
+});
+
 test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import("@modelcontextprotocol/client");
   const baseUrl = `http://localhost:${FRONTEND_PORT}`;

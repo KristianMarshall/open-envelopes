@@ -164,7 +164,7 @@ cells, and no undo; see "Not undoable" below).
   expires, **Cancel**.
 - **Your passkeys** (phase 3): your passkeys with name (or "Passkey"),
   "Added <date>", "Last used <date>", a "Synced" chip when the passkey is
-  backed up, "This device" on the one this session signed in with; actions
+  backed up, "Signed in with it" on the one this session signed in with; actions
   Rename and Remove (disabled on your only passkey); an **Add a passkey**
   button. The top bar's account menu item "Register Passkey" becomes "Your
   passkeys", a link to this tab.
@@ -203,7 +203,7 @@ The legacy `POST /api/login/public-key` and `POST /api/login/public-key/challeng
 | `POST /api/passkeys/verify` (phase 1, moved) | the `RegistrationResponseJSON` plus optional `credentialName` (phase 3) | `{ success: true }`. |
 | `GET /api/passkeys` (phase 3) | | `[{ passkeyID, name, created, lastUsed, backedUp, current }]`, own passkeys only. |
 | `PATCH /api/passkeys/:id` (phase 3) | `{ credentialName }` (`passkeyFromBody`: `nullable(text(64))`) | the row; 404 if not yours. |
-| `DELETE /api/passkeys/:id` (phase 3) | | `{ passkeyID, rpID, userHandle, credentialIDs }` (the last three for the browser's signal, below); 400 on your only passkey, 404 if not yours. Ends the sessions that signed in with it. |
+| `DELETE /api/passkeys/:id` (phase 3) | | `{ passkeyID, rpID, userHandle, credentialIDs }` (the last three for the browser's signal, below); 400 on your only passkey, 404 if not yours. Ends the other sessions that signed in with it (not the one asking) and closes their event streams. |
 | `GET /api/users` (phase 2) | | `[{ userID, userEmail, createdAt, passkeys, lastSignIn, you }]`. |
 | `DELETE /api/users/:id` (phase 2) | | `{ userID }`; 400 for yourself ("Ask someone else in your household to remove you.") or for the last user, 404 unknown. See "Removing a user". |
 | `POST /api/users/invites` (phase 2) | `{ userEmail }` (`inviteFromBody`: `text(255)`, trimmed, required) | `{ linkID, token, expires }`; 400 if a user or an open invite already has that email. Cancels nothing else. |
@@ -356,7 +356,7 @@ to remove you."). A mis-click then can't lock you out, the last-user rule
 stays simple, and someone leaving the household is removed by someone who
 stays (decided).
 
-Removing a passkey (phase 3) ends the sessions that signed in with it
+Removing a passkey (phase 3) ends the other sessions that signed in with it
 (`JSON_EXTRACT(data, '$.passkeyID')`, set at sign-in and at every
 registration that signs in, from phase 1 on), so
 removing a lost phone's passkey signs that phone out as well. Sessions

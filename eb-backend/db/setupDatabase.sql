@@ -71,7 +71,9 @@ CREATE TABLE publicKeyCredential
 	signatureCounter			INT UNSIGNED	NOT NULL	DEFAULT 0,
 	transports					JSON,
 	createdAt					TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
-	credentialLastUsed			TIMESTAMP		NULL		DEFAULT NULL
+	credentialLastUsed			TIMESTAMP		NULL		DEFAULT NULL,
+	credentialName				VARCHAR(64)		NULL		DEFAULT NULL,
+	credentialBackedUp			BOOLEAN			NOT NULL	DEFAULT 0
 );
 
 -- One-time invite and reset links (Settings > Users); only the SHA-256 of

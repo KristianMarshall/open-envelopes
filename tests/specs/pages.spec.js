@@ -246,13 +246,18 @@ test.describe("settings", { tag: "@settings" }, () => {
     await expectSnapshots(page, "settings-vendors");
   });
 
-  test("users lists the household and no open links", async ({ page }) => {
+  test("users lists the household, no open links and your passkey", async ({ page }) => {
     await page.goto("/settings/users");
     await expect(page.getByText("tester@example.com (you)")).toBeVisible();
     await expect(page.getByText("Joined Dec 20, 2022 · 1 passkey · last sign-in Dec 20, 2022")).toBeVisible();
     // No Reset link or Remove on your own row
-    await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Household" }).getByRole("button")).toHaveCount(0);
     await expect(page.getByText("No open links.")).toBeVisible();
+    // The saved session registered with this passkey; the only one can't be removed
+    const yours = page.getByRole("list", { name: "Your passkeys" });
+    await expect(yours.getByRole("listitem")).toHaveCount(1);
+    await expect(yours).toContainText("Signed in with it");
+    await expect(yours.getByRole("button", { name: "Remove Passkey" })).toBeDisabled();
 
     await expectSnapshots(page, "settings-users");
   });

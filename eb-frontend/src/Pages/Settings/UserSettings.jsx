@@ -1,8 +1,9 @@
 // Settings > Users: the household sharing this budget. Anyone signed in can
 // invite someone, make a reset link for someone who lost their passkey,
 // cancel an open link, or remove someone else (not themselves). Links are
-// made and shown by UserLinkDialog. Nothing here is undoable: a removed
-// user's passkeys can't be brought back.
+// made and shown by UserLinkDialog; the signed-in user's own passkeys are
+// PasskeySettings. Nothing here is undoable: a removed user's passkeys can't
+// be brought back.
 import { useState } from "react";
 import { useLoaderData, useRevalidator } from "react-router";
 import {
@@ -23,35 +24,13 @@ import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import UserLinkDialog from "./UserLinkDialog";
 import { userDetails } from "./userText";
+import { SettingsList as List, SettingsRow as Row } from "./SettingsList";
+import { PasskeySettings } from "./PasskeySettings";
 
 const dateTime = (iso) => DateTime.fromISO(iso).toLocaleString(DateTime.DATETIME_MED);
 
-// One row: the text, and its buttons beside it (below it on a narrow screen)
-function Row({ primary, secondary, children }) {
-  return (
-    <Box
-      component="li"
-      sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, py: 1 }}
-    >
-      <Box sx={{ flex: "1 1 16rem", minWidth: 0 }}>
-        <Typography sx={{ overflowWrap: "anywhere" }}>{primary}</Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {secondary}
-        </Typography>
-      </Box>
-      <Box sx={{ display: "flex", gap: 1 }}>{children}</Box>
-    </Box>
-  );
-}
-
-const List = ({ label, children }) => (
-  <Box component="ul" aria-label={label} sx={{ listStyle: "none", m: 0, p: 0 }}>
-    {children}
-  </Box>
-);
-
 export function UserSettings() {
-  const { users, links } = useLoaderData();
+  const { users, links, passkeys } = useLoaderData();
   const revalidator = useRevalidator();
   const [error, setError] = useState(null);
   // { kind: "invite" } or { kind: "reset", user }
@@ -151,6 +130,9 @@ export function UserSettings() {
           ))}
         </List>
       )}
+
+      <Divider />
+      <PasskeySettings passkeys={passkeys} />
 
       {linkDialog && (
         <UserLinkDialog

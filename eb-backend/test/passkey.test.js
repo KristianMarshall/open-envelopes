@@ -38,3 +38,15 @@ test("sign-in refuses an unknown passkey, another user's and a wrong user handle
   // Only a request that listed the user's passkeys may get no user handle back
   await assert.rejects(checkSignIn(answer(undefined), stored, {}), refused);
 });
+
+test("a passkey's name is trimmed text of at most 64 characters, or null", () => {
+  const { passkeyFromBody } = require("../db/queries/Passkey.queries");
+  assert.deepEqual(passkeyFromBody({ credentialName: "  Work laptop ", id: "x" }), {
+    credentialName: "Work laptop",
+  });
+  assert.deepEqual(passkeyFromBody({ credentialName: "   " }), { credentialName: null });
+  assert.deepEqual(passkeyFromBody({ credentialName: null }), { credentialName: null });
+  assert.deepEqual(passkeyFromBody({}), {});
+  for (const credentialName of [5, "x".repeat(65)])
+    assert.throws(() => passkeyFromBody({ credentialName }), { status: 400 }, String(credentialName));
+});
