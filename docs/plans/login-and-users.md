@@ -1,6 +1,6 @@
 # Sign-in rework, users and one-time links
 
-**Status: planned** (2026-11-20). Phase 0 (this plan) is waiting for review; no code yet.
+**Status: in progress** (2026-11-20). Plan approved with the decisions in "Decided" at the end; phases 1 to 3 being built.
 
 The app has one shared budget. Users are members of a household who share it:
 the budget tables have no `userID`, and only the assistant's tables are per
@@ -77,9 +77,19 @@ registration is closed:
   signed in on this browser (`localStorage` key `lastSignInName`, read and
   written in `try`/`catch`, `Pages/Login/lastSignInName.js`), set after
   every successful sign-in.
-- **Prompting on open:** see open question 1. The recommendation is the
-  button (focused, so Enter works) plus autofill, with no unsolicited modal
-  prompt.
+- **Prompting on open:** each time the sign-in screen opens it tries one
+  discoverable request (empty `allowCredentials`) by itself. A refusal
+  (`NotAllowedError`, a dismissed sheet, a browser that wants a user
+  gesture) or any other failure of that automatic try is silent: no alert,
+  nothing on screen changes. Then the autofill request starts. The focused
+  button stays for a second try. The automatic try changes nothing on
+  screen while it runs, so a screenshot can't catch it half-way.
+- **One request at a time:** every options and verify call of the sign-in
+  screen goes through one queue (`passkeyCeremonies.js`), so a click never
+  sends its options while an earlier request's options or verify is still
+  on its way (the session holds one pending challenge, and a late answer
+  would replace the click's). A ceremony that a newer one replaced stops
+  before calling the browser.
 - Errors show in the same `Alert` as today. A cancelled prompt
   (`NotAllowedError`) shows "Sign-in was cancelled." instead of the
   browser's long text.
@@ -122,7 +132,9 @@ The page reads `location.hash`, removes it from the address bar
 - **Invite:** "<inviter> invited you to the household's budget. Create a
   passkey for **<email>** to join." and the Create passkey button.
 - **Reset:** "Set up a new passkey for **<email>**. Your old passkeys stop
-  working once the new one is saved." and the button.
+  working once the new one is saved, you are signed out on your other
+  devices, and connected apps (Claude Code, ...) must connect again." and
+  the button.
 - **Already signed in** (as someone else): a line "You're signed in as X;
   continuing signs you in as <email>."
 - **Expired, used or unknown:** "This link has expired" / "This link was
@@ -171,7 +183,7 @@ SSE event carries them (as with the assistant's tables).
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST /api/login/passkey/options` | `{ email? }` | WebAuthn request options (no `legacy` wrapper any more). Without an email `allowCredentials` is empty. With an unknown email it is empty too (see open question 3). The challenge and the expected `userID` (email path only) go in `req.session.pendingPasskeyAuthentication` with a time; it is refused after 5 minutes. |
+| `POST /api/login/passkey/options` | `{ email? }` | WebAuthn request options (no `legacy` wrapper any more). Without an email `allowCredentials` is empty. With an unknown email it is empty too (accepted, as today). The challenge and the expected `userID` (email path only) go in `req.session.pendingPasskeyAuthentication` with a time; it is refused after 5 minutes. |
 | `POST /api/login/passkey/verify` | the `AuthenticationResponseJSON` | `{ success: true, userEmail }`. Looks the credential up by its ID (`externalID`, now unique), checks that `response.userHandle` equals the stored `userHandle`, that the user matches the email path's user if there was one, then `verifyAuthenticationResponse` (counter, origin, RP ID); updates the counter, `credentialLastUsed` (and in phase 3 `credentialBackedUp`), stores the credential's ID in the session (`req.session.passkeyID`, for phase 3) and calls `req.login`. Unknown credential, wrong handle or failed check: 401 "Passkey not recognised" (one message for all). |
 | `GET /api/register/open` | | `{ open }`, unchanged. |
 | `POST /api/register/passkey/options` | `{ email }` | Only while no user exists, else 401 (as today). The signed-in branch moves to `POST /api/passkeys/options`. |
@@ -301,8 +313,10 @@ in, and it would make a stolen reset link silent: the attacker would gain a
 working passkey while the real user noticed nothing. Removing them, and
 ending that user's sessions, makes a stolen link loud (the real user's
 passkeys stop working, they ask for a new link, and that reset in turn
-removes the attacker's passkey and sessions). OAuth grants (Connected
-apps) are kept: see open question 5. Using the same user handle means a
+removes the attacker's passkey and sessions). The reset also deletes the
+user's OAuth grants and tokens (the same `oauthStore` delete as removing a
+user), so connected apps such as Claude Code must connect again; the reset
+page says so before the button. Using the same user handle means a
 synced password manager replaces its old entry for this site instead of
 showing two.
 
@@ -340,7 +354,7 @@ showing two.
 **Removing yourself is refused** (400, "Ask someone else in your household
 to remove you."). A mis-click then can't lock you out, the last-user rule
 stays simple, and someone leaving the household is removed by someone who
-stays. See open question 4.
+stays (decided).
 
 Removing a passkey (phase 3) ends the sessions that signed in with it
 (`JSON_EXTRACT(data, '$.passkeyID')`, set at sign-in and at every
@@ -355,7 +369,8 @@ created before phase 1 don't carry it and simply expire within a week.
   is enough for a random 256-bit secret (a slow hash is for guessable
   passwords) and lets the lookup be an indexed equality. The token is
   returned once, in the create response, and never logged.
-- **Expiry:** 24 hours for both kinds (one constant; open question 2).
+- **Expiry:** invites 24 hours, reset links 1 hour (two constants,
+  `INVITE_HOURS` and `RESET_HOURS`).
 - **Single use:** the conditional `UPDATE` above; a cancelled link is
   deleted. Creating a reset link cancels that user's earlier open one.
 - **Validation:** `parseLinkToken` refuses anything that isn't 43 base64url
@@ -464,9 +479,26 @@ row if it has any logic (`passkeyText.js`).
 
 **Page tests:**
 
-- `support/passkey.js`: `submitLoginForm` becomes `signIn(page, { email })`
-  (default: the Sign in with passkey button; with `email`, the Continue
-  path) and `registerFirstUser(page, email)` for the new Register screen.
+- **The prompt on open, deterministically.** The automatic try never
+  changes the screen, so the signed-out screenshots and ARIA snapshots
+  (no virtual authenticator, or one without a passkey) look the same
+  whether it is still pending, refused or replaced by autofill. Where a
+  test should be signed in, it adds the saved passkey before the screen
+  opens and `signIn(page)` just waits: the virtual authenticator answers
+  the automatic try at once (`automaticPresenceSimulation`). Where a test
+  needs the screen to stay (the button, the Continue path, logging out),
+  the authenticator has no passkey while the screen opens (added empty, or
+  emptied with `WebAuthn.clearCredentials` before Logout), so the
+  automatic try can't sign in; the test then adds the saved passkey and
+  clicks (`signInWithButton(page, { email })`). The click starts a new
+  request, which cancels whatever the automatic try or autofill left
+  pending, and the queue keeps their calls apart, so the outcome doesn't
+  depend on whether Chromium refuses the passkey-less request at once or
+  leaves it pending. No test-only switch in the app.
+- `support/passkey.js`: `submitLoginForm` becomes `signIn(page)` (waits for
+  the automatic sign-in) and `signInWithButton(page, { email })` (the
+  button, or with `email` the Continue path), plus
+  `registerFirstUser(page, email)` for the new Register screen.
   `savePasskey` keeps saving `credentials[0]`: each virtual authenticator
   holds one passkey, so tests that add a passkey or a user use a second
   authenticator in their own context and never save it.
@@ -508,45 +540,23 @@ row if it has any logic (`passkeyText.js`).
 | 2 | Links (migration 018, token utils, link routes and landing page), Users routes and tab, removal (lock, OAuth, sessions, streams, MCP verifier), tests, docs | Large: about a day and a half |
 | 3 | Your passkeys (migration 019, list/rename/remove routes, session ending per passkey, add dialog, signal), tests, docs | Medium: about half a day |
 
-## Open questions
+## Decided (2026-11-20)
 
-1. **A prompt as soon as the screen opens.** The decision says "where the
-   browser allows, prompts immediately". Calling the modal
-   `startAuthentication` on open works in Chrome, but Safari refuses
-   WebAuthn without a user gesture, it competes with the autofill request
-   (only one can be pending), it pops the OS sheet over a page whose
-   session merely expired, and in Playwright the virtual authenticator
-   answers it at once, so the sign-in tests could no longer see the dialog
-   or click the button deterministically. Chrome's newer "immediate"
-   mediation (prompt only if a passkey is on the device) isn't in
-   `@simplewebauthn/browser` 14. Recommendation: no modal on open; the
-   button is focused (Enter signs in) and autofill offers passkeys from the
-   field. If you still want it: try it once per dialog opening, swallow
-   `NotAllowedError`, then start autofill, and the e2e helpers wait for
-   the automatic sign-in instead of clicking.
-2. **Link lifetime.** 24 hours for both, or shorter for reset links (for
-   example 1 hour, since the person is usually at hand)?
-3. **Unknown email on the email path.** The options already reveal whether
-   an email has an account (a known one gets a non-empty
-   `allowCredentials`), as today. Accept that for a household app behind
-   the rate limit, or answer an unknown email with made-up credential IDs
-   (derived from an HMAC of the email, so they are stable), as the legacy
-   code did?
-4. **Removing yourself.** Refused in this plan. The alternative: allowed
-   (still not the last user), with a confirm, and the browser signed out.
-5. **Reset and Connected apps.** A reset removes passkeys and sessions but
-   keeps the user's OAuth grants (an agent like Claude Code on a desktop
-   usually isn't the lost device). Revoke them too?
-6. **Who chooses the invitee's name.** The inviter types it (the plan),
-   and the invitee can't change it. Should the landing page let the invitee
-   edit it instead?
-7. **Passkey names.** User-chosen names (default "Passkey" plus the date)
-   in the plan. Naming them from the authenticator's AAGUID ("iCloud
-   Keychain", "Google Password Manager") needs a vendored list of AAGUIDs to
-   keep current; leave it out?
-8. **Signals.** Phase 3 sends `signalAllAcceptedCredentials` after removing
-   a passkey, so a supporting password manager hides it (best effort,
-   failures ignored). Also send `signalUnknownCredential` when sign-in
-   answers "Passkey not recognised"? It needs the backend to tell that case
-   apart in the response, which the plan avoids (one message for all
-   failures).
+1. **Prompt on open:** try once each time the sign-in screen opens, silently
+   on a refusal, then autofill; the focused button stays. Tests as in
+   "The prompt on open, deterministically".
+2. **Link lifetime:** invites 24 hours, reset links 1 hour.
+3. **Unknown email on the email path:** the disclosure stays as today.
+4. **Removing yourself:** refused.
+5. **Reset and Connected apps:** a reset also deletes that user's OAuth
+   grants and tokens; the reset page says connected apps must reconnect.
+6. **Invitee's name:** the inviter types it; the invitee can't change it.
+7. **Passkey names:** chosen by the user; no AAGUID list.
+8. **Signals:** only `signalAllAcceptedCredentials` after removing a
+   passkey (phase 3).
+
+## Later
+
+- `signalUnknownCredential` when sign-in answers "Passkey not recognised",
+  so a supporting password manager hides a passkey the server no longer
+  knows. Needs the backend to tell that failure apart in its answer.
