@@ -14,6 +14,7 @@ import {
 } from "./passkeyCeremonies";
 import { passkeyErrorText } from "./passkeyErrorText";
 import { lastSignInName, rememberSignInName } from "./lastSignInName";
+import ApiError from "../../utils/ApiError";
 
 // Waits for a pick in the field's autofill list. Its failures are quiet (a
 // replaced request, a browser without autofill); the button still works.
@@ -39,11 +40,12 @@ export default function SignInForm({ ready, onSignedIn }) {
 
   // The one automatic try each time the screen opens, then autofill. The
   // browser refusing it (no passkey here, a dismissed sheet, no user
-  // gesture) is not worth a message; the server refusing a picked passkey is.
+  // gesture, no usernameless prompt at all) is not worth a message; the
+  // server refusing a picked passkey (an ApiError from fetchWrapper) is.
   const tryOnOpen = useEffectEvent(() => {
     signInWithPasskey().then(signedIn, (tryError) => {
       if (tryError?.name === "AbortError") return; // replaced or closed
-      if (tryError?.name !== "NotAllowedError") setError(passkeyErrorText(tryError));
+      if (tryError instanceof ApiError) setError(passkeyErrorText(tryError));
       startAutofill(signedIn, setError);
     });
   });

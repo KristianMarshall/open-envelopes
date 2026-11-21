@@ -6,6 +6,8 @@ export function passkeyErrorText(error) {
       return null;
     case "NotAllowedError":
       return "The passkey request was cancelled or timed out. Try again.";
+    case "NotSupportedError":
+      return "This browser can't offer your passkeys by itself. Enter your email or username and press Continue.";
     case "InvalidStateError":
       return "This device already has a passkey for this account.";
     default:

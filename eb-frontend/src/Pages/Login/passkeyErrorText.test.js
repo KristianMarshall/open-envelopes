@@ -10,6 +10,7 @@ test("a replaced request says nothing", () => {
 test("the browser's refusals get short messages", () => {
   expect(passkeyErrorText(named("NotAllowedError"))).toMatch(/cancelled or timed out/);
   expect(passkeyErrorText(named("InvalidStateError"))).toMatch(/already has a passkey/);
+  expect(passkeyErrorText(named("NotSupportedError"))).toMatch(/press Continue/);
 });
 
 test("the server's message is shown as it is", () => {
