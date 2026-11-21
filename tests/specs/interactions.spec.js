@@ -4100,6 +4100,83 @@ async function send_patch(page, data) {
   expect(response.ok()).toBe(true);
 }
 
+// Budget Config's list view below 600px: envelope cards under group headings,
+// edited in a dialog. The test leaves the data as it found it.
+test.describe("Budget Config list view on a phone", { tag: "@settings" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const cardNamed = (page, name) =>
+    page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
+  const stored = async (page, name) =>
+    (await getJson(page, "category")).find((category) => category.categoryName === name);
+
+  test("the dialog edits, adds and deletes envelopes, and undo works", async ({ page }) => {
+    test.slow();
+    await page.goto("/settings");
+    const fund = cardNamed(page, "Emergency Fund");
+    await expect(fund).toContainText("$100.00");
+    await expect(fund).toContainText("Monthly");
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+
+    // Edit: a yearly budget shows its monthly amount, in the dialog and on the card
+    const original = await stored(page, "Emergency Fund");
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    await fund.tap();
+    await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Emergency Fund");
+    await editDialog.getByRole("textbox", { name: "Budget" }).fill("=1000+200");
+    await editDialog.getByRole("combobox", { name: "Frequency" }).tap();
+    await page.getByRole("option", { name: "Yearly", exact: true }).tap();
+    await expect(editDialog).toContainText("$100.00 a month");
+    const saved = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(editDialog).toBeHidden();
+    await expect(fund).toContainText("Yearly $1,200.00");
+    expect(await stored(page, "Emergency Fund")).toMatchObject({ categoryBudget: 1200, timeOpID: 1 });
+
+    await undoRedo(page, "Undo", "PATCH", "category");
+    await expect(page.getByRole("alert")).toHaveText("Undid: edit envelope");
+    expect(await stored(page, "Emergency Fund")).toEqual(original);
+    await expect(fund).not.toContainText("Yearly");
+
+    // Add: a name is required, and the card lands in the chosen group
+    await page.getByRole("button", { name: "Add Envelope" }).tap();
+    const addDialog = page.getByRole("dialog", { name: "Add envelope" });
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(addDialog.getByText("Enter a name")).toBeVisible();
+    await addDialog.getByRole("textbox", { name: "Name" }).fill("Phone Savings");
+    await addDialog.getByRole("textbox", { name: "Budget" }).fill("25");
+    await addDialog.getByRole("combobox", { name: "Group" }).tap();
+    await page.getByRole("option", { name: "Everyday" }).tap();
+    const created = waitForApi(page, "POST", "category");
+    await addDialog.getByRole("button", { name: "Save" }).tap();
+    await created;
+    await expect(addDialog).toBeHidden();
+    const savings = cardNamed(page, "Phone Savings");
+    await expect(savings).toContainText("$25.00");
+    expect(await stored(page, "Phone Savings")).toMatchObject({ categoryBudget: 25, catGroupID: 4 });
+
+    // Delete: it has no balance, so it goes at once. The cards can still move
+    // as the refreshed rows arrive, and a tap then opens a neighbour
+    await expect(async () => {
+      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      await savings.tap();
+      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Phone Savings", { timeout: 1000 });
+    }).toPass();
+    const deleted = waitForApi(page, "DELETE", "category");
+    await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
+    await deleted;
+    await expect(savings).toHaveCount(0);
+    expect(await stored(page, "Phone Savings")).toBeUndefined();
+  });
+});
+
 // Below 600px the Transactions grid shows cards (MUI X list view) and edits
 // them in a full-screen dialog. Each test leaves the data as it found it.
 test.describe("Transactions list view on a phone", { tag: "@transactions" }, () => {

@@ -100,8 +100,19 @@ sharedPageTest("account-reports", { tag: "@account-reports" }, async ({ page }, 
 });
 
 sharedPageTest("settings-budget", { tag: "@settings" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
   await openPage(page, pageDef("settings-budget"));
   await expectScreenshot(page, testInfo, "settings-budget", { fullPage: true });
+
+  // Under 600px envelopes are cards, edited in a dialog
+  if (device.width < LIST_VIEW_BELOW) {
+    await press(row(page, "Rent"), device);
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Rent");
+    await expectScreenshot(page, testInfo, "settings-budget-edit-dialog");
+    await press(editDialog.getByRole("button", { name: "Cancel" }), device);
+    await expect(editDialog).toBeHidden();
+  }
 });
 
 sharedPageTest("settings-accounts", { tag: "@settings" }, async ({ page }, testInfo) => {
