@@ -30,10 +30,22 @@ import { push } from "../../Undo/undoStack";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
+import useListView, {
+  LIST_VIEW_TOOLBAR_PADDING,
+} from "../../Hooks/useListView";
+import { budgetListViewColumn } from "./budgetListViewColumn";
+import BudgetEnvelopeDialog from "./BudgetEnvelopeDialog";
+import BudgetGroupDialog from "./BudgetGroupDialog";
 
-function TableToolbar({ addCategory, addHeader }) {
+function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
-    <DataGridToolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+    <DataGridToolbar
+      sx={{
+        justifyContent: "flex-end",
+        gap: 2,
+        ...(isListView && { px: LIST_VIEW_TOOLBAR_PADDING }),
+      }}
+    >
       <ToolbarActionButton
         label="Add Group"
         Icon={Add}
@@ -48,6 +60,12 @@ function TableToolbar({ addCategory, addHeader }) {
     </DataGridToolbar>
   );
 }
+
+// Height of a group's heading row in list view (px)
+const GROUP_HEADING_HEIGHT = 36;
+// In list view a group's heading is slimmer than an envelope's card
+const listViewRowHeight = ({ model }) =>
+  model.header ? GROUP_HEADING_HEIGHT : null;
 
 // Stable fallback: a fresh [] each render would defeat the identity check below
 const NO_ROWS = [];
@@ -125,6 +143,17 @@ export function BudgetSettings() {
     isNewRow: isNewBudgetRow,
   });
 
+  // The row goes first in its group
+  async function addRowToGroup(newRow) {
+    const index = apiRef.current.getAllRowIds().findIndex((rowID) => {
+      const row = apiRef.current.getRow(rowID);
+      return row.catGroupID === newRow.catGroupID && !row.header;
+    });
+    apiRef.current.updateRows([newRow]);
+    if (index >= 0)
+      await apiRef.current.setRowIndex(getBudgetRowId(newRow), index);
+  }
+
   async function addCategory(catGroupID) {
     const tempID = --nextRowIDRef.current;
     const newCategory = {
@@ -138,14 +167,7 @@ export function BudgetSettings() {
       newRow: true,
     };
 
-    // The row goes first in its group
-    const rowIDs = apiRef.current.getAllRowIds();
-    const index = rowIDs.findIndex((rowID) => {
-      const row = apiRef.current.getRow(rowID);
-      return row.catGroupID === catGroupID && !row.header;
-    });
-    apiRef.current.updateRows([newCategory]);
-    if (index >= 0) await apiRef.current.setRowIndex(tempID, index);
+    await addRowToGroup(newCategory);
     apiRef.current.startRowEditMode({
       id: tempID,
       fieldToFocus: "categoryName",
@@ -259,6 +281,70 @@ export function BudgetSettings() {
     }
   }
 
+  // On a phone the grid shows cards, and adding and editing use dialogs.
+  // Each state: undefined = closed, null = a new one, else the row.
+  const [envelopeDialogRow, setEnvelopeDialogRow] = useState();
+  const [groupDialogRow, setGroupDialogRow] = useState();
+  const openDialogFor = (row) =>
+    row.header ? setGroupDialogRow(row) : setEnvelopeDialogRow(row);
+  const { isListView, gridProps: listViewProps } = useListView(
+    budgetListViewColumn,
+    {
+      getRowHeight: listViewRowHeight,
+      onRowClick: (params) => openDialogFor(params.row),
+      onCellKeyDown: (params, event) => {
+        if (event.key === "Enter") openDialogFor(params.row);
+      },
+    },
+  );
+
+  async function saveEnvelopeFromDialog(values) {
+    const original = envelopeDialogRow;
+    if (original) {
+      const saved = await updateCategory({ ...original, ...values });
+      apiRef.current.updateRows([saved]);
+      history.recordSave(saved, original);
+    } else {
+      const tempID = --nextRowIDRef.current;
+      const saved = await updateCategory({
+        ...values,
+        categoryID: tempID,
+        gridRowID: tempID,
+        newRow: true,
+      });
+      await addRowToGroup(saved);
+      history.recordSave(saved, { newRow: true });
+    }
+    revalidator.revalidate();
+  }
+
+  async function saveGroupFromDialog(name) {
+    const original = groupDialogRow;
+    if (original) {
+      const saved = await updateHeader({ ...original, categoryName: name });
+      apiRef.current.updateRows([saved]);
+      groupHistory.recordSave(saved, original);
+    } else {
+      const saved = await updateHeader({
+        gridRowID: `new-group-${--nextRowIDRef.current}`,
+        categoryName: name,
+        header: true,
+        newRow: true,
+      });
+      apiRef.current.updateRows([saved]);
+      groupHistory.recordSave(saved, { newRow: true });
+    }
+    revalidator.revalidate();
+  }
+
+  // A group can only be deleted while it has no envelopes (and not the
+  // built-in ones), as on the desktop grid
+  const canDeleteGroup = (row) =>
+    row.catGroupID > 2 &&
+    !sidebarRows.some(
+      (other) => !other.header && other.catGroupID === row.catGroupID,
+    );
+
   const handleClose = () => {
     setSelectedRow(null);
     setOpenDeleteDialog(false);
@@ -355,11 +441,7 @@ export function BudgetSettings() {
               }}
             />
           )}
-          {params.row.header &&
-            params.row.catGroupID > 2 &&
-            !sidebarRows.some(
-              (row) => !row.header && row.catGroupID === params.row.catGroupID,
-            ) && (
+          {params.row.header && canDeleteGroup(params.row) && (
               <GridActionsCellItem
                 icon={<Delete />}
                 label="Delete group"
@@ -397,10 +479,13 @@ export function BudgetSettings() {
             showToolbar
             slots={{ toolbar: TableToolbar }}
             slotProps={{
-              toolbar: {
-                addCategory,
-                addHeader,
-              },
+              toolbar: isListView
+                ? {
+                    addCategory: () => setEnvelopeDialogRow(null),
+                    addHeader: () => setGroupDialogRow(null),
+                    isListView,
+                  }
+                : { addCategory, addHeader },
             }}
             isCellEditable={(params) =>
               !params.row.header || params.field === "categoryName"
@@ -418,6 +503,7 @@ export function BudgetSettings() {
                 return savedRow;
               } else return originalRow;
             }}
+            {...listViewProps}
           />
         </Grid>
       </Grid>
@@ -429,6 +515,30 @@ export function BudgetSettings() {
           apiCallUpdateCategory={apiCallUpdateCategory}
         />
       </Drawer>
+
+      {envelopeDialogRow !== undefined && (
+        <BudgetEnvelopeDialog
+          row={envelopeDialogRow}
+          groups={categoryGroups}
+          timeOptions={timeOptions}
+          monthlyTimeOpID={monthlyTimeOpID}
+          onSave={saveEnvelopeFromDialog}
+          onDelete={deleteCategory}
+          onClose={() => setEnvelopeDialogRow(undefined)}
+        />
+      )}
+      {groupDialogRow !== undefined && (
+        <BudgetGroupDialog
+          row={groupDialogRow}
+          onSave={saveGroupFromDialog}
+          onDelete={
+            groupDialogRow && canDeleteGroup(groupDialogRow)
+              ? deleteHeader
+              : undefined
+          }
+          onClose={() => setGroupDialogRow(undefined)}
+        />
+      )}
 
       <Dialog
         open={openDeleteDialog}
