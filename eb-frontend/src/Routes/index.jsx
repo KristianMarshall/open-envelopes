@@ -25,6 +25,15 @@ export const mainRoutes = [
     element: <Login />,
   },
   {
+    path: routes.link,
+    errorElement: <Error />,
+    HydrateFallback: LoadingSpinner,
+    async lazy() {
+      const module = await import("../Pages/PasskeyLink");
+      return { Component: module.default };
+    },
+  },
+  {
     path: routes.root,
     id: routeIds.main,
     element: <MainLayout />,
@@ -139,6 +148,17 @@ export const mainRoutes = [
               return {
                 Component: module.VendorSettings,
                 loader: module.vendorLoader,
+              };
+            },
+          },
+          {
+            path: "users",
+            errorElement: <Error />,
+            async lazy() {
+              const module = await import("../Pages/Settings");
+              return {
+                Component: module.UserSettings,
+                loader: module.usersLoader,
               };
             },
           },

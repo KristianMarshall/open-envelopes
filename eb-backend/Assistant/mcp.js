@@ -1,7 +1,8 @@
 // The MCP endpoint: stateless Streamable HTTP at /mcp behind a bearer-token
 // gate (the MCP SDK's requireBearerAuth), serving the tool registry
 // (Assistant/tools) to agents such as Claude Code. Tokens come from the
-// OAuth server in oauth.js; the one thing verified here is the token itself.
+// OAuth server in oauth.js; what is verified here is the token itself and
+// that its user still exists.
 // The packages are ESM-only and load with require() (Node 22.12+).
 const {
   createMcpHandler,
@@ -18,6 +19,7 @@ const {
 } = require("@modelcontextprotocol/express");
 const { toNodeHandler } = require("@modelcontextprotocol/node");
 const { jwtVerify, createLocalJWKSet } = require("jose");
+const { userTable } = require("../db/queries");
 const { DateTime } = require("luxon");
 const ApiError = require("../utils/ApiError");
 const tools = require("./tools");
@@ -108,12 +110,14 @@ const buildServer = () => {
  * or an OAuthError (a 401). A token not issued for this resource gets no
  * `resource`, which the gate's `expectedResource` refuses.
  */
-const makeVerifier = ({ issuer, mcpUrl, publicJwk }) => {
+const makeVerifier = ({ issuer, mcpUrl, publicJwk, userExists }) => {
   const keys = createLocalJWKSet({ keys: [publicJwk] });
   return {
     verifyAccessToken: async (token) => {
       try {
         const { payload } = await jwtVerify(token, keys, { issuer });
+        // A token outlives a removed user by up to 10 minutes otherwise
+        if (!(await userExists(payload.sub))) throw new Error("The user was removed");
         const audience = [payload.aud ?? []].flat().find((a) => a === mcpUrl);
         return {
           token,
@@ -140,7 +144,7 @@ const makeVerifier = ({ issuer, mcpUrl, publicJwk }) => {
 const mountMcp = (router, { issuer, mcpUrl, publicJwk, oauthMetadata }) => {
   const resource = new URL(mcpUrl);
   const auth = requireBearerAuth({
-    verifier: makeVerifier({ issuer, mcpUrl, publicJwk }),
+    verifier: makeVerifier({ issuer, mcpUrl, publicJwk, userExists: userTable.userExists }),
     // No scope in the 401 challenge: the client then asks for every scope in
     // scopes_supported, so one consent covers reads and changes. (Claude's
     // clients don't come back for budget:write after a 403; they tell the

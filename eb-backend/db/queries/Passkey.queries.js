@@ -25,15 +25,17 @@ function userPasskeys(userID, connection) {
 }
 
 /**
- * Saves a verified new passkey for a user and returns its row ID.
+ * Saves a verified new passkey for a user and returns its row ID. Making it
+ * counts as its first use (the user just unlocked it).
  * @param {{ credentialID: string, publicKey: Buffer, counter: number, transports: string[] }} passkey
  * @param {Buffer} userHandle - The WebAuthn user ID the passkey was made for
  */
 async function insertPasskey(userID, passkey, userHandle, connection) {
   const result = await querySql(
     `INSERT INTO publicKeyCredential
-     (userID, externalID, userHandle, webAuthnPublicKey, signatureCounter, transports)
-     VALUES (?, ?, ?, ?, ?, ?);`,
+     (userID, externalID, userHandle, webAuthnPublicKey, signatureCounter, transports,
+      credentialLastUsed)
+     VALUES (?, ?, ?, ?, ?, ?, NOW());`,
     [
       userID,
       passkey.credentialID,
@@ -57,4 +59,19 @@ function recordSignIn(publicKeyCredentialID, counter) {
   );
 }
 
-module.exports = { findPasskey, userPasskeys, insertPasskey, recordSignIn };
+/** A reset link's last step: every passkey of the user but the new one goes */
+function deleteOtherPasskeys(userID, keepID, connection) {
+  return querySql(
+    "DELETE FROM publicKeyCredential WHERE userID = ? AND publicKeyCredentialID <> ?;",
+    [userID, keepID],
+    connection,
+  );
+}
+
+module.exports = {
+  findPasskey,
+  userPasskeys,
+  insertPasskey,
+  recordSignIn,
+  deleteOtherPasskeys,
+};

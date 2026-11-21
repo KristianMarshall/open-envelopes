@@ -77,6 +77,7 @@ export const fetchWrapper = async ({
         message += `${_url} - ${json.error}`;
         break;
       case 500:
+      case 410:
       case 400:
         message += `${json.error}`;
         break;

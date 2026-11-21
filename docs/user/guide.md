@@ -116,6 +116,15 @@ The arrows in the top bar undo and redo your last changes on any page
 (Ctrl+Z, Ctrl+Shift+Z): edits, added and deleted rows, a whole paste or a
 Got Paid as one step. Hover to see what the step was.
 
+## Users and passkeys
+
+Everyone in your household can share the budget. In Settings > Users,
+**Invite someone** makes a link (it works once, for a day): send it to them,
+and opening it creates their passkey. Someone who lost their passkey gets a
+**Reset link** (it works once, for an hour); using it replaces their old
+passkeys and signs them out elsewhere. **Remove** takes someone out of the
+household; the budget itself doesn't change. None of this can be undone.
+
 ## The budget assistant
 
 Once a model is set up (README, "The budget assistant"), the robot button in

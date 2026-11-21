@@ -35,6 +35,8 @@ router.get("/events", (req, res) => {
   clients.push({
     res,
     sourceID: validTabId(req.query.tabId) || req.sessionID,
+    // So removing a user (or a reset of their passkeys) can close their streams
+    userID: req.user.userID,
   });
 
   // If the client closes the connection, stop sending events
@@ -63,4 +65,15 @@ const sendEvent = (event, triggeringSessionID) => {
   });
 };
 
-module.exports = { router, sendEvent };
+/**
+ * Ends the open streams of a user who was removed or signed out everywhere:
+ * the page's next request then gets a 401 and the sign-in dialog. (The page
+ * doesn't reopen a stream by itself while signed out.)
+ */
+const closeUserStreams = (userID) => {
+  clients
+    .filter((client) => client.userID === Number(userID))
+    .forEach((client) => client.res.end());
+};
+
+module.exports = { router, sendEvent, closeUserStreams };

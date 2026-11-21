@@ -1,6 +1,6 @@
 // The public routes of signing in (mounted before the /api gate): passkey
-// sign-in, the first account's registration (only while no user exists) and
-// logging out. Each ceremony is two requests, options then verify, with its
+// sign-in, the first account's registration (only while no user exists), the
+// invite and reset links of Settings > Users (the /link page) and logging out. Each ceremony is two requests, options then verify, with its
 // challenge kept in the session in between (Services/passkey.service.js).
 const express = require("express");
 const router = express.Router();
@@ -8,15 +8,18 @@ const { asyncHandler, authRateLimiter } = require("../Middleware");
 const ApiError = require("../utils/ApiError");
 const { text } = require("../utils/pickColumns");
 const { transactionWrapper } = require("../db/db");
-const { userTable, passkeyTable } = require("../db/queries");
+const { userTable, passkeyTable, passkeyLinkTable } = require("../db/queries");
 const passkeys = require("../Services/passkey.service");
+const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
+const { closeUserStreams } = require("./Events.route");
 
 require("../Services/passport.service").initPassport();
 
 const SIGN_IN = "pendingPasskeyAuthentication";
 const REGISTRATION = "pendingPasskeyRegistration";
+const LINK = "pendingPasskeyLink";
 
-router.use(["/api/login/passkey", "/api/register/passkey"], authRateLimiter);
+router.use(["/api/login/passkey", "/api/register/passkey", "/api/link"], authRateLimiter);
 
 /** The email or username a form sent: trimmed text; 400 when empty */
 function userEmailFrom(body) {
@@ -108,6 +111,99 @@ router.post(
       );
     });
 
+    await passkeys.signInSession(req, user, passkeyID);
+    res.json({ success: true, userEmail: user.userEmail });
+  }),
+);
+
+// --- Invite and reset links ---------------------------------------------
+// The token comes in the body (the page reads it from the URL's fragment,
+// which no server sees). Unknown: 404; used or expired: 410.
+
+async function usableLink(body) {
+  return assertLinkUsable(await passkeyLinkTable.findLink(parseLinkToken(body?.token)));
+}
+
+router.post(
+  "/api/link/info",
+  asyncHandler(async (req, res) => {
+    const link = await usableLink(req.body);
+    res.json({
+      kind: link.kind,
+      email: link.email,
+      createdBy: link.createdBy,
+      expires: link.expires,
+      signedInAs: req.user?.userEmail ?? null,
+    });
+  }),
+);
+
+// An invite makes a new user (the name the inviter typed) with a random
+// WebAuthn user ID; a reset reuses the user's, so a password manager replaces
+// its old entry for this site instead of keeping two
+router.post(
+  "/api/link/passkey/options",
+  asyncHandler(async (req, res) => {
+    const link = await usableLink(req.body);
+    let handle;
+    if (link.kind === "invite") {
+      if (await userTable.findUserByEmail(link.email))
+        throw new ApiError(400, `${link.email} already has an account.`);
+    } else {
+      const userPasskeys = await passkeyTable.userPasskeys(link.userID);
+      const userHandle = userPasskeys.find((passkey) => passkey.userHandle)?.userHandle;
+      if (userHandle) handle = Buffer.from(userHandle);
+    }
+    const { options, userHandle } = await passkeys.newPasskeyOptions(link.email, handle);
+    passkeys.startPending(req, LINK, {
+      challenge: options.challenge,
+      linkID: link.linkID,
+      kind: link.kind,
+      email: link.email,
+      userID: link.userID,
+      userHandle: userHandle.toString("base64url"),
+    });
+    res.json(options);
+  }),
+);
+
+// Uses the link (once: useLink's conditional update) in the transaction that
+// adds the user or the passkey. A reset then removes the user's other
+// passkeys and OAuth grants and, after the commit, signs them out everywhere.
+router.post(
+  "/api/link/passkey/verify",
+  asyncHandler(async (req, res) => {
+    const pending = passkeys.takePending(req, LINK);
+    const passkey = await passkeys.checkNewPasskey(req.body, pending);
+    const isReset = pending.kind === "reset";
+
+    let user;
+    let passkeyID;
+    await transactionWrapper(async (connection) => {
+      if (!(await passkeyLinkTable.useLink(pending.linkID, connection)))
+        throw new ApiError(410, "This link has expired or was already used.", "linkUsed");
+      if (isReset) {
+        [user] = await userTable.getUser(pending.userID, connection);
+        if (!user) throw new ApiError(410, "This link isn't valid any more.", "linkInvalid");
+      } else {
+        user = await userTable.insertUser(pending.email, connection);
+      }
+      passkeyID = await passkeyTable.insertPasskey(
+        user.userID,
+        passkey,
+        Buffer.from(pending.userHandle, "base64url"),
+        connection,
+      );
+      if (isReset) {
+        await passkeyTable.deleteOtherPasskeys(user.userID, passkeyID, connection);
+        await userTable.deleteOAuthRows(user.userID, connection);
+      }
+    });
+
+    if (isReset) {
+      await userTable.endSessions(user.userID);
+      closeUserStreams(user.userID);
+    }
     await passkeys.signInSession(req, user, passkeyID);
     res.json({ success: true, userEmail: user.userEmail });
   }),

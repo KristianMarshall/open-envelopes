@@ -25,7 +25,8 @@ docker compose -f docker-compose-localDb.yml up -d --build
 The first build takes a few minutes. Then open <http://localhost:3000> and
 register: the first visit creates your account with a passkey (your
 fingerprint, face or device PIN; there is no password). An install holds one
-person's budget, so registration closes after that.
+household's budget: registration closes after that, and you invite the others
+with a link from Settings > Users.
 
 Next: [first steps in the guide](docs/user/guide.md#first-steps).
 

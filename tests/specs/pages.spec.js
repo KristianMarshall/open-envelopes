@@ -246,6 +246,17 @@ test.describe("settings", { tag: "@settings" }, () => {
     await expectSnapshots(page, "settings-vendors");
   });
 
+  test("users lists the household and no open links", async ({ page }) => {
+    await page.goto("/settings/users");
+    await expect(page.getByText("tester@example.com (you)")).toBeVisible();
+    await expect(page.getByText("Joined Dec 20, 2022 · 1 passkey · last sign-in Dec 20, 2022")).toBeVisible();
+    // No Reset link or Remove on your own row
+    await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+    await expect(page.getByText("No open links.")).toBeVisible();
+
+    await expectSnapshots(page, "settings-users");
+  });
+
   test("display sets the row density of every table, per device", async ({ page }) => {
     // Seven full page loads: about 15s alone, but over 30s while other workers load the CPU
     test.slow();

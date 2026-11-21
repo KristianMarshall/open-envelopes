@@ -169,8 +169,8 @@ cells, and no undo; see "Not undoable" below).
   button. The top bar's account menu item "Register Passkey" becomes "Your
   passkeys", a link to this tab.
 
-On phones the lists stack (one column, actions in a menu per row) and the
-dialogs are full screen below 600px, like the app's other dialogs.
+On phones a row's buttons wrap below its text, and the link dialog is full
+screen below 600px, like the app's other dialogs.
 
 ## API
 
@@ -189,7 +189,7 @@ SSE event carries them (as with the assistant's tables).
 | `POST /api/register/passkey/options` | `{ email }` | Only while no user exists, else 401 (as today). The signed-in branch moves to `POST /api/passkeys/options`. |
 | `POST /api/register/passkey/verify` | the `RegistrationResponseJSON` | `{ success: true, userEmail }`; creates the first user and its passkey and signs in. |
 | `POST /api/link/info` (phase 2) | `{ token }` | `{ kind: "invite" \| "reset", email, createdBy, expires, signedInAs }`; 400 for a malformed token, 404 "This link isn't valid", 410 "This link has expired" / "This link was already used". |
-| `POST /api/link/passkey/options` (phase 2) | `{ token }` | Registration options for the link: an invite gets a new random user handle, a reset the user's existing one (from any of their passkeys) and their passkeys in `excludeCredentials`. Pending state: `{ challenge, linkID, time }`. |
+| `POST /api/link/passkey/options` (phase 2) | `{ token }` | Registration options for the link: an invite gets a new random user handle (400 if the name has an account by now), a reset the user's existing one (from any of their passkeys) and no `excludeCredentials`, so a device that still holds a broken entry for the user replaces it. Pending state: `{ challenge, linkID, kind, email, userID, userHandle, time }`. |
 | `POST /api/link/passkey/verify` (phase 2) | the `RegistrationResponseJSON` | `{ success: true, userEmail }`; see "Using a link" below. |
 | `POST /api/logout` | | unchanged. |
 

@@ -342,6 +342,58 @@ test.describe("passkey sign-in", { tag: "@login" }, () => {
   });
 });
 
+// Settings > Users. Refusals only: an invite or reset link that works would
+// insert a row (those are in interactions.spec.js)
+test.describe("users and links", { tag: "@settings" }, () => {
+  test("the household lists the test user as you", async ({ request }) => {
+    const users = await getJson(request, "users");
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ userEmail: TEST_USER_EMAIL, you: true, passkeys: 1 });
+    expect(await getJson(request, "users/links")).toEqual([]);
+  });
+
+  test("you can't remove yourself or make your own reset link; unknown users are 404", async ({ request }) => {
+    const [me] = await getJson(request, "users");
+    await expectRefused(await send(request, "DELETE", `users/${me.userID}`), /can't remove yourself/, "remove self");
+    await expectRefused(await send(request, "POST", `users/${me.userID}/reset`), /Your passkeys/, "reset self");
+    expect((await send(request, "DELETE", "users/99999")).status()).toBe(404);
+    expect((await send(request, "POST", "users/99999/reset")).status()).toBe(404);
+    await expectRefused(await send(request, "DELETE", "users/abc"), /Invalid user ID/, "user ID");
+    await expectRefused(await send(request, "DELETE", "users/links/0"), /Invalid link ID/, "link ID");
+    expect((await send(request, "DELETE", "users/links/99999")).status()).toBe(404);
+  });
+
+  test("an invite needs a name nobody has", async ({ request }) => {
+    await expectRefused(await send(request, "POST", "users/invites", { userEmail: TEST_USER_EMAIL }), /already has an account/, "taken");
+    await expectRefused(await send(request, "POST", "users/invites", { userEmail: "  " }), /can't be empty/, "blank");
+    await expectRefused(await send(request, "POST", "users/invites", {}), /userEmail is required/, "missing");
+    expect(await getJson(request, "users/links")).toEqual([]);
+  });
+
+  test("a link's token is checked before anything else", async ({ request }) => {
+    await expectRefused(await send(request, "POST", "link/info", { token: "short" }), /incomplete/, "malformed");
+    await expectRefused(await send(request, "POST", "link/info", {}), /incomplete/, "missing");
+    const unknown = "A".repeat(43);
+    for (const path of ["link/info", "link/passkey/options"]) {
+      const response = await send(request, "POST", path, { token: unknown });
+      expect(response.status(), path).toBe(404);
+      expect((await response.json()).errorCode, path).toBe("linkInvalid");
+    }
+    await expectRefused(await send(request, "POST", "link/passkey/verify", {}), /expired/, "no pending link");
+  });
+
+  test("the users routes need the session", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.get("/api/users")).status()).toBe(401);
+    expect((await anonymous.get("/api/users/links")).status()).toBe(401);
+    expect((await anonymous.post("/api/users/invites", { data: { userEmail: "x@example.com" } })).status()).toBe(401);
+    expect((await anonymous.post("/api/users/1/reset")).status()).toBe(401);
+    expect((await anonymous.delete("/api/users/1")).status()).toBe(401);
+    expect((await anonymous.delete("/api/users/links/1")).status()).toBe(401);
+    await anonymous.dispose();
+  });
+});
+
 test("adding a passkey without a pending request is refused", { tag: "@login" }, async ({ request }) => {
   await expectRefused(await send(request, "POST", "passkeys/verify", {}), /expired/, "no challenge");
 });

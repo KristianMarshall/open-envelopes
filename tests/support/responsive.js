@@ -81,6 +81,14 @@ const PAGES = [
     },
   },
   {
+    name: "settings-users",
+    path: "/settings/users",
+    ready: async (page) => {
+      await expect(settingsTab(page, "Users")).toBeVisible();
+      await expect(page.getByText("No open links.")).toBeVisible();
+    },
+  },
+  {
     name: "settings-display",
     path: "/settings/display",
     ready: async (page) => {

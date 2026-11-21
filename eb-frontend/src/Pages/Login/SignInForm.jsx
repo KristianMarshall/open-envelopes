@@ -111,6 +111,9 @@ export default function SignInForm({ ready, onSignedIn }) {
       <Button type="submit" variant="outlined" disabled={isSubmitting}>
         Continue
       </Button>
+      <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center" }}>
+        Lost your passkey? Ask someone in your household for a reset link (Settings &gt; Users).
+      </Typography>
     </Box>
   );
 }
