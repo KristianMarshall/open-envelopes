@@ -8,8 +8,10 @@ import {
 
 const prices = { input: 2, output: 10, cached: 0.1 };
 
-test("tokens are shown with thousands separators", () => {
-  expect(formatTokens({ input: 1234, output: 321 })).toBe("1,234 in · 321 out");
+test("token counts are abbreviated from a thousand", () => {
+  expect(formatTokens({ input: 1234, output: 321 })).toBe("1.2K in · 321 out");
+  expect(formatTokens({ input: 45_678, output: 999 })).toBe("45.7K in · 999 out");
+  expect(formatTokens({ input: 3_450_000, output: 12_000 })).toBe("3.5M in · 12K out");
 });
 
 test("cost is tokens times the price per million, cached tokens at the cached price", () => {

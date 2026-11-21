@@ -4,19 +4,17 @@ Last updated 2026-11-19 (v2.20.4). One place for what is open; the history is in
 
 ## In progress
 
-Nothing recorded. Add a line here with the branch when work starts.
+- **List view cards for Budget Config** (envelopes, edited in a dialog), on an agent's worktree branch. [list-view](features/list-view.md)
+- **Login rework and user management:** usernameless passkey sign-in with autofill, legacy login removed, Settings > Users with invite and reset links, your own passkeys. Plan first, on an agent's worktree branch.
 
 ## Next (agreed or obvious, not started)
 
-- **Abbreviate token counts** in the assistant panel (1.2k instead of 1,234). Small; `eb-frontend/src/Assistant/usage.js` and the bubble.
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
-- **List view cards for Budget Config and Accounts** (envelopes, accounts, edited in dialogs). [list-view](features/list-view.md)
+- **List view cards for Accounts** (accounts edited in a dialog; Budget Config is in progress). [list-view](features/list-view.md)
 
 ## Ideas (not planned)
 
 - **Portfolio tracker**, probably its own tab next to Net Worth: pull in stock prices automatically, work out the net worth of the investments, maybe tie them to an envelope. Needs a plan (price source, which holdings model, how it meets the envelope balance) before any work.
-- **Improved login flow**, remembering your user(remember me) and prompting for passkey immediately.
-- **User Management** add and remove users reset passkeys etc
 - **Assistant: the grid's own chart panel** (`chartsIntegration`); only the chart drawn in the chat exists. [assistant plan](features/assistant/plan.md)
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 

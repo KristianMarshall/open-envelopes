@@ -5,7 +5,11 @@
 // A model's cached price may be missing: cached tokens then cost the input
 // price. No price for input or output means no cost estimate, for that reply
 // and so for any conversation that holds it.
-const number = new Intl.NumberFormat("en-US");
+// Counts are abbreviated ("1.2K", "3.4M"); below 1,000 they stay exact
+const number = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 export const formatTokens = ({ input, output }) =>
   `${number.format(input)} in · ${number.format(output)} out`;
