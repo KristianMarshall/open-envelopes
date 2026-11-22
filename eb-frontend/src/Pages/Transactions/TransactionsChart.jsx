@@ -6,8 +6,12 @@
 // it, and the grid, inside GridChartsIntegrationContextProvider.
 import { Close } from "@mui/icons-material";
 import { Box, IconButton, Tooltip } from "@mui/material";
+import { useEffect } from "react";
 import { useLoaderData } from "react-router";
-import { GridChartsRendererProxy } from "#mui-x/dataGrid";
+import {
+  GridChartsRendererProxy,
+  useGridChartsIntegrationContext,
+} from "#mui-x/dataGrid";
 import { ChartsRenderer } from "#mui-x/charts";
 import {
   CHART_ID,
@@ -35,7 +39,16 @@ function TransactionChartRenderer({ dimensions, ...props }) {
   );
 }
 
-export default function TransactionsChart({ open, onClose }) {
+export default function TransactionsChart({
+  open,
+  onHasChartChange,
+  onClose,
+}) {
+  // Whether a chart type is chosen, for the page's layout (see Transactions)
+  const { chartStateLookup } = useGridChartsIntegrationContext();
+  const hasChart = Boolean(chartStateLookup[CHART_ID]?.type);
+  useEffect(() => onHasChartChange(hasChart), [hasChart, onHasChartChange]);
+
   return (
     // The proxy stays mounted while the strip is closed: it registers the
     // chart, which the panel and the assistant need before one is drawn

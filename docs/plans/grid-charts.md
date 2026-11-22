@@ -143,6 +143,13 @@ vendors and Luxon dates (which fail `ChartsRenderer`'s prop types, a
 from the page loader's maps, ISO dates, "Dec 2022" months and currency
 values.
 
+Found while building it (phase 4): the grid writes the charts context on
+every column update, even with no chart. A page component that reads the
+context re-renders with new `columns`, which update it again, a loop that
+made each edit on Transactions about six times slower. Only the chart strip
+reads it; the page keeps "a chart type is chosen" in its own state. The
+same applies to any other grid that gets charts.
+
 ## Phases
 
 | # | What | Agent | Effort |

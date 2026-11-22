@@ -20,7 +20,6 @@ import {
   ChartsPanelTrigger,
   GridChartsPanel,
   GridChartsIntegrationContextProvider,
-  useGridChartsIntegrationContext,
 } from "#mui-x/dataGrid";
 import { configurationOptions } from "#mui-x/charts";
 import { useGridBulkEdit } from "#mui-x/gridBulkEdit";
@@ -279,10 +278,12 @@ function TransactionsGrid() {
     },
   );
 
-  // The chart strip shows once a chart type is chosen; not in list view
-  const { chartStateLookup } = useGridChartsIntegrationContext();
-  const chart = chartStateLookup[CHART_ID];
-  const chartOpen = Boolean(chart?.type) && !isListView;
+  // The chart strip shows once a chart type is chosen; not in list view.
+  // TransactionsChart reads the charts context and reports it: the grid
+  // writes that context on every column update, and a page reading it would
+  // re-render with new columns, which update it again, without end.
+  const [hasChart, setHasChart] = useState(false);
+  const chartOpen = hasChart && !isListView;
   const closeChart = () => {
     apiRef.current.setChartsPanelOpen(false);
     apiRef.current.updateChartDimensionsData(CHART_ID, []);
@@ -467,7 +468,11 @@ function TransactionsGrid() {
           : undefined
       }
     >
-      <TransactionsChart open={chartOpen} onClose={closeChart} />
+      <TransactionsChart
+        open={chartOpen}
+        onHasChartChange={setHasChart}
+        onClose={closeChart}
+      />
       <Box sx={chartOpen ? { flex: 1, minHeight: 0 } : undefined}>
         <StripedDataGrid
           apiRef={apiRef}

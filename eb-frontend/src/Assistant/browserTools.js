@@ -34,6 +34,17 @@ const GRID_PAGES = {
 const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
 export const isBrowserTool = (toolName) => BROWSER_TOOLS.includes(toolName);
 
+// The grid's chart, once its page has registered it (a moment after the grid)
+const waitForChartId = async (apiRef, timeoutMs = 2000) => {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const chartId = apiRef.current.state.chartsIntegration.activeChartId;
+    if (chartId) return chartId;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("The table's chart didn't open. Try again, or use show_chart.");
+};
+
 const setGridView = async (input, gridWaitMs) => {
   const apiRef = await waitForGrid(input.grid, gridWaitMs);
   if (!apiRef)
@@ -50,12 +61,14 @@ const setGridView = async (input, gridWaitMs) => {
     throw new Error(
       "The user's screen is too narrow for a chart above the table (a phone). Draw it in the chat with show_chart instead, with numbers you looked up (spending_summary).",
     );
+  const chartId = input.chart
+    ? await waitForChartId(apiRef)
+    : hasCharts && apiRef.current.state.chartsIntegration.activeChartId;
   const columns = apiRef.current.getAllColumns();
   await applyGridResponse(apiRef, toPromptResponse(input, columns));
-  if (hasCharts) {
+  if (chartId) {
     // The grid has the categories and series now; the type draws the chart.
     // A call without a chart clears the one shown (the call is the whole view).
-    const chartId = apiRef.current.state.chartsIntegration.activeChartId;
     if (!input.chart) {
       apiRef.current.updateChartDimensionsData(chartId, []);
       apiRef.current.updateChartValuesData(chartId, []);
