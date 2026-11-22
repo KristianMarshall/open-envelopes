@@ -19,7 +19,20 @@ const {
 } = require("../../utils/pickColumns");
 
 const categoryTableName = "category";
+const MAX_FORMULA_LENGTH = 500;
 const categoryGroupTableName = "catGroup";
+
+/**
+ * A budget formula: text that starts with `=`, at most 500 characters. The
+ * server only stores it (the browser evaluates it, see categoryBudgetFormula
+ * in migration 020).
+ */
+const budgetFormula = (value, name) => {
+  const formula = text(MAX_FORMULA_LENGTH)(value, name);
+  if (!formula.startsWith("="))
+    throw new ApiError(400, `${name} must start with "=".`);
+  return formula;
+};
 
 // What a client may set (see pickColumns); anything else in a body is dropped
 const categoryColumns = {
@@ -28,6 +41,7 @@ const categoryColumns = {
   categoryHidden: flag,
   categoryDeleted: flag,
   categoryBudget: nullable(amount(8)),
+  categoryBudgetFormula: nullable(budgetFormula),
   timeOpID: nullable(id),
   catGroupID: nullable(id),
 };
@@ -37,11 +51,22 @@ const categoryGroupColumns = {
   catGroupName: text(255, { allowEmpty: false }),
 };
 
-/** Reads an envelope from a request body: a new one needs a name, an update its categoryID. */
-const categoryFromBody = (body, isNew) =>
-  pickColumns(body, categoryColumns, {
+/**
+ * Reads an envelope from a request body: a new one needs a name, an update its
+ * categoryID. A body that sets the budget without a formula replaces the
+ * formula with that number (`categoryBudgetFormula: null`), as typing a number
+ * over a formula does in a spreadsheet, so a client that knows nothing of
+ * formulas (the Dashboard, the assistant, MCP) can't leave one behind that no
+ * longer matches the budget.
+ */
+const categoryFromBody = (body, isNew) => {
+  const row = pickColumns(body, categoryColumns, {
     required: isNew ? ["categoryName"] : ["categoryID"],
   });
+  if (row.categoryBudget !== undefined && row.categoryBudgetFormula === undefined)
+    row.categoryBudgetFormula = null;
+  return row;
+};
 
 /** Reads an envelope group from a request body: a new one needs a name, an update its catGroupID. */
 const categoryGroupFromBody = (body, isNew) =>

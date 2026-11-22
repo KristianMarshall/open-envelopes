@@ -15,7 +15,8 @@ const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../s
 test.describe.configure({ mode: "serial" });
 
 // Transactions rows start with their selection checkbox's label
-const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?${name}`) });
+// Budget Config numbers its rows (A1 notation), so a name may follow a number
+const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?(\\d+ )?${name}`) });
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 
@@ -3826,7 +3827,7 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
 
     await field(page, 4, "categoryName").dblclick();
     await field(page, 4, "categoryName").getByRole("textbox").fill("Internet Plus");
-    await field(page, 4, "categoryBudget").getByRole("textbox").fill("95");
+    await field(page, 4, "categoryBudgetFormula").getByRole("textbox").fill("95");
     await field(page, 4, "timeOpID").getByRole("combobox").click();
     await page.getByRole("option", { name: "Yearly", exact: true }).click();
     await field(page, 4, "catGroupID").getByRole("combobox").click();
@@ -3839,7 +3840,7 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     await undoEnvelope(page, "Undo", "PATCH");
     expect(await envelope(page, 4)).toEqual(before);
     await expect(field(page, 4, "categoryName")).toHaveText("Internet");
-    await expect(field(page, 4, "categoryBudget")).toHaveText("$80.00");
+    await expect(field(page, 4, "categoryBudgetFormula")).toHaveText("$80.00");
     await expect(field(page, 4, "monthlyBudget")).toHaveText("$80.00");
 
     await undoEnvelope(page, "Redo", "PATCH");
@@ -3920,11 +3921,11 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
 
     // Adding a group is a step of its own: Undo deletes it, Redo adds it again
     await page.getByRole("button", { name: "Add Group" }).click();
-    await page.getByRole("textbox").fill("Scratch Group");
+    await page.locator(".MuiDataGrid-row--editing").getByRole("textbox").fill("Scratch Group");
     const created = waitForApi(page, "POST", "category/group");
     await row(page, "Rent").getByRole("gridcell").first().click();
     await created;
-    const scratch = page.getByRole("row", { name: /^Scratch Group/ });
+    const scratch = page.getByRole("row", { name: /^(\d+ )?Scratch Group/ });
     await expect(scratch).toBeVisible();
     expect(await groups()).toContain("Scratch Group");
 
@@ -3938,7 +3939,7 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     await expect(scratch).toBeVisible();
 
     // The Delete action on the empty group's row; a group with envelopes has none
-    await expect(page.getByRole("row", { name: /^Housing/ }).getByRole("button", { name: "Delete group" })).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /^(\d+ )?Housing/ }).getByRole("button", { name: "Delete group" })).toHaveCount(0);
     const deleted = waitForApi(page, "DELETE", "category/group");
     await scratch.getByRole("button", { name: "Delete group" }).click();
     await deleted;
@@ -4067,7 +4068,7 @@ test("Budget Config turns an envelope's budget and frequency into a monthly amou
   await page.goto("/settings");
   const envelope = row(page, "Emergency Fund");
   const cell = (name) => envelope.locator(`[data-field="${name}"]`);
-  await expect(cell("categoryBudget")).toHaveText("$100.00");
+  await expect(cell("categoryBudgetFormula")).toHaveText("$100.00");
   await expect(cell("timeOpID")).toHaveText("Monthly");
   await expect(cell("monthlyBudget")).toHaveText("$100.00");
   await expect(page.getByText("$2,450.00")).toBeVisible();
@@ -4099,6 +4100,257 @@ test("Budget Config turns an envelope's budget and frequency into a monthly amou
   await page.reload();
   await expect(cell("monthlyBudget")).toHaveText("$100.00");
   await expect(page.getByText("$2,450.00")).toBeVisible();
+});
+
+// Budget formulas in Budget Config: the budget is a formula (`=12.99*1.13`, or
+// one that refers to other envelopes or the pay); the grid works it out and
+// the result is saved as the budget. Each test puts its envelope back.
+test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"] }, () => {
+  const byId = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const budgetCell = (page, id) => byId(page, id).locator('[data-field="categoryBudgetFormula"]');
+  const stored = async (page, id) => (await getJson(page, "category")).find((category) => category.categoryID === id);
+  // Dining Out (ID 6) holds $120 and is sixth in the grid
+  const DINING_OUT = 6;
+  const formulaBar = (page) => page.getByRole("group", { name: /formula/i }).locator("[contenteditable]");
+
+  async function openBudgetConfig(page) {
+    await page.goto("/settings");
+    await expect(row(page, "Dining Out")).toBeVisible();
+  }
+
+  async function putBack(page) {
+    await send_patch(page, { categoryID: DINING_OUT, categoryBudget: 120, categoryBudgetFormula: null });
+  }
+
+  // Internet (ID 4) is a tenth of Rent (ID 3) and Dining Out (ID 6) twice Internet:
+  // a chain, stored as the grid saves it
+  const REF = (id) => `REF(COLUMN("categoryBudgetFormula"), ROW(${id}))`;
+  const CHAIN = [
+    { categoryID: 4, categoryBudget: 120, categoryBudgetFormula: `=${REF(3)} / 10` },
+    { categoryID: 6, categoryBudget: 240, categoryBudgetFormula: `=${REF(4)} * 2` },
+  ];
+  const original = [
+    { categoryID: 3, categoryBudget: 1200, categoryBudgetFormula: null },
+    { categoryID: 4, categoryBudget: 80, categoryBudgetFormula: null },
+    { categoryID: 6, categoryBudget: 120, categoryBudgetFormula: null },
+    { categoryID: 1, categoryBudget: 2100, timeOpID: 3 },
+  ];
+  const seed = async (page, rows) => {
+    for (const data of rows) await send_patch(page, data);
+  };
+  const budgets = async (page, ...ids) =>
+    Promise.all(ids.map(async (id) => (await stored(page, id)).categoryBudget));
+  const expectBudgets = (page, ids, expected) =>
+    expect.poll(() => budgets(page, ...ids), { message: `budgets of ${ids}` }).toEqual(expected);
+
+  // Types into the formula bar for the cell, and commits with Enter
+  async function typeInBar(page, id, text) {
+    await budgetCell(page, id).click();
+    await formulaBar(page).click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type(text);
+  }
+
+  test("a formula typed in the bar is saved with its result, and read back", async ({ page }) => {
+    await openBudgetConfig(page);
+    await typeInBar(page, DINING_OUT, "=12.99*1.13");
+    // The bar shows what the formula comes to while it is typed
+    await expect(page.getByRole("status")).toHaveText("= 14.6787");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await saved;
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$14.68");
+    await expect(byId(page, DINING_OUT).locator('[data-field="monthlyBudget"]')).toHaveText("$14.68");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 14.68, categoryBudgetFormula: "=12.99*1.13" });
+
+    // After a reload the cell shows the result and the bar the formula
+    await page.reload();
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$14.68");
+    await budgetCell(page, DINING_OUT).click();
+    // A1 notation shows it spaced out
+    await expect(formulaBar(page)).toHaveText("=12.99 * 1.13");
+
+    // A typed number replaces the formula
+    await typeInBar(page, DINING_OUT, "130");
+    const replaced = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await replaced;
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 130, categoryBudgetFormula: null });
+    await putBack(page);
+  });
+
+  test("a formula that doesn't work out to a number is refused", async ({ page }) => {
+    await openBudgetConfig(page);
+    await typeInBar(page, DINING_OUT, "=1/0");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("#DIV/0!");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$120.00");
+
+    // Ranges are stored by position, so they are not offered
+    await typeInBar(page, DINING_OUT, "=SUM(B2:B3)");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Ranges");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
+  });
+
+  test("a reference is stored by the envelope's ID, and a click in the cell editor types one", async ({ page }) => {
+    await openBudgetConfig(page);
+    // Rent is row 2 and $1,200: a tenth of it
+    await typeInBar(page, DINING_OUT, "=B2/10");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await saved;
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$120.00");
+    const first = await stored(page, DINING_OUT);
+    expect(first.categoryBudgetFormula).toContain("ROW(3)");
+
+    // Editing in the cell: a click on Emergency Fund's budget (row 10) types B10
+    await budgetCell(page, DINING_OUT).dblclick();
+    const editor = page.locator("[contenteditable]").last();
+    await editor.press("End");
+    await page.keyboard.type(" + ");
+    await budgetCell(page, 8).click();
+    await expect(editor).toHaveText("=B2 / 10 + B10");
+    await page.keyboard.type(" + 5");
+    const savedAgain = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await savedAgain;
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$225.00");
+    expect((await stored(page, DINING_OUT)).categoryBudget).toBe(225);
+    await putBack(page);
+  });
+
+  test("the sidebar's pay is clicked into a formula as PAYCHECK() and INCOME()", async ({ page }) => {
+    await openBudgetConfig(page);
+    await budgetCell(page, DINING_OUT).click();
+    await formulaBar(page).click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type("=");
+    await page.getByText("Monthly Income").locator("xpath=following-sibling::*[1]").click();
+    await page.keyboard.type("/50");
+    await expect(formulaBar(page)).toHaveText("=INCOME()/50");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await saved;
+    // $2,100 every two weeks is $4,550 a month
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 91, categoryBudgetFormula: "=INCOME()/50" });
+    // The pay field was not changed or focused by the click
+    await expect(page.getByLabel("Avg Paycheque")).toHaveValue("2100");
+
+    await typeInBar(page, DINING_OUT, "=PAYCHECK()/20");
+    const savedAgain = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await savedAgain;
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$105.00");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 105, categoryBudgetFormula: "=PAYCHECK()/20" });
+    await putBack(page);
+  });
+
+  test("a formula edit is undone and redone from the top bar", async ({ page }) => {
+    await openBudgetConfig(page);
+    await typeInBar(page, DINING_OUT, "=12.99*1.13");
+    await page.keyboard.press("Enter");
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$14.68");
+
+    await undoRedo(page, "Undo", "PATCH", "category");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$120.00");
+    await undoRedo(page, "Redo", "PATCH", "category");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 14.68, categoryBudgetFormula: "=12.99*1.13" });
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$14.68");
+    await putBack(page);
+  });
+
+  test("an edit saves the formulas that depend on it, and undo and redo put them all back", async ({ page }) => {
+    await seed(page, CHAIN);
+    await openBudgetConfig(page);
+    await expect(budgetCell(page, 6)).toHaveText("$240.00");
+
+    // Rent to $1,300: Internet follows, and Dining Out through Internet
+    await budgetCell(page, 3).dblclick();
+    await budgetCell(page, 3).getByRole("textbox").fill("1300");
+    await byId(page, 5).getByRole("gridcell").first().click();
+    await expectBudgets(page, [3, 4, 6], [1300, 130, 260]);
+    await expect(budgetCell(page, 6)).toHaveText("$260.00");
+    await expect(byId(page, 6).locator('[data-field="monthlyBudget"]')).toHaveText("$260.00");
+
+    // One step for all three
+    await undoRedo(page, "Undo", "PATCH", "category");
+    await expect(page.getByRole("alert")).toHaveText("Undid: edit 3 envelopes");
+    await expectBudgets(page, [3, 4, 6], [1200, 120, 240]);
+    await expect(budgetCell(page, 6)).toHaveText("$240.00");
+    await undoRedo(page, "Redo", "PATCH", "category");
+    await expectBudgets(page, [3, 4, 6], [1300, 130, 260]);
+    await expect(budgetCell(page, 6)).toHaveText("$260.00");
+    await seed(page, original);
+  });
+
+  test("a pay change saves the INCOME() and PAYCHECK() formulas, as one undo step with the pay", async ({ page }) => {
+    await seed(page, [
+      { categoryID: 4, categoryBudget: 91, categoryBudgetFormula: "=INCOME()/50" },
+      { categoryID: 6, categoryBudget: 105, categoryBudgetFormula: "=PAYCHECK()/20" },
+    ]);
+    await openBudgetConfig(page);
+    await expect(budgetCell(page, 4)).toHaveText("$91.00");
+
+    // $2,500 every two weeks is $5,416.67 a month
+    const pay = page.getByLabel("Avg Paycheque");
+    await pay.fill("2500");
+    await pay.blur();
+    await expectBudgets(page, [1, 4, 6], [2500, 108.33, 125]);
+    await expect(budgetCell(page, 4)).toHaveText("$108.33");
+
+    await undoRedo(page, "Undo", "PATCH", "category");
+    await expect(page.getByRole("alert")).toHaveText("Undid: change pay and update 2 budgets");
+    await expectBudgets(page, [1, 4, 6], [2100, 91, 105]);
+    await expect(pay).toHaveValue("2100");
+    await expect(budgetCell(page, 4)).toHaveText("$91.00");
+    await undoRedo(page, "Redo", "PATCH", "category");
+    await expectBudgets(page, [1, 4, 6], [2500, 108.33, 125]);
+    // The sidebar starts its fields again from the saved pay
+    await expect(pay).toHaveValue("2500");
+    await expect(page.getByText("$5,416.67")).toBeVisible();
+
+    // The frequency counts too: weekly $2,500 is $10,833.33 a month
+    await page.getByRole("combobox", { name: "Frequency" }).click();
+    await page.getByRole("option", { name: "Weekly", exact: true }).click();
+    await expectBudgets(page, [4], [216.67]);
+    await seed(page, original);
+    await seed(page, [{ categoryID: 4, categoryBudget: 80, categoryBudgetFormula: null }]);
+  });
+
+  test("a stored budget that differs from its formula is fixed when the page opens, with no undo step", async ({ page }) => {
+    await seed(page, [{ categoryID: 4, categoryBudget: 999, categoryBudgetFormula: "=INCOME()/50" }]);
+    await page.goto("/settings");
+    await expect(page.getByRole("alert")).toHaveText("Updated 1 budget from its formula");
+    await expectBudgets(page, [4], [91]);
+    await expect(budgetCell(page, 4)).toHaveText("$91.00");
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+    await seed(page, original);
+  });
+
+  test("a formula that refers to an envelope that was deleted keeps its stored budget", async ({ page }) => {
+    // A scratch envelope with no balance, so it can be deleted without a prompt
+    const created = await page.request.post("/api/category", { data: { categoryName: "Scratch Ref", categoryBudget: 50, catGroupID: 4, timeOpID: 2 } });
+    expect(created.ok()).toBe(true);
+    const scratchID = (await created.json()).insertId;
+    await seed(page, [{ categoryID: 4, categoryBudget: 100, categoryBudgetFormula: `=${REF(scratchID)} * 2` }]);
+    await openBudgetConfig(page);
+    await expect(budgetCell(page, 4)).toHaveText("$100.00");
+
+    const deleted = waitForApi(page, "DELETE", "category");
+    await byId(page, scratchID).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(budgetCell(page, 4)).toHaveText("#REF!");
+    await expectBudgets(page, [4], [100]);
+
+    // Undo brings the envelope back and the formula works again
+    await undoRedo(page, "Undo", "POST", "category");
+    await expect(budgetCell(page, 4)).toHaveText("$100.00");
+    await seed(page, [{ categoryID: 4, categoryBudget: 80, categoryBudgetFormula: null }]);
+    expect((await page.request.delete("/api/category", { data: { id: scratchID } })).ok()).toBe(true);
+  });
 });
 
 async function send_patch(page, data) {

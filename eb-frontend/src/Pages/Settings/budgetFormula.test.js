@@ -1,0 +1,89 @@
+import { describe, expect, test } from "vitest";
+import {
+  budgetFromFormulaResult,
+  isFormula,
+  payFunctions,
+  roundCents,
+  unsupportedFormulaPart,
+} from "./budgetFormula";
+
+describe("isFormula", () => {
+  test("is text that starts with =", () => {
+    expect(isFormula("=12.99*1.13")).toBe(true);
+    expect(isFormula("12.99")).toBe(false);
+    expect(isFormula(12.99)).toBe(false);
+    expect(isFormula(null)).toBe(false);
+    expect(isFormula(undefined)).toBe(false);
+  });
+});
+
+describe("roundCents", () => {
+  test("rounds to two decimals like the DECIMAL(8, 2) column", () => {
+    expect(roundCents(14.6787)).toBe(14.68);
+    expect(roundCents(541.6667)).toBe(541.67);
+    expect(roundCents(120)).toBe(120);
+  });
+});
+
+describe("budgetFromFormulaResult", () => {
+  test("a number result is rounded to cents", () => {
+    expect(budgetFromFormulaResult({ type: "value", value: 14.6787 })).toBe(
+      14.68,
+    );
+  });
+
+  test("an error result is refused with its code and message", () => {
+    expect(() =>
+      budgetFromFormulaResult({
+        type: "error",
+        code: "#DIV/0!",
+        message: "Division by zero.",
+      }),
+    ).toThrow("Formula error #DIV/0!: Division by zero.");
+  });
+
+  test("a result that isn't a finite number is refused", () => {
+    expect(() =>
+      budgetFromFormulaResult({ type: "value", value: "abc" }),
+    ).toThrow(/work out to a number/);
+    expect(() =>
+      budgetFromFormulaResult({ type: "value", value: null }),
+    ).toThrow();
+    expect(() =>
+      budgetFromFormulaResult({ type: "value", value: Infinity }),
+    ).toThrow();
+    expect(() => budgetFromFormulaResult(null)).toThrow();
+  });
+});
+
+describe("unsupportedFormulaPart", () => {
+  test("refuses what is stored by view position", () => {
+    expect(
+      unsupportedFormulaPart(
+        "=SUM(RANGE_REF(COLUMN_FROM(2), ROW_FROM(2), COLUMN_TO(2), ROW_TO(3)))",
+      ),
+    ).toMatch(/Ranges/);
+    expect(
+      unsupportedFormulaPart('=SUM(COLUMN_VALUES("monthlyBudget"))'),
+    ).toMatch(/Ranges/);
+  });
+
+  test("accepts a reference to one cell, numbers and the pay functions", () => {
+    expect(
+      unsupportedFormulaPart(
+        '=REF(COLUMN("categoryBudgetFormula"), ROW(3)) / 10 + INCOME()',
+      ),
+    ).toBeUndefined();
+    expect(unsupportedFormulaPart("=12.99*1.13")).toBeUndefined();
+  });
+});
+
+describe("payFunctions", () => {
+  test("PAYCHECK and INCOME take no arguments and give the saved pay", () => {
+    const functions = payFunctions({ paycheque: 2100, monthlyIncome: 4550 });
+    expect(Object.keys(functions)).toEqual(["PAYCHECK", "INCOME"]);
+    expect(functions.PAYCHECK.apply([], {})).toBe(2100);
+    expect(functions.INCOME.apply([], {})).toBe(4550);
+    expect(functions.INCOME).toMatchObject({ minArgs: 0, maxArgs: 0 });
+  });
+});

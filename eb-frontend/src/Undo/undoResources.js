@@ -17,7 +17,8 @@
 //     (split). `touches` lists the rows it changes, `[{ table, id }]`, so
 //     another session's change to any of them drops the step. They may use the
 //     row helpers `editRows`, `restoreRows` and `removeRows` below. A count in
-//     the label comes from `data.entries`, if the data has one.
+//     the label comes from `data.entries`, if the data has one; a kind that
+//     needs its own words has `describe(data)`, which gives the whole label.
 //
 // Steps are data: `{ resource, kind, data: { entries } }`, with the kinds
 // `edit`, `create` and `delete`. One entry is one row; a fill, a paste, a bulk
@@ -174,10 +175,12 @@ export const runStep = (step, direction) =>
 
 /** What a step does, for tooltips and messages: "delete 3 transactions". */
 export function describeStep(step) {
+  const kind = kindOf(step);
+  if (kind.describe) return kind.describe(step.data);
   const { labels } = getResource(step.resource);
   const count = step.data.entries?.length ?? 1;
   const what = count === 1 ? labels.one : `${count} ${labels.many}`;
-  return `${kindOf(step).verb} ${what}`;
+  return `${kind.verb} ${what}`;
 }
 
 /** The rows a step touches: `[{ table, id }]`, with server IDs. */

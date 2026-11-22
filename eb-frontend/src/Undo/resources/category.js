@@ -4,6 +4,7 @@
 import { fetchWrapper } from "../../utils/api";
 import {
   defineUndoResource,
+  editRows,
   removeRows,
   restoreRows,
 } from "../undoResources";
@@ -11,12 +12,14 @@ import { deleteCatTransfer } from "./categoryTransfer";
 
 // The envelope as the API takes it. A new one has no ID yet (its categoryID
 // is a temporary grid ID); a restored one passes `newRow: false` and keeps its
-// old ID. The Dashboard's rows call the name `Envelope`
+// old ID. The Dashboard's rows call the name `Envelope` and have no budget
+// formula (left undefined, so the API leaves it alone)
 function categoryBody(row) {
   return {
     categoryID: row.newRow ? undefined : row.categoryID,
     categoryName: row.categoryName ?? row.Envelope,
     categoryBudget: row.categoryBudget,
+    categoryBudgetFormula: row.categoryBudgetFormula,
     categoryHidden: row.categoryHidden,
     catGroupID: row.catGroupID,
     timeOpID: row.timeOpID,
@@ -52,6 +55,17 @@ export const removeCategory = async (row) => {
   if (row.moveBalance) row.transferID = response.transferID;
 };
 
+// Available to Budget: its budget is the pay, its frequency how often
+const PAY_CATEGORY_ID = 1;
+
+async function changePay(resource, { pay, entries }, side, otherSide) {
+  await resource.save({ categoryID: PAY_CATEGORY_ID, ...pay[side] });
+  await editRows(resource, entries, side, otherSide).catch(async (error) => {
+    await resource.save({ categoryID: PAY_CATEGORY_ID, ...pay[otherSide] });
+    throw error;
+  });
+}
+
 defineUndoResource("category", {
   idField: "categoryID",
   ignoreFields: ["newRow", "gridRowID", "moveBalance"],
@@ -60,6 +74,28 @@ defineUndoResource("category", {
   remove: removeCategory,
   labels: { one: "envelope", many: "envelopes" },
   kinds: {
+    // A change of the pay (Available to Budget's budget or frequency, saved
+    // from Budget Config's sidebar) with the formula envelopes it changed:
+    // `{ pay: { from, to }, entries }`, `pay` the fields that changed and
+    // `entries` as in the row kinds (an edit of each envelope's budget). The
+    // pay row isn't in the grid, so it is saved here and the entries go through
+    // `editRows`; a failure part-way puts the pay back.
+    payChange: {
+      verb: "change pay",
+      describe: ({ entries }) =>
+        entries.length === 0
+          ? "change pay"
+          : `change pay and update ${entries.length} ${entries.length === 1 ? "budget" : "budgets"}`,
+      undo: (resource, data) => changePay(resource, data, "from", "to"),
+      redo: (resource, data) => changePay(resource, data, "to", "from"),
+      touches: ({ entries }) => [
+        { table: "category", id: PAY_CATEGORY_ID },
+        ...entries.map((entry) => ({
+          table: "category",
+          id: entry.row.categoryID,
+        })),
+      ],
+    },
     // An envelope deleted with its balance moved to Available to Budget:
     // `{ entry, transferID }`, the entry as in the row kinds (without
     // `moveBalance`) and the transfer the delete made. Undo restores the

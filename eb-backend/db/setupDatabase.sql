@@ -18,6 +18,7 @@ CREATE TABLE category
 	categoryHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
 	categoryDeleted		BOOLEAN 		NOT NULL 	DEFAULT 0,
 	categoryBudget		DECIMAL(8 ,2)	DEFAULT 0,
+	categoryBudgetFormula	VARCHAR(500)	NULL		DEFAULT NULL,
 	timeOpID			MEDIUMINT,
 		CONSTRAINT	category_fk_timeOptions
 		FOREIGN KEY(timeOpID)				
@@ -210,8 +211,7 @@ INSERT INTO timeOptions VALUES
 (0, 'Daily', 		365),
 (0, 'Semi-Monthly',	24);
 
--- categoryID, categoryName, categoryHidden, categoryDeleted, categoryBudget, categoryTime, categoryDate, catGroupID
-INSERT INTO category VALUES 
+INSERT INTO category (categoryID, categoryName, categoryHidden, categoryDeleted, categoryBudget, timeOpID, categoryDate, catGroupID) VALUES 
 (0, 'Available to Budget', 	DEFAULT, DEFAULT, 0,	 	 2, NULL, 1),
 (0, 'Account Transfer', 	DEFAULT, DEFAULT, NULL,	   NULL, NULL, 1);-- The budget assistant's providers and models, chosen in Settings. A key is
 -- stored encrypted (AES-256-GCM, see Assistant/secrets.js): the ciphertext, its

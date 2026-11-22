@@ -6,7 +6,8 @@ const { expect } = require("@playwright/test");
 // The grid's header row is in its own rowgroup, so match the first row with cells
 const firstDataRow = (page) =>
   page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();
-const row = (page, name) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
+// Budget Config numbers its rows (A1 notation), so a name may follow a number
+const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(\\d+ )?${name}\\b`) });
 const monthHeading = (page) => page.getByRole("heading", { name: "December 2022" });
 // The chart SVG is aria-hidden; MUI X exposes it through a status region instead
 const chartSvgs = (page) =>
