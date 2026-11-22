@@ -1,7 +1,8 @@
 // The full-screen dialog that adds or edits an activity in the phone's list
 // view (the desktop grid edits inline). It has the grid's fields, only the
 // ones the type uses: a trade's amount is worked out when it is saved unless
-// one is typed, and the rarely used fields are behind "More fields". The
+// one is typed, which works out the rate (USD) or the fee (CAD) instead, and
+// the rarely used fields are behind "More fields". The
 // owner (`ActivityGrid`) saves the row through the undo history.
 import { useState } from "react";
 import { Box, Button, MenuItem, Stack, TextField } from "@mui/material";
@@ -12,21 +13,21 @@ import { OPTIONAL_FIELDS } from "./activityColumns";
 import {
   ACTIVITY_TYPES,
   activityFromForm,
+  formCounterpart,
   formTradeAmount,
   isTrade,
   usesSecurity,
 } from "./activityFields";
-import { formatSignedCad } from "./portfolioFormat";
+import { formatCad, formatSignedCad } from "./portfolioFormat";
 import SecurityPicker from "./SecurityPicker";
 import { AddSecurityDialog } from "./SecurityDialogs";
 
 /**
  * The amount the form shows: without its sign (the type gives it), and
- * empty for a trade whose amount is worked out
+ * empty for a trade, whose amount is worked out unless one is typed
  */
 function amountText(row) {
-  if (row?.activityAmount == null) return "";
-  if (isTrade(row.activityType) && !row.activityAmountManual) return "";
+  if (row?.activityAmount == null || isTrade(row.activityType)) return "";
   return Math.abs(row.activityAmount);
 }
 
@@ -46,16 +47,29 @@ const formOf = (row, accountID, accounts) => ({
   activityAmount: amountText(row),
 });
 
-/** The help under a trade's amount: what it works out to, or that it's typed */
+/**
+ * The help under a trade's amount: what it works out to while it is empty,
+ * else the rate (USD) or fee (CAD) the typed amount works out to
+ */
 function tradeAmountHelp(fields, currency) {
-  const workedOut = formTradeAmount(fields, currency);
-  const total =
-    workedOut == null
-      ? "from shares × price when saved"
-      : `to ${formatSignedCad(workedOut)}`;
-  return String(fields.activityAmount ?? "").trim() === ""
-    ? `Works out ${total}. Type the broker's amount to override it.`
-    : `Typed to match the broker; leave it empty to work it out ${total}.`;
+  const isUsd = currency === "USD";
+  if (String(fields.activityAmount ?? "").trim() === "") {
+    const workedOut = formTradeAmount(fields, currency);
+    const total =
+      workedOut == null
+        ? "from shares × price when saved"
+        : `to ${formatSignedCad(workedOut)}`;
+    return `Works out ${total}. Type the broker's amount to work out the ${isUsd ? "rate" : "fee"} instead.`;
+  }
+  const counterpart = formCounterpart(fields, currency);
+  if (counterpart == null)
+    return `Works out the ${isUsd ? "rate" : "fee"} when saved.`;
+  if (isUsd) return `Works out the USD/CAD rate: ${counterpart.toFixed(4)}.`;
+  if (counterpart < 0)
+    return fields.activityType === "buy"
+      ? "The amount is less than shares × price; check the price."
+      : "The amount is more than shares × price; check the price.";
+  return `Works out the fee: ${formatCad(counterpart)}.`;
 }
 
 /**
@@ -110,15 +124,11 @@ export default function ActivityEditDialog({
 
   const save = () => {
     const activity = activityFromForm(fields, security);
-    // An empty amount on a trade that was worked out stays worked out: not
-    // sending it leaves it to the server, without an edit when nothing else
-    // changed
-    if (
-      isTrade(type) &&
-      activity.activityAmount == null &&
-      row &&
-      !row.activityAmountManual
-    )
+    // A trade's empty amount isn't sent: the server works it out from the
+    // rate and fee (or keeps it when nothing it comes from changed). A typed
+    // one is sent only when it differs from the saved amount (the owner
+    // sends what changed), and then works out the rate or fee.
+    if (isTrade(type) && activity.activityAmount == null)
       delete activity.activityAmount;
     return onSave(activity);
   };
@@ -187,7 +197,7 @@ export default function ActivityEditDialog({
                 number(
                   "activityConversionRate",
                   "USD/CAD",
-                  "The day's close is filled in when saved.",
+                  "The day's close is filled in when saved, unless the amount is typed.",
                 )}
             </>
           )}

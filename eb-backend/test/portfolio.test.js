@@ -8,6 +8,8 @@ const {
   valueHistory,
   signedAmount,
   tradeAmount,
+  rateFromAmount,
+  feeFromAmount,
 } = require("../utils/portfolio");
 
 const USD = { securityID: 1, securityCurrency: "USD" };
@@ -373,4 +375,41 @@ test("an amount's sign follows its type", () => {
   assert.equal(signedAmount("sell", -100), 100);
   assert.equal(signedAmount("deposit", 100), 100);
   assert.equal(signedAmount("dividend", -2.5), 2.5);
+});
+
+test("a typed USD amount works out the rate, to 6 places", () => {
+  // The Questrade sample: CAD 49.63 for a USD 34.99 fill is 1.418405...
+  const sample = {
+    activityType: "buy",
+    activityQuantity: 0.2582,
+    activityPrice: 135.5065,
+    activityNativeAmount: 34.99,
+  };
+  assert.equal(rateFromAmount(sample, -49.63), 1.418405);
+  assert.equal(rateFromAmount(sample, 49.63), 1.418405, "either sign");
+  // A buy's fee is converted with the fill: 600 / (3 x 140 + 5)
+  const buy = { activityType: "buy", activityQuantity: 3, activityPrice: 140 };
+  assert.equal(rateFromAmount({ ...buy, activityFee: 5 }, -600), 1.411765);
+  // A sale's comes off it: 782.41 / (580 - 5)
+  const sale = { ...buy, activityType: "sell", activityQuantity: 4, activityPrice: 145 };
+  assert.equal(rateFromAmount({ ...sale, activityFee: 5 }, 782.41), 1.360713);
+  // Nothing left to convert
+  assert.equal(rateFromAmount({ ...sale, activityFee: 580 }, 10), null);
+  // The rate gives the amount back
+  const rate = rateFromAmount(sample, -49.63);
+  assert.equal(tradeAmount(sample, rate), -49.63);
+});
+
+test("a typed CAD amount works out the fee", () => {
+  const buy = { activityType: "buy", activityQuantity: 15, activityPrice: 32.37 };
+  // 490.50 - 485.55 (485.54999999999995 in floating point)
+  assert.equal(feeFromAmount(buy, -490.5), 4.95);
+  assert.equal(feeFromAmount(buy, 485.55), 0);
+  // Less than shares x price: a negative fee, which the API refuses
+  assert.equal(feeFromAmount(buy, -400), -85.55);
+  const sale = { ...buy, activityType: "sell" };
+  assert.equal(feeFromAmount(sale, 480.6), 4.95);
+  assert.equal(feeFromAmount(sale, 500), -14.45);
+  // The broker's fill amount replaces shares x price
+  assert.equal(feeFromAmount({ ...buy, activityNativeAmount: 486 }, -490.5), 4.5);
 });

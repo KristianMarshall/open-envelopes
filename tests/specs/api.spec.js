@@ -846,9 +846,11 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
 
   test("the snapshot counts a sale booked later as pending cash", async ({ request }) => {
     const { accounts, holdings, history, activities } = await getJson(request, "portfolio?date=2022-12-20");
-    // A CAD buy's amount is worked out (no rate); the AAPL buy's was typed, with the day's rate
-    expect(activities.find((row) => row.activityID === 2)).toMatchObject({ activityAmountManual: 0, activityConversionRate: null });
-    expect(activities.find((row) => row.activityID === 3)).toMatchObject({ activityAmountManual: 1, activityConversionRate: 1.340551 });
+    // A CAD buy has no rate; the AAPL buy's rate is the one its typed amount
+    // works out to (2045 / 1550), beside the day's close
+    expect(activities.find((row) => row.activityID === 2)).toMatchObject({ activityConversionRate: null, activityMarketRate: null });
+    expect(activities.find((row) => row.activityID === 3)).toMatchObject({ activityConversionRate: 1.319355, activityMarketRate: 1.340551 });
+    expect(activities[0]).not.toHaveProperty("activityAmountManual");
     const tfsa = accounts.find((account) => account.portfolioAccountName === "TFSA");
     // 6000 - 3615 - 2045 + 21.75 booked; the sale's 783 is booked on Dec 21
     expect(tfsa).toMatchObject({ cash: 361.75, pendingCash: 783 });
@@ -904,18 +906,30 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
         { ...usdBuy, activityType: "sell", securityID: 1, activityPrice: 1, activityFee: 5, activityAmount: null },
         /fee can't be more than its proceeds/,
       ],
+      // A typed amount works out a CAD trade's fee: 1 XEQT.TO at $140 can't
+      // be bought for $100 or sold for $200
+      [{ ...usdBuy, securityID: 1, activityAmount: 100 }, /amount is less than shares x price; check the price/],
+      [{ ...usdBuy, activityType: "sell", securityID: 1, activityAmount: 200 }, /amount is more than shares x price/],
+      // ... and a USD sale's rate, which needs something left after the fee
+      [{ ...usdBuy, activityType: "sell", activityFee: 140, activityAmount: 10 }, /fee can't be more than its proceeds/],
       [{ ...cadDeposit, activityID: 1 }, /Activity ID already in use/],
     ];
     for (const [body, pattern] of refusals)
       await expectRefused(await send(request, "POST", "portfolio/activity", { ...body, today }), pattern, JSON.stringify(body));
 
     expect((await send(request, "PATCH", "portfolio/activity", { activityID: 999999, activityMemo: "x", today })).status()).toBe(404);
-    // A partial row is checked whole: activity 2 is a buy with a worked-out
-    // amount, so a typed one needs a number
+    // A partial row is checked whole: activity 2 is a buy of 150 XEQT.TO at
+    // $24.10 ($3,615), so a typed $3,000 would be a negative fee
     await expectRefused(
-      await send(request, "PATCH", "portfolio/activity", { activityID: 2, activityAmountManual: true, activityAmount: null, today }),
+      await send(request, "PATCH", "portfolio/activity", { activityID: 2, activityAmount: 3000, today }),
+      /amount is less than shares x price/,
+      "an amount below the fill",
+    );
+    // Activity 1 is a deposit, whose amount is typed
+    await expectRefused(
+      await send(request, "PATCH", "portfolio/activity", { activityID: 1, activityAmount: null, today }),
       /Enter the amount/,
-      "a typed amount without one",
+      "a deposit without an amount",
     );
     // The ledger is replayed: 6 AAPL are left after the sale of 4
     await expectRefused(

@@ -26,6 +26,13 @@ const percentFormatter = new Intl.NumberFormat("en-CA", {
   signDisplay: "exceptZero",
 });
 
+const rateDifferenceFormatter = new Intl.NumberFormat("en-CA", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
 const sharesFormatter = new Intl.NumberFormat("en-CA", {
   maximumFractionDigits: 6,
 });
@@ -51,6 +58,18 @@ export const formatOwnCurrency = (value, currency = "CAD") =>
 /** A change as a percentage with its sign; `fraction` is 0.0241 for "+2.41%" */
 export const formatPercent = (fraction) =>
   fraction == null ? DASH : percentFormatter.format(fraction);
+
+/**
+ * How far a trade's rate is from the day's close, "+1.5%" (signed, one
+ * decimal); null when either isn't known or the difference rounds to 0.0%
+ */
+export function formatRateDifference(rate, close) {
+  if (rate == null || close == null) return null;
+  const fraction = rate / close - 1;
+  return Math.round(fraction * 1000) === 0
+    ? null
+    : rateDifferenceFormatter.format(fraction);
+}
 
 /** A number of shares, fractions kept ("12.5") */
 export const formatShares = (value) =>

@@ -142,12 +142,16 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(firstDataRow(page)).toContainText("Dec 15, 2022");
   await expect(firstDataRow(page)).toContainText("Dividend");
   await expect(firstDataRow(page)).toContainText("$21.75");
-  // The AAPL trades' amounts were typed to match the broker, beside the
-  // day's USD/CAD close; the XEQT.TO buys' are worked out, with no rate
-  await expect(row(page, "Mon, Dec 12, 2022")).toContainText("+$783.00edited");
-  await expect(row(page, "Mon, Dec 12, 2022")).toContainText("1.3607");
+  // The AAPL trades' amounts were typed to match the broker, which worked
+  // out their rate: the sale's 1.35 is 0.8% below the day's close of
+  // 1.3607. The XEQT.TO buys have no rate.
+  const sale = row(page, "Mon, Dec 12, 2022");
+  await expect(sale).toContainText("+$783.00");
+  await expect(sale.locator('[data-field="activityConversionRate"]')).toHaveText("1.3500-0.8%");
+  await sale.locator('[data-field="activityConversionRate"]').getByText("-0.8%").hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Rate used 1.3500; the day's close 1.3607");
   await expect(row(page, "Tue, Oct 04, 2022")).toContainText("-$2,354.95");
-  await expect(row(page, "Tue, Oct 04, 2022")).not.toContainText("edited");
+  await expect(row(page, "Tue, Oct 04, 2022").locator('[data-field="activityConversionRate"]')).toHaveText("");
   // The optional fields' columns show when some row has a value
   await expect(page.getByRole("columnheader", { name: "Fill time" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);

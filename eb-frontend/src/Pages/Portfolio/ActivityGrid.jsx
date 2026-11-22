@@ -34,7 +34,7 @@ import deleteGridRows from "../../utils/deleteGridRows";
 import { activityChanges, hasChanges } from "./activityChanges";
 import { activityColumns, OPTIONAL_FIELDS } from "./activityColumns";
 import ActivityEditDialog from "./ActivityEditDialog";
-import { usesField } from "./activityFields";
+import { followerOf, signedAmount, usesField } from "./activityFields";
 import { activityListViewColumn } from "./portfolioListViewColumns";
 
 const getRowId = (row) => row.gridRowID ?? row.activityID;
@@ -121,6 +121,9 @@ export default function ActivityGrid({
   const [rows] = useState(activities);
   // Row IDs for rows added in the grid, until they are saved
   const nextTempIDRef = useRef(0);
+  // Row ID -> when its amount, rate and fee were typed in its current edit
+  // (`TradeEditCell`), which decides which of them the save sends
+  const [typedFields] = useState(() => new Map());
   // On a phone: undefined = dialog closed, null = a new activity, else the row
   const [dialogRow, setDialogRow] = useState();
 
@@ -207,13 +210,35 @@ export default function ActivityGrid({
     apiRef.current.updateRows([{ ...row, _action: "delete" }]);
   };
 
-  const saveRow = async (updatedRow, originalRow) => {
+  // A trade's amount and its rate or fee follow each other while the row is
+  // edited; only the one typed last is sent, and the server works out the
+  // other (a typed amount even when it equals the saved one, so that it
+  // decides the rate or fee as it did on screen)
+  const saveRow = async (updatedRow, originalRow, { rowId }) => {
     const isNew = isNewRow(updatedRow);
-    const changes = isNew
-      ? updatedRow
-      : activityChanges(updatedRow, originalRow);
+    const currency = securities.find(
+      (security) => security.securityID === updatedRow.securityID,
+    )?.securityCurrency;
+    const follower = followerOf(
+      updatedRow.activityType,
+      currency,
+      typedFields.get(rowId),
+    );
+    let changes;
+    if (isNew)
+      changes = { ...updatedRow, ...(follower && { [follower]: undefined }) };
+    else {
+      changes = activityChanges(
+        { ...updatedRow, ...(follower && { [follower]: originalRow[follower] }) },
+        originalRow,
+      );
+      const amount = updatedRow.activityAmount;
+      if (follower && follower !== "activityAmount" && amount != null)
+        changes.activityAmount = signedAmount(updatedRow.activityType, amount);
+    }
     if (!isNew && !hasChanges(changes)) return originalRow;
     const saved = await savePortfolioActivity(updatedRow, changes);
+    typedFields.delete(rowId);
     history.recordSave(saved, originalRow);
     onChange(saved);
     return saved;
@@ -244,20 +269,25 @@ export default function ActivityGrid({
   });
   const columns = useMemo(
     () =>
-      activityColumns(accounts, securities, (params) => (
-        <GridActionsCell {...params}>
-          <GridActionsCellItem
-            icon={<Delete />}
-            label="Delete"
-            onClick={() => {
-              const { deleteRow, showError } = handlersRef.current;
-              deleteRow(params.row).catch(showError);
-            }}
-            showInMenu
-          />
-        </GridActionsCell>
-      )),
-    [accounts, securities],
+      activityColumns(
+        accounts,
+        securities,
+        (params) => (
+          <GridActionsCell {...params}>
+            <GridActionsCellItem
+              icon={<Delete />}
+              label="Delete"
+              onClick={() => {
+                const { deleteRow, showError } = handlersRef.current;
+                deleteRow(params.row).catch(showError);
+              }}
+              showInMenu
+            />
+          </GridActionsCell>
+        ),
+        typedFields,
+      ),
+    [accounts, securities, typedFields],
   );
 
   return (
@@ -293,6 +323,7 @@ export default function ActivityGrid({
         pageSizeOptions={pageSizes}
         localeText={{ noRowsLabel: "No portfolio activity" }}
         processRowUpdate={saveRow}
+        onRowEditStart={({ id }) => typedFields.delete(id)}
         isCellEditable={isCellEditable}
         initialState={{
           sorting: {
