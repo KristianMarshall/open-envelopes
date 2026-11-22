@@ -19,7 +19,8 @@ that value fill Net Worth so it no longer has to be typed in by hand.
    cash balance or home-currency setting in v1. Keep currency explicit on
    prices and amounts so another reporting currency can be considered later.
 3. **Use the amounts Questrade actually booked** (changed: the amount is now
-   worked out from the day's rate, and typing the booked one overrides it;
+   worked out from the day's rate, and typing the booked one works out the
+   rate;
    see "Entering activities" below). Enter the fill in the
    security's currency and the actual CAD debit or credit on the same
    activity. Rate and conversion details are optional; market FX can suggest
@@ -57,11 +58,25 @@ were entered with the price as their amount), so it changed:
   the activity date (or the last one in the week before), stored on the
   activity (`activityConversionRate`, CAD per USD) so it doesn't move later.
   The save fetches that close when none is saved, and is refused if it can't.
-- **Typing over it is the override,** to match the broker's actual debit or
-  credit (`activityAmountManual`, migration 022). A typed amount stays when
-  other fields change and shows "edited"; clearing it goes back to the
-  worked-out one. So every trade has an amount, and a value is incomplete
-  only for want of a price or rate (or an old row not saved since).
+- **A typed amount works out the rest,** like a spreadsheet: whichever was
+  changed last wins. Typing the broker's actual debit or credit on a USD
+  trade sets its rate (|amount| / (shares x price + fee) for a buy, /
+  (shares x price - fee) for a sale, to 6 places), which is the broker's own
+  rate with its spread in it; on a CAD trade it sets the fee (|amount| -
+  shares x price for a buy, shares x price - |amount| for a sale), and one
+  that would make the fee negative is refused ("check the price"). The
+  broker's fill amount replaces shares x price where given. Typing the rate
+  or the fee (or nothing: the day's close) works out the amount; changing
+  shares, price or the fill amount works it out again from the stored rate
+  or fee. A save that sends an amount and a rate or fee lets the amount win,
+  and the typed amount is stored as typed, even if the rounded rate would
+  give a cent more or less. Migration 023 turned the rows typed before
+  (`activityAmountManual`, migration 022, now dropped) into rates and fees.
+  So every trade has an amount, and a value is incomplete only for want of a
+  price or rate (or an old row not saved since).
+- **The USD/CAD cell** shows how far the rate used is from the day's close
+  ("+1.5%", with both rates in its tooltip); the API's rows carry that close
+  as the read-only `activityMarketRate`.
 - **Signs follow the type.** People type positive numbers; buys and
   withdrawals are stored negative.
 - **The grid's main columns** are Date, Account, Type, Symbol, Shares,
@@ -106,10 +121,10 @@ Confirm the year and time zone only if needed for a dated fixture.
   `activityFee` DECIMAL(10,2) (separately charged fee in the security's
   currency), optional broker-reported fill amount in the security's currency,
   optional fill time with time zone, `activityAmount` DECIMAL(12,2) (the
-  signed CAD cash movement; a trade's is worked out unless typed, see
-  "Entering activities"), `activityAmountManual` (typed; migration 022), CAD
-  booking date if different, `activityConversionRate` (a USD trade's rate,
-  CAD per USD), a conversion memo, and `activityMemo`.
+  signed CAD cash movement; a trade's is worked out, or a typed one works
+  out its rate or fee, see "Entering activities"), CAD booking date if
+  different, `activityConversionRate` (a USD trade's rate, CAD per USD), a
+  conversion memo, and `activityMemo`.
 - `netWorth.portfolioAccountID` (nullable FK): marks generated rows, unique
   per portfolio account and month-end date (see "Net Worth link").
 
@@ -164,7 +179,8 @@ routes and the Net Worth sync:
   Worth items afterwards. PATCH takes a partial row (inline editing): the
   fields it names, `null` clears one; the whole row is then checked and the
   account's ledger replayed. A trade sent without a CAD amount gets the
-  worked-out one; a number sent is kept as typed. DELETE takes `{ activityID }` or
+  worked-out one; a number sent is stored and works out the rate (USD) or
+  fee (CAD). DELETE takes `{ activityID }` or
   `{ ids }` (all or nothing; a buy that a later sale needs is refused). POST
   with an unused `activityID` restores a deleted one (undo).
 - `GET /portfolio/search?q=`, `POST /portfolio/refresh { date, force }`,

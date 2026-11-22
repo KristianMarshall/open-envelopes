@@ -2,11 +2,40 @@ import { DateTime } from "luxon";
 import { expect, test } from "vitest";
 import {
   activityFromForm,
+  counterpartOf,
+  feeFromAmount,
+  formCounterpart,
   formTradeAmount,
+  rateFromAmount,
   signedAmount,
   tradeAmount,
   usesField,
 } from "./activityFields";
+
+test("a typed amount works out a USD trade's rate and a CAD trade's fee", () => {
+  // The broker's CAD 49.63 for a USD 34.99 fill
+  const sample = { activityType: "buy", activityQuantity: 0.2582, activityPrice: 135.5065, activityNativeAmount: 34.99 };
+  expect(rateFromAmount(sample, -49.63)).toBe(1.418405);
+  expect(tradeAmount(sample, 1.418405)).toBe(-49.63);
+  const sale = { activityType: "sell", activityQuantity: 4, activityPrice: 145, activityFee: 5 };
+  expect(rateFromAmount(sale, 782.41)).toBe(1.360713);
+  expect(rateFromAmount({ ...sale, activityFee: 580 }, 10)).toBeNull();
+
+  const buy = { activityType: "buy", activityQuantity: 15, activityPrice: 32.37 };
+  expect(feeFromAmount(buy, -490.5)).toBe(4.95);
+  expect(feeFromAmount(buy, 400)).toBe(-85.55);
+  expect(feeFromAmount({ ...buy, activityType: "sell" }, 480.6)).toBe(4.95);
+  expect(counterpartOf("USD")).toBe("activityConversionRate");
+  expect(counterpartOf("CAD")).toBe("activityFee");
+});
+
+test("the dialog's typed amount shows the rate or fee it works out to", () => {
+  const fields = { activityType: "buy", activityQuantity: "3", activityPrice: "140", activityAmount: "600" };
+  expect(formCounterpart(fields, "USD")).toBe(1.428571);
+  expect(formCounterpart(fields, "CAD")).toBe(180);
+  expect(formCounterpart({ ...fields, activityAmount: "" }, "USD")).toBeNull();
+  expect(formCounterpart({ ...fields, activityPrice: "" }, "CAD")).toBeNull();
+});
 
 test("a trade's amount is shares x price with the fee, times the rate", () => {
   const buy = { activityType: "buy", activityQuantity: 15, activityPrice: 32.37 };

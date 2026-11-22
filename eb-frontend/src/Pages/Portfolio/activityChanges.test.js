@@ -11,7 +11,6 @@ const original = {
   activityQuantity: 150,
   activityPrice: 24.1,
   activityAmount: -3615,
-  activityAmountManual: 0,
   activityMemo: null,
   securitySymbol: "XEQT.TO",
 };
@@ -52,8 +51,7 @@ test("a typed amount gets its type's sign", () => {
 });
 
 test("a cleared amount is sent as null, to be worked out again", () => {
-  const typed = { ...original, activityAmount: -3600, activityAmountManual: 1 };
-  expect(activityChanges({ ...typed, activityAmount: "" }, typed)).toEqual({
+  expect(activityChanges({ ...original, activityAmount: "" }, original)).toEqual({
     activityID: 7,
     activityAmount: null,
   });

@@ -14,7 +14,6 @@ export const ACTIVITY_COLUMNS = [
   "activityNativeAmount",
   "activityFillTime",
   "activityAmount",
-  "activityAmountManual",
   "activityBookingDate",
   "activityConversionRate",
   "activityConversionMemo",

@@ -75,14 +75,15 @@ export const deletePortfolioActivities = (rows) =>
 
 defineUndoResource("portfolioActivity", {
   idField: "activityID",
-  // The securities' fields come with the API's rows, but aren't the
-  // activity's
+  // The securities' fields and the day's USD/CAD close come with the API's
+  // rows, but aren't the activity's
   ignoreFields: [
     "newRow",
     "gridRowID",
     "securitySymbol",
     "securityName",
     "securityCurrency",
+    "activityMarketRate",
   ],
   save: (row) => savePortfolioActivity({ ...row, newRow: false }),
   restore: restorePortfolioActivity,

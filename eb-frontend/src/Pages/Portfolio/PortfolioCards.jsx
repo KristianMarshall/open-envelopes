@@ -1,10 +1,10 @@
 // The Portfolio grids' list view cards (phones), the activity type chip
-// both the grid and the cards show, and the grid's "edited" amount cell. A card reads the account and security
-// names from the page's loader data.
+// both the grid and the cards show, and the activity grid's USD/CAD cell. A
+// card reads the account and security names from the page's loader data.
 import { Box, Chip, Tooltip, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { ACTIVITY_TYPES, tradeAmount } from "./activityFields";
+import { ACTIVITY_TYPES } from "./activityFields";
 import {
   currencyFormatter,
   getCurrencyColour,
@@ -14,6 +14,7 @@ import {
   formatCad,
   formatOwnCurrency,
   formatPercent,
+  formatRateDifference,
   formatShares,
   formatSignedCad,
 } from "./portfolioFormat";
@@ -24,14 +25,18 @@ export function ActivityTypeChip({ type }) {
 }
 
 /**
- * The activity grid's cell for a trade's amount typed over the worked-out
- * one: "edited" beside it and, in its tooltip, what the trade works out to.
+ * The activity grid's USD/CAD cell: the rate a USD trade used and, when it
+ * differs from the day's close (`activityMarketRate`), how far ("+1.5%"),
+ * with both rates in its tooltip.
  */
-export function EditedAmount({ row, formattedValue }) {
-  const workedOut = tradeAmount(row, row.activityConversionRate ?? 1);
+export function RateCell({ row, formattedValue }) {
+  const rate = row.activityConversionRate;
+  const close = row.activityMarketRate;
+  const difference = formatRateDifference(rate, close);
+  if (!difference) return formattedValue;
   return (
     <Tooltip
-      title={`Typed to match the broker. The trade works out to ${formatSignedCad(workedOut)}; clear the amount to use that.`}
+      title={`Rate used ${rate.toFixed(4)}; the day's close ${close.toFixed(4)}`}
     >
       <span>
         {formattedValue}
@@ -40,7 +45,7 @@ export function EditedAmount({ row, formattedValue }) {
           variant="caption"
           sx={{ ml: 0.5, color: "text.secondary" }}
         >
-          edited
+          {difference}
         </Typography>
       </span>
     </Tooltip>

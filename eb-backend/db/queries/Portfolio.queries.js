@@ -14,13 +14,14 @@ const {
   text,
   nullable,
 } = require("../../utils/pickColumns");
-const { toBoolean } = require("../../utils/common");
 const {
   portfolioAt,
   marketOn,
   valueHistory,
   signedAmount,
   tradeAmount,
+  rateFromAmount,
+  feeFromAmount,
 } = require("../../utils/portfolio");
 const { usdRateOn, fetchUsdRate } = require("./PortfolioPrices.queries");
 const {
@@ -94,9 +95,7 @@ const securityColumns = {
   securityType: nullable(text(32)),
 };
 
-// The digits match the columns in migration 021. `activityAmountManual` is
-// set from whether an amount was typed (see setAmount); an undo sends it
-// back with the rest of the row.
+// The digits match the columns in migration 021
 const activityColumns = {
   portfolioAccountID: id,
   activityDate: date,
@@ -108,7 +107,6 @@ const activityColumns = {
   activityNativeAmount: nullable(decimal(10, 4)),
   activityFillTime: nullable(fillTime),
   activityAmount: nullable(decimal(10, 2)),
-  activityAmountManual: flag,
   activityBookingDate: nullable(date),
   activityConversionRate: nullable(decimal(6, 6)),
   activityConversionMemo: nullable(text()),
@@ -117,8 +115,19 @@ const activityColumns = {
 
 // --- Reads ------------------------------------------------------------------
 
+// `activityMarketRate` is a USD trade's USD/CAD close, as usdRateOn finds it
+// (on its date or the newest of the week before), for the page to show how
+// far the rate used is from it. It isn't stored on the activity.
 const ACTIVITY_SQL = `SELECT a.*, s.securitySymbol, s.securityName,
-                             s.securityCurrency
+                             s.securityCurrency,
+                             IF(s.securityCurrency = 'USD'
+                                  AND a.activityType IN ('buy', 'sell'),
+                                (SELECT r.rateToCad FROM fxRate r
+                                 WHERE r.rateCurrency = 'USD'
+                                   AND r.rateDate <= a.activityDate
+                                   AND r.rateDate >= a.activityDate - INTERVAL 7 DAY
+                                 ORDER BY r.rateDate DESC LIMIT 1),
+                                NULL) AS activityMarketRate
                       FROM portfolioActivity a
                       LEFT JOIN security s ON s.securityID = a.securityID`;
 
@@ -316,10 +325,7 @@ function checkDates(activity) {
 /** Sets to null the fields the activity's type doesn't use. */
 function clearUnusedFields(activity) {
   const type = activity.activityType;
-  if (!isTrade(type)) {
-    for (const field of TRADE_FIELDS) activity[field] = null;
-    activity.activityAmountManual = false;
-  }
+  if (!isTrade(type)) for (const field of TRADE_FIELDS) activity[field] = null;
   if (!usesSecurity(type)) {
     activity.securityID = null;
     activity.activityConversionMemo = null;
@@ -361,19 +367,42 @@ async function securityCurrency(activity, connection) {
   return security.securityCurrency;
 }
 
+// What a trade's CAD amount is worked out from
+const AMOUNT_INPUTS = [
+  "activityType",
+  "securityID",
+  "activityQuantity",
+  "activityPrice",
+  "activityFee",
+  "activityNativeAmount",
+  "activityConversionRate",
+];
+
+const SALE_FEE_TOO_LARGE = "A sale's fee can't be more than its proceeds.";
+
 /**
- * Whether a USD trade's rate is looked up: it has none, or its date changed
- * without a rate typed with it. `fields` are what the request set.
+ * Whether a trade's CAD amount comes from the request: a number sent for it
+ * decides the rate (USD) or the fee (CAD), even when the request also set
+ * those. Otherwise the amount is worked out from them.
+ */
+const amountTyped = (fields) => fields.activityAmount != null;
+
+/**
+ * Whether a USD trade's rate is looked up: no amount was typed, and it has
+ * no rate or its date changed without a rate sent with it. `fields` are what
+ * the request set.
  */
 const needsRate = (activity, fields) =>
-  activity.activityConversionRate == null ||
-  ("activityDate" in fields && !("activityConversionRate" in fields));
+  !amountTyped(fields) &&
+  (activity.activityConversionRate == null ||
+    ("activityDate" in fields && !("activityConversionRate" in fields)));
 
 /**
  * A trade's rate (`activityConversionRate`, CAD per USD): none for a CAD
- * security, whose rate is 1; for a USD one the rate typed, else the saved
- * USD/CAD close on its date (saveActivity has fetched it if none was saved).
- * It is kept on the row, so it doesn't move later.
+ * security, whose rate is 1; for a USD one the rate sent or stored, else the
+ * saved USD/CAD close on its date (saveActivity has fetched it if none was
+ * saved). It is kept on the row, so it doesn't move later. A typed amount
+ * works the rate out instead (setAmount).
  */
 async function setTradeRate(activity, fields, currency, connection) {
   if (currency !== "USD") {
@@ -390,53 +419,96 @@ async function setTradeRate(activity, fields, currency, connection) {
   activity.activityConversionRate = rate;
 }
 
+/** An amount with its type's sign, checked: cents, and not zero. */
+function signedChecked(type, amount) {
+  if (amount == null) throw new ApiError(400, "Enter the amount.");
+  const signed = decimal(10, 2)(signedAmount(type, amount), "activityAmount");
+  if (signed === 0) throw new ApiError(400, "Enter an amount other than zero.");
+  return signed;
+}
+
 /**
- * Sets the CAD amount, with the sign its type gives it. A trade's is worked
- * out from the fill and its rate, unless one was typed: a typed amount
- * (`activityAmountManual`) stays while other fields change, and clearing it
- * goes back to the worked-out one. Deposits, withdrawals and dividends need
- * one typed.
+ * A typed amount works out a USD trade's rate or a CAD trade's fee, unless
+ * the rate or fee it has already gives that amount (an undo sends the whole
+ * row back). The typed amount is what is stored, even when the rounded rate
+ * would give a cent more or less.
  */
-function setAmount(activity, fields) {
-  const type = activity.activityType;
-  if (isTrade(type)) {
-    // Typing or clearing the amount says whether it is typed, unless the
-    // request says so itself (an undo puts a whole row back)
-    if ("activityAmount" in fields && !("activityAmountManual" in fields))
-      activity.activityAmountManual = fields.activityAmount != null;
-    activity.activityAmountManual = Boolean(
-      toBoolean(activity.activityAmountManual)
-    );
-    if (!activity.activityAmountManual) {
-      const rate = activity.activityConversionRate ?? 1;
-      activity.activityAmount = tradeAmount(activity, rate);
-      if (type === "sell" && activity.activityAmount <= 0)
-        throw new ApiError(400, "A sale's fee can't be more than its proceeds.");
-    }
+function workOutRateOrFee(activity, currency) {
+  const { activityType: type, activityAmount: amount } = activity;
+  const rate = currency === "USD" ? activity.activityConversionRate : 1;
+  if (rate != null && tradeAmount(activity, rate) === amount) return;
+
+  if (currency === "USD") {
+    const worked = rateFromAmount(activity, amount);
+    if (worked == null) throw new ApiError(400, SALE_FEE_TOO_LARGE);
+    activity.activityConversionRate = worked;
+    return;
   }
-  if (activity.activityAmount == null)
-    throw new ApiError(400, "Enter the amount.");
-  activity.activityAmount = decimal(10, 2)(
-    signedAmount(type, activity.activityAmount),
-    "activityAmount"
-  );
-  if (activity.activityAmount === 0)
-    throw new ApiError(400, "Enter an amount other than zero.");
+  const fee = feeFromAmount(activity, amount);
+  if (fee < 0)
+    throw new ApiError(
+      400,
+      type === "buy"
+        ? "The amount is less than shares x price; check the price."
+        : "The amount is more than shares x price; check the price."
+    );
+  activity.activityFee = fee;
+}
+
+/**
+ * Whether a trade's amount is worked out again: it is new or has none, the
+ * request cleared it, or something it is worked out from changed (the rate
+ * looked up again included). Otherwise the stored amount stays, so editing
+ * the memo doesn't move it by a cent.
+ */
+const amountReworked = (activity, fields, stored) =>
+  !stored ||
+  stored.activityAmount == null ||
+  ("activityAmount" in fields && fields.activityAmount == null) ||
+  AMOUNT_INPUTS.some((field) => activity[field] !== stored[field]);
+
+/**
+ * Sets the CAD amount, with the sign its type gives it. Deposits,
+ * withdrawals and dividends need one typed. On a trade, whichever was
+ * changed decides the other: a typed amount works out the rate (USD) or the
+ * fee (CAD); otherwise the amount is worked out from the fill, fee and rate.
+ * `stored` is the row before this request (none for a new one).
+ */
+function setAmount(activity, fields, stored, currency) {
+  const type = activity.activityType;
+  if (!isTrade(type)) {
+    activity.activityAmount = signedChecked(type, activity.activityAmount);
+    return;
+  }
+  if (amountTyped(fields)) {
+    activity.activityAmount = signedChecked(type, fields.activityAmount);
+    workOutRateOrFee(activity, currency);
+    return;
+  }
+  if (amountReworked(activity, fields, stored)) {
+    activity.activityAmount = tradeAmount(
+      activity,
+      activity.activityConversionRate ?? 1
+    );
+    if (type === "sell" && activity.activityAmount <= 0)
+      throw new ApiError(400, SALE_FEE_TOO_LARGE);
+  }
+  activity.activityAmount = signedChecked(type, activity.activityAmount);
 }
 
 /**
  * Checks a whole activity row, clears what its type doesn't use, and sets a
- * trade's rate and CAD amount. `fields` are what the request set (a PATCH
- * names only what changed).
+ * trade's rate, fee and CAD amount. `fields` are what the request set (a
+ * PATCH names only what changed), `stored` the row before it.
  */
-async function prepareActivity(activity, fields, connection) {
+async function prepareActivity(activity, fields, stored, connection) {
   checkDates(activity);
   clearUnusedFields(activity);
   const currency = await securityCurrency(activity, connection);
   checkTradeNumbers(activity);
   if (isTrade(activity.activityType))
     await setTradeRate(activity, fields, currency, connection);
-  setAmount(activity, fields);
+  setAmount(activity, fields, stored, currency);
 }
 
 /** The stored row's columns, which a PATCH's fields are laid over. */
@@ -505,10 +577,11 @@ async function saveActivity(body, source, isNew) {
     if (isNew && existing) throw new ApiError(400, "Activity ID already in use.");
     if (!isNew && !existing) throw new ApiError(404, "Activity not found.");
 
-    const activity = { ...(existing && storedColumns(existing)), ...fields };
+    const stored = existing && storedColumns(existing);
+    const activity = { ...stored, ...fields };
     if (!accountIDs.includes(activity.portfolioAccountID))
       throw new ApiError(400, "Choose an investment account.");
-    await prepareActivity(activity, fields, connection);
+    await prepareActivity(activity, fields, stored, connection);
 
     if (isNew) {
       const row = activityID == null ? activity : { ...activity, activityID };

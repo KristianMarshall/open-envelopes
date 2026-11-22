@@ -1,7 +1,8 @@
 // What an edit of an activity row sends: the fields that changed. The API
 // takes a partial row (`null` clears a field) and checks the whole row after
-// laying it over the stored one; it also works out a trade's rate and CAD
-// amount, so nothing here needs to.
+// laying it over the stored one; it also works out a trade's rate, fee and
+// CAD amount (a typed amount wins over the rate or fee), so nothing here
+// needs to.
 import {
   ACTIVITY_COLUMNS,
   toISODate,

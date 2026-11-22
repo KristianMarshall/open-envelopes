@@ -1,15 +1,16 @@
 // The activity grid's columns: Date, Account, Type, Symbol, Shares, Price,
-// Fee, USD/CAD, Amount (CAD) and Memo. A trade's rate and amount are worked
-// out by the API when it is saved; an amount typed over the worked-out one
-// shows "edited". The optional fields (settlement date, fill time, the
+// Fee, USD/CAD, Amount (CAD) and Memo. A trade's rate, fee and amount are
+// settled by the API when it is saved (a typed amount works out the rate or
+// fee); the USD/CAD cell shows how far the rate is from the day's close.
+// The optional fields (settlement date, fill time, the
 // broker's fill amount and the conversion memo) are hidden until some row in
 // view has a value or they are turned on in the Columns panel
 // (`ActivityGrid`).
 import { DateTime } from "luxon";
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
-import { ACTIVITY_TYPES, isTrade } from "./activityFields";
-import { ActivityTypeChip, EditedAmount } from "./PortfolioCards";
+import { ACTIVITY_TYPES } from "./activityFields";
+import { ActivityTypeChip, RateCell } from "./PortfolioCards";
 import {
   formatOwnCurrency,
   formatShares,
@@ -121,30 +122,25 @@ export function activityColumns(accounts, securities, renderActions) {
       valueFormatter: ownCurrency,
     },
     {
-      // CAD per USD, the close on the trade's date unless one was typed;
-      // blank for a CAD security, whose rate is 1
+      // CAD per USD: the close on the trade's date, the rate typed, or the
+      // one a typed amount works out to; blank for a CAD security, whose
+      // rate is 1
       field: "activityConversionRate",
       headerName: "USD/CAD",
       type: "number",
-      width: 90,
+      width: 130,
       editable: true,
       valueFormatter: blankIfNull((rate) => rate.toFixed(4)),
+      renderCell: (params) => <RateCell {...params} />,
     },
     {
       field: "activityAmount",
       headerName: "Amount (CAD)",
       type: "number",
-      width: 160,
+      width: 130,
       editable: true,
       valueFormatter: formatSignedCad,
       cellClassName: signClass,
-      renderCell: (params) =>
-        params.row.activityAmountManual &&
-        isTrade(params.row.activityType) ? (
-          <EditedAmount {...params} />
-        ) : (
-          params.formattedValue
-        ),
     },
     {
       field: "activityMemo",

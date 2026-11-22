@@ -2878,7 +2878,7 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
     expect(await accountOn(request, "2022-11-01")).toMatchObject({ cash: 1000, pendingCash: 0, value: 1000 });
   });
 
-  test("a USD buy's typed CAD debit is kept, and clearing it works it out from the day's rate", async ({ request }) => {
+  test("a USD buy's typed CAD debit works out its rate, and clearing the rate goes back to the day's close", async ({ request }) => {
     // Typed without a sign: a buy is a debit
     const buy = await saveActivity(request, "POST", {
       portfolioAccountID: accountID,
@@ -2892,13 +2892,14 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
       activityAmount: 410.5,
     });
     activityIDs.buy = buy.activityID;
-    // The seeded USD/CAD close of Nov 2 is kept as the rate
+    // The rate is the broker's own: CAD 410.50 for the USD 300.50 fill,
+    // beside the seeded USD/CAD close of Nov 2
     expect(buy).toMatchObject({
       securitySymbol: "AAPL",
       securityCurrency: "USD",
       activityAmount: -410.5,
-      activityAmountManual: 1,
-      activityConversionRate: 1.30513,
+      activityConversionRate: 1.366057,
+      activityMarketRate: 1.30513,
     });
 
     const bought = await accountOn(request, "2022-11-02");
@@ -2907,10 +2908,14 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
     expect(holding).toMatchObject({ shares: 2, cost: 410.5, avgCost: 150.25, currency: "USD" });
     expect(bought.value).toBeCloseTo(589.5 + holding.value, 2);
 
-    // A partial edit: a cleared amount is the broker's fill times the rate,
-    // USD 300.50 x 1.30513, and the value stays complete
-    const cleared = await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: null });
-    expect(cleared).toMatchObject({ activityAmount: -392.19, activityAmountManual: 0, activityQuantity: 2, activityNativeAmount: 300.5 });
+    // A memo doesn't move the amount
+    const memo = await saveActivity(request, "PATCH", { activityID: buy.activityID, activityMemo: "Converted" });
+    expect(memo).toMatchObject({ activityAmount: -410.5, activityConversionRate: 1.366057 });
+    // A partial edit: a cleared rate is the day's close again, and the
+    // amount the broker's fill times it, USD 300.50 x 1.30513; the value
+    // stays complete
+    const cleared = await saveActivity(request, "PATCH", { activityID: buy.activityID, activityConversionRate: null });
+    expect(cleared).toMatchObject({ activityAmount: -392.19, activityConversionRate: 1.30513, activityQuantity: 2, activityNativeAmount: 300.5 });
     expect((await accountOn(request, "2022-11-02")).cash).toBe(607.81);
     await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: -410.5 });
     expect((await accountOn(request, "2022-11-02")).value).toBe(bought.value);
@@ -3066,6 +3071,25 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     const response = await page.request.delete("/api/portfolio/activity", { data: { ids, today } });
     expect(response.ok(), await response.text()).toBe(true);
   };
+  // A TFSA activity of Dec 1 with `fields`; returns its ID
+  const addByAPI = async (page, fields) => {
+    const response = await page.request.post("/api/portfolio/activity", {
+      data: { portfolioAccountID: 1, activityDate: "2022-12-01", ...fields, today },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()).activityID;
+  };
+  // Saves one edit of a row: starts editing at `field`, fills the fields,
+  // presses Enter and returns what was sent and what came back
+  async function saveEdit(page, activityRow, field, values) {
+    await activityRow.locator(`[data-field="${field}"]`).dblclick();
+    for (const [name, value] of Object.entries(values)) await activityRow.locator(`[data-field="${name}"] input`).fill(value);
+    const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
+    const patched = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
+    await page.keyboard.press("Enter");
+    const response = await patched;
+    return { sent: (await request).postDataJSON(), status: response.status(), saved: await response.json() };
+  }
 
   test("a buy added in the grid is saved with its CAD amount, undone and redone", async ({ page }) => {
     await openActivity(page);
@@ -3155,7 +3179,7 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
       securitySymbol: "AAPL",
       activityConversionRate: 1.338304,
       activityAmount: -562.09,
-      activityAmountManual: 0,
+      activityMarketRate: 1.338304,
     });
     const savedRow = page.locator(`[role="row"][data-id="${rowID}"]`);
     await expect(savedRow.locator('[data-field="activityConversionRate"]')).toHaveText("1.3383");
@@ -3164,43 +3188,36 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await deleteByAPI(page, [saved.activityID]);
   });
 
-  test("a typed amount stays when the shares change, and clearing it works it out again", async ({ page }) => {
-    const response = await page.request.post("/api/portfolio/activity", {
-      data: { portfolioAccountID: 1, activityDate: "2022-12-01", activityType: "buy", securityID: 2, activityQuantity: 3, activityPrice: 140, today },
-    });
-    const { activityID } = await response.json();
+  test("a typed amount works out the rate, and a typed rate the amount", async ({ page }) => {
+    const activityID = await addByAPI(page, { activityType: "buy", securityID: 2, activityQuantity: 3, activityPrice: 140 });
     await openActivity(page);
     const activityRow = page.locator(`[role="row"][data-id="${activityID}"]`);
     const amountCell = activityRow.locator('[data-field="activityAmount"]');
+    const rateCell = activityRow.locator('[data-field="activityConversionRate"]');
+    // The day's close, so no difference beside it
     await expect(amountCell).toHaveText("-$562.09");
+    await expect(rateCell).toHaveText("1.3383");
 
-    // Save one edit of the row: start editing at `field`, set the fields,
-    // press Enter and return what was sent and what came back
-    async function edit(field, values) {
-      await activityRow.locator(`[data-field="${field}"]`).dblclick();
-      for (const [name, value] of Object.entries(values)) await activityRow.locator(`[data-field="${name}"] input`).fill(value);
-      const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
-      const patched = waitForApi(page, "PATCH", "portfolio/activity");
-      await page.keyboard.press("Enter");
-      return { sent: (await request).postDataJSON(), saved: await (await patched).json() };
-    }
-
-    // The broker's debit, typed without a sign
-    const typed = await edit("activityAmount", { activityAmount: "600" });
+    // The broker's debit, typed without a sign: CAD 600 for USD 420 is
+    // 1.428571, 6.7% above the day's close of 1.338304
+    const typed = await saveEdit(page, activityRow, "activityAmount", { activityAmount: "600" });
     expect(typed.sent).toEqual({ activityID, activityAmount: -600, today });
-    expect(typed.saved).toMatchObject({ activityAmount: -600, activityAmountManual: 1 });
-    await expect(amountCell).toHaveText("-$600.00edited");
+    expect(typed.saved).toMatchObject({ activityAmount: -600, activityConversionRate: 1.428571, activityMarketRate: 1.338304 });
+    await expect(amountCell).toHaveText("-$600.00");
+    await expect(rateCell).toHaveText("1.4286+6.7%");
 
-    const moreShares = await edit("activityQuantity", { activityQuantity: "4" });
+    // More shares at that rate: 560 x 1.428571
+    const moreShares = await saveEdit(page, activityRow, "activityQuantity", { activityQuantity: "4" });
     expect(moreShares.sent).toEqual({ activityID, activityQuantity: 4, today });
-    expect(moreShares.saved).toMatchObject({ activityQuantity: 4, activityAmount: -600, activityAmountManual: 1 });
-    await expect(amountCell).toHaveText("-$600.00edited");
+    expect(moreShares.saved).toMatchObject({ activityQuantity: 4, activityAmount: -800, activityConversionRate: 1.428571 });
+    await expect(amountCell).toHaveText("-$800.00");
 
-    // Cleared, it is 4 x 140 x 1.338304 again
-    const cleared = await edit("activityAmount", { activityAmount: "" });
-    expect(cleared.sent).toEqual({ activityID, activityAmount: null, today });
-    expect(cleared.saved).toMatchObject({ activityAmount: -749.45, activityAmountManual: 0 });
-    await expect(amountCell).toHaveText("-$749.45");
+    // A typed rate works out the amount: 560 x 1.35
+    const rate = await saveEdit(page, activityRow, "activityConversionRate", { activityConversionRate: "1.35" });
+    expect(rate.sent).toEqual({ activityID, activityConversionRate: 1.35, today });
+    expect(rate.saved).toMatchObject({ activityAmount: -756, activityConversionRate: 1.35 });
+    await expect(amountCell).toHaveText("-$756.00");
+    await expect(rateCell).toHaveText("1.3500+0.9%");
 
     await deleteByAPI(page, [activityID]);
   });
@@ -3248,6 +3265,30 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
       expect((await refused).status()).toBe(400);
       await expect(page.getByRole("alert")).toContainText("Choose a security");
       await expect(dataRows(page).first().getByRole("combobox", { name: "Symbol" })).toBeVisible();
+    });
+
+    test("a typed amount works out a CAD trade's fee, and one below shares x price is refused", async ({ page }) => {
+      const activityID = await addByAPI(page, { activityType: "buy", securityID: 1, activityQuantity: 10, activityPrice: 25 });
+      await openActivity(page);
+      const activityRow = page.locator(`[role="row"][data-id="${activityID}"]`);
+      await expect(activityRow.locator('[data-field="activityAmount"]')).toHaveText("-$250.00");
+
+      // The broker's debit with its commission: 259.95 - 10 x 25
+      const typed = await saveEdit(page, activityRow, "activityAmount", { activityAmount: "259.95" });
+      expect(typed.sent).toEqual({ activityID, activityAmount: -259.95, today });
+      expect(typed.saved).toMatchObject({ activityAmount: -259.95, activityFee: 9.95, activityConversionRate: null });
+      await expect(activityRow.locator('[data-field="activityFee"]')).toHaveText("$9.95");
+      await expect(activityRow.locator('[data-field="activityAmount"]')).toHaveText("-$259.95");
+
+      // Less than 10 x 25 would be a negative fee: the price is wrong
+      const refused = await saveEdit(page, activityRow, "activityAmount", { activityAmount: "25" });
+      expect(refused.status).toBe(400);
+      await expect(page.getByRole("alert")).toContainText("The amount is less than shares x price; check the price.");
+      await expect(activityRow.locator('[data-field="activityAmount"] input')).toHaveValue("25");
+      await page.keyboard.press("Escape");
+      expect((await activities(page)).find((row) => row.activityID === activityID)).toMatchObject({ activityAmount: -259.95, activityFee: 9.95 });
+
+      await deleteByAPI(page, [activityID]);
     });
   });
 });

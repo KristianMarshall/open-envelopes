@@ -10,8 +10,10 @@
 // counts from its activity date, even when the broker books it later (it is
 // then pending cash). A value is incomplete (null) only when a CAD amount (a
 // row saved before every activity had one), a price or a USD rate it needs
-// is missing. It also has the rules for a saved activity's CAD amount
-// (`signedAmount`, `tradeAmount`), which Portfolio.queries.js applies.
+// is missing. It also has the rules for a saved trade's CAD amount and for
+// the rate or fee a typed amount works out to (`signedAmount`,
+// `tradeAmount`, `rateFromAmount`, `feeFromAmount`), which
+// Portfolio.queries.js applies.
 const ApiError = require("./ApiError");
 
 const MICROS = 1e6;
@@ -339,6 +341,21 @@ const roundCents = (dollars) =>
 const signedAmount = (type, amount) =>
   type === "buy" || type === "withdrawal" ? -Math.abs(amount) : Math.abs(amount);
 
+/** A trade's fill in its security's currency: the broker's fill amount, else shares x price. */
+const tradeFill = (activity) =>
+  activity.activityNativeAmount ??
+  activity.activityQuantity * activity.activityPrice;
+
+/**
+ * What a trade's rate multiplies, in its security's currency: the fill plus
+ * the fee for a buy, less the fee for a sale.
+ */
+function tradeBase(activity) {
+  const fee = activity.activityFee ?? 0;
+  const fill = tradeFill(activity);
+  return activity.activityType === "buy" ? fill + fee : fill - fee;
+}
+
 /**
  * A trade's CAD amount, worked out from its fill: (shares x price + fee) x
  * rate for a buy, as a debit; (shares x price - fee) x rate for a sale, a
@@ -349,13 +366,38 @@ const signedAmount = (type, amount) =>
  * @param {number} rate - CAD per unit of the security's currency (1 for CAD).
  */
 function tradeAmount(activity, rate) {
-  const fill =
-    activity.activityNativeAmount ??
-    activity.activityQuantity * activity.activityPrice;
-  const fee = activity.activityFee ?? 0;
-  return activity.activityType === "buy"
-    ? -roundCents((fill + fee) * rate)
-    : roundCents((fill - fee) * rate);
+  const amount = roundCents(tradeBase(activity) * rate);
+  return activity.activityType === "buy" ? -amount : amount;
+}
+
+/**
+ * The rate (CAD per USD) at which a USD trade comes to `amount` CAD:
+ * |amount| / (fill + fee) for a buy, / (fill - fee) for a sale, to 6 places.
+ * Null when a sale's fee leaves nothing to convert.
+ *
+ * @param {Object} activity - A buy or sell of a USD security.
+ * @param {number} amount - The CAD amount, either sign.
+ */
+function rateFromAmount(activity, amount) {
+  const base = tradeBase(activity);
+  return base > 0 ? roundTo(Math.abs(amount) / base, 6) : null;
+}
+
+/**
+ * The fee at which a CAD trade comes to `amount`: |amount| - fill for a buy,
+ * fill - |amount| for a sale, rounded to cents. Negative when the amount
+ * doesn't fit the fill (less than it for a buy, more than it for a sale).
+ *
+ * @param {Object} activity - A buy or sell of a CAD security.
+ * @param {number} amount - The CAD amount, either sign.
+ */
+function feeFromAmount(activity, amount) {
+  const fill = tradeFill(activity);
+  return roundCents(
+    activity.activityType === "buy"
+      ? Math.abs(amount) - fill
+      : fill - Math.abs(amount)
+  );
 }
 
 module.exports = {
@@ -364,4 +406,6 @@ module.exports = {
   valueHistory,
   signedAmount,
   tradeAmount,
+  rateFromAmount,
+  feeFromAmount,
 };
