@@ -1,0 +1,345 @@
+// utils/portfolio.js: holdings, cash, gains and values worked out from
+// activities, prices and USD/CAD rates.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  portfolioAt,
+  marketOn,
+  valueHistory,
+} = require("../utils/portfolio");
+
+const USD = { securityID: 1, securityCurrency: "USD" };
+const CAD = { securityID: 2, securityCurrency: "CAD" };
+
+let nextID = 1;
+/** An activity row as readActivities gives it (account 1 unless given). */
+const activity = (fields) => ({
+  activityID: nextID++,
+  portfolioAccountID: 1,
+  activityBookingDate: null,
+  activityFillTime: null,
+  activityNativeAmount: null,
+  activityFee: null,
+  ...fields,
+});
+
+const deposit = (date, amount, fields) =>
+  activity({
+    activityDate: date,
+    activityType: "deposit",
+    activityAmount: amount,
+    ...fields,
+  });
+
+const usdPrices = (price) => new Map([[USD.securityID, price]]);
+
+test("the Questrade sample buy uses the broker's fill and CAD debit once", () => {
+  // 0.2582 shares at USD 135.5065, a reported fill of USD 34.98 and no fee;
+  // Questrade debited CAD 49.63 (1 CAD = 0.7050 USD), conversion included
+  const rows = [
+    deposit("2026-11-01", 100),
+    activity({
+      ...USD,
+      activityDate: "2026-11-04",
+      activityFillTime: "2026-11-04T11:07-05:00",
+      activityType: "buy",
+      activityQuantity: 0.2582,
+      activityPrice: 135.5065,
+      activityNativeAmount: 34.98,
+      activityAmount: -49.63,
+      activityConversionRate: 0.705,
+    }),
+  ];
+  const usdToCad = 1 / 0.705;
+  const result = portfolioAt(rows, "2026-11-04", usdPrices(135.5065), usdToCad);
+
+  assert.equal(result.cash, 50.37);
+  assert.equal(result.pendingCash, 0);
+  const [holding] = result.holdings;
+  assert.equal(holding.shares, 0.2582);
+  assert.equal(holding.cost, 49.63, "the CAD cost is the debit, no fee added");
+  assert.equal(holding.avgCost, 135.4764, "USD 34.98 / 0.2582 shares");
+  const marketValue = Math.round(0.2582 * 135.5065 * usdToCad * 100) / 100;
+  assert.equal(holding.value, marketValue);
+  assert.equal(result.value, Math.round((50.37 + marketValue) * 100) / 100);
+});
+
+test("a known CAD amount booked later is pending cash, and the value is complete", () => {
+  const rows = [
+    deposit("2026-11-01", 100),
+    activity({
+      ...USD,
+      activityDate: "2026-11-04",
+      activityType: "buy",
+      activityQuantity: 0.2582,
+      activityPrice: 135.5065,
+      activityNativeAmount: 34.98,
+      activityAmount: -49.63,
+    }),
+    activity({
+      ...USD,
+      activityDate: "2026-11-05",
+      activityType: "sell",
+      activityQuantity: 0.1291,
+      activityPrice: 150,
+      activityBookingDate: "2026-11-07",
+      activityAmount: 30,
+    }),
+  ];
+  const sold = portfolioAt(rows, "2026-11-05", usdPrices(160), 1.4);
+  assert.equal(sold.cash, 50.37, "only what was booked by the cutoff");
+  assert.equal(sold.pendingCash, 30);
+  assert.equal(sold.holdings[0].shares, 0.1291);
+  // 50.37 + 30 + 0.1291 shares * 160 * 1.4 (28.92)
+  assert.equal(sold.value, 109.29);
+  assert.equal(sold.realized[2026], 5.19, "30 less half of the 49.63 cost");
+
+  const booked = portfolioAt(rows, "2026-11-07", usdPrices(160), 1.4);
+  assert.equal(booked.cash, 80.37);
+  assert.equal(booked.pendingCash, 0);
+  assert.equal(booked.value, 109.29);
+});
+
+test("only a missing CAD amount, price or rate makes a value incomplete", () => {
+  const rows = [
+    deposit("2026-11-01", 100),
+    activity({
+      ...USD,
+      activityDate: "2026-11-02",
+      activityType: "buy",
+      activityQuantity: 2,
+      activityPrice: 10,
+      activityAmount: -28,
+    }),
+    // Sold, but the USD proceeds aren't converted yet
+    activity({
+      ...USD,
+      activityDate: "2026-11-04",
+      activityType: "sell",
+      activityQuantity: 1,
+      activityPrice: 10,
+      activityAmount: null,
+    }),
+  ];
+  const valueOn = (date, prices, rate) =>
+    portfolioAt(rows, date, prices, rate).value;
+
+  assert.equal(valueOn("2026-11-03", usdPrices(10), 1.4), 100);
+  assert.equal(valueOn("2026-11-04", usdPrices(10), 1.4), null, "no amount");
+  assert.equal(valueOn("2026-11-03", usdPrices(10), null), null, "no rate");
+  assert.equal(valueOn("2026-11-03", new Map(), 1.4), null, "no price");
+});
+
+test("a USD average cost is in USD and doesn't move with the rate", () => {
+  const rows = [
+    deposit("2026-01-02", 5000),
+    activity({
+      ...USD,
+      activityDate: "2026-01-05",
+      activityType: "buy",
+      activityQuantity: 10,
+      activityPrice: 100,
+      activityFee: 5,
+      activityAmount: -1400,
+    }),
+    activity({
+      ...USD,
+      activityDate: "2026-02-05",
+      activityType: "buy",
+      activityQuantity: 10,
+      activityPrice: 110,
+      activityNativeAmount: 1100,
+      activityAmount: -1500,
+    }),
+  ];
+  for (const rate of [1.3, 1.45]) {
+    const [holding] = portfolioAt(rows, "2026-03-01", usdPrices(120), rate).holdings;
+    assert.equal(holding.avgCost, 105.25, "(1000 + 5 + 1100) / 20 shares");
+    assert.equal(holding.cost, 2900, "the CAD cost basis");
+    assert.equal(holding.value, 20 * 120 * rate);
+  }
+
+  rows.push(
+    activity({
+      ...USD,
+      activityDate: "2026-03-02",
+      activityType: "sell",
+      activityQuantity: 5,
+      activityPrice: 120,
+      activityAmount: 840,
+    })
+  );
+  const [holding] = portfolioAt(rows, "2026-03-02", usdPrices(120), 1.4).holdings;
+  assert.equal(holding.avgCost, 105.25, "a sale keeps the average");
+  assert.equal(holding.cost, 2175);
+});
+
+test("partial sales remove shares at average cost and book realized gains", () => {
+  const rows = [
+    deposit("2026-01-02", 1000),
+    activity({
+      ...CAD,
+      activityDate: "2026-01-05",
+      activityType: "buy",
+      activityQuantity: 10,
+      activityPrice: 20,
+      activityFee: 5,
+      activityAmount: -205,
+    }),
+    activity({
+      ...CAD,
+      activityDate: "2026-02-05",
+      activityType: "sell",
+      activityQuantity: 4,
+      activityPrice: 25,
+      activityAmount: 100,
+    }),
+  ];
+  const partly = portfolioAt(rows, "2026-02-05", new Map([[CAD.securityID, 25]]));
+  assert.equal(partly.holdings[0].shares, 6);
+  assert.equal(partly.holdings[0].cost, 123, "205 less 4/10 of it");
+  assert.equal(partly.holdings[0].avgCost, 20.5);
+  assert.equal(partly.realized[2026], 18, "100 less a cost of 82");
+  assert.equal(partly.value, 895 + 6 * 25);
+
+  rows.push(
+    activity({
+      ...CAD,
+      activityDate: "2027-01-05",
+      activityType: "sell",
+      activityQuantity: 6,
+      activityPrice: 25,
+      activityAmount: 150,
+    })
+  );
+  const soldOut = portfolioAt(rows, "2027-01-05", new Map());
+  assert.deepEqual(soldOut.holdings, [], "a sold-out position is gone");
+  assert.deepEqual(soldOut.realized, { 2026: 18, 2027: 27 });
+  assert.equal(soldOut.value, 1045, "no price needed without holdings");
+});
+
+test("fills on one day are applied in fill-time order", () => {
+  const rows = [
+    deposit("2026-01-02", 1000),
+    activity({
+      ...CAD,
+      activityDate: "2026-01-05",
+      activityFillTime: "2026-01-05T15:00-05:00",
+      activityType: "sell",
+      activityQuantity: 1,
+      activityPrice: 20,
+      activityAmount: 20,
+    }),
+    activity({
+      ...CAD,
+      activityDate: "2026-01-05",
+      activityFillTime: "2026-01-05T10:00-05:00",
+      activityType: "buy",
+      activityQuantity: 2,
+      activityPrice: 20,
+      activityAmount: -40,
+    }),
+  ];
+  const result = portfolioAt(rows, "2026-01-05", new Map([[CAD.securityID, 20]]));
+  assert.equal(result.holdings[0].shares, 1);
+});
+
+test("a sale can't use shares bought later", () => {
+  const rows = [
+    activity({
+      ...CAD,
+      activityDate: "2026-01-05",
+      activityType: "sell",
+      activityQuantity: 1,
+      activityPrice: 20,
+      activityAmount: 20,
+    }),
+    activity({
+      ...CAD,
+      activityDate: "2026-01-06",
+      activityType: "buy",
+      activityQuantity: 1,
+      activityPrice: 20,
+      activityAmount: -20,
+    }),
+  ];
+  assert.throws(() => portfolioAt(rows, "2026-01-06"), /exceed shares/);
+});
+
+test("the one-pass value history matches valuing each day on its own", () => {
+  const second = { portfolioAccountID: 2 };
+  const activities = [
+    deposit("2026-03-02", 2000),
+    deposit("2026-03-03", 500, second),
+    activity({
+      ...USD,
+      activityDate: "2026-03-03",
+      activityType: "buy",
+      activityQuantity: 5,
+      activityPrice: 100,
+      activityAmount: -700,
+    }),
+    activity({
+      ...CAD,
+      ...second,
+      activityDate: "2026-03-04",
+      activityType: "buy",
+      activityQuantity: 10,
+      activityPrice: 30,
+      activityAmount: -300,
+    }),
+    activity({
+      ...USD,
+      activityDate: "2026-03-06",
+      activityType: "sell",
+      activityQuantity: 2,
+      activityPrice: 110,
+      activityBookingDate: "2026-03-09",
+      activityAmount: 300,
+    }),
+    activity({
+      ...USD,
+      activityDate: "2026-03-10",
+      activityType: "sell",
+      activityQuantity: 1,
+      activityPrice: 110,
+      activityAmount: null,
+    }),
+    activity({
+      ...CAD,
+      ...second,
+      activityDate: "2026-03-10",
+      activityType: "dividend",
+      activityAmount: 4.5,
+    }),
+  ];
+  const market = {
+    prices: [
+      { securityID: 1, priceDate: "2026-03-04", priceClose: 101 },
+      { securityID: 2, priceDate: "2026-03-04", priceClose: 30.5 },
+      { securityID: 1, priceDate: "2026-03-06", priceClose: 109.25 },
+      { securityID: 2, priceDate: "2026-03-09", priceClose: 31 },
+    ],
+    rates: [
+      { rateDate: "2026-03-03", rateToCad: 1.39 },
+      { rateDate: "2026-03-09", rateToCad: 1.41 },
+    ],
+  };
+  const dates = [];
+  for (let day = 1; day <= 12; day++)
+    dates.push(`2026-03-${String(day).padStart(2, "0")}`);
+
+  const history = valueHistory(activities, [1, 2], dates, market);
+  for (const { date, values } of history) {
+    const { prices, usdToCad } = marketOn(market, date);
+    for (const accountID of [1, 2]) {
+      const own = activities.filter((row) => row.portfolioAccountID === accountID);
+      const expected = portfolioAt(own, date, prices, usdToCad).value;
+      assert.equal(values.get(accountID), expected, `account ${accountID} on ${date}`);
+    }
+  }
+  // A few points the comparison relies on
+  assert.equal(history[0].values.get(1), 0, "before any activity");
+  assert.equal(history[2].values.get(1), null, "no price yet on Mar 3");
+  assert.equal(history[9].values.get(1), null, "an unconverted sale on Mar 10");
+});

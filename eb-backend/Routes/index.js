@@ -7,6 +7,7 @@ const vendors = require("./Vendors.route.js");
 const reports = require("./Reports.route.js");
 const settings = require("./Settings.route.js");
 const netWorth = require("./NetWorth.route.js");
+const portfolio = require("./Portfolio.route.js");
 const user = require("./User.route.js");
 const passkeys = require("./Passkeys.route.js");
 const users = require("./Users.route.js");
@@ -27,6 +28,7 @@ module.exports = {
   reports,
   settings,
   netWorth,
+  portfolio,
   user,
   passkeys,
   users,

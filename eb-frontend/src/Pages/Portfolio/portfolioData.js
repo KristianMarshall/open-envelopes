@@ -1,0 +1,82 @@
+// Pure helpers that turn the API's snapshot (`GET /api/portfolio`) into what
+// the Portfolio page shows. A value the API couldn't work out (a missing
+// price, a CAD amount not booked yet) is null, and a total over it is null
+// too: the page shows a dash and says the figures are incomplete, never $0.
+
+const toCents = (value) => Math.round(value * 100);
+
+/** The sum of `field` over `rows`, or null when any row's value is null */
+export function sumOrNull(rows, field) {
+  if (rows.some((row) => row[field] == null)) return null;
+  return rows.reduce((cents, row) => cents + toCents(row[field]), 0) / 100;
+}
+
+/** An account's cash with the cash booked later (pending) */
+const cashWithPending = (account) =>
+  (toCents(account.cash) + toCents(account.pendingCash)) / 100;
+
+/**
+ * The holdings grid's rows: a row per security per account (largest first),
+ * then a Cash row per account that has any, whose value includes its pending
+ * cash so the rows add up to the account's value.
+ */
+export function holdingRowsOf(accounts, holdings) {
+  const securityRows = holdings
+    .map((holding) => ({
+      ...holding,
+      rowID: `${holding.portfolioAccountID}:${holding.securityID}`,
+      dayChangePct:
+        holding.today != null && holding.value != null
+          ? holding.today / (holding.value - holding.today)
+          : null,
+    }))
+    // A holding with no value yet goes last
+    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+
+  const cashRows = accounts
+    .filter((account) => account.cash !== 0 || account.pendingCash !== 0)
+    .map((account) => ({
+      rowID: `${account.portfolioAccountID}:cash`,
+      portfolioAccountID: account.portfolioAccountID,
+      symbol: "Cash",
+      isCash: true,
+      pendingCash: account.pendingCash,
+      value: cashWithPending(account),
+    }));
+  return [...securityRows, ...cashRows];
+}
+
+/** The holdings grid's total row (value and unrealized gain of its rows) */
+export const totalRowOf = (rows) => ({
+  rowID: "total",
+  isTotal: true,
+  value: sumOrNull(rows, "value"),
+  gain: sumOrNull(
+    rows.filter((row) => !row.isCash),
+    "gain",
+  ),
+});
+
+/**
+ * What the money is in, for the allocation chart: a slice per security (all
+ * accounts together, largest first) and one for cash. Null when a holding has
+ * no value yet, since the slices wouldn't add up to the total.
+ */
+export function allocationSlices(rows) {
+  if (rows.some((row) => row.value == null)) return null;
+  const bySymbol = new Map();
+  let cash = 0;
+  for (const row of rows) {
+    if (row.isCash) cash += toCents(row.value);
+    else
+      bySymbol.set(
+        row.symbol,
+        (bySymbol.get(row.symbol) ?? 0) + toCents(row.value),
+      );
+  }
+  const slices = [...bySymbol]
+    .map(([symbol, cents]) => ({ id: symbol, label: symbol, value: cents / 100 }))
+    .sort((a, b) => b.value - a.value);
+  if (cash > 0) slices.push({ id: "cash", label: "Cash", value: cash / 100 });
+  return slices.filter((slice) => slice.value > 0);
+}

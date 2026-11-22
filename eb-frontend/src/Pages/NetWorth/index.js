@@ -6,7 +6,7 @@ export { default } from "./NetWorth";
 export async function loader({ request }) {
   const url = new URL(request.url);
   const endDate = url.searchParams.get("endDate");
-  const [netWorthEntries, netWorthCategories, accounts, netWorthReport] =
+  const [netWorthEntries, netWorthCategories, accounts, netWorthReport, portfolioAccounts] =
     await Promise.all([
       fetchWrapper({ url: "networth" }),
       fetchWrapper({ url: "networth/category" }),
@@ -15,6 +15,7 @@ export async function loader({ request }) {
         url: "reports/networthReport",
         searchParams: { endDate },
       }),
+      fetchWrapper({ url: "portfolio/accounts" }),
     ]);
 
   const netWorthCategoryMap = buildMap(netWorthCategories, "netWorthCatID");
@@ -28,6 +29,7 @@ export async function loader({ request }) {
     netWorthCategoryMap,
     accounts,
     netWorthReport,
+    hasPortfolioLinks: portfolioAccounts.some((account) => account.netWorthCatID != null),
     endDate,
   };
 }

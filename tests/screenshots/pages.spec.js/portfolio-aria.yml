@@ -1,0 +1,127 @@
+- main:
+  - group "Total value":
+    - paragraph: Total value
+    - paragraph: $8,942.91
+  - group "Today":
+    - paragraph: Today
+    - paragraph: "-$16.82"
+    - text: "-0.19%"
+  - group "Total gain":
+    - paragraph: Total gain
+    - paragraph: "-$78.84"
+  - group "Dividends this year":
+    - paragraph: Dividends this year
+    - paragraph: $21.75
+  - text: Account
+  - combobox "Account": All accounts
+  - button "Refresh prices"
+  - button "Set a closing price"
+  - button "Add a security"
+  - link "Investment accounts":
+    - /url: /settings/accounts
+  - heading "Value" [level=6]
+  - group "Time range":
+    - button "6M"
+    - button "1Y" [pressed]
+    - button "All"
+  - list:
+    - listitem: RRSP
+    - listitem: TFSA
+  - status
+  - heading "Allocation" [level=6]
+  - status
+  - text: Total
+  - paragraph: $8,942.91
+  - list:
+    - listitem:
+      - paragraph: XEQT.TO
+      - paragraph: 67.7%
+    - listitem:
+      - paragraph: AAPL
+      - paragraph: 12.3%
+    - listitem:
+      - paragraph: Cash
+      - paragraph: 20.0%
+  - tablist "Portfolio details":
+    - tab "Holdings (3)" [selected]
+    - tab "Activity (7)"
+  - grid:
+    - rowgroup:
+      - row "Holding Account Shares Avg cost Price Today Value (CAD) Gain (CAD) Gain":
+        - columnheader "Holding"
+        - columnheader "Account"
+        - columnheader "Shares"
+        - columnheader "Avg cost"
+        - columnheader "Price"
+        - columnheader "Today"
+        - columnheader "Value (CAD)"
+        - columnheader "Gain (CAD)"
+        - columnheader "Gain"
+    - rowgroup:
+      - row "XEQT.TO iShares Core Equity ETF Portfolio TFSA 150 $24.10 $24.2252 -0.31% $3,633.78 $18.78 +0.52%":
+        - gridcell "XEQT.TO iShares Core Equity ETF Portfolio":
+          - paragraph: XEQT.TO iShares Core Equity ETF Portfolio
+        - gridcell "TFSA"
+        - gridcell "150"
+        - gridcell "$24.10"
+        - gridcell "$24.2252"
+        - gridcell "-0.31%"
+        - gridcell "$3,633.78"
+        - gridcell "$18.78"
+        - gridcell "+0.52%"
+      - row "XEQT.TO iShares Core Equity ETF Portfolio RRSP 100 $23.5495 $24.2252 -0.30% $2,422.52 $67.57 +2.87%":
+        - gridcell "XEQT.TO iShares Core Equity ETF Portfolio":
+          - paragraph: XEQT.TO iShares Core Equity ETF Portfolio
+        - gridcell "RRSP"
+        - gridcell "100"
+        - gridcell "$23.5495"
+        - gridcell "$24.2252"
+        - gridcell "-0.30%"
+        - gridcell "$2,422.52"
+        - gridcell "$67.57"
+        - gridcell "+2.87%"
+      - row "AAPL Apple Inc. TFSA 6 US$155.00 US$133.3278 +0.16% $1,096.81 -$130.19 -10.61%":
+        - gridcell "AAPL Apple Inc.":
+          - paragraph: AAPL Apple Inc.
+        - gridcell "TFSA"
+        - gridcell "6"
+        - gridcell "US$155.00"
+        - gridcell "US$133.3278"
+        - gridcell "+0.16%"
+        - gridcell "$1,096.81"
+        - gridcell "-$130.19"
+        - gridcell "-10.61%"
+      - row "Cash RRSP $645.05":
+        - gridcell "Cash":
+          - paragraph: Cash
+        - gridcell "RRSP"
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell "$645.05"
+        - gridcell
+        - gridcell
+      - row "Cash $783.00 pending TFSA $1,144.75":
+        - gridcell "Cash $783.00 pending":
+          - paragraph: Cash $783.00 pending
+        - gridcell "TFSA"
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell
+        - gridcell "$1,144.75"
+        - gridcell
+        - gridcell
+    - row "Total $8,942.91 -$43.84":
+      - gridcell "Total":
+        - paragraph: Total
+      - gridcell
+      - gridcell
+      - gridcell
+      - gridcell
+      - gridcell
+      - gridcell "$8,942.91"
+      - gridcell "-$43.84"
+      - gridcell
+  - paragraph: Values and gains are in CAD. A price or average cost is in the security's currency.

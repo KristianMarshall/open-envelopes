@@ -2772,6 +2772,465 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
   });
 });
 
+// The portfolio's ledger and its Net Worth link, through the API: a new
+// account with a CAD deposit, a USD buy and a partial sale of the seeded
+// AAPL (security 2), linked to a new Net Worth item. Each test builds on the
+// previous one; the last removes what they added and hides the account. The
+// forced refresh replaces the seeded closes of Dec 12 to 20 with the mock's.
+test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () => {
+  const today = TEST_NOW.slice(0, 10);
+  const AAPL = 2;
+  let accountID;
+  let itemID;
+  const activityIDs = {};
+
+  async function call(request, method, path, data) {
+    const response = await request.fetch(`/api/${path}`, { method, data });
+    expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+    return response.json();
+  }
+
+  async function refused(request, method, path, data, pattern) {
+    const response = await request.fetch(`/api/${path}`, { method, data });
+    expect(response.status(), `${method} ${path}`).toBe(400);
+    expect((await response.json()).error).toMatch(pattern);
+  }
+
+  const saveActivity = (request, method, body) => call(request, method, "portfolio/activity", { ...body, today });
+
+  async function accountOn(request, date) {
+    const snapshot = await call(request, "GET", `portfolio?date=${date}`);
+    return {
+      ...snapshot.accounts.find((account) => account.portfolioAccountID === accountID),
+      holdings: snapshot.holdings.filter((holding) => holding.portfolioAccountID === accountID),
+    };
+  }
+
+  const itemEntries = async (request) =>
+    (await call(request, "GET", "networth")).filter((entry) => entry.netWorthCatID === itemID);
+
+  const linkPath = () => `portfolio/accounts/${accountID}/net-worth`;
+
+  test("an account is created and a CAD deposit counts at once", async ({ request }) => {
+    ({ insertId: accountID } = await call(request, "POST", "portfolio/accounts", { portfolioAccountName: "Test Margin" }));
+    const deposit = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-01",
+      activityType: "deposit",
+      activityAmount: 1000,
+    });
+    activityIDs.deposit = deposit.activityID;
+    expect(await accountOn(request, "2022-11-01")).toMatchObject({ cash: 1000, pendingCash: 0, value: 1000 });
+  });
+
+  test("a USD fill records the actual CAD debit, and without one the value is incomplete", async ({ request }) => {
+    const buy = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-02",
+      activityFillTime: "2022-11-02T10:15-04:00",
+      activityType: "buy",
+      securityID: AAPL,
+      activityQuantity: 2,
+      activityPrice: 150.25,
+      activityNativeAmount: 300.5,
+      activityAmount: -410.5,
+    });
+    activityIDs.buy = buy.activityID;
+    expect(buy).toMatchObject({ securitySymbol: "AAPL", securityCurrency: "USD", activityAmount: -410.5 });
+
+    const bought = await accountOn(request, "2022-11-02");
+    expect(bought).toMatchObject({ cash: 589.5, pendingCash: 0 });
+    const [holding] = bought.holdings;
+    expect(holding).toMatchObject({ shares: 2, cost: 410.5, avgCost: 150.25, currency: "USD" });
+    expect(bought.value).toBeCloseTo(589.5 + holding.value, 2);
+
+    // A partial edit: clearing the CAD amount (not converted yet) makes the value incomplete
+    const cleared = await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: null });
+    expect(cleared).toMatchObject({ activityAmount: null, activityQuantity: 2, activityNativeAmount: 300.5 });
+    expect((await accountOn(request, "2022-11-02")).value).toBeNull();
+    await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: -410.5 });
+    expect((await accountOn(request, "2022-11-02")).value).toBe(bought.value);
+  });
+
+  test("a partial USD sale booked later is pending cash until it is booked", async ({ request }) => {
+    const sale = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-03",
+      activityType: "sell",
+      securityID: AAPL,
+      activityQuantity: 1,
+      activityPrice: 160,
+      activityAmount: 215,
+      activityBookingDate: "2022-11-07",
+    });
+    activityIDs.sale = sale.activityID;
+
+    const pending = await accountOn(request, "2022-11-04");
+    expect(pending).toMatchObject({ cash: 589.5, pendingCash: 215 });
+    expect(pending.holdings[0]).toMatchObject({ shares: 1, cost: 205.25, avgCost: 150.25 });
+    expect(pending.value).not.toBeNull();
+    expect(await accountOn(request, "2022-11-07")).toMatchObject({ cash: 804.5, pendingCash: 0 });
+
+    // Only one share is left to sell
+    await refused(
+      request,
+      "POST",
+      "portfolio/activity",
+      { ...sale, activityID: undefined, activityDate: "2022-11-04", activityQuantity: 2, activityBookingDate: null, today },
+      /exceed shares/,
+    );
+  });
+
+  test("a manual price survives a forced refresh", async ({ request }) => {
+    await call(request, "PUT", "portfolio/price", { securityID: AAPL, priceDate: today, priceClose: 123.45 });
+    expect(await call(request, "POST", "portfolio/refresh", { date: today, force: true })).toEqual({ failed: [] });
+
+    const snapshot = await call(request, "GET", `portfolio?date=${today}`);
+    const price = (portfolioAccountID, securityID) =>
+      snapshot.holdings.find((row) => row.portfolioAccountID === portfolioAccountID && row.securityID === securityID).price;
+    expect(price(accountID, AAPL)).toBe(123.45);
+    // The seeded TFSA's XEQT.TO got the mock's close
+    expect(price(1, 1)).toBe(160);
+  });
+
+  test("linking replaces the previewed entries, and a changed preview needs a new confirm", async ({ request }) => {
+    ({ insertId: itemID } = await call(request, "POST", "networth/category", {
+      netWorthCatName: "Test Brokerage",
+      netWorthCatType: "asset",
+    }));
+    await call(request, "POST", "networth", { netWorthCatID: itemID, netWorthDate: "2022-11-30", netWorthAmt: 500 });
+    // December isn't over, so its entry stays
+    await call(request, "POST", "networth", { netWorthCatID: itemID, netWorthDate: "2022-12-10", netWorthAmt: 900 });
+
+    const first = await call(request, "POST", `${linkPath()}/preview`, { netWorthCatID: itemID, today });
+    expect(first.entries.map((entry) => entry.netWorthDate)).toEqual(["2022-11-30"]);
+
+    await call(request, "POST", "networth", { netWorthCatID: itemID, netWorthDate: "2022-11-15", netWorthAmt: 450 });
+    await refused(request, "PUT", linkPath(), { netWorthCatID: itemID, today, token: first.token }, /preview changed/);
+
+    const second = await call(request, "POST", `${linkPath()}/preview`, { netWorthCatID: itemID, today });
+    expect(second.entries.map((entry) => entry.netWorthDate)).toEqual(["2022-11-30", "2022-11-15"]);
+    expect(await call(request, "PUT", linkPath(), { netWorthCatID: itemID, today, token: second.token })).toEqual({
+      netWorthCatID: itemID,
+    });
+
+    const { value } = await accountOn(request, "2022-11-30");
+    const entries = await itemEntries(request);
+    expect(entries.map(({ netWorthDate, netWorthAmt, portfolioAccountID }) => ({ netWorthDate, netWorthAmt, portfolioAccountID }))).toEqual([
+      { netWorthDate: "2022-12-10", netWorthAmt: 900, portfolioAccountID: null },
+      { netWorthDate: "2022-11-30", netWorthAmt: value, portfolioAccountID: accountID },
+    ]);
+  });
+
+  test("a repeated sync adds no duplicates, and an activity change syncs", async ({ request }) => {
+    const before = await itemEntries(request);
+    await call(request, "POST", "portfolio/net-worth/sync", { today });
+    await call(request, "POST", "portfolio/net-worth/sync", { today });
+    expect(await itemEntries(request)).toEqual(before);
+
+    await saveActivity(request, "PATCH", { activityID: activityIDs.deposit, activityAmount: 1100 });
+    const generated = (await itemEntries(request)).find((entry) => entry.portfolioAccountID === accountID);
+    const original = before.find((entry) => entry.portfolioAccountID === accountID);
+    expect(generated.netWorthAmt).toBeCloseTo(original.netWorthAmt + 100, 2);
+    expect(generated.netWorthID).toBe(original.netWorthID);
+  });
+
+  test("a month that becomes incomplete keeps its generated entry", async ({ request }) => {
+    const before = await itemEntries(request);
+    await saveActivity(request, "PATCH", { activityID: activityIDs.buy, activityAmount: null });
+    expect((await accountOn(request, "2022-11-30")).value).toBeNull();
+    expect(await itemEntries(request)).toEqual(before);
+    await saveActivity(request, "PATCH", { activityID: activityIDs.buy, activityAmount: -410.5 });
+    expect(await itemEntries(request)).toEqual(before);
+  });
+
+  test("generated entries and their item are locked while linked", async ({ request }) => {
+    const generated = (await itemEntries(request)).find((entry) => entry.portfolioAccountID === accountID);
+    await refused(request, "PATCH", "networth", { netWorthID: generated.netWorthID, netWorthMemo: "Edited" }, /read-only/);
+    await refused(request, "DELETE", "networth", { id: generated.netWorthID }, /read-only/);
+    await refused(request, "PATCH", "networth/category", { netWorthCatID: itemID, netWorthCatType: "liability" }, /Unlink it first/);
+    await refused(request, "DELETE", "networth/category", { id: itemID }, /Unlink it first/);
+    // Renaming the item is fine
+    await call(request, "PATCH", "networth/category", { netWorthCatID: itemID, netWorthCatName: "Test Brokerage Account" });
+  });
+
+  test("unlinking makes the generated entries manual", async ({ request }) => {
+    expect(await call(request, "DELETE", linkPath())).toEqual({ netWorthCatID: null });
+    const entries = await itemEntries(request);
+    expect(entries.every((entry) => entry.portfolioAccountID === null)).toBe(true);
+    const formerlyGenerated = entries.find((entry) => entry.netWorthDate === "2022-11-30");
+    await call(request, "PATCH", "networth", { netWorthID: formerlyGenerated.netWorthID, netWorthMemo: "Edited" });
+
+    // Leave the data as the seed had it, but for the hidden account
+    for (const entry of entries) await call(request, "DELETE", "networth", { id: entry.netWorthID });
+    await call(request, "DELETE", "networth/category", { id: itemID });
+    await call(request, "DELETE", "portfolio/activity", { ids: Object.values(activityIDs), today });
+    await call(request, "PATCH", "portfolio/accounts", { portfolioAccountID: accountID, portfolioAccountHidden: true });
+    const balances = await call(request, "GET", "portfolio/balances");
+    expect(balances.map((account) => account.portfolioAccountName)).toEqual(["RRSP", "TFSA"]);
+  });
+});
+
+// The Portfolio's activity grid, through the page: a buy added inline and
+// undone, selected rows deleted in one request, and the phone's dialog. They
+// leave the data as they found it (the rows they add are deleted again).
+test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
+  const today = TEST_NOW.slice(0, 10);
+  const activities = async (page) => (await getJson(page, "portfolio")).activities;
+  const dataRows = (page) => page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") });
+  const openActivity = async (page) => {
+    await page.goto("/portfolio");
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    await expect(dataRows(page).first()).toBeVisible();
+  };
+  const deleteByAPI = async (page, ids) => {
+    const response = await page.request.delete("/api/portfolio/activity", { data: { ids, today } });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+
+  test("a buy added in the grid is saved with its CAD amount, undone and redone", async ({ page }) => {
+    await openActivity(page);
+    const before = await activities(page);
+
+    // The new row is on top, in edit mode, a buy dated today
+    await page.getByRole("button", { name: "Add activity" }).click();
+    const added = dataRows(page).first();
+    await added.getByRole("combobox", { name: "Symbol" }).fill("XEQT");
+    await page.getByRole("option", { name: /^XEQT\.TO/ }).click();
+    await added.locator('[data-field="activityQuantity"] input').fill("10");
+    await added.locator('[data-field="activityPrice"] input').fill("25");
+    await added.locator('[data-field="activityMemo"] input').fill("Inline buy");
+    const created = waitForApi(page, "POST", "portfolio/activity");
+    await page.keyboard.press("Enter");
+    const saved = await (await created).json();
+
+    // A CAD security's CAD amount is worked out from the fill
+    expect(saved).toMatchObject({
+      activityType: "buy",
+      activityDate: today,
+      securitySymbol: "XEQT.TO",
+      activityAmount: -250,
+      activityMemo: "Inline buy",
+    });
+    // A row added in the grid keeps its temporary row ID, so find it by its memo
+    const addedRow = dataRows(page).filter({ hasText: "Inline buy" });
+    await expect(addedRow).toContainText("-$250.00");
+    await expect(page.getByRole("tab", { name: `Activity (${before.length + 1})` })).toBeVisible();
+
+    await undoRedo(page, "Undo", "DELETE", "portfolio/activity");
+    await expect(addedRow).toHaveCount(0);
+    expect(await activities(page)).toEqual(before);
+    await expect(page.getByRole("tab", { name: `Activity (${before.length})` })).toBeVisible();
+
+    // Redo brings it back with the same ID
+    await undoRedo(page, "Redo", "POST", "portfolio/activity");
+    await expect(addedRow).toContainText("Inline buy");
+    expect((await activities(page)).map((row) => row.activityID)).toContain(saved.activityID);
+
+    // Editing a cell sends only what changed, and recalculates the amount.
+    // (A row being edited has no text to find it by: use its row ID.)
+    const rowID = await addedRow.getAttribute("data-id");
+    const editedRow = page.locator(`[role="row"][data-id="${rowID}"]`);
+    await editedRow.getByRole("gridcell").nth(5).dblclick();
+    await editedRow.locator('[data-field="activityQuantity"] input').fill("12");
+    const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
+    const patched = waitForApi(page, "PATCH", "portfolio/activity");
+    await page.keyboard.press("Enter");
+    expect((await request).postDataJSON()).toEqual({
+      activityID: saved.activityID,
+      activityQuantity: 12,
+      activityAmount: null,
+      today,
+    });
+    expect((await (await patched).json()).activityAmount).toBe(-300);
+    await expect(editedRow).toContainText("-$300.00");
+
+    await deleteByAPI(page, [saved.activityID]);
+  });
+
+  test("selected rows are deleted in one request and one undo brings them back", async ({ page }) => {
+    const ids = [];
+    for (const memo of ["Bulk A", "Bulk B"]) {
+      const response = await page.request.post("/api/portfolio/activity", {
+        data: { portfolioAccountID: 1, activityDate: "2022-12-19", activityType: "deposit", activityAmount: 10, activityMemo: memo, today },
+      });
+      ids.push((await response.json()).activityID);
+    }
+    await openActivity(page);
+    const before = await activities(page);
+
+    for (const id of ids)
+      await page.locator(`[role="row"][data-id="${id}"]`).getByRole("checkbox", { name: "Select row" }).check();
+    await page.getByRole("button", { name: "Delete selected (2)" }).click();
+    await expect(page.getByRole("dialog", { name: "Delete 2 activities?" })).toBeVisible();
+    const request = page.waitForRequest((r) => r.method() === "DELETE" && new URL(r.url()).pathname === "/api/portfolio/activity");
+    const deleted = waitForApi(page, "DELETE", "portfolio/activity");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    expect((await request).postDataJSON()).toEqual({ ids, today });
+    await deleted;
+    await expect(page.getByRole("tab", { name: `Activity (${before.length - 2})` })).toBeVisible();
+
+    await undoRedo(page, "Undo", "POST", "portfolio/activity");
+    await expect(page.getByRole("tab", { name: `Activity (${before.length})` })).toBeVisible();
+    for (const id of ids) await expect(page.locator(`[role="row"][data-id="${id}"]`)).toHaveCount(1);
+    expect((await activities(page)).map((row) => row.activityID).sort()).toEqual(before.map((row) => row.activityID).sort());
+
+    await deleteByAPI(page, ids);
+  });
+
+  test.describe("refused saves", () => {
+    test.use({ allowedProblems: /HTTP 400|status of 400/ });
+
+    test("a refused save keeps the row in edit mode and says why", async ({ page }) => {
+      await openActivity(page);
+      await page.getByRole("button", { name: "Add activity" }).click();
+      // A buy needs a security, shares and a price
+      await dataRows(page).first().locator('[data-field="activityMemo"] input').click();
+      const refused = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/portfolio/activity");
+      await page.keyboard.press("Enter");
+      expect((await refused).status()).toBe(400);
+      await expect(page.getByRole("alert")).toContainText("Choose a security");
+      await expect(dataRows(page).first().getByRole("combobox", { name: "Symbol" })).toBeVisible();
+    });
+  });
+});
+
+// Settings > Accounts > Investment accounts: an account is added, linked to a
+// Net Worth item through the preview and the confirmation, shown locked on
+// the Net Worth page, and unlinked. The account stays, hidden (there is no
+// way to delete one).
+test("an investment account is added in Settings and linked to Net Worth", { tag: ["@portfolio", "@settings", "@net-worth"] }, async ({ page }) => {
+  const today = TEST_NOW.slice(0, 10);
+  await page.goto("/settings/accounts");
+  const section = page.getByRole("region", { name: "Investment accounts" });
+  await expect(section.getByText("TFSA")).toBeVisible();
+
+  await section.getByRole("button", { name: "Add investment account" }).click();
+  const accountDialog = page.getByRole("dialog", { name: "Add investment account" });
+  await accountDialog.getByRole("textbox", { name: "Account name" }).fill("UI Account");
+  const created = waitForApi(page, "POST", "portfolio/accounts");
+  await accountDialog.getByRole("button", { name: "Save" }).click();
+  const { insertId: accountID } = await (await created).json();
+  await expect(section.getByText("UI Account")).toBeVisible();
+
+  // A deposit that gives November a value, and a manual entry for the link to replace
+  const deposit = await page.request.post("/api/portfolio/activity", {
+    data: { portfolioAccountID: accountID, activityDate: "2022-11-01", activityType: "deposit", activityAmount: 100, today },
+  });
+  expect(deposit.ok()).toBe(true);
+  const item = await (await page.request.post("/api/networth/category", { data: { netWorthCatName: "UI Brokerage", netWorthCatType: "asset" } })).json();
+  await page.request.post("/api/networth", { data: { netWorthCatID: item.insertId, netWorthDate: "2022-11-30", netWorthAmt: 500 } });
+  await page.reload();
+
+  // The first click previews what the link replaces; nothing is linked yet
+  await section.getByRole("button", { name: "Net Worth link for UI Account" }).click();
+  const linkDialog = page.getByRole("dialog", { name: "Net Worth link: UI Account" });
+  await linkDialog.getByRole("combobox", { name: "Net Worth item" }).selectOption({ label: "UI Brokerage" });
+  await linkDialog.getByRole("button", { name: "Preview link" }).click();
+  await expect(linkDialog.getByText("1 manual entry will be replaced")).toBeVisible();
+  await expect(linkDialog.getByText("2022-11-30: $500.00")).toBeVisible();
+  expect((await getJson(page, "portfolio/accounts")).find((account) => account.portfolioAccountID === accountID).netWorthCatID).toBeNull();
+
+  const linked = waitForApi(page, "PUT", `portfolio/accounts/${accountID}/net-worth`);
+  await linkDialog.getByRole("button", { name: "Confirm link" }).click();
+  await linked;
+  await expect(linkDialog).toBeHidden();
+  await expect(section.getByRole("button", { name: "Net Worth link for UI Account" })).toHaveText("Manage link");
+
+  // The generated entry is locked on the Net Worth page
+  await page.goto("/networth");
+  const generated = row(page, "Wed, Nov 30, 2022 \\$100\\.00 UI Brokerage");
+  await expect(generated).toBeVisible();
+  await expect(generated.locator('[data-testid="LockOutlinedIcon"]')).toBeVisible();
+  await generated.getByRole("gridcell").nth(1).dblclick();
+  await expect(generated.getByRole("spinbutton")).toHaveCount(0);
+
+  // Unlinking keeps the entry as a manual one
+  await page.goto("/settings/accounts");
+  await section.getByRole("button", { name: "Net Worth link for UI Account" }).click();
+  await linkDialog.getByRole("combobox", { name: "Net Worth item" }).selectOption({ label: "No link" });
+  const unlinked = waitForApi(page, "DELETE", `portfolio/accounts/${accountID}/net-worth`);
+  await linkDialog.getByRole("button", { name: "Unlink" }).click();
+  await unlinked;
+  const entries = (await getJson(page, "networth")).filter((one) => one.netWorthCatID === item.insertId);
+  expect(entries).toHaveLength(1);
+  expect(entries[0].portfolioAccountID).toBeNull();
+
+  // Clean up; the account stays, hidden
+  for (const one of entries) await page.request.delete("/api/networth", { data: { id: one.netWorthID } });
+  await page.request.delete("/api/networth/category", { data: { id: item.insertId } });
+  await page.request.delete("/api/portfolio/activity", { data: { ids: [(await deposit.json()).activityID], today } });
+  await page.request.patch("/api/portfolio/accounts", { data: { portfolioAccountID: accountID, portfolioAccountHidden: true } });
+});
+
+// The phone's list view: cards, and a full-screen dialog to add, edit and
+// delete an activity. The test leaves the data as it found it.
+test.describe("portfolio activity list view on a phone", { tag: "@portfolio" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  const card = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const apiActivities = async (page) => (await getJson(page, "portfolio")).activities;
+
+  test("cards show the activity and the dialog adds, edits and deletes one with undo", async ({ page }) => {
+    test.slow();
+    await page.goto("/portfolio");
+    // Holdings are cards too, without a total (the mock's forced refresh made
+    // XEQT.TO's price 160)
+    await expect(page.getByRole("row", { name: /XEQT\.TO · TFSA/ })).toContainText("150 × $160.00");
+    await expect(page.getByRole("row", { name: /^Total/ })).toHaveCount(0);
+    await page.getByRole("tab", { name: /^Activity/ }).tap();
+    await expect(card(page, 7)).toContainText("Dividend XEQT.TO");
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    const before = await apiActivities(page);
+
+    await page.getByRole("button", { name: "Add activity" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Add activity" });
+    await dialog.getByRole("combobox", { name: "Type" }).tap();
+    await page.getByRole("option", { name: "Deposit" }).tap();
+    await dialog.getByRole("textbox", { name: /^CAD/ }).fill("25");
+    await dialog.getByRole("textbox", { name: "Memo", exact: true }).fill("Phone deposit");
+    const created = waitForApi(page, "POST", "portfolio/activity");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const { activityID } = await (await created).json();
+    await expect(dialog).toBeHidden();
+
+    const added = card(page, activityID);
+    await expect(added).toContainText("Deposit");
+    await expect(added).toContainText("+$25.00");
+    await expect(added).toContainText("Dec 20 · RRSP");
+
+    await added.tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit activity" });
+    await expect(editDialog.getByRole("textbox", { name: "Memo", exact: true })).toHaveValue("Phone deposit");
+    await editDialog.getByRole("textbox", { name: "Memo", exact: true }).fill("Phone deposit edited");
+    const saved = waitForApi(page, "PATCH", "portfolio/activity");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    expect((await apiActivities(page)).find((row) => row.activityID === activityID).activityMemo).toBe("Phone deposit edited");
+    await undoRedo(page, "Undo", "PATCH", "portfolio/activity");
+    expect((await apiActivities(page)).find((row) => row.activityID === activityID).activityMemo).toBe("Phone deposit");
+
+    // Delete it from its own dialog; undo brings it back, redo removes it
+    await added.tap();
+    const deleted = waitForApi(page, "DELETE", "portfolio/activity");
+    await editDialog.getByRole("button", { name: "Delete activity" }).tap();
+    await deleted;
+    await expect(added).toHaveCount(0);
+    await undoRedo(page, "Undo", "POST", "portfolio/activity");
+    await expect(added).toHaveCount(1);
+    await undoRedo(page, "Redo", "DELETE", "portfolio/activity");
+    await expect(added).toHaveCount(0);
+    expect(await apiActivities(page)).toEqual(before);
+  });
+});
+
 // Undo and redo in the Settings grids. The tests leave the data as they found
 // it (an account or vendor they add is deleted again, one they delete is back).
 test.describe("Settings undo and redo", { tag: "@settings" }, () => {

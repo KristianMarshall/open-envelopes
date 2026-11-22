@@ -9,3 +9,4 @@ import "./vendor";
 import "./categoryGroup";
 import "./accountNetWorth";
 import "./netWorthCategory";
+import "./portfolioActivity";

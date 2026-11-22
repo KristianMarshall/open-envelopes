@@ -107,6 +107,60 @@ const figure = (page, name) => page.getByRole("group", { name, exact: true });
 // The chart legend is the only list on the page
 const legendItems = (page) => page.getByRole("main").getByRole("list").getByRole("listitem");
 
+test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/portfolio");
+  await expect(row(page, "XEQT.TO").first()).toBeVisible();
+
+  // The seeded TFSA and RRSP on Dec 20 (see fixtures/seed.sql). Prices are
+  // the seeded closes: XEQT.TO 24.2252, AAPL 133.3278 (USD) at 1.371071.
+  // - TFSA: 150 XEQT.TO $3,633.78, 6 AAPL $1,096.81 and cash $361.75, plus
+  //   $783.00 pending (the AAPL sale is booked in CAD on Dec 21): $5,875.34
+  // - RRSP: 100 XEQT.TO $2,422.52 and cash $645.05: $3,067.57
+  // - Today is the change since Dec 19 without deposits (each position
+  //   rounded to the cent); the gain includes the AAPL sale's realized loss
+  //   of $35.00, which the holdings' total row (unrealized gains) doesn't
+  await expect(figure(page, "Total value")).toContainText("$8,942.91");
+  await expect(figure(page, "Today")).toContainText("-$16.82");
+  await expect(figure(page, "Total gain")).toContainText("-$78.84");
+  await expect(figure(page, "Dividends this year")).toContainText("$21.75");
+
+  await expect(row(page, "XEQT.TO iShares Core Equity ETF Portfolio TFSA")).toContainText("$3,633.78");
+  await expect(row(page, "XEQT.TO iShares Core Equity ETF Portfolio RRSP")).toContainText("$2,422.52");
+  await expect(row(page, "AAPL")).toContainText("$1,096.81");
+  await expect(row(page, "AAPL")).toContainText("US$133.3278");
+  // Cash is its own row per account, with the cash booked later beside it
+  await expect(row(page, "Cash \\$783.00 pending TFSA")).toContainText("$1,144.75");
+  await expect(row(page, "Cash RRSP")).toContainText("$645.05");
+  await expect(row(page, "Total")).toContainText("$8,942.91");
+  await expect(page.getByRole("tab", { name: "Holdings (3)" })).toBeVisible();
+
+  await expectSnapshots(page, "portfolio");
+
+  // The activity log, newest first, with the AAPL sale's pending booking
+  await page.getByRole("tab", { name: "Activity (7)" }).click();
+  await expect(firstDataRow(page)).toContainText("Dec 15, 2022");
+  await expect(firstDataRow(page)).toContainText("Dividend");
+  await expect(firstDataRow(page)).toContainText("$21.75");
+  await expect(row(page, "Mon, Dec 12, 2022")).toContainText("+$783.00");
+  // The optional fields' columns show when some row has a value
+  await expect(page.getByRole("columnheader", { name: "Fill time" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Conversion rate" })).toHaveCount(0);
+  // Only the columns in view are drawn, so scroll to the last one
+  await page.locator(".MuiDataGrid-virtualScroller").evaluate((element) => (element.scrollLeft = element.scrollWidth));
+  await expect(page.getByRole("columnheader", { name: "CAD booking date" })).toBeVisible();
+});
+
+test("portfolio shows one account from the Accounts panel's link", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/");
+  const investments = page.getByRole("listitem").filter({ hasText: "Investments" });
+  await expect(investments).toContainText("$8,942.91");
+  await page.getByRole("link", { name: /^RRSP/ }).click();
+  await expect(page).toHaveURL(/\/portfolio\?account=2/);
+  await expect(figure(page, "Total value")).toContainText("$3,067.57");
+  await expect(row(page, "XEQT.TO")).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "Holdings (1)" })).toBeVisible();
+});
+
 test("net worth charts accounts, assets and liabilities, and lists the entries", { tag: "@net-worth" }, async ({ page }) => {
   await page.goto("/networth");
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();

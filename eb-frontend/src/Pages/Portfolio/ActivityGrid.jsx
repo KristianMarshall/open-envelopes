@@ -1,0 +1,319 @@
+// The Portfolio's activity log: buys, sells, deposits, withdrawals and
+// dividends. Edited inline like Envelope Transfer (undo, other sessions'
+// changes, bulk delete); a phone shows cards (list view) and edits in a
+// full-screen dialog.
+import { use, useEffect, useMemo, useRef, useState } from "react";
+import { useRevalidator } from "react-router";
+import { DateTime } from "luxon";
+import { Add, Delete, ViewColumn } from "@mui/icons-material";
+import {
+  ColumnsPanelTrigger,
+  GridActionsCell,
+  GridActionsCellItem,
+  Toolbar,
+  ToolbarButton,
+  useGridApiRef,
+} from "#mui-x/dataGrid";
+import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
+import DeleteSelectedButton from "../../Components/DeleteSelectedButton";
+import ListViewSortControl from "../../Components/ListViewSortControl";
+import StripedDataGrid from "../../Components/StripedDataGrid";
+import ToolbarActionButton from "../../Components/ToolbarActionButton";
+import { StateContext } from "../../Context";
+import useListView, {
+  LIST_VIEW_TOOLBAR_PADDING,
+} from "../../Hooks/useListView";
+import useSSEvents from "../../Hooks/useSSEvents";
+import {
+  deletePortfolioActivities,
+  deletePortfolioActivity,
+  savePortfolioActivity,
+} from "../../Undo/resources/portfolioActivity";
+import useUndoGrid from "../../Undo/useUndoGrid";
+import deleteGridRows from "../../utils/deleteGridRows";
+import { activityChanges, hasChanges } from "./activityChanges";
+import { activityColumns, OPTIONAL_FIELDS } from "./activityColumns";
+import ActivityEditDialog from "./ActivityEditDialog";
+import { activityListViewColumn } from "./portfolioListViewColumns";
+
+const getRowId = (row) => row.gridRowID ?? row.activityID;
+const isNewRow = (row) => Boolean(row.newRow);
+
+// The list view's sort menu: it has no column headers to sort by
+const LIST_VIEW_SORTS = [
+  { label: "Date, newest first", field: "activityDate", sort: "desc" },
+  { label: "Date, oldest first", field: "activityDate", sort: "asc" },
+];
+
+const hiddenColumns = Object.fromEntries(
+  [...OPTIONAL_FIELDS, "newRow"].map((field) => [field, false]),
+);
+const pageSizes = [10, 25, 50];
+
+function ActivityToolbar({
+  isListView,
+  onAdd,
+  onDeleteSelected,
+  onDeleteError,
+}) {
+  return (
+    <Toolbar
+      sx={{
+        gap: 1,
+        ...(isListView && { px: LIST_VIEW_TOOLBAR_PADDING }),
+      }}
+    >
+      <ToolbarActionButton label="Add activity" Icon={Add} onClick={onAdd} />
+      {isListView ? (
+        <ListViewSortControl options={LIST_VIEW_SORTS} />
+      ) : (
+        <>
+          <ColumnsPanelTrigger
+            render={(props) => (
+              <ToolbarButton {...props} aria-label="Columns">
+                <ViewColumn fontSize="small" />
+              </ToolbarButton>
+            )}
+          />
+          <DeleteSelectedButton
+            itemName="activity"
+            itemNamePlural="activities"
+            onDelete={onDeleteSelected}
+            onError={onDeleteError}
+          />
+        </>
+      )}
+      <DataGridQuickFilter
+        label="Search activity"
+        clearLabel="Clear activity search"
+        sx={{ marginLeft: "auto" }}
+      />
+    </Toolbar>
+  );
+}
+
+const slots = { toolbar: ActivityToolbar };
+
+/**
+ * `activities` are the page's current activities (the grid keeps its own rows
+ * from the first of them), `accountID` the account the page shows (or null
+ * for all), and `onChange(row)` runs after a save or delete so the page can
+ * update its figures (and fetch prices for the row's security).
+ */
+export default function ActivityGrid({
+  activities,
+  accounts,
+  securities,
+  accountID,
+  onChange,
+}) {
+  const apiRef = useGridApiRef();
+  const { revalidate } = useRevalidator();
+  const { setSnackbar } = use(StateContext);
+  useSSEvents(apiRef, "portfolioActivity", "activityID");
+  const history = useUndoGrid("portfolioActivity", apiRef, {
+    getRowId,
+    isNewRow,
+  });
+  // The rows are the loader's at first; after that the grid keeps them
+  // current (edits, undo, SSE events)
+  const [rows] = useState(activities);
+  // Row IDs for rows added in the grid, until they are saved
+  const nextTempIDRef = useRef(0);
+  // On a phone: undefined = dialog closed, null = a new activity, else the row
+  const [dialogRow, setDialogRow] = useState();
+
+  const { isListView, gridProps } = useListView(activityListViewColumn, {
+    onRowClick: ({ row }) => setDialogRow(row),
+    onCellKeyDown: ({ row }, event) => {
+      if (event.key === "Enter") setDialogRow(row);
+    },
+  });
+
+  const currencyOf = (securityID) =>
+    securities.find((security) => security.securityID === securityID)
+      ?.securityCurrency;
+  const showError = (error) =>
+    setSnackbar({ children: error.message, severity: "error" });
+
+  // The page's account filter: only that account's rows, without the Account
+  // column
+  useEffect(() => {
+    const api = apiRef.current;
+    if (accountID)
+      api.upsertFilterItem({
+        id: "account",
+        field: "portfolioAccountID",
+        operator: "is",
+        value: accountID,
+      });
+    else api.deleteFilterItem({ id: "account" });
+    api.setColumnVisibility("portfolioAccountID", !accountID);
+  }, [apiRef, accountID]);
+
+  // Optional columns show while a row in view has a value
+  const usedFields = OPTIONAL_FIELDS.filter((field) =>
+    activities.some(
+      (row) =>
+        row[field] != null &&
+        (!accountID || row.portfolioAccountID === accountID),
+    ),
+  ).join();
+  useEffect(() => {
+    for (const field of OPTIONAL_FIELDS)
+        apiRef.current.setColumnVisibility(
+        field,
+        usedFields.split(",").includes(field),
+      );
+  }, [apiRef, usedFields]);
+
+  const addRow = () => {
+    const id = nextTempIDRef.current--;
+    const account = accounts.find((item) => !item.portfolioAccountHidden);
+    apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+    apiRef.current.updateRows([
+      {
+        activityID: id,
+        gridRowID: id,
+        activityDate: DateTime.now(),
+        portfolioAccountID: accountID ?? account?.portfolioAccountID,
+        activityType: "buy",
+        newRow: true,
+      },
+    ]);
+    apiRef.current.startRowEditMode({ id });
+  };
+
+  const deleteRow = async (row) => {
+    if (!row.newRow) {
+      await deletePortfolioActivity(row);
+      history.recordDelete(row);
+      onChange();
+    }
+    apiRef.current.updateRows([{ ...row, _action: "delete" }]);
+  };
+
+  const saveRow = async (updatedRow, originalRow) => {
+    const isNew = isNewRow(updatedRow);
+    const changes = isNew
+      ? updatedRow
+      : activityChanges(
+          updatedRow,
+          originalRow,
+          currencyOf(updatedRow.securityID),
+        );
+    if (!isNew && !hasChanges(changes)) return originalRow;
+    const saved = await savePortfolioActivity(updatedRow, changes);
+    history.recordSave(saved, originalRow);
+    onChange(saved);
+    return saved;
+  };
+
+  // The phone's dialog: a new activity, or the fields that changed
+  const saveFromDialog = async (fields) => {
+    if (dialogRow === null) {
+      const saved = await savePortfolioActivity({ ...fields, newRow: true });
+      apiRef.current.updateRows([saved]);
+      history.recordSave(saved, { newRow: true });
+      onChange(saved);
+      return;
+    }
+    const updated = { ...dialogRow, ...fields };
+    const changes = activityChanges(
+      updated,
+      dialogRow,
+      currencyOf(updated.securityID),
+    );
+    if (!hasChanges(changes)) return;
+    const saved = await savePortfolioActivity(dialogRow, changes);
+    apiRef.current.updateRows([saved]);
+    history.recordSave(saved, dialogRow);
+    onChange(saved);
+  };
+
+  // The columns stay the same between renders; their Delete action reads the
+  // latest handlers from here
+  const handlersRef = useRef({});
+  useEffect(() => {
+    handlersRef.current = { deleteRow, showError };
+  });
+  const columns = useMemo(
+    () =>
+      activityColumns(accounts, securities, (params) => (
+        <GridActionsCell {...params}>
+          <GridActionsCellItem
+            icon={<Delete />}
+            label="Delete"
+            onClick={() => {
+              const { deleteRow, showError } = handlersRef.current;
+              deleteRow(params.row).catch(showError);
+            }}
+            showInMenu
+          />
+        </GridActionsCell>
+      )),
+    [accounts, securities],
+  );
+
+  return (
+    <>
+      <StripedDataGrid
+        apiRef={apiRef}
+        getRowId={getRowId}
+        rows={rows}
+        columns={columns}
+        autoHeight
+        showToolbar
+        slots={slots}
+        slotProps={{
+          toolbar: {
+            isListView,
+            onAdd: isListView ? () => setDialogRow(null) : addRow,
+            onDeleteSelected: (selected) =>
+              deleteGridRows(selected, {
+                apiRef,
+                history,
+                getRowId,
+                isNewRow,
+                removeMany: deletePortfolioActivities,
+                onChange,
+              }),
+            onDeleteError: showError,
+          },
+        }}
+        editMode="row"
+        checkboxSelection={!isListView}
+        checkboxSelectionVisibleOnly
+        disableRowSelectionOnClick
+        pageSizeOptions={pageSizes}
+        localeText={{ noRowsLabel: "No portfolio activity" }}
+        processRowUpdate={saveRow}
+        initialState={{
+          sorting: {
+            // List view has no headers to sort by: newest first
+            sortModel: [
+              isListView
+                ? { field: "activityDate", sort: "desc" }
+                : { field: "newRow", sort: "desc" },
+            ],
+          },
+          pagination: { paginationModel: { pageSize: 10 } },
+          columns: { columnVisibilityModel: hiddenColumns },
+        }}
+        {...gridProps}
+      />
+      {dialogRow !== undefined && (
+        <ActivityEditDialog
+          row={dialogRow}
+          accountID={accountID}
+          accounts={accounts}
+          securities={securities}
+          onSave={saveFromDialog}
+          onDelete={dialogRow ? () => deleteRow(dialogRow) : undefined}
+          onSecuritySaved={revalidate}
+          onClose={() => setDialogRow(undefined)}
+        />
+      )}
+    </>
+  );
+}

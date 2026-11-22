@@ -209,6 +209,7 @@ test.describe("navigation", { tag: "@layout" }, () => {
     ["transactions", "Transactions"],
     ["envelope-transfer", "Envelope Transfer"],
     ["net-worth", "Net Worth"],
+    ["portfolio", "Portfolio"],
     ["account-reports", "Account Reports"],
     ["dashboard", "Dashboard"],
     ["settings-budget", "Settings"],

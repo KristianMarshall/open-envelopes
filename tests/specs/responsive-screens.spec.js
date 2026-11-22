@@ -94,6 +94,21 @@ sharedPageTest("net-worth", { tag: "@net-worth" }, async ({ page }, testInfo) =>
   await expect(settings).toBeHidden();
 });
 
+sharedPageTest("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("portfolio"));
+  await expectScreenshot(page, testInfo, "portfolio", { fullPage: true });
+
+  // The activity grid, scrolled into view. (A full-page capture of it makes
+  // MUI X log an empty-width error on the inner screen: the capture resizes
+  // the page while the grid has just been mounted.)
+  const activityTab = page.getByRole("tab", { name: /^Activity/ });
+  await press(activityTab, device);
+  await expect(page.getByRole("row", { name: /AAPL/ }).first()).toBeVisible();
+  await activityTab.scrollIntoViewIfNeeded();
+  await expectScreenshot(page, testInfo, "portfolio-activity");
+});
+
 sharedPageTest("account-reports", { tag: "@account-reports" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("account-reports"));
   await expectScreenshot(page, testInfo, "account-reports", { fullPage: true });
@@ -224,6 +239,33 @@ test("transactions row in edit mode", { tag: "@transactions" }, async ({ page },
   await expect(page.getByRole("spinbutton", { name: "Day" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Amount" })).toBeFocused();
   await expectScreenshot(page, testInfo, "transactions-add-row");
+});
+
+test("portfolio activity row in edit mode", { tag: "@portfolio" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("portfolio"));
+  await press(page.getByRole("tab", { name: /^Activity/ }), device);
+
+  if (device.width < LIST_VIEW_BELOW) {
+    // Adding opens an empty dialog; tapping a card opens it with the row
+    await press(page.getByRole("button", { name: "Add activity" }), device);
+    const addDialog = page.getByRole("dialog", { name: "Add activity" });
+    await expect(addDialog.getByRole("textbox", { name: "Shares" })).toBeVisible();
+    await expectScreenshot(page, testInfo, "portfolio-add-dialog");
+    await press(addDialog.getByRole("button", { name: "Cancel" }), device);
+    await expect(addDialog).toBeHidden();
+
+    await press(page.locator('[role="row"][data-id="3"]'), device);
+    const editDialog = page.getByRole("dialog", { name: "Edit activity" });
+    await expect(editDialog.getByRole("textbox", { name: "Memo", exact: true })).toHaveValue("Converted from CAD");
+    await expectScreenshot(page, testInfo, "portfolio-edit-dialog");
+    return;
+  }
+
+  // A new row opens in edit mode without saving anything until it is left
+  await press(page.getByRole("button", { name: "Add activity" }), device);
+  await expect(page.getByRole("combobox", { name: "Symbol" })).toBeVisible();
+  await expectScreenshot(page, testInfo, "portfolio-add-row");
 });
 
 test.describe("signed out", { tag: "@login" }, () => {

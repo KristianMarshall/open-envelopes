@@ -1,12 +1,13 @@
 import {
   IconButton,
   ListItem,
+  ListItemButton,
   ListItemText,
   Tooltip,
   Typography,
   alpha,
 } from "@mui/material";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import {
   ExpandLess,
@@ -16,7 +17,11 @@ import {
 import { useState } from "react";
 
 export default function AccountBalance() {
-  const { accounts } = useLoaderData();
+  const { accounts, investmentBalances = [] } = useLoaderData();
+  // Null while any investment account's value is incomplete
+  const investmentTotal = investmentBalances.some(({ value }) => value == null)
+    ? null
+    : investmentBalances.reduce((sum, { value }) => sum + value, 0);
   const [viewPending, setViewPending] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
 
@@ -85,6 +90,36 @@ export default function AccountBalance() {
         <ListItem>
           <ListItemText>No accounts setup</ListItemText>
         </ListItem>
+      )}
+      {isOpen && investmentBalances.length > 0 && (
+        <>
+          <ListItem>
+            <ListItemText
+              primary="Investments"
+              secondary={
+                investmentTotal == null
+                  ? "Total incomplete"
+                  : currencyFormatter.format(investmentTotal)
+              }
+            />
+          </ListItem>
+          {investmentBalances.map((account) => (
+            <ListItem key={account.portfolioAccountID} disablePadding>
+              <ListItemButton
+                component={Link}
+                nativeButton={false}
+                to={`/portfolio?account=${account.portfolioAccountID}`}
+              >
+                <ListItemText primary={account.portfolioAccountName} />
+                <Typography variant="body2">
+                  {account.value == null
+                    ? "Incomplete"
+                    : currencyFormatter.format(account.value)}
+                </Typography>
+              </ListItemButton>
+            </ListItem>
+          ))}
+        </>
       )}
       <ListItem>
         <ListItemText />
