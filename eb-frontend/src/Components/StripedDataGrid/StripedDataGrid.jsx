@@ -144,6 +144,19 @@ const StripedDataGrid = ({ height, ...props }) => {
           if (params.message !== "new row")
             setSnackbar({ children: params.message, severity: "error" });
         }}
+        // Escape on a row added in the grid and never saved (`newRow: true`)
+        // removes it, instead of leaving an empty row until the page reloads
+        onRowEditStop={(params, event, details) => {
+          props.onRowEditStop?.(params, event, details);
+          if (params.reason !== "escapeKeyDown" || params.row.newRow !== true)
+            return;
+          event.defaultMuiPrevented = true;
+          details.api.stopRowEditMode({
+            id: params.id,
+            ignoreModifications: true,
+          });
+          details.api.updateRows([{ ...params.row, _action: "delete" }]);
+        }}
         onColumnVisibilityModelChange={(newModel, details) => {
           setTableWidth(
             calcTableWidth(props.columns, newModel, props.checkboxSelection),

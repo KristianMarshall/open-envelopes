@@ -286,7 +286,7 @@ Gathered from trying the page; to be built together once the feedback is in.
    Settings.
 4. **Live amount in the grid:** a row being edited shows what Amount (CAD)
    works out to as the fields change (the phone dialog already does).
-5. **Escape on a new unsaved row** leaves an empty row until a reload (nothing
+5. **Done** (every grid, in `StripedDataGrid`). **Escape on a new unsaved row** leaves an empty row until a reload (nothing
    is saved). Check Envelope Transfer, which adds rows the same way.
 6. **Done:** "Realized this year" beside the other figures. **Realized gains per year** are worked out (`ledger.realized`) but only
    added into the account's gain; the page doesn't show them per year yet.

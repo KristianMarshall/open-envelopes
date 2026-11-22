@@ -227,6 +227,16 @@ test("Escape in the account cell cancels the edit without an error", { tag: "@tr
   await expect(shop).toHaveText(original);
 });
 
+test("Escape on a new row that was never saved removes it", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const editing = page.locator(".MuiDataGrid-row--editing");
+  await page.getByRole("button", { name: "add row" }).click();
+  await expect(editing).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(editing).toHaveCount(0);
+  await expect(page.locator(".MuiDataGrid-row.newRow")).toHaveCount(0);
+});
+
 test("undo and redo cover a changed date", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);
