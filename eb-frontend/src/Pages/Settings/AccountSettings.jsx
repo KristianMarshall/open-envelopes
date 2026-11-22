@@ -15,6 +15,7 @@ import {
   DialogTitle,
   Tooltip,
 } from "@mui/material";
+import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
@@ -84,6 +85,9 @@ function TableToolbar({ addAccount, isListView }) {
 
 // The kind of an account is only chosen when it is added
 const KIND_TOOLTIP = "An account's kind can't change once it has history.";
+
+const STARTING_BALANCE_TOOLTIP =
+  "An investment account's starting balance is a Deposit; edit it in the Portfolio.";
 
 export function AccountSettings() {
   const {
@@ -198,9 +202,16 @@ export function AccountSettings() {
     const response = await fetchWrapper({
       method: row.newRow ? "POST" : "PATCH",
       url: "portfolio/accounts",
-      body: investmentBody(row),
+      // A new account's starting balance becomes a Deposit dated today
+      body: row.newRow
+        ? {
+            ...investmentBody(row),
+            startingBalance: row.startingBalance || undefined,
+            today: DateTime.now().toISODate(),
+          }
+        : investmentBody(row),
     });
-    // An investment account has no starting balance
+    // The balance is a Deposit now, not a field of the account
     const saved = { ...row, startingBalance: undefined };
     if (row.newRow) {
       saved.newRow = false;
@@ -276,6 +287,38 @@ export function AccountSettings() {
       },
     },
     {
+      field: "startingBalance",
+      headerName: "Starting Balance",
+      ...currencyColumn,
+      width: 150,
+      sortable: false,
+      // A new investment account's becomes a Deposit; a saved one has none
+      // here (the deposit is edited in the Portfolio)
+      isCellEditable: (params) => !params.row.investment || params.row.newRow,
+      renderCell: (params) =>
+        params.row.investment && !params.row.newRow ? (
+          <Tooltip title={STARTING_BALANCE_TOOLTIP}>
+            <span>{"\u00a0"}</span>
+          </Tooltip>
+        ) : (
+          params.formattedValue
+        ),
+      preProcessEditCellProps: (params) => {
+        const hasError =
+          Boolean(params.props.value) &&
+          (isNaN(parseFloat(params.props.value)) || params.props.value <= 0);
+        return { ...params.props, error: hasError };
+      },
+    },
+    {
+      field: "accountHidden",
+      headerName: "Hidden",
+      type: "boolean",
+      sortable: false,
+      width: 100,
+      editable: true,
+    },
+    {
       field: "investment",
       headerName: "Investment",
       type: "boolean",
@@ -296,29 +339,6 @@ export function AccountSettings() {
           </span>
         </Tooltip>
       ),
-    },
-    {
-      field: "startingBalance",
-      headerName: "Starting Balance",
-      ...currencyColumn,
-      width: 150,
-      sortable: false,
-      // Investment accounts have none
-      isCellEditable: (params) => !params.row.investment,
-      preProcessEditCellProps: (params) => {
-        const hasError =
-          Boolean(params.props.value) &&
-          (isNaN(parseFloat(params.props.value)) || params.props.value <= 0);
-        return { ...params.props, error: hasError };
-      },
-    },
-    {
-      field: "accountHidden",
-      headerName: "Hidden",
-      type: "boolean",
-      sortable: false,
-      width: 100,
-      editable: true,
     },
     {
       field: "netWorthName",

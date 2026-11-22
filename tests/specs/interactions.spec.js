@@ -3409,13 +3409,14 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   await expect(byId("investment-1").getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
   await expect(byId("account-1").getByRole("button", { name: "Net Worth link" })).toHaveCount(0);
 
-  // Add: the box on a new row makes it an investment account (no starting balance)
+  // Add: the box on a new row makes it an investment account (without a starting balance)
   await page.getByRole("button", { name: "Add Account" }).click();
   const added = byId("new-0");
   await expect(added.getByRole("textbox").first()).toBeFocused();
   await page.keyboard.type("UI Account");
   await page.waitForTimeout(400);
-  await added.getByRole("checkbox").first().check();
+  // Hidden comes first, then Investment
+  await added.getByRole("checkbox").nth(1).check();
   const created = waitForApi(page, "POST", "portfolio/accounts");
   await row(page, "Chequing").getByRole("gridcell").first().click();
   const { insertId: accountID } = await (await created).json();
@@ -3426,7 +3427,7 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   // Rename and hide it, then undo and redo
   await account.getByRole("gridcell").first().dblclick();
   await account.getByRole("textbox").first().fill("UI Account 2");
-  await account.getByRole("checkbox").last().check();
+  await account.getByRole("checkbox").first().check();
   const renamed = waitForApi(page, "PATCH", "portfolio/accounts");
   await row(page, "Chequing").getByRole("gridcell").first().click();
   await renamed;
@@ -3499,6 +3500,67 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   expect((await getJson(page, "portfolio/accounts")).some((one) => one.portfolioAccountID === accountID)).toBe(true);
   await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
   await expect(account).toHaveCount(0);
+});
+
+// A new investment account's starting balance is an ordinary Deposit dated
+// today. The test removes what it adds.
+test("an investment account's starting balance becomes a deposit", { tag: ["@portfolio", "@settings"] }, async ({ page }) => {
+  const today = TEST_NOW.slice(0, 10);
+  const byId = (id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const deposits = async (accountID) =>
+    (await getJson(page, "portfolio")).activities.filter((one) => one.portfolioAccountID === accountID && one.activityType === "deposit");
+  await page.goto("/settings/accounts");
+
+  // The starting balance is editable on a new row once Investment is ticked,
+  // and read-only (blank, with a reason) after saving
+  await page.getByRole("button", { name: "Add Account" }).click();
+  const added = byId("new-0");
+  await expect(added.getByRole("textbox").first()).toBeFocused();
+  await page.keyboard.type("UI Starting");
+  await page.waitForTimeout(400);
+  await added.getByRole("checkbox").nth(1).check();
+  await added.locator('[data-field="startingBalance"]').dblclick();
+  await added.locator('[data-field="startingBalance"] input').fill("250");
+  const created = waitForApi(page, "POST", "portfolio/accounts");
+  await row(page, "Chequing").getByRole("gridcell").first().click();
+  const { insertId: accountID } = await (await created).json();
+  const account = byId(`investment-${accountID}`);
+  await expect(account).toContainText("UI Starting");
+  await expect(account.locator('[data-field="startingBalance"]')).toHaveText("");
+
+  // One deposit of 250 dated today, and the account's value
+  expect(await deposits(accountID)).toEqual([expect.objectContaining({ activityAmount: 250, activityDate: today })]);
+  const value = async () => (await getJson(page, "portfolio/balances")).find((one) => one.portfolioAccountID === accountID).value;
+  expect(await value()).toBe(250);
+
+  // The deposit shows in the Portfolio
+  await page.goto(`/portfolio?account=${accountID}`);
+  await page.getByRole("tab", { name: /^Activity/ }).click();
+  await expect(page.getByRole("row", { name: /Deposit/ })).toContainText("$250.00");
+
+  // Undo (delete) and redo (restore) leave exactly one deposit: the account
+  // is only marked deleted, so its deposit stays and a restore adds none
+  await page.goto("/settings/accounts");
+  const deleted = waitForApi(page, "DELETE", "portfolio/accounts");
+  await account.getByRole("button", { name: "Delete" }).click();
+  await deleted;
+  await undoRedo(page, "Undo", "POST", "portfolio/accounts");
+  await expect(account).toContainText("UI Starting");
+  expect(await deposits(accountID)).toHaveLength(1);
+  await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
+  await expect(account).toHaveCount(0);
+  expect(await deposits(accountID)).toHaveLength(1);
+
+  // A restore ignores a starting balance sent with it
+  const restored = await page.request.post("/api/portfolio/accounts", {
+    data: { portfolioAccountID: accountID, portfolioAccountName: "UI Starting", startingBalance: 999, today },
+  });
+  expect(restored.ok()).toBe(true);
+  expect(await deposits(accountID)).toEqual([expect.objectContaining({ activityAmount: 250 })]);
+
+  // Clean up
+  await page.request.delete("/api/portfolio/activity", { data: { ids: (await deposits(accountID)).map((one) => one.activityID), today } });
+  await page.request.delete("/api/portfolio/accounts", { data: { portfolioAccountID: accountID } });
 });
 
 // The phone's list view: cards, and a full-screen dialog to add, edit and

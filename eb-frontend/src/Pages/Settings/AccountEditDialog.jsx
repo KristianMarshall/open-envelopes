@@ -18,7 +18,8 @@ const blankBalance = (row) => (row?.startingBalance == null ? undefined : null);
  * Adds or edits an account on Settings > Accounts in a full-screen dialog
  * (list view on a phone). `row` is the account's grid row, or null for a new
  * one. Only a new account can be marked as an investment account; a budget
- * account has a starting balance. `onSave(values)` saves (`values` has
+ * account and a new investment account have a starting balance (the
+ * latter's becomes a Deposit). `onSave(values)` saves (`values` has
  * `accountName`, `accountHidden`, `investment` and, for a budget account,
  * `startingBalance`), `onDelete(row)` deletes, `onLink(row)` opens the Net
  * Worth link of a saved investment account.
@@ -33,8 +34,10 @@ export default function AccountEditDialog({ row, onSave, onDelete, onLink, onClo
   );
   const [showErrors, setShowErrors] = useState(false);
 
+  // A saved investment account has none: its starting balance is a Deposit
+  const showBalance = !investment || isNew;
   const balanceError =
-    !investment && balance.trim() !== "" && !(parseAmount(balance) > 0)
+    showBalance && balance.trim() !== "" && !(parseAmount(balance) > 0)
       ? "Enter an amount above zero"
       : undefined;
   const nameError = name.trim() === "" ? "Enter a name" : undefined;
@@ -49,7 +52,7 @@ export default function AccountEditDialog({ row, onSave, onDelete, onLink, onClo
       accountHidden: hidden,
       investment,
       startingBalance:
-        investment || balance.trim() === ""
+        !showBalance || balance.trim() === ""
           ? blankBalance(row)
           : parseAmount(balance),
     });
@@ -87,9 +90,11 @@ export default function AccountEditDialog({ row, onSave, onDelete, onLink, onClo
           An account&rsquo;s kind can&rsquo;t change once it has history.
         </Typography>
       )}
-      {!investment && (
+      {showBalance && (
         <AmountField
-          label="Starting balance"
+          label={
+            investment ? "Starting balance (deposited today)" : "Starting balance"
+          }
           value={balance}
           onChange={setBalance}
           error={showErrors && Boolean(balanceError)}
