@@ -140,6 +140,7 @@ export function VendorSettings() {
 
   return (
     <StripedDataGrid
+      layoutId="vendors"
       apiRef={apiRef}
       rows={vendors}
       columns={columns}

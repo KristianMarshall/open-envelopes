@@ -1,8 +1,9 @@
 import { Box, alpha, styled } from "@mui/material";
-import { DataGrid, gridClasses } from "#mui-x/dataGrid";
+import { DataGrid, gridClasses, useGridApiRef } from "#mui-x/dataGrid";
 import { use, useState } from "react";
 import { StateContext } from "../../Context";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import useSavedGridLayout from "../../SavedLayouts/useSavedGridLayout";
 
 const ODD_OPACITY = 0.2;
 
@@ -77,16 +78,28 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
 
 const CHECKBOX_COLUMN_WIDTH = 50;
 
-const calcTableWidth = (columns, visibilityModel, checkboxSelection) => {
+// `resizedWidths` are the columns resized since the grid mounted (`columns`
+// already has the saved ones)
+const calcTableWidth = (
+  columns,
+  resizedWidths,
+  visibilityModel,
+  checkboxSelection,
+) => {
   const visibleColumns = columns.filter(
     (column) => visibilityModel?.[column.field] !== false,
   );
   // A flex column stretches to fill the grid, so there is no total width to
-  // cap the table at
-  if (visibleColumns.some((column) => column.flex)) return undefined;
+  // cap the table at (a resized one has a width of its own)
+  if (
+    visibleColumns.some(
+      (column) => column.flex && resizedWidths[column.field] === undefined,
+    )
+  )
+    return undefined;
   return (
     visibleColumns.reduce(
-      (sum, column) => column.width + sum + 2,
+      (sum, column) => (resizedWidths[column.field] ?? column.width) + sum + 2,
       // The selection checkbox column is added by the grid, not in `columns`
       checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0,
     ) + "px"
@@ -94,17 +107,28 @@ const calcTableWidth = (columns, visibilityModel, checkboxSelection) => {
 };
 
 // `height` (optional) replaces the box's height, for a page that puts
-// something above the grid (the Transactions chart)
-const StripedDataGrid = ({ height, ...props }) => {
+// something above the grid (the Transactions chart). `layoutId` (an entry of
+// SavedLayouts/registry.js) makes the table remember its columns on this device
+const StripedDataGrid = ({ height, layoutId, ...props }) => {
   const isSmall = usePageMediaQuery("down", "sm");
   const { setSnackbar, density } = use(StateContext);
 
-  const [tableWidth, setTableWidth] = useState(() =>
-    calcTableWidth(
-      props.columns,
-      props?.initialState?.columns?.columnVisibilityModel,
-      props.checkboxSelection,
-    ),
+  const ownApiRef = useGridApiRef();
+  const apiRef = props.apiRef ?? ownApiRef;
+  const { columns, initialState, widths } = useSavedGridLayout(
+    layoutId,
+    apiRef,
+    props.columns,
+    props.initialState,
+  );
+  const [visibilityModel, setVisibilityModel] = useState(
+    initialState?.columns?.columnVisibilityModel,
+  );
+  const tableWidth = calcTableWidth(
+    columns,
+    widths,
+    visibilityModel,
+    props.checkboxSelection,
   );
 
   return (
@@ -129,6 +153,9 @@ const StripedDataGrid = ({ height, ...props }) => {
         // Pro and Premium grids only paginate with it
         pagination
         {...props}
+        apiRef={apiRef}
+        columns={columns}
+        initialState={initialState}
         // One setting (Settings > Display) for every table, so a page can't
         // choose its own
         density={density}
@@ -158,9 +185,7 @@ const StripedDataGrid = ({ height, ...props }) => {
           details.api.updateRows([{ ...params.row, _action: "delete" }]);
         }}
         onColumnVisibilityModelChange={(newModel, details) => {
-          setTableWidth(
-            calcTableWidth(props.columns, newModel, props.checkboxSelection),
-          );
+          setVisibilityModel(newModel);
           props.onColumnVisibilityModelChange?.(newModel, details);
         }}
         getRowClassName={(params) => {
