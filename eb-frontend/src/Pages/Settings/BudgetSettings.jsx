@@ -584,31 +584,38 @@ export function BudgetSettings() {
     },
   );
 
+  // The dialog's values carry the budget as `budgetFromField` gives it (a
+  // typed number clears the formula; a typed formula is worked out by the
+  // grid, as an edit in a cell is). A new envelope goes into the grid first,
+  // unsaved, like a row added in the grid, and is taken out again if it
+  // can't be saved.
   async function saveEnvelopeFromDialog(values) {
-    const original = envelopeDialogRow;
-    if (original) {
-      // A typed budget replaces the formula
-      const budgetChanged =
-        values.categoryBudget !== (original.categoryBudget ?? 0);
-      const saved = await saveEnvelope(
-        {
-          ...original,
-          ...values,
-          ...(budgetChanged && { categoryBudgetFormula: null }),
-        },
-        original,
-      );
-      apiRef.current.updateRows([saved]);
-    } else {
+    let before = envelopeDialogRow;
+    if (!before) {
       const tempID = --nextRowIDRef.current;
-      const saved = await updateCategory({
-        ...values,
+      const { categoryName, catGroupID, timeOpID, categoryHidden } = values;
+      before = {
+        categoryName,
+        catGroupID,
+        timeOpID,
+        categoryHidden,
+        categoryBudget: 0,
+        categoryBudgetFormula: null,
         categoryID: tempID,
         gridRowID: tempID,
         newRow: true,
-      });
-      await addRowToGroup(saved);
-      history.recordSave(saved, { newRow: true });
+      };
+      await addRowToGroup(before);
+    }
+    try {
+      const saved = await saveEnvelope({ ...before, ...values }, before);
+      apiRef.current.updateRows([saved]);
+    } catch (error) {
+      if (before.newRow)
+        apiRef.current.updateRows([
+          { gridRowID: getBudgetRowId(before), _action: "delete" },
+        ]);
+      throw error;
     }
     revalidator.revalidate();
   }

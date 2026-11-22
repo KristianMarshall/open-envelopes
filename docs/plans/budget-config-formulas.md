@@ -166,4 +166,15 @@ Picked up after the Portfolio ships.
 4. **Phones: formulas don't work in list view.** The envelope dialog has
    no formula editor and typing a number clears the formula ("What's left"
    2); a phone needs a way to enter and see one.
+   **Done, the simple part (2026-11-22):** the dialog's Budget field shows
+   the stored formula with its result under it, takes a typed `=...` (worked
+   out by the grid on save, `INCOME()` and `PAYCHECK()` included, so the
+   result is the grid's) and keeps the formula when another field changes; a
+   typed number still clears it. Open: references. List view has no column
+   letters or row numbers, and MUI's A1 conversion uses the visible columns
+   (in list view, only the card), so a stored reference shows as stored
+   (`REF(COLUMN("categoryBudgetFormula"), ROW(3))`) and a typed `B2` is
+   refused. Choices for the user: show references by envelope name (needs
+   our own conversion both ways), a picker that inserts a reference, or
+   leave references to the wider screens.
 5. Then a QA pass over the whole feature.

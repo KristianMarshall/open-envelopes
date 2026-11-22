@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  budgetFromField,
   budgetFromFormulaResult,
   formatBudget,
   formulaProblem,
@@ -142,5 +143,42 @@ describe("formatBudget", () => {
     expect(formatBudget(null)).toBe("");
     expect(formatBudget(undefined)).toBe("");
     expect(formatBudget(true)).toBe("");
+  });
+});
+
+describe("budgetFromField", () => {
+  const stored = '=REF(COLUMN("categoryBudgetFormula"), ROW(3)) / 10';
+
+  test("the stored formula, unchanged, sets nothing", () => {
+    expect(budgetFromField(stored, stored)).toEqual({});
+    expect(budgetFromField(` ${stored} `, stored)).toEqual({});
+  });
+
+  test("a typed formula is passed on to be worked out", () => {
+    expect(budgetFromField("=INCOME()/50", stored)).toEqual({
+      categoryBudgetFormula: "=INCOME()/50",
+    });
+    expect(budgetFromField("=12*2", undefined)).toEqual({
+      categoryBudgetFormula: "=12*2",
+    });
+    // A lone = too: the page refuses it with a message
+    expect(budgetFromField("=", undefined)).toEqual({
+      categoryBudgetFormula: "=",
+    });
+  });
+
+  test("a number replaces a formula; empty is 0", () => {
+    expect(budgetFromField("$1,200", stored)).toEqual({
+      categoryBudget: 1200,
+      categoryBudgetFormula: null,
+    });
+    expect(budgetFromField("", undefined)).toEqual({
+      categoryBudget: 0,
+      categoryBudgetFormula: null,
+    });
+  });
+
+  test("text that is neither is null", () => {
+    expect(budgetFromField("abc", undefined)).toBeNull();
   });
 });

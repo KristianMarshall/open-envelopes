@@ -56,6 +56,27 @@ export function parseBudgetText(text) {
 }
 
 /**
+ * The budget fields that the phone dialog's Budget text sets, given the
+ * envelope's stored formula (if any):
+ * - `{}`: the stored formula, unchanged;
+ * - `{ categoryBudgetFormula }`: a formula typed, which the page works out;
+ * - `{ categoryBudget, categoryBudgetFormula: null }`: a number (empty is 0),
+ *   which replaces a formula, as in the grid;
+ * - null: neither a number nor a formula.
+ */
+export function budgetFromField(text, storedFormula) {
+  const trimmed = String(text ?? "").trim();
+  if (isFormula(trimmed))
+    return trimmed === storedFormula?.trim()
+      ? {}
+      : { categoryBudgetFormula: trimmed };
+  const number = trimmed === "" ? 0 : parseBudgetText(trimmed);
+  return number === null
+    ? null
+    : { categoryBudget: number, categoryBudgetFormula: null };
+}
+
+/**
  * What a Budget cell shows: a number as currency, text as it is (a formula
  * that refers to a name works out to text, and is refused when saved) and
  * nothing for anything else. Never "$NaN".

@@ -5363,6 +5363,62 @@ test.describe("Budget Config list view on a phone", { tag: "@settings" }, () => 
     await expect(savings).toHaveCount(0);
     expect(await stored(page, "Phone Savings")).toBeUndefined();
   });
+
+  test("the dialog keeps and shows a formula, and enters one", { tag: "@budget-formulas" }, async ({ page }) => {
+    // Dining Out (ID 6) as a formula of the pay: $4,550 a month / 50
+    await send_patch(page, { categoryID: 6, categoryBudget: 91, categoryBudgetFormula: "=INCOME()/50" });
+    await page.goto("/settings");
+    const dining = cardNamed(page, "Dining Out");
+    await expect(dining).toContainText("$91.00");
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    const budget = editDialog.getByRole("textbox", { name: "Budget" });
+
+    // The field shows the formula and what it works out to; another change
+    // keeps it
+    await dining.tap();
+    await expect(budget).toHaveValue("=INCOME()/50");
+    await expect(editDialog).toContainText("= $91.00");
+    await editDialog.getByRole("combobox", { name: "Frequency" }).tap();
+    await page.getByRole("option", { name: "Yearly", exact: true }).tap();
+    await expect(editDialog).toContainText("$7.58 a month");
+    const kept = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await kept;
+    await expect(editDialog).toBeHidden();
+    expect(await stored(page, "Dining Out")).toMatchObject({
+      categoryBudget: 91,
+      categoryBudgetFormula: "=INCOME()/50",
+      timeOpID: 1,
+    });
+
+    // A typed formula is worked out as the grid does, PAYCHECK() included
+    await dining.tap();
+    await budget.fill("=PAYCHECK()/20");
+    await expect(editDialog).toContainText("Worked out when you save");
+    const typed = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await typed;
+    await expect(editDialog).toBeHidden();
+    await expect(dining).toContainText("Yearly $105.00");
+    expect(await stored(page, "Dining Out")).toMatchObject({ categoryBudget: 105, categoryBudgetFormula: "=PAYCHECK()/20" });
+
+    // A lone = is refused, and the dialog says why
+    await dining.tap();
+    await budget.fill("=");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(editDialog.getByRole("alert")).toContainText("Type a formula after the =");
+    await expect(editDialog).not.toContainText("NaN");
+
+    // A typed number replaces the formula
+    await budget.fill("130");
+    const replaced = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await replaced;
+    await expect(editDialog).toBeHidden();
+    expect(await stored(page, "Dining Out")).toMatchObject({ categoryBudget: 130, categoryBudgetFormula: null });
+
+    await send_patch(page, { categoryID: 6, categoryBudget: 120, categoryBudgetFormula: null, timeOpID: 2 });
+  });
 });
 
 // Below 600px the Transactions grid shows cards (MUI X list view) and edits
