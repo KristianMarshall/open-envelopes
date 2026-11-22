@@ -49,6 +49,12 @@ const PAGES = [
     },
   },
   {
+    name: "portfolio",
+    path: "/portfolio",
+    // "XEQT.TO iShares ..." in the holdings grid, "XEQT.TO · TFSA" on a card
+    ready: (page) => expect(row(page, "XEQT.TO").first()).toBeVisible(),
+  },
+  {
     name: "account-reports",
     path: "/reports/account",
     charts: 2,
