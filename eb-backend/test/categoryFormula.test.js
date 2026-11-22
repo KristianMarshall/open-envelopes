@@ -23,9 +23,24 @@ test("a formula is kept as typed, next to the budget it evaluated to", () => {
   });
 });
 
-test("null clears the formula, and a body without it leaves it alone", () => {
+test("null clears the formula, and a body that doesn't set the budget leaves it alone", () => {
   assert.equal(patch({ categoryBudgetFormula: null }).categoryBudgetFormula, null);
-  assert.equal("categoryBudgetFormula" in patch({ categoryBudget: 5 }), false);
+  const renamed = patch({ categoryName: "Phone", timeOpID: 2 });
+  assert.equal("categoryBudgetFormula" in renamed, false);
+});
+
+test("a budget set without a formula clears the formula", () => {
+  assert.deepEqual(patch({ categoryBudget: 5 }), {
+    categoryID: 4,
+    categoryBudget: 5,
+    categoryBudgetFormula: null,
+  });
+  assert.equal(
+    categoryFromBody({ categoryName: "Phone", categoryBudget: 5 }, true).categoryBudgetFormula,
+    null,
+  );
+  // a null budget is a budget set too
+  assert.equal(patch({ categoryBudget: null }).categoryBudgetFormula, null);
 });
 
 test("a formula must start with = and be at most 500 characters", () => {
