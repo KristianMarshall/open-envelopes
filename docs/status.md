@@ -8,11 +8,13 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Portfolio tracker**: investment accounts from a trade log, Yahoo prices, filling Net Worth; planned, mock-up on branch `portfolio-mockup`. [plan](plans/portfolio-tracker.md)
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
 
 ## Ideas (not planned)
 
-- **Portfolio tracker**, probably its own tab next to Net Worth: pull in stock prices automatically, work out the net worth of the investments, maybe tie them to an envelope. Needs a plan (price source, which holdings model, how it meets the envelope balance) before any work.
+- **Save each grid's column layout per device** (widths, order, hidden columns) in `localStorage`, so the desktop and the Fold keep their own.
+- **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Assistant: the grid's own chart panel** (`chartsIntegration`); only the chart drawn in the chat exists. [assistant plan](features/assistant/plan.md)
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 

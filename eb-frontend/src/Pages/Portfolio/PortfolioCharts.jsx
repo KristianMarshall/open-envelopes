@@ -46,7 +46,9 @@ export function ValueChart({ accounts, history, height }) {
         dataKey: `account${account.portfolioAccountID}`,
         label: account.portfolioAccountName,
         color:
-          ACCOUNT_COLOURS[(account.portfolioAccountID - 1) % ACCOUNT_COLOURS.length],
+          ACCOUNT_COLOURS[
+            (account.portfolioAccountID - 1) % ACCOUNT_COLOURS.length
+          ],
         area: true,
         stack: "total",
         showMark: false,
@@ -66,7 +68,10 @@ export function ValueChart({ accounts, history, height }) {
 export function AllocationChart({ holdings, cash, size }) {
   const bySymbol = new Map();
   holdings.forEach((holding) =>
-    bySymbol.set(holding.symbol, (bySymbol.get(holding.symbol) ?? 0) + holding.value),
+    bySymbol.set(
+      holding.symbol,
+      (bySymbol.get(holding.symbol) ?? 0) + holding.value,
+    ),
   );
   const slices = [...bySymbol]
     .sort((a, b) => b[1] - a[1])
@@ -124,7 +129,14 @@ export function AllocationChart({ holdings, cash, size }) {
       </Box>
       <Box
         component="ul"
-        sx={{ listStyle: "none", m: 0, p: 0, minWidth: 150, maxWidth: 260, flex: 1 }}
+        sx={{
+          listStyle: "none",
+          m: 0,
+          p: 0,
+          minWidth: 150,
+          maxWidth: 260,
+          flex: 1,
+        }}
       >
         {slices.map((slice) => (
           <Box

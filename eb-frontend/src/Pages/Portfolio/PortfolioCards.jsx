@@ -67,6 +67,14 @@ function CardLayout({ title, amount, amountColour, details, aside }) {
 
 /** A holding: symbol and value, then shares × price and the gain */
 export function HoldingCard({ row }) {
+  if (row.isCash)
+    return (
+      <CardLayout
+        title={`Cash · ${accountName(row.portfolioAccountID)}`}
+        amount={currencyFormatter.format(row.value)}
+        details="Not invested"
+      />
+    );
   return (
     <CardLayout
       title={`${row.symbol} · ${accountName(row.portfolioAccountID)}`}

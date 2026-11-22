@@ -3,6 +3,7 @@ import {
   mockActivities,
   mockDividendsThisYear,
   mockHistory,
+  mockHoldingRows,
   mockHoldings,
   mockPricesAt,
 } from "./mockPortfolio";
@@ -14,6 +15,7 @@ export function loader() {
   return {
     accounts: mockAccounts,
     holdings: mockHoldings,
+    holdingRows: mockHoldingRows,
     activities: mockActivities,
     history: mockHistory,
     dividendsThisYear: mockDividendsThisYear,

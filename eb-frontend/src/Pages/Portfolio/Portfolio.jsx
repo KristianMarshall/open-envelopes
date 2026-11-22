@@ -66,8 +66,15 @@ function Stat({ label, value, change, changePct }) {
 }
 
 export default function Portfolio() {
-  const { accounts, holdings, activities, history, dividendsThisYear, pricesAt } =
-    useLoaderData();
+  const {
+    accounts,
+    holdings,
+    holdingRows,
+    activities,
+    history,
+    dividendsThisYear,
+    pricesAt,
+  } = useLoaderData();
   const { setSnackbar } = use(StateContext);
   const isWide = usePageMediaQuery("up", "md");
   const isSmall = usePageMediaQuery("down", "sm");
@@ -228,24 +235,23 @@ export default function Portfolio() {
           sx={{ mb: 1 }}
         >
           <Tab value="holdings" label={`Holdings (${shownHoldings.length})`} />
-          <Tab value="activity" label={`Activity (${shownActivities.length})`} />
+          <Tab
+            value="activity"
+            label={`Activity (${shownActivities.length})`}
+          />
         </Tabs>
         {tab === "holdings" ? (
           <HoldingsGrid
-            rows={shownHoldings}
+            rows={holdingRows.filter(inView)}
             showAccount={accountID === "all"}
           />
         ) : (
           <ActivityGrid rows={shownActivities} />
         )}
         {tab === "holdings" && (
-          <Typography
-            variant="body2"
-            sx={{ color: "text.secondary", mt: 1 }}
-          >
-            Cash: {currencyFormatter.format(cash)}. Values and gains are in
-            CAD; a USD holding's price and average cost are in USD, converted
-            at today's rate of 1.3975.
+          <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
+            Values and gains are in CAD; a USD holding's price and average cost
+            are in USD, and its value is converted at today's rate of 1.3975.
           </Typography>
         )}
       </Box>

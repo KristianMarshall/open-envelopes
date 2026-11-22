@@ -22,7 +22,9 @@ const percentFormatter = new Intl.NumberFormat("en-CA", {
 
 /** A change as a percentage with its sign: "+2.41%", "-0.85%" */
 export const formatPercent = (value) =>
-  value === undefined || value === null ? "" : percentFormatter.format(value / 100);
+  value === undefined || value === null
+    ? ""
+    : percentFormatter.format(value / 100);
 
 const sharesFormatter = new Intl.NumberFormat("en-CA", {
   maximumFractionDigits: 6,

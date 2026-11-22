@@ -17,6 +17,7 @@ import { mockAccounts } from "./mockPortfolio";
 import { activityListViewColumn } from "./portfolioListViewColumns";
 import { ActivityTypeChip } from "./PortfolioCards";
 import { formatOwnCurrency, formatShares } from "./portfolioFormat";
+import { SymbolEditCell } from "./SymbolEditCell";
 
 const ACTIVITY_TYPE_OPTIONS = [
   { value: "buy", label: "Buy" },
@@ -50,7 +51,13 @@ const columns = [
     editable: true,
     renderCell: ({ value }) => <ActivityTypeChip type={value} />,
   },
-  { field: "symbol", headerName: "Symbol", width: 100, editable: true },
+  {
+    field: "symbol",
+    headerName: "Symbol",
+    width: 110,
+    editable: true,
+    renderEditCell: (params) => <SymbolEditCell {...params} />,
+  },
   {
     field: "amount",
     headerName: "Amount (CAD)",
@@ -94,7 +101,8 @@ const columns = [
     renderCell: ({ row, value }) =>
       value ? formatOwnCurrency(value, row.currency) : "",
   },
-  { field: "memo", headerName: "Memo", width: 170, editable: true },
+  // Takes the room the page has to spare, so the grid fills its width
+  { field: "memo", headerName: "Memo", flex: 1, minWidth: 170, editable: true },
 ];
 
 const initialState = {

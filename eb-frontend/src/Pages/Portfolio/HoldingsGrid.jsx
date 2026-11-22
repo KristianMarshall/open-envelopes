@@ -24,7 +24,9 @@ const columns = [
   {
     field: "symbol",
     headerName: "Holding",
-    width: 230,
+    // Takes the room the page has to spare, so the grid fills its width
+    flex: 1,
+    minWidth: 230,
     renderCell: ({ row, value, rowNode }) =>
       rowNode.type === "pinnedRow" ? (
         <Typography variant="body2" sx={{ fontWeight: "bold" }}>
@@ -32,14 +34,23 @@ const columns = [
         </Typography>
       ) : (
         // One line, so it fits every row density: the symbol, then the name
-        <Typography variant="body2" noWrap title={row.name}>
-          <Box component="span" sx={{ fontWeight: "bold" }}>
-            {value}
-          </Box>
-          <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
-            {row.name}
-          </Box>
-        </Typography>
+        <Box
+          sx={{
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            minWidth: 0,
+          }}
+        >
+          <Typography variant="body2" noWrap title={row.name}>
+            <Box component="span" sx={{ fontWeight: "bold" }}>
+              {value}
+            </Box>
+            <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
+              {row.name}
+            </Box>
+          </Typography>
+        </Box>
       ),
   },
   {
@@ -105,8 +116,8 @@ const columns = [
   },
 ];
 
+// The rows come sorted (largest first, cash last), so no sort is set
 const initialState = {
-  sorting: { sortModel: [{ field: "value", sort: "desc" }] },
   aggregation: { model: { value: "sum", gain: "sum" } },
 };
 
