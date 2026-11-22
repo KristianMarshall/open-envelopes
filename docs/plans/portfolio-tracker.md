@@ -20,7 +20,9 @@ that value fill Net Worth so it no longer has to be typed in by hand.
    workflow: hold USD securities, but convert proceeds back to CAD. No USD
    cash balance or home-currency setting in v1. Keep currency explicit on
    prices and amounts so another reporting currency can be considered later.
-3. **Use the amounts Questrade actually booked.** Enter the fill in the
+3. **Use the amounts Questrade actually booked** (changed: the amount is now
+   worked out from the day's rate, and typing the booked one overrides it;
+   see "Entering activities" below). Enter the fill in the
    security's currency and the actual CAD debit or credit on the same
    activity. Rate and conversion details are optional; market FX can suggest
    a rate but doesn't prove a CAD cash movement. Don't add a conversion fee
@@ -44,6 +46,32 @@ that value fill Net Worth so it no longer has to be typed in by hand.
    them once, from either side, after the Portfolio balances match Questrade.
    The portfolio's value isn't tied to an envelope.
 8. **Its own page,** "Portfolio", in the left menu next to Net Worth.
+
+## Entering activities (decided 2026-11-22, after trying the page)
+
+Agreed 3 asked for the broker's own CAD amount on every USD trade, and for an
+incomplete value until it was typed. In use that was confusing (two CAD buys
+were entered with the price as their amount), so it changed:
+
+- **The amount works itself out.** A buy's CAD amount is (shares x price +
+  fee) x rate, negative; a sale's (shares x price - fee) x rate, positive.
+  The rate is 1 for a CAD security; for a USD one it is the USD/CAD close on
+  the activity date (or the last one in the week before), stored on the
+  activity (`activityConversionRate`, CAD per USD) so it doesn't move later.
+  The save fetches that close when none is saved, and is refused if it can't.
+- **Typing over it is the override,** to match the broker's actual debit or
+  credit (`activityAmountManual`, migration 022). A typed amount stays when
+  other fields change and shows "edited"; clearing it goes back to the
+  worked-out one. So every trade has an amount, and a value is incomplete
+  only for want of a price or rate (or an old row not saved since).
+- **Signs follow the type.** People type positive numbers; buys and
+  withdrawals are stored negative.
+- **The grid's main columns** are Date, Account, Type, Symbol, Shares,
+  Price, Fee, USD/CAD, Amount (CAD) and Memo. Deposits and withdrawals use
+  only the date, account, amount and memo; a dividend adds the symbol. The
+  settlement (booking) date, fill time, broker fill amount and conversion
+  memo are hidden columns that show when a row in view has a value. A
+  broker fill amount, where given, replaces shares x price in the amount.
 
 ## First milestone: match a Questrade statement
 
@@ -79,11 +107,11 @@ Confirm the year and time zone only if needed for a dated fixture.
   `activityPrice` DECIMAL(14,4) (per share, in the security's currency),
   `activityFee` DECIMAL(10,2) (separately charged fee in the security's
   currency), optional broker-reported fill amount in the security's currency,
-  optional fill time with time zone, `activityAmount` DECIMAL(12,2) (actual
-  signed CAD cash movement, nullable while a USD amount is unconverted), CAD
-  booking date if different, optional conversion details, and `activityMemo`.
-  For a CAD trade, the signed net fill can supply the cash amount by default.
-  For a USD trade, don't save an estimated debit or credit as booked cash.
+  optional fill time with time zone, `activityAmount` DECIMAL(12,2) (the
+  signed CAD cash movement; a trade's is worked out unless typed, see
+  "Entering activities"), `activityAmountManual` (typed; migration 022), CAD
+  booking date if different, `activityConversionRate` (a USD trade's rate,
+  CAD per USD), a conversion memo, and `activityMemo`.
 - `netWorth.portfolioAccountID` (nullable FK): marks generated rows, unique
   per portfolio account and month-end date (see "Net Worth link").
 
@@ -137,8 +165,8 @@ routes and the Net Worth sync:
   user's local date, within a day of the server's) and syncs the linked Net
   Worth items afterwards. PATCH takes a partial row (inline editing): the
   fields it names, `null` clears one; the whole row is then checked and the
-  account's ledger replayed. A CAD security's trade or dividend sent without
-  a CAD amount gets one from the fill. DELETE takes `{ activityID }` or
+  account's ledger replayed. A trade sent without a CAD amount gets the
+  worked-out one; a number sent is kept as typed. DELETE takes `{ activityID }` or
   `{ ids }` (all or nothing; a buy that a later sale needs is refused). POST
   with an unused `activityID` restores a deleted one (undo).
 - `GET /portfolio/search?q=`, `POST /portfolio/refresh { date, force }`,
@@ -197,10 +225,10 @@ routes and the Net Worth sync:
   chart (stacked by account) and an allocation donut (by holding); the
   holdings grid (symbol, name, account, shares, average cost, price, value,
   gain $ and %); the activity grid (date, account, type, symbol, shares,
-  price, fee, amount, memo), editable inline with undo, bulk delete and SSE.
-  **Desktop edits inline** (decided 2026-11-22): the optional fields (fill
-  time, broker fill amount, CAD amount, booking date, conversion rate and
-  memo) are optional columns of the grid, saved with a partial PATCH.
+  price, fee, USD/CAD, amount, memo), editable inline with undo, bulk delete
+  and SSE. **Desktop edits inline** (decided 2026-11-22): the optional fields
+  (settlement date, fill time, broker fill amount and conversion memo) are
+  optional columns of the grid, saved with a partial PATCH.
   Phones (below 600px): cards and a full-screen dialog, as on the other grids.
   An account shows pending cash apart from booked cash.
 - **Investment accounts live in Settings > Accounts** (decided 2026-11-22; they

@@ -66,12 +66,15 @@ export function ValueChart({ accounts, history, height }) {
 }
 
 /**
- * What the money is in: the donut with the total invested in the middle and
- * a list beside it. `slices` are `{ id, label, value }` (see
- * `allocationSlices`).
+ * What the money is in: the donut with its total in the middle and a list
+ * beside it. `slices` are `{ id, label, value }` (see `allocationSlices`).
+ * Cash below zero has no slice, so without a cash slice the middle says
+ * "Invested" rather than "Total": it is the holdings alone, which can differ
+ * from the Total value above.
  */
 export function AllocationChart({ slices, size }) {
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const hasCash = slices.some((slice) => slice.id === "cash");
   const coloured = slices.map((slice, index) => ({
     ...slice,
     color:
@@ -116,7 +119,7 @@ export function AllocationChart({ slices, size }) {
           }}
         >
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            Total
+            {hasCash ? "Total" : "Invested"}
           </Typography>
           <Typography sx={{ fontWeight: "bold" }}>
             {currencyFormatterNoCents.format(total)}

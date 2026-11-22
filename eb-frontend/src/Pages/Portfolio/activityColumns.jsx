@@ -1,12 +1,15 @@
-// The activity grid's columns. The main ones show; the optional fields (fill
-// time, the broker's fill amount, the CAD booking date, the conversion rate
-// and memo) are hidden until some row in view has a value or they are turned
-// on in the Columns panel (`ActivityGrid`).
+// The activity grid's columns: Date, Account, Type, Symbol, Shares, Price,
+// Fee, USD/CAD, Amount (CAD) and Memo. A trade's rate and amount are worked
+// out by the API when it is saved; an amount typed over the worked-out one
+// shows "edited". The optional fields (settlement date, fill time, the
+// broker's fill amount and the conversion memo) are hidden until some row in
+// view has a value or they are turned on in the Columns panel
+// (`ActivityGrid`).
 import { DateTime } from "luxon";
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
-import { ACTIVITY_TYPES } from "./activityFields";
-import { ActivityTypeChip } from "./PortfolioCards";
+import { ACTIVITY_TYPES, isTrade } from "./activityFields";
+import { ActivityTypeChip, EditedAmount } from "./PortfolioCards";
 import {
   formatOwnCurrency,
   formatShares,
@@ -17,10 +20,9 @@ import { SymbolEditCell } from "./SymbolEditCell";
 
 /** The optional columns, which `ActivityGrid` shows when they have a value */
 export const OPTIONAL_FIELDS = [
+  "activityBookingDate",
   "activityFillTime",
   "activityNativeAmount",
-  "activityBookingDate",
-  "activityConversionRate",
   "activityConversionMemo",
 ];
 
@@ -119,17 +121,30 @@ export function activityColumns(accounts, securities, renderActions) {
       valueFormatter: ownCurrency,
     },
     {
-      field: "activityAmount",
-      headerName: "CAD amount",
+      // CAD per USD, the close on the trade's date unless one was typed;
+      // blank for a CAD security, whose rate is 1
+      field: "activityConversionRate",
+      headerName: "USD/CAD",
       type: "number",
-      width: 130,
+      width: 90,
       editable: true,
-      // A security's trade can wait for the broker's CAD amount
-      valueFormatter: (value, row) =>
-        value == null && row.securityID
-          ? "Not converted"
-          : blankIfNull(formatSignedCad)(value),
+      valueFormatter: blankIfNull((rate) => rate.toFixed(4)),
+    },
+    {
+      field: "activityAmount",
+      headerName: "Amount (CAD)",
+      type: "number",
+      width: 160,
+      editable: true,
+      valueFormatter: formatSignedCad,
       cellClassName: signClass,
+      renderCell: (params) =>
+        params.row.activityAmountManual &&
+        isTrade(params.row.activityType) ? (
+          <EditedAmount {...params} />
+        ) : (
+          params.formattedValue
+        ),
     },
     {
       field: "activityMemo",
@@ -137,6 +152,11 @@ export function activityColumns(accounts, securities, renderActions) {
       flex: 1,
       minWidth: 170,
       editable: true,
+    },
+    {
+      field: "activityBookingDate",
+      headerName: "Settlement date",
+      ...dateColumn,
     },
     {
       field: "activityFillTime",
@@ -157,18 +177,6 @@ export function activityColumns(accounts, securities, renderActions) {
       width: 150,
       editable: true,
       valueFormatter: ownCurrency,
-    },
-    {
-      field: "activityBookingDate",
-      headerName: "CAD booking date",
-      ...dateColumn,
-    },
-    {
-      field: "activityConversionRate",
-      headerName: "Conversion rate",
-      type: "number",
-      width: 130,
-      editable: true,
     },
     {
       field: "activityConversionMemo",

@@ -141,13 +141,18 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(firstDataRow(page)).toContainText("Dec 15, 2022");
   await expect(firstDataRow(page)).toContainText("Dividend");
   await expect(firstDataRow(page)).toContainText("$21.75");
-  await expect(row(page, "Mon, Dec 12, 2022")).toContainText("+$783.00");
+  // The AAPL trades' amounts were typed to match the broker, beside the
+  // day's USD/CAD close; the XEQT.TO buys' are worked out, with no rate
+  await expect(row(page, "Mon, Dec 12, 2022")).toContainText("+$783.00edited");
+  await expect(row(page, "Mon, Dec 12, 2022")).toContainText("1.3607");
+  await expect(row(page, "Tue, Oct 04, 2022")).toContainText("-$2,354.95");
+  await expect(row(page, "Tue, Oct 04, 2022")).not.toContainText("edited");
   // The optional fields' columns show when some row has a value
   await expect(page.getByRole("columnheader", { name: "Fill time" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Conversion rate" })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);
   // Only the columns in view are drawn, so scroll to the last one
   await page.locator(".MuiDataGrid-virtualScroller").evaluate((element) => (element.scrollLeft = element.scrollWidth));
-  await expect(page.getByRole("columnheader", { name: "CAD booking date" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Settlement date" })).toBeVisible();
 });
 
 test("portfolio shows one account from the Accounts panel's link", { tag: "@portfolio" }, async ({ page }) => {

@@ -1,20 +1,12 @@
 // What an edit of an activity row sends: the fields that changed. The API
 // takes a partial row (`null` clears a field) and checks the whole row after
-// laying it over the stored one.
+// laying it over the stored one; it also works out a trade's rate and CAD
+// amount, so nothing here needs to.
 import {
   ACTIVITY_COLUMNS,
   toISODate,
 } from "../../Undo/resources/portfolioActivityColumns";
-
-// What a CAD security's CAD amount is worked out from
-const AMOUNT_INPUTS = [
-  "activityType",
-  "securityID",
-  "activityQuantity",
-  "activityPrice",
-  "activityFee",
-  "activityNativeAmount",
-];
+import { signedAmount } from "./activityFields";
 
 // An empty cell is null, and a date is text, for comparing and sending
 const normalised = (value) => {
@@ -24,24 +16,22 @@ const normalised = (value) => {
 
 /**
  * The fields of `updated` that differ from `original`, with the row's
- * `activityID`; nothing else when no field changed.
- *
- * A CAD security's CAD amount is worked out by the server from the fill when
- * it is empty, so when one of its inputs changed but the amount didn't, the
- * amount is sent as `null` to be worked out again (a USD security's amount is
- * the broker's own and stays).
- *
- * @param {string|undefined} currency - The security's currency, if any
+ * `activityID`; nothing else when no field changed. A typed amount is given
+ * its type's sign first (people type it without one), so typing the amount
+ * a row already has changes nothing.
  */
-export function activityChanges(updated, original, currency) {
+export function activityChanges(updated, original) {
+  const amount = normalised(updated.activityAmount);
+  const row = {
+    ...updated,
+    activityAmount:
+      amount == null ? null : signedAmount(updated.activityType, amount),
+  };
   const changes = { activityID: original.activityID };
   for (const column of ACTIVITY_COLUMNS) {
-    const value = normalised(updated[column]);
+    const value = normalised(row[column]);
     if (value !== normalised(original[column])) changes[column] = value;
   }
-  const inputChanged = AMOUNT_INPUTS.some((column) => column in changes);
-  if (currency === "CAD" && inputChanged && !("activityAmount" in changes))
-    changes.activityAmount = null;
   return changes;
 }
 
