@@ -36,16 +36,60 @@ const monthLabel = (date) =>
   date.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 
 const shortDate = (iso) =>
-  DateTime.fromISO(iso).toLocaleString(DateTime.DATE_MED);
+  DateTime.fromISO(iso).toLocaleString({ month: "short", day: "numeric" });
+
+const LABEL_WIDTH = 96;
+const LABEL_HEIGHT = 44;
 
 /**
- * While the chart is being dragged across: the change in the total over the
- * span, written above it ("Oct 3, 2022 – Dec 20, 2022: +$1,234.00 (+5.2%)").
+ * A box in the page's colour with a thin border (it reads over any series
+ * colour, light or dark) and two centred lines, its top centre at (x, y)
+ */
+function BrushLabel({ x, y, date, value }) {
+  const theme = useTheme();
+  return (
+    <g>
+      <rect
+        x={x - LABEL_WIDTH / 2}
+        y={y}
+        width={LABEL_WIDTH}
+        height={LABEL_HEIGHT}
+        rx={6}
+        fill={theme.palette.background.paper}
+        stroke={theme.palette.divider}
+      />
+      <text
+        x={x}
+        y={y + 17}
+        textAnchor="middle"
+        fontSize={12}
+        fill={theme.palette.text.secondary}
+      >
+        {date}
+      </text>
+      <text
+        x={x}
+        y={y + 35}
+        textAnchor="middle"
+        fontSize={14}
+        fontWeight="bold"
+        fill={theme.palette.text.primary}
+      >
+        {value}
+      </text>
+    </g>
+  );
+}
+
+/**
+ * While the chart is being dragged across (MUI's brush): a dashed line at
+ * each end of the span with its date and total, and the change between them
+ * at the bottom, like MUI's brush demo.
  */
 function BrushChange({ accounts, history }) {
   const brush = useBrush();
   const xScale = useXScale();
-  const { left, top, width } = useDrawingArea();
+  const { left, top, width, height } = useDrawingArea();
   const theme = useTheme();
   if (!brush) return null;
   const isoAt = (x) => DateTime.fromJSDate(xScale.invert(x)).toISODate();
@@ -56,28 +100,88 @@ function BrushChange({ accounts, history }) {
     isoAt(brush.current.x),
   );
   if (!span) return null;
-  const text = `${shortDate(span.from)} – ${shortDate(span.to)}: ${formatSignedCad(span.change)}${
+
+  // The ends sit on the points the change is between; a label stays inside
+  // the plot, and the second drops below the first when they'd overlap
+  const xOf = (iso) => xScale(new Date(`${iso}T00:00:00`));
+  const inside = (x, boxWidth) =>
+    Math.min(Math.max(x, left + boxWidth / 2), left + width - boxWidth / 2);
+  const fromX = xOf(span.from);
+  const toX = xOf(span.to);
+  const fromLabelX = inside(fromX, LABEL_WIDTH);
+  const toLabelX = inside(toX, LABEL_WIDTH);
+  const overlap = toLabelX - fromLabelX < LABEL_WIDTH + 4;
+  const ends = [
+    {
+      iso: span.from,
+      value: span.start,
+      x: fromX,
+      labelX: fromLabelX,
+      y: top + 8,
+    },
+    {
+      iso: span.to,
+      value: span.end,
+      x: toX,
+      labelX: toLabelX,
+      y: top + 8 + (overlap ? LABEL_HEIGHT + 6 : 0),
+    },
+  ];
+  // The change in the app's money colours (as the figures above the chart)
+  const changeColour =
+    span.change < 0 ? theme.palette.error.light : theme.palette.success.light;
+
+  const changeText = `${formatSignedCad(span.change)}${
     span.percent == null ? "" : ` (${formatPercent(span.percent)})`
   }`;
-  // Centred over the span, kept inside the plot
-  const middle = (brush.start.x + brush.current.x) / 2;
-  const x = Math.min(Math.max(middle, left + 150), left + width - 150);
+  // About 8px a character at 14px bold, plus padding
+  const changeWidth = changeText.length * 8 + 24;
+  const changeX = inside((fromX + toX) / 2, changeWidth);
+  const changeY = top + height - 40;
+
   return (
-    <text
-      x={x}
-      y={top + 16}
-      textAnchor="middle"
-      fontSize={13}
-      fontWeight="bold"
-      fill={
-        span.change < 0 ? theme.palette.error.main : theme.palette.success.main
-      }
-      stroke={theme.palette.background.paper}
-      strokeWidth={4}
-      paintOrder="stroke"
-    >
-      {text}
-    </text>
+    <g pointerEvents="none">
+      {ends.map((end) => (
+        <g key={end.iso}>
+          <line
+            x1={end.x}
+            x2={end.x}
+            y1={top}
+            y2={top + height}
+            stroke={theme.palette.text.primary}
+            strokeOpacity={0.7}
+            strokeWidth={1.5}
+            strokeDasharray="4 4"
+          />
+          <BrushLabel
+            x={end.labelX}
+            y={end.y}
+            date={shortDate(end.iso)}
+            value={currencyFormatterNoCents.format(end.value)}
+          />
+        </g>
+      ))}
+      <rect
+        x={changeX - changeWidth / 2}
+        y={changeY}
+        width={changeWidth}
+        height={30}
+        rx={15}
+        fill={theme.palette.background.paper}
+        stroke={changeColour}
+        strokeWidth={1.5}
+      />
+      <text
+        x={changeX}
+        y={changeY + 20}
+        textAnchor="middle"
+        fontSize={14}
+        fontWeight="bold"
+        fill={changeColour}
+      >
+        {changeText}
+      </text>
+    </g>
   );
 }
 

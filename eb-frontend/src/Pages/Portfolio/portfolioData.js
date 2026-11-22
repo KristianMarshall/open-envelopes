@@ -111,6 +111,8 @@ export function spanChange(history, accounts, fromDate, toDate) {
   return {
     from: points[0].date,
     to: points.at(-1).date,
+    start,
+    end,
     change: Math.round((end - start) * 100) / 100,
     percent: start ? (end - start) / start : null, // a fraction
   };

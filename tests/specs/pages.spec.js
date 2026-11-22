@@ -170,7 +170,7 @@ test("portfolio value chart: lines or stacked, and dragging shows the change", {
   await page.mouse.move(box.x + box.width * 0.3, y);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.6, y, { steps: 5 });
-  const change = chart.getByText(/^\w{3} \d+, \d{4} – \w{3} \d+, \d{4}: [+-]?\$[\d,.]+/);
+  const change = chart.getByText(/^[+-]?\$[\d,.]+ \([+-]?[\d.]+%\)$/);
   await expect(change).toBeVisible();
   await page.mouse.up();
   await expect(change).toHaveCount(0);

@@ -78,6 +78,8 @@ test("spanChange: the total's change between the span's first and last points", 
   expect(span).toMatchObject({
     from: "2022-10-01",
     to: "2022-10-03",
+    start: 100,
+    end: 150.2,
     change: 50.2,
   });
   expect(span.percent).toBeCloseTo(0.502);
