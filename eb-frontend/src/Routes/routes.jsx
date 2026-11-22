@@ -6,11 +6,13 @@ import {
   BarChart,
   Settings,
   StackedBarChart,
+  ShowChart,
 } from "@mui/icons-material";
 
 const routes = {
   root: "/",
   NetWorth: "networth",
+  portfolio: "portfolio",
   Dashboard: "/",
   Transactions: "/transactions",
   catTran: "/envelope-transfer",
@@ -49,6 +51,11 @@ const sidebarRoutes = [
     name: "Net Worth",
     path: routes.NetWorth,
     icon: <StackedBarChart sx={{ transform: "scaleX(-1)" }} />,
+  },
+  {
+    name: "Portfolio",
+    path: routes.portfolio,
+    icon: <ShowChart />,
   },
   {
     name: "Account Reports",

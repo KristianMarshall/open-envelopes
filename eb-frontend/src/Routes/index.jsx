@@ -106,6 +106,14 @@ export const mainRoutes = [
         },
       },
       {
+        path: routes.portfolio,
+        errorElement: <Error />,
+        async lazy() {
+          const module = await import("../Pages/Portfolio");
+          return { Component: module.default, loader: module.loader };
+        },
+      },
+      {
         path: routes.accountReports,
         errorElement: <Error />,
         async lazy() {
