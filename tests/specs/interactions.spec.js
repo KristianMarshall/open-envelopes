@@ -5053,6 +5053,18 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
   });
 
+  test("the formula bar stays in view while the rows scroll", async ({ page }) => {
+    // Short enough that the envelopes don't fit
+    await page.setViewportSize({ width: 1986, height: 500 });
+    await openBudgetConfig(page);
+    const scroller = page.locator(".MuiDataGrid-virtualScroller");
+    await scroller.hover();
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(formulaBar(page)).toBeInViewport();
+    await expect(page.getByRole("columnheader", { name: /Budget$/ })).toBeInViewport();
+  });
+
   test("an emptied budget or a lone = is refused, and NaN never shows", async ({ page }) => {
     await openBudgetConfig(page);
     await budgetCell(page, DINING_OUT).dblclick();

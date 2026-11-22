@@ -786,8 +786,11 @@ export function BudgetSettings() {
             featureDependencies={FEATURE_DEPENDENCIES}
             formulaFunctions={formulaFunctions}
             formulaA1Notation
-            //autoPageSize
-            autoHeight
+            // On wider screens the grid is the window's height and its rows
+            // scroll inside it, so the toolbar's formula bar (and the column
+            // letters) stay in view; the grid's root clips, so a sticky toolbar
+            // can't work. A list of cards on a phone grows with the page.
+            autoHeight={isListView}
             editMode="row"
             //checkboxSelection
             disableRowSelectionOnClick

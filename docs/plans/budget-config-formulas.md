@@ -156,6 +156,13 @@ Picked up after the Portfolio ships.
 3. **The formula bar scrolls away.** It is in the toolbar, so it's gone as
    soon as the page scrolls; it needs to stay in view (a sticky header) to
    be useful.
+   **Done (2026-11-22):** the page scrolled because the grid was
+   `autoHeight`. The grid's root clips its content (`overflow: hidden`), so
+   a sticky toolbar can't stick; instead the grid is now the window's height
+   above list view and its rows scroll inside it, as on the other pages, so
+   the bar and the column letters stay in view. On the inner screen the
+   sidebar sits above the grid, so the page still scrolls by the sidebar's
+   height first. List view (phones) keeps `autoHeight`.
 4. **Phones: formulas don't work in list view.** The envelope dialog has
    no formula editor and typing a number clears the formula ("What's left"
    2); a phone needs a way to enter and see one.
