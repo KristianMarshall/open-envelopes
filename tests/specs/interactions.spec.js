@@ -3150,23 +3150,46 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
   });
 });
 
-// Settings > Accounts > Investment accounts: an account is added, linked to a
-// Net Worth item through the preview and the confirmation, shown locked on
-// the Net Worth page, and unlinked. The account stays, hidden (there is no
-// way to delete one).
+// Settings > Accounts lists investment accounts with the budget's. One is
+// added with the Investment box, renamed, hidden, linked to a Net Worth item
+// through the preview and the confirmation (shown locked on the Net Worth
+// page), unlinked, deleted and brought back by undo, then deleted for good.
 test("an investment account is added in Settings and linked to Net Worth", { tag: ["@portfolio", "@settings", "@net-worth"] }, async ({ page }) => {
   const today = TEST_NOW.slice(0, 10);
+  const byId = (id) => page.locator(`[role="row"][data-id="${id}"]`);
   await page.goto("/settings/accounts");
-  const section = page.getByRole("region", { name: "Investment accounts" });
-  await expect(section.getByText("TFSA")).toBeVisible();
+  // Budget accounts come first, then the investment ones; the box is read-only
+  const names = await page.locator('[role="row"][data-id] [data-field="accountName"]').allTextContents();
+  expect(names).toEqual(["Cash", "Chequing", "Old Credit Card", "Savings", "RRSP", "TFSA"]);
+  await expect(byId("investment-1").getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
+  await expect(byId("account-1").getByRole("button", { name: "Net Worth link" })).toHaveCount(0);
 
-  await section.getByRole("button", { name: "Add investment account" }).click();
-  const accountDialog = page.getByRole("dialog", { name: "Add investment account" });
-  await accountDialog.getByRole("textbox", { name: "Account name" }).fill("UI Account");
+  // Add: the box on a new row makes it an investment account (no starting balance)
+  await page.getByRole("button", { name: "Add Account" }).click();
+  const added = byId("new-0");
+  await expect(added.getByRole("textbox").first()).toBeFocused();
+  await page.keyboard.type("UI Account");
+  await page.waitForTimeout(400);
+  await added.getByRole("checkbox").first().check();
   const created = waitForApi(page, "POST", "portfolio/accounts");
-  await accountDialog.getByRole("button", { name: "Save" }).click();
+  await row(page, "Chequing").getByRole("gridcell").first().click();
   const { insertId: accountID } = await (await created).json();
-  await expect(section.getByText("UI Account")).toBeVisible();
+  const account = byId(`investment-${accountID}`);
+  await expect(account).toContainText("UI Account");
+  await expect(account.getByRole("checkbox", { name: "Investment account" })).toBeChecked();
+
+  // Rename and hide it, then undo and redo
+  await account.getByRole("gridcell").first().dblclick();
+  await account.getByRole("textbox").first().fill("UI Account 2");
+  await account.getByRole("checkbox").last().check();
+  const renamed = waitForApi(page, "PATCH", "portfolio/accounts");
+  await row(page, "Chequing").getByRole("gridcell").first().click();
+  await renamed;
+  expect(await getJson(page, "portfolio/accounts")).toContainEqual(expect.objectContaining({ portfolioAccountID: accountID, portfolioAccountName: "UI Account 2", portfolioAccountHidden: 1 }));
+  await undoRedo(page, "Undo", "PATCH", "portfolio/accounts");
+  expect(await getJson(page, "portfolio/accounts")).toContainEqual(expect.objectContaining({ portfolioAccountID: accountID, portfolioAccountName: "UI Account", portfolioAccountHidden: 0 }));
+  await undoRedo(page, "Redo", "PATCH", "portfolio/accounts");
+  await expect(account).toContainText("UI Account 2");
 
   // A deposit that gives November a value, and a manual entry for the link to replace
   const deposit = await page.request.post("/api/portfolio/activity", {
@@ -3178,19 +3201,24 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   await page.reload();
 
   // The first click previews what the link replaces; nothing is linked yet
-  await section.getByRole("button", { name: "Net Worth link for UI Account" }).click();
-  const linkDialog = page.getByRole("dialog", { name: "Net Worth link: UI Account" });
+  await account.getByRole("button", { name: "Net Worth link" }).click();
+  const linkDialog = page.getByRole("dialog", { name: "Net Worth link: UI Account 2" });
   await linkDialog.getByRole("combobox", { name: "Net Worth item" }).selectOption({ label: "UI Brokerage" });
   await linkDialog.getByRole("button", { name: "Preview link" }).click();
   await expect(linkDialog.getByText("1 manual entry will be replaced")).toBeVisible();
   await expect(linkDialog.getByText("2022-11-30: $500.00")).toBeVisible();
-  expect((await getJson(page, "portfolio/accounts")).find((account) => account.portfolioAccountID === accountID).netWorthCatID).toBeNull();
+  expect((await getJson(page, "portfolio/accounts")).find((one) => one.portfolioAccountID === accountID).netWorthCatID).toBeNull();
 
   const linked = waitForApi(page, "PUT", `portfolio/accounts/${accountID}/net-worth`);
   await linkDialog.getByRole("button", { name: "Confirm link" }).click();
   await linked;
   await expect(linkDialog).toBeHidden();
-  await expect(section.getByRole("button", { name: "Net Worth link for UI Account" })).toHaveText("Manage link");
+  await expect(account.locator('[data-field="netWorthName"]')).toHaveText("UI Brokerage");
+
+  // A linked account can't be deleted until it is unlinked
+  const refused = await page.request.delete("/api/portfolio/accounts", { data: { portfolioAccountID: accountID } });
+  expect(refused.status()).toBe(400);
+  expect((await refused.json()).error).toContain("Unlink it first");
 
   // The generated entry is locked on the Net Worth page
   await page.goto("/networth");
@@ -3202,20 +3230,30 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
 
   // Unlinking keeps the entry as a manual one
   await page.goto("/settings/accounts");
-  await section.getByRole("button", { name: "Net Worth link for UI Account" }).click();
+  await account.getByRole("button", { name: "Net Worth link" }).click();
   await linkDialog.getByRole("combobox", { name: "Net Worth item" }).selectOption({ label: "No link" });
   const unlinked = waitForApi(page, "DELETE", `portfolio/accounts/${accountID}/net-worth`);
   await linkDialog.getByRole("button", { name: "Unlink" }).click();
   await unlinked;
+  await expect(account.locator('[data-field="netWorthName"]')).toHaveText("");
   const entries = (await getJson(page, "networth")).filter((one) => one.netWorthCatID === item.insertId);
   expect(entries).toHaveLength(1);
   expect(entries[0].portfolioAccountID).toBeNull();
 
-  // Clean up; the account stays, hidden
+  // Delete it (its activity stays); undo brings it back, redo deletes it again
   for (const one of entries) await page.request.delete("/api/networth", { data: { id: one.netWorthID } });
   await page.request.delete("/api/networth/category", { data: { id: item.insertId } });
   await page.request.delete("/api/portfolio/activity", { data: { ids: [(await deposit.json()).activityID], today } });
-  await page.request.patch("/api/portfolio/accounts", { data: { portfolioAccountID: accountID, portfolioAccountHidden: true } });
+  const deleted = waitForApi(page, "DELETE", "portfolio/accounts");
+  await account.getByRole("button", { name: "Delete" }).click();
+  await deleted;
+  await expect(account).toHaveCount(0);
+  expect((await getJson(page, "portfolio/accounts")).some((one) => one.portfolioAccountID === accountID)).toBe(false);
+  await undoRedo(page, "Undo", "POST", "portfolio/accounts");
+  await expect(account).toContainText("UI Account 2");
+  expect((await getJson(page, "portfolio/accounts")).some((one) => one.portfolioAccountID === accountID)).toBe(true);
+  await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
+  await expect(account).toHaveCount(0);
 });
 
 // The phone's list view: cards, and a full-screen dialog to add, edit and
@@ -3286,10 +3324,70 @@ test.describe("portfolio activity list view on a phone", { tag: "@portfolio" }, 
   });
 });
 
+// Settings > Accounts on a phone: cards for both kinds, and a dialog whose
+// Investment switch is for a new account only. The test deletes its account
+// again.
+test.describe("settings accounts list view on a phone", { tag: ["@settings", "@portfolio"] }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({
+    viewport: { width: cover.width, height: cover.height },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("cards show both kinds and the dialog adds, edits and deletes an investment account with undo", async ({ page }) => {
+    await page.goto("/settings/accounts");
+    const card = (id) => page.locator(`[role="row"][data-id="${id}"]`);
+    await expect(card("account-1")).toContainText("Chequing");
+    await expect(card("account-1")).toContainText("Budget");
+    await expect(card("investment-1")).toContainText("TFSA");
+    await expect(card("investment-1")).toContainText("Investment");
+    await expect(page.getByRole("columnheader")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Add Account" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Add account" });
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Phone Account");
+    await dialog.getByRole("switch", { name: "Investment account" }).check();
+    // An investment account has no starting balance
+    await expect(dialog.getByRole("textbox", { name: "Starting balance" })).toHaveCount(0);
+    const created = waitForApi(page, "POST", "portfolio/accounts");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(dialog).toBeHidden();
+    const added = card(`investment-${insertId}`);
+    await expect(added).toContainText("Phone Account");
+
+    // The kind can't change; the name can
+    await added.tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit account" });
+    await expect(editDialog.getByRole("switch", { name: "Investment account" })).toBeDisabled();
+    await expect(editDialog.getByRole("button", { name: "Net Worth link" })).toBeVisible();
+    await editDialog.getByRole("textbox", { name: "Name" }).fill("Phone Account 2");
+    const saved = waitForApi(page, "PATCH", "portfolio/accounts");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await saved;
+    await expect(added).toContainText("Phone Account 2");
+
+    // Delete it from its dialog; undo brings it back, redo deletes it again
+    await added.tap();
+    const deleted = waitForApi(page, "DELETE", "portfolio/accounts");
+    await editDialog.getByRole("button", { name: "Delete account" }).tap();
+    await deleted;
+    await expect(added).toHaveCount(0);
+    await undoRedo(page, "Undo", "POST", "portfolio/accounts");
+    await expect(added).toContainText("Phone Account 2");
+    await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
+    await expect(added).toHaveCount(0);
+  });
+});
+
 // Undo and redo in the Settings grids. The tests leave the data as they found
 // it (an account or vendor they add is deleted again, one they delete is back).
 test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   const byId = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  // Settings > Accounts' rows have their own IDs (budget and investment accounts share the grid)
+  const accountRow = (page, id) => byId(page, `account-${id}`);
   const clickAway = (page, name) => row(page, name).getByRole("gridcell").first().click();
   const settingsAccount = async (page, id) =>
     (await getJson(page, "account/settings")).find((account) => account.accountID === id);
@@ -3311,7 +3409,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await refreshed;
   }
 
-  async function openAccounts(page, count = 4) {
+  async function openAccounts(page, count = 6) {
     await page.goto("/settings/accounts");
     await expect(page.getByText(new RegExp(`of ${count}$`))).toBeVisible();
   }
@@ -3326,7 +3424,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   async function addAccount(page, name) {
     await page.getByRole("button", { name: "Add Account" }).click();
     // The name field takes the focus once the row is in edit mode
-    await expect(byId(page, 0).getByRole("textbox").nth(0)).toBeFocused();
+    await expect(byId(page, "new-0").getByRole("textbox").nth(0)).toBeFocused();
     await page.keyboard.type(name);
     // The grid takes the typed name after a short delay; saving sooner loses it
     await page.waitForTimeout(400);
@@ -3339,7 +3437,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   }
 
   async function setStartingBalance(page, accountID, balance) {
-    const account = byId(page, accountID);
+    const account = accountRow(page, accountID);
     await account.getByRole("gridcell").first().dblclick();
     await account.getByRole("textbox").nth(1).fill(String(balance));
     const saved = waitForApi(page, "PATCH", "account");
@@ -3363,7 +3461,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
 
   test("undo and redo cover an account's name, starting balance and hidden setting", async ({ page }) => {
     await openAccounts(page);
-    const cash = byId(page, 3);
+    const cash = accountRow(page, 3);
     const original = await cash.textContent();
     expect(await settingsAccount(page, 3)).toMatchObject({
       accountName: "Cash",
@@ -3375,7 +3473,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await cash.getByRole("gridcell").first().dblclick();
     await cash.getByRole("textbox").nth(0).fill("Petty Cash");
     await cash.getByRole("textbox").nth(1).fill("100");
-    await cash.getByRole("checkbox").check();
+    await cash.getByRole("checkbox").last().check();
     const saved = waitForApi(page, "PATCH", "account");
     const savedRefresh = waitForApi(page, "GET", "account/settings");
     await clickAway(page, "Chequing");
@@ -3422,7 +3520,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await openAccounts(page);
     const transactions = await transactionCount(page);
     const accountID = await addAccount(page, "Rainy Day");
-    await expect(page.getByText(/of 5$/)).toBeVisible();
+    await expect(page.getByText(/of 7$/)).toBeVisible();
     expect(await settingsAccount(page, accountID)).toMatchObject({ accountName: "Rainy Day", startingBalance: null });
 
     // The first starting balance creates a start transaction, a change updates it
@@ -3442,17 +3540,17 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
 
     // Undoing the add deletes the account
     await undoAccount(page, "Undo", "DELETE");
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     expect(await settingsAccount(page, accountID)).toBeUndefined();
 
     // Redoing it creates it again with the same ID
     await undoAccount(page, "Redo", "POST");
-    await expect(page.getByText(/of 5$/)).toBeVisible();
+    await expect(page.getByText(/of 7$/)).toBeVisible();
     expect(await settingsAccount(page, accountID)).toMatchObject({ accountName: "Rainy Day" });
 
     await undoAccount(page, "Undo", "DELETE");
     await page.reload();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     expect(await transactionCount(page)).toBe(transactions);
   });
 
@@ -3463,17 +3561,17 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await setStartingBalance(page, accountID, 75);
 
     // Its starting balance also leaves Available to Budget, so it asks first
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
     await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     expect(await settingsAccount(page, accountID)).toBeUndefined();
 
     await undoAccount(page, "Undo", "POST");
-    await expect(page.getByText(/of 5$/)).toBeVisible();
+    await expect(page.getByText(/of 7$/)).toBeVisible();
     expect(await settingsAccount(page, accountID)).toMatchObject({
       accountName: "Scratch",
       startingBalance: 75,
@@ -3481,17 +3579,17 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await undoAccount(page, "Redo", "DELETE");
     expect(await settingsAccount(page, accountID)).toBeUndefined();
     await undoAccount(page, "Undo", "POST");
-    await expect(byId(page, accountID)).toContainText("Scratch");
+    await expect(accountRow(page, accountID)).toContainText("Scratch");
 
     // Remove it for the tests that follow
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, accountID).getByRole("button", { name: "Delete" }).click();
     const cleanedUp = waitForApi(page, "DELETE", "account");
     const cleanedUpRefresh = waitForApi(page, "GET", "account/settings");
     await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await cleanedUp;
     await cleanedUpRefresh;
     await page.reload();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     expect(await transactionCount(page)).toBe(transactions);
   });
 
@@ -3501,18 +3599,18 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     const balances = await getJson(page, "account/balance");
     const cashBalance = balances.find((account) => account.accountID === 3);
 
-    await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, 3).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
     await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
-    await expect(page.getByText(/of 3$/)).toBeVisible();
+    await expect(page.getByText(/of 5$/)).toBeVisible();
     expect(await settingsAccount(page, 3)).toBeUndefined();
 
     await undoAccount(page, "Undo", "POST");
-    await expect(page.getByText(/of 4$/)).toBeVisible();
-    await expect(byId(page, 3)).toContainText("Cash");
+    await expect(page.getByText(/of 6$/)).toBeVisible();
+    await expect(accountRow(page, 3)).toContainText("Cash");
     expect(await settingsAccount(page, 3)).toMatchObject({
       accountName: "Cash",
       accountInNetWorth: 0,
@@ -3521,10 +3619,10 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(await transactionCount(page)).toBe(transactions);
 
     await undoAccount(page, "Redo", "DELETE");
-    await expect(page.getByText(/of 3$/)).toBeVisible();
+    await expect(page.getByText(/of 5$/)).toBeVisible();
     await undoAccount(page, "Undo", "POST");
     await page.reload();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     expect((await getJson(page, "account/balance")).find((account) => account.accountID === 3)).toEqual(cashBalance);
     expect(await transactionCount(page)).toBe(transactions);
   });
@@ -3541,10 +3639,10 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
           : route.fallback(),
       );
       const refused = page.waitForResponse((response) => response.status() === 500);
-      await byId(page, 4).getByRole("button", { name: "Delete" }).click();
+      await accountRow(page, 4).getByRole("button", { name: "Delete" }).click();
       await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
       await refused;
-      await expect(byId(page, 4)).toHaveCount(1);
+      await expect(accountRow(page, 4)).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
     });
   });
@@ -3565,23 +3663,23 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(transaction.ok()).toBe(true);
     const { insertId: transactionID } = await transaction.json();
     // Reload, so the grid knows the account's balance
-    await openAccounts(page, 5);
+    await openAccounts(page, 7);
 
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
     await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     // The account isn't listed any more, but it's kept, with an end transaction
     expect(await settingsAccount(page, accountID)).toBeUndefined();
     const kept = (await getJson(page, "account")).find((account) => account.accountID === accountID);
     expect(kept.endTransactionID).toBeGreaterThan(0);
     await page.reload();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
 
-    await openAccounts(page, 4);
+    await openAccounts(page, 6);
     // Undoing isn't possible after a reload; bring the account back through the API
     const restored = await page.request.post("/api/account", { data: { accountID, accountName: "Solo" } });
     expect(restored.ok()).toBe(true);
@@ -3590,7 +3688,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     // Remove it for the tests that follow
     expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
     expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
-    await openAccounts(page, 4);
+    await openAccounts(page, 6);
   });
 
   test("an account whose only transactions are pending still shows its balances", async ({ page }) => {
@@ -3613,12 +3711,12 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(await getJson(page, "account/balance")).toContainEqual(
       expect.objectContaining({ accountID, balance: 0, pendingBalance: 15 }),
     );
-    await openAccounts(page, 5);
+    await openAccounts(page, 7);
 
     // Remove it for the tests that follow
     expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
     expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
-    await openAccounts(page, 4);
+    await openAccounts(page, 6);
   });
 
   test("deleting an account sends its events to the session's other tabs, not back to its own", async ({ page }) => {
@@ -3650,13 +3748,13 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(ownTab.response.statusCode).toBe(200);
     expect(otherTab.response.statusCode).toBe(200);
 
-    await byId(page, accountID).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, accountID).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
     await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     await expect.poll(() => otherTab.received.join("")).toContain('"type":"delete","table":"account"');
     await page.waitForTimeout(500);
     ownTab.request.destroy();
@@ -3664,7 +3762,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     // Only the stream's keep-alive comments (": ping"), no events
     expect(ownTab.received.join("")).not.toContain("data:");
     await page.reload();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
   });
 
   test("a delete that matches no active account is refused", async ({ page }) => {
@@ -3731,15 +3829,15 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
   test("an account with only a starting balance asks before it is deleted; a zero balance doesn't", async ({ page }) => {
     await openAccounts(page);
     const empty = await addAccount(page, "Empty");
-    await byId(page, empty).getByRole("button", { name: "Delete" }).click();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await accountRow(page, empty).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Account Has Balance" })).toBeHidden();
 
     // A new row's temporary ID counts down from 0 for each page load
     await openAccounts(page);
     const funded = await addAccount(page, "Funded");
     await setStartingBalance(page, funded, 40);
-    await byId(page, funded).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, funded).getByRole("button", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog", { name: "Account Has Balance" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -3747,12 +3845,12 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect(await settingsAccount(page, funded)).toBeDefined();
 
     // Remove it for the tests that follow
-    await byId(page, funded).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, funded).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     await dialog.getByRole("button", { name: "Delete" }).click();
     await deleted;
     await page.reload();
-    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(page.getByText(/of 6$/)).toBeVisible();
   });
 
   test("a failed account change changes nothing, and a new account is created whole or not at all", async ({ page }) => {
@@ -3813,13 +3911,13 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
 
   test("a deleted account's name can be used again, and undoing the delete needs the name to be free", async ({ page }) => {
     await openAccounts(page);
-    await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+    await accountRow(page, 3).getByRole("button", { name: "Delete" }).click();
     const deleted = waitForApi(page, "DELETE", "account");
     const deletedRefresh = waitForApi(page, "GET", "account/settings");
     await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
     await deleted;
     await deletedRefresh;
-    await expect(page.getByText(/of 3$/)).toBeVisible();
+    await expect(page.getByText(/of 5$/)).toBeVisible();
     const ended = (await getJson(page, "account")).find((account) => account.accountID === 3);
     expect(ended.accountName).toBe("Cash (deleted)");
     expect(ended.endTransactionID).not.toBeNull();
@@ -3867,7 +3965,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
       expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
       expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
     }
-    await openAccounts(page, 4);
+    await openAccounts(page, 6);
   });
 
   test("undo and redo cover renaming a vendor", async ({ page }) => {
@@ -4006,19 +4104,19 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     });
 
     test("a deleted account leaves the other grid, and comes back in full with an undo", async ({ page, browser }) => {
-      const [{ context, observer }] = await openWithObserver(page, browser, "/settings/accounts", 4);
-      await expect(byId(observer, 3)).toContainText("Cash");
+      const [{ context, observer }] = await openWithObserver(page, browser, "/settings/accounts", 6);
+      await expect(accountRow(observer, 3)).toContainText("Cash");
 
-      await byId(page, 3).getByRole("button", { name: "Delete" }).click();
+      await accountRow(page, 3).getByRole("button", { name: "Delete" }).click();
       const deleted = waitForApi(page, "DELETE", "account");
       await page.getByRole("dialog", { name: "Account Has Balance" }).getByRole("button", { name: "Delete" }).click();
       await deleted;
-      await expect(byId(observer, 3)).toHaveCount(0);
-      await expect(observer.getByText(/of 3$/)).toBeVisible();
+      await expect(accountRow(observer, 3)).toHaveCount(0);
+      await expect(observer.getByText(/of 5$/)).toBeVisible();
 
       await undoAccount(page, "Undo", "POST");
-      await expect(byId(observer, 3)).toContainText("Cash");
-      await expect(observer.getByText(/of 4$/)).toBeVisible();
+      await expect(accountRow(observer, 3)).toContainText("Cash");
+      await expect(observer.getByText(/of 6$/)).toBeVisible();
       await context.close();
     });
   });

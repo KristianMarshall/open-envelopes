@@ -1,0 +1,115 @@
+import { useState } from "react";
+import {
+  Button,
+  FormControlLabel,
+  Switch,
+  TextField,
+  Typography,
+} from "@mui/material";
+import RowEditDialog from "../../Components/RowEditDialog";
+import AmountField from "../../Components/AmountField";
+import { parseAmount } from "../../utils/amount";
+
+// A blank balance clears the saved one; with none saved there is nothing to
+// send
+const blankBalance = (row) => (row?.startingBalance == null ? undefined : null);
+
+/**
+ * Adds or edits an account on Settings > Accounts in a full-screen dialog
+ * (list view on a phone). `row` is the account's grid row, or null for a new
+ * one. Only a new account can be marked as an investment account; a budget
+ * account has a starting balance. `onSave(values)` saves (`values` has
+ * `accountName`, `accountHidden`, `investment` and, for a budget account,
+ * `startingBalance`), `onDelete(row)` deletes, `onLink(row)` opens the Net
+ * Worth link of a saved investment account.
+ */
+export default function AccountEditDialog({ row, onSave, onDelete, onLink, onClose }) {
+  const isNew = row === null;
+  const [name, setName] = useState(row?.accountName ?? "");
+  const [investment, setInvestment] = useState(Boolean(row?.investment));
+  const [hidden, setHidden] = useState(Boolean(row?.accountHidden));
+  const [balance, setBalance] = useState(
+    row?.startingBalance == null ? "" : String(row.startingBalance),
+  );
+  const [showErrors, setShowErrors] = useState(false);
+
+  const balanceError =
+    !investment && balance.trim() !== "" && !(parseAmount(balance) > 0)
+      ? "Enter an amount above zero"
+      : undefined;
+  const nameError = name.trim() === "" ? "Enter a name" : undefined;
+
+  const handleSave = async () => {
+    if (nameError || balanceError) {
+      setShowErrors(true);
+      return false;
+    }
+    await onSave({
+      accountName: name.trim(),
+      accountHidden: hidden,
+      investment,
+      startingBalance:
+        investment || balance.trim() === ""
+          ? blankBalance(row)
+          : parseAmount(balance),
+    });
+  };
+
+  return (
+    <RowEditDialog
+      title={isNew ? "Add account" : "Edit account"}
+      onClose={onClose}
+      onSave={handleSave}
+      onDelete={isNew ? undefined : () => onDelete(row)}
+      deleteLabel="Delete account"
+    >
+      <TextField
+        label="Name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        autoComplete="off"
+        fullWidth
+        error={showErrors && Boolean(nameError)}
+        helperText={showErrors ? nameError : undefined}
+      />
+      <FormControlLabel
+        control={
+          <Switch
+            checked={investment}
+            disabled={!isNew}
+            onChange={(event) => setInvestment(event.target.checked)}
+          />
+        }
+        label="Investment account"
+      />
+      {!isNew && (
+        <Typography variant="body2" sx={{ color: "text.secondary", mt: -1.5 }}>
+          An account&rsquo;s kind can&rsquo;t change once it has history.
+        </Typography>
+      )}
+      {!investment && (
+        <AmountField
+          label="Starting balance"
+          value={balance}
+          onChange={setBalance}
+          error={showErrors && Boolean(balanceError)}
+          helperText={showErrors ? balanceError : undefined}
+        />
+      )}
+      <FormControlLabel
+        control={
+          <Switch
+            checked={hidden}
+            onChange={(event) => setHidden(event.target.checked)}
+          />
+        }
+        label="Hidden"
+      />
+      {row?.investment && (
+        <Button type="button" variant="outlined" onClick={() => onLink(row)}>
+          Net Worth link
+        </Button>
+      )}
+    </RowEditDialog>
+  );
+}

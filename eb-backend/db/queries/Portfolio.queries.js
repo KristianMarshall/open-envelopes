@@ -175,13 +175,29 @@ async function loadMarketData(date, connection) {
 
 /**
  * Creates an account (it needs a name) or renames or hides one (it needs the
- * portfolioAccountID of an account that isn't deleted).
+ * portfolioAccountID of an account that isn't deleted). A new account with
+ * the portfolioAccountID of a deleted one, or the name of one, brings that
+ * one back (undoing a delete; the name is unique, deleted accounts included).
  */
 async function saveAccount(body, source, isNew) {
   const account = pickColumns(body, accountColumns, {
     required: isNew ? ["portfolioAccountName"] : [],
   });
-  if (isNew) return tableInsert("portfolioAccount", account, source);
+  if (isNew) {
+    const deleted = await deletedAccount(body, account.portfolioAccountName);
+    if (!deleted) return tableInsert("portfolioAccount", account, source);
+    const result = await tableUpdate(
+      "portfolioAccount",
+      {
+        ...account,
+        portfolioAccountDeleted: false,
+        portfolioAccountID: deleted.portfolioAccountID,
+      },
+      "portfolioAccountID",
+      source
+    );
+    return { ...result, insertId: deleted.portfolioAccountID };
+  }
 
   const accountID = id(body.portfolioAccountID, "Portfolio account");
   const [existing] = await querySql(
@@ -193,6 +209,51 @@ async function saveAccount(body, source, isNew) {
   return tableUpdate(
     "portfolioAccount",
     { ...account, portfolioAccountID: accountID },
+    "portfolioAccountID",
+    source
+  );
+}
+
+/** The deleted account a new one's ID or name stands for, if any. */
+async function deletedAccount(body, accountName) {
+  if (body.portfolioAccountID !== undefined) {
+    const accountID = id(body.portfolioAccountID, "Portfolio account");
+    const [found] = await querySql(
+      "SELECT * FROM portfolioAccount WHERE portfolioAccountID = ?;",
+      [accountID]
+    );
+    if (found && !found.portfolioAccountDeleted)
+      throw new ApiError(400, "That investment account already exists.");
+    return found;
+  }
+  const [found] = await querySql(
+    `SELECT * FROM portfolioAccount
+     WHERE portfolioAccountName = ? AND portfolioAccountDeleted;`,
+    [accountName]
+  );
+  return found;
+}
+
+/**
+ * Deletes an account, which only marks it (its activities stay for the
+ * ledger). An account linked to a Net Worth item must be unlinked first.
+ */
+async function deleteAccount(body, source) {
+  const accountID = id(body?.portfolioAccountID, "Portfolio account");
+  const [existing] = await querySql(
+    `SELECT netWorthCatID FROM portfolioAccount
+     WHERE portfolioAccountID = ? AND NOT portfolioAccountDeleted;`,
+    [accountID]
+  );
+  if (!existing) throw new ApiError(404, "Investment account not found.");
+  if (existing.netWorthCatID != null)
+    throw new ApiError(
+      400,
+      "This investment account is linked to a Net Worth item. Unlink it first."
+    );
+  return tableUpdate(
+    "portfolioAccount",
+    { portfolioAccountID: accountID, portfolioAccountDeleted: true },
     "portfolioAccountID",
     source
   );
@@ -633,6 +694,7 @@ module.exports = {
   readActivities,
   loadMarketData,
   saveAccount,
+  deleteAccount,
   saveSecurity,
   saveActivity,
   deleteActivities,

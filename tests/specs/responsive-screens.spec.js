@@ -135,8 +135,21 @@ sharedPageTest("settings-accounts", { tag: "@settings" }, async ({ page }, testI
   await openPage(page, pageDef("settings-accounts"));
   await expectScreenshot(page, testInfo, "settings-accounts", { fullPage: true });
 
-  // An account with a balance asks first; nothing is deleted
-  await press(row(page, "Chequing").getByRole("button", { name: "Delete" }), device);
+  // Under 600px accounts are cards, edited in a dialog
+  if (device.width < LIST_VIEW_BELOW) {
+    await press(row(page, "TFSA"), device);
+    const editDialog = page.getByRole("dialog", { name: "Edit account" });
+    await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("TFSA");
+    await expectScreenshot(page, testInfo, "settings-accounts-edit-dialog");
+    await press(editDialog.getByRole("button", { name: "Cancel" }), device);
+    await expect(editDialog).toBeHidden();
+    // The grid's delete action is a card's dialog there; the warning is the same
+    await press(row(page, "Chequing"), device);
+    await press(editDialog.getByRole("button", { name: "Delete account" }), device);
+  } else {
+    // An account with a balance asks first; nothing is deleted
+    await press(row(page, "Chequing").getByRole("button", { name: "Delete" }), device);
+  }
   const warning = page.getByRole("dialog", { name: "Account Has Balance" });
   await expect(warning).toBeVisible();
   await expectScreenshot(page, testInfo, "settings-accounts-delete-warning");

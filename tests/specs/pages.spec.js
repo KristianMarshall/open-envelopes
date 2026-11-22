@@ -286,8 +286,11 @@ test.describe("settings", { tag: "@settings" }, () => {
 
   test("accounts lists every account including hidden ones", async ({ page }) => {
     await page.goto("/settings/accounts");
-    await expect(page.getByText(/1–4 of 4$/)).toBeVisible();
+    // Budget accounts, then the investment accounts
+    await expect(page.getByText(/1–6 of 6$/)).toBeVisible();
     await expect(row(page, "Old Credit Card")).toBeVisible();
+    await expect(row(page, "TFSA").getByRole("checkbox", { name: "Investment account" })).toBeChecked();
+    await expect(row(page, "Chequing").getByRole("checkbox", { name: "Investment account" })).not.toBeChecked();
 
     await expectSnapshots(page, "settings-accounts");
   });

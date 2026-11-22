@@ -1,0 +1,70 @@
+import { expect, test } from "vitest";
+import { accountCardText, accountGridRows, toGridAccount, toGridInvestment } from "./accountRows";
+
+test("a budget account gets its own row ID and a boolean hidden flag", () => {
+  expect(toGridAccount({ accountID: 3, accountName: "Chequing", accountHidden: 1 })).toEqual({
+    accountID: 3,
+    accountName: "Chequing",
+    accountHidden: true,
+    gridRowID: "account-3",
+    investment: false,
+  });
+});
+
+test("an investment account takes the columns' names", () => {
+  expect(
+    toGridInvestment({
+      portfolioAccountID: 2,
+      portfolioAccountName: "RRSP",
+      portfolioAccountHidden: 0,
+      netWorthCatID: 7,
+    }),
+  ).toEqual({
+    gridRowID: "investment-2",
+    portfolioAccountID: 2,
+    investment: true,
+    accountName: "RRSP",
+    accountHidden: false,
+    netWorthCatID: 7,
+  });
+});
+
+test("an event's partial row converts only what it holds", () => {
+  expect(toGridInvestment({ portfolioAccountID: 2, portfolioAccountName: "New" })).toEqual({
+    gridRowID: "investment-2",
+    portfolioAccountID: 2,
+    investment: true,
+    accountName: "New",
+  });
+  expect(toGridAccount({ accountID: 3, accountName: "New" })).not.toHaveProperty("accountHidden");
+});
+
+test("budget accounts come first, then investment accounts, each by name", () => {
+  const rows = accountGridRows(
+    [
+      { accountID: 1, accountName: "Savings" },
+      { accountID: 2, accountName: "Chequing" },
+    ],
+    [
+      { portfolioAccountID: 2, portfolioAccountName: "TFSA" },
+      { portfolioAccountID: 1, portfolioAccountName: "RRSP" },
+    ],
+  );
+  expect(rows.map((row) => row.gridRowID)).toEqual([
+    "account-2",
+    "account-1",
+    "investment-1",
+    "investment-2",
+  ]);
+});
+
+test("a card says the kind, hidden and the Net Worth link", () => {
+  expect(accountCardText({ accountName: "Chequing", investment: false, startingBalance: 1000 })).toEqual({
+    title: "Chequing",
+    amount: "$1,000.00",
+    details: "Budget",
+  });
+  expect(
+    accountCardText({ accountName: "TFSA", investment: true, accountHidden: true }, "Investments"),
+  ).toEqual({ title: "TFSA", amount: "", details: "Investment · Hidden · Net Worth: Investments" });
+});
