@@ -663,7 +663,8 @@ test("a chart of spending per envelope from the Chart button", { tag: "@transact
 
   // Reset view clears what is left (the grouping and a search) in one go
   await page.getByRole("textbox", { name: "Search transactions" }).fill("Coffee");
-  await expect(page.getByText(/of 35$/)).toBeHidden();
+  // The search applies after a pause (the footer said "of 7" while grouped)
+  await expect(page.getByText(/1–7 of 7$/)).toBeHidden();
   await page.getByRole("button", { name: "Reset view" }).click();
   await expect(page.getByText(/of 35$/)).toBeVisible();
   await expect(page.getByRole("treegrid")).toHaveCount(0);

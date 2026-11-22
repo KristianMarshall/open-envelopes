@@ -4,6 +4,7 @@
     - button "Columns"
     - button "Filters"
     - button "Chart"
+    - button "Reset view"
     - button "Export CSV"
     - button "Search"
     - textbox "Search transactions"
