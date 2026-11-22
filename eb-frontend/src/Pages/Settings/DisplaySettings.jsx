@@ -8,6 +8,7 @@ import {
 import { use } from "react";
 import { StateContext } from "../../Context";
 import { DENSITIES } from "../../Hooks/useGridDensity";
+import SavedLayoutsSection from "../../SavedLayouts/SavedLayoutsSection";
 
 export function DisplaySettings() {
   const { density, setDensity } = use(StateContext);
@@ -42,6 +43,7 @@ export function DisplaySettings() {
           </MenuItem>
         ))}
       </TextField>
+      <SavedLayoutsSection />
     </Stack>
   );
 }
