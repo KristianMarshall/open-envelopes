@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const tools = require("../Assistant/tools");
+const { systemPrompt } = require("../Assistant/systemPrompt");
 
 const byName = (name) => tools.find((tool) => tool.name === name);
 
@@ -103,6 +104,14 @@ test("browser tools are read-only, so they never ask for approval", () => {
     "show_chart",
   ]);
   for (const tool of browserTools) assert.equal(tool.readOnly, true, tool.name);
+});
+
+test("the prompt asks for a chart or the table instead of listing numbers or rows", () => {
+  const prompt = systemPrompt("2022-12-20", "ask", undefined);
+  assert.match(prompt, /compares amounts .* draw it with show_chart/);
+  assert.match(prompt, /open_page and set_grid_view instead of listing them/);
+  assert.match(prompt, /Want that as a chart\?/);
+  assert.match(prompt, /A single number or a short answer stays text/);
 });
 
 test("a bad date gives a message that names the field", () => {

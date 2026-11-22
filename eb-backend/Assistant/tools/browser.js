@@ -38,7 +38,9 @@ module.exports = [
     name: "set_grid_view",
     description:
       "Shows the user's data in the table on their screen the way they asked: " +
-      "filters, sorting, grouping rows, totals (aggregation) and pivoting. Every call " +
+      "filters, sorting, grouping rows, totals (aggregation) and pivoting. Use it " +
+      "instead of listing rows when the user wants to look through or slice their " +
+      "own transactions, transfers or net worth entries. Every call " +
       "describes the WHOLE view: anything you leave out is cleared, so repeat the " +
       "parts that should stay. The page must be open (open_page first); the result " +
       "lists the table's columns (field, header, type, filter operators). " +
@@ -112,8 +114,10 @@ module.exports = [
       "Draws a bar, line or pie chart in the chat from numbers you already have " +
       "(look them up with the read tools first, e.g. spending_summary). labels name " +
       "the categories or points; each series has one value per label. A pie chart " +
-      "uses the first series only. Use it for an answer in the conversation; to see " +
-      "or filter the user's own table, use set_grid_view.",
+      "uses the first series only. Use it whenever an answer compares amounts " +
+      "across categories or over time (spending per envelope or per month, net " +
+      "worth over time) instead of listing the numbers, and keep the text beside " +
+      "it short. To see or filter the user's own table, use set_grid_view.",
     input: z
       .object({
         kind: z.enum(["bar", "line", "pie"]),
