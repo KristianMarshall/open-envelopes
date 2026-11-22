@@ -177,4 +177,37 @@ Picked up after the Portfolio ships.
    refused. Choices for the user: show references by envelope name (needs
    our own conversion both ways), a picker that inserts a reference, or
    leave references to the wider screens.
-5. Then a QA pass over the whole feature.
+5. Then a QA pass over the whole feature. **Done (2026-11-22)**, by
+   reading the code and the tests (not in a browser). Fixed:
+   - A number typed in the formula bar went through the currency column's
+     paste parser, which refuses 0, so a budget of 0 typed there was
+     ignored without a word. The column has its own parser now.
+   - While a formula is an error (`#REF!` after its envelope was deleted)
+     the Monthly column showed $0.00 (the error code isn't a number), and a
+     formula referring to that Monthly got 0; it now uses the stored budget,
+     which the formula keeps and Got Paid uses.
+   - (With item 1) a click on a cell while the cell editor held a plain
+     number ending in an operator (`12+`) would type a reference into it;
+     only a text starting with `=` takes one now.
+
+   Left as they are:
+   - Typing a formula's own result over it in the grid (`24` over `=12*2`)
+     keeps the formula: MUI's data-loss protection in the formula feature's
+     `valueSetter` returns the row unchanged when the typed value equals the
+     result, before our setter runs. The phone dialog does replace it. The
+     "Dependents" note above ("A typed number always replaces the formula,
+     even one equal to its result") holds only for other values.
+   - A new envelope saved while other budgets have drifted (changed in
+     another tab since the page opened) records the new row in the same
+     `recordSaveMany` step as an edit, so its undo is an edit, not a delete.
+     Rare (drift is saved when the page opens); a fix would record the new
+     row as a step of its own.
+   - The unfocused Budget cell of a row being edited shows the raw number
+     (`120`, not `$120.00`), as the text input did before.
+   - The sidebar's pay takes `Number(text)`: `$2,500` is refused ("Enter
+     the pay as a number"), while a budget takes it.
+   - A budget stored as NULL (the API takes `categoryBudget: null`) can't
+     be saved from a row edit until a number is typed: the check refuses an
+     empty value.
+   - On the inner screen the sidebar is above the grid, so the page still
+     scrolls by its height before the grid's rows do.

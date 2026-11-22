@@ -5035,6 +5035,13 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await page.keyboard.press("Enter");
     await replaced;
     expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 130, categoryBudgetFormula: null });
+
+    // 0 is a budget too
+    await typeInBar(page, DINING_OUT, "0");
+    const zero = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await zero;
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 0, categoryBudgetFormula: null });
     await putBack(page);
   });
 
@@ -5274,6 +5281,8 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await deleted;
     await expect(budgetCell(page, 4)).toHaveText("#REF!");
     await expectBudgets(page, [4], [100]);
+    // Monthly goes on from the stored budget, as Got Paid does
+    await expect(byId(page, 4).locator('[data-field="monthlyBudget"]')).toHaveText("$100.00");
 
     // Undo brings the envelope back and the formula works again
     await undoRedo(page, "Undo", "POST", "category");

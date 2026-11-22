@@ -57,6 +57,7 @@ import {
 } from "./budgetFormula";
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
+import { rejectPastedValue } from "../../utils/pasteRejections";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -116,6 +117,8 @@ const budgetSetter = (value, row) => ({
 // empty or invalid budget is refused, as it was before (see the column's
 // `preProcessEditCellProps`)
 const budgetParser = (text) => parseBudgetText(text);
+const budgetPastedValueParser = (text, _row, colDef) =>
+  parseBudgetText(text) ?? rejectPastedValue(colDef, "is not a number");
 // What the formula functions above read, and the id of the row for the
 // dependents (see budgetDependents.js)
 const BUDGET_ROWS = { field: BUDGET_FIELD, getRowId: getBudgetRowId };
@@ -171,18 +174,20 @@ export function BudgetSettings() {
     () => ({
       frequency: (value, row) =>
         row.header ? undefined : (value ?? monthlyTimeOpID),
-      // Of the evaluated budget: a formula row's `categoryBudget` is its last
-      // saved result
-      monthly: (_value, row, _column, apiRef) =>
-        row.header
-          ? undefined
-          : monthlyBudget(
-              apiRef.current.getRowValue(
-                row,
-                apiRef.current.getColumn(BUDGET_FIELD),
-              ),
-              lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
-            ),
+      // Of the evaluated budget, or of the stored one (a formula row's last
+      // saved result) while the formula is an error (`#REF!`), which is what
+      // Got Paid uses meanwhile; not $0.00
+      monthly: (_value, row, _column, apiRef) => {
+        if (row.header) return undefined;
+        const evaluated = apiRef.current.getRowValue(
+          row,
+          apiRef.current.getColumn(BUDGET_FIELD),
+        );
+        return monthlyBudget(
+          Number.isFinite(evaluated) ? evaluated : row.categoryBudget,
+          lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
+        );
+      },
     }),
     [lengthByTimeOp, monthlyTimeOpID],
   );
@@ -683,6 +688,10 @@ export function BudgetSettings() {
       valueGetter: budgetGetter,
       valueSetter: budgetSetter,
       valueFormatter: formatBudget,
+      // The formula bar commits through the paste path, so this is what a
+      // number typed there goes through (the currency column's parser
+      // refuses 0, a budget of nothing)
+      pastedValueParser: budgetPastedValueParser,
       width: 120,
       sortable: false,
       // A formula's text never gets here (the formula feature lets it through)
