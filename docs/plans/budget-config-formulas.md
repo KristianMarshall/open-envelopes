@@ -140,4 +140,7 @@ Picked up after the Portfolio ships.
 3. **The formula bar scrolls away.** It is in the toolbar, so it's gone as
    soon as the page scrolls; it needs to stay in view (a sticky header) to
    be useful.
-4. Then a QA pass over the whole feature.
+4. **Phones: formulas don't work in list view.** The envelope dialog has
+   no formula editor and typing a number clears the formula ("What's left"
+   2); a phone needs a way to enter and see one.
+5. Then a QA pass over the whole feature.

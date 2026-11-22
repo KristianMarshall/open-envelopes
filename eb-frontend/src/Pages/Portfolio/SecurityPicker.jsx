@@ -95,7 +95,7 @@ export default function SecurityPicker({
             helperText={
               error ||
               (failed
-                ? "Search is unavailable. Add the security manually."
+                ? "Search is unavailable. Type the symbol and add it by hand."
                 : "Search your securities, or type a ticker.")
             }
           />

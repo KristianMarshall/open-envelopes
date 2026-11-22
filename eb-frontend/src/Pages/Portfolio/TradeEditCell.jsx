@@ -52,7 +52,7 @@ export default function TradeEditCell({ typedFields, currencyOf, ...params }) {
       {...params}
       placeholder={
         field === "activityAmount" && isTrade(values.activityType)
-          ? "Worked out on save"
+          ? "On save"
           : undefined
       }
       onValueChange={() =>

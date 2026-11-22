@@ -3189,7 +3189,7 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     // for the save
     const amountInput = added.locator('[data-field="activityAmount"] input');
     await expect(amountInput).toHaveValue("");
-    await expect(amountInput).toHaveAttribute("placeholder", "Worked out on save");
+    await expect(amountInput).toHaveAttribute("placeholder", "On save");
     const created = waitForApi(page, "POST", "portfolio/activity");
     await page.keyboard.press("Enter");
     const saved = await (await created).json();

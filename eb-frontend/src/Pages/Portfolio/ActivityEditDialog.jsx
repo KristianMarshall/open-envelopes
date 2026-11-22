@@ -5,7 +5,7 @@
 // the rarely used fields are behind "More fields". The
 // owner (`ActivityGrid`) saves the row through the undo history.
 import { useState } from "react";
-import { Box, Button, MenuItem, Stack, TextField } from "@mui/material";
+import { Button, MenuItem, Stack, TextField } from "@mui/material";
 import { DatePicker } from "#mui-x/datePickers";
 import { DateTime } from "luxon";
 import RowEditDialog from "../../Components/RowEditDialog";
@@ -20,7 +20,6 @@ import {
 } from "./activityFields";
 import { formatCad, formatSignedCad } from "./portfolioFormat";
 import SecurityPicker from "./SecurityPicker";
-import { AddSecurityDialog } from "./SecurityDialogs";
 
 /**
  * The amount the form shows: without its sign (the type gives it), and
@@ -92,7 +91,6 @@ export default function ActivityEditDialog({
     () =>
       securities.find((item) => item.securityID === row?.securityID) ?? null,
   );
-  const [addingSecurity, setAddingSecurity] = useState(false);
   const [showMore, setShowMore] = useState(() =>
     OPTIONAL_FIELDS.some((field) => row?.[field] != null),
   );
@@ -176,17 +174,12 @@ export default function ActivityEditDialog({
             ))}
           </TextField>
           {usesSecurity(type) && (
-            <Box>
-              <SecurityPicker
-                securities={securities}
-                value={security}
-                onChange={setSecurity}
-                onSaved={onSecuritySaved}
-              />
-              <Button type="button" onClick={() => setAddingSecurity(true)}>
-                Add security manually
-              </Button>
-            </Box>
+            <SecurityPicker
+              securities={securities}
+              value={security}
+              onChange={setSecurity}
+              onSaved={onSecuritySaved}
+            />
           )}
           {isTrade(type) && (
             <>
@@ -247,15 +240,6 @@ export default function ActivityEditDialog({
           )}
         </Stack>
       </RowEditDialog>
-      {addingSecurity && (
-        <AddSecurityDialog
-          onClose={() => setAddingSecurity(false)}
-          onSaved={(saved) => {
-            onSecuritySaved();
-            setSecurity(saved);
-          }}
-        />
-      )}
     </>
   );
 }

@@ -152,12 +152,12 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(page.getByRole("tooltip")).toHaveText("Rate used 1.3500; the day's close 1.3607");
   await expect(row(page, "Tue, Oct 04, 2022")).toContainText("-$2,354.95");
   await expect(row(page, "Tue, Oct 04, 2022").locator('[data-field="activityConversionRate"]')).toHaveText("");
-  // The optional fields' columns show when some row has a value
-  await expect(page.getByRole("columnheader", { name: "Fill time" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);
-  // Only the columns in view are drawn, so scroll to the last one
+  // The optional fields' columns show when some row has a value. Only the
+  // columns in view are drawn, so scroll to the last one
   await page.locator(".MuiDataGrid-virtualScroller").evaluate((element) => (element.scrollLeft = element.scrollWidth));
+  await expect(page.getByRole("columnheader", { name: "Fill time" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Settlement date" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);
 });
 
 test("portfolio value chart: lines or stacked, and dragging shows the change", { tag: "@portfolio" }, async ({ page }) => {
