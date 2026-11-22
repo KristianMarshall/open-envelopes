@@ -2,10 +2,12 @@
 // panel: the model's call has no server side, so the panel does it and answers
 // with the output, and `useChat` then continues the conversation.
 //   open_page      navigates to a page of the app
-//   set_grid_view  sets the open page's grid view (gridView.js, assistantGrids.js)
+//   set_grid_view  sets the open page's grid view (gridView.js, assistantGrids.js),
+//                  and its chart where the page has one (Transactions)
 //   show_chart     nothing to do here: the chat draws it from the call's input
 //                  (ChartPartRenderer.jsx)
 // A thrown Error is the tool's error result: the model sees its message.
+import { gridListViewSelector } from "#mui-x/dataGrid";
 import { routes } from "../Routes/routes";
 import { applyGridResponse, waitForGrid } from "./assistantGrids";
 import { describeColumns, toPromptResponse } from "./gridView";
@@ -38,8 +40,28 @@ const setGridView = async (input, gridWaitMs) => {
     throw new Error(
       `The ${input.grid} table isn't open. Call open_page with "${GRID_PAGES[input.grid]}" first.`,
     );
+  // A page turns the grid's charts on (Transactions); list view has no room
+  const hasCharts = typeof apiRef.current.setChartType === "function";
+  if (input.chart && !hasCharts)
+    throw new Error(
+      `The ${input.grid} table can't show a chart; only transactions can. Draw it in the chat with show_chart instead, with numbers you looked up.`,
+    );
+  if (input.chart && gridListViewSelector(apiRef))
+    throw new Error(
+      "The user's screen is too narrow for a chart above the table (a phone). Draw it in the chat with show_chart instead, with numbers you looked up (spending_summary).",
+    );
   const columns = apiRef.current.getAllColumns();
   await applyGridResponse(apiRef, toPromptResponse(input, columns));
+  if (hasCharts) {
+    // The grid has the categories and series now; the type draws the chart.
+    // A call without a chart clears the one shown (the call is the whole view).
+    const chartId = apiRef.current.state.chartsIntegration.activeChartId;
+    if (!input.chart) {
+      apiRef.current.updateChartDimensionsData(chartId, []);
+      apiRef.current.updateChartValuesData(chartId, []);
+    }
+    apiRef.current.setChartType(chartId, input.chart?.type ?? "");
+  }
   return {
     grid: input.grid,
     applied: true,

@@ -3,7 +3,9 @@
 // against the grid's columns so the model gets a message it can correct from.
 // Envelope, account, vendor and item columns hold IDs, so the model names the
 // option as the user sees it and this finds the ID (a "singleSelect" column's
-// valueOptions, read the way the grid reads them).
+// valueOptions, read the way the grid reads them). A chart becomes the
+// response's `chart` (its categories and series) with the rows grouped by its
+// categories; browserTools.js sets the chart's type, which isn't part of it.
 // Pure: assistantGrids.js applies the response to the open grid.
 
 // Columns that aren't data: the checkbox and actions, the new-row flag, list view's
@@ -123,6 +125,38 @@ const checkAggregation = (columns, field, fn) => {
   return column.field;
 };
 
+// The grid's one grouping column (MUI's default "single" mode). Sorting the
+// grouped column itself doesn't reorder the groups; sorting this one does.
+const GROUPING_FIELD = "__row_group_by_columns_group__";
+
+// A chart's categories and series as fields; a chart groups the rows by its
+// categories and adds up its series, like the grid's own charts panel
+const chartFields = (columns, { type, dimensions, values }) => {
+  const dimensionFields = dimensions.map(
+    (field) => findColumn(columns, field, "Chart dimensions").field,
+  );
+  const valueFields = values.map((field) => {
+    const column = findColumn(columns, field, "Chart values");
+    if (column.type !== "number")
+      throw new Error(
+        `Chart values: ${column.field} isn't a number column. Number columns: ${dataColumns(
+          columns,
+        )
+          .filter((candidate) => candidate.type === "number")
+          .map((candidate) => candidate.field)
+          .join(", ")}.`,
+      );
+    if (dimensionFields.includes(column.field))
+      throw new Error(
+        `Chart: ${column.field} can't be both a dimension and a value.`,
+      );
+    return column.field;
+  });
+  if (type === "pie" && dimensionFields.length > 1)
+    throw new Error("Chart: a pie chart takes one dimension.");
+  return { dimensions: dimensionFields, values: valueFields };
+};
+
 /**
  * @param {object} input - the tool's arguments (see tools/browser.js)
  * @param {Array} columns - the grid's column definitions
@@ -134,29 +168,51 @@ export const toPromptResponse = (input, columns) => {
     filters = [],
     filterOperator,
     sorting = [],
-    grouping = [],
     aggregation = {},
     pivoting,
   } = input;
+  if (input.chart && pivoting)
+    throw new Error("A chart can't be combined with pivoting; leave pivoting out.");
+  const chart = input.chart ? chartFields(columns, input.chart) : null;
+  // A chart's rows are grouped by its dimensions (MUI regroups them anyway)
+  const grouping = chart
+    ? chart.dimensions
+    : (input.grouping ?? []).map(
+        (field) => findColumn(columns, field, "Grouping").field,
+      );
   const sortOf = (what) => ({ column, direction }) => ({
     column: findColumn(columns, column, what).field,
     direction,
   });
+  // A chart with no sorting runs along its categories (months in order)
+  const sorts = sorting.length
+    ? sorting.map(sortOf("Sorting"))
+    : chart
+      ? [{ column: chart.dimensions[0], direction: "asc" }]
+      : [];
+  const groupSorted = sorts.map((sort) =>
+    grouping.includes(sort.column) ? { ...sort, column: GROUPING_FIELD } : sort,
+  );
+  const aggregations = Object.fromEntries(
+    Object.entries(aggregation).map(([field, fn]) => [
+      checkAggregation(columns, field, fn),
+      fn,
+    ]),
+  );
+  // A chart's values are totals unless the call says otherwise
+  for (const field of chart?.values ?? [])
+    aggregations[field] = aggregations[field] ?? "sum";
   return {
     conversationId: "budget-assistant",
     select: -1,
     filters: filters.map(toFilter(columns)),
     filterOperator,
-    sorting: sorting.map(sortOf("Sorting")),
-    grouping: grouping.map((field) => ({
-      column: findColumn(columns, field, "Grouping").field,
-    })),
-    aggregation: Object.fromEntries(
-      Object.entries(aggregation).map(([field, fn]) => [
-        checkAggregation(columns, field, fn),
-        fn,
-      ]),
+    sorting: groupSorted.filter(
+      (sort, index) =>
+        groupSorted.findIndex((other) => other.column === sort.column) === index,
     ),
+    grouping: grouping.map((field) => ({ column: field })),
+    aggregation: aggregations,
     pivoting: pivoting
       ? {
           rows: pivoting.rows.map(
@@ -168,6 +224,6 @@ export const toPromptResponse = (input, columns) => {
           })),
         }
       : {},
-    chart: null,
+    chart,
   };
 };

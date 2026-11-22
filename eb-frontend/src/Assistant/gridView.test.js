@@ -176,3 +176,81 @@ test("pivoting becomes PromptResponse's pivoting", () => {
     values: [{ transactionAmt: "sum" }],
   });
 });
+
+test("a chart groups the rows by its dimensions, totals its values and runs along them", () => {
+  const response = toPromptResponse(
+    {
+      filters: [{ column: "transactionAmt", operator: "<", value: 0 }],
+      grouping: ["transactionMemo"],
+      chart: { type: "column", dimensions: ["categoryID"], values: ["transactionAmt"] },
+    },
+    columns,
+  );
+  expect(response.chart).toEqual({
+    dimensions: ["categoryID"],
+    values: ["transactionAmt"],
+  });
+  // The chart's dimensions replace the grouping (MUI would regroup anyway)
+  expect(response.grouping).toEqual([{ column: "categoryID" }]);
+  expect(response.aggregation).toEqual({ transactionAmt: "sum" });
+  // Groups are sorted through MUI's grouping column, not the grouped one
+  expect(response.sorting).toEqual([
+    { column: "__row_group_by_columns_group__", direction: "asc" },
+  ]);
+  expect(response.filters).toHaveLength(1);
+});
+
+test("a chart keeps the call's own totals and sorting", () => {
+  const response = toPromptResponse(
+    {
+      sorting: [
+        { column: "categoryID", direction: "desc" },
+        { column: "transactionDate", direction: "asc" },
+      ],
+      aggregation: { transactionAmt: "avg" },
+      chart: { type: "bar", dimensions: ["categoryID"], values: ["transactionAmt"] },
+    },
+    columns,
+  );
+  expect(response.aggregation).toEqual({ transactionAmt: "avg" });
+  expect(response.sorting).toEqual([
+    { column: "__row_group_by_columns_group__", direction: "desc" },
+    { column: "transactionDate", direction: "asc" },
+  ]);
+});
+
+test("sorting a grouped column sorts its groups, chart or not", () => {
+  const response = toPromptResponse(
+    { grouping: ["categoryID"], sorting: [{ column: "categoryID", direction: "asc" }] },
+    columns,
+  );
+  expect(response.sorting).toEqual([
+    { column: "__row_group_by_columns_group__", direction: "asc" },
+  ]);
+});
+
+test("a chart the grid can't draw is an error the model can read", () => {
+  const fails = (chart, message, extra = {}) =>
+    expect(() => toPromptResponse({ ...extra, chart }, columns)).toThrow(message);
+  fails(
+    { type: "column", dimensions: ["categoryID"], values: ["transactionMemo"] },
+    /transactionMemo isn't a number column. Number columns: transactionAmt/,
+  );
+  fails(
+    { type: "pie", dimensions: ["categoryID", "transactionDate"], values: ["transactionAmt"] },
+    /pie chart takes one dimension/,
+  );
+  fails(
+    { type: "column", dimensions: ["transactionAmt"], values: ["transactionAmt"] },
+    /both a dimension and a value/,
+  );
+  fails(
+    { type: "column", dimensions: ["envelope"], values: ["transactionAmt"] },
+    /Chart dimensions: there is no column "envelope"/,
+  );
+  fails(
+    { type: "column", dimensions: ["categoryID"], values: ["transactionAmt"] },
+    /combined with pivoting/,
+    { pivoting: { rows: ["categoryID"], columns: [], values: [] } },
+  );
+});

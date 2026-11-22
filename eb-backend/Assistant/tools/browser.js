@@ -15,6 +15,7 @@ const PAGES = [
 ];
 const GRIDS = ["transactions", "envelope_transfers", "net_worth_entries"];
 const AGGREGATIONS = ["sum", "avg", "min", "max", "size"];
+const CHART_TYPES = ["column", "bar", "line", "area", "pie"];
 
 const filterValue = z.union([
   z.string(),
@@ -45,7 +46,9 @@ module.exports = [
       "parts that should stay. The page must be open (open_page first); the result " +
       "lists the table's columns (field, header, type, filter operators). " +
       "Fields: transactions = transactionDate, transactionAmt, categoryID (Envelope), " +
-      "accountID, vendorID, transactionMemo, transactionPending; envelope_transfers = " +
+      "accountID, vendorID, transactionMemo, transactionPending, and two hidden ones for " +
+      "charts: month (yyyy-MM) and spent (money spent as a positive amount, 0 for money " +
+      "coming in); envelope_transfers = " +
       "catTranDate, catTranAmt, fromCategoryID, toCategoryID, catTranMemo, catTranExtra; " +
       "net_worth_entries = netWorthDate, netWorthAmt, netWorthCatID (Item), netWorthMemo. " +
       "Envelope, account, vendor and item columns are chosen by NAME as the user sees " +
@@ -54,7 +57,15 @@ module.exports = [
       "numbers (spending is negative). Operators: text contains, equals, startsWith, " +
       "endsWith, isEmpty, isNotEmpty; numbers =, !=, >, >=, <, <=; dates is, not, " +
       "after, onOrAfter, before, onOrBefore; names is, not, isAnyOf; yes/no columns " +
-      "is (true or false).",
+      "is (true or false). " +
+      "chart (transactions only) draws the table's data in a chart above it, which the " +
+      "user can adjust by hand: the rows are grouped by its dimensions and its values " +
+      "totalled (sum unless aggregation says otherwise), along the dimensions in order " +
+      "unless sorting says otherwise; grouping is ignored. E.g. spending per envelope: " +
+      'chart { type: "column", dimensions: ["categoryID"], values: ["spent"] }; per ' +
+      'month: dimensions ["month"]. With more than about 15 categories, filter to the ' +
+      "ones that matter. Prefer it to show_chart when the data is the user's " +
+      "transactions; on a phone it is refused, and show_chart is the way.",
     input: z.object({
       grid: z.enum(GRIDS),
       filters: z
@@ -104,6 +115,22 @@ module.exports = [
         .describe(
           "A pivot table (rows by columns, with totals); leave out for a plain table.",
         ),
+      chart: z
+        .object({
+          type: z.enum(CHART_TYPES),
+          dimensions: z
+            .array(z.string())
+            .min(1)
+            .max(2)
+            .describe("The categories: column fields (a pie takes one)."),
+          values: z
+            .array(z.string())
+            .min(1)
+            .max(5)
+            .describe("Number column fields to draw, one series each."),
+        })
+        .optional()
+        .describe("A chart above the transactions table; leave out for none."),
     }),
     readOnly: true,
     browser: true,
@@ -117,7 +144,8 @@ module.exports = [
       "uses the first series only. Use it whenever an answer compares amounts " +
       "across categories or over time (spending per envelope or per month, net " +
       "worth over time) instead of listing the numbers, and keep the text beside " +
-      "it short. To see or filter the user's own table, use set_grid_view.",
+      "it short. To see or filter the user's own table, or chart their transactions " +
+      "above it, use set_grid_view.",
     input: z
       .object({
         kind: z.enum(["bar", "line", "pie"]),
