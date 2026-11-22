@@ -25,7 +25,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { LibraryAdd, PriceChange, Refresh, Settings } from "@mui/icons-material";
+import { Refresh, Settings } from "@mui/icons-material";
 import { DateTime } from "luxon";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import { routes } from "../../Routes/routes";
@@ -35,7 +35,6 @@ import HoldingsGrid from "./HoldingsGrid";
 import { AllocationChart, ValueChart } from "./PortfolioCharts";
 import PortfolioStats from "./PortfolioStats";
 import { allocationSlices, holdingRowsOf, sumOrNull } from "./portfolioData";
-import { AddSecurityDialog, ManualPriceDialog } from "./SecurityDialogs";
 import usePriceRefresh from "./usePriceRefresh";
 
 const ACCOUNT_SETTINGS = `/${routes.settings}/accounts`;
@@ -70,8 +69,6 @@ export default function Portfolio() {
   const isSmall = usePageMediaQuery("down", "sm");
   const [tab, setTab] = useState("holdings");
   const [range, setRange] = useState("1Y");
-  // Which small dialog is open: "price", "security" or null
-  const [dialog, setDialog] = useState(null);
 
   const hasSecurities = activities.some((row) => row.securityID);
   const { refreshing, failed, error, refresh } = usePriceRefresh(
@@ -211,25 +208,6 @@ export default function Portfolio() {
               </IconButton>
             </span>
           </Tooltip>
-          <Tooltip title="Set a closing price">
-            <span>
-              <IconButton
-                aria-label="Set a closing price"
-                disabled={securities.length === 0}
-                onClick={() => setDialog("price")}
-              >
-                <PriceChange />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip title="Add a security">
-            <IconButton
-              aria-label="Add a security"
-              onClick={() => setDialog("security")}
-            >
-              <LibraryAdd />
-            </IconButton>
-          </Tooltip>
           <Tooltip title="Investment accounts">
             <IconButton
               component={Link}
@@ -341,6 +319,7 @@ export default function Portfolio() {
             <HoldingsGrid
               rows={holdingRows}
               accounts={accounts}
+              securities={securities}
               showAccount={!accountID}
             />
             <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
@@ -358,20 +337,6 @@ export default function Portfolio() {
           />
         )}
       </Box>
-
-      {dialog === "price" && (
-        <ManualPriceDialog
-          securities={securities}
-          onSaved={revalidate}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === "security" && (
-        <AddSecurityDialog
-          onSaved={revalidate}
-          onClose={() => setDialog(null)}
-        />
-      )}
     </Stack>
   );
 }

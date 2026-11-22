@@ -15,8 +15,6 @@
   - text: Account
   - combobox "Account": All accounts
   - button "Refresh prices"
-  - button "Set a closing price"
-  - button "Add a security"
   - link "Investment accounts":
     - /url: /settings/accounts
   - heading "Value" [level=6]

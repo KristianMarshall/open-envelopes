@@ -3,10 +3,11 @@
 // wants to export components only.
 import { ActivityCard, HoldingCard } from "./PortfolioCards";
 
-export const holdingListViewColumn = {
+// Made once per grid, with the function that opens the closing price dialog
+export const holdingListViewColumnFor = (onSetPrice) => ({
   field: "listColumn",
-  renderCell: ({ row }) => <HoldingCard row={row} />,
-};
+  renderCell: ({ row }) => <HoldingCard row={row} onSetPrice={onSetPrice} />,
+});
 
 export const activityListViewColumn = {
   field: "listColumn",

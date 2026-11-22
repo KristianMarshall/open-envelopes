@@ -3235,6 +3235,56 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await deleteByAPI(page, ids);
   });
 
+  test("a closing price is set from a holding's row action", async ({ page }) => {
+    await page.goto("/portfolio");
+    // Only a security row has the action: not Cash, not Total
+    await expect(page.getByRole("button", { name: "Set a closing price" })).toHaveCount(2);
+    await expect(page.getByRole("row", { name: /^Cash/ }).first().getByRole("button")).toHaveCount(0);
+
+    await page.getByRole("row", { name: /AAPL/ }).getByRole("button", { name: "Set a closing price" }).click();
+    const dialog = page.getByRole("dialog", { name: "Set a closing price" });
+    // The row's security is chosen; the price is today's manual one, so this
+    // changes nothing for the tests after it
+    await expect(dialog.getByRole("combobox", { name: /Security/ })).toHaveValue(/AAPL/);
+    await dialog.getByLabel(/Closing price/).fill("123.45");
+    const request = page.waitForRequest((r) => r.method() === "PUT" && new URL(r.url()).pathname === "/api/portfolio/price");
+    const saved = waitForApi(page, "PUT", "portfolio/price");
+    await dialog.getByRole("button", { name: "Save price" }).click();
+    expect((await request).postDataJSON()).toMatchObject({ priceDate: today, priceClose: 123.45 });
+    await saved;
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("the Symbol cell adds a security by hand when the search finds nothing", async ({ page }) => {
+    await openActivity(page);
+    await page.getByRole("button", { name: "Add activity" }).click();
+    const added = dataRows(page).first();
+    const symbol = added.getByRole("combobox", { name: "Symbol" });
+    // Text with a space isn't a ticker, so nothing is searched
+    await symbol.fill("my fund");
+    const byHand = page.getByRole("option", { name: 'Add "my fund" by hand…' });
+    await expect(byHand).toBeVisible();
+
+    // Cancel leaves the field as it was, and the row in edit mode
+    await byHand.click();
+    const dialog = page.getByRole("dialog", { name: "Add a security" });
+    await expect(dialog.getByLabel("Symbol")).toHaveValue("MY FUND");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(symbol).toBeVisible();
+
+    // Saving makes the new security the cell's value
+    await symbol.fill("my fund");
+    await byHand.click();
+    await dialog.getByLabel("Symbol").fill("HANDMADE");
+    await dialog.getByLabel("Name").fill("Hand made fund");
+    const created = waitForApi(page, "POST", "portfolio/securities");
+    await dialog.getByRole("button", { name: "Add security" }).click();
+    expect(await (await created).json()).toMatchObject({ securitySymbol: "HANDMADE", securityCurrency: "CAD" });
+    await expect(dialog).toHaveCount(0);
+    await expect(symbol).toHaveValue("HANDMADE");
+  });
+
   test.describe("refused saves", () => {
     test.use({ allowedProblems: /HTTP 400|status of 400/ });
 

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Autocomplete from "@mui/material/Autocomplete";
 import { TextField } from "@mui/material";
+import { AddSecurityDialog } from "./SecurityDialogs";
 import { saveSecurity, useSecuritySearch } from "./securitySearch";
 
 const label = (security) =>
@@ -23,6 +24,8 @@ export default function SecurityPicker({
   const [input, setInput] = useState("");
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  // The text typed when "Add by hand" was chosen, while its dialog is open
+  const [addingText, setAddingText] = useState(null);
   const { matches, loading, failed } = useSecuritySearch(input);
 
   const results = matches.filter(
@@ -38,6 +41,7 @@ export default function SecurityPicker({
 
   const choose = async (option) => {
     setError(null);
+    if (option?.addByHand) return setAddingText(option.text);
     if (!option || option.securityID) return onChange(option);
     setSaving(true);
     try {
@@ -51,36 +55,62 @@ export default function SecurityPicker({
     }
   };
 
+  // Yahoo found nothing, or is down: the last entry adds the typed text
+  const addByHand =
+    typed && !loading && results.length === 0
+      ? [
+          {
+            addByHand: true,
+            text: input.trim(),
+            securitySymbol: `add:${typed}`,
+          },
+        ]
+      : [];
+
   return (
-    <Autocomplete
-      value={value}
-      onChange={(_event, option) => choose(option)}
-      onInputChange={(_event, text, reason) =>
-        setInput(reason === "input" ? text : "")
-      }
-      disabled={saving}
-      loading={loading}
-      options={[...saved, ...results]}
-      // Filtered above, so Yahoo's matches aren't dropped by the typed text
-      filterOptions={(options) => options}
-      getOptionKey={(option) => option.securitySymbol}
-      getOptionLabel={label}
-      isOptionEqualToValue={(option, chosen) =>
-        option.securitySymbol === chosen.securitySymbol
-      }
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label="Security"
-          error={Boolean(error)}
-          helperText={
-            error ||
-            (failed
-              ? "Search is unavailable. Add the security manually."
-              : "Search your securities, or type a ticker.")
-          }
+    <>
+      <Autocomplete
+        value={value}
+        onChange={(_event, option) => choose(option)}
+        onInputChange={(_event, text, reason) =>
+          setInput(reason === "input" ? text : "")
+        }
+        disabled={saving}
+        loading={loading}
+        options={[...saved, ...results, ...addByHand]}
+        // Filtered above, so Yahoo's matches aren't dropped by the typed text
+        filterOptions={(options) => options}
+        getOptionKey={(option) => option.securitySymbol}
+        getOptionLabel={(option) =>
+          option.addByHand ? `Add "${option.text}" by hand…` : label(option)
+        }
+        isOptionEqualToValue={(option, chosen) =>
+          option.securitySymbol === chosen.securitySymbol
+        }
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label="Security"
+            error={Boolean(error)}
+            helperText={
+              error ||
+              (failed
+                ? "Search is unavailable. Add the security manually."
+                : "Search your securities, or type a ticker.")
+            }
+          />
+        )}
+      />
+      {addingText !== null && (
+        <AddSecurityDialog
+          initialSymbol={addingText}
+          onSaved={(security) => {
+            onSaved();
+            onChange(security);
+          }}
+          onClose={() => setAddingText(null)}
         />
       )}
-    />
+    </>
   );
 }
