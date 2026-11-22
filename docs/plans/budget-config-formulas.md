@@ -142,6 +142,17 @@ Picked up after the Portfolio ships.
    selecting all and typing a number over it does. Find where it comes from
    (a result or a typed value that isn't a number) and what the editor does
    with it.
+   **Done (2026-11-22).** Cause: the column's `valueParser` returned `NaN`
+   for an empty or non-numeric text (on purpose, so the edit was refused),
+   and the grid's text input shows what the parser returns: emptying the
+   cell showed "NaN", and each backspace ("Na") parsed to `NaN` again. The
+   parser now gives a number or `null` (`parseBudgetText`), the check refuses
+   anything that isn't a finite number, a lone `=` is refused with a message
+   (`formulaProblem`), and the cell's formatter never shows "$NaN" for a
+   result that isn't a number (`formatBudget`, e.g. `=A2`, an envelope's
+   name, until the save refuses it). Nothing with `NaN` was ever saved: the
+   checks before a save (`preProcessEditCellProps`, `budgetFromFormulaResult`,
+   the dialog's) all refuse it.
 3. **The formula bar scrolls away.** It is in the toolbar, so it's gone as
    soon as the page scrolls; it needs to stay in view (a sticky header) to
    be useful.

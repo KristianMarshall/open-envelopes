@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   budgetFromFormulaResult,
+  formatBudget,
+  formulaProblem,
   isFormula,
+  parseBudgetText,
   payFunctions,
   roundCents,
   unsupportedFormulaPart,
@@ -85,5 +88,59 @@ describe("payFunctions", () => {
     expect(functions.PAYCHECK.apply([], {})).toBe(2100);
     expect(functions.INCOME.apply([], {})).toBe(4550);
     expect(functions.INCOME).toMatchObject({ minArgs: 0, maxArgs: 0 });
+  });
+});
+
+describe("formulaProblem", () => {
+  test("a lone = and text that isn't a formula are refused", () => {
+    expect(formulaProblem("=")).toMatch(/after the =/);
+    expect(formulaProblem("=  ")).toMatch(/after the =/);
+    expect(formulaProblem("'=5")).toMatch(/starts with =/);
+    expect(formulaProblem("")).toMatch(/starts with =/);
+  });
+
+  test("ranges are refused and other formulas pass", () => {
+    expect(
+      formulaProblem('=SUM(COLUMN_VALUES("monthlyBudget"))'),
+    ).toMatch(/Ranges/);
+    expect(formulaProblem("=12.99*1.13")).toBeUndefined();
+  });
+});
+
+describe("parseBudgetText", () => {
+  test("a number, with or without a dollar sign and commas, in cents", () => {
+    expect(parseBudgetText("1200")).toBe(1200);
+    expect(parseBudgetText(" $1,200.50 ")).toBe(1200.5);
+    expect(parseBudgetText("-5")).toBe(-5);
+    expect(parseBudgetText("0")).toBe(0);
+    expect(parseBudgetText("12.345")).toBe(12.35);
+    expect(parseBudgetText(80)).toBe(80);
+  });
+
+  test("an empty or invalid value is null, never NaN", () => {
+    expect(parseBudgetText("")).toBeNull();
+    expect(parseBudgetText("   ")).toBeNull();
+    expect(parseBudgetText("NaN")).toBeNull();
+    expect(parseBudgetText("Na")).toBeNull();
+    expect(parseBudgetText("12abc")).toBeNull();
+    expect(parseBudgetText("Infinity")).toBeNull();
+    expect(parseBudgetText(null)).toBeNull();
+    expect(parseBudgetText(undefined)).toBeNull();
+  });
+});
+
+describe("formatBudget", () => {
+  test("numbers are currency", () => {
+    expect(formatBudget(1200)).toBe("$1,200.00");
+    expect(formatBudget(0)).toBe("$0.00");
+    expect(formatBudget(-5)).toBe("-$5.00");
+  });
+
+  test("text stays text and anything else shows nothing, never $NaN", () => {
+    expect(formatBudget("Rent")).toBe("Rent");
+    expect(formatBudget(NaN)).toBe("");
+    expect(formatBudget(null)).toBe("");
+    expect(formatBudget(undefined)).toBe("");
+    expect(formatBudget(true)).toBe("");
   });
 });

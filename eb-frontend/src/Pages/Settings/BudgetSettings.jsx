@@ -50,9 +50,10 @@ import BudgetEnvelopeDialog from "./BudgetEnvelopeDialog";
 import BudgetGroupDialog from "./BudgetGroupDialog";
 import {
   budgetFromFormulaResult,
-  isFormula,
+  formatBudget,
+  formulaProblem,
+  parseBudgetText,
   payFunctions,
-  unsupportedFormulaPart,
 } from "./budgetFormula";
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
@@ -111,9 +112,10 @@ const budgetSetter = (value, row) => ({
   categoryBudget: value,
   categoryBudgetFormula: null,
 });
-// An empty budget is not a number: the edit is refused, as it was before
-const budgetParser = (text) =>
-  String(text).trim() === "" ? NaN : Number(String(text).replace(/[$,]/g, ""));
+// A typed number, else null (never NaN, which the editor would show); an
+// empty or invalid budget is refused, as it was before (see the column's
+// `preProcessEditCellProps`)
+const budgetParser = (text) => parseBudgetText(text);
 // What the formula functions above read, and the id of the row for the
 // dependents (see budgetDependents.js)
 const BUDGET_ROWS = { field: BUDGET_FIELD, getRowId: getBudgetRowId };
@@ -295,8 +297,8 @@ export function BudgetSettings() {
   // envelope that is gone) puts the old row back and refuses the save, as an
   // invalid amount is.
   function withFormulaResult(row, originalRow) {
-    const unsupported = unsupportedFormulaPart(row.categoryBudgetFormula);
-    if (unsupported) throw new Error(unsupported);
+    const problem = formulaProblem(row.categoryBudgetFormula);
+    if (problem) throw new Error(problem);
     apiRef.current.updateRows([row]);
     try {
       const result = gridCellFormulaResultSelector(apiRef, {
@@ -338,7 +340,8 @@ export function BudgetSettings() {
   // the formulas never settle ("Circular reference").
   async function saveEnvelope(updatedRow, originalRow) {
     let row = updatedRow;
-    if (isFormula(row.categoryBudgetFormula))
+    // Any formula text, also one that can't be saved (`'=5`, a lone `=`)
+    if (row.categoryBudgetFormula != null)
       row = withFormulaResult(row, originalRow);
     else apiRef.current.updateRows([row]);
     let changes;
@@ -672,12 +675,14 @@ export function BudgetSettings() {
       allowFormulas: true,
       valueGetter: budgetGetter,
       valueSetter: budgetSetter,
+      valueFormatter: formatBudget,
       width: 120,
       sortable: false,
-      preProcessEditCellProps: (params) => {
-        const hasError = isNaN(parseFloat(params.props.value));
-        return { ...params.props, error: hasError };
-      },
+      // A formula's text never gets here (the formula feature lets it through)
+      preProcessEditCellProps: (params) => ({
+        ...params.props,
+        error: !Number.isFinite(params.props.value),
+      }),
     },
     {
       field: "timeOpID",

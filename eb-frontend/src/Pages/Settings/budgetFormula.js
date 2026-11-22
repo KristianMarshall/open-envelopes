@@ -4,6 +4,7 @@
 // the user typed (`=12.99*1.13`) or null for a plain number. The browser works
 // the formula out and saves the result in `categoryBudget`; the backend never
 // evaluates one.
+import { currencyFormatter } from "../../utils/common";
 
 /** A cell holds a formula when its text starts with `=`. */
 export const isFormula = (value) =>
@@ -24,8 +25,45 @@ export function unsupportedFormulaPart(source) {
     : undefined;
 }
 
+/**
+ * A message for the user when a budget's formula text can't be saved: not a
+ * formula at all (`'=5`, which the grid keeps as text), an `=` with nothing
+ * after it, or a range (see above). Else undefined.
+ */
+export function formulaProblem(source) {
+  if (!isFormula(source))
+    return "A budget is a number, or a formula that starts with =.";
+  if (source.slice(1).trim() === "")
+    return "Type a formula after the =, or a number.";
+  return unsupportedFormulaPart(source);
+}
+
 /** Budgets are DECIMAL(8, 2): the stored number is the result rounded to cents. */
 export const roundCents = (value) => Math.round(value * 100) / 100;
+
+/**
+ * The budget a typed plain value holds, rounded to cents ("1200", "$1,200.50",
+ * "-5"), or null when it is empty or not a number. Never NaN: the grid's
+ * editor shows what its parser returns, and a NaN would stay on screen as
+ * "NaN" while each backspace parsed what is left to NaN again.
+ */
+export function parseBudgetText(text) {
+  const trimmed = String(text ?? "")
+    .trim()
+    .replace(/[$,]/g, "");
+  const number = trimmed === "" ? NaN : Number(trimmed);
+  return Number.isFinite(number) ? roundCents(number) : null;
+}
+
+/**
+ * What a Budget cell shows: a number as currency, text as it is (a formula
+ * that refers to a name works out to text, and is refused when saved) and
+ * nothing for anything else. Never "$NaN".
+ */
+export function formatBudget(value) {
+  if (Number.isFinite(value)) return currencyFormatter.format(value);
+  return typeof value === "string" ? value : "";
+}
 
 /**
  * The number to save for a formula's result (`gridCellFormulaResultSelector`:

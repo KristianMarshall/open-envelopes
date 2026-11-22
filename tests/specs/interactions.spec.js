@@ -5053,6 +5053,34 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
   });
 
+  test("an emptied budget or a lone = is refused, and NaN never shows", async ({ page }) => {
+    await openBudgetConfig(page);
+    await budgetCell(page, DINING_OUT).dblclick();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    await expect(budgetEditor(page)).toHaveText("");
+    // Text that isn't a number stays as typed, and backspace takes it away
+    await page.keyboard.type("ab");
+    await expect(budgetEditor(page)).toHaveText("ab");
+    await page.keyboard.press("Backspace");
+    await expect(budgetEditor(page)).toHaveText("a");
+    await page.keyboard.press("Backspace");
+    await expect(budgetEditor(page)).toHaveText("");
+    // An empty budget isn't saved: the row stays in edit mode
+    await page.keyboard.press("Enter");
+    await expect(byId(page, DINING_OUT)).toHaveClass(/MuiDataGrid-row--editing/);
+
+    // A lone = is refused with a message
+    await page.keyboard.type("=");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Type a formula after the =");
+    await expect(byId(page, DINING_OUT)).not.toContainText("NaN");
+    await page.keyboard.press("Escape");
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$120.00");
+    await expect(byId(page, DINING_OUT).locator('[data-field="monthlyBudget"]')).toHaveText("$120.00");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
+  });
+
   test("a reference is stored by the envelope's ID, and a click in the cell editor types one", async ({ page }) => {
     await openBudgetConfig(page);
     // Rent is row 2 and $1,200: a tenth of it
