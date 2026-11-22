@@ -747,6 +747,7 @@ export default function NetWorth() {
         </Typography>
       )}
       <StripedDataGrid
+        layoutId="netWorth"
         apiRef={apiRef}
         rows={tableData}
         columns={columns}

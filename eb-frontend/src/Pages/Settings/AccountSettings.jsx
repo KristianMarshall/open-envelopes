@@ -356,6 +356,7 @@ export function AccountSettings() {
   return (
     <>
       <StripedDataGrid
+        layoutId="accounts"
         apiRef={apiRef}
         rows={rows}
         columns={columns}
