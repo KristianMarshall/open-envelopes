@@ -9,11 +9,11 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 ## Next (agreed or obvious, not started)
 
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
+- **Charts from the Transactions grid**: MUI's charts integration, a Chart button and the assistant's charts above the grid; starts with a half-day spike. [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
 
 - **Portfolio tracker**, probably its own tab next to Net Worth: pull in stock prices automatically, work out the net worth of the investments, maybe tie them to an envelope. Needs a plan (price source, which holdings model, how it meets the envelope balance) before any work.
-- **Assistant: the grid's own chart panel** (`chartsIntegration`); only the chart drawn in the chat exists. [assistant plan](features/assistant/plan.md)
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 
 ## Parked
