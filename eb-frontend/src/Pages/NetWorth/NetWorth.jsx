@@ -28,6 +28,7 @@ import useUndoGrid from "../../Undo/useUndoGrid";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { dateColumn, currencyColumn } from "../../Components/CustomColumns";
 import { NetWorthEditCell } from "../../Components/CustomEditCells";
+import useSavedSetting from "../../SavedLayouts/useSavedSetting";
 import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
 } from "../../Hooks/useListView";
@@ -291,15 +292,24 @@ export default function NetWorth() {
     apiRef.current.setRows([...netWorthTransactions, ...unsavedRows]);
   }, [apiRef, categoriesKey, netWorthTransactions]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [legendSwitch, setLegendSwitch] = useState(
+  // A shared link's switches win over the ones saved on this device.
+  // Phone-width and wider screens keep their own legend choice (the Fold's
+  // cover and inner screens), as their defaults differ.
+  const [legendSwitch, setLegendSwitch] = useSavedSetting(
+    "netWorthChart",
+    isSmall ? "legendPhone" : "legend",
+    !isSmall,
     searchParams.get("legend") !== null
       ? searchParams.get("legend") !== "false"
-      : !isSmall,
+      : undefined,
   );
-  const [stackSwitch, setStackSwitch] = useState(
+  const [stackSwitch, setStackSwitch] = useSavedSetting(
+    "netWorthChart",
+    "stacked",
+    true,
     searchParams.get("stack") !== null
       ? searchParams.get("stack") !== "false"
-      : true,
+      : undefined,
   );
   const [hiddenSeries, setHiddenSeries] = useState(
     () => searchParams.get(hiddenSeriesParam)?.split(",").filter(Boolean) ?? [],

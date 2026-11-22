@@ -33,6 +33,7 @@ import {
 } from "@mui/icons-material";
 import { DateTime } from "luxon";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import useSavedSetting from "../../SavedLayouts/useSavedSetting";
 import { routes } from "../../Routes/routes";
 import { shortDate } from "../../utils/common";
 import ActivityGrid from "./ActivityGrid";
@@ -48,6 +49,7 @@ const RANGES = [
   { value: "1Y", months: 12 },
   { value: "All", months: null },
 ];
+const DEFAULT_RANGE = "1Y";
 // Saved prices older than this many days (before the page's date) are stale
 const STALE_DAYS = 3;
 
@@ -80,9 +82,21 @@ export default function Portfolio() {
   const isWide = usePageMediaQuery("up", "md");
   const isSmall = usePageMediaQuery("down", "sm");
   const [tab, setTab] = useState("holdings");
-  const [range, setRange] = useState("1Y");
+  const [savedRange, setRange] = useSavedSetting(
+    "portfolioChart",
+    "range",
+    DEFAULT_RANGE,
+  );
+  // A range saved by an older version may no longer be offered
+  const range = RANGES.some((option) => option.value === savedRange)
+    ? savedRange
+    : DEFAULT_RANGE;
   // The value chart: stacked areas (the total) or a line per account
-  const [stacked, setStacked] = useState(true);
+  const [stacked, setStacked] = useSavedSetting(
+    "portfolioChart",
+    "stacked",
+    true,
+  );
 
   const hasSecurities = activities.some((row) => row.securityID);
   const { refreshing, failed, error, refresh } = usePriceRefresh(
