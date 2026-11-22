@@ -3528,6 +3528,12 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await setStartingBalance(page, accountID, 300);
     expect(await settingsAccount(page, accountID)).toMatchObject({ startingBalance: 300 });
     expect(await transactionCount(page)).toBe(transactions + 1);
+    // The grid shows it, here and when the page loads (a second tab, so this one keeps its undo history)
+    await expect(accountRow(page, accountID)).toContainText("$300.00");
+    const other = await page.context().newPage();
+    await other.goto("/settings/accounts");
+    await expect(accountRow(other, accountID)).toContainText("$300.00");
+    await other.close();
 
     await undoAccount(page, "Undo", "PATCH");
     expect(await settingsAccount(page, accountID)).toMatchObject({ startingBalance: 250 });
