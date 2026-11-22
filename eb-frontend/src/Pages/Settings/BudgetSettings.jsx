@@ -1,6 +1,8 @@
 import {
+  formulaFeature,
   GridActionsCell,
   GridActionsCellItem,
+  gridCellFormulaResultSelector,
   Toolbar as DataGridToolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
@@ -9,7 +11,7 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
@@ -36,6 +38,7 @@ import useListView, {
 import { budgetListViewColumn } from "./budgetListViewColumn";
 import BudgetEnvelopeDialog from "./BudgetEnvelopeDialog";
 import BudgetGroupDialog from "./BudgetGroupDialog";
+import { budgetFromFormulaResult, isFormula } from "./budgetFormula";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -75,6 +78,23 @@ const NO_ROWS = [];
 const getBudgetRowId = (row) => row.gridRowID ?? row.categoryID;
 const isNewBudgetRow = (row) => Boolean(row.newRow);
 
+// The Budget column's field: the formula text (a formula's result and a plain
+// number are in `categoryBudget`, see budgetFormula.js). The grid reads a
+// formula from the row's own field, so the column sits on the formula's field
+// and its `valueGetter` shows the number when there is no formula
+const BUDGET_FIELD = "categoryBudgetFormula";
+// Both stay the same function for the grid's life (see `getters` below)
+const budgetGetter = (value, row) => value ?? row.categoryBudget;
+// A typed number replaces the formula, as in a spreadsheet; a typed formula
+// never gets here (the formula feature stores it itself)
+const budgetSetter = (value, row) =>
+  value === row.categoryBudget
+    ? row
+    : { ...row, categoryBudget: value, categoryBudgetFormula: null };
+
+// The formula feature isn't in the grid unless it is handed over
+const FEATURE_DEPENDENCIES = { formula: formulaFeature };
+
 // The database holds booleans as 0/1; the grid's edits make them true/false
 const toGridCategory = (category) =>
   category.header
@@ -101,13 +121,40 @@ export function BudgetSettings() {
     categoryGroups = [],
     timeOptions = [],
   } = useLoaderData();
-  const lengthByTimeOp = new Map(
-    timeOptions.map((option) => [option.timeOpID, option.timeOpLength]),
+  const lengthByTimeOp = useMemo(
+    () =>
+      new Map(
+        timeOptions.map((option) => [option.timeOpID, option.timeOpLength]),
+      ),
+    [timeOptions],
   );
   // An envelope with no frequency is budgeted monthly
   const monthlyTimeOpID = timeOptions.find(
     (option) => option.timeOpLength === 12,
   )?.timeOpID;
+
+  // The formula feature works every formula out again when a column's
+  // `valueGetter` is a new function, so these change only when the
+  // frequencies do (`columns` itself is made again each render, as before).
+  const getters = useMemo(
+    () => ({
+      frequency: (value, row) =>
+        row.header ? undefined : (value ?? monthlyTimeOpID),
+      // Of the evaluated budget: a formula row's `categoryBudget` is its last
+      // saved result
+      monthly: (_value, row, _column, apiRef) =>
+        row.header
+          ? undefined
+          : monthlyBudget(
+              apiRef.current.getRowValue(
+                row,
+                apiRef.current.getColumn(BUDGET_FIELD),
+              ),
+              lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
+            ),
+    }),
+    [lengthByTimeOp, monthlyTimeOpID],
+  );
 
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
@@ -186,6 +233,27 @@ export function BudgetSettings() {
       id: newCatGroup.gridRowID,
       fieldToFocus: "categoryName",
     });
+  }
+
+  // A formula's result is worked out by the grid, so the row goes into the
+  // grid first and the result is read back. It is saved as the budget, rounded
+  // to cents; a result that isn't a number (a circular reference, dividing by
+  // zero, a reference to an envelope that is gone) puts the old row back and
+  // refuses the save, as an invalid amount is.
+  async function withFormulaResult(row, originalRow) {
+    apiRef.current.updateRows([row]);
+    // Let the grid's formula pass run before the result is read
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    try {
+      const result = gridCellFormulaResultSelector(apiRef, {
+        id: getBudgetRowId(row),
+        field: BUDGET_FIELD,
+      });
+      return { ...row, categoryBudget: budgetFromFormulaResult(result) };
+    } catch (error) {
+      apiRef.current.updateRows([originalRow]);
+      throw error;
+    }
   }
 
   async function updateCategory(updatedRow) {
@@ -301,7 +369,14 @@ export function BudgetSettings() {
   async function saveEnvelopeFromDialog(values) {
     const original = envelopeDialogRow;
     if (original) {
-      const saved = await updateCategory({ ...original, ...values });
+      // A typed budget replaces the formula
+      const budgetChanged =
+        values.categoryBudget !== (original.categoryBudget ?? 0);
+      const saved = await updateCategory({
+        ...original,
+        ...values,
+        ...(budgetChanged && { categoryBudgetFormula: null }),
+      });
       apiRef.current.updateRows([saved]);
       history.recordSave(saved, original);
     } else {
@@ -360,11 +435,23 @@ export function BudgetSettings() {
       sortable: false,
     },
     {
-      field: "categoryBudget",
+      field: BUDGET_FIELD,
       headerName: "Budget",
-      type: "number",
       ...currencyColumn,
+      // A text column, so the editor takes a typed `=` (a number input drops
+      // it); the amounts it holds are numbers
+      type: "string",
+      align: "right",
+      headerAlign: "right",
+      valueParser: (text) => Number(String(text).replace(/[$,]/g, "")),
+      // MUI's formula editor needs the grid's own cell editor: a custom one
+      // (the calculator in `CurrencyEditCell`) turns it off
+      renderEditCell: undefined,
+      allowFormulas: true,
+      valueGetter: budgetGetter,
+      valueSetter: budgetSetter,
       width: 120,
+      sortable: false,
       preProcessEditCellProps: (params) => {
         const hasError = isNaN(parseFloat(params.props.value));
         return { ...params.props, error: hasError };
@@ -377,8 +464,7 @@ export function BudgetSettings() {
       valueOptions: timeOptions,
       getOptionValue: (option) => option.timeOpID,
       getOptionLabel: (option) => option.timeOpName,
-      valueGetter: (value, row) =>
-        row.header ? undefined : (value ?? monthlyTimeOpID),
+      valueGetter: getters.frequency,
       width: 110,
       sortable: false,
       editable: true,
@@ -390,13 +476,7 @@ export function BudgetSettings() {
       width: 110,
       sortable: false,
       editable: false,
-      valueGetter: (_value, row) =>
-        row.header
-          ? undefined
-          : monthlyBudget(
-              row.categoryBudget,
-              lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
-            ),
+      valueGetter: getters.monthly,
       valueFormatter: (value) =>
         value === undefined ? "" : currencyFormatter.format(value),
     },
@@ -442,12 +522,12 @@ export function BudgetSettings() {
             />
           )}
           {params.row.header && canDeleteGroup(params.row) && (
-              <GridActionsCellItem
-                icon={<Delete />}
-                label="Delete group"
-                onClick={() => deleteHeader(params.row)}
-              />
-            )}
+            <GridActionsCellItem
+              icon={<Delete />}
+              label="Delete group"
+              onClick={() => deleteHeader(params.row)}
+            />
+          )}
         </GridActionsCell>
       ),
     },
@@ -471,6 +551,7 @@ export function BudgetSettings() {
             rows={tableData}
             columns={columns}
             getRowId={getBudgetRowId}
+            featureDependencies={FEATURE_DEPENDENCIES}
             //autoPageSize
             autoHeight
             editMode="row"
@@ -497,7 +578,11 @@ export function BudgetSettings() {
                   groupHistory.recordSave(savedHeader, originalRow);
                   return savedHeader;
                 }
-                const savedRow = await updateCategory(updatedRow);
+                const savedRow = await updateCategory(
+                  isFormula(updatedRow.categoryBudgetFormula)
+                    ? await withFormulaResult(updatedRow, originalRow)
+                    : updatedRow,
+                );
                 history.recordSave(savedRow, originalRow);
                 revalidator.revalidate();
                 return savedRow;
