@@ -8,13 +8,14 @@ import {
   useTheme,
 } from "@mui/material";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
   GridActionsCellItem,
   Toolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
-import { Add, Delete, InfoOutlined, Settings } from "@mui/icons-material";
+import { Add, Delete, InfoOutlined, LockOutlined, Settings } from "@mui/icons-material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import MonthSelector from "../../Components/MonthSelector";
@@ -232,7 +233,18 @@ export default function NetWorth() {
     netWorthCategoryMap,
     accounts = [],
     netWorthReport,
+    hasPortfolioLinks,
   } = useLoaderData();
+  const refreshedPortfolio = useRef(false);
+  useEffect(() => {
+    if (!hasPortfolioLinks || refreshedPortfolio.current) return;
+    refreshedPortfolio.current = true;
+    fetchWrapper({
+      method: "POST",
+      url: "portfolio/refresh",
+      body: { date: DateTime.now().toISODate() },
+    }).catch((error) => console.warn("Could not refresh Portfolio for Net Worth", error));
+  }, [hasPortfolioLinks]);
   const apiRef = useGridApiRef();
   // Undo and redo (the top bar): edits, added and deleted entries. Steps are
   // recorded from processRowUpdate and deleteTransaction below
@@ -247,9 +259,11 @@ export default function NetWorth() {
   const { isListView, gridProps: listViewProps } = useListView(
     netWorthListViewColumn,
     {
-      onRowClick: (params) => setDialogRow(params.row),
-      onCellKeyDown: (params, event) => {
-        if (event.key === "Enter") setDialogRow(params.row);
+      onRowClick: ({ row }) => {
+        if (row.portfolioAccountID == null) setDialogRow(row);
+      },
+      onCellKeyDown: ({ row }, event) => {
+        if (event.key === "Enter" && row.portfolioAccountID == null) setDialogRow(row);
       },
     },
   );
@@ -548,7 +562,9 @@ export default function NetWorth() {
         field: "Actions",
         type: "actions",
         width: 45,
-        renderCell: (params) => (
+        renderCell: (params) => params.row.portfolioAccountID != null ? (
+          <LockOutlined fontSize="small" titleAccess="From Portfolio" />
+        ) : (
           <GridActionsCell {...params}>
             <GridActionsCellItem
               icon={<Delete />}
@@ -735,6 +751,7 @@ export default function NetWorth() {
         rows={tableData}
         columns={columns}
         getRowId={(row) => row.netWorthID}
+        isCellEditable={({ row }) => row.portfolioAccountID == null}
         editMode="row"
         autoPageSize
         disableRowSelectionOnClick

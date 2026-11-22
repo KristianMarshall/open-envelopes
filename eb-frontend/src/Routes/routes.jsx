@@ -11,6 +11,7 @@ import {
 const routes = {
   root: "/",
   NetWorth: "networth",
+  portfolio: "portfolio",
   Dashboard: "/",
   Transactions: "/transactions",
   catTran: "/envelope-transfer",

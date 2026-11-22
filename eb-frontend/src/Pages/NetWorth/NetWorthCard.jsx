@@ -40,7 +40,7 @@ export function NetWorthCard({ row }) {
         </Typography>
       </Box>
       <Typography variant="body2" noWrap sx={{ color: "text.secondary" }}>
-        {details}
+        {row.portfolioAccountID == null ? details : `${details} · From Portfolio`}
       </Typography>
     </Box>
   );

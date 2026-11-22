@@ -23,6 +23,7 @@ import { accountBody, removeAccount } from "../../Undo/resources/account";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
+import InvestmentAccounts from "./InvestmentAccounts";
 
 // The database holds booleans as 0/1; the grid's edits make them true/false
 const toGridAccount = (account) => ({
@@ -217,6 +218,7 @@ export function AccountSettings() {
           } else return originalRow;
         }}
       />
+      <InvestmentAccounts />
       <Dialog
         open={openDeleteDialog}
         onClose={handleClose}

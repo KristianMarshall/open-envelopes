@@ -1,7 +1,9 @@
 # Portfolio tracker
 
-**Status: planning** (2026-11-22). Decisions below are agreed; the mock-up
-comes before any building.
+**Status: in progress** on `portfolio-tracker`, branched from `dev`. The
+`portfolio-mockup` branch is the main screen reference.
+The first milestone is proving the numbers against a Questrade statement,
+without any link to budget transactions.
 
 Goal: track investment accounts (TFSA, RRSP, non-registered, ...) from their
 trades and cash, value them with market prices fetched automatically, and let
@@ -12,31 +14,47 @@ that value fill Net Worth so it no longer has to be typed in by hand.
 1. **A trade log.** Each account's history is a list of activities: buy,
    sell, deposit, withdrawal and dividend. Holdings, cost, gains and value
    over time are all worked out from it.
-2. **Cash per account, in CAD.** Deposits, withdrawals, dividends and trades
-   move the account's cash, so an account's total (holdings + cash) matches
-   the broker's statement.
-3. **CAD and USD, the way the user's current app does it.** A trade is
-   typed in the security's own currency (a USD stock's price in USD), with an
-   exchange rate to CAD that is filled in from the trade date's USD/CAD close
-   and can be overridden. The trade's cash effect and its cost are in CAD at
-   that rate, so there is no USD cash and no conversion type. Everything that
-   adds up (totals, gain and loss, today's change, charts, Net Worth) is in
-   CAD; what belongs to one security (its price, the average cost per share)
-   shows in its own currency. Holdings are valued at the day's rate.
+2. **One cash balance per account, in CAD.** This fits the current Questrade
+   workflow: hold USD securities, but convert proceeds back to CAD. No USD
+   cash balance or home-currency setting in v1. Keep currency explicit on
+   prices and amounts so another reporting currency can be considered later.
+3. **Use the amounts Questrade actually booked.** Enter the fill in the
+   security's currency and the actual CAD debit or credit on the same
+   activity. Rate and conversion details are optional; market FX can suggest
+   a rate but doesn't prove a CAD cash movement. Don't add a conversion fee
+   again if it's already included. Record the actual CAD booking date if it
+   differs from the fill date. Until the CAD amount is recorded, show the
+   account valuation as incomplete for the affected dates. Holdings use
+   market FX for valuation; totals, gains, charts and Net Worth are in CAD.
 4. **Prices from Yahoo** through `yahoo-finance2` (MIT, 4.0.6, needs
    Node 22 or newer; a new backend dependency, OK'd). No key. It is an
    unofficial API, so every price is stored and the app keeps working on the
    stored ones when Yahoo fails; a price can also be typed in by hand.
 5. **Daily closes are stored** per security (and the USD/CAD rate per day),
    backfilled from the first activity's date when a security is first used and
-   topped up when the page opens. Charts, gains and Net Worth read the
-   stored prices, never Yahoo directly.
+   refreshed separately from the initial page load. Charts, gains and Net Worth
+   read the stored prices, never Yahoo directly.
 6. **It fills Net Worth.** A portfolio account can be linked to a Net Worth
    item; the app then writes that item's entries (see "Net Worth link").
-7. **No envelope link in v1.** Contributions stay as today: an envelope
-   budgets the money and the transfer to the brokerage is a normal
-   transaction. Revisit once the tracker is in use.
+7. **No budget transaction link in v1.** Enter contributions and withdrawals
+   in Portfolio independently of any budget transaction. Revisit entering
+   them once, from either side, after the Portfolio balances match Questrade.
+   The portfolio's value isn't tied to an envelope.
 8. **Its own page,** "Portfolio", in the left menu next to Net Worth.
+
+## First milestone: match a Questrade statement
+
+With no budget link, enter a CAD deposit, a USD buy funded from CAD, and a
+sale whose proceeds are converted back to CAD. Compare shares held and CAD
+cash against the statement at the same cutoff; compare total value using the
+same prices and FX rates. Use anonymized examples, not a broker connection.
+
+The sample buy was on Nov 4 at 11:07 a.m.: 0.2582 shares at USD 135.5065,
+with a broker-reported fill of USD 34.98 and no separate trade fee. Questrade
+debited CAD 49.63 for USD 34.99 and showed 1 CAD = 0.7050 USD. Record the
+actual fill and debit, not the order amount or a recalculated debit. Don't
+deduct another 1.5% conversion fee. The USD 0.01 residual is outside v1.
+Confirm the year and time zone only if needed for a dated fixture.
 
 ## Data (migrations after the formulas work's 020)
 
@@ -56,14 +74,15 @@ that value fill Net Worth so it no longer has to be typed in by hand.
   `activityType` ENUM(`buy`, `sell`, `deposit`, `withdrawal`, `dividend`),
   `securityID` (buy, sell, dividend), `activityQuantity` DECIMAL(18,6),
   `activityPrice` DECIMAL(14,4) (per share, in the security's currency),
-  `activityFee` DECIMAL(10,2) (in the security's currency),
-  `activityRateToCad` DECIMAL(12,6) (1 for a CAD security; for USD the trade
-  date's close unless typed over), `activityAmount` DECIMAL(12,2) (the cash
-  effect in CAD, signed), `activityMemo`. For a buy or sell the amount is
-  worked out ((quantity × price ± fee) × rate) and stored, so the cash balance
-  is a plain sum.
-- `netWorth.portfolioAccountID` (nullable FK): marks the entries the
-  portfolio wrote (see below).
+  `activityFee` DECIMAL(10,2) (separately charged fee in the security's
+  currency), optional broker-reported fill amount in the security's currency,
+  optional fill time with time zone, `activityAmount` DECIMAL(12,2) (actual
+  signed CAD cash movement, nullable while a USD amount is unconverted), CAD
+  booking date if different, optional conversion details, and `activityMemo`.
+  For a CAD trade, the signed net fill can supply the cash amount by default.
+  For a USD trade, don't save an estimated debit or credit as booked cash.
+- `netWorth.portfolioAccountID` (nullable FK): marks generated rows, unique
+  per portfolio account and month-end date (see "Net Worth link").
 
 All writes go through `tableInsert`/`tableUpdate`/`tableDelete` with a column
 map and `<thing>FromBody`, so SSE, undo resources and the assistant work the
@@ -77,15 +96,15 @@ One pure, unit-tested module (`eb-backend/utils/portfolio.js`), used by the
 routes and the Net Worth sync:
 
 - **Holdings** per account and security on any date: shares, average cost
-  (adjusted cost base in CAD: buys add (quantity × price + fee) × the trade's
-  rate, sells take shares out at the average cost), also shown per share in
-  the security's currency; market value in CAD at the day's rate; unrealized
-  gain in CAD.
-- **Realized gain** of each sell (proceeds − fee − shares × average cost) and
-  **dividends**, per year.
-- **Cash** per account (CAD): the sum of `activityAmount`.
-- **Account value** on a date = holdings at that day's close (or the last one
-  before it) × that day's USD/CAD rate + cash.
+  (CAD buys add the booked net cost; sells remove shares at average cost),
+  market value in CAD, and unrealized gain in CAD. Apply fills in time order
+  where known, with stable ordering for date-only entries.
+- **Realized gain**: net booked CAD proceeds less the cost of the shares sold.
+  Track dividends separately. Deposits and withdrawals aren't gains.
+- **Cash** per account (CAD): sum amounts booked on or before the cutoff.
+- **Account value** on a date = CAD market value of holdings + CAD cash. Use
+  prices and FX rates dated on or before the cutoff; flag incomplete totals
+  instead of treating missing inputs or unconverted amounts as zero.
 - Money is rounded to cents only for display and stored values; quantities
   keep 6 decimals (fractional shares, DRIP).
 
@@ -94,10 +113,11 @@ routes and the Net Worth sync:
 - The only module that imports `yahoo-finance2`. `search(text)` for the
   symbol picker, `quote(symbols)` for today, `history(symbol, from)` (its
   `chart()`) for daily closes, the same for `USDCAD=X`.
-- When the page opens, `GET /api/portfolio` tops up prices older than about
-  an hour (today's quote) and missing days (history), then answers; Yahoo's
-  failure is logged and the answer says which prices are stale, which the page
-  shows as a small warning. A refresh button forces it.
+- `GET /api/portfolio` returns saved values without contacting Yahoo. Show
+  skeletons until that first read finishes, then refresh prices and FX
+  separately without hiding those values. A refresh button retries; show
+  when saved prices were observed and distinguish stale prices from missing
+  inputs that make a valuation incomplete.
 - Timeouts (a few seconds) and one request per symbol per refresh; symbols are
   validated (`^[A-Za-z0-9.^=-]{1,20}$`) before any call. Nothing about the
   user leaves the server, only symbols.
@@ -113,11 +133,14 @@ routes and the Net Worth sync:
 - Written when activities or prices change, and when Portfolio or Net Worth
   opens after a month end (that's when the month's closing prices are
   fetched), in one `transactionWrapper`, so other tabs get SSE events.
-- On Net Worth these entries are read-only (a lock icon and "From Portfolio")
-  and aren't part of undo. Manual entries of the item dated before the first
-  activity stay as they are; manual ones after it are replaced when the item
-  is linked (the link dialog says how many).
-- Unlinking keeps the written entries as ordinary manual ones.
+- Preview the item and the manual entries affected before confirming. Only
+  replace entries in completed months with enough data to calculate a value;
+  leave earlier history, incomplete months and other items alone. If the
+  preview changed, require another confirmation. Repeated sync updates the same
+  month-end rows without duplicating them.
+- Generated entries are read-only in the UI and API (including undo and
+  assistant writes). Unlinking makes them ordinary manual entries; it doesn't
+  recover old amounts replaced at link time.
 
 ## Screens
 

@@ -134,7 +134,7 @@ async function updateNetWorthTransaction(transaction, triggeringSessionID) {
     throw new ApiError(400, "No net worth transaction fields to update.");
 
   const [existing] = await querySql(
-    `SELECT nw.netWorthAmt, nwC.netWorthCatType
+    `SELECT nw.netWorthAmt, nw.portfolioAccountID, nwC.netWorthCatType
      FROM ${tableName} nw
        JOIN netWorthCategory nwC
        ON nwC.netWorthCatID = nw.netWorthCatID
@@ -142,6 +142,7 @@ async function updateNetWorthTransaction(transaction, triggeringSessionID) {
     [id]
   );
   if (!existing) throw new ApiError(404, "Net worth transaction not found.");
+  if (existing.portfolioAccountID != null) throw new ApiError(400, "Portfolio entries are read-only.");
 
   // The sign follows the item's type, so a change to the amount is signed for
   // the item the entry is in (or is moving to), and moving an entry to an item
@@ -160,7 +161,9 @@ async function updateNetWorthTransaction(transaction, triggeringSessionID) {
   );
 }
 
-function deleteNetWorthTransaction(id, triggeringSessionID) {
+async function deleteNetWorthTransaction(id, triggeringSessionID) {
+  const [entry] = await querySql(`SELECT portfolioAccountID FROM ${tableName} WHERE netWorthID = ?`, [id]);
+  if (entry?.portfolioAccountID != null) throw new ApiError(400, "Portfolio entries are read-only.");
   return tableDelete(tableName, "netWorthID", id, triggeringSessionID);
 }
 

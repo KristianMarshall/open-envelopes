@@ -1,12 +1,13 @@
 import {
   IconButton,
   ListItem,
+  ListItemButton,
   ListItemText,
   Tooltip,
   Typography,
   alpha,
 } from "@mui/material";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import {
   ExpandLess,
@@ -16,7 +17,7 @@ import {
 import { useState } from "react";
 
 export default function AccountBalance() {
-  const { accounts } = useLoaderData();
+  const { accounts, investmentBalances = [] } = useLoaderData();
   const [viewPending, setViewPending] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
 
@@ -85,6 +86,28 @@ export default function AccountBalance() {
         <ListItem>
           <ListItemText>No accounts setup</ListItemText>
         </ListItem>
+      )}
+      {isOpen && investmentBalances.length > 0 && (
+        <>
+          <ListItem>
+            <ListItemText
+              primary="Investments"
+              secondary={investmentBalances.every(({ value }) => value != null)
+                ? currencyFormatter.format(investmentBalances.reduce((sum, { value }) => sum + value, 0))
+                : "Total incomplete"}
+            />
+          </ListItem>
+          {investmentBalances.map(({ portfolioAccountID, portfolioAccountName, value }) => (
+            <ListItem key={portfolioAccountID} disablePadding>
+              <ListItemButton component={Link} nativeButton={false} to={`/portfolio?account=${portfolioAccountID}`}>
+                <ListItemText primary={portfolioAccountName} />
+                <Typography variant="body2">
+                  {value == null ? "Incomplete" : currencyFormatter.format(value)}
+                </Typography>
+              </ListItemButton>
+            </ListItem>
+          ))}
+        </>
       )}
       <ListItem>
         <ListItemText />

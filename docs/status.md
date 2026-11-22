@@ -4,6 +4,8 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 
 ## In progress
 
+- **Portfolio tracker**: CAD cash ledger, CAD/USD securities, cached prices and month-end Net Worth sync. First milestone: match Questrade holdings and CAD cash without a budget transaction link. Branch `portfolio-tracker`. [plan](plans/portfolio-tracker.md)
+
 - **Formulas in Budget Config**: storage (`categoryBudgetFormula`, migration 020), formulas on the Budget column and an editor spike (`FormulaBar`, click-to-reference). Branch `claude/budget-formulas-8ea0d1`. [plan](plans/budget-config-formulas.md)
 
 ## Next (agreed or obvious, not started)
@@ -13,7 +15,6 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
-- **Portfolio tracker**, probably its own tab next to Net Worth: pull in stock prices automatically, work out the net worth of the investments, maybe tie them to an envelope. Needs a plan (price source, which holdings model, how it meets the envelope balance) before any work.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 
 ## Parked
