@@ -3045,6 +3045,11 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
     await call(request, "DELETE", "networth/category", { id: itemID });
     await call(request, "DELETE", "portfolio/activity", { ids: Object.values(activityIDs), today });
     await call(request, "DELETE", "portfolio/accounts", { portfolioAccountID: accountID });
+
+    // A deleted account frees its name: a new one with it starts empty
+    const { insertId: newID } = await call(request, "POST", "portfolio/accounts", { portfolioAccountName: "Test Margin" });
+    expect(newID).not.toBe(accountID);
+    await call(request, "DELETE", "portfolio/accounts", { portfolioAccountID: newID });
     const balances = await call(request, "GET", "portfolio/balances");
     expect(balances.map((account) => account.portfolioAccountName)).toEqual(["RRSP", "TFSA"]);
   });

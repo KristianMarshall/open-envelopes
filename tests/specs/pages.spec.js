@@ -122,6 +122,7 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(figure(page, "Total value")).toContainText("$8,942.91");
   await expect(figure(page, "Today")).toContainText("-$16.82");
   await expect(figure(page, "Total gain")).toContainText("-$78.84");
+  await expect(figure(page, "Realized this year")).toContainText("-$35.00");
   await expect(figure(page, "Dividends this year")).toContainText("$21.75");
 
   await expect(row(page, "XEQT.TO iShares Core Equity ETF Portfolio TFSA")).toContainText("$3,633.78");

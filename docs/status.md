@@ -15,6 +15,8 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 ## Ideas (not planned)
 
 - **The assistant knows the page you're on and your screen.** Today it can't tell which page is open or whether it's a phone. With that it could chart or filter the open page's grid when there's room (or offer to move you there, on your OK), and keep everything inline in the chat on a phone, where the panel covers the page.
+- **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section waits until that page stops changing).
+- **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 - **Save each grid's column layout per device** (widths, order, hidden columns) in `localStorage`, so the desktop and the Fold keep their own.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)

@@ -39,7 +39,11 @@ function Stat({ label, value, signed, percent }) {
   );
 }
 
-/** `totals` are `{ value, today, totalGain, dividendsThisYear }` */
+/**
+ * `totals` are `{ value, today, totalGain, realizedThisYear,
+ * dividendsThisYear }`; the realized gain is the sales' gains this year
+ * (part of the total gain)
+ */
 export default function PortfolioStats({ totals }) {
   const { value, today } = totals;
   const todayPercent =
@@ -51,6 +55,11 @@ export default function PortfolioStats({ totals }) {
       <Stat label="Total value" value={value} />
       <Stat label="Today" value={today} signed percent={todayPercent} />
       <Stat label="Total gain" value={totals.totalGain} signed />
+      <Stat
+        label="Realized this year"
+        value={totals.realizedThisYear}
+        signed
+      />
       <Stat label="Dividends this year" value={totals.dividendsThisYear} />
     </>
   );

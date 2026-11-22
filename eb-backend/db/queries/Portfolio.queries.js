@@ -183,20 +183,23 @@ async function loadMarketData(date, connection) {
 /**
  * Creates an account (it needs a name) or renames or hides one (it needs the
  * portfolioAccountID of an account that isn't deleted). A new account with
- * the portfolioAccountID of a deleted one, or the name of one, brings that
- * one back (undoing a delete; the name is unique, deleted accounts included).
+ * the portfolioAccountID of a deleted one brings that one back (undoing a
+ * delete), under the name sent, else its old name.
  */
 async function saveAccount(body, source, isNew) {
   const account = pickColumns(body, accountColumns, {
     required: isNew ? ["portfolioAccountName"] : [],
   });
   if (isNew) {
-    const deleted = await deletedAccount(body, account.portfolioAccountName);
+    const deleted = await deletedAccount(body);
     if (!deleted) return tableInsert("portfolioAccount", account, source);
     const result = await tableUpdate(
       "portfolioAccount",
       {
         ...account,
+        portfolioAccountName:
+          account.portfolioAccountName ??
+          deleted.portfolioAccountName.replace(DELETED_SUFFIX, ""),
         portfolioAccountDeleted: false,
         portfolioAccountID: deleted.portfolioAccountID,
       },
@@ -221,34 +224,45 @@ async function saveAccount(body, source, isNew) {
   );
 }
 
-/** The deleted account a new one's ID or name stands for, if any. */
-async function deletedAccount(body, accountName) {
-  if (body.portfolioAccountID !== undefined) {
-    const accountID = id(body.portfolioAccountID, "Portfolio account");
-    const [found] = await querySql(
-      "SELECT * FROM portfolioAccount WHERE portfolioAccountID = ?;",
-      [accountID]
-    );
-    if (found && !found.portfolioAccountDeleted)
-      throw new ApiError(400, "That investment account already exists.");
-    return found;
-  }
+// What a deleted account's name ends with: " (deleted)", " (deleted 2)", ...
+const DELETED_SUFFIX = / \(deleted( \d+)?\)$/;
+
+/** The deleted account a new one's ID stands for, if any. */
+async function deletedAccount(body) {
+  if (body.portfolioAccountID === undefined) return undefined;
+  const accountID = id(body.portfolioAccountID, "Portfolio account");
   const [found] = await querySql(
-    `SELECT * FROM portfolioAccount
-     WHERE portfolioAccountName = ? AND portfolioAccountDeleted;`,
-    [accountName]
+    "SELECT * FROM portfolioAccount WHERE portfolioAccountID = ?;",
+    [accountID]
   );
+  if (found && !found.portfolioAccountDeleted)
+    throw new ApiError(400, "That investment account already exists.");
   return found;
+}
+
+// The name a deleted account gets, so its old one can be used again (as
+// budget accounts do, `endedAccountName` in Account.queries.js)
+async function deletedAccountName(accountName) {
+  const base = accountName.slice(0, 200);
+  for (let n = 1; ; n++) {
+    const candidate = `${base} (deleted${n > 1 ? ` ${n}` : ""})`;
+    const [other] = await querySql(
+      "SELECT 1 FROM portfolioAccount WHERE portfolioAccountName = ?;",
+      [candidate]
+    );
+    if (!other) return candidate;
+  }
 }
 
 /**
  * Deletes an account, which only marks it (its activities stay for the
- * ledger). An account linked to a Net Worth item must be unlinked first.
+ * ledger) and renames it "<name> (deleted)", so a new account can have its
+ * name. An account linked to a Net Worth item must be unlinked first.
  */
 async function deleteAccount(body, source) {
   const accountID = id(body?.portfolioAccountID, "Portfolio account");
   const [existing] = await querySql(
-    `SELECT netWorthCatID FROM portfolioAccount
+    `SELECT netWorthCatID, portfolioAccountName FROM portfolioAccount
      WHERE portfolioAccountID = ? AND NOT portfolioAccountDeleted;`,
     [accountID]
   );
@@ -260,7 +274,13 @@ async function deleteAccount(body, source) {
     );
   return tableUpdate(
     "portfolioAccount",
-    { portfolioAccountID: accountID, portfolioAccountDeleted: true },
+    {
+      portfolioAccountID: accountID,
+      portfolioAccountName: await deletedAccountName(
+        existing.portfolioAccountName
+      ),
+      portfolioAccountDeleted: true,
+    },
     "portfolioAccountID",
     source
   );
@@ -642,6 +662,7 @@ function accountSummary(account, activities, date, market, securities) {
     value: current.value,
     today,
     totalGain: totalGain(current),
+    realizedThisYear: current.realized[date.slice(0, 4)] ?? 0,
     dividendsThisYear: current.dividends[date.slice(0, 4)] ?? 0,
   };
   return { totals, holdings };

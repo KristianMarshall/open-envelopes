@@ -219,7 +219,7 @@ routes and the Net Worth sync:
 ## Screens
 
 - **Portfolio page:** summary at the top (total value in CAD, change today,
-  total gain, dividends this year) with an account filter; a value-over-time
+  total gain, realized this year, dividends this year) with an account filter; a value-over-time
   chart (stacked by account) and an allocation donut (by holding); the
   holdings grid (symbol, name, account, shares, average cost, price, value,
   gain $ and %); the activity grid (date, account, type, symbol, shares,
@@ -255,7 +255,7 @@ files); phase 3 starts once phase 1 is merged and can run beside 2 and 4.
 
 **Out of v1:** CSV import of a broker's history, the assistant's tools
 (read: holdings and value; write: activities), the envelope link, tax
-reports (realized gains per year are shown, nothing more), USD cash held in
+reports (probably never: on the board's ideas only in case a user asks; realized gains per year are shown, nothing more), USD cash held in
 an account, and stock splits.
 
 **Known gap: stock splits.** Entering a split as a sell and a buy would book a
@@ -276,7 +276,7 @@ Gathered from trying the page; to be built together once the feedback is in.
    tooltip with both rates). `activityAmountManual` goes, with a migration for
    the rows that have it. Not the fee for the spread: Fee is in USD and part
    of the per-share average cost, and commission and spread would be mixed.
-2. **Deleted investment accounts free their name,** as budget accounts do
+2. **Done.** **Deleted investment accounts free their name,** as budget accounts do
    (renamed "X (deleted)"): a new account with the old name starts empty
    instead of bringing back the old one and its history. Undo still restores
    by ID.
@@ -288,7 +288,7 @@ Gathered from trying the page; to be built together once the feedback is in.
    works out to as the fields change (the phone dialog already does).
 5. **Escape on a new unsaved row** leaves an empty row until a reload (nothing
    is saved). Check Envelope Transfer, which adds rows the same way.
-6. **Realized gains per year** are worked out (`ledger.realized`) but only
+6. **Done:** "Realized this year" beside the other figures. **Realized gains per year** are worked out (`ledger.realized`) but only
    added into the account's gain; the page doesn't show them per year yet.
 7. **User guide:** a Portfolio section with screenshots, once the feature
    stops changing.

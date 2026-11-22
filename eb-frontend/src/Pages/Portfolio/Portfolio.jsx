@@ -95,6 +95,7 @@ export default function Portfolio() {
     value: sumOrNull(shownAccounts, "value"),
     today: sumOrNull(shownAccounts, "today"),
     totalGain: sumOrNull(shownAccounts, "totalGain"),
+    realizedThisYear: sumOrNull(shownAccounts, "realizedThisYear"),
     dividendsThisYear: sumOrNull(shownAccounts, "dividendsThisYear"),
   };
   const reasons = incompleteReasons(holdingRows, shownActivities, date);
@@ -158,7 +159,7 @@ export default function Portfolio() {
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(4, auto)" },
+            gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(5, auto)" },
             columnGap: { xs: 2, sm: 4 },
             rowGap: 1,
             mr: { sm: "auto" },
