@@ -11,52 +11,76 @@
     - button "Add Account"
   - grid:
     - rowgroup:
-      - row "Account Name Starting Balance Hidden":
+      - row "Account Name Investment Starting Balance Hidden Net Worth":
         - columnheader "Account Name"
+        - columnheader "Investment"
         - columnheader "Starting Balance"
         - columnheader "Hidden"
+        - columnheader "Net Worth"
         - columnheader
     - rowgroup:
-      - row "Chequing no Delete":
-        - gridcell "Chequing"
-        - gridcell
-        - gridcell "no":
-          - img "no"
-        - gridcell "Delete":
-          - button "Delete"
-      - row "Savings no Delete":
-        - gridcell "Savings"
-        - gridcell
-        - gridcell "no":
-          - img "no"
-        - gridcell "Delete":
-          - button "Delete"
-      - row "Cash no Delete":
+      - row "Cash An account's kind can't change once it has history. no Delete":
         - gridcell "Cash"
+        - gridcell "An account's kind can't change once it has history.":
+          - checkbox "Investment account" [disabled]
         - gridcell
         - gridcell "no":
           - img "no"
+        - gridcell
         - gridcell "Delete":
           - button "Delete"
-      - row "Old Credit Card yes Delete":
+      - row "Chequing An account's kind can't change once it has history. no Delete":
+        - gridcell "Chequing"
+        - gridcell "An account's kind can't change once it has history.":
+          - checkbox "Investment account" [disabled]
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell
+        - gridcell "Delete":
+          - button "Delete"
+      - row "Old Credit Card An account's kind can't change once it has history. yes Delete":
         - gridcell "Old Credit Card"
+        - gridcell "An account's kind can't change once it has history.":
+          - checkbox "Investment account" [disabled]
         - gridcell
         - gridcell "yes":
           - img "yes"
+        - gridcell
         - gridcell "Delete":
           - button "Delete"
-  - paragraph: 1–4 of 4
+      - row "Savings An account's kind can't change once it has history. no Delete":
+        - gridcell "Savings"
+        - gridcell "An account's kind can't change once it has history.":
+          - checkbox "Investment account" [disabled]
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell
+        - gridcell "Delete":
+          - button "Delete"
+      - row "RRSP An account's kind can't change once it has history. no Net Worth link Delete":
+        - gridcell "RRSP"
+        - gridcell "An account's kind can't change once it has history.":
+          - checkbox "Investment account" [checked] [disabled]
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell
+        - gridcell "Net Worth link Delete":
+          - button "Net Worth link"
+          - button "Delete"
+      - row "TFSA An account's kind can't change once it has history. no Net Worth link Delete":
+        - gridcell "TFSA"
+        - gridcell "An account's kind can't change once it has history.":
+          - checkbox "Investment account" [checked] [disabled]
+        - gridcell
+        - gridcell "no":
+          - img "no"
+        - gridcell
+        - gridcell "Net Worth link Delete":
+          - button "Net Worth link"
+          - button "Delete"
+  - paragraph: 1–6 of 6
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]
-  - region "Investment accounts":
-    - heading "Investment accounts" [level=2]
-    - button "Add investment account"
-    - list:
-      - listitem:
-        - text: RRSP
-        - button "Edit RRSP": Edit
-        - button "Net Worth link for RRSP": Link to Net Worth
-      - listitem:
-        - text: TFSA
-        - button "Edit TFSA": Edit
-        - button "Net Worth link for TFSA": Link to Net Worth

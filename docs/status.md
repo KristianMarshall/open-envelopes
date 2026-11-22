@@ -4,7 +4,7 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 
 ## In progress
 
-- **Portfolio tracker**: merged into `dev` (not pushed yet). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync, inline activity editing, Settings > Investment accounts and the Accounts panel's Investments section. First milestone: match a Questrade statement (the user's check). No budget transaction link in v1. [plan](plans/portfolio-tracker.md), [handoff](plans/portfolio-tracker-handoff.md)
+- **Portfolio tracker**: merged into `dev` (not pushed yet). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync. Activities are entered inline (a trade's CAD amount works itself out from shares, price, fee and the day's USD/CAD rate; typing over it overrides), and investment accounts are rows in Settings > Accounts with an Investment box. First milestone: match a Questrade statement (the user's check). No budget transaction link in v1. [plan](plans/portfolio-tracker.md), [handoff](plans/portfolio-tracker-handoff.md)
 - **Formulas in Budget Config**: merged into `dev` (not pushed yet). Formulas on the Budget column, the formula bar, click-to-reference, `PAYCHECK()`/`INCOME()`, dependents and the pay saved as one undo step. Left: `GROUP()`, the delete warning, formulas on the Dashboard and phone dialog, saving results changed from another tab. [plan](plans/budget-config-formulas.md)
 - **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers. [plan](plans/grid-charts.md)
 

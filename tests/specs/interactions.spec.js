@@ -3039,11 +3039,12 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
     const formerlyGenerated = entries.find((entry) => entry.netWorthDate === "2022-11-30");
     await call(request, "PATCH", "networth", { netWorthID: formerlyGenerated.netWorthID, netWorthMemo: "Edited" });
 
-    // Leave the data as the seed had it, but for the hidden account
+    // Leave the data as the seed had it (the account is only marked deleted,
+    // so later tests don't see it)
     for (const entry of entries) await call(request, "DELETE", "networth", { id: entry.netWorthID });
     await call(request, "DELETE", "networth/category", { id: itemID });
     await call(request, "DELETE", "portfolio/activity", { ids: Object.values(activityIDs), today });
-    await call(request, "PATCH", "portfolio/accounts", { portfolioAccountID: accountID, portfolioAccountHidden: true });
+    await call(request, "DELETE", "portfolio/accounts", { portfolioAccountID: accountID });
     const balances = await call(request, "GET", "portfolio/balances");
     expect(balances.map((account) => account.portfolioAccountName)).toEqual(["RRSP", "TFSA"]);
   });
@@ -3260,8 +3261,10 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   const byId = (id) => page.locator(`[role="row"][data-id="${id}"]`);
   await page.goto("/settings/accounts");
   // Budget accounts come first, then the investment ones; the box is read-only
-  const names = await page.locator('[role="row"][data-id] [data-field="accountName"]').allTextContents();
-  expect(names).toEqual(["Cash", "Chequing", "Old Credit Card", "Savings", "RRSP", "TFSA"]);
+  // (a retrying assertion: the page may still be loading)
+  await expect(page.locator('[role="row"][data-id] [data-field="accountName"]')).toHaveText([
+    "Cash", "Chequing", "Old Credit Card", "Savings", "RRSP", "TFSA",
+  ]);
   await expect(byId("investment-1").getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
   await expect(byId("account-1").getByRole("button", { name: "Net Worth link" })).toHaveCount(0);
 
