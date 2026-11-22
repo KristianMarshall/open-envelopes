@@ -14,6 +14,10 @@ const mainTheme = {
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // The charts and pivot panels' section headings (Fields, Rows, ...)
+        // sit in a native <button> that MUI X gives no colour, so it keeps the
+        // browser's button text colour: black on the dark theme
+        ".MuiDataGrid-collapsibleTrigger": { color: "inherit" },
         body: {
           //TODO: need to clean up scrollbar look and fix for mobile
           scrollbarColor: "#6b6b6b #2b2b2b",
