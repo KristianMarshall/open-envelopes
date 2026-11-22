@@ -21,6 +21,9 @@
   - link "Investment accounts":
     - /url: /settings/accounts
   - heading "Value" [level=6]
+  - group "Chart style":
+    - button "Stacked" [pressed]
+    - button "Lines"
   - group "Time range":
     - button "6M"
     - button "1Y" [pressed]

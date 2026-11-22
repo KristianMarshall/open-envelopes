@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   allocationSlices,
   holdingRowsOf,
+  spanChange,
   sumOrNull,
   totalRowOf,
 } from "./portfolioData";
@@ -62,4 +63,29 @@ test("allocation has a slice per symbol and one for cash", () => {
 test("allocation is unavailable while a holding has no value", () => {
   const rows = holdingRowsOf(accounts, [{ ...holdings[0], value: null }]);
   expect(allocationSlices(rows)).toBeNull();
+});
+
+test("spanChange: the total's change between the span's first and last points", () => {
+  const twoAccounts = [{ portfolioAccountID: 1 }, { portfolioAccountID: 2 }];
+  const history = [
+    { date: "2022-10-01", account1: 100, account2: 0 },
+    { date: "2022-10-02", account1: 110, account2: 5.1 },
+    { date: "2022-10-03", account1: 120, account2: 30.2 },
+    { date: "2022-10-04", account1: null, account2: 30 },
+  ];
+  // Dragged right to left: the same span
+  const span = spanChange(history, twoAccounts, "2022-10-03", "2022-09-30");
+  expect(span).toMatchObject({
+    from: "2022-10-01",
+    to: "2022-10-03",
+    change: 50.2,
+  });
+  expect(span.percent).toBeCloseTo(0.502);
+  // One point is no span; an unknown value is no change
+  expect(
+    spanChange(history, twoAccounts, "2022-10-02", "2022-10-02"),
+  ).toBeNull();
+  expect(
+    spanChange(history, twoAccounts, "2022-10-02", "2022-10-04"),
+  ).toBeNull();
 });

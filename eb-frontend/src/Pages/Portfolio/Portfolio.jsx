@@ -25,7 +25,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { Refresh, Settings } from "@mui/icons-material";
+import {
+  Refresh,
+  Settings,
+  ShowChart,
+  StackedLineChart,
+} from "@mui/icons-material";
 import { DateTime } from "luxon";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import { routes } from "../../Routes/routes";
@@ -61,14 +66,23 @@ function incompleteReasons(holdingRows, activities, date) {
 }
 
 export default function Portfolio() {
-  const { accounts, securities, activities, holdings, history, date, pricesAt } =
-    useLoaderData();
+  const {
+    accounts,
+    securities,
+    activities,
+    holdings,
+    history,
+    date,
+    pricesAt,
+  } = useLoaderData();
   const { revalidate } = useRevalidator();
   const [params, setParams] = useSearchParams();
   const isWide = usePageMediaQuery("up", "md");
   const isSmall = usePageMediaQuery("down", "sm");
   const [tab, setTab] = useState("holdings");
   const [range, setRange] = useState("1Y");
+  // The value chart: stacked areas (the total) or a line per account
+  const [stacked, setStacked] = useState(true);
 
   const hasSecurities = activities.some((row) => row.securityID);
   const { refreshing, failed, error, refresh } = usePriceRefresh(
@@ -253,13 +267,31 @@ export default function Portfolio() {
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Stack
-            direction="row"
-            sx={{ alignItems: "center", justifyContent: "space-between" }}
-          >
-            <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+            <Typography
+              variant="subtitle1"
+              sx={{ fontWeight: "bold", mr: "auto" }}
+            >
               Value
             </Typography>
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={stacked}
+              onChange={(_event, value) => value !== null && setStacked(value)}
+              aria-label="Chart style"
+            >
+              <Tooltip title="Stacked (the total)">
+                <ToggleButton value aria-label="Stacked">
+                  <StackedLineChart fontSize="small" />
+                </ToggleButton>
+              </Tooltip>
+              <Tooltip title="A line per account">
+                <ToggleButton value={false} aria-label="Lines">
+                  <ShowChart fontSize="small" />
+                </ToggleButton>
+              </Tooltip>
+            </ToggleButtonGroup>
             <ToggleButtonGroup
               size="small"
               exclusive
@@ -279,6 +311,7 @@ export default function Portfolio() {
               accounts={shownAccounts}
               history={shownHistory}
               height={isSmall ? 220 : 300}
+              stacked={stacked}
             />
           ) : (
             <Typography variant="body2" sx={{ color: "text.secondary", mt: 2 }}>
@@ -313,7 +346,10 @@ export default function Portfolio() {
             value="holdings"
             label={`Holdings (${holdingRows.filter((row) => !row.isCash).length})`}
           />
-          <Tab value="activity" label={`Activity (${shownActivities.length})`} />
+          <Tab
+            value="activity"
+            label={`Activity (${shownActivities.length})`}
+          />
         </Tabs>
         {tab === "holdings" ? (
           <>

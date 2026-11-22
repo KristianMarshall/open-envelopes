@@ -1,12 +1,24 @@
-// The Portfolio page's charts: value over time (stacked by account) and the
-// allocation donut (by holding, plus cash).
-import { Box, Stack, Typography } from "@mui/material";
-import { LineChart, PieChart } from "#mui-x/charts";
+// The Portfolio page's charts: value over time (stacked by account, or a
+// line per account) and the allocation donut (by holding, plus cash).
+// Dragging across the value chart shows the change over that span (MUI's
+// brush).
+import { DateTime } from "luxon";
+import { Box, Stack, Typography, useTheme } from "@mui/material";
+import {
+  ChartsBrushOverlay,
+  LineChart,
+  PieChart,
+  useBrush,
+  useDrawingArea,
+  useXScale,
+} from "#mui-x/charts";
 import {
   compactCurrencyFormatter,
   currencyFormatter,
   currencyFormatterNoCents,
 } from "../../utils/common";
+import { spanChange } from "./portfolioData";
+import { formatPercent, formatSignedCad } from "./portfolioFormat";
 
 const ACCOUNT_COLOURS = ["#4292c6", "#41ab5d", "#ef8a3c", "#9e6ad3"];
 const SLICE_COLOURS = [
@@ -23,12 +35,59 @@ const CASH_COLOUR = "#8c8c8c";
 const monthLabel = (date) =>
   date.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 
+const shortDate = (iso) =>
+  DateTime.fromISO(iso).toLocaleString(DateTime.DATE_MED);
+
 /**
- * The accounts' values, stacked, one point a day. `history` is the API's:
+ * While the chart is being dragged across: the change in the total over the
+ * span, written above it ("Oct 3, 2022 – Dec 20, 2022: +$1,234.00 (+5.2%)").
+ */
+function BrushChange({ accounts, history }) {
+  const brush = useBrush();
+  const xScale = useXScale();
+  const { left, top, width } = useDrawingArea();
+  const theme = useTheme();
+  if (!brush) return null;
+  const isoAt = (x) => DateTime.fromJSDate(xScale.invert(x)).toISODate();
+  const span = spanChange(
+    history,
+    accounts,
+    isoAt(brush.start.x),
+    isoAt(brush.current.x),
+  );
+  if (!span) return null;
+  const text = `${shortDate(span.from)} – ${shortDate(span.to)}: ${formatSignedCad(span.change)}${
+    span.percent == null ? "" : ` (${formatPercent(span.percent)})`
+  }`;
+  // Centred over the span, kept inside the plot
+  const middle = (brush.start.x + brush.current.x) / 2;
+  const x = Math.min(Math.max(middle, left + 150), left + width - 150);
+  return (
+    <text
+      x={x}
+      y={top + 16}
+      textAnchor="middle"
+      fontSize={13}
+      fontWeight="bold"
+      fill={
+        span.change < 0 ? theme.palette.error.main : theme.palette.success.main
+      }
+      stroke={theme.palette.background.paper}
+      strokeWidth={4}
+      paintOrder="stroke"
+    >
+      {text}
+    </text>
+  );
+}
+
+/**
+ * The accounts' values, one point a day: stacked areas (the total), or a
+ * line per account when not `stacked`. `history` is the API's:
  * `{ date, account<ID>: value or null }`; a day with no value (incomplete)
  * is left out of the account's area.
  */
-export function ValueChart({ accounts, history, height }) {
+export function ValueChart({ accounts, history, height, stacked }) {
   const dataset = history.map((point) => ({
     ...point,
     date: new Date(`${point.date}T00:00:00`),
@@ -52,8 +111,8 @@ export function ValueChart({ accounts, history, height }) {
         label: account.portfolioAccountName,
         color:
           ACCOUNT_COLOURS[account.portfolioAccountID % ACCOUNT_COLOURS.length],
-        area: true,
-        stack: "total",
+        area: stacked,
+        stack: stacked ? "total" : undefined,
         showMark: false,
         curve: "monotoneX",
         valueFormatter: (value) =>
@@ -61,7 +120,11 @@ export function ValueChart({ accounts, history, height }) {
       }))}
       hideLegend={accounts.length < 2}
       slotProps={{ legend: { direction: "horizontal" } }}
-    />
+      brushConfig={{ enabled: true }}
+    >
+      <ChartsBrushOverlay />
+      <BrushChange accounts={accounts} history={history} />
+    </LineChart>
   );
 }
 

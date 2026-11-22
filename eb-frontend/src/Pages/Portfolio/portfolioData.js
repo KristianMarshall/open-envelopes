@@ -75,8 +75,43 @@ export function allocationSlices(rows) {
       );
   }
   const slices = [...bySymbol]
-    .map(([symbol, cents]) => ({ id: symbol, label: symbol, value: cents / 100 }))
+    .map(([symbol, cents]) => ({
+      id: symbol,
+      label: symbol,
+      value: cents / 100,
+    }))
     .sort((a, b) => b.value - a.value);
   if (cash > 0) slices.push({ id: "cash", label: "Cash", value: cash / 100 });
   return slices.filter((slice) => slice.value > 0);
+}
+
+/**
+ * The change in the accounts' total value between two dates of the value
+ * chart's history (the brush): the nearest points at or inside the span.
+ * Null when the span holds fewer than two points or a total isn't known.
+ * Deposits and withdrawals in the span count as change.
+ */
+export function spanChange(history, accounts, fromDate, toDate) {
+  const [first, last] =
+    fromDate <= toDate ? [fromDate, toDate] : [toDate, fromDate];
+  const points = history.filter(
+    (point) => point.date >= first && point.date <= last,
+  );
+  if (points.length < 2) return null;
+  const total = (point) =>
+    sumOrNull(
+      accounts.map((account) => ({
+        value: point[`account${account.portfolioAccountID}`],
+      })),
+      "value",
+    );
+  const start = total(points[0]);
+  const end = total(points.at(-1));
+  if (start == null || end == null) return null;
+  return {
+    from: points[0].date,
+    to: points.at(-1).date,
+    change: Math.round((end - start) * 100) / 100,
+    percent: start ? (end - start) / start : null, // a fraction
+  };
 }

@@ -292,10 +292,10 @@ Gathered from trying the page; to be built together once the feedback is in.
    added into the account's gain; the page doesn't show them per year yet.
 7. **User guide:** a Portfolio section with screenshots, once the feature
    stops changing.
-8. **Value chart: lines or stacked.** A switch beside the 6M/1Y/ALL buttons:
+8. **Done.** **Value chart: lines or stacked.** A switch beside the 6M/1Y/ALL buttons:
    stacked areas (the total, as now) or a line per account (how the accounts
    do against each other).
-9. **Value chart: brush.** Dragging across the chart selects a span and
+9. **Done** (the change counts deposits and withdrawals in the span). **Value chart: brush.** Dragging across the chart selects a span and
    shows the change between its two dates (MUI's `brushConfig` and
    `useBrush`, like the brush demo).
 10. **The first milestone** (the user): match a Questrade statement; try it on

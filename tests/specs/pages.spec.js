@@ -156,6 +156,26 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(page.getByRole("columnheader", { name: "Settlement date" })).toBeVisible();
 });
 
+test("portfolio value chart: lines or stacked, and dragging shows the change", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/portfolio");
+  const lines = page.getByRole("button", { name: "Lines" });
+  await lines.click();
+  await expect(lines).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Stacked" })).toHaveAttribute("aria-pressed", "false");
+
+  // The change shows while dragging and goes on release
+  const chart = page.locator(".MuiChartsSurface-root").first();
+  const box = await chart.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.3, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, y, { steps: 5 });
+  const change = chart.getByText(/^\w{3} \d+, \d{4} – \w{3} \d+, \d{4}: [+-]?\$[\d,.]+/);
+  await expect(change).toBeVisible();
+  await page.mouse.up();
+  await expect(change).toHaveCount(0);
+});
+
 test("portfolio shows one account from the Accounts panel's link", { tag: "@portfolio" }, async ({ page }) => {
   await page.goto("/");
   const investments = page.getByRole("listitem").filter({ hasText: "Investments" });
