@@ -13,7 +13,14 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
-import { use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  use,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
@@ -31,6 +38,7 @@ import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { apiCallUpdateCategory } from "../../Undo/resources/category";
 import { push } from "../../Undo/undoStack";
+import { changesOf } from "../../Undo/undoResources";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
@@ -47,6 +55,7 @@ import {
   unsupportedFormulaPart,
 } from "./budgetFormula";
 import { insertCellReference } from "./formulaPointMode";
+import { saveBudgets, settleBudgets } from "./budgetDependents";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -94,12 +103,22 @@ const isNewBudgetRow = (row) => Boolean(row.newRow);
 const BUDGET_FIELD = "categoryBudgetFormula";
 // Both stay the same function for the grid's life (see `getters` below)
 const budgetGetter = (value, row) => value ?? row.categoryBudget;
-// A typed number replaces the formula, as in a spreadsheet; a typed formula
-// never gets here (the formula feature stores it itself)
-const budgetSetter = (value, row) =>
-  value === row.categoryBudget
-    ? row
-    : { ...row, categoryBudget: value, categoryBudgetFormula: null };
+// A typed number replaces the formula, as in a spreadsheet, even one that is
+// the formula's own result; a typed formula never gets here (the formula
+// feature stores it itself)
+const budgetSetter = (value, row) => ({
+  ...row,
+  categoryBudget: value,
+  categoryBudgetFormula: null,
+});
+// An empty budget is not a number: the edit is refused, as it was before
+const budgetParser = (text) =>
+  String(text).trim() === "" ? NaN : Number(String(text).replace(/[$,]/g, ""));
+// What the formula functions above read, and the id of the row for the
+// dependents (see budgetDependents.js)
+const BUDGET_ROWS = { field: BUDGET_FIELD, getRowId: getBudgetRowId };
+// Available to Budget: its budget is the pay, its frequency how often
+const PAY_CATEGORY_ID = 1;
 
 // The formula feature isn't in the grid unless it is handed over
 const FEATURE_DEPENDENCIES = { formula: formulaFeature };
@@ -179,6 +198,16 @@ export function BudgetSettings() {
     }),
     [paychequeBudget, paychequeLength],
   );
+
+  // The grid takes new formula functions in its own effect and works every
+  // formula out again there; this effect runs after it (a parent's effects
+  // follow its children's), so what waits here sees the new results.
+  const functionsAppliedRef = useRef([]);
+  useEffect(() => {
+    functionsAppliedRef.current.splice(0).forEach((resolve) => resolve());
+  }, [formulaFunctions]);
+  const whenFunctionsApplied = () =>
+    new Promise((resolve) => functionsAppliedRef.current.push(resolve));
 
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
@@ -260,25 +289,182 @@ export function BudgetSettings() {
   }
 
   // A formula's result is worked out by the grid, so the row goes into the
-  // grid first and the result is read back. It is saved as the budget, rounded
-  // to cents; a result that isn't a number (a circular reference, dividing by
-  // zero, a reference to an envelope that is gone) puts the old row back and
-  // refuses the save, as an invalid amount is.
-  async function withFormulaResult(row, originalRow) {
+  // grid first and the result is read back (the grid works it out as the row
+  // goes in). It is saved as the budget, rounded to cents; a result that isn't
+  // a number (a circular reference, dividing by zero, a reference to an
+  // envelope that is gone) puts the old row back and refuses the save, as an
+  // invalid amount is.
+  function withFormulaResult(row, originalRow) {
     const unsupported = unsupportedFormulaPart(row.categoryBudgetFormula);
     if (unsupported) throw new Error(unsupported);
     apiRef.current.updateRows([row]);
-    // Let the grid's formula pass run before the result is read
-    await new Promise((resolve) => setTimeout(resolve, 0));
     try {
       const result = gridCellFormulaResultSelector(apiRef, {
         id: getBudgetRowId(row),
         field: BUDGET_FIELD,
       });
-      return { ...row, categoryBudget: budgetFromFormulaResult(result) };
+      const withResult = {
+        ...row,
+        categoryBudget: budgetFromFormulaResult(result),
+      };
+      // A new object, so the Monthly column and what reads it follow
+      apiRef.current.updateRows([withResult]);
+      return withResult;
     } catch (error) {
       apiRef.current.updateRows([originalRow]);
       throw error;
+    }
+  }
+
+  // The envelopes that depend on a changed budget have a new result, which is
+  // saved as their budget too (one request each, in parallel) and told to the
+  // user when it fails; they go back to their stored budget in the grid.
+  async function saveChangedBudgets(changes) {
+    const { saved, failed } = await saveBudgets(
+      apiRef,
+      changes,
+      apiCallUpdateCategory,
+    );
+    if (failed.length > 0)
+      setSnackbar({
+        children: `Couldn't save ${failed.length} ${failed.length === 1 ? "budget" : "budgets"} from their formulas.`,
+        severity: "error",
+      });
+    return saved;
+  }
+
+  // Saves an edited envelope and the formulas that depend on it, as one undo
+  // step. Nothing is saved when the edit's own formula doesn't work out or
+  // the formulas never settle ("Circular reference").
+  async function saveEnvelope(updatedRow, originalRow) {
+    let row = updatedRow;
+    if (isFormula(row.categoryBudgetFormula))
+      row = withFormulaResult(row, originalRow);
+    else apiRef.current.updateRows([row]);
+    let changes;
+    try {
+      changes = settleBudgets(apiRef, BUDGET_ROWS);
+    } catch (error) {
+      apiRef.current.updateRows([originalRow]);
+      throw error;
+    }
+    let savedRow;
+    try {
+      savedRow = await updateCategory(row);
+    } catch (error) {
+      apiRef.current.updateRows([
+        originalRow,
+        ...changes.map((change) => change.before),
+      ]);
+      throw error;
+    }
+    const saved = await saveChangedBudgets(changes);
+    if (saved.length === 0) history.recordSave(savedRow, originalRow);
+    else
+      history.recordSaveMany([
+        [savedRow, originalRow],
+        ...saved.map((change) => [change.after, change.before]),
+      ]);
+    return savedRow;
+  }
+
+  // The stored budgets that differ from what the formulas work out to (the
+  // Dashboard changed a budget, an envelope was deleted, ...) are saved
+  // quietly, with no undo step, and the user is told.
+  async function saveDrift() {
+    let changes;
+    try {
+      changes = settleBudgets(apiRef, BUDGET_ROWS);
+    } catch (error) {
+      setSnackbar({ children: error.message, severity: "error" });
+      return;
+    }
+    if (changes.length === 0) return;
+    const saved = await saveChangedBudgets(changes);
+    if (saved.length > 0)
+      setSnackbar({
+        children:
+          saved.length === 1
+            ? "Updated 1 budget from its formula"
+            : `Updated ${saved.length} budgets from their formulas`,
+        severity: "info",
+      });
+  }
+  // Once when the page opens
+  const checkDriftOnLoad = useEffectEvent(() => saveDrift());
+  useEffect(() => {
+    checkDriftOnLoad();
+  }, []);
+
+  // The sidebar's pay (Available to Budget): saved, then the formulas that use
+  // INCOME() or PAYCHECK() are worked out again and saved, all one undo step.
+  // `change` is `{ categoryBudget }` or `{ timeOpID }`.
+  async function savePay(change) {
+    try {
+      const from = {
+        categoryBudget: paychequeBudget,
+        timeOpID: paycheque?.timeOpID,
+      };
+      const to = { ...from, ...change };
+      if (change.categoryBudget !== undefined) {
+        const text = String(change.categoryBudget).trim();
+        to.categoryBudget = text === "" ? NaN : Number(text);
+        if (Number.isNaN(to.categoryBudget))
+          throw new Error("Enter the pay as a number.");
+      }
+      if (
+        to.categoryBudget === from.categoryBudget &&
+        to.timeOpID === from.timeOpID
+      )
+        return;
+      const pay = { categoryID: PAY_CATEGORY_ID };
+      if (to.categoryBudget !== from.categoryBudget)
+        pay.categoryBudget = to.categoryBudget;
+      if (to.timeOpID !== from.timeOpID) pay.timeOpID = to.timeOpID;
+      await apiCallUpdateCategory(pay);
+
+      // The functions change with the pay, once the loader has the new one
+      const functionsChange =
+        to.categoryBudget !== from.categoryBudget ||
+        lengthByTimeOp.get(to.timeOpID) !== paychequeLength;
+      const applied = functionsChange ? whenFunctionsApplied() : undefined;
+      await revalidator.revalidate();
+      await applied;
+
+      let changes;
+      try {
+        changes = settleBudgets(apiRef, BUDGET_ROWS);
+      } catch (error) {
+        await apiCallUpdateCategory({
+          categoryID: PAY_CATEGORY_ID,
+          categoryBudget: from.categoryBudget,
+          timeOpID: from.timeOpID,
+        });
+        revalidator.revalidate();
+        throw error;
+      }
+      const saved = await saveChangedBudgets(changes);
+      push({
+        resource: "category",
+        kind: "payChange",
+        data: {
+          pay: {
+            from: {
+              categoryBudget: from.categoryBudget,
+              timeOpID: from.timeOpID,
+            },
+            to: { categoryBudget: to.categoryBudget, timeOpID: to.timeOpID },
+          },
+          entries: saved.map((one) => ({
+            id: getBudgetRowId(one.after),
+            row: { ...one.after },
+            changes: changesOf("category", one.after, one.before),
+          })),
+        },
+      });
+    } catch (error) {
+      console.warn(error);
+      setSnackbar({ children: error.message, severity: "error" });
     }
   }
 
@@ -344,6 +530,9 @@ export function BudgetSettings() {
         { gridRowID: getBudgetRowId(row), _action: "delete" },
       ]);
       revalidator.revalidate();
+      // Formulas that referred to it are errors now and keep their budget; any
+      // other result that changed is saved
+      saveDrift();
     } catch (error) {
       if (error.errorCode === 10) {
         setSelectedRow(row);
@@ -398,13 +587,15 @@ export function BudgetSettings() {
       // A typed budget replaces the formula
       const budgetChanged =
         values.categoryBudget !== (original.categoryBudget ?? 0);
-      const saved = await updateCategory({
-        ...original,
-        ...values,
-        ...(budgetChanged && { categoryBudgetFormula: null }),
-      });
+      const saved = await saveEnvelope(
+        {
+          ...original,
+          ...values,
+          ...(budgetChanged && { categoryBudgetFormula: null }),
+        },
+        original,
+      );
       apiRef.current.updateRows([saved]);
-      history.recordSave(saved, original);
     } else {
       const tempID = --nextRowIDRef.current;
       const saved = await updateCategory({
@@ -469,7 +660,7 @@ export function BudgetSettings() {
       type: "string",
       align: "right",
       headerAlign: "right",
-      valueParser: (text) => Number(String(text).replace(/[$,]/g, "")),
+      valueParser: budgetParser,
       // MUI's formula editor needs the grid's own cell editor: a custom one
       // (the calculator in `CurrencyEditCell`) turns it off
       renderEditCell: undefined,
@@ -564,10 +755,7 @@ export function BudgetSettings() {
       <Grid container spacing={2} direction={"row-reverse"}>
         <Grid size={{ xs: 12, lg: 3 }}>
           {!isLarger && (
-            <BudgetSettingsSidebar
-              tableData={sidebarRows}
-              apiCallUpdateCategory={apiCallUpdateCategory}
-            />
+            <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
           )}
         </Grid>
 
@@ -614,12 +802,7 @@ export function BudgetSettings() {
                   groupHistory.recordSave(savedHeader, originalRow);
                   return savedHeader;
                 }
-                const savedRow = await updateCategory(
-                  isFormula(updatedRow.categoryBudgetFormula)
-                    ? await withFormulaResult(updatedRow, originalRow)
-                    : updatedRow,
-                );
-                history.recordSave(savedRow, originalRow);
+                const savedRow = await saveEnvelope(updatedRow, originalRow);
                 revalidator.revalidate();
                 return savedRow;
               } else return originalRow;
@@ -631,10 +814,7 @@ export function BudgetSettings() {
 
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
         <MaterialToolbar />
-        <BudgetSettingsSidebar
-          tableData={sidebarRows}
-          apiCallUpdateCategory={apiCallUpdateCategory}
-        />
+        <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
       </Drawer>
 
       {envelopeDialogRow !== undefined && (

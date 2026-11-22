@@ -192,6 +192,33 @@ test("an edit starts from the open grid's current row", async () => {
   unregister();
 });
 
+describe("a step kind of a resource", () => {
+  test("describe gives the whole label, and runs like any other kind", async () => {
+    const undoCall = vi.fn(async () => {});
+    defineUndoResource("pay", {
+      idField: "payID",
+      ignoreFields: [],
+      save: vi.fn(),
+      restore: vi.fn(),
+      remove: vi.fn(),
+      labels: { one: "pay", many: "pays" },
+      kinds: {
+        change: {
+          verb: "change",
+          describe: ({ entries }) => `change pay and ${entries.length} others`,
+          undo: undoCall,
+          redo: vi.fn(async () => {}),
+          touches: () => [],
+        },
+      },
+    });
+    push({ resource: "pay", kind: "change", data: { entries: [1, 2] } });
+    expect(getState().undoLabel).toBe("change pay and 2 others");
+    expect(await undo()).toEqual({ ok: true, label: "change pay and 2 others" });
+    expect(undoCall).toHaveBeenCalledOnce();
+  });
+});
+
 describe("other tabs' changes", () => {
   test("drop only the steps that touch the row", () => {
     push(edit(1));

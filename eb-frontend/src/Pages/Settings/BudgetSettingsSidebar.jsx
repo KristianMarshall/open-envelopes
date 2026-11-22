@@ -30,7 +30,7 @@ export default function BudgetSettingsSidebar(props) {
   );
 }
 
-function PaySettings({ tableData, apiCallUpdateCategory }) {
+function PaySettings({ tableData, savePay }) {
   const { timeOptions, paycheque } = useLoaderData();
 
   const [frequencyInput, setFrequencyInput] = useState(
@@ -90,12 +90,7 @@ function PaySettings({ tableData, apiCallUpdateCategory }) {
         fullWidth
         value={paychequeInput}
         onChange={(e) => setPaychequeInput(e.target.value)}
-        onBlur={(e) =>
-          apiCallUpdateCategory({
-            categoryID: 1, //Available to budget ie paycheque
-            categoryBudget: e.target.value,
-          })
-        }
+        onBlur={(e) => savePay({ categoryBudget: e.target.value })}
         slotProps={{
           input: {
             startAdornment: <InputAdornment position="start">$</InputAdornment>,
@@ -115,8 +110,7 @@ function PaySettings({ tableData, apiCallUpdateCategory }) {
           fullWidth
           onChange={(e) => {
             setFrequencyInput(e.target.value);
-            apiCallUpdateCategory({
-              categoryID: 1, //Available to budget ie paycheque
+            savePay({
               timeOpID: timeOptions.find(
                 (option) => option.timeOpLength === e.target.value,
               ).timeOpID,
