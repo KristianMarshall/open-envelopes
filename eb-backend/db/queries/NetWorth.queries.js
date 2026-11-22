@@ -7,6 +7,10 @@ const tableName = "netWorth";
 // netWorthAmt is DECIMAL(12, 2)
 const maxAmount = 9999999999.99;
 
+// Entries written by a linked investment account (portfolioAccountID set,
+// see PortfolioNetWorth.queries.js) change only through the Portfolio
+const PORTFOLIO_ENTRY_MESSAGE = "Portfolio entries are read-only.";
+
 function getNetWorth() {
   return querySql(`SELECT * FROM ${tableName}`);
 }
@@ -142,7 +146,8 @@ async function updateNetWorthTransaction(transaction, triggeringSessionID) {
     [id]
   );
   if (!existing) throw new ApiError(404, "Net worth transaction not found.");
-  if (existing.portfolioAccountID != null) throw new ApiError(400, "Portfolio entries are read-only.");
+  if (existing.portfolioAccountID != null)
+    throw new ApiError(400, PORTFOLIO_ENTRY_MESSAGE);
 
   // The sign follows the item's type, so a change to the amount is signed for
   // the item the entry is in (or is moving to), and moving an entry to an item
@@ -162,8 +167,12 @@ async function updateNetWorthTransaction(transaction, triggeringSessionID) {
 }
 
 async function deleteNetWorthTransaction(id, triggeringSessionID) {
-  const [entry] = await querySql(`SELECT portfolioAccountID FROM ${tableName} WHERE netWorthID = ?`, [id]);
-  if (entry?.portfolioAccountID != null) throw new ApiError(400, "Portfolio entries are read-only.");
+  const [entry] = await querySql(
+    `SELECT portfolioAccountID FROM ${tableName} WHERE netWorthID = ?;`,
+    [id]
+  );
+  if (entry?.portfolioAccountID != null)
+    throw new ApiError(400, PORTFOLIO_ENTRY_MESSAGE);
   return tableDelete(tableName, "netWorthID", id, triggeringSessionID);
 }
 

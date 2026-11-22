@@ -13,6 +13,24 @@ const tableName = "netWorthCategory";
 
 const categoryTypes = ["asset", "liability"];
 
+/**
+ * Refuses a change that would break an investment account's link (see
+ * PortfolioNetWorth.queries.js), which needs an active asset: deleting the
+ * item or making it a liability.
+ */
+async function refuseIfLinked(id) {
+  const [linked] = await querySql(
+    `SELECT portfolioAccountID FROM portfolioAccount
+     WHERE netWorthCatID = ? AND NOT portfolioAccountDeleted;`,
+    [id]
+  );
+  if (linked)
+    throw new ApiError(
+      400,
+      "An investment account is linked to this item. Unlink it first."
+    );
+}
+
 function getNetWorthCategory() {
   return querySql(`
   SELECT
@@ -108,6 +126,8 @@ async function updateNetWorthCategory(category, triggeringSessionID) {
     [id]
   );
   if (!existing) throw new ApiError(404, "Net worth category not found.");
+  if (valid.netWorthCatType === "liability" || valid.netWorthCatDeleted)
+    await refuseIfLinked(id);
 
   // Entries are signed by their item's type (assets are 0 or more and
   // liabilities 0 or less), so setting the type re-signs every entry, which
@@ -158,6 +178,7 @@ async function updateNetWorthCategory(category, triggeringSessionID) {
 }
 
 async function deleteNetWorthCategory(id, triggeringSessionID) {
+  await refuseIfLinked(id);
   const [{ entryCount }] = await querySql(
     `SELECT COUNT(*) AS entryCount FROM netWorth WHERE netWorthCatID = ?;`,
     [id]

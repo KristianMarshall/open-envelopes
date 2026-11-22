@@ -1,74 +1,224 @@
-// Backfills saved daily closes without overwriting manual prices.
+// Saves daily closes and USD/CAD rates from the price source
+// (Services/prices.service.js), and prices typed in by hand. A fetched price
+// never replaces a manual one. POST /api/portfolio/refresh calls
+// refreshPrices: each security used by an activity is backfilled from a week
+// before its first activity, then topped up; the page and the Net Worth sync
+// only ever read the saved rows.
 const { DateTime } = require("luxon");
-const { history } = require("../../Services/prices.service");
+const { USD_CAD, history } = require("../../Services/prices.service");
 const { querySql, transactionWrapper } = require("../db");
 const { sendEvent } = require("../../Routes/Events.route");
 
+// Rows per INSERT
+const CHUNK_SIZE = 500;
+// Symbols fetched at once
+const PARALLEL_FETCHES = 3;
+// A fetch starts this many days before the newest saved close, to pick up
+// late corrections
+const OVERLAP_DAYS = 7;
+// A security fetched within this many minutes, with a close no older than
+// STALE_DAYS, isn't fetched again unless the refresh is forced
+const RECENT_MINUTES = 60;
+const STALE_DAYS = 4;
+
 let refreshInFlight;
-const chunkSize = 500;
-function dayBefore(date, days) {
-  return DateTime.fromISO(date).minus({ days }).toISODate();
-}
-async function cacheHistory(symbol, start, end, securityID, currency, source) {
-  const values = await history(symbol, start, end, currency);
-  if (!values.length) throw new Error("No daily closes returned.");
-  await transactionWrapper(async (connection) => {
-    for (let offset = 0; offset < values.length; offset += chunkSize) {
-      const rows = values.slice(offset, offset + chunkSize).map(([date, close]) => [securityID ?? "USD", date, close]);
-      if (securityID == null) {
-        await querySql("INSERT INTO fxRate (rateCurrency, rateDate, rateToCad) VALUES ? ON DUPLICATE KEY UPDATE rateToCad = VALUES(rateToCad)", [rows], connection);
-      } else {
-        await querySql("INSERT INTO securityPrice (securityID, priceDate, priceClose) VALUES ? ON DUPLICATE KEY UPDATE priceClose = IF(priceManual, priceClose, VALUES(priceClose))", [rows], connection);
-      }
-    }
-    if (securityID != null) await querySql("UPDATE security SET securityPricesFetched = UTC_TIMESTAMP() WHERE securityID = ?", [securityID], connection);
-  });
-  sendEvent({ type: "update", table: securityID == null ? "fxRate" : "securityPrice", data: { securityID } }, source);
+
+const daysBefore = (date, days) =>
+  DateTime.fromISO(date).minus({ days }).toISODate();
+
+const earlier = (a, b) => (a < b ? a : b);
+
+/** Saves a security's closes; a manual price on the same date is kept. */
+async function saveCloses(securityID, closes, connection) {
+  for (let offset = 0; offset < closes.length; offset += CHUNK_SIZE) {
+    const rows = closes
+      .slice(offset, offset + CHUNK_SIZE)
+      .map(([date, close]) => [securityID, date, close]);
+    await querySql(
+      `INSERT INTO securityPrice (securityID, priceDate, priceClose)
+       VALUES ?
+       ON DUPLICATE KEY UPDATE
+         priceClose = IF(priceManual, priceClose, VALUES(priceClose));`,
+      [rows],
+      connection
+    );
+  }
+  await querySql(
+    `UPDATE security SET securityPricesFetched = UTC_TIMESTAMP()
+     WHERE securityID = ?;`,
+    [securityID],
+    connection
+  );
 }
 
+/** Saves USD/CAD rates. */
+async function saveRates(closes, connection) {
+  for (let offset = 0; offset < closes.length; offset += CHUNK_SIZE) {
+    const rows = closes
+      .slice(offset, offset + CHUNK_SIZE)
+      .map(([date, rate]) => ["USD", date, rate]);
+    await querySql(
+      `INSERT INTO fxRate (rateCurrency, rateDate, rateToCad) VALUES ?
+       ON DUPLICATE KEY UPDATE rateToCad = VALUES(rateToCad);`,
+      [rows],
+      connection
+    );
+  }
+}
+
+/**
+ * Fetches one job's closes up to `end` and saves them, then tells the open
+ * pages. A job is `{ symbol, start, securityID, currency }`, without a
+ * securityID for the USD/CAD rate.
+ */
+async function fetchAndSave(job, end, source) {
+  const closes = await history(job.symbol, job.start, end, job.currency);
+  if (!closes.length) throw new Error("No daily closes returned.");
+
+  await transactionWrapper(async (connection) => {
+    if (job.securityID == null) await saveRates(closes, connection);
+    else await saveCloses(job.securityID, closes, connection);
+  });
+  const table = job.securityID == null ? "fxRate" : "securityPrice";
+  sendEvent(
+    { type: "update", table, data: { securityID: job.securityID } },
+    source
+  );
+}
+
+/**
+ * The securities that activities up to `date` use, with their first
+ * activity's date, their oldest and newest fetched close, and whether they
+ * were fetched recently. The dates are formatted in SQL, so they compare as
+ * text whatever type an aggregate comes back as.
+ */
+function readUsedSecurities(date) {
+  return querySql(
+    `SELECT s.securityID, s.securitySymbol, s.securityCurrency,
+            DATE_FORMAT(MIN(a.activityDate), '%Y-%m-%d') AS firstDate,
+            DATE_FORMAT((SELECT MIN(p.priceDate) FROM securityPrice p
+                         WHERE p.securityID = s.securityID
+                           AND NOT p.priceManual), '%Y-%m-%d') AS firstPrice,
+            DATE_FORMAT((SELECT MAX(p.priceDate) FROM securityPrice p
+                         WHERE p.securityID = s.securityID
+                           AND NOT p.priceManual), '%Y-%m-%d') AS lastPrice,
+            COALESCE(TIMESTAMPDIFF(MINUTE, s.securityPricesFetched,
+                                   UTC_TIMESTAMP()) < ?, 0) AS recent
+     FROM security s
+     JOIN portfolioActivity a ON a.securityID = s.securityID
+     WHERE a.activityDate <= ?
+     GROUP BY s.securityID
+     ORDER BY s.securityID;`,
+    [RECENT_MINUTES, date]
+  );
+}
+
+/**
+ * The fetch a security needs, or null: a backfill when its closes don't
+ * reach back to its first activity, else a top-up, skipped when it was
+ * fetched recently and isn't stale (unless forced).
+ */
+function securityJob(security, date, force) {
+  const { firstDate, firstPrice, lastPrice } = security;
+  const job = {
+    symbol: security.securitySymbol,
+    securityID: security.securityID,
+    currency: security.securityCurrency,
+  };
+  if (!firstPrice || firstPrice > firstDate)
+    return { ...job, start: daysBefore(firstDate, OVERLAP_DAYS) };
+
+  const fresh = security.recent && lastPrice >= daysBefore(date, STALE_DAYS);
+  if (fresh && !force) return null;
+  return { ...job, start: daysBefore(earlier(lastPrice, date), OVERLAP_DAYS) };
+}
+
+/**
+ * The USD/CAD fetch the USD securities need, or null: a backfill from their
+ * first activity, else a top-up when the newest rate is older than `date`
+ * (or the refresh is forced).
+ */
+async function rateJob(securities, date, force) {
+  const usdDates = securities
+    .filter((security) => security.securityCurrency === "USD")
+    .map((security) => security.firstDate)
+    .sort();
+  if (!usdDates.length) return null;
+
+  const [{ firstRate, lastRate }] = await querySql(
+    `SELECT DATE_FORMAT(MIN(rateDate), '%Y-%m-%d') AS firstRate,
+            DATE_FORMAT(MAX(rateDate), '%Y-%m-%d') AS lastRate
+     FROM fxRate WHERE rateCurrency = 'USD';`
+  );
+  if (!firstRate || firstRate > usdDates[0])
+    return { symbol: USD_CAD, start: daysBefore(usdDates[0], OVERLAP_DAYS) };
+  if (!force && lastRate >= date) return null;
+  return {
+    symbol: USD_CAD,
+    start: daysBefore(earlier(lastRate, date), OVERLAP_DAYS),
+  };
+}
+
+/**
+ * Fetches and saves what the securities in use need, a few symbols at a
+ * time. A symbol that fails is logged and skipped.
+ *
+ * @returns {Promise<{failed: string[]}>} The symbols that failed.
+ */
 async function refresh(date, force, source) {
-  const securities = await querySql(`SELECT s.securityID, s.securitySymbol, s.securityCurrency,
-    DATE_FORMAT(MIN(a.activityDate), '%Y-%m-%d') AS firstDate,
-    DATE_FORMAT((SELECT MIN(p.priceDate) FROM securityPrice p WHERE p.securityID = s.securityID AND NOT p.priceManual), '%Y-%m-%d') AS firstPrice,
-    DATE_FORMAT((SELECT MAX(p.priceDate) FROM securityPrice p WHERE p.securityID = s.securityID AND NOT p.priceManual), '%Y-%m-%d') AS lastPrice,
-    COALESCE(TIMESTAMPDIFF(MINUTE, s.securityPricesFetched, UTC_TIMESTAMP()) < 60, 0) AS recent
-    FROM security s JOIN portfolioActivity a ON a.securityID = s.securityID
-    WHERE a.activityDate <= ? GROUP BY s.securityID ORDER BY s.securityID`, [date]);
-  const jobs = [];
-  for (const { securitySymbol, securityID, securityCurrency, firstDate, firstPrice, lastPrice, recent } of securities) {
-    const backfill = !firstPrice || firstPrice > firstDate;
-    if (!force && !backfill && recent && lastPrice >= dayBefore(date, 4)) continue;
-    const start = backfill ? dayBefore(firstDate, 7) : dayBefore(lastPrice < date ? lastPrice : date, 7);
-    jobs.push({ symbol: securitySymbol, start, securityID, currency: securityCurrency });
-  }
-  const firstUSD = securities.filter((row) => row.securityCurrency === "USD").map((row) => row.firstDate).sort()[0];
-  if (firstUSD) {
-    const [{ firstRate, lastRate }] = await querySql("SELECT DATE_FORMAT(MIN(rateDate), '%Y-%m-%d') AS firstRate, DATE_FORMAT(MAX(rateDate), '%Y-%m-%d') AS lastRate FROM fxRate");
-    const backfill = !firstRate || firstRate > firstUSD;
-    if (force || backfill || lastRate < date) jobs.push({ symbol: "USDCAD=X", start: dayBefore(backfill ? firstUSD : lastRate < date ? lastRate : date, 7) });
-  }
+  const securities = await readUsedSecurities(date);
+  const jobs = securities
+    .map((security) => securityJob(security, date, force))
+    .filter(Boolean);
+  const usdCad = await rateJob(securities, date, force);
+  if (usdCad) jobs.push(usdCad);
+
   const failed = [];
-  for (let index = 0; index < jobs.length; index += 3) {
-    await Promise.all(jobs.slice(index, index + 3).map(async ({ symbol, start, securityID, currency }) => {
-      try {
-        await cacheHistory(symbol, start, date, securityID, currency, source);
-      } catch (error) {
-        console.warn(`Portfolio price refresh failed for ${symbol}: ${error.message}`);
-        failed.push(symbol);
-      }
-    }));
+  for (let index = 0; index < jobs.length; index += PARALLEL_FETCHES) {
+    const batch = jobs.slice(index, index + PARALLEL_FETCHES);
+    await Promise.all(
+      batch.map(async (job) => {
+        try {
+          await fetchAndSave(job, date, source);
+        } catch (error) {
+          console.warn(
+            `Portfolio price refresh failed for ${job.symbol}: ${error.message}`
+          );
+          failed.push(job.symbol);
+        }
+      })
+    );
   }
   return { failed: failed.sort() };
 }
 
+/**
+ * Refreshes the saved prices up to `date`. While one refresh runs, another
+ * call gets the same result instead of fetching again.
+ *
+ * @param {string} date - The user's local date.
+ * @param {boolean} force - Fetch even what was fetched recently.
+ */
 function refreshPrices(date, force, source) {
-  if (!refreshInFlight) refreshInFlight = refresh(date, force, source).finally(() => { refreshInFlight = null; });
+  if (!refreshInFlight)
+    refreshInFlight = refresh(date, force, source).finally(() => {
+      refreshInFlight = null;
+    });
   return refreshInFlight;
 }
 
-async function saveManualPrice(id, date, close, source) {
-  await querySql("INSERT INTO securityPrice (securityID, priceDate, priceClose, priceManual) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE priceClose = VALUES(priceClose), priceManual = 1", [id, date, close]);
-  sendEvent({ type: "update", table: "securityPrice", data: { securityID: id } }, source);
+/** Saves a price typed by hand; fetched prices never replace it. */
+async function saveManualPrice(securityID, date, close, source) {
+  await querySql(
+    `INSERT INTO securityPrice (securityID, priceDate, priceClose, priceManual)
+     VALUES (?, ?, ?, 1)
+     ON DUPLICATE KEY UPDATE priceClose = VALUES(priceClose), priceManual = 1;`,
+    [securityID, date, close]
+  );
+  sendEvent(
+    { type: "update", table: "securityPrice", data: { securityID } },
+    source
+  );
   return { ok: true };
 }
 
