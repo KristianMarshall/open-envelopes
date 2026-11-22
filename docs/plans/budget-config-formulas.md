@@ -1,6 +1,6 @@
 # Formulas in Budget Config
 
-**Status: parked** (2026-11-08). The prototype (`docs/plans/budget-config-formulas-prototype.md`, code on branch `prototype/formulas`) works; its feedback is at the end of that file. Pick up from there.
+**Status: first slice built** (2026-11-21, branch `claude/budget-formulas-8ea0d1`): storage, the grid, evaluation and the editor. What is left is at the end of "First slice". The prototype (`docs/plans/budget-config-formulas-prototype.md`, branch `prototype/formulas`) is reference only.
 
 Goal: a budget can be a formula, kept so it can be changed later. E.g.
 `=12.99 * 1.13` (price plus tax): to raise it to $2.00 before tax, click the
@@ -81,3 +81,43 @@ evaluates formulas; recalculation doesn't need to be live on the server.
 - Whether the Dashboard can share Budget Config's formula engine (its rows
   and fields differ) or needs its own evaluation of the same stored formulas:
   the formula prototype checks.
+
+
+## First slice (2026-11-21)
+
+Built: migration 020 (`categoryBudgetFormula`, also in `setupDatabase.sql`), the column check, the undo body, the Budget column on formulas, saving the evaluated result, the formula bar, click-to-reference, `INCOME()` and `PAYCHECK()`. How it works is in AGENTS.md ("Budget formulas"); this section is what the spike found.
+
+### Row shape: kept the database shape
+
+The formula engine reads a formula's text straight from `row[field]`, so the Budget column sits on `categoryBudgetFormula` with `valueGetter: value ?? row.categoryBudget` and a `valueSetter` that writes a typed number to `categoryBudget` and clears the formula. Rows keep the database's shape, so PATCH, undo (`useUndoGrid`) and SSE (`useSSEvents`) needed no translation (only `categoryBody` passes the new field). MUI's "defines both `allowFormulas` and `valueGetter`" notice is a `console.warn` (`warnOnce` logs at warn level; it fires for a cell that holds a formula), and the e2e fixture fails only on `console.error`, so it is no blocker (it is listed as a warning in the report). Cost: the stored canonical text names the column, `REF(COLUMN("categoryBudgetFormula"), ROW(3))`, so the field name is now part of every saved formula (renaming it later would need a migration), and the autocomplete lists it (`categoryBudgetFormula  Budget`).
+
+Other things found: the `valueGetter`'s 4th argument is the apiRef (`apiRef.current.getRowValue(...)`, which the Monthly column uses to read the evaluated budget), and the column must be `type: "string"` for a typed `=` to reach the editor (the number input drops it; the prototype's observation holds in row edit mode). A fresh database is built from `setupDatabase.sql` and skips the migrations, so the column had to go there too (caught by the e2e run).
+
+### Editor: what to keep
+
+Keep MUI's own editors, all three, plus a small click-to-reference helper, with A1 notation on:
+
+- **A1 notation** (`formulaA1Notation`) is what makes the editor readable: `=B2 / 10` instead of `=REF(COLUMN("categoryBudgetFormula"), ROW(3)) / 10`, the name box says `B3`, the autocomplete inserts column letters, and a typed `B2` is converted to the ID-based reference on commit. The price is a row-number column and column letters in the header (rows count from the top including group headings), so every Budget Config screenshot and ARIA snapshot changes and row names start with a number (the test helpers `row()` allow it). A range (`B2:B5`) is positional, so `unsupportedFormulaPart` refuses `RANGE_REF`, `COLUMN_VALUES`, `ROW_POSITION`, `ANCHOR`, `FIXED` in the stored text.
+- **MUI's floating editor** opens for a cell that already holds a formula in row edit mode (no change to `editMode`): monospace, references coloured, the referenced cells outlined in the same colours, the box grows to two lines as the formula wraps. It does not show a live result.
+- **`FormulaBar`** in the toolbar (desktop only): edits the focused cell as a draft, colours and outlines references, shows the result live (`= 14.6787`, or `#CYCLE!`, `#REF!` as you type) and commits on Enter through `processRowUpdate` (it goes through MUI's paste path, which calls our `processRowUpdate` and `onProcessRowUpdateError`, so a refused formula shows the snackbar). It is one line: a long formula scrolls and the toolbar doesn't grow (wrapping it with CSS clipped it; not pursued).
+- **First formula in a plain cell:** typing `=` into a plain cell in row edit mode gives a plain text input (works, saves, evaluates), but no colours, autocomplete or outlines until the formula is saved and the cell opened again. MUI starts its editor on a typed `=` only through a `cellEditStart` event, which row edit mode doesn't publish. The bar covers this case (select the cell, type in the bar); making the in-cell case work would need `editMode="cell"` for this grid or publishing that event ourselves (private cache). Not done.
+- **Click-to-reference** (`formulaPointMode.js`) is not in MUI's grid editor; this is the least hacky version found. A mouse-down on a cell, while a formula editor has the focus and its caret is after `=`, an operator, `(` or `,`, types the cell's A1 address with `execCommand("insertText")` (MUI's editor treats it as typing, as it does for a paste) and cancels the mouse-down, mouse-up and click. The mouse-up has to be cancelled too: MUI's answer to it moves the focus to the cell, which ends the row edit (first try: the row committed on the click). It works in the floating editor and in the bar. The address is worked out from the public selectors (visible columns, filtered and sorted row ids), the same way MUI numbers them. If MUI's editor internals change, this is the piece to re-check.
+- **Sidebar:** `PAYCHECK()` (Avg Paycheque) and `INCOME()` (monthly income) are custom functions from the *saved* pay (the loader's `paycheque`, made anew only when the pay changes, since the engine recalculates only when a function object is new). Clicking "Monthly Income" or the Avg Paycheque field types the call at the caret, same mechanism; the click doesn't focus or change the field.
+
+### The four feedback points
+
+| Point | Result |
+| --- | --- |
+| Click a cell to reference it | Works in the floating editor and the bar (A1 address typed, referenced cell outlined). Our code on top of MUI, not built in. A click only inserts when a value is expected at the caret. |
+| The box grows while typing | The floating editor grows (wraps to two lines, tested with a long formula). The bar doesn't: one line, scrolls. |
+| Result shown live | In the bar, yes, with error codes. Not in the floating cell editor (it mirrors the text into the bar but the bar's preview runs only for text typed in the bar). |
+| Click the income to reference it | Works as `INCOME()` / `PAYCHECK()` in both editors. |
+
+Screenshots: `/home/kristian/.config/Claude/side-session-notes/local_0d8b728a-f6c3-4283-9b45-b31d878c0ca0/formulas-*.png` (not in the repo).
+
+### What's left
+
+1. **Dependents (the main one).** Editing a budget that other formulas refer to doesn't save them: their displayed value updates (the grid recalculates) but their stored `categoryBudget` stays old until saved again, and Got Paid reads the stored number. Reload shows the evaluated value, so the grid is also the drift detector. Needs the "evaluate everything, diff against stored (rounded) values, save the changes as one undo step" loop from the prototype findings (section 6 there), run after any save that can change a result (budget, frequency, group, delete, add, the sidebar's pay) and once after load; that is also where bulk PATCH and a multi-row undo step come in (`recordSaveMany`). Changing the pay in the sidebar changes what `INCOME()` shows in the grid, not what is stored.
+2. **A budget set without a formula leaves the formula text behind.** The assistant's `update_envelope`, MCP and any API client that sends only `categoryBudget` keep the old formula, and the grid then shows the formula's result instead of the number. Suggested: the backend clears `categoryBudgetFormula` when a PATCH names `categoryBudget` without it (the Budget Config sends both; the Dashboard and sidebar send no formula, which is right for a typed number). Needs a decision, since it changes the API.
+3. `GROUP()`, the delete dialog listing envelopes that use the deleted one, formulas on the Dashboard (its rows lack the budget and frequency), formulas in the phone dialog (typing a number there clears the formula; the bar is hidden in list view), and the first-`=`-in-a-cell editor above.
+4. Re-record Budget Config's screenshots and ARIA snapshot (A1 notation). `settings-accounts` on the inner screen differed by 82 pixels in the runs here; the page isn't touched by this change, so check it on the machine that made the baselines.

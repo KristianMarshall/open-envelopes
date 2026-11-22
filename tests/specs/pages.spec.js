@@ -6,7 +6,8 @@
 const { test, expect } = require("../support/test");
 
 // Rows of grids with selection checkboxes start with the checkbox's label
-const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?${name}\\b`) });
+// Budget Config numbers its rows (A1 notation), so a name may follow a number
+const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?(\\d+ )?${name}\\b`) });
 // The header row is in its own rowgroup, so match the first row with cells
 const firstDataRow = (page) =>
   page.getByRole("grid").getByRole("row").filter({ has: page.getByRole("gridcell") }).first();

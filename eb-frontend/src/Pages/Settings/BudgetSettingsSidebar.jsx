@@ -10,6 +10,7 @@ import {
 import { Box, Stack } from "@mui/system";
 import { useState } from "react";
 import { useLoaderData } from "react-router";
+import { insertOnMouseDown } from "./formulaPointMode";
 import {
   currencyFormatter,
   getCurrencyColour,
@@ -71,6 +72,7 @@ function PaySettings({ tableData, apiCallUpdateCategory }) {
         <Typography variant="h5">Monthly Income</Typography>
         <Typography
           variant="h6"
+          onMouseDown={insertOnMouseDown("INCOME()")}
           sx={{
             color: getCurrencyColour(monthlyIncome),
             fontWeight: "bold",
@@ -84,6 +86,7 @@ function PaySettings({ tableData, apiCallUpdateCategory }) {
         id="pay-amount"
         label="Avg Paycheque"
         variant="filled"
+        onMouseDown={insertOnMouseDown("PAYCHECK()")}
         fullWidth
         value={paychequeInput}
         onChange={(e) => setPaychequeInput(e.target.value)}

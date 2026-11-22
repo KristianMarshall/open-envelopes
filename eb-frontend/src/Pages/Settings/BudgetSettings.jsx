@@ -1,5 +1,7 @@
 import {
+  FormulaBar,
   formulaFeature,
+  GRID_FORMULA_FUNCTIONS,
   GridActionsCell,
   GridActionsCellItem,
   gridCellFormulaResultSelector,
@@ -38,7 +40,13 @@ import useListView, {
 import { budgetListViewColumn } from "./budgetListViewColumn";
 import BudgetEnvelopeDialog from "./BudgetEnvelopeDialog";
 import BudgetGroupDialog from "./BudgetGroupDialog";
-import { budgetFromFormulaResult, isFormula } from "./budgetFormula";
+import {
+  budgetFromFormulaResult,
+  isFormula,
+  payFunctions,
+  unsupportedFormulaPart,
+} from "./budgetFormula";
+import { insertCellReference } from "./formulaPointMode";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -49,6 +57,7 @@ function TableToolbar({ addCategory, addHeader, isListView }) {
         ...(isListView && { px: LIST_VIEW_TOOLBAR_PADDING }),
       }}
     >
+      {!isListView && <FormulaBar style={{ flex: 1 }} />}
       <ToolbarActionButton
         label="Add Group"
         Icon={Add}
@@ -120,6 +129,7 @@ export function BudgetSettings() {
     categories = NO_ROWS,
     categoryGroups = [],
     timeOptions = [],
+    paycheque,
   } = useLoaderData();
   const lengthByTimeOp = useMemo(
     () =>
@@ -154,6 +164,20 @@ export function BudgetSettings() {
             ),
     }),
     [lengthByTimeOp, monthlyTimeOpID],
+  );
+
+  // PAYCHECK() and INCOME() in a budget formula: the pay as saved in the sidebar
+  const paychequeBudget = paycheque?.categoryBudget ?? 0;
+  const paychequeLength = lengthByTimeOp.get(paycheque?.timeOpID);
+  const formulaFunctions = useMemo(
+    () => ({
+      ...GRID_FORMULA_FUNCTIONS,
+      ...payFunctions({
+        paycheque: paychequeBudget,
+        monthlyIncome: monthlyBudget(paychequeBudget, paychequeLength),
+      }),
+    }),
+    [paychequeBudget, paychequeLength],
   );
 
   const revalidator = useRevalidator();
@@ -241,6 +265,8 @@ export function BudgetSettings() {
   // zero, a reference to an envelope that is gone) puts the old row back and
   // refuses the save, as an invalid amount is.
   async function withFormulaResult(row, originalRow) {
+    const unsupported = unsupportedFormulaPart(row.categoryBudgetFormula);
+    if (unsupported) throw new Error(unsupported);
     apiRef.current.updateRows([row]);
     // Let the grid's formula pass run before the result is read
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -545,13 +571,23 @@ export function BudgetSettings() {
           )}
         </Grid>
 
-        <Grid size={{ xs: 12, lg: 9 }}>
+        <Grid
+          size={{ xs: 12, lg: 9 }}
+          onMouseDownCapture={(event) =>
+            insertCellReference(event, apiRef, {
+              budgetField: BUDGET_FIELD,
+              monthlyField: "monthlyBudget",
+            })
+          }
+        >
           <StripedDataGrid
             apiRef={apiRef}
             rows={tableData}
             columns={columns}
             getRowId={getBudgetRowId}
             featureDependencies={FEATURE_DEPENDENCIES}
+            formulaFunctions={formulaFunctions}
+            formulaA1Notation
             //autoPageSize
             autoHeight
             editMode="row"
