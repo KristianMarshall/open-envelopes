@@ -33,10 +33,20 @@ that value fill Net Worth so it no longer has to be typed in by hand.
    stored prices, never Yahoo directly.
 6. **It fills Net Worth.** A portfolio account can be linked to a Net Worth
    item; the app then writes that item's entries (see "Net Worth link").
-7. **No envelope link in v1.** Contributions stay as today: an envelope
-   budgets the money and the transfer to the brokerage is a normal
-   transaction. Revisit once the tracker is in use.
+7. **Deposits and withdrawals are linked to the budget, both ways**
+   (2026-11-22). Money into an investment account is one transaction in a
+   budget account, spent from an envelope (e.g. Investing), and a deposit in
+   the portfolio; entering either side records the other, and editing or
+   deleting one changes both (see "Budget link"). The portfolio's value
+   itself isn't tied to an envelope.
 8. **Its own page,** "Portfolio", in the left menu next to Net Worth.
+9. **Investment accounts in the Accounts panel,** in their own "Investments"
+   section under the budget accounts, with each account's value; not budget
+   money, so not part of Available to Budget. A click opens Portfolio filtered
+   to that account.
+10. **Set up in Settings > Accounts,** a second section "Investment
+    accounts" (add, rename, hide, link to a Net Worth item); the Portfolio
+    page's gear opens it.
 
 ## Data (migrations after the formulas work's 020)
 
@@ -64,6 +74,9 @@ that value fill Net Worth so it no longer has to be typed in by hand.
   is a plain sum.
 - `netWorth.portfolioAccountID` (nullable FK): marks the entries the
   portfolio wrote (see below).
+- `transaction.portfolioAccountID` (nullable FK) and
+  `portfolioActivity.transactionID` (nullable FK, unique): the two sides of a
+  linked deposit or withdrawal (see "Budget link").
 
 All writes go through `tableInsert`/`tableUpdate`/`tableDelete` with a column
 map and `<thing>FromBody`, so SSE, undo resources and the assistant work the
@@ -119,6 +132,26 @@ routes and the Net Worth sync:
   is linked (the link dialog says how many).
 - Unlinking keeps the written entries as ordinary manual ones.
 
+## Budget link
+
+- **From the Portfolio page:** a deposit or withdrawal row (and its phone
+  dialog) has "From budget account" and "Envelope"; filled in, saving makes
+  the transaction too (amount negated, same date, memo "Deposit to TFSA"),
+  in one `transactionWrapper`. Left empty, the deposit stands alone (money
+  that didn't come through the budget, e.g. an employer's RRSP match).
+- **From Transactions:** the Vendor cell's list gets an "Investment accounts"
+  group; picking TFSA marks the transaction as a transfer to it
+  (`transaction.portfolioAccountID`, no vendor) and saving makes the deposit
+  (or the withdrawal, for money coming back). Same on the phone dialog.
+- **Kept in step:** editing the date, the amount or the account on either side
+  updates the other in the same request; deleting either deletes both. One
+  route function does each so the two can't drift, and the assistant's tools
+  get the same behaviour for free. Undo: one step with its own kind
+  (`linkedTransfer` on the transaction resource: it restores or removes both
+  rows), and `touches` names both rows so another tab's change drops it.
+- A linked deposit's amount and date are edited like any other; its type
+  (deposit or withdrawal) follows the sign.
+
 ## Screens
 
 - **Portfolio page:** summary at the top (total value in CAD, change today,
@@ -128,8 +161,13 @@ routes and the Net Worth sync:
   gain $ and %); the activity grid (date, account, type, symbol, shares,
   price, fee, amount, memo), editable inline with undo, bulk delete and SSE.
   Phones (below 600px): cards and a full-screen dialog, as on the other grids.
-- **Accounts dialog** on the page (like Net Worth's settings dialog): add,
-  rename, hide an account, link it to a Net Worth item.
+- **Settings > Accounts, "Investment accounts"** (a second grid under the
+  budget accounts): add, rename, hide an account, link it to a Net Worth
+  item. The Portfolio page's gear links there.
+- **Accounts panel:** an "Investments" section under the budget accounts,
+  each account's value (holdings + cash) and a total.
+- **Holdings** shows a Cash row per account, last, so the grid's total is the
+  accounts' total value (mock-up, 2026-11-22).
 - **Symbol picker:** an autocomplete in the activity's Symbol cell that
   searches Yahoo; picking one adds the security and backfills its prices.
 
@@ -139,15 +177,18 @@ routes and the Net Worth sync:
 | - | ---- | ----- | ------ |
 | 1 | Migration, tables, column maps, routes for accounts and activities (CRUD, bulk delete, restore by ID), `utils/portfolio.js` with unit tests, API tests | Opus | 1.5 days |
 | 2 | `prices.service.js`, backfill and top-up, USD/CAD, search, manual prices, `PRICE_SOURCE=mock` | Opus | 1 day |
-| 3 | Portfolio page: summary, charts, holdings and activity grids, undo resource, accounts dialog, symbol picker, phone cards and dialog | Sonnet | 2 to 2.5 days |
-| 4 | Net Worth link: sync, read-only entries on Net Worth, link dialog | Opus | 1 day |
-| 5 | E2e tests and snapshots, AGENTS.md section, user guide | orchestrator | 1 day |
+| 3 | Portfolio page from the mock-up (branch `portfolio-mockup`): real loader, undo resource, symbol picker on the search API, phone dialog; Settings > Accounts section; Accounts panel section | Sonnet | 2.5 days |
+| 4 | Net Worth link: sync, read-only entries on Net Worth, link setting | Opus | 1 day |
+| 5 | Budget link: the two FKs, linked save/edit/delete in both routes, the Vendor cell's investment group, the deposit row's budget fields, the `linkedTransfer` undo kind, assistant tools | Opus | 1.5 to 2 days |
+| 6 | E2e tests and snapshots, AGENTS.md section, user guide | orchestrator | 1 day |
 
-About 6.5 to 7 days. Phases 1, 2 and 4 are one Opus agent in sequence (same
-files); phase 3 starts once phase 1 is merged and can run beside 2 and 4.
+About 8.5 to 9 days. Phases 1, 2, 4 and 5 are one Opus agent in sequence
+(same backend files); phase 3 starts once phase 1 is merged and can run
+beside 2 and 4; phase 5 needs 1 and 3.
 
-**Out of v1:** CSV import of a broker's history, the assistant's tools
-(read: holdings and value; write: activities), the envelope link, tax
+**Out of v1:** CSV import of a broker's history, the assistant's portfolio
+tools (read: holdings and value; write: activities; linked transfers come
+with phase 5), tying the portfolio's value to an envelope, tax
 reports (realized gains per year are shown, nothing more), USD cash held in
 an account, and stock splits.
 
