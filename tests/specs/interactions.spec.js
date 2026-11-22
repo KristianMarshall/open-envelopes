@@ -3252,8 +3252,9 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
 
   test("a closing price is set from a holding's row action", async ({ page }) => {
     await page.goto("/portfolio");
-    // Only a security row has the action: not Cash, not Total
-    await expect(page.getByRole("button", { name: "Set a closing price" })).toHaveCount(2);
+    // Only a security row has the action (XEQT.TO in both accounts and AAPL):
+    // not Cash, not Total
+    await expect(page.getByRole("button", { name: "Set a closing price" })).toHaveCount(3);
     await expect(page.getByRole("row", { name: /^Cash/ }).first().getByRole("button")).toHaveCount(0);
 
     await page.getByRole("row", { name: /AAPL/ }).getByRole("button", { name: "Set a closing price" }).click();
