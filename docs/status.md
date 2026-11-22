@@ -1,12 +1,12 @@
 # Status
 
-Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-22 (v2.22.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
 - **Portfolio tracker**: on `dev` (2.22.0). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync. Activities are entered inline (a trade's CAD amount works itself out from shares, price, fee and the day's USD/CAD rate; a typed amount works out the rate or fee, live while editing), and investment accounts are rows in Settings > Accounts with an Investment box; the page shows in the sidebar once one exists. The value chart has a lines/stacked switch and a brush that shows the change over a dragged span. First milestone: match a Questrade statement (the user's check). No budget transaction link in v1. The focus: ship it first; what's left is the plan's "Left to do". [plan](plans/portfolio-tracker.md)
-- **Formulas in Budget Config**: on `dev` (2.22.0). Formulas on the Budget column, the formula bar, click-to-reference, `PAYCHECK()`/`INCOME()`, dependents and the pay saved as one undo step. Needs a QA pass first (hard to start a formula, `NaN` that can't be deleted, the formula bar scrolls away, no formulas in list view on a phone), then `GROUP()`, the delete warning, formulas on the Dashboard and phone dialog, saving results changed from another tab. Paused until the Portfolio ships. [plan](plans/budget-config-formulas.md)
-- **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers: on `dev` (2.22.0). Left: a minimum height for the grid under the chart, one button to reset the view, the charts panel's black headings in dark mode, polish. Paused until the Portfolio ships. [plan](plans/grid-charts.md)
+- **Formulas in Budget Config**: on `dev` (2.22.0); the QA pass is merged locally (not pushed): a first `=` gets the formula editor, no `NaN`, the rows scroll under the formula bar, and the phone dialog keeps, shows and takes a formula. Two questions for the user (references on a phone; typing a formula's own result over it), then `GROUP()`, the delete warning, formulas on the Dashboard, saving results changed from another tab. [plan](plans/budget-config-formulas.md)
+- **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers: on `dev` (2.22.0); the feedback is merged locally (not pushed): the grid keeps five rows under the chart, a Reset view button, the panel's headings in dark mode, the grouped column no longer shows twice. Left: the charts panel is cramped on the inner screen (needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Next (agreed or obvious, not started)
 
