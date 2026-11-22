@@ -312,6 +312,8 @@ function TransactionsGrid() {
   // A column that rows are grouped by is shown by MUI's grouping column, so
   // its own column hides while grouped (the Envelope column showed twice) and
   // comes back when the grouping is removed (hidden ones, like Month, stay so)
+  // (MUI's useKeepGroupedColumnsHidden would show Month again after a chart
+  // grouped by it)
   const groupedFieldsRef = useRef([]);
   const handleRowGroupingChange = (model) => {
     const api = apiRef.current;
