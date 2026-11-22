@@ -122,7 +122,7 @@ const initialState = {
 };
 
 export default function HoldingsGrid({ rows, showAccount }) {
-  const { gridProps } = useListView(holdingListViewColumn);
+  const { isListView, gridProps } = useListView(holdingListViewColumn);
   // On the inner screen the detail columns give way, so the value and the
   // gain stay in view without scrolling sideways
   const isNarrow = usePageMediaQuery("down", "lg");
@@ -142,7 +142,9 @@ export default function HoldingsGrid({ rows, showAccount }) {
       autoHeight
       hideFooter
       disableRowSelectionOnClick
-      disableAggregation={false}
+      // List view would draw the total row as a card of its own; the
+      // page's figures above already give the total
+      disableAggregation={isListView}
       columnVisibilityModel={columnVisibilityModel}
       initialState={{
         ...initialState,

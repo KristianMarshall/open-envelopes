@@ -54,7 +54,8 @@ const columns = [
   {
     field: "symbol",
     headerName: "Symbol",
-    width: 110,
+    // Room for "VGRO.TO" beside the edit cell's clear and open buttons
+    width: 160,
     editable: true,
     renderEditCell: (params) => <SymbolEditCell {...params} />,
   },
