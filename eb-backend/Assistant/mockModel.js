@@ -16,6 +16,8 @@
 //                               doGenerate) -> a canned summary
 //   "show transactions over N" -> calls open_page, then set_grid_view (a filter),
 //                                in one step (browser tools: the panel answers)
+//   "chart spending by envelope" -> calls open_page, then set_grid_view with a
+//                                column chart of spent per envelope, in one step
 //   text with "chart"        -> calls show_chart with fixed data
 //   text with "accounts"     -> calls list_accounts
 //   text with "vendors"      -> calls list_vendors
@@ -126,6 +128,17 @@ const script = (prompt) => {
         {
           grid: "transactions",
           filters: [{ column: "transactionAmt", operator: ">", value: Number(over[1]) }],
+        },
+      ],
+    ]);
+  if (/chart spending by envelope/i.test(text))
+    return callChunks([
+      ["open_page", { page: "transactions" }],
+      [
+        "set_grid_view",
+        {
+          grid: "transactions",
+          chart: { type: "column", dimensions: ["categoryID"], values: ["spent"] },
         },
       ],
     ]);

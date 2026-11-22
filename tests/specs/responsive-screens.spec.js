@@ -268,6 +268,43 @@ test("portfolio activity row in edit mode", { tag: "@portfolio" }, async ({ page
   await expectScreenshot(page, testInfo, "portfolio-add-row");
 });
 
+// The chart above the transactions grid, made from the Chart button: the
+// panel, then the chart. List view has no charts, so not on the cover screen.
+test("transactions chart", { tag: "@transactions" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  test.skip(device.width < LIST_VIEW_BELOW, "list view has no charts");
+  await openPage(page, pageDef("transactions"));
+
+  // A chart follows the grid's grouping
+  const header = page.getByRole("columnheader", { name: "Envelope" });
+  await header.hover();
+  await press(header.getByRole("button", { name: /menu/i }), device);
+  await press(page.getByRole("menuitem", { name: "Group by Envelope" }), device);
+  await press(page.getByRole("button", { name: "Chart", exact: true }), device);
+  await press(page.getByRole("button", { name: "Column", exact: true }), device);
+  await press(page.getByRole("tab", { name: "Fields" }), device);
+  // A field in the panel; MUI's markup names only its options button
+  const field = (name) =>
+    page
+      .locator("div")
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .filter({ has: page.getByRole("button", { name: "Field options" }) })
+      .last();
+  await press(field("Spent").getByRole("button", { name: "Field options" }), device);
+  await press(page.getByRole("menuitem", { name: "Add to Series" }), device);
+  await press(field("Envelope").getByRole("button", { name: "Field options" }), device);
+  await press(page.getByRole("menuitem", { name: "Add to Categories" }), device);
+  const chart = page.getByRole("region", { name: "Chart" });
+  await expect(chart.getByText("Groceries", { exact: true })).toBeVisible();
+  // The bars grow in (a script animation, which the screenshot can't turn off)
+  // Full page: the menus above can leave the page scrolled
+  await expectScreenshot(page, testInfo, "transactions-charts-panel", { fullPage: true, timeout: 15_000 });
+
+  await press(page.getByRole("button", { name: "Close charts configuration" }), device);
+  await expect(page.getByRole("tab", { name: "Fields" })).toBeHidden();
+  await expectScreenshot(page, testInfo, "transactions-chart", { fullPage: true });
+});
+
 test.describe("signed out", { tag: "@login" }, () => {
   // The page loaders get 401s until signing in
   test.use({ storageState: { cookies: [], origins: [] }, allowedProblems: /401/ });

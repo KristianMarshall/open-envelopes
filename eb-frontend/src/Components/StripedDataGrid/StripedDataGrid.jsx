@@ -93,7 +93,9 @@ const calcTableWidth = (columns, visibilityModel, checkboxSelection) => {
   );
 };
 
-const StripedDataGrid = ({ ...props }) => {
+// `height` (optional) replaces the box's height, for a page that puts
+// something above the grid (the Transactions chart)
+const StripedDataGrid = ({ height, ...props }) => {
   const isSmall = usePageMediaQuery("down", "sm");
   const { setSnackbar, density } = use(StateContext);
 
@@ -112,8 +114,10 @@ const StripedDataGrid = ({ ...props }) => {
         // autoHeight is as tall as its rows, and a fixed height would let it
         // spill out of this box, so the page got a second scrollbar
         // (the window less the top bar and MainLayout's padding above and
-        // below the page)
-        height: props.autoHeight ? undefined : "calc(100dvh - 104px)",
+        // below the page), unless the page gives its own
+        height: props.autoHeight
+          ? undefined
+          : (height ?? "calc(100dvh - 104px)"),
         // A list of cards has no columns to size it by: it takes the width
         // (and, beside other content, a line of its own)
         ...(props.listView

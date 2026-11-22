@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const tools = require("../Assistant/tools");
+const { systemPrompt } = require("../Assistant/systemPrompt");
 
 const byName = (name) => tools.find((tool) => tool.name === name);
 
@@ -58,6 +59,7 @@ test("inputs accept valid examples", () => {
       sorting: [{ column: "transactionDate", direction: "desc" }],
       grouping: ["categoryID"],
       aggregation: { transactionAmt: "sum" },
+      chart: { type: "column", dimensions: ["month"], values: ["spent"] },
     },
     show_chart: {
       kind: "pie",
@@ -90,6 +92,8 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
   refuses("open_page", { page: "login" });
   refuses("set_grid_view", { grid: "accounts" });
   refuses("set_grid_view", { grid: "transactions", aggregation: { transactionAmt: "median" } });
+  refuses("set_grid_view", { grid: "transactions", chart: { type: "donut", dimensions: ["month"], values: ["spent"] } });
+  refuses("set_grid_view", { grid: "transactions", chart: { type: "bar", dimensions: [], values: ["spent"] } });
   refuses("show_chart", { kind: "donut", labels: ["a"], series: [{ name: "s", values: [1] }] });
   // One value per label in every series
   refuses("show_chart", { kind: "bar", labels: ["a", "b"], series: [{ name: "s", values: [1] }] });
@@ -103,6 +107,15 @@ test("browser tools are read-only, so they never ask for approval", () => {
     "show_chart",
   ]);
   for (const tool of browserTools) assert.equal(tool.readOnly, true, tool.name);
+});
+
+test("the prompt asks for a chart or the table instead of listing numbers or rows", () => {
+  const prompt = systemPrompt("2022-12-20", "ask", undefined);
+  assert.match(prompt, /compares amounts .* draw it instead of listing the numbers/);
+  assert.match(prompt, /set_grid_view's chart\) when the data is the user's transactions, otherwise show_chart/);
+  assert.match(prompt, /open_page and set_grid_view instead of listing them/);
+  assert.match(prompt, /Want that as a chart\?/);
+  assert.match(prompt, /A single number or a short answer stays text/);
 });
 
 test("a bad date gives a message that names the field", () => {

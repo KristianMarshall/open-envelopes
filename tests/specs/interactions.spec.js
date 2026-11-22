@@ -40,6 +40,15 @@ function waitForApi(page, method, path, options) {
   );
 }
 
+// A field in the Fields tab of the grid's charts panel (MUI's markup names
+// only its options button)
+const chartField = (page, name) =>
+  page
+    .locator("div")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .filter({ has: page.getByRole("button", { name: "Field options" }) })
+    .last();
+
 // Undo/redo helpers. The row of the seeded "Weekly shop" transaction is found
 // by its ID, which stays the same while its date, memo and so on are edited
 const shopRow = (page) => page.locator('[role="row"][data-id="25"]');
@@ -595,6 +604,52 @@ test("exporting CSV downloads the transactions", { tag: "@transactions" }, async
   expect(csv.split("\n")[0]).toContain("Date");
   expect(csv).toContain("Coffee");
   expect(csv).toContain("Pending card charge");
+});
+
+// Charts from the grid (Data Grid Premium's charts integration): the Chart
+// button opens MUI's panel, and the chart shows above the grid, following its
+// grouping. Only the view changes, no data.
+test("a chart of spending per envelope from the Chart button", { tag: "@transactions" }, async ({ page }) => {
+  await page.goto("/transactions");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  const chart = page.getByRole("region", { name: "Chart" });
+  // A grouped grid is a treegrid
+  const grid = page.locator(".MuiDataGrid-root");
+  await expect(chart).toBeHidden();
+  const fullHeight = (await grid.boundingBox()).height;
+
+  // A chart draws one point per row unless the grid is grouped, so group first
+  await page.getByRole("columnheader", { name: "Envelope" }).hover();
+  await page.getByRole("columnheader", { name: "Envelope" }).getByRole("button", { name: /menu/i }).click();
+  await page.getByRole("menuitem", { name: "Group by Envelope" }).click();
+  await expect(page.getByText(/1–7 of 7$/)).toBeVisible();
+
+  // The panel: a chart type, then the fields (the hidden Spent column is
+  // spending as positive amounts)
+  await page.getByRole("button", { name: "Chart", exact: true }).click();
+  await page.getByRole("button", { name: "Column", exact: true }).click();
+  await page.getByRole("tab", { name: "Fields" }).click();
+  await chartField(page, "Spent").getByRole("button", { name: "Field options" }).click();
+  await page.getByRole("menuitem", { name: "Add to Series" }).click();
+  await chartField(page, "Envelope").getByRole("button", { name: "Field options" }).click();
+  await page.getByRole("menuitem", { name: "Add to Categories" }).click();
+  await page.getByRole("button", { name: "Close charts configuration" }).click();
+
+  // The chart sits above the grid, with names (not IDs) and currency; the
+  // grid gets shorter and the page doesn't scroll
+  await expect(chart).toBeVisible();
+  await expect(chart.getByText("Spent (sum)")).toBeVisible();
+  await expect(chart.getByText("Groceries", { exact: true })).toBeVisible();
+  await expect(chart.getByText(/^\$[\d,]+$/).first()).toBeVisible();
+  const [chartBox, gridBox] = await Promise.all([chart.boundingBox(), grid.boundingBox()]);
+  expect(gridBox.y).toBeGreaterThanOrEqual(chartBox.y + chartBox.height);
+  expect(gridBox.height).toBeLessThan(fullHeight - 300);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+
+  // Closing it gives the grid its height back
+  await chart.getByRole("button", { name: "Close chart" }).click();
+  await expect(chart).toBeHidden();
+  await expect.poll(async () => (await grid.boundingBox()).height).toBe(fullHeight);
 });
 
 test("undoing an added transaction deletes it and redoing creates it again", { tag: "@transactions" }, async ({ page }) => {
@@ -6411,6 +6466,58 @@ test("the assistant draws a chart in the chat", { tag: "@assistant" }, async ({ 
   // The chart fits the panel instead of widening it
   const [chartBox, panelBox] = await Promise.all([chart.boundingBox(), panel.boundingBox()]);
   expect(chartBox.x + chartBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+});
+
+// A chart of the Transactions table: the mock answers "chart spending by
+// envelope" with open_page and set_grid_view with a column chart of spent per
+// envelope. The next call without a chart clears it (a call is the whole view).
+test("the assistant charts the transactions table above it", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const chart = page.getByRole("region", { name: "Chart" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByRole("textbox").fill("chart spending by envelope");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  await expect(chart).toBeVisible();
+  await expect(chart.getByText("Spent (sum)")).toBeVisible();
+  await expect(chart.getByText("Groceries", { exact: true })).toBeVisible();
+  // The rows are grouped by envelope, which the chart follows
+  await expect(page.getByText(/1–\d+ of 7$/)).toBeVisible();
+
+  await panel.getByRole("textbox").fill("show transactions over 100");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(panel.getByText("Here it is.")).toHaveCount(2);
+  await expect(chart).toBeHidden();
+  await expect(page.getByRole("gridcell", { name: "Paycheque" }).first()).toBeVisible();
+});
+
+// List view (phones) has no room for a chart above the table: set_grid_view
+// refuses one and tells the model to use show_chart
+test.describe("the assistant on a phone", { tag: "@assistant" }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+  test("doesn't chart the transactions table", async ({ page }) => {
+    const panel = page.getByRole("dialog", { name: "Assistant" });
+    await page.goto("/transactions");
+    await expect(page.locator('[role="row"][data-id="31"]')).toBeVisible();
+    await expect(page.getByRole("button", { name: "Chart", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Open assistant" }).tap();
+    await panel.getByRole("button", { name: "New chat" }).tap();
+    await panel.getByRole("textbox").fill("chart spending by envelope");
+    await panel.getByRole("textbox").press("Enter");
+
+    // The mock says so when a browser tool fails
+    await expect(panel.getByText("That did not work.")).toBeVisible();
+    await panel.getByRole("button", { name: "Close assistant" }).tap();
+    await expect(page.getByRole("region", { name: "Chart" })).toBeHidden();
+  });
 });
 
 // Images: an attached image is shrunk and uploaded, the message carries its
