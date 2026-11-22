@@ -253,6 +253,7 @@ async function insertAccount(account, startingBalance, today, source) {
       activityDate: today,
       activityType: "deposit",
       activityAmount: balance,
+      activityMemo: "Starting balance",
     };
     await prepareActivity(deposit, deposit, undefined, connection);
     await tableInsert("portfolioActivity", deposit, source, connection);

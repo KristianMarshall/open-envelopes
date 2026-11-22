@@ -6,6 +6,7 @@ import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { use, useRef, useState } from "react";
 import {
+  Box,
   Button,
   Checkbox,
   Dialog,
@@ -298,7 +299,7 @@ export function AccountSettings() {
       renderCell: (params) =>
         params.row.investment && !params.row.newRow ? (
           <Tooltip title={STARTING_BALANCE_TOOLTIP}>
-            <span>{"\u00a0"}</span>
+            <Box sx={{ width: "100%", height: "100%" }} />
           </Tooltip>
         ) : (
           params.formattedValue
