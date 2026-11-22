@@ -255,7 +255,8 @@ export default function InvestmentAccounts() {
       component="section"
       id="investment-accounts"
       aria-labelledby="investment-accounts-title"
-      sx={{ my: 2, px: 1 }}
+      // As wide as the Accounts grid above it
+      sx={{ my: 2, px: 1, maxWidth: 480 }}
     >
       <Stack
         direction="row"
