@@ -142,3 +142,42 @@ INSERT INTO netWorth (netWorthDate, netWorthAmt, netWorthMemo, netWorthCatID) VA
 ('2022-03-31',  -12000.00, NULL,        6),
 ('2022-08-31',  -10500.00, NULL,        6),
 ('2022-09-30',   99999.00, NULL,        7);
+
+-- A small portfolio: a TFSA and an RRSP holding a CAD ETF and a USD stock.
+-- The TFSA's AAPL sale on Dec 12 is booked in CAD on Dec 21, after TEST_NOW,
+-- so its proceeds are pending cash. Both accounts are complete (every CAD
+-- amount is known) and neither is linked to a Net Worth item.
+INSERT INTO portfolioAccount (portfolioAccountID, portfolioAccountName) VALUES
+(1, 'TFSA'),
+(2, 'RRSP');
+
+-- Fetched "half an hour ago", with closes up to TEST_NOW, so a refresh that
+-- isn't forced fetches nothing; a forced one replaces the last week of
+-- closes with the mock's (160, and 1.4 for USD/CAD)
+INSERT INTO security (securityID, securitySymbol, securityName, securityCurrency, securityType, securityPricesFetched) VALUES
+(1, 'XEQT.TO', 'iShares Core Equity ETF Portfolio', 'CAD', 'ETF',    '2022-12-20 11:30:00'),
+(2, 'AAPL',    'Apple Inc.',                        'USD', 'EQUITY', '2022-12-20 11:30:00');
+
+INSERT INTO portfolioActivity (activityID, portfolioAccountID, activityDate, activityType, securityID, activityQuantity, activityPrice, activityFee, activityNativeAmount, activityFillTime, activityAmount, activityBookingDate, activityMemo) VALUES
+(1, 1, '2022-09-06', 'deposit',  NULL, NULL, NULL,   NULL, NULL,    NULL,                     6000.00, NULL,         'Contribution'),
+(2, 1, '2022-09-07', 'buy',      1,    150,  24.10,  NULL, NULL,    NULL,                    -3615.00, NULL,         NULL),
+(3, 1, '2022-09-08', 'buy',      2,    10,   155.00, NULL, 1550.00, '2022-09-08T10:31-04:00', -2045.00, NULL,        'Converted from CAD'),
+(4, 2, '2022-10-03', 'deposit',  NULL, NULL, NULL,   NULL, NULL,    NULL,                     3000.00, NULL,         'Contribution'),
+(5, 2, '2022-10-04', 'buy',      1,    100,  23.50,  4.95, NULL,    NULL,                    -2354.95, NULL,         NULL),
+(6, 1, '2022-12-12', 'sell',     2,    4,    145.00, NULL, 580.00,  '2022-12-12T14:02-05:00',  783.00, '2022-12-21', 'Proceeds converted to CAD'),
+(7, 1, '2022-12-15', 'dividend', 1,    NULL, NULL,   NULL, NULL,    NULL,                       21.75, NULL,         NULL);
+
+-- A close for every weekday from a week before the first activity to
+-- TEST_NOW (day 0 is Mon Aug 29, day 113 Tue Dec 20), and the USD/CAD rate
+-- (seq_0_to_113 is MariaDB's built-in Sequence engine)
+INSERT INTO securityPrice (securityID, priceDate, priceClose)
+SELECT 1, '2022-08-29' + INTERVAL seq DAY, ROUND(23.80 + 0.60 * SIN(seq / 7) + seq * 0.006, 4)
+FROM seq_0_to_113 WHERE WEEKDAY('2022-08-29' + INTERVAL seq DAY) < 5;
+
+INSERT INTO securityPrice (securityID, priceDate, priceClose)
+SELECT 2, '2022-08-29' + INTERVAL seq DAY, ROUND(150 + 8 * SIN(seq / 10) - seq * 0.08, 4)
+FROM seq_0_to_113 WHERE WEEKDAY('2022-08-29' + INTERVAL seq DAY) < 5;
+
+INSERT INTO fxRate (rateCurrency, rateDate, rateToCad)
+SELECT 'USD', '2022-08-29' + INTERVAL seq DAY, ROUND(1.32 + 0.03 * SIN(seq / 15) + seq * 0.0002, 6)
+FROM seq_0_to_113 WHERE WEEKDAY('2022-08-29' + INTERVAL seq DAY) < 5;

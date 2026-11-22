@@ -827,6 +827,154 @@ test.describe("MCP server", { tag: "@mcp" }, () => {
   });
 });
 
+// The seeded TFSA (1) and RRSP (2) hold XEQT.TO (security 1, CAD) and AAPL
+// (security 2, USD); activity 3 is the TFSA's AAPL buy and 6 its AAPL sale,
+// booked on Dec 21. Nothing here inserts: each refusal comes before the
+// insert, or rolls back an update.
+test.describe("portfolio", { tag: "@portfolio" }, () => {
+  const today = "2022-12-20";
+  const cadDeposit = { portfolioAccountID: 1, activityDate: "2022-12-01", activityType: "deposit", activityAmount: 100 };
+  const usdBuy = {
+    portfolioAccountID: 1,
+    activityDate: "2022-12-01",
+    activityType: "buy",
+    securityID: 2,
+    activityQuantity: 1,
+    activityPrice: 140,
+    activityAmount: -190,
+  };
+
+  test("the snapshot counts a sale booked later as pending cash", async ({ request }) => {
+    const { accounts, holdings, history } = await getJson(request, "portfolio?date=2022-12-20");
+    const tfsa = accounts.find((account) => account.portfolioAccountName === "TFSA");
+    // 6000 - 3615 - 2045 + 21.75 booked; the sale's 783 is booked on Dec 21
+    expect(tfsa).toMatchObject({ cash: 361.75, pendingCash: 783 });
+    expect(tfsa.value).not.toBeNull();
+    const aapl = holdings.find((holding) => holding.portfolioAccountID === 1 && holding.securityID === 2);
+    // USD 1550 for 10 shares; 4 sold at average cost
+    expect(aapl).toMatchObject({ shares: 6, avgCost: 155, cost: 1227, currency: "USD" });
+    expect(history[0]).toMatchObject({ date: "2022-09-06", account1: 6000, account2: 0 });
+    expect(history.at(-1)).toMatchObject({ date: "2022-12-20", account1: tfsa.value });
+
+    const later = await getJson(request, "portfolio?date=2022-12-21");
+    expect(later.accounts.find((account) => account.portfolioAccountID === 1)).toMatchObject({ cash: 1144.75, pendingCash: 0 });
+
+    const balances = await getJson(request, "portfolio/balances?date=2022-12-20");
+    expect(balances.map((account) => account.portfolioAccountName)).toEqual(["RRSP", "TFSA"]);
+    expect(balances.find((account) => account.portfolioAccountID === 1).value).toBe(tfsa.value);
+    await expectRefused(await send(request, "GET", "portfolio?date=2022-13-01"), /valid portfolio date/, "bad date");
+  });
+
+  test("activity writes need today's local date", async ({ request }) => {
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      for (const value of [undefined, "2022-12-25", "tomorrow"]) {
+        const body = method === "DELETE" ? { activityID: 999999, today: value } : { ...cadDeposit, activityID: 1, today: value };
+        await expectRefused(await send(request, method, "portfolio/activity", body), /today's local date/, `${method} today ${value}`);
+      }
+    }
+  });
+
+  test("invalid activities are refused", async ({ request }) => {
+    const before = await getJson(request, "portfolio");
+    const refusals = [
+      [{ ...cadDeposit, activityType: "split" }, /Invalid activityType/],
+      [{ ...cadDeposit, activityDate: "2022-02-30" }, /activityDate must be a date/],
+      [{ ...cadDeposit, portfolioAccountID: 999 }, /Choose an investment account/],
+      [{ ...cadDeposit, activityAmount: null }, /Enter the booked CAD amount/],
+      [{ ...cadDeposit, activityAmount: -5 }, /positive CAD credit/],
+      [{ ...cadDeposit, activityAmount: 1e10 }, /activityAmount is too large/],
+      [{ ...usdBuy, securityID: null }, /Choose a security/],
+      [{ ...usdBuy, securityID: 999 }, /Choose a security/],
+      [{ ...usdBuy, activityQuantity: 0 }, /positive shares/],
+      [{ ...usdBuy, activityPrice: -1 }, /positive shares/],
+      [{ ...usdBuy, activityFee: -1 }, /nonnegative fee/],
+      [{ ...usdBuy, activityNativeAmount: 0 }, /positive amounts/],
+      [{ ...usdBuy, activityAmount: 190 }, /negative CAD debit/],
+      [{ ...usdBuy, activityFillTime: "2022-12-01T10:00" }, /time and UTC offset/],
+      [{ ...usdBuy, activityFillTime: "2022-12-02T10:00-05:00" }, /Fill time must be on the activity date/],
+      [{ ...usdBuy, activityBookingDate: "2022-11-30" }, /booking date cannot precede/],
+      [{ ...usdBuy, activityAmount: null, activityBookingDate: "2022-12-05" }, /before setting its booking date/],
+      // A CAD security's amount is worked out from the fill when left empty,
+      // so a dividend needs one of the two
+      [{ ...usdBuy, activityType: "dividend", securityID: 1, activityAmount: null }, /Enter the booked CAD amount/],
+      [{ ...cadDeposit, activityID: 1 }, /Activity ID already in use/],
+    ];
+    for (const [body, pattern] of refusals)
+      await expectRefused(await send(request, "POST", "portfolio/activity", { ...body, today }), pattern, JSON.stringify(body));
+
+    expect((await send(request, "PATCH", "portfolio/activity", { activityID: 999999, activityMemo: "x", today })).status()).toBe(404);
+    // A partial row is checked whole: activity 2 is a buy
+    await expectRefused(
+      await send(request, "PATCH", "portfolio/activity", { activityID: 2, activityAmount: 50, today }),
+      /negative CAD debit/,
+      "a buy's credit",
+    );
+    // The ledger is replayed: 6 AAPL are left after the sale of 4
+    await expectRefused(
+      await send(request, "PATCH", "portfolio/activity", { activityID: 6, activityQuantity: 11, today }),
+      /exceed shares/,
+      "selling more than was bought",
+    );
+    expect(await getJson(request, "portfolio")).toEqual(before);
+  });
+
+  test("deletes refuse invalid IDs and a buy that a later sale needs", async ({ request }) => {
+    const before = await getJson(request, "portfolio");
+    for (const body of [{}, { activityID: 0 }, { ids: [] }, { ids: [1, 1] }, { ids: ["x"] }])
+      await expectRefused(await send(request, "DELETE", "portfolio/activity", { ...body, today }), /Invalid activity ID/, JSON.stringify(body));
+    await expectRefused(await send(request, "DELETE", "portfolio/activity", { ids: [1, 999999], today }), /no longer exists/, "a missing ID");
+    await expectRefused(await send(request, "DELETE", "portfolio/activity", { activityID: 3, today }), /exceed shares/, "the sale's buy");
+    expect(await getJson(request, "portfolio")).toEqual(before);
+  });
+
+  test("accounts, securities, search, refresh and prices refuse invalid values", async ({ request }) => {
+    const accounts = await getJson(request, "portfolio/accounts");
+    await expectRefused(await send(request, "POST", "portfolio/accounts", { portfolioAccountName: "  " }), /can't be empty/, "blank name");
+    await expectRefused(await send(request, "POST", "portfolio/accounts", {}), /portfolioAccountName is required/, "no name");
+    expect((await send(request, "PATCH", "portfolio/accounts", { portfolioAccountID: 999, portfolioAccountName: "X" })).status()).toBe(404);
+    await expectRefused(await send(request, "PATCH", "portfolio/accounts", { portfolioAccountID: 1, portfolioAccountHidden: "yes" }), /true or false/, "hidden");
+    expect(await getJson(request, "portfolio/accounts")).toEqual(accounts);
+
+    const security = { securitySymbol: "AAPL", securityName: "Apple", securityCurrency: "CAD" };
+    await expectRefused(await send(request, "POST", "portfolio/securities", security), /another currency/, "currency");
+    await expectRefused(await send(request, "POST", "portfolio/securities", { ...security, securitySymbol: "A B" }), /valid ticker/, "symbol");
+    await expectRefused(await send(request, "POST", "portfolio/securities", { ...security, securityCurrency: "EUR" }), /Invalid securityCurrency/, "EUR");
+    // The existing security comes back; nothing is added
+    const saved = await (await send(request, "POST", "portfolio/securities", { ...security, securityCurrency: "USD" })).json();
+    expect(saved).toMatchObject({ securityID: 2, securitySymbol: "AAPL" });
+
+    await expectRefused(await send(request, "GET", "portfolio/search?q=a%20b"), /ticker symbol to search/, "search");
+    expect(await getJson(request, "portfolio/search?q=vfv.to")).toEqual([
+      { securitySymbol: "VFV.TO", securityName: "Test VFV.TO", securityCurrency: "CAD", securityType: "EQUITY" },
+    ]);
+
+    await expectRefused(await send(request, "POST", "portfolio/refresh", { date: "2022-12-25" }), /future prices/, "future");
+    await expectRefused(await send(request, "POST", "portfolio/refresh", {}), /valid portfolio date/, "no date");
+    const price = { securityID: 2, priceDate: "2022-12-20", priceClose: 150 };
+    for (const priceClose of [0, -1, "150", 1e10])
+      await expectRefused(await send(request, "PUT", "portfolio/price", { ...price, priceClose }), /positive closing price/, `price ${priceClose}`);
+    await expectRefused(await send(request, "PUT", "portfolio/price", { ...price, priceDate: "Dec 20" }), /valid price date/, "date");
+  });
+
+  test("a Net Worth link needs an active asset, today's date and the preview's token", async ({ request }) => {
+    const link = (accountID, method, body, path = "") =>
+      send(request, method, `portfolio/accounts/${accountID}/net-worth${path}`, body);
+    // Mortgage (2) is a liability and Defunct Fund (7) is deleted
+    await expectRefused(await link(1, "POST", { netWorthCatID: 2, today }, "/preview"), /active Net Worth asset/, "liability");
+    await expectRefused(await link(1, "POST", { netWorthCatID: 7, today }, "/preview"), /active Net Worth asset/, "deleted item");
+    await expectRefused(await link(1, "POST", { netWorthCatID: 3 }, "/preview"), /today's local date/, "no today");
+    expect((await link(999, "POST", { netWorthCatID: 3, today }, "/preview")).status()).toBe(404);
+
+    // A preview changes nothing; Investments (3) has manual entries in
+    // November and December, but only completed months are replaced
+    const preview = await (await link(1, "POST", { netWorthCatID: 3, today }, "/preview")).json();
+    expect(preview.entries.map((entry) => entry.netWorthDate)).toEqual(["2022-09-30", "2022-11-30"]);
+    await expectRefused(await link(1, "PUT", { netWorthCatID: 3, today, token: "stale" }), /preview changed/, "wrong token");
+    await expectRefused(await send(request, "POST", "portfolio/net-worth/sync", {}), /today's local date/, "sync without today");
+    expect((await getJson(request, "portfolio/accounts")).every((account) => account.netWorthCatID === null)).toBe(true);
+  });
+});
+
 test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
   // A GET (an <img> on another site) must not sign the user out
   expect((await request.get("/api/logout")).status()).toBe(404);
