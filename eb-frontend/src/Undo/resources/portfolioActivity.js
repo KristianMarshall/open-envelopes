@@ -1,30 +1,42 @@
-// The portfolio activity API and its undo resource.
+// The portfolio activity API calls and their undo resource (the table is
+// `portfolioActivity`, the name its SSE events carry). Registered when the
+// app starts (see `index.js`).
+//
+// Every write sends `today` (the user's local date), which the backend needs
+// to bring the linked Net Worth entries up to date afterwards.
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import { defineUndoResource } from "../undoResources";
+import { ACTIVITY_COLUMNS, toISODate } from "./portfolioActivityColumns";
 
-const activityBody = (row) => {
-  const {
-    newRow: _newRow,
-    gridRowID: _gridRowID,
-    securitySymbol: _securitySymbol,
-    securityName: _securityName,
-    securityCurrency: _securityCurrency,
-    ...body
-  } = row;
-  if (DateTime.isDateTime(body.activityDate))
-    body.activityDate = body.activityDate.toISODate();
-  if (DateTime.isDateTime(body.activityBookingDate))
-    body.activityBookingDate = body.activityBookingDate.toISODate();
-  return body;
-};
+const ACTIVITY_URL = "portfolio/activity";
 
-export async function savePortfolioActivity(row) {
+const localDate = () => DateTime.now().toISODate();
+
+/** The API's fields among `row`'s, with dates as text */
+function activityFields(row) {
+  const fields = {};
+  for (const column of ACTIVITY_COLUMNS)
+    if (row[column] !== undefined) fields[column] = toISODate(row[column]);
+  return fields;
+}
+
+/**
+ * Saves a row: a POST for a new one (`newRow`), else a PATCH. `fields` are
+ * what to send (a PATCH may send only what changed; `null` clears a field),
+ * all of the row by default. Returns the row as the server has it, keeping
+ * the grid's row ID.
+ */
+export async function savePortfolioActivity(row, fields = row) {
   const isNew = Boolean(row.newRow);
   const saved = await fetchWrapper({
     method: isNew ? "POST" : "PATCH",
-    url: "portfolio/activity",
-    body: activityBody(row),
+    url: ACTIVITY_URL,
+    body: {
+      ...activityFields(fields),
+      ...(!isNew && { activityID: row.activityID }),
+      today: localDate(),
+    },
   });
   return {
     ...row,
@@ -34,29 +46,37 @@ export async function savePortfolioActivity(row) {
   };
 }
 
+// Puts a deleted activity back under its old ID
 const restorePortfolioActivity = (row) =>
   fetchWrapper({
     method: "POST",
-    url: "portfolio/activity",
-    body: activityBody(row),
+    url: ACTIVITY_URL,
+    body: {
+      ...activityFields(row),
+      activityID: row.activityID,
+      today: localDate(),
+    },
   });
 
 export const deletePortfolioActivity = (row) =>
   fetchWrapper({
     method: "DELETE",
-    url: "portfolio/activity",
-    body: { activityID: row.activityID },
+    url: ACTIVITY_URL,
+    body: { activityID: row.activityID, today: localDate() },
   });
 
+/** Deletes saved rows in one request, all or nothing. */
 export const deletePortfolioActivities = (rows) =>
   fetchWrapper({
     method: "DELETE",
-    url: "portfolio/activity",
-    body: { ids: rows.map((row) => row.activityID) },
+    url: ACTIVITY_URL,
+    body: { ids: rows.map((row) => row.activityID), today: localDate() },
   });
 
 defineUndoResource("portfolioActivity", {
   idField: "activityID",
+  // The securities' fields come with the API's rows, but aren't the
+  // activity's
   ignoreFields: [
     "newRow",
     "gridRowID",

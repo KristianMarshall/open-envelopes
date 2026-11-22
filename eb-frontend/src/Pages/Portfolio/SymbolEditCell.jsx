@@ -1,78 +1,139 @@
-// Security picker shared by the activity form on phone and desktop.
-import { useEffect, useState } from "react";
-import { Autocomplete, TextField } from "@mui/material";
-import { fetchWrapper } from "../../utils/api";
+// The activity grid's Symbol cell, like the Vendor and Envelope cells: an
+// autocomplete of the securities already saved and, as you type, matches from
+// Yahoo Finance's search. Picking a match saves the security. The cell's
+// value is the security's ID.
+import { use, useState } from "react";
+import { useLoaderData, useRevalidator } from "react-router";
+import { useGridApiContext } from "#mui-x/dataGrid";
+import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
+import { Box } from "@mui/material";
+import AutocompleteEditTextField from "../../Components/CustomEditCells/AutocompleteEditTextField";
+import autocompleteEditCellSx from "../../Components/CustomEditCells/autocompleteEditCellSx";
+import keepEnterInList from "../../Components/CustomEditCells/keepEnterInList";
+import {
+  GroupHeader,
+  GroupItems,
+} from "../../Components/CustomEditCells/AutocompleteGroups";
+import { StateContext } from "../../Context";
+import { saveSecurity, useSecuritySearch } from "./securitySearch";
 
-export default function SymbolEditCell({ securities, value, onChange, onSecurityAdded, onBusy }) {
+const YOURS = "Your securities";
+const SEARCH = "From Yahoo Finance";
+
+const filter = createFilterOptions({
+  trim: true,
+  stringify: (option) => `${option.securitySymbol} ${option.securityName}`,
+});
+
+export function SymbolEditCell({ id, value, field, error, hasFocus }) {
+  const apiRef = useGridApiContext();
+  const { securities } = useLoaderData();
+  const { revalidate } = useRevalidator();
+  const { setSnackbar } = use(StateContext);
   const [input, setInput] = useState("");
-  const [result, setResult] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(null);
-  const q = input.trim().toUpperCase();
-  const canSearch = /^[A-Z0-9.^=-]{1,20}$/.test(q);
-  const matches = result?.q === q ? result.matches : [];
-  const options = [...new Map([
-    ...matches,
-    ...securities.filter((row) => row === value || `${row.securitySymbol} ${row.securityName}`.toUpperCase().includes(q)),
-    ...(value ? [value] : []),
-  ].map((row) => [row.securitySymbol, row])).values()];
+  // A security saved a moment ago, before the loader has it
+  const [added, setAdded] = useState(null);
+  const { matches, loading } = useSecuritySearch(input);
 
-  useEffect(() => {
-    if (!canSearch) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const matches = await fetchWrapper({
-          url: "portfolio/search", searchParams: { q }, additionalOptions: { signal: controller.signal },
-        });
-        if (!controller.signal.aborted) setResult({ q, matches });
-      } catch {
-        if (!controller.signal.aborted) setResult({ q, matches: [], failed: true });
-      }
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [canSearch, q]);
+  const owned = securities.map((security) => ({ ...security, group: YOURS }));
+  const results = matches
+    .filter(
+      (match) =>
+        !securities.some((item) => item.securitySymbol === match.securitySymbol),
+    )
+    .map((match) => ({ ...match, group: SEARCH }));
+  const selected =
+    owned.find((security) => security.securityID === value) ??
+    (added?.securityID === value ? added : null);
 
-  const select = async (_event, option) => {
-    setSaveError(null);
-    if (!option || option.securityID) {
-      onChange(option);
-      return;
-    }
-    setSaving(true);
-    onBusy(true);
+  const choose = async (option) => {
     try {
-      const security = await fetchWrapper({ method: "POST", url: "portfolio/securities", body: option });
-      onSecurityAdded(security);
-      onChange(security);
+      let securityID = option?.securityID;
+      if (option && !securityID) {
+        const security = await saveSecurity(option);
+        setAdded(security);
+        securityID = security.securityID;
+        revalidate();
+      }
+      await apiRef.current.setEditCellValue({ id, field, value: securityID });
     } catch (error) {
-      setSaveError(error.message);
-    } finally {
-      setSaving(false);
-      onBusy(false);
+      setSnackbar({ children: error.message, severity: "error" });
     }
   };
 
-  const searchError = result?.q === q && result.failed;
   return (
     <Autocomplete
-      value={value}
-      onChange={select}
-      onInputChange={(_event, text, reason) => setInput(reason === "input" ? text : "")}
-      disabled={saving}
-      loading={canSearch && result?.q !== q}
-      options={options}
+      clearOnEscape
+      onKeyDown={keepEnterInList}
+      autoHighlight
+      size="small"
+      fullWidth
+      value={selected}
+      isOptionEqualToValue={(option, chosen) =>
+        option.securitySymbol === chosen?.securitySymbol
+      }
+      onChange={(_event, option, reason) => {
+        if (reason !== "blur") choose(option);
+      }}
+      onInputChange={(_event, text, reason) =>
+        setInput(reason === "input" ? text : "")
+      }
+      loading={loading}
+      // The search results are added after the typed text filtered the saved
+      // ones; Yahoo's own ranking stays
+      options={[...owned, ...results]}
+      filterOptions={(options, params) => [
+        ...filter(
+          options.filter((option) => option.group === YOURS),
+          params,
+        ),
+        ...options.filter((option) => option.group === SEARCH),
+      ]}
+      groupBy={(option) => option.group}
       getOptionKey={(option) => option.securitySymbol}
-      getOptionLabel={(option) => `${option.securitySymbol} · ${option.securityName} (${option.securityCurrency})`}
-      isOptionEqualToValue={(option, current) => option.securitySymbol === current.securitySymbol}
-      filterOptions={(items) => items}
+      getOptionLabel={(option) => option.securitySymbol}
+      slotProps={{
+        listbox: { sx: { fontSize: "0.875rem" } },
+        popper: { sx: { minWidth: 440 } },
+      }}
       renderInput={(params) => (
-        <TextField {...params} label="Security" required error={Boolean(saveError)}
-          helperText={saveError || (searchError ? "Market search is unavailable. You can add a security manually." : "Search saved securities or enter a market ticker.")} />
+        <AutocompleteEditTextField
+          params={params}
+          ariaLabel="Symbol"
+          hasFocus={hasFocus}
+          variant="standard"
+          size="small"
+          error={error}
+        />
       )}
+      renderOption={(props, option) => {
+        const { key, ...optionProps } = props;
+        return (
+          <li key={key} {...optionProps}>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Box component="span" sx={{ fontWeight: "bold" }}>
+                {option.securitySymbol}
+              </Box>
+              <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
+                {option.securityName}
+              </Box>
+            </Box>
+            <Box
+              component="span"
+              sx={{ color: "text.secondary", ml: 1, flexShrink: 0 }}
+            >
+              {option.securityCurrency}
+            </Box>
+          </li>
+        );
+      }}
+      renderGroup={(params) => (
+        <li key={params.key}>
+          <GroupHeader>{params.group}</GroupHeader>
+          <GroupItems>{params.children}</GroupItems>
+        </li>
+      )}
+      sx={autocompleteEditCellSx}
     />
   );
 }

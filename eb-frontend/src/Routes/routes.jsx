@@ -6,6 +6,7 @@ import {
   BarChart,
   Settings,
   StackedBarChart,
+  TrendingUp,
 } from "@mui/icons-material";
 
 const routes = {
@@ -50,6 +51,11 @@ const sidebarRoutes = [
     name: "Net Worth",
     path: routes.NetWorth,
     icon: <StackedBarChart sx={{ transform: "scaleX(-1)" }} />,
+  },
+  {
+    name: "Portfolio",
+    path: routes.portfolio,
+    icon: <TrendingUp />,
   },
   {
     name: "Account Reports",

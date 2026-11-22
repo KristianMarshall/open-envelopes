@@ -1,60 +1,63 @@
-// The activity form keeps entered decimals as text until it builds the API row.
-export const activityLabels = {
-  buy: "Buy",
-  sell: "Sell",
-  deposit: "Deposit",
-  withdrawal: "Withdrawal",
-  dividend: "Dividend",
+// What the activity types are, and how the phone dialog's form (text fields
+// and dates) becomes an activity row. The API checks every value, so the form
+// only reads the numbers and says what is missing to pick.
+
+/** The five kinds of activity, with the chip's colour */
+export const ACTIVITY_TYPES = {
+  buy: { label: "Buy", color: "primary" },
+  sell: { label: "Sell", color: "warning" },
+  deposit: { label: "Deposit", color: "success" },
+  withdrawal: { label: "Withdrawal", color: "default" },
+  dividend: { label: "Dividend", color: "info" },
 };
 
-export function readDecimal(text, label, places) {
-  text = String(text ?? "").trim();
-  if (!text) return null;
-  const decimal = new RegExp(`^[+-]?(?:\\d+(?:\\.\\d{0,${places}})?|\\.\\d{1,${places}})$`);
-  if (!decimal.test(text) || !Number.isFinite(Number(text)))
-    throw new Error(`${label} must be a number with up to ${places} decimal places.`);
-  return Number(text);
+export const isTrade = (type) => type === "buy" || type === "sell";
+export const usesSecurity = (type) => isTrade(type) || type === "dividend";
+export const isDebit = (type) => type === "buy" || type === "withdrawal";
+
+/** A number typed in the form; blank is null */
+function readNumber(text, label) {
+  const trimmed = String(text ?? "").trim();
+  if (trimmed === "") return null;
+  const number = Number(trimmed);
+  if (!Number.isFinite(number)) throw new Error(`${label} must be a number.`);
+  return number;
 }
 
-export function activityBody(fields, security) {
-  const { activityType: type, activityDate: date, activityBookingDate: booking } = fields;
-  const trade = type === "buy" || type === "sell";
-  const needsSecurity = trade || type === "dividend";
-  const debit = type === "buy" || type === "withdrawal";
-  const amount = readDecimal(fields.activityAmount, "Booked CAD amount", 2);
-  const shares = trade ? readDecimal(fields.activityQuantity, "Shares", 6) : null;
-  const price = trade ? readDecimal(fields.activityPrice, "Fill price", 4) : null;
-  const fee = needsSecurity ? readDecimal(fields.activityFee, "Fee", 2) : null;
-  const gross = needsSecurity ? readDecimal(fields.activityNativeAmount, "Gross native amount", 4) : null;
-  const rate = needsSecurity ? readDecimal(fields.activityConversionRate, "Conversion rate", 6) : null;
-  if (!fields.portfolioAccountID) throw new Error("Choose an investment account.");
-  if (!date?.isValid) throw new Error("Enter a valid activity date.");
-  if (needsSecurity && !security) throw new Error("Choose a security.");
-  if (trade && (!(shares > 0) || !(price > 0))) throw new Error("Enter positive shares and a positive fill price.");
-  if (fee < 0 || (gross != null && gross <= 0) || (rate != null && rate <= 0))
-    throw new Error("Enter positive amounts and rates and a nonnegative fee.");
-  if (amount == null && (!needsSecurity || (security.securityCurrency === "CAD" && !trade && gross == null)))
-    throw new Error("Enter the booked CAD amount.");
-  if (amount != null && (debit ? amount >= 0 : amount <= 0))
-    throw new Error(debit ? "Enter a negative CAD debit." : "Enter a positive CAD credit.");
-  if (booking && (!booking.isValid || booking.toISODate() < date.toISODate()))
-    throw new Error("CAD booking date cannot precede the activity date and must be valid.");
-  if (booking && amount == null && security.securityCurrency === "USD")
-    throw new Error("Enter the booked CAD amount before setting its booking date.");
+const readText = (text) => String(text ?? "").trim() || null;
+
+/**
+ * The activity row the form describes. `fields` holds the form's values (the
+ * numbers as text, dates as Luxon dates), `security` the chosen security.
+ *
+ * @throws {Error} With a message for the dialog when a value can't be read.
+ */
+export function activityFromForm(fields, security) {
+  const type = fields.activityType;
+  if (!fields.activityDate?.isValid)
+    throw new Error("Enter a valid activity date.");
+  if (usesSecurity(type) && !security) throw new Error("Choose a security.");
+  const booking = fields.activityBookingDate;
   return {
     portfolioAccountID: fields.portfolioAccountID,
     activityType: type,
-    activityDate: date.toISODate(),
-    activityBookingDate: booking?.toISODate() ?? null,
-    securityID: needsSecurity ? security.securityID : null,
-    activityQuantity: shares,
-    activityPrice: price,
-    activityFee: fee,
-    activityNativeAmount: gross,
-    activityConversionRate: rate,
-    activityConversionMemo: needsSecurity ? fields.activityConversionMemo?.trim() || null : null,
-    activityFillTime: trade ? fields.activityFillTime?.trim() || null : null,
-    activityMemo: fields.activityMemo?.trim() || null,
-    activityAmount: amount,
+    activityDate: fields.activityDate,
+    securityID: usesSecurity(type) ? security.securityID : null,
+    activityQuantity: readNumber(fields.activityQuantity, "Shares"),
+    activityPrice: readNumber(fields.activityPrice, "Fill price"),
+    activityFee: readNumber(fields.activityFee, "Fee"),
+    activityNativeAmount: readNumber(
+      fields.activityNativeAmount,
+      "Broker fill amount",
+    ),
+    activityFillTime: readText(fields.activityFillTime),
+    activityAmount: readNumber(fields.activityAmount, "CAD amount"),
+    activityBookingDate: booking?.isValid ? booking : null,
+    activityConversionRate: readNumber(
+      fields.activityConversionRate,
+      "Conversion rate",
+    ),
+    activityConversionMemo: readText(fields.activityConversionMemo),
+    activityMemo: readText(fields.activityMemo),
   };
 }
