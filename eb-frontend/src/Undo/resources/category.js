@@ -11,12 +11,14 @@ import { deleteCatTransfer } from "./categoryTransfer";
 
 // The envelope as the API takes it. A new one has no ID yet (its categoryID
 // is a temporary grid ID); a restored one passes `newRow: false` and keeps its
-// old ID. The Dashboard's rows call the name `Envelope`
+// old ID. The Dashboard's rows call the name `Envelope` and have no budget
+// formula (left undefined, so the API leaves it alone)
 function categoryBody(row) {
   return {
     categoryID: row.newRow ? undefined : row.categoryID,
     categoryName: row.categoryName ?? row.Envelope,
     categoryBudget: row.categoryBudget,
+    categoryBudgetFormula: row.categoryBudgetFormula,
     categoryHidden: row.categoryHidden,
     catGroupID: row.catGroupID,
     timeOpID: row.timeOpID,
