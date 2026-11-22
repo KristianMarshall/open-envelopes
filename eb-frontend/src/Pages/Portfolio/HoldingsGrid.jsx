@@ -36,7 +36,7 @@ function HoldingCell({ row }) {
     <Typography variant="body2" noWrap title={row.name}>
       <Box component="span" sx={{ fontWeight: "bold" }}>
         {row.symbol}
-      </Box>
+      </Box>{" "}
       <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
         {row.isCash && row.pendingCash
           ? `${currencyFormatter.format(row.pendingCash)} pending`

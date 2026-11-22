@@ -61,7 +61,7 @@ export function activityColumns(accounts, securities, renderActions) {
     value == null ? "" : formatOwnCurrency(value, currencyOf(row));
 
   return [
-    { field: "activityDate", headerName: "Date", ...dateColumn, width: 130 },
+    { field: "activityDate", headerName: "Date", ...dateColumn },
     {
       field: "portfolioAccountID",
       headerName: "Account",
@@ -155,7 +155,6 @@ export function activityColumns(accounts, securities, renderActions) {
       field: "activityBookingDate",
       headerName: "CAD booking date",
       ...dateColumn,
-      width: 150,
     },
     {
       field: "activityConversionRate",

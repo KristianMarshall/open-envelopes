@@ -7,13 +7,19 @@ import { TextField } from "@mui/material";
 import { saveSecurity, useSecuritySearch } from "./securitySearch";
 
 const label = (security) =>
-  `${security.securitySymbol} · ${security.securityName} (${security.securityCurrency})`;
+  `${security.securitySymbol} · ${security.securityName}` +
+  ` (${security.securityCurrency})`;
 
 /**
  * `value` is the chosen security (or null). `onChange(security)` is called
  * with a saved security, and `onSaved()` after one was added.
  */
-export default function SecurityPicker({ securities, value, onChange, onSaved }) {
+export default function SecurityPicker({
+  securities,
+  value,
+  onChange,
+  onSaved,
+}) {
   const [input, setInput] = useState("");
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);

@@ -1,7 +1,10 @@
 // What an edit of an activity row sends: the fields that changed. The API
 // takes a partial row (`null` clears a field) and checks the whole row after
 // laying it over the stored one.
-import { ACTIVITY_COLUMNS, toISODate } from "../../Undo/resources/portfolioActivityColumns";
+import {
+  ACTIVITY_COLUMNS,
+  toISODate,
+} from "../../Undo/resources/portfolioActivityColumns";
 
 // What a CAD security's CAD amount is worked out from
 const AMOUNT_INPUTS = [

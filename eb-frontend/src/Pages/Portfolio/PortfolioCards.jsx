@@ -100,15 +100,22 @@ export function ActivityCard({ row }) {
   const accountName = accounts.find(
     (account) => account.portfolioAccountID === row.portfolioAccountID,
   )?.portfolioAccountName;
-  const security = securities.find((item) => item.securityID === row.securityID);
+  const security = securities.find(
+    (item) => item.securityID === row.securityID,
+  );
   const type = ACTIVITY_TYPES[row.activityType].label;
+  const price = formatOwnCurrency(row.activityPrice, security?.securityCurrency);
   const trade = row.activityQuantity
-    ? ` · ${formatShares(row.activityQuantity)} @ ${formatOwnCurrency(row.activityPrice, security?.securityCurrency)}`
+    ? ` · ${formatShares(row.activityQuantity)} @ ${price}`
     : "";
   return (
     <CardLayout
       title={security ? `${type} ${security.securitySymbol}` : type}
-      amount={row.activityAmount == null ? "Not converted" : formatSignedCad(row.activityAmount)}
+      amount={
+        row.activityAmount == null
+          ? "Not converted"
+          : formatSignedCad(row.activityAmount)
+      }
       amountColour={getCurrencyColour(row.activityAmount)}
       details={`${shortDate(row.activityDate)} · ${accountName}${trade}`}
     />

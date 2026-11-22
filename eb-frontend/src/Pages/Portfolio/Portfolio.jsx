@@ -52,8 +52,10 @@ function incompleteReasons(holdingRows, activities, date) {
   const reasons = [];
   if (holdingRows.some((row) => row.value == null))
     reasons.push("a saved price or exchange rate is missing");
-  if (activities.some((row) => row.activityDate <= date && row.activityAmount == null))
-    reasons.push("some CAD amounts aren't booked yet");
+  const unbooked = activities.some(
+    (row) => row.activityDate <= date && row.activityAmount == null,
+  );
+  if (unbooked) reasons.push("some CAD amounts aren't booked yet");
   return reasons;
 }
 
@@ -102,9 +104,13 @@ export default function Portfolio() {
   const months = RANGES.find((option) => option.value === range).months;
   const rangeStart =
     months && DateTime.fromISO(date).minus({ months }).toISODate();
-  const shownHistory = history.filter((point) => !rangeStart || point.date >= rangeStart);
+  const shownHistory = history.filter(
+    (point) => !rangeStart || point.date >= rangeStart,
+  );
   const hasHistory = shownHistory.some((point) =>
-    shownAccounts.some((account) => point[`account${account.portfolioAccountID}`] != null),
+    shownAccounts.some(
+      (account) => point[`account${account.portfolioAccountID}`] != null,
+    ),
   );
   const slices = isIncomplete ? null : allocationSlices(holdingRows);
 

@@ -18,6 +18,10 @@ import { useState } from "react";
 
 export default function AccountBalance() {
   const { accounts, investmentBalances = [] } = useLoaderData();
+  // Null while any investment account's value is incomplete
+  const investmentTotal = investmentBalances.some(({ value }) => value == null)
+    ? null
+    : investmentBalances.reduce((sum, { value }) => sum + value, 0);
   const [viewPending, setViewPending] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
 
@@ -92,17 +96,25 @@ export default function AccountBalance() {
           <ListItem>
             <ListItemText
               primary="Investments"
-              secondary={investmentBalances.every(({ value }) => value != null)
-                ? currencyFormatter.format(investmentBalances.reduce((sum, { value }) => sum + value, 0))
-                : "Total incomplete"}
+              secondary={
+                investmentTotal == null
+                  ? "Total incomplete"
+                  : currencyFormatter.format(investmentTotal)
+              }
             />
           </ListItem>
-          {investmentBalances.map(({ portfolioAccountID, portfolioAccountName, value }) => (
-            <ListItem key={portfolioAccountID} disablePadding>
-              <ListItemButton component={Link} nativeButton={false} to={`/portfolio?account=${portfolioAccountID}`}>
-                <ListItemText primary={portfolioAccountName} />
+          {investmentBalances.map((account) => (
+            <ListItem key={account.portfolioAccountID} disablePadding>
+              <ListItemButton
+                component={Link}
+                nativeButton={false}
+                to={`/portfolio?account=${account.portfolioAccountID}`}
+              >
+                <ListItemText primary={account.portfolioAccountName} />
                 <Typography variant="body2">
-                  {value == null ? "Incomplete" : currencyFormatter.format(value)}
+                  {account.value == null
+                    ? "Incomplete"
+                    : currencyFormatter.format(account.value)}
                 </Typography>
               </ListItemButton>
             </ListItem>
