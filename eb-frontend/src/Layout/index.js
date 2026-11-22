@@ -13,6 +13,8 @@ export async function loader() {
   // and whether the MCP server is (Settings has a Connected apps tab then)
   let assistantEnabled = false;
   let mcpEnabled = false;
+  // The sidebar shows Portfolio only once there is an investment account
+  let hasInvestments = false;
   if (!userError) {
     try {
       const assistant = await fetchWrapper({ url: "assistant" });
@@ -21,6 +23,12 @@ export async function loader() {
     } catch (error) {
       console.error(error);
     }
+    try {
+      const investments = await fetchWrapper({ url: "portfolio/accounts" });
+      hasInvestments = investments.length > 0;
+    } catch (error) {
+      console.error(error);
+    }
   }
-  return { user, userError, assistantEnabled, mcpEnabled };
+  return { user, userError, assistantEnabled, mcpEnabled, hasInvestments };
 }

@@ -160,6 +160,17 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);
 });
 
+test("the sidebar shows Portfolio only once there is an investment account", { tag: ["@portfolio", "@layout"] }, async ({ page }) => {
+  const portfolioLink = page.getByRole("link", { name: "Portfolio" });
+  await page.goto("/");
+  await expect(portfolioLink).toHaveCount(1);
+  // The seed has two investment accounts: answer the list with none instead
+  await page.route("**/api/portfolio/accounts", (route) => route.fulfill({ json: [] }));
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Transactions" }).first()).toBeVisible();
+  await expect(portfolioLink).toHaveCount(0);
+});
+
 test("portfolio value chart: lines or stacked, and dragging shows the change", { tag: "@portfolio" }, async ({ page }) => {
   await page.goto("/portfolio");
   const lines = page.getByRole("button", { name: "Lines" });

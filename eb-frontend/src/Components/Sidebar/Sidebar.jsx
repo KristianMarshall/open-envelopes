@@ -6,7 +6,8 @@ import {
   Drawer as MuiDrawer,
   styled,
 } from "@mui/material";
-import { sidebarRoutes } from "../../Routes/routes";
+import { useRouteLoaderData } from "react-router";
+import { routeIds, sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
 
 const drawerWidth = 240;
@@ -54,6 +55,7 @@ const Drawer = styled(MuiDrawer, {
 export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const { hasInvestments } = useRouteLoaderData(routeIds.main) ?? {};
 
   // const onMouseOverSidebar = (newOpen) => {
   //   if (!isLarger) setOpen(newOpen);
@@ -72,7 +74,11 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       {/* Links at the top of the sidebar */}
       <List>
         {sidebarRoutes
-          .filter((sidebarRoute) => !sidebarRoute.location)
+          .filter(
+            (sidebarRoute) =>
+              !sidebarRoute.location &&
+              (hasInvestments || !sidebarRoute.needsInvestments),
+          )
           .map((sidebarRoute) => (
             <SidebarLink
               sidebarRoute={sidebarRoute}

@@ -314,7 +314,9 @@ Gathered from trying the page; to be built together once the feedback is in.
 9. **Done** (the change counts deposits and withdrawals in the span). **Value chart: brush.** Dragging across the chart selects a span and
    shows the change between its two dates (MUI's `brushConfig` and
    `useBrush`, like the brush demo).
-10. **The first milestone** (the user): match a Questrade statement; try it on
+10. **Done.** The sidebar shows Portfolio only once there is an investment
+    account (added in Settings > Accounts).
+11. **The first milestone** (the user): match a Questrade statement; try it on
    the Fold.
 
 ## Answered (2026-11-22)

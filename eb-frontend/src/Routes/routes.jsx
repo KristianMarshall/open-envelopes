@@ -56,6 +56,8 @@ const sidebarRoutes = [
     name: "Portfolio",
     path: routes.portfolio,
     icon: <TrendingUp />,
+    // Only once an investment account exists (Settings > Accounts)
+    needsInvestments: true,
   },
   {
     name: "Account Reports",
