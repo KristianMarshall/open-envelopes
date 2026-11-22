@@ -51,6 +51,85 @@ small speed-ups. Prefer the plainest code that does the job:
 - When a plan doesn't fit the code, stop and say so instead of working
   around it.
 
+## Working with agents
+
+The usual way larger work gets done: one agent (the orchestrator, talking
+with the user) plans, hands the pieces to subagents, reviews and merges
+their work, and runs the full test suite once at the end.
+
+**Planning (orchestrator, with the user).**
+
+- Start from `docs/status.md`. Ask the questions whose answers change the
+  work, then propose the split into pieces, which agent does which, and the
+  effort, and wait for a go.
+- Large or security-sensitive work (auth, migrations, anything over about
+  a day) starts with a plan: the subagent writes `docs/plans/<name>.md`
+  (with its open questions) and stops. The orchestrator reviews it and takes
+  the open questions to the user, and only then does the subagent write code.
+- Small things (a helper, a label) the orchestrator does itself.
+
+**Subagents.**
+
+- One subagent per independent piece, each in its own git worktree
+  (`.claude/worktrees/`, ignored by git) on a branch off `dev`. Two agents
+  never touch the same files.
+- Sonnet for contained UI work that follows an existing pattern; Opus for
+  security, design-heavy or cross-cutting work.
+- Every brief says:
+  - read this file first;
+  - what done looks like, and the files and existing examples to follow;
+  - the decisions already made;
+  - the rules below;
+  - what to report.
+- **Rules for subagents:**
+  - Run only `yarn lint` and `yarn test` (unit tests) in the packages you
+    touch. Never the Playwright suite or `yarn test:update`: it is slow, and
+    parallel runs exhaust memory and clash on ports. Write or adjust the
+    e2e specs anyway.
+  - Don't start dev servers.
+  - Don't write `while pgrep -f …` / `until ! pgrep -f …` wait loops (they
+    match themselves and never end); run a command in the foreground or in
+    the background and wait for it to finish.
+  - Commit on your branch, one commit per phase. Don't push, merge or bump
+    the version.
+  - Leave `docs/status.md` and `KNOWN_ISSUES.md` to the orchestrator.
+    Update this file for what you change.
+  - Note unrelated bugs you find in your report; don't fix them in this
+    change.
+  - If the code doesn't fit the brief, stop and report.
+- **The report:** the branch and its commits; the files and migrations; what
+  could not be done or verified; which e2e specs and snapshots will need a
+  run or a re-record.
+
+**Review and merge (orchestrator).**
+
+- Read each diff before merging (`git diff dev...<branch>`), most carefully
+  where it touches auth, data or migrations. Merge with
+  `git merge --no-ff <branch>`.
+- If the main checkout is on another branch, merge in a temporary worktree of
+  `dev` and remove it afterwards: a branch held by one worktree can't be
+  checked out in another.
+- After merging: `yarn install`, `yarn lint` and the unit tests in both
+  packages. Add the tests the agent left out (often a phone-width or
+  interaction test), then run the touched pages' tagged tests
+  (`TEST_TAGS=@settings yarn test`).
+- **Then one full suite:** `TEST_WORKERS=1 yarn test` in `tests`, in the
+  background, with the local dev servers stopped. The default 4 workers ran
+  this machine out of memory; one worker takes about half an hour.
+  - Look at every changed screenshot before re-recording it
+    (`yarn test:update`). A diff can be a real bug: an error message showing
+    in a new screen, for example.
+  - Fix what it finds, and rerun the affected tags.
+- **Finish:** in the last commit, update `docs/status.md` (and move a shipped
+  plan to `features/`) and bump the version (see "Code Quality"). Remove
+  each agent's worktree and branch: check with
+  `git merge-base --is-ancestor <branch> dev`, then `git worktree remove`
+  and `git branch -D`. Check `ps` for leftover processes.
+- Ask the user before pushing. A push to `dev` deploys the dev site (see
+  "Code Quality"); watch the run with `gh run watch`.
+- Bugs found along the way that are not part of the change go in
+  `KNOWN_ISSUES.md`, not into the change.
+
 ## Code Style Guidelines
 
 ### Import Style
