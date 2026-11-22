@@ -8,11 +8,15 @@
     - tab "Connected apps"
     - tab "Display"
   - toolbar:
+    - group "Formula bar":
+      - note "Active cell"
+      - textbox "Formula"
     - button "Add Group"
     - button "Add Envelope"
   - grid:
     - rowgroup:
       - row "Envelope Budget Frequency Monthly Category Group Hidden":
+        - columnheader
         - columnheader "Envelope"
         - columnheader "Budget"
         - columnheader "Frequency"
@@ -21,7 +25,8 @@
         - columnheader "Hidden"
         - columnheader
     - rowgroup:
-      - row "Housing no Envelope":
+      - row "1 Housing no Envelope":
+        - gridcell "1"
         - gridcell "Housing"
         - gridcell
         - gridcell
@@ -31,7 +36,8 @@
           - img "no"
         - gridcell "Envelope":
           - button "Envelope"
-      - row "Rent $1,200.00 Monthly $1,200.00 no Delete":
+      - row "2 Rent $1,200.00 Monthly $1,200.00 no Delete":
+        - gridcell "2"
         - gridcell "Rent"
         - gridcell "$1,200.00"
         - gridcell "Monthly"
@@ -41,7 +47,8 @@
           - img "no"
         - gridcell "Delete":
           - button "Delete"
-      - row "Internet $80.00 Monthly $80.00 no Delete":
+      - row "3 Internet $80.00 Monthly $80.00 no Delete":
+        - gridcell "3"
         - gridcell "Internet"
         - gridcell "$80.00"
         - gridcell "Monthly"
@@ -51,7 +58,8 @@
           - img "no"
         - gridcell "Delete":
           - button "Delete"
-      - row "Everyday no Envelope":
+      - row "4 Everyday no Envelope":
+        - gridcell "4"
         - gridcell "Everyday"
         - gridcell
         - gridcell
@@ -61,7 +69,8 @@
           - img "no"
         - gridcell "Envelope":
           - button "Envelope"
-      - row "Groceries $450.00 Monthly $450.00 no Delete":
+      - row "5 Groceries $450.00 Monthly $450.00 no Delete":
+        - gridcell "5"
         - gridcell "Groceries"
         - gridcell "$450.00"
         - gridcell "Monthly"
@@ -71,7 +80,8 @@
           - img "no"
         - gridcell "Delete":
           - button "Delete"
-      - row "Dining Out $120.00 Monthly $120.00 no Delete":
+      - row "6 Dining Out $120.00 Monthly $120.00 no Delete":
+        - gridcell "6"
         - gridcell "Dining Out"
         - gridcell "$120.00"
         - gridcell "Monthly"
@@ -81,7 +91,8 @@
           - img "no"
         - gridcell "Delete":
           - button "Delete"
-      - row "Old Hobby $0.00 Monthly $0.00 yes Delete":
+      - row "7 Old Hobby $0.00 Monthly $0.00 yes Delete":
+        - gridcell "7"
         - gridcell "Old Hobby"
         - gridcell "$0.00"
         - gridcell "Monthly"
@@ -91,7 +102,8 @@
           - img "yes"
         - gridcell "Delete":
           - button "Delete"
-      - row "Savings Goals no Envelope":
+      - row "8 Savings Goals no Envelope":
+        - gridcell "8"
         - gridcell "Savings Goals"
         - gridcell
         - gridcell
@@ -101,7 +113,8 @@
           - img "no"
         - gridcell "Envelope":
           - button "Envelope"
-      - row "Vacation $150.00 Monthly $150.00 no Delete":
+      - row "9 Vacation $150.00 Monthly $150.00 no Delete":
+        - gridcell "9"
         - gridcell "Vacation"
         - gridcell "$150.00"
         - gridcell "Monthly"
@@ -111,7 +124,8 @@
           - img "no"
         - gridcell "Delete":
           - button "Delete"
-      - row "Emergency Fund $100.00 Monthly $100.00 no Delete":
+      - row "10 Emergency Fund $100.00 Monthly $100.00 no Delete":
+        - gridcell "10"
         - gridcell "Emergency Fund"
         - gridcell "$100.00"
         - gridcell "Monthly"

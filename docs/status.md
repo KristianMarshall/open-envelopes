@@ -4,15 +4,16 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 
 ## In progress
 
-- **Formulas in Budget Config**: storage (`categoryBudgetFormula`, migration 020), formulas on the Budget column and an editor spike (`FormulaBar`, click-to-reference). Branch `claude/budget-formulas-8ea0d1`. [plan](plans/budget-config-formulas.md)
+- **Formulas in Budget Config**: merged into `dev` (not pushed yet). Formulas on the Budget column, the formula bar, click-to-reference, `PAYCHECK()`/`INCOME()`, dependents and the pay saved as one undo step. Left: `GROUP()`, the delete warning, formulas on the Dashboard and phone dialog, saving results changed from another tab. [plan](plans/budget-config-formulas.md)
+- **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers. [plan](plans/grid-charts.md)
 
 ## Next (agreed or obvious, not started)
 
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
-- **Charts from the Transactions grid**: MUI's charts integration, a Chart button and the assistant's charts above the grid; starts with a half-day spike. [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
 
+- **The assistant knows the page you're on and your screen.** Today it can't tell which page is open or whether it's a phone. With that it could chart or filter the open page's grid when there's room (or offer to move you there, on your OK), and keep everything inline in the chat on a phone, where the panel covers the page.
 - **Portfolio tracker**, probably its own tab next to Net Worth: pull in stock prices automatically, work out the net worth of the investments, maybe tie them to an envelope. Needs a plan (price source, which holdings model, how it meets the envelope balance) before any work.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 
