@@ -1,71 +1,321 @@
-// Calculates the CAD ledger for one portfolio account at a date cutoff.
+// The portfolio's arithmetic, kept free of the database so it can be unit
+// tested: what an investment account holds, its cash, gains and value in CAD
+// on a date, worked out from its activities (buy, sell, deposit, withdrawal,
+// dividend) and the saved prices and USD/CAD rates. Portfolio.queries.js
+// reads the rows and uses it for the page's snapshot and value history, and
+// PortfolioNetWorth.queries.js for the month-end values it writes to Net Worth.
+//
+// While adding up, money is kept in cents and shares in millionths, so sums
+// don't drift; results are in dollars and shares. An activity's CAD amount
+// counts from its activity date, even when the broker books it later (it is
+// then pending cash). A value is incomplete (null) only when a CAD amount, a
+// price or a USD rate it needs is missing.
 const ApiError = require("./ApiError");
 
-const micros = (quantity) => Math.round(quantity * 1e6);
-const cents = (amount) => Math.round(amount * 100);
+const MICROS = 1e6;
 
-function orderedActivities(activities) {
-  return Map.groupBy(activities.toSorted((a, b) => a.activityDate.localeCompare(b.activityDate) || a.activityID - b.activityID), (row) => row.activityDate);
+/** Shares as whole millionths. */
+const toMicros = (quantity) => Math.round(quantity * MICROS);
+
+/** Dollars as whole cents. */
+const toCents = (amount) => Math.round(amount * 100);
+
+/** Rounds to `places` decimal places. */
+const roundTo = (number, places) =>
+  Math.round(number * 10 ** places) / 10 ** places;
+
+const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
+
+/** Orders activities by date, then by ID (the order they were entered). */
+const byDateThenID = (a, b) =>
+  a.activityDate.localeCompare(b.activityDate) || a.activityID - b.activityID;
+
+/** Orders activities by fill time, then by ID. */
+const byFillTime = (a, b) =>
+  Date.parse(a.activityFillTime) - Date.parse(b.activityFillTime) ||
+  a.activityID - b.activityID;
+
+/**
+ * Puts activities in the order they happened: by date, then by ID. Within a
+ * date, the ones with a fill time are put in time order among themselves,
+ * while those without one keep their place.
+ *
+ * @param {Object[]} activities
+ * @returns {Object[]} A new array.
+ */
+function inFillOrder(activities) {
+  const ordered = [];
+  const days = Map.groupBy(activities.toSorted(byDateThenID), (activity) =>
+    activity.activityDate
+  );
+  for (const day of days.values()) {
+    const timed = day.filter((activity) => activity.activityFillTime);
+    timed.sort(byFillTime);
+    for (const activity of day)
+      ordered.push(activity.activityFillTime ? timed.shift() : activity);
+  }
+  return ordered;
 }
 
-function* inFillOrder(activities) {
-  for (const rows of orderedActivities(activities).values()) {
-    const timed = rows.filter((row) => row.activityFillTime).toSorted((a, b) => Date.parse(a.activityFillTime) - Date.parse(b.activityFillTime) || a.activityID - b.activityID);
-    let index = 0;
-    for (const row of rows) yield row.activityFillTime ? timed[index++] : row;
-  }
-}
-
-function portfolioAt(activities, cutoff, prices = new Map(), usdCad = null) {
-  const positions = new Map();
-  const realized = {};
-  const dividends = {};
-  let cash = 0;
-  let complete = true;
-
-  for (const activity of inFillOrder(activities)) {
-    if (activity.activityDate > cutoff) break;
-    const { activityType: type, securityID, activityDate: date } = activity;
-    const bookingDate = activity.activityBookingDate ?? date;
-    const booked = activity.activityAmount != null && bookingDate <= cutoff;
-    const amount = booked ? cents(activity.activityAmount) : null;
-    if (!booked) complete = false;
-    else cash += amount;
-
-    const year = date.slice(0, 4);
-    if (type === "dividend" && booked) dividends[year] = (dividends[year] ?? 0) + amount;
-    if (type !== "buy" && type !== "sell") continue;
-    const quantity = micros(activity.activityQuantity);
-    const position = positions.get(securityID) ?? { shares: 0, cost: 0, currency: activity.securityCurrency };
-    if (type === "buy") {
-      position.shares += quantity;
-      position.cost = position.cost == null || !booked ? null : position.cost - amount;
-    } else {
-      if (quantity > position.shares) throw new ApiError(400, "A sale would exceed shares held on its trade date.");
-      const costSold = position.cost == null ? null : position.cost * quantity / position.shares;
-      if (booked && costSold != null) realized[year] = (realized[year] ?? 0) + amount - costSold;
-      position.shares -= quantity;
-      position.cost = position.shares === 0 ? 0 : costSold == null ? null : position.cost - costSold;
-    }
-    positions.set(securityID, position);
-  }
-
-  const holdings = [...positions].filter(([, row]) => row.shares > 0).map(([securityID, row]) => {
-    const shares = row.shares / 1e6;
-    const rate = row.currency === "USD" ? usdCad : 1;
-    const price = prices.get(securityID) ?? null;
-    const value = price == null || rate == null ? null : cents(shares * price * rate) / 100;
-    if (value == null) complete = false;
-    return { securityID, shares, currency: row.currency, price, cost: row.cost == null ? null : row.cost / 100, value };
-  });
-  const inDollars = (totals) => Object.fromEntries(Object.entries(totals).map(([year, amount]) => [year, Math.round(amount) / 100]));
+/**
+ * A ledger with nothing in it: what one account holds while its activities
+ * are applied in order with applyActivity.
+ */
+function emptyLedger() {
   return {
-    cash: cash / 100,
-    holdings,
-    value: complete ? (cash + holdings.reduce((sum, row) => sum + cents(row.value), 0)) / 100 : null,
-    realized: inDollars(realized),
-    dividends: inDollars(dividends),
+    // securityID -> { currency, shares (millionths), cadCost (cents, null
+    // while a buy's CAD amount is missing), nativeCost (in the security's
+    // currency) }
+    positions: new Map(),
+    knownCents: 0, // every known CAD amount, booked or pending
+    laterBookings: [], // { bookingDate, cents } booked after their activity date
+    missingAmounts: 0, // activities whose CAD amount isn't known yet
+    realized: {}, // year -> cents
+    dividends: {}, // year -> cents
   };
 }
 
-module.exports = { portfolioAt };
+/** Adds cents to a year's total. */
+function addToYear(totals, year, cents) {
+  totals[year] = (totals[year] ?? 0) + cents;
+}
+
+/** Records an activity's CAD amount: known (maybe booked later) or missing. */
+function recordCash(ledger, activity, cents) {
+  if (cents == null) {
+    ledger.missingAmounts += 1;
+    return;
+  }
+  ledger.knownCents += cents;
+  const bookingDate = activity.activityBookingDate;
+  if (bookingDate && bookingDate > activity.activityDate)
+    ledger.laterBookings.push({ bookingDate, cents });
+}
+
+/** The ledger's position in an activity's security, made if it has none. */
+function positionFor(ledger, activity) {
+  let position = ledger.positions.get(activity.securityID);
+  if (!position) {
+    position = {
+      currency: activity.securityCurrency,
+      shares: 0,
+      cadCost: 0,
+      nativeCost: 0,
+    };
+    ledger.positions.set(activity.securityID, position);
+  }
+  return position;
+}
+
+/**
+ * What a buy cost in the security's own currency: the broker's fill amount
+ * if given, else shares times price, plus the fee.
+ */
+function nativeFillCost(activity) {
+  const fill =
+    activity.activityNativeAmount ??
+    activity.activityQuantity * activity.activityPrice;
+  return fill + (activity.activityFee ?? 0);
+}
+
+/** Adds a buy's shares and its cost, in CAD (the booked debit) and natively. */
+function applyBuy(ledger, activity, cents) {
+  const position = positionFor(ledger, activity);
+  position.shares += toMicros(activity.activityQuantity);
+  position.nativeCost += nativeFillCost(activity);
+  if (cents == null || position.cadCost == null) position.cadCost = null;
+  else position.cadCost -= cents;
+}
+
+/**
+ * Removes a sale's shares at average cost and books its realized gain: the
+ * CAD proceeds less the CAD cost of the shares sold. A position sold out
+ * starts afresh.
+ *
+ * @throws {ApiError} 400 when the sale is for more shares than are held.
+ */
+function applySell(ledger, activity, cents) {
+  const position = positionFor(ledger, activity);
+  const sold = toMicros(activity.activityQuantity);
+  if (sold > position.shares)
+    throw new ApiError(400, "A sale would exceed shares held on its trade date.");
+
+  const portion = sold / position.shares;
+  const cadCostSold =
+    position.cadCost == null ? null : position.cadCost * portion;
+  if (cents != null && cadCostSold != null)
+    addToYear(
+      ledger.realized,
+      activity.activityDate.slice(0, 4),
+      cents - cadCostSold
+    );
+
+  position.shares -= sold;
+  position.nativeCost -= position.nativeCost * portion;
+  if (cadCostSold != null) position.cadCost -= cadCostSold;
+  if (position.shares === 0) ledger.positions.delete(activity.securityID);
+}
+
+/**
+ * Applies one activity to a ledger. Activities must come in the order of
+ * inFillOrder.
+ *
+ * @throws {ApiError} 400 when a sale is for more shares than are held.
+ */
+function applyActivity(ledger, activity) {
+  const cents =
+    activity.activityAmount == null ? null : toCents(activity.activityAmount);
+  recordCash(ledger, activity, cents);
+
+  if (activity.activityType === "dividend" && cents != null)
+    addToYear(ledger.dividends, activity.activityDate.slice(0, 4), cents);
+  if (activity.activityType === "buy") applyBuy(ledger, activity, cents);
+  if (activity.activityType === "sell") applySell(ledger, activity, cents);
+}
+
+/**
+ * A position's shares, costs and CAD market value (null without a price, or
+ * a USD rate for a USD security). `avgCost` is per share in the security's
+ * own currency; `cost` is the CAD cost basis, which gains are measured from.
+ */
+function holdingOf(securityID, position, prices, usdToCad) {
+  const shares = position.shares / MICROS;
+  const price = prices.get(securityID) ?? null;
+  const rate = position.currency === "USD" ? usdToCad : 1;
+  const value =
+    price == null || rate == null ? null : toCents(shares * price * rate) / 100;
+  return {
+    securityID,
+    shares,
+    currency: position.currency,
+    price,
+    cost: position.cadCost == null ? null : Math.round(position.cadCost) / 100,
+    avgCost: roundTo(position.nativeCost / shares, 4),
+    value,
+  };
+}
+
+/** Year totals in cents as dollars. */
+const yearsInDollars = (totals) =>
+  Object.fromEntries(
+    Object.entries(totals).map(([year, cents]) => [year, Math.round(cents) / 100])
+  );
+
+/**
+ * What a ledger is worth on `date`: holdings at the given prices and rate,
+ * cash booked by then, and pending cash (known amounts booked later). The
+ * value counts both kinds of cash, and is null when an amount, price or
+ * rate is missing.
+ *
+ * @param {Object} ledger - From emptyLedger, with the activities up to
+ *   `date` applied.
+ * @param {string} date - yyyy-MM-dd.
+ * @param {Map<number, number>} prices - Price per securityID, in its currency.
+ * @param {number|null} usdToCad
+ */
+function valuation(ledger, date, prices, usdToCad) {
+  const pendingCents = sum(
+    ledger.laterBookings
+      .filter((booking) => booking.bookingDate > date)
+      .map((booking) => booking.cents)
+  );
+  const holdings = [...ledger.positions].map(([securityID, position]) =>
+    holdingOf(securityID, position, prices, usdToCad)
+  );
+  const complete =
+    ledger.missingAmounts === 0 &&
+    holdings.every((holding) => holding.value != null);
+  const holdingCents = sum(holdings.map((holding) => toCents(holding.value)));
+
+  return {
+    cash: (ledger.knownCents - pendingCents) / 100,
+    pendingCash: pendingCents / 100,
+    holdings,
+    value: complete ? (ledger.knownCents + holdingCents) / 100 : null,
+    realized: yearsInDollars(ledger.realized),
+    dividends: yearsInDollars(ledger.dividends),
+  };
+}
+
+/**
+ * One account on a date: its activities up to `cutoff` applied in order and
+ * valued with the given prices and rate.
+ *
+ * @param {Object[]} activities - The account's activities, any order.
+ * @param {string} cutoff - yyyy-MM-dd.
+ * @param {Map<number, number>} [prices] - Price per securityID on the cutoff.
+ * @param {number|null} [usdToCad] - The USD/CAD rate on the cutoff.
+ * @returns {{cash: number, pendingCash: number, holdings: Object[],
+ *   value: number|null, realized: Object, dividends: Object}}
+ *   `realized` and `dividends` are dollars per year.
+ * @throws {ApiError} 400 when a sale is for more shares than are held.
+ */
+function portfolioAt(activities, cutoff, prices = new Map(), usdToCad = null) {
+  const ledger = emptyLedger();
+  for (const activity of inFillOrder(activities)) {
+    if (activity.activityDate > cutoff) break;
+    applyActivity(ledger, activity);
+  }
+  return valuation(ledger, cutoff, prices, usdToCad);
+}
+
+/**
+ * The newest saved price per security, and the newest USD rate, on or
+ * before `date`.
+ *
+ * @param {{prices: Object[], rates: Object[]}} market - See valueHistory.
+ * @param {string} date - yyyy-MM-dd.
+ * @returns {{prices: Map<number, number>, usdToCad: number|null}}
+ */
+function marketOn(market, date) {
+  const prices = new Map();
+  for (const row of market.prices)
+    if (row.priceDate <= date) prices.set(row.securityID, row.priceClose);
+  const rate = market.rates.findLast((row) => row.rateDate <= date);
+  return { prices, usdToCad: rate?.rateToCad ?? null };
+}
+
+/**
+ * The value of each account on each of `dates`, in one pass: activities,
+ * prices and rates are applied as their dates come up, instead of replaying
+ * the whole ledger for every date. Gives the values portfolioAt gives.
+ *
+ * @param {Object[]} activities - Every account's activities, any order.
+ * @param {number[]} accountIDs - The accounts to value; one without
+ *   activities by a date is worth 0 then.
+ * @param {string[]} dates - yyyy-MM-dd, ascending.
+ * @param {{prices: Object[], rates: Object[]}} market - Saved prices
+ *   ({ securityID, priceDate, priceClose }) and USD rates ({ rateDate,
+ *   rateToCad }), each sorted by date.
+ * @returns {Array<{date: string, values: Map<number, number|null>}>}
+ */
+function valueHistory(activities, accountIDs, dates, market) {
+  const ordered = inFillOrder(activities);
+  const ledgers = new Map(accountIDs.map((id) => [id, emptyLedger()]));
+  const prices = new Map();
+  let usdToCad = null;
+  let nextActivity = 0;
+  let nextPrice = 0;
+  let nextRate = 0;
+
+  return dates.map((date) => {
+    for (; ordered[nextActivity]?.activityDate <= date; nextActivity++) {
+      const activity = ordered[nextActivity];
+      const ledger = ledgers.get(activity.portfolioAccountID);
+      if (ledger) applyActivity(ledger, activity);
+    }
+    for (; market.prices[nextPrice]?.priceDate <= date; nextPrice++) {
+      const row = market.prices[nextPrice];
+      prices.set(row.securityID, row.priceClose);
+    }
+    for (; market.rates[nextRate]?.rateDate <= date; nextRate++)
+      usdToCad = market.rates[nextRate].rateToCad;
+
+    const values = new Map();
+    for (const [id, ledger] of ledgers)
+      values.set(id, valuation(ledger, date, prices, usdToCad).value);
+    return { date, values };
+  });
+}
+
+module.exports = { portfolioAt, marketOn, valueHistory };

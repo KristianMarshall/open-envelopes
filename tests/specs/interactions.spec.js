@@ -2772,6 +2772,205 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
   });
 });
 
+// The portfolio's ledger and its Net Worth link, through the API: a new
+// account with a CAD deposit, a USD buy and a partial sale of the seeded
+// AAPL (security 2), linked to a new Net Worth item. Each test builds on the
+// previous one; the last removes what they added and hides the account. The
+// forced refresh replaces the seeded closes of Dec 12 to 20 with the mock's.
+test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () => {
+  const today = TEST_NOW.slice(0, 10);
+  const AAPL = 2;
+  let accountID;
+  let itemID;
+  const activityIDs = {};
+
+  async function call(request, method, path, data) {
+    const response = await request.fetch(`/api/${path}`, { method, data });
+    expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+    return response.json();
+  }
+
+  async function refused(request, method, path, data, pattern) {
+    const response = await request.fetch(`/api/${path}`, { method, data });
+    expect(response.status(), `${method} ${path}`).toBe(400);
+    expect((await response.json()).error).toMatch(pattern);
+  }
+
+  const saveActivity = (request, method, body) => call(request, method, "portfolio/activity", { ...body, today });
+
+  async function accountOn(request, date) {
+    const snapshot = await call(request, "GET", `portfolio?date=${date}`);
+    return {
+      ...snapshot.accounts.find((account) => account.portfolioAccountID === accountID),
+      holdings: snapshot.holdings.filter((holding) => holding.portfolioAccountID === accountID),
+    };
+  }
+
+  const itemEntries = async (request) =>
+    (await call(request, "GET", "networth")).filter((entry) => entry.netWorthCatID === itemID);
+
+  const linkPath = () => `portfolio/accounts/${accountID}/net-worth`;
+
+  test("an account is created and a CAD deposit counts at once", async ({ request }) => {
+    ({ insertId: accountID } = await call(request, "POST", "portfolio/accounts", { portfolioAccountName: "Test Margin" }));
+    const deposit = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-01",
+      activityType: "deposit",
+      activityAmount: 1000,
+    });
+    activityIDs.deposit = deposit.activityID;
+    expect(await accountOn(request, "2022-11-01")).toMatchObject({ cash: 1000, pendingCash: 0, value: 1000 });
+  });
+
+  test("a USD fill records the actual CAD debit, and without one the value is incomplete", async ({ request }) => {
+    const buy = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-02",
+      activityFillTime: "2022-11-02T10:15-04:00",
+      activityType: "buy",
+      securityID: AAPL,
+      activityQuantity: 2,
+      activityPrice: 150.25,
+      activityNativeAmount: 300.5,
+      activityAmount: -410.5,
+    });
+    activityIDs.buy = buy.activityID;
+    expect(buy).toMatchObject({ securitySymbol: "AAPL", securityCurrency: "USD", activityAmount: -410.5 });
+
+    const bought = await accountOn(request, "2022-11-02");
+    expect(bought).toMatchObject({ cash: 589.5, pendingCash: 0 });
+    const [holding] = bought.holdings;
+    expect(holding).toMatchObject({ shares: 2, cost: 410.5, avgCost: 150.25, currency: "USD" });
+    expect(bought.value).toBeCloseTo(589.5 + holding.value, 2);
+
+    // A partial edit: clearing the CAD amount (not converted yet) makes the value incomplete
+    const cleared = await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: null });
+    expect(cleared).toMatchObject({ activityAmount: null, activityQuantity: 2, activityNativeAmount: 300.5 });
+    expect((await accountOn(request, "2022-11-02")).value).toBeNull();
+    await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: -410.5 });
+    expect((await accountOn(request, "2022-11-02")).value).toBe(bought.value);
+  });
+
+  test("a partial USD sale booked later is pending cash until it is booked", async ({ request }) => {
+    const sale = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-03",
+      activityType: "sell",
+      securityID: AAPL,
+      activityQuantity: 1,
+      activityPrice: 160,
+      activityAmount: 215,
+      activityBookingDate: "2022-11-07",
+    });
+    activityIDs.sale = sale.activityID;
+
+    const pending = await accountOn(request, "2022-11-04");
+    expect(pending).toMatchObject({ cash: 589.5, pendingCash: 215 });
+    expect(pending.holdings[0]).toMatchObject({ shares: 1, cost: 205.25, avgCost: 150.25 });
+    expect(pending.value).not.toBeNull();
+    expect(await accountOn(request, "2022-11-07")).toMatchObject({ cash: 804.5, pendingCash: 0 });
+
+    // Only one share is left to sell
+    await refused(
+      request,
+      "POST",
+      "portfolio/activity",
+      { ...sale, activityID: undefined, activityDate: "2022-11-04", activityQuantity: 2, activityBookingDate: null, today },
+      /exceed shares/,
+    );
+  });
+
+  test("a manual price survives a forced refresh", async ({ request }) => {
+    await call(request, "PUT", "portfolio/price", { securityID: AAPL, priceDate: today, priceClose: 123.45 });
+    expect(await call(request, "POST", "portfolio/refresh", { date: today, force: true })).toEqual({ failed: [] });
+
+    const snapshot = await call(request, "GET", `portfolio?date=${today}`);
+    const price = (portfolioAccountID, securityID) =>
+      snapshot.holdings.find((row) => row.portfolioAccountID === portfolioAccountID && row.securityID === securityID).price;
+    expect(price(accountID, AAPL)).toBe(123.45);
+    // The seeded TFSA's XEQT.TO got the mock's close
+    expect(price(1, 1)).toBe(160);
+  });
+
+  test("linking replaces the previewed entries, and a changed preview needs a new confirm", async ({ request }) => {
+    ({ insertId: itemID } = await call(request, "POST", "networth/category", {
+      netWorthCatName: "Test Brokerage",
+      netWorthCatType: "asset",
+    }));
+    await call(request, "POST", "networth", { netWorthCatID: itemID, netWorthDate: "2022-11-30", netWorthAmt: 500 });
+    // December isn't over, so its entry stays
+    await call(request, "POST", "networth", { netWorthCatID: itemID, netWorthDate: "2022-12-10", netWorthAmt: 900 });
+
+    const first = await call(request, "POST", `${linkPath()}/preview`, { netWorthCatID: itemID, today });
+    expect(first.entries.map((entry) => entry.netWorthDate)).toEqual(["2022-11-30"]);
+
+    await call(request, "POST", "networth", { netWorthCatID: itemID, netWorthDate: "2022-11-15", netWorthAmt: 450 });
+    await refused(request, "PUT", linkPath(), { netWorthCatID: itemID, today, token: first.token }, /preview changed/);
+
+    const second = await call(request, "POST", `${linkPath()}/preview`, { netWorthCatID: itemID, today });
+    expect(second.entries.map((entry) => entry.netWorthDate)).toEqual(["2022-11-30", "2022-11-15"]);
+    expect(await call(request, "PUT", linkPath(), { netWorthCatID: itemID, today, token: second.token })).toEqual({
+      netWorthCatID: itemID,
+    });
+
+    const { value } = await accountOn(request, "2022-11-30");
+    const entries = await itemEntries(request);
+    expect(entries.map(({ netWorthDate, netWorthAmt, portfolioAccountID }) => ({ netWorthDate, netWorthAmt, portfolioAccountID }))).toEqual([
+      { netWorthDate: "2022-12-10", netWorthAmt: 900, portfolioAccountID: null },
+      { netWorthDate: "2022-11-30", netWorthAmt: value, portfolioAccountID: accountID },
+    ]);
+  });
+
+  test("a repeated sync adds no duplicates, and an activity change syncs", async ({ request }) => {
+    const before = await itemEntries(request);
+    await call(request, "POST", "portfolio/net-worth/sync", { today });
+    await call(request, "POST", "portfolio/net-worth/sync", { today });
+    expect(await itemEntries(request)).toEqual(before);
+
+    await saveActivity(request, "PATCH", { activityID: activityIDs.deposit, activityAmount: 1100 });
+    const generated = (await itemEntries(request)).find((entry) => entry.portfolioAccountID === accountID);
+    const original = before.find((entry) => entry.portfolioAccountID === accountID);
+    expect(generated.netWorthAmt).toBeCloseTo(original.netWorthAmt + 100, 2);
+    expect(generated.netWorthID).toBe(original.netWorthID);
+  });
+
+  test("a month that becomes incomplete keeps its generated entry", async ({ request }) => {
+    const before = await itemEntries(request);
+    await saveActivity(request, "PATCH", { activityID: activityIDs.buy, activityAmount: null });
+    expect((await accountOn(request, "2022-11-30")).value).toBeNull();
+    expect(await itemEntries(request)).toEqual(before);
+    await saveActivity(request, "PATCH", { activityID: activityIDs.buy, activityAmount: -410.5 });
+    expect(await itemEntries(request)).toEqual(before);
+  });
+
+  test("generated entries and their item are locked while linked", async ({ request }) => {
+    const generated = (await itemEntries(request)).find((entry) => entry.portfolioAccountID === accountID);
+    await refused(request, "PATCH", "networth", { netWorthID: generated.netWorthID, netWorthMemo: "Edited" }, /read-only/);
+    await refused(request, "DELETE", "networth", { id: generated.netWorthID }, /read-only/);
+    await refused(request, "PATCH", "networth/category", { netWorthCatID: itemID, netWorthCatType: "liability" }, /Unlink it first/);
+    await refused(request, "DELETE", "networth/category", { id: itemID }, /Unlink it first/);
+    // Renaming the item is fine
+    await call(request, "PATCH", "networth/category", { netWorthCatID: itemID, netWorthCatName: "Test Brokerage Account" });
+  });
+
+  test("unlinking makes the generated entries manual", async ({ request }) => {
+    expect(await call(request, "DELETE", linkPath())).toEqual({ netWorthCatID: null });
+    const entries = await itemEntries(request);
+    expect(entries.every((entry) => entry.portfolioAccountID === null)).toBe(true);
+    const formerlyGenerated = entries.find((entry) => entry.netWorthDate === "2022-11-30");
+    await call(request, "PATCH", "networth", { netWorthID: formerlyGenerated.netWorthID, netWorthMemo: "Edited" });
+
+    // Leave the data as the seed had it, but for the hidden account
+    for (const entry of entries) await call(request, "DELETE", "networth", { id: entry.netWorthID });
+    await call(request, "DELETE", "networth/category", { id: itemID });
+    await call(request, "DELETE", "portfolio/activity", { ids: Object.values(activityIDs), today });
+    await call(request, "PATCH", "portfolio/accounts", { portfolioAccountID: accountID, portfolioAccountHidden: true });
+    const balances = await call(request, "GET", "portfolio/balances");
+    expect(balances.map((account) => account.portfolioAccountName)).toEqual(["RRSP", "TFSA"]);
+  });
+});
+
 // Undo and redo in the Settings grids. The tests leave the data as they found
 // it (an account or vendor they add is deleted again, one they delete is back).
 test.describe("Settings undo and redo", { tag: "@settings" }, () => {
