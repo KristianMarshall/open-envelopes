@@ -78,6 +78,71 @@ AGENTS.md "Budget assistant"):
 The spike's findings go in this file; if one of them doesn't fit (for
 example the integration needs a layout the page can't take), stop and ask.
 
+### Findings (2026-11-22)
+
+Tried on Transactions with MUI X 9.17.0 through a throwaway e2e test (seed
+data, 1986×1127) that drove the grid's API and recorded screenshots. Nothing
+calls for a change of plan.
+
+1. **It works with `StripedDataGrid`.** `chartsIntegration`,
+   `slots.chartsPanel: GridChartsPanel` and the provider need nothing else
+   from the grid; pagination, `autoPageSize` and our toolbar are unaffected.
+   MUI's `ChartsPanelTrigger` renders our `ToolbarButton` (like
+   `FilterPanelTrigger`) and opens the panel in the grid's side panel, where
+   Columns and Filters open. Three things to know:
+   - The panel lists no chart types unless it gets them:
+     `slotProps.chartsPanel.schema` = `configurationOptions` from
+     `@mui/x-charts-premium` (column, bar, line, area, pie).
+   - The `GridChartsRendererProxy` must stay mounted while no chart is shown:
+     it registers the chart (`main`), and the grid only takes chart calls
+     once one is registered. It renders nothing while the chart has no type.
+   - The strip: `StripedDataGrid`'s box is a fixed `calc(100dvh - 100px)`,
+     so it needs an optional `height` that the page sets to that minus the
+     chart's height (the chart's own setting, 350px by default) while the
+     strip is open. A small prop, no new layout.
+2. **By month: a hidden `month` column works,** with two catches.
+   - Every column is chartable by default (MUI makes string, number, date
+     and single-select columns chartable, yes/no columns not), so the hidden
+     Month and Spent columns need no flag.
+   - Groups come in the order their rows do (newest first), and sorting by
+     `month` doesn't reorder them; sorting the grouping column
+     (`__row_group_by_columns_group__`) does. `set_grid_view` will turn a
+     sort on a grouped column into that; by hand, the grouping column's
+     header sorts.
+   - A chart with one category column and **no row grouping draws one point
+     per transaction.** MUI groups the rows by the chart's categories only
+     when the grid is already grouped or there are two categories. So by
+     hand: group by Envelope (column menu), then pick the chart; changing
+     the category in the panel then regroups, and a series added to a
+     grouped grid gets a sum. The assistant sends grouping and aggregation
+     with the chart.
+3. **Signs: a hidden Spent column is needed.** The only chart option is
+   reversing the value axis, which flips the bars but keeps negative tick
+   labels. `spent` is the amount with its sign flipped for money going out
+   and **0** (not empty) for money coming in: the integration drops empty
+   values from a series, so empty ones would shift the bars against their
+   labels.
+4. **No limit on categories.** Neither the panel nor the renderer caps
+   them (a pie takes one category column; MUI's own assistant caps a pivot
+   chart at 1,000 points). The seed has 7 envelopes and 5 vendors, too few
+   to judge; the tool description tells the model to filter to the ones
+   that matter when there are more than about 15. Horizontal bars cut
+   names to 4 letters at the default axis width, so the renderer widens it.
+   - **Rows with no vendor** are left ungrouped by MUI (its rule for an
+     empty grouping value), and the chart then misaligns names and bars.
+     The vendor column's `groupingValueGetter` puts them in one group (the
+     chart says "No vendor"; the grid's group label stays blank).
+5. **`processPrompt()` sets the chart's categories and series but no chart
+   type,** so nothing is drawn: after it, `set_grid_view` calls
+   `setChartType`, which opens the strip. It doesn't need the strip open
+   first, only the registered chart.
+
+Also: the grid hands the chart raw values, IDs for envelopes, accounts and
+vendors and Luxon dates (which fail `ChartsRenderer`'s prop types, a
+`console.error`). A small renderer wraps `ChartsRenderer` to give it names
+from the page loader's maps, ISO dates, "Dec 2022" months and currency
+values.
+
 ## Phases
 
 | # | What | Agent | Effort |
