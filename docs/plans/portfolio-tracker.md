@@ -203,8 +203,14 @@ routes and the Net Worth sync:
   memo) are optional columns of the grid, saved with a partial PATCH.
   Phones (below 600px): cards and a full-screen dialog, as on the other grids.
   An account shows pending cash apart from booked cash.
-- **Accounts dialog** on the page (like Net Worth's settings dialog): add,
-  rename, hide an account, link it to a Net Worth item.
+- **Investment accounts live in Settings > Accounts** (decided 2026-11-22; they
+  were a separate list below the grid, which looked odd among the tables): one
+  grid lists budget accounts first, then investment accounts. An Investment
+  box, set only on a new row, decides which kind Add creates (they stay two
+  tables); Starting Balance is for budget accounts, the Net Worth column and a
+  row action are for investment ones (link, unlink). Delete is a soft delete,
+  refused while the account is linked ("Unlink it first"), and undoable. Phones
+  get cards and a dialog.
 - **Symbol picker:** an autocomplete in the activity's Symbol cell that
   searches Yahoo; picking one adds the security and backfills its prices.
 

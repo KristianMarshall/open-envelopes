@@ -1,13 +1,19 @@
+// Settings > Accounts: budget accounts (table `account`) and investment
+// accounts (table `portfolioAccount`) in one grid; see accountRows.js for the
+// rows. The Investment box is set on a new row and decides which kind Add
+// creates. Phones get list view: cards, and a full-screen dialog.
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { use, useRef, useState } from "react";
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
+  Tooltip,
 } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import {
@@ -16,20 +22,31 @@ import {
   Toolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
-import { Add, Delete } from "@mui/icons-material";
+import { Add, Delete, Link as LinkIcon } from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { accountBody, removeAccount } from "../../Undo/resources/account";
+import {
+  investmentBody,
+  removeInvestment,
+} from "../../Undo/resources/portfolioAccount";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
 import useSSEvents from "../../Hooks/useSSEvents";
-import InvestmentAccounts from "./InvestmentAccounts";
+import useListView, {
+  LIST_VIEW_TOOLBAR_PADDING,
+} from "../../Hooks/useListView";
+import { accountListViewColumn } from "./accountListViewColumn";
+import AccountEditDialog from "./AccountEditDialog";
+import NetWorthLinkDialog from "./NetWorthLinkDialog";
+import {
+  accountGridRows,
+  toGridAccount,
+  toGridInvestment,
+} from "./accountRows";
 
-// The database holds booleans as 0/1; the grid's edits make them true/false
-const toGridAccount = (account) => ({
-  ...account,
-  accountHidden: Boolean(account.accountHidden),
-});
+const getRowId = (row) => row.gridRowID;
+const isNewRow = (row) => Boolean(row.newRow);
 
 // Another session's undo brought a deleted account back: its event holds only
 // the cleared end, so the full row comes from the server
@@ -39,9 +56,23 @@ async function fetchAccountRow(accountID) {
   return account && toGridAccount(account);
 }
 
-function TableToolbar({ addAccount }) {
+async function fetchInvestmentRow(portfolioAccountID) {
+  const accounts = await fetchWrapper({ url: "portfolio/accounts" });
+  const account = accounts.find(
+    (row) => row.portfolioAccountID === portfolioAccountID,
+  );
+  return account && toGridInvestment(account);
+}
+
+function TableToolbar({ addAccount, isListView }) {
   return (
-    <Toolbar sx={{ justifyContent: "flex-end", gap: 2 }}>
+    <Toolbar
+      sx={{
+        justifyContent: "flex-end",
+        gap: 2,
+        ...(isListView && { px: LIST_VIEW_TOOLBAR_PADDING }),
+      }}
+    >
       <ToolbarActionButton
         label="Add Account"
         Icon={Add}
@@ -51,83 +82,177 @@ function TableToolbar({ addAccount }) {
   );
 }
 
+// The kind of an account is only chosen when it is added
+const KIND_TOOLTIP = "An account's kind can't change once it has history.";
+
 export function AccountSettings() {
-  const { accounts: loadedAccounts = [] } = useLoaderData();
+  const {
+    accounts: loadedAccounts = [],
+    investmentAccounts: loadedInvestments = [],
+    netWorthItems = [],
+  } = useLoaderData();
   // The grid takes its rows from the loader once and keeps them current
   // itself. Rows that follow every loader refresh would let a refresh that
   // started before an undo land after it with older data, which makes the
   // grid drop its undo history.
-  const [accounts] = useState(() => loadedAccounts.map(toGridAccount));
+  const [rows] = useState(() =>
+    accountGridRows(loadedAccounts, loadedInvestments),
+  );
   const apiRef = useGridApiRef();
   // An account that transactions use is only ended when deleted, not removed
   useSSEvents(apiRef, "account", "accountID", {
     isRemoved: (data) => Boolean(data.endTransactionID),
     fetchRow: fetchAccountRow,
+    toRow: toGridAccount,
+  });
+  useSSEvents(apiRef, "portfolioAccount", "portfolioAccountID", {
+    isRemoved: (data) => Boolean(data.portfolioAccountDeleted),
+    fetchRow: fetchInvestmentRow,
+    toRow: toGridInvestment,
   });
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
   // Undo and redo (the top bar): edits, added accounts and deleted accounts
-  const history = useUndoGrid("account", apiRef, {
-    getRowId: (row) => row.accountID,
-    isNewRow: (row) => Boolean(row.newRow),
+  const accountHistory = useUndoGrid("account", apiRef, { getRowId, isNewRow });
+  const investmentHistory = useUndoGrid("portfolioAccount", apiRef, {
+    getRowId,
+    isNewRow,
   });
-  const nextAccountIDRef = useRef(0);
+  const historyFor = (row) =>
+    row.investment ? investmentHistory : accountHistory;
+  const nextNewRowRef = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
+  // The phone's account dialog (undefined closed, null new, else the row) and
+  // the Net Worth link dialog's row
+  const [dialogRow, setDialogRow] = useState();
+  const [linkRow, setLinkRow] = useState();
+  const { isListView, gridProps: listViewProps } = useListView(
+    accountListViewColumn,
+    {
+      onRowClick: (params) => setDialogRow(params.row),
+      onCellKeyDown: (params, event) => {
+        if (event.key === "Enter") setDialogRow(params.row);
+      },
+    },
+  );
+  const linkableItems = netWorthItems.filter(
+    (item) => item.netWorthCatType === "asset" && !item.netWorthCatDeleted,
+  );
+  const netWorthName = (row) =>
+    netWorthItems.find((item) => item.netWorthCatID === row.netWorthCatID)
+      ?.netWorthCatName;
 
   const handleClose = () => {
     setSelectedRow(null);
     setOpenDeleteDialog(false);
   };
 
-  function addAccount() {
-    let newRow = {
-      accountID: nextAccountIDRef.current--,
+  function newAccountRow(values) {
+    return {
+      gridRowID: `new-${nextNewRowRef.current++}`,
       accountName: "",
+      accountHidden: false,
+      investment: false,
       newRow: true,
+      ...values,
     };
+  }
+
+  function addAccount() {
+    if (isListView) {
+      setDialogRow(null);
+      return;
+    }
+    const newRow = newAccountRow();
     apiRef.current.updateRows([newRow]);
     apiRef.current.startRowEditMode({
-      id: newRow.accountID,
+      id: newRow.gridRowID,
       fieldToFocus: "accountName",
     });
   }
 
-  async function updateAccount(updatedRow) {
+  async function saveBudgetAccount(row, originalRow) {
     const response = await fetchWrapper({
-      method: updatedRow.newRow ? "POST" : "PATCH",
+      method: row.newRow ? "POST" : "PATCH",
       url: "account",
-      body: accountBody(updatedRow),
+      body: accountBody(row),
     });
+    const saved = { ...row };
     if (response.startTransactionID !== undefined)
-      updatedRow.startTransactionID = response.startTransactionID;
-
-    if (updatedRow.newRow) {
-      updatedRow.newRow = false;
-      apiRef.current.updateRows([
-        { accountID: updatedRow.accountID, _action: "delete" },
-      ]);
-      updatedRow.accountID = response.insertId;
-      // The grid keeps its own rows, so add the saved row under its new ID
-      apiRef.current.updateRows([{ ...updatedRow }]);
+      saved.startTransactionID = response.startTransactionID;
+    if (row.newRow) {
+      saved.newRow = false;
+      saved.accountID = response.insertId;
+      saved.gridRowID = `account-${response.insertId}`;
     }
+    // Keep the balances (the delete warning reads them) current
+    const change =
+      (saved.startingBalance ?? 0) - (originalRow.startingBalance ?? 0);
+    saved.balance = (originalRow.balance ?? 0) + change;
+    saved.pendingBalance = (originalRow.pendingBalance ?? 0) + change;
+    return saved;
+  }
 
-    return updatedRow;
+  async function saveInvestmentAccount(row) {
+    const response = await fetchWrapper({
+      method: row.newRow ? "POST" : "PATCH",
+      url: "portfolio/accounts",
+      body: investmentBody(row),
+    });
+    // An investment account has no starting balance
+    const saved = { ...row, startingBalance: undefined };
+    if (row.newRow) {
+      saved.newRow = false;
+      saved.portfolioAccountID = response.insertId;
+      saved.gridRowID = `investment-${response.insertId}`;
+      saved.netWorthCatID = null;
+    }
+    return saved;
+  }
+
+  // Saves a row of either kind, for the grid's edits and the phone's dialog.
+  // A new row is replaced by the saved one, which has its real ID.
+  async function saveRow(row, originalRow) {
+    const saved = row.investment
+      ? await saveInvestmentAccount(row)
+      : await saveBudgetAccount(row, originalRow);
+    if (row.newRow) {
+      if (apiRef.current.getRow(row.gridRowID))
+        apiRef.current.updateRows([
+          { gridRowID: row.gridRowID, _action: "delete" },
+        ]);
+      // The grid keeps its own rows, so add the saved row under its new ID
+      apiRef.current.updateRows([{ ...saved }]);
+    }
+    revalidator.revalidate();
+    historyFor(saved).recordSave(saved, originalRow);
+    return saved;
+  }
+
+  async function saveFromDialog(values) {
+    const original = dialogRow ?? newAccountRow();
+    const updated = { ...original, ...values };
+    if (JSON.stringify(updated) === JSON.stringify(original)) return;
+    const saved = await saveRow(updated, original);
+    // A new row is already in the grid; an edited one is updated here
+    if (!original.newRow) apiRef.current.updateRows([saved]);
   }
 
   async function deleteAccount(row, confirmed) {
     // Deleting an account takes its balance out of Available to Budget
-    if (row.pendingBalance && !confirmed) {
+    if (!row.investment && row.pendingBalance && !confirmed) {
       setSelectedRow(row);
       setOpenDeleteDialog(true);
       return;
     }
 
     try {
-      if (!row.newRow) await removeAccount(row);
-      history.recordDelete(row);
+      if (!row.newRow)
+        await (row.investment ? removeInvestment(row) : removeAccount(row));
+      historyFor(row).recordDelete(row);
       apiRef.current.updateRows([
-        { accountID: row.accountID, _action: "delete" },
+        { gridRowID: row.gridRowID, _action: "delete" },
       ]);
       revalidator.revalidate();
     } catch (error) {
@@ -151,11 +276,35 @@ export function AccountSettings() {
       },
     },
     {
+      field: "investment",
+      headerName: "Investment",
+      type: "boolean",
+      sortable: false,
+      width: 100,
+      editable: true,
+      isCellEditable: (params) => Boolean(params.row.newRow),
+      // Read-only once saved, with a reason
+      renderCell: (params) => (
+        <Tooltip title={params.row.newRow ? "" : KIND_TOOLTIP}>
+          <span>
+            <Checkbox
+              checked={Boolean(params.value)}
+              disabled
+              size="small"
+              slotProps={{ input: { "aria-label": "Investment account" } }}
+            />
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
       field: "startingBalance",
       headerName: "Starting Balance",
       ...currencyColumn,
       width: 150,
       sortable: false,
+      // Investment accounts have none
+      isCellEditable: (params) => !params.row.investment,
       preProcessEditCellProps: (params) => {
         const hasError =
           Boolean(params.props.value) &&
@@ -172,11 +321,26 @@ export function AccountSettings() {
       editable: true,
     },
     {
+      field: "netWorthName",
+      headerName: "Net Worth",
+      type: "string",
+      sortable: false,
+      width: 150,
+      valueGetter: (_value, row) => netWorthName(row),
+    },
+    {
       field: "Actions",
       type: "actions",
-      width: 45,
+      width: 90,
       renderCell: (params) => (
         <GridActionsCell {...params}>
+          {params.row.investment && !params.row.newRow && (
+            <GridActionsCellItem
+              icon={<LinkIcon />}
+              label="Net Worth link"
+              onClick={() => setLinkRow(params.row)}
+            />
+          )}
           <GridActionsCellItem
             icon={<Delete />}
             label="Delete"
@@ -193,32 +357,45 @@ export function AccountSettings() {
     <>
       <StripedDataGrid
         apiRef={apiRef}
-        rows={accounts}
+        rows={rows}
         columns={columns}
-        getRowId={(row) => row.accountID}
+        getRowId={getRowId}
         editMode="row"
         autoPageSize
         disableRowSelectionOnClick
         showToolbar
         slots={{ toolbar: TableToolbar }}
-        slotProps={{ toolbar: { addAccount } }}
+        slotProps={{ toolbar: { addAccount, isListView } }}
+        {...listViewProps}
         processRowUpdate={async (updatedRow, originalRow) => {
-          if (JSON.stringify(updatedRow) !== JSON.stringify(originalRow)) {
-            const savedRow = await updateAccount(updatedRow);
-            // Keep the balances (the delete warning reads them) current
-            const change =
-              (savedRow.startingBalance ?? 0) -
-              (originalRow.startingBalance ?? 0);
-            savedRow.balance = (originalRow.balance ?? 0) + change;
-            savedRow.pendingBalance =
-              (originalRow.pendingBalance ?? 0) + change;
-            revalidator.revalidate();
-            history.recordSave(savedRow, originalRow);
-            return savedRow;
-          } else return originalRow;
+          if (JSON.stringify(updatedRow) === JSON.stringify(originalRow))
+            return originalRow;
+          return saveRow(updatedRow, originalRow);
         }}
       />
-      <InvestmentAccounts />
+      {dialogRow !== undefined && (
+        <AccountEditDialog
+          row={dialogRow}
+          onSave={saveFromDialog}
+          onDelete={(row) => deleteAccount(row)}
+          onLink={setLinkRow}
+          onClose={() => setDialogRow(undefined)}
+        />
+      )}
+      {linkRow && (
+        <NetWorthLinkDialog
+          account={linkRow}
+          items={linkableItems}
+          close={() => setLinkRow(undefined)}
+          saved={(netWorthCatID) => {
+            apiRef.current.updateRows([
+              { gridRowID: linkRow.gridRowID, netWorthCatID },
+            ]);
+            setLinkRow(undefined);
+            revalidator.revalidate();
+          }}
+        />
+      )}
       <Dialog
         open={openDeleteDialog}
         onClose={handleClose}

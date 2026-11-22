@@ -17,6 +17,9 @@ import { removeFunctionFromArray } from "../utils/common";
  * - `fetchRow(id)`: resolves the full row for an update event about a row the
  *   grid doesn't hold (a soft-deleted row coming back, which arrives as a
  *   partial row); resolve to nothing to leave the grid as it is
+ * - `toRow(data)`: turns an event's data into the grid's row shape (a grid
+ *   whose row IDs or field names differ from the table's); it must cope with
+ *   a partial row
  */
 export default function useSSEvents(
   tableApiRef,
@@ -48,7 +51,7 @@ export default function useSSEvents(
 
   const updateTableFromEvent = (event) => {
     if (event.table !== eventName) return;
-    const { isRemoved, fetchRow } = optionsRef.current;
+    const { isRemoved, fetchRow, toRow } = optionsRef.current;
     const existingRow = entityIdField ? findRow(event) : undefined;
 
     if (event.type === "delete" || isRemoved?.(event.data)) {
@@ -63,7 +66,7 @@ export default function useSSEvents(
       return;
     }
 
-    let rowData = event.data;
+    let rowData = toRow ? toRow(event.data) : event.data;
     if (existingRow?.gridRowID !== undefined)
       rowData = { ...rowData, gridRowID: existingRow.gridRowID };
 

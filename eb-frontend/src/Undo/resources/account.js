@@ -6,7 +6,8 @@ import { fetchWrapper } from "../../utils/api";
 import { defineUndoResource } from "../undoResources";
 
 // The row as the API takes it: the balances are derived, and the start
-// transaction and net worth setting are managed by the server
+// transaction and net worth setting are managed by the server, and the grid's
+// own fields (Settings > Accounts, see accountRows.js) aren't columns
 export function accountBody(row) {
   return {
     ...row,
@@ -16,6 +17,8 @@ export function accountBody(row) {
     startTransactionID: undefined,
     accountInNetWorth: undefined,
     newRow: undefined,
+    gridRowID: undefined,
+    investment: undefined,
   };
 }
 
@@ -52,6 +55,8 @@ defineUndoResource("account", {
   idField: "accountID",
   ignoreFields: [
     "newRow",
+    "gridRowID",
+    "investment",
     "balance",
     "pendingBalance",
     "startTransactionID",

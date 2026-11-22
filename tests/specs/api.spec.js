@@ -933,6 +933,11 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     await expectRefused(await send(request, "POST", "portfolio/accounts", {}), /portfolioAccountName is required/, "no name");
     expect((await send(request, "PATCH", "portfolio/accounts", { portfolioAccountID: 999, portfolioAccountName: "X" })).status()).toBe(404);
     await expectRefused(await send(request, "PATCH", "portfolio/accounts", { portfolioAccountID: 1, portfolioAccountHidden: "yes" }), /true or false/, "hidden");
+    // An account that is there can't be created again under its ID, and only a
+    // known one can be deleted
+    await expectRefused(await send(request, "POST", "portfolio/accounts", { portfolioAccountID: 1, portfolioAccountName: "Again" }), /already exists/, "live ID");
+    expect((await send(request, "DELETE", "portfolio/accounts", { portfolioAccountID: 999 })).status()).toBe(404);
+    expect((await send(request, "DELETE", "portfolio/accounts", {})).status()).toBe(400);
     expect(await getJson(request, "portfolio/accounts")).toEqual(accounts);
 
     const security = { securitySymbol: "AAPL", securityName: "Apple", securityCurrency: "CAD" };

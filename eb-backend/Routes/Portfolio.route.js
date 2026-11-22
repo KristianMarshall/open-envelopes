@@ -83,6 +83,11 @@ router
     asyncHandler(async (req, res) => {
       res.json(await portfolio.saveAccount(req.body, req.eventSourceID, false));
     })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      res.json(await portfolio.deleteAccount(req.body, req.eventSourceID));
+    })
   );
 
 router.post(
