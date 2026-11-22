@@ -1,7 +1,9 @@
 # Portfolio tracker
 
 **Status: in progress** on `portfolio-tracker`, branched from `dev`. The
-`portfolio-mockup` branch is the main screen reference.
+backend (phases 1, 2 and 4) is done and tested; the page (phase 3) is next
+(see the [handoff](portfolio-tracker-handoff.md)). The `portfolio-mockup`
+branch is the main screen reference.
 The first milestone is proving the numbers against a Questrade statement,
 without any link to budget transactions.
 
@@ -23,8 +25,9 @@ that value fill Net Worth so it no longer has to be typed in by hand.
    activity. Rate and conversion details are optional; market FX can suggest
    a rate but doesn't prove a CAD cash movement. Don't add a conversion fee
    again if it's already included. Record the actual CAD booking date if it
-   differs from the fill date. Until the CAD amount is recorded, show the
-   account valuation as incomplete for the affected dates. Holdings use
+   differs from the fill date; until then the known amount is pending cash
+   and still counts. Until the CAD amount is recorded, show the account
+   valuation as incomplete for the affected dates. Holdings use
    market FX for valuation; totals, gains, charts and Net Worth are in CAD.
 4. **Prices from Yahoo** through `yahoo-finance2` (MIT, 4.0.6, needs
    Node 22 or newer; a new backend dependency, OK'd). No key. It is an
@@ -95,18 +98,55 @@ usual way. `portfolioActivity` gets an undo resource, bulk delete
 One pure, unit-tested module (`eb-backend/utils/portfolio.js`), used by the
 routes and the Net Worth sync:
 
-- **Holdings** per account and security on any date: shares, average cost
-  (CAD buys add the booked net cost; sells remove shares at average cost),
-  market value in CAD, and unrealized gain in CAD. Apply fills in time order
-  where known, with stable ordering for date-only entries.
-- **Realized gain**: net booked CAD proceeds less the cost of the shares sold.
-  Track dividends separately. Deposits and withdrawals aren't gains.
-- **Cash** per account (CAD): sum amounts booked on or before the cutoff.
-- **Account value** on a date = CAD market value of holdings + CAD cash. Use
-  prices and FX rates dated on or before the cutoff; flag incomplete totals
-  instead of treating missing inputs or unconverted amounts as zero.
+- **Holdings** per account and security on any date: shares, the CAD cost
+  basis (buys add the booked CAD debit; sells remove shares at average
+  cost), market value in CAD, and unrealized gain in CAD. Apply fills in time
+  order where known, with stable ordering for date-only entries.
+- **Average cost** (decided 2026-11-22) is per share in the security's own
+  currency, tracked from the fills: the broker's fill amount if given, else
+  shares x price, plus the fee. A USD position's average is in USD and
+  doesn't move with today's rate. Gains stay on the CAD cost basis.
+- **Realized gain**: CAD proceeds less the CAD cost of the shares sold, on
+  the trade date. Track dividends separately. Deposits and withdrawals
+  aren't gains.
+- **Settlement is pending, not incomplete** (decided 2026-11-22). A known
+  CAD amount counts towards the account's value from its activity date, even
+  when its booking date is later. **Cash** (CAD) is the amounts booked on or
+  before the cutoff; **pending cash** (`pendingCash`) the known amounts
+  booked later.
+- **Account value** on a date = CAD market value of holdings + cash +
+  pending cash. Use prices and FX rates dated on or before the cutoff. Only a
+  missing CAD amount, or a missing price or FX rate, makes a value
+  incomplete (null), never zero.
+- **Value history** (daily, up to five years) and the Net Worth month ends
+  are computed in one pass (`valueHistory`): the days are walked once,
+  applying activities, prices and rates as their dates come up.
 - Money is rounded to cents only for display and stored values; quantities
   keep 6 decimals (fractional shares, DRIP).
+
+## API (`/api/portfolio`)
+
+- `GET /portfolio?date=` (the page's snapshot: accounts with `cash`,
+  `pendingCash`, `value`, `today`, `totalGain`, `dividendsThisYear`;
+  `securities`, `activities`, `holdings` with `avgCost` in the security's
+  currency, daily `history` as `{ date, account<ID> }`, `pricesAt`) and
+  `GET /portfolio/balances?date=` (the Accounts panel: visible accounts with
+  `value` and `pendingCash`). Neither contacts Yahoo.
+- `GET/POST/PATCH /portfolio/accounts`, `POST /portfolio/securities`.
+- `POST/PATCH/DELETE /portfolio/activity`: every write takes `today` (the
+  user's local date, within a day of the server's) and syncs the linked Net
+  Worth items afterwards. PATCH takes a partial row (inline editing): the
+  fields it names, `null` clears one; the whole row is then checked and the
+  account's ledger replayed. A CAD security's trade or dividend sent without
+  a CAD amount gets one from the fill. DELETE takes `{ activityID }` or
+  `{ ids }` (all or nothing; a buy that a later sale needs is refused). POST
+  with an unused `activityID` restores a deleted one (undo).
+- `GET /portfolio/search?q=`, `POST /portfolio/refresh { date, force }`,
+  `PUT /portfolio/price { securityID, priceDate, priceClose }`.
+- `POST /portfolio/accounts/:id/net-worth/preview`, `PUT` and `DELETE` on
+  `/portfolio/accounts/:id/net-worth` (link with the preview's `token`,
+  unlink), `POST /portfolio/net-worth/sync`; all but the unlink take
+  `today`.
 
 ## Prices (`eb-backend/Services/prices.service.js`)
 
@@ -130,9 +170,17 @@ routes and the Net Worth sync:
   month end from its first activity, the way the user records Net Worth. The
   current month's entry appears once the month has ended. They carry
   `portfolioAccountID`. The live value is on the Portfolio page.
-- Written when activities or prices change, and when Portfolio or Net Worth
-  opens after a month end (that's when the month's closing prices are
-  fetched), in one `transactionWrapper`, so other tabs get SSE events.
+- Written when activities or prices change (each activity write syncs with
+  the request's `today`), and when Portfolio or Net Worth opens after a month
+  end (that's when the month's closing prices are fetched), in one
+  `transactionWrapper` per account, so other tabs get SSE events.
+- **A generated month that becomes incomplete** after an edit (say a USD
+  sale's CAD amount is cleared) keeps its row as it is; the sync only writes
+  months it can value, and updates the row again once the month is complete.
+  The same goes for generated months before the first activity, when the
+  history moves forward.
+- While linked, the item can't be deleted or made a liability (the API
+  refuses: unlink first).
 - Preview the item and the manual entries affected before confirming. Only
   replace entries in completed months with enough data to calculate a value;
   leave earlier history, incomplete months and other items alone. If the
@@ -150,7 +198,11 @@ routes and the Net Worth sync:
   holdings grid (symbol, name, account, shares, average cost, price, value,
   gain $ and %); the activity grid (date, account, type, symbol, shares,
   price, fee, amount, memo), editable inline with undo, bulk delete and SSE.
+  **Desktop edits inline** (decided 2026-11-22): the optional fields (fill
+  time, broker fill amount, CAD amount, booking date, conversion rate and
+  memo) are optional columns of the grid, saved with a partial PATCH.
   Phones (below 600px): cards and a full-screen dialog, as on the other grids.
+  An account shows pending cash apart from booked cash.
 - **Accounts dialog** on the page (like Net Worth's settings dialog): add,
   rename, hide an account, link it to a Net Worth item.
 - **Symbol picker:** an autocomplete in the activity's Symbol cell that
