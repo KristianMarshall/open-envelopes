@@ -4,7 +4,7 @@ Last updated 2026-11-21 (v2.21.0). One place for what is open; the history is in
 
 ## In progress
 
-Nothing recorded. Add a line here with the branch when work starts.
+- **Formulas in Budget Config**: storage (`categoryBudgetFormula`, migration 020), formulas on the Budget column and an editor spike (`FormulaBar`, click-to-reference). Branch `claude/budget-formulas-8ea0d1`. [plan](plans/budget-config-formulas.md)
 
 ## Next (agreed or obvious, not started)
 
@@ -18,7 +18,6 @@ Nothing recorded. Add a line here with the branch when work starts.
 
 ## Parked
 
-- **Formulas in Budget Config.** The prototype works and the design is agreed; wanted a growing formula box, a live result and click-to-reference. About 4 to 5 days. [plan](plans/budget-config-formulas.md)
 - **Conflict check (409) for undo,** which would let the history survive a reload. [global-undo](features/global-undo.md)
 - **Parallel `interactions` e2e tests,** about 7 down to 5 minutes for 2 to 3 days of work. [test-speedup](features/test-speedup.md)
 
