@@ -170,8 +170,9 @@ export default function MainLayout() {
             >
               <Container maxWidth="xl" disableGutters>
                 <Toolbar />
-                {/* A gap under the top bar on phones, where the content would otherwise touch it */}
-                <Box sx={{ pt: { xs: 1, sm: 0 } }}>
+                {/* Room under the top bar and at the end of the page, so the
+                    content doesn't touch either edge */}
+                <Box sx={{ pt: { xs: 1, sm: 2 }, pb: { xs: 2, sm: 3 } }}>
                   <Outlet />
                 </Box>
               </Container>
