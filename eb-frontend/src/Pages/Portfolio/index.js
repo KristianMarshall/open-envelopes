@@ -1,16 +1,15 @@
-// Portfolio snapshot loader. The backend owns the as-of calculations and price cache.
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 
 export { default } from "./Portfolio";
 export { default as PortfolioLoading } from "./PortfolioLoading";
 
-export async function loader({ request }) {
-  const url = new URL(request.url);
-  const date = url.searchParams.get("date") || DateTime.now().toISODate();
-  const snapshot = await fetchWrapper({
-    url: "portfolio",
-    searchParams: { date },
-  });
-  return { ...snapshot, date: snapshot.date || date };
+// The page's snapshot, as of the user's own date (the server runs in UTC):
+// accounts with their totals, securities, activities, holdings, value
+// history and the date of the newest saved price. It is built from saved
+// prices only; the page fetches new ones afterwards.
+export function loader({ request }) {
+  const date =
+    new URL(request.url).searchParams.get("date") || DateTime.now().toISODate();
+  return fetchWrapper({ url: "portfolio", searchParams: { date } });
 }

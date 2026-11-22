@@ -1,7 +1,11 @@
-// Manual security and price entry for securities unavailable from market search.
-import { useState } from "react";
+// Two small dialogs for what the price search can't do: adding a security by
+// hand (when the search is unavailable or doesn't know it) and entering a
+// closing price by hand. Mount each only while it is open.
+import { useId, useState } from "react";
 import {
+  Alert,
   Autocomplete,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -14,132 +18,172 @@ import {
 import { DatePicker } from "#mui-x/datePickers";
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { parseAmount } from "../../utils/amount";
+import { saveSecurity } from "./securitySearch";
 
-export function AddSecurityDialog({ open, onClose, onSaved }) {
-  const [symbol, setSymbol] = useState("");
-  const [name, setName] = useState("");
-  const [currency, setCurrency] = useState("CAD");
-  const [securityType, setSecurityType] = useState("equity");
-  const [error, setError] = useState(null);
+/** Runs `action`, closing the dialog when it works and showing why if not */
+function useSubmit(action, onClose) {
   const [busy, setBusy] = useState(false);
-  const reset = () => {
-    setSymbol("");
-    setName("");
-    setCurrency("CAD");
-    setSecurityType("equity");
-    setError(null);
-  };
-  const save = async (event) => {
+  const [error, setError] = useState(null);
+  const submit = async (event) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const security = await fetchWrapper({
-        method: "POST",
-        url: "portfolio/security",
-        body: {
-          securitySymbol: symbol.trim().toUpperCase(),
-          securityName: name.trim(),
-          securityCurrency: currency,
-          securityType: securityType || null,
-        },
-      });
-      onSaved(security);
-      reset();
+      await action();
       onClose();
-    } catch (caught) {
-      setError(caught.message);
-    } finally {
+    } catch (failure) {
+      setError(failure.message);
       setBusy(false);
     }
   };
+  return { busy, error, submit };
+}
+
+/** `onSaved(security)` gets the security as saved */
+export function AddSecurityDialog({ onClose, onSaved }) {
+  const titleId = useId();
+  const [symbol, setSymbol] = useState("");
+  const [name, setName] = useState("");
+  const [currency, setCurrency] = useState("CAD");
+  const { busy, error, submit } = useSubmit(async () => {
+    const security = await saveSecurity({
+      securitySymbol: symbol.trim().toUpperCase(),
+      securityName: name.trim(),
+      securityCurrency: currency,
+    });
+    onSaved(security);
+  }, onClose);
+
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Add security manually</DialogTitle>
-      <form onSubmit={save}>
+    <Dialog
+      open
+      onClose={busy ? undefined : onClose}
+      aria-labelledby={titleId}
+      fullWidth
+      maxWidth="xs"
+    >
+      <Box component="form" onSubmit={submit}>
+        <DialogTitle id={titleId}>Add a security</DialogTitle>
         <DialogContent>
-          <Stack spacing={2}>
-            {error && <TextField value={error} label="Could not save" error InputProps={{ readOnly: true }} />}
-            <TextField label="Symbol" value={symbol} onChange={(event) => setSymbol(event.target.value)} required inputProps={{ maxLength: 20 }} />
-            <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} required inputProps={{ maxLength: 255 }} />
-            <TextField select label="Currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <TextField
+              label="Symbol"
+              value={symbol}
+              onChange={(event) => setSymbol(event.target.value)}
+              required
+              helperText="As Yahoo Finance writes it: VFV.TO, AAPL"
+              slotProps={{ htmlInput: { maxLength: 20 } }}
+            />
+            <TextField
+              label="Name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+              slotProps={{ htmlInput: { maxLength: 255 } }}
+            />
+            <TextField
+              select
+              label="Currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+            >
               <MenuItem value="CAD">CAD</MenuItem>
               <MenuItem value="USD">USD</MenuItem>
             </TextField>
-            <TextField label="Type" value={securityType} onChange={(event) => setSecurityType(event.target.value)} helperText="Optional classification, such as ETF or equity" />
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy || !symbol.trim() || !name.trim()}>Add security</Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={busy || !symbol.trim() || !name.trim()}
+          >
+            Add security
+          </Button>
         </DialogActions>
-      </form>
+      </Box>
     </Dialog>
   );
 }
 
-export function ManualPriceDialog({ open, onClose, securities, onSaved }) {
+/**
+ * A closing price typed by hand, which a fetched price never replaces.
+ * `onSaved()` runs after it was saved.
+ */
+export function ManualPriceDialog({ securities, onClose, onSaved }) {
+  const titleId = useId();
   const [security, setSecurity] = useState(null);
   const [priceDate, setPriceDate] = useState(DateTime.now());
   const [price, setPrice] = useState("");
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const amount = parseAmount(price);
-  const save = async (event) => {
-    event.preventDefault();
-    if (!security || !priceDate?.isValid || !Number.isFinite(amount) || amount <= 0) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await fetchWrapper({
-        method: "POST",
-        url: "portfolio/price",
-        body: {
-          securityID: security.securityID,
-          priceDate: priceDate.toISODate(),
-          priceClose: amount,
-        },
-      });
-      onSaved();
-      onClose();
-    } catch (caught) {
-      setError(caught.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const close = Number(price.replace(/[$,]/g, ""));
+  const valid = security && priceDate?.isValid && close > 0;
+  const { busy, error, submit } = useSubmit(async () => {
+    await fetchWrapper({
+      method: "PUT",
+      url: "portfolio/price",
+      body: {
+        securityID: security.securityID,
+        priceDate: priceDate.toISODate(),
+        priceClose: close,
+      },
+    });
+    onSaved();
+  }, onClose);
+
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Set a manual price</DialogTitle>
-      <form onSubmit={save}>
+    <Dialog
+      open
+      onClose={busy ? undefined : onClose}
+      aria-labelledby={titleId}
+      fullWidth
+      maxWidth="xs"
+    >
+      <Box component="form" onSubmit={submit}>
+        <DialogTitle id={titleId}>Set a closing price</DialogTitle>
         <DialogContent>
-          <Stack spacing={2}>
-            {error && <TextField value={error} label="Could not save" error slotProps={{ input: { readOnly: true } }} />}
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
             <Autocomplete
               value={security}
               onChange={(_event, value) => setSecurity(value)}
               options={securities}
-              isOptionEqualToValue={(option, value) => option.securityID === value?.securityID}
-              getOptionLabel={(option) => option ? `${option.securitySymbol} · ${option.securityName}` : ""}
-              renderInput={(params) => <TextField {...params} label="Security" required />}
+              isOptionEqualToValue={(option, value) =>
+                option.securityID === value.securityID
+              }
+              getOptionLabel={(option) =>
+                `${option.securitySymbol} · ${option.securityName}`
+              }
+              renderInput={(params) => (
+                <TextField {...params} label="Security" required />
+              )}
             />
-            <DatePicker label="Price date" value={priceDate} onChange={setPriceDate} slotProps={{ textField: { fullWidth: true } }} />
+            <DatePicker
+              label="Price date"
+              value={priceDate}
+              onChange={setPriceDate}
+            />
             <TextField
-              label={`Close price (${security?.securityCurrency ?? "security currency"})`}
+              label={`Closing price (${security?.securityCurrency ?? "security's currency"})`}
               value={price}
               onChange={(event) => setPrice(event.target.value)}
-              inputMode="decimal"
               required
-              error={price !== "" && (!Number.isFinite(amount) || amount <= 0)}
+              error={price !== "" && !(close > 0)}
+              slotProps={{ htmlInput: { inputMode: "decimal" } }}
             />
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy || !security || !priceDate?.isValid || !Number.isFinite(amount) || amount <= 0}>Save price</Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || !valid}>
+            Save price
+          </Button>
         </DialogActions>
-      </form>
+      </Box>
     </Dialog>
   );
 }

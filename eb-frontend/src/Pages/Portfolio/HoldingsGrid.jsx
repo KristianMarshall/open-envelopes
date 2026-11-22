@@ -1,40 +1,172 @@
-// Saved valuations by account and security, with a compact phone view.
+// The Portfolio's holdings: a row per security per account and a Cash row per
+// account (with its pending cash), and a total row. Read-only: holdings come
+// from the activity log. Phones get cards (list view). A value that isn't
+// known yet is a dash.
+import { useMemo } from "react";
 import { Box, Typography } from "@mui/material";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import useListView from "../../Hooks/useListView";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import { currencyFormatter } from "../../utils/common";
+import { totalRowOf } from "./portfolioData";
 import { holdingListViewColumn } from "./portfolioListViewColumns";
-import { formatCad, formatOwnCurrency, formatPercent, formatShares, signedCurrencyColour } from "./portfolioFormat";
+import {
+  formatCad,
+  formatOwnCurrency,
+  formatPercent,
+  formatShares,
+  signClass,
+} from "./portfolioFormat";
 
-const getRowId = (row) => `${row.portfolioAccountID}:${row.securityID ?? "cash"}`;
-const signed = ({ value }) => <Box component="span" sx={{ color: signedCurrencyColour(value) }}>{formatCad(value)}</Box>;
-const columns = [
-  {
-    field: "symbol", headerName: "Holding", flex: 1, minWidth: 145,
-    renderCell: ({ row, value }) => <Typography variant="body2" component="span" noWrap title={row.name}>
-      <Box component="span" sx={{ fontWeight: "bold" }}>{value}</Box>
-      {row.name && <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>{row.name}</Box>}
-    </Typography>,
-  },
-  { field: "accountName", headerName: "Account", width: 130 },
-  { field: "shares", headerName: "Shares", type: "number", width: 90, valueFormatter: formatShares },
-  { field: "avgCost", headerName: "Avg cost", type: "number", width: 110, renderCell: ({ row, value }) => formatOwnCurrency(value, row.currency, 4) },
-  { field: "price", headerName: "Price", type: "number", width: 110, renderCell: ({ row, value }) => formatOwnCurrency(value, row.currency, 4) },
-  { field: "today", headerName: "Today (CAD)", type: "number", width: 110, renderCell: signed },
-  { field: "value", headerName: "Value (CAD)", type: "number", width: 115, valueFormatter: formatCad },
-  { field: "gain", headerName: "Gain (CAD)", type: "number", width: 115, renderCell: signed },
-  { field: "gainPct", headerName: "Gain", type: "number", width: 90, valueFormatter: formatPercent },
-];
-const pageSizes = [10, 25, 50];
-const initialState = { pagination: { paginationModel: { page: 0, pageSize: 10 } } };
+const getRowId = (row) => row.rowID;
 
-export default function HoldingsGrid({ rows, showAccount }) {
-  const { gridProps } = useListView(holdingListViewColumn);
-  const narrow = usePageMediaQuery("down", "lg");
+// A column that only securities have: empty on the Cash and Total rows
+const onlySecurities = (format) => (value, row) =>
+  row.isCash || row.isTotal ? "" : format(value, row);
+
+function HoldingCell({ row }) {
+  if (row.isTotal)
+    return (
+      <Typography variant="body2" sx={{ fontWeight: "bold" }}>
+        Total
+      </Typography>
+    );
+  // One line, so it fits every row density: the symbol, then the name
   return (
-    <StripedDataGrid rows={rows} columns={columns} getRowId={getRowId} autoHeight disableRowSelectionOnClick
-      pageSizeOptions={pageSizes} initialState={initialState}
-      columnVisibilityModel={{ accountName: showAccount && !narrow, shares: !narrow, avgCost: !narrow, today: !narrow, gainPct: !narrow }}
-      localeText={{ noRowsLabel: "No holdings for this date" }} {...gridProps} />
+    <Typography variant="body2" noWrap title={row.name}>
+      <Box component="span" sx={{ fontWeight: "bold" }}>
+        {row.symbol}
+      </Box>
+      <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
+        {row.isCash && row.pendingCash
+          ? `${currencyFormatter.format(row.pendingCash)} pending`
+          : row.name}
+      </Box>
+    </Typography>
+  );
+}
+
+const columnsFor = (accounts) => [
+  {
+    field: "symbol",
+    headerName: "Holding",
+    // Takes the room the page has to spare, so the grid fills its width
+    flex: 1,
+    minWidth: 230,
+    renderCell: (params) => (
+      <Box
+        sx={{
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          minWidth: 0,
+        }}
+      >
+        <HoldingCell row={params.row} />
+      </Box>
+    ),
+  },
+  {
+    field: "portfolioAccountID",
+    headerName: "Account",
+    type: "singleSelect",
+    valueOptions: accounts,
+    getOptionValue: (account) => account.portfolioAccountID,
+    getOptionLabel: (account) => account.portfolioAccountName,
+    width: 130,
+  },
+  {
+    field: "shares",
+    headerName: "Shares",
+    type: "number",
+    width: 90,
+    valueFormatter: onlySecurities(formatShares),
+  },
+  {
+    field: "avgCost",
+    headerName: "Avg cost",
+    type: "number",
+    width: 110,
+    valueFormatter: onlySecurities((value, row) =>
+      formatOwnCurrency(value, row.currency),
+    ),
+  },
+  {
+    field: "price",
+    headerName: "Price",
+    type: "number",
+    width: 110,
+    valueFormatter: onlySecurities((value, row) =>
+      formatOwnCurrency(value, row.currency),
+    ),
+  },
+  {
+    field: "dayChangePct",
+    headerName: "Today",
+    type: "number",
+    width: 85,
+    valueFormatter: onlySecurities(formatPercent),
+    cellClassName: signClass,
+  },
+  {
+    field: "value",
+    headerName: "Value (CAD)",
+    type: "number",
+    width: 130,
+    valueFormatter: formatCad,
+  },
+  {
+    field: "gain",
+    headerName: "Gain (CAD)",
+    type: "number",
+    width: 125,
+    // The total row has a gain, a Cash row none
+    valueFormatter: (value, row) => (row.isCash ? "" : formatCad(value)),
+    cellClassName: signClass,
+  },
+  {
+    field: "gainPct",
+    headerName: "Gain",
+    type: "number",
+    width: 85,
+    valueFormatter: onlySecurities(formatPercent),
+    cellClassName: signClass,
+  },
+];
+
+/**
+ * `rows` are `holdingRowsOf`'s; the Account column shows when `showAccount`
+ * (the page shows every account).
+ */
+export default function HoldingsGrid({ rows, accounts, showAccount }) {
+  const { isListView, gridProps } = useListView(holdingListViewColumn);
+  // On the inner screen the detail columns give way, so the value and the
+  // gain stay in view without scrolling sideways
+  const isNarrow = usePageMediaQuery("down", "lg");
+  const columns = useMemo(() => columnsFor(accounts), [accounts]);
+  const pinnedRows = useMemo(() => ({ bottom: [totalRowOf(rows)] }), [rows]);
+  const columnVisibilityModel = {
+    portfolioAccountID: showAccount,
+    shares: !isNarrow,
+    avgCost: !isNarrow,
+    dayChangePct: !isNarrow,
+    gainPct: !isNarrow,
+  };
+
+  return (
+    <StripedDataGrid
+      key={`${showAccount}-${isNarrow}`}
+      rows={rows}
+      columns={columns}
+      getRowId={getRowId}
+      autoHeight
+      hideFooter
+      disableRowSelectionOnClick
+      // The cards have no total (the page's figures above give it)
+      pinnedRows={isListView ? undefined : pinnedRows}
+      localeText={{ noRowsLabel: "No holdings yet" }}
+      initialState={{ columns: { columnVisibilityModel } }}
+      {...gridProps}
+    />
   );
 }

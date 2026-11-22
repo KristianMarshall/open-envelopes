@@ -235,10 +235,10 @@ export default function NetWorth() {
     netWorthReport,
     hasPortfolioLinks,
   } = useLoaderData();
-  const refreshedPortfolio = useRef(false);
+  const refreshedPortfolioRef = useRef(false);
   useEffect(() => {
-    if (!hasPortfolioLinks || refreshedPortfolio.current) return;
-    refreshedPortfolio.current = true;
+    if (!hasPortfolioLinks || refreshedPortfolioRef.current) return;
+    refreshedPortfolioRef.current = true;
     fetchWrapper({
       method: "POST",
       url: "portfolio/refresh",
