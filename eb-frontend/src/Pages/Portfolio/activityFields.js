@@ -1,9 +1,10 @@
 // What the activity types are, which fields each one uses, the rules for a
 // trade's CAD amount and the rate or fee a typed amount works out to (the
-// API applies the same ones when it saves), and how
-// the phone dialog's form (text fields and dates) becomes an activity row.
-// The API checks every value, so the form only reads the numbers and says
-// what is missing to pick.
+// API applies the same ones when it saves), what a trade being edited inline
+// shows as its fields change, and how the phone dialog's form (text fields
+// and dates) becomes an activity row. The API checks every value, so the
+// form only reads the numbers and says what is missing to pick.
+import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 
 /** The five kinds of activity, with the chip's colour */
 export const ACTIVITY_TYPES = {
@@ -167,7 +168,91 @@ export function formCounterpart(fields, currency) {
     : feeFromAmount(trade, amount);
 }
 
-const readText = (text) => String(text ?? "").trim() || null;
+// What a trade's amount is worked out from (the API's AMOUNT_INPUTS)
+const AMOUNT_INPUTS = [
+  "activityType",
+  "securityID",
+  "activityQuantity",
+  "activityPrice",
+  "activityFee",
+  "activityNativeAmount",
+  "activityConversionRate",
+];
+
+const blankToNull = (value) =>
+  value === "" || value === undefined ? null : value;
+
+/**
+ * Whether, in a row being edited, the amount was typed after its
+ * counterpart (the rate for USD, the fee for CAD). `typed` holds when each
+ * field was typed in this edit.
+ */
+export const amountTypedLast = (typed, currency) =>
+  (typed?.activityAmount ?? 0) > (typed?.[counterpartOf(currency)] ?? 0);
+
+/**
+ * Of a trade's amount and its counterpart, the one the server works out
+ * when the row is saved, so the grid doesn't send it: the counterpart after
+ * a typed amount, else the amount. Null for an activity that isn't a trade
+ * or whose security's currency isn't known.
+ */
+export function followerOf(type, currency, typed) {
+  if (!isTrade(type) || !currency) return null;
+  return amountTypedLast(typed, currency)
+    ? counterpartOf(currency)
+    : "activityAmount";
+}
+
+/**
+ * What a cell of a trade being edited inline shows as the other fields
+ * change, as the API will work it out on save: after a typed amount, the
+ * rate (USD) or fee (CAD) it comes to; otherwise the amount, once something
+ * it comes from changed (null while shares, price or a USD rate isn't known
+ * yet: a new row's, or one whose date changed, which the server looks up).
+ * Undefined when the cell keeps its value.
+ *
+ * @param {string} field - activityAmount, activityConversionRate or activityFee
+ * @param {object} values - The row with its edited values
+ * @param {object} original - The row before the edit
+ * @param {string} currency - The security's currency
+ * @param {object} typed - When each field was typed in this edit
+ */
+export function followingValue(field, values, original, currency, typed) {
+  if (followerOf(values.activityType, currency, typed) !== field)
+    return undefined;
+  const trade = formTrade(values);
+  const isUsd = currency === "USD";
+
+  if (field === "activityAmount") {
+    const dateChanged =
+      toISODate(values.activityDate) !== toISODate(original.activityDate);
+    const inputChanged = AMOUNT_INPUTS.some(
+      (name) => blankToNull(values[name]) !== blankToNull(original[name]),
+    );
+    if (!inputChanged && !(isUsd && dateChanged) && original.activityAmount != null)
+      return undefined;
+    const rateKnown = !dateChanged || Boolean(typed?.activityConversionRate);
+    const rate = isUsd
+      ? rateKnown
+        ? numberOrNull(values.activityConversionRate)
+        : null
+      : 1;
+    return trade && rate > 0 ? tradeAmount(trade, rate) : null;
+  }
+
+  const amount = numberOrNull(values.activityAmount);
+  if (!trade || !amount) return blankToNull(original[field]);
+  // A rate or fee that already gives the amount stays, as on the server
+  const rate = isUsd ? numberOrNull(values.activityConversionRate) : 1;
+  if (
+    rate > 0 &&
+    tradeAmount(trade, rate) === signedAmount(values.activityType, amount)
+  )
+    return undefined;
+  return isUsd ? rateFromAmount(trade, amount) : feeFromAmount(trade, amount);
+}
+
+const readText =(text) => String(text ?? "").trim() || null;
 
 /**
  * The activity row the form describes. `fields` holds the form's values (the

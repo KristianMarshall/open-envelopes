@@ -2,6 +2,8 @@
 // Fee, USD/CAD, Amount (CAD) and Memo. A trade's rate, fee and amount are
 // settled by the API when it is saved (a typed amount works out the rate or
 // fee); the USD/CAD cell shows how far the rate is from the day's close.
+// While a row is edited, its amount and rate or fee follow each other
+// (`TradeEditCell`).
 // The optional fields (settlement date, fill time, the
 // broker's fill amount and the conversion memo) are hidden until some row in
 // view has a value or they are turned on in the Columns panel
@@ -18,6 +20,7 @@ import {
   signClass,
 } from "./portfolioFormat";
 import { SymbolEditCell } from "./SymbolEditCell";
+import TradeEditCell from "./TradeEditCell";
 
 /** The optional columns, which `ActivityGrid` shows when they have a value */
 export const OPTIONAL_FIELDS = [
@@ -56,13 +59,29 @@ const blankIfNull = (format) => (value) => (value == null ? "" : format(value));
  * @param {object[]} accounts - The investment accounts
  * @param {object[]} securities - The saved securities
  * @param {Function} renderActions - The Actions column's cell
+ * @param {Map} typedFields - When a row's amount, rate and fee were typed in
+ *   its current edit (`TradeEditCell`)
  */
-export function activityColumns(accounts, securities, renderActions) {
-  const currencyOf = (row) =>
-    securities.find((security) => security.securityID === row.securityID)
+export function activityColumns(
+  accounts,
+  securities,
+  renderActions,
+  typedFields,
+) {
+  const currencyOfSecurity = (securityID) =>
+    securities.find((security) => security.securityID === securityID)
       ?.securityCurrency;
+  const currencyOf = (row) => currencyOfSecurity(row.securityID);
   const ownCurrency = (value, row) =>
     value == null ? "" : formatOwnCurrency(value, currencyOf(row));
+  // The amount, rate and fee follow each other while a trade is edited
+  const renderTradeEditCell = (params) => (
+    <TradeEditCell
+      {...params}
+      typedFields={typedFields}
+      currencyOf={currencyOfSecurity}
+    />
+  );
 
   return [
     { field: "activityDate", headerName: "Date", ...dateColumn },
@@ -120,6 +139,7 @@ export function activityColumns(accounts, securities, renderActions) {
       width: 80,
       editable: true,
       valueFormatter: ownCurrency,
+      renderEditCell: renderTradeEditCell,
     },
     {
       // CAD per USD: the close on the trade's date, the rate typed, or the
@@ -132,6 +152,7 @@ export function activityColumns(accounts, securities, renderActions) {
       editable: true,
       valueFormatter: blankIfNull((rate) => rate.toFixed(4)),
       renderCell: (params) => <RateCell {...params} />,
+      renderEditCell: renderTradeEditCell,
     },
     {
       field: "activityAmount",
@@ -141,6 +162,7 @@ export function activityColumns(accounts, securities, renderActions) {
       editable: true,
       valueFormatter: formatSignedCad,
       cellClassName: signClass,
+      renderEditCell: renderTradeEditCell,
     },
     {
       field: "activityMemo",

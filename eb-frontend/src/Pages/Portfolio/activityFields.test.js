@@ -4,6 +4,8 @@ import {
   activityFromForm,
   counterpartOf,
   feeFromAmount,
+  followerOf,
+  followingValue,
   formCounterpart,
   formTradeAmount,
   rateFromAmount,
@@ -27,6 +29,65 @@ test("a typed amount works out a USD trade's rate and a CAD trade's fee", () => 
   expect(feeFromAmount({ ...buy, activityType: "sell" }, 480.6)).toBe(4.95);
   expect(counterpartOf("USD")).toBe("activityConversionRate");
   expect(counterpartOf("CAD")).toBe("activityFee");
+});
+
+test("while a trade is edited, the field typed last decides the other", () => {
+  // A USD buy of 3 at 140 at the day's close
+  const usd = {
+    activityType: "buy",
+    activityDate: "2022-12-01",
+    securityID: 2,
+    activityQuantity: 3,
+    activityPrice: 140,
+    activityFee: null,
+    activityConversionRate: 1.338304,
+    activityAmount: -562.09,
+  };
+  const follow = (field, changes, typed) =>
+    followingValue(field, { ...usd, ...changes }, usd, "USD", typed);
+  // Nothing changed: the amount stays as saved
+  expect(follow("activityAmount", {}, undefined)).toBeUndefined();
+  // More shares: the amount follows, the rate doesn't
+  expect(follow("activityAmount", { activityQuantity: 4 }, {})).toBe(-749.45);
+  expect(follow("activityConversionRate", { activityQuantity: 4 }, {})).toBeUndefined();
+  // A typed amount: the rate follows it, and then the shares
+  const typedAmount = { activityAmount: 1 };
+  expect(follow("activityConversionRate", { activityAmount: 600 }, typedAmount)).toBe(1.428571);
+  expect(follow("activityConversionRate", { activityAmount: 600, activityQuantity: 4 }, typedAmount)).toBe(1.071429);
+  expect(follow("activityAmount", { activityAmount: 600 }, typedAmount)).toBeUndefined();
+  // A rate that already gives the amount stays
+  expect(follow("activityConversionRate", { activityAmount: 562.09 }, typedAmount)).toBeUndefined();
+  // A cleared amount puts the saved rate back
+  expect(follow("activityConversionRate", { activityAmount: null, activityConversionRate: 1.4 }, typedAmount)).toBe(1.338304);
+  // The rate typed after the amount: the amount follows again
+  expect(follow("activityAmount", { activityConversionRate: 1.35 }, { activityAmount: 1, activityConversionRate: 2 })).toBe(-567);
+  // A new date without a rate typed: the server looks the rate up
+  expect(follow("activityAmount", { activityDate: "2022-12-02" }, {})).toBeNull();
+  expect(follow("activityAmount", { activityDate: "2022-12-02", activityConversionRate: 1.35 }, { activityConversionRate: 1 })).toBe(-567);
+
+  // A CAD buy: the fee is the counterpart, and a USD-only rate is no input
+  const cad = { ...usd, securityID: 1, activityConversionRate: null, activityAmount: -420 };
+  expect(followingValue("activityFee", { ...cad, activityAmount: 429.95 }, cad, "CAD", typedAmount)).toBe(9.95);
+  expect(followingValue("activityAmount", { ...cad, activityFee: 4.95 }, cad, "CAD", { activityFee: 1 })).toBe(-424.95);
+  expect(followingValue("activityAmount", { ...cad, activityDate: "2022-12-02" }, cad, "CAD", {})).toBeUndefined();
+  // A new row: nothing saved yet, no rate known
+  const added = { activityType: "buy", activityDate: "2022-12-01", activityQuantity: 3, activityPrice: 140 };
+  expect(followingValue("activityAmount", added, { activityDate: "2022-12-01" }, "USD", {})).toBeNull();
+  expect(followingValue("activityAmount", added, { activityDate: "2022-12-01" }, "CAD", {})).toBe(-420);
+  // Not a trade, or no security yet: nothing follows
+  expect(followingValue("activityAmount", { ...cad, activityType: "deposit" }, cad, "CAD", {})).toBeUndefined();
+  expect(followingValue("activityAmount", added, added, undefined, {})).toBeUndefined();
+});
+
+test("the save leaves out the field the server works out", () => {
+  expect(followerOf("buy", "USD", {})).toBe("activityAmount");
+  expect(followerOf("buy", "USD", { activityAmount: 2, activityConversionRate: 1 })).toBe("activityConversionRate");
+  // A USD fee is an input, not the amount's counterpart
+  expect(followerOf("sell", "USD", { activityAmount: 1, activityFee: 2 })).toBe("activityConversionRate");
+  expect(followerOf("buy", "CAD", { activityAmount: 1 })).toBe("activityFee");
+  expect(followerOf("buy", "CAD", { activityAmount: 1, activityFee: 2 })).toBe("activityAmount");
+  expect(followerOf("deposit", "CAD", { activityAmount: 1 })).toBeNull();
+  expect(followerOf("buy", undefined, {})).toBeNull();
 });
 
 test("the dialog's typed amount shows the rate or fee it works out to", () => {

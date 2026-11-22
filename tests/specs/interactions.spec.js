@@ -3102,6 +3102,8 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await page.getByRole("option", { name: /^XEQT\.TO/ }).click();
     await added.locator('[data-field="activityQuantity"] input').fill("10");
     await added.locator('[data-field="activityPrice"] input').fill("25");
+    // The amount follows the fill before it is saved
+    await expect(added.locator('[data-field="activityAmount"] input')).toHaveValue("-250");
     await added.locator('[data-field="activityMemo"] input').fill("Inline buy");
     const created = waitForApi(page, "POST", "portfolio/activity");
     await page.keyboard.press("Enter");
@@ -3168,6 +3170,11 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await page.getByRole("option", { name: /^AAPL/ }).first().click();
     await added.locator('[data-field="activityQuantity"] input').fill("3");
     await added.locator('[data-field="activityPrice"] input').fill("140");
+    // The day's close isn't known in the browser yet, so the amount waits
+    // for the save
+    const amountInput = added.locator('[data-field="activityAmount"] input');
+    await expect(amountInput).toHaveValue("");
+    await expect(amountInput).toHaveAttribute("placeholder", "Worked out on save");
     const created = waitForApi(page, "POST", "portfolio/activity");
     await page.keyboard.press("Enter");
     const saved = await (await created).json();
@@ -3195,6 +3202,21 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     const amountCell = activityRow.locator('[data-field="activityAmount"]');
     const rateCell = activityRow.locator('[data-field="activityConversionRate"]');
     // The day's close, so no difference beside it
+    await expect(amountCell).toHaveText("-$562.09");
+    await expect(rateCell).toHaveText("1.3383");
+
+    // While the row is edited, the field typed last decides the other: the
+    // rate follows a typed amount (600 / 420) and then the shares (600 /
+    // 560), and the amount follows a typed rate (560 x 1.35). Nothing is
+    // saved until Enter, so Escape leaves the row as it was.
+    await amountCell.dblclick();
+    await amountCell.locator("input").fill("600");
+    await expect(rateCell.locator("input")).toHaveValue("1.428571");
+    await activityRow.locator('[data-field="activityQuantity"] input').fill("4");
+    await expect(rateCell.locator("input")).toHaveValue("1.071429");
+    await rateCell.locator("input").fill("1.35");
+    await expect(amountCell.locator("input")).toHaveValue("-756");
+    await page.keyboard.press("Escape");
     await expect(amountCell).toHaveText("-$562.09");
     await expect(rateCell).toHaveText("1.3383");
 
