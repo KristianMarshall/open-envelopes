@@ -660,6 +660,14 @@ test("a chart of spending per envelope from the Chart button", { tag: "@transact
   await chart.getByRole("button", { name: "Close chart" }).click();
   await expect(chart).toBeHidden();
   await expect.poll(async () => (await grid.boundingBox()).height).toBe(fullHeight);
+
+  // Reset view clears what is left (the grouping and a search) in one go
+  await page.getByRole("textbox", { name: "Search transactions" }).fill("Coffee");
+  await expect(page.getByText(/of 35$/)).toBeHidden();
+  await page.getByRole("button", { name: "Reset view" }).click();
+  await expect(page.getByText(/of 35$/)).toBeVisible();
+  await expect(page.getByRole("treegrid")).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Envelope" })).toHaveCount(1);
 });
 
 test("undoing an added transaction deletes it and redoing creates it again", { tag: "@transactions" }, async ({ page }) => {

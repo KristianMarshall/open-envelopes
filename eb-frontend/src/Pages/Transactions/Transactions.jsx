@@ -65,6 +65,7 @@ import useListView, {
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import { transactionListViewColumn } from "./transactionListViewColumn";
 import TransactionEditDialog from "./TransactionEditDialog";
+import ResetViewButton from "./ResetViewButton";
 import TransactionsChart from "./TransactionsChart";
 import {
   CHART_ID,
@@ -74,6 +75,16 @@ import {
 import { StateContext } from "../../Context";
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
+
+// The least height the grid keeps while the chart is open: its toolbar,
+// header and footer and five rows, by the row density (MUI's 52px standard
+// row, scaled)
+const DENSITY_FACTORS = { compact: 0.7, standard: 1, comfortable: 1.3 };
+const minGridHeight = (density) =>
+  Math.round(48 + 52 + 6 * 52 * (DENSITY_FACTORS[density] ?? 1));
+
+// Columns that start hidden (for charts and the assistant)
+const HIDDEN_COLUMNS = ["newRow", "month", "spent"];
 
 const isNewTransaction = (row) => Boolean(row.newRow);
 
@@ -162,16 +173,19 @@ const LIST_VIEW_SORTS = [
   { label: "Amount, smallest first", field: "transactionAmt", sort: "asc" },
 ];
 
+// What the grid is sorted by when it opens (list view has no new-row sort)
+const DEFAULT_SORT = [{ field: "newRow", sort: "desc" }];
+const LIST_VIEW_SORT = [{ field: "transactionDate", sort: "desc" }];
+
 function TransactionsToolbar({
   onAddRow,
   onDeleteSelected,
   onDeleteError,
+  onCloseChart,
   isListView,
 }) {
   return (
-    <Toolbar
-      sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}
-    >
+    <Toolbar sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}>
       <ToolbarActionButton
         label="add row"
         Icon={Add}
@@ -205,6 +219,10 @@ function TransactionsToolbar({
           />
         </>
       )}
+      <ResetViewButton
+        defaultSortModel={isListView ? LIST_VIEW_SORT : DEFAULT_SORT}
+        onCloseChart={onCloseChart}
+      />
       <ExportCsv
         render={(props) => (
           <ToolbarButton {...props} aria-label="Export CSV">
@@ -243,7 +261,7 @@ export default function Transactions() {
 function TransactionsGrid() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
-  const { setSnackbar } = use(StateContext);
+  const { setSnackbar, density } = use(StateContext);
   // Undo and redo (the top bar): steps are recorded from processRowUpdate and
   // the delete actions below
   const history = useUndoGrid("transaction", apiRef, {
@@ -291,6 +309,23 @@ function TransactionsGrid() {
     apiRef.current.setChartType(CHART_ID, "");
   };
 
+  // A column that rows are grouped by is shown by MUI's grouping column, so
+  // its own column hides while grouped (the Envelope column showed twice) and
+  // comes back when the grouping is removed (hidden ones, like Month, stay so)
+  const groupedFieldsRef = useRef([]);
+  const handleRowGroupingChange = (model) => {
+    const api = apiRef.current;
+    groupedFieldsRef.current
+      .filter(
+        (field) => !model.includes(field) && !HIDDEN_COLUMNS.includes(field),
+      )
+      .forEach((field) => api.setColumnVisibility(field, true));
+    model
+      .filter((field) => !groupedFieldsRef.current.includes(field))
+      .forEach((field) => api.setColumnVisibility(field, false));
+    groupedFieldsRef.current = model;
+  };
+
   const handleAddRow = () => {
     if (isListView) {
       setDialogRow(null);
@@ -307,7 +342,7 @@ function TransactionsGrid() {
       transactionPending: 0,
       newRow: true,
     };
-    apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
+    apiRef.current.setSortModel(DEFAULT_SORT);
     apiRef.current.updateRows([newRow]);
     apiRef.current.startRowEditMode({
       id: newRow.transactionID,
@@ -436,12 +471,7 @@ function TransactionsGrid() {
             icon={<Delete />}
             label="Delete"
             onClick={() => {
-              deleteTransactionRow(
-                params.row,
-                apiRef,
-                revalidator,
-                history,
-              );
+              deleteTransactionRow(params.row, apiRef, revalidator, history);
             }}
             showInMenu
           />
@@ -461,6 +491,8 @@ function TransactionsGrid() {
               display: "flex",
               flexDirection: "column",
               height: "calc(100dvh - 104px)",
+              // The grid keeps a few rows; below that the page scrolls
+              overflowY: "auto",
               // The chart takes the width it is given, so it mustn't hold
               // the page at its own width beside the Accounts panel
               minWidth: 0,
@@ -473,11 +505,16 @@ function TransactionsGrid() {
         onHasChartChange={setHasChart}
         onClose={closeChart}
       />
-      <Box sx={chartOpen ? { flex: 1, minHeight: 0 } : undefined}>
+      <Box
+        sx={
+          chartOpen ? { flex: 1, minHeight: minGridHeight(density) } : undefined
+        }
+      >
         <StripedDataGrid
           apiRef={apiRef}
           height={chartOpen ? "100%" : undefined}
           chartsIntegration
+          onRowGroupingModelChange={handleRowGroupingChange}
           getRowId={getTransactionGridRowId}
           rows={tableData}
           columns={columns}
@@ -503,6 +540,7 @@ function TransactionsGrid() {
             chartsPanel: CHARTS_PANEL_PROPS,
             toolbar: {
               isListView,
+              onCloseChart: closeChart,
               onAddRow: handleAddRow,
               onDeleteSelected: (rows) =>
                 deleteGridRows(rows, {
@@ -533,18 +571,12 @@ function TransactionsGrid() {
           )}
           initialState={{
             sorting: {
-              sortModel: [
-                isListView
-                  ? { field: "transactionDate", sort: "desc" }
-                  : { field: "newRow", sort: "desc" },
-              ],
+              sortModel: isListView ? LIST_VIEW_SORT : DEFAULT_SORT,
             },
             columns: {
-              columnVisibilityModel: {
-                newRow: false,
-                month: false,
-                spent: false,
-              },
+              columnVisibilityModel: Object.fromEntries(
+                HIDDEN_COLUMNS.map((field) => [field, false]),
+              ),
             },
           }}
         />
