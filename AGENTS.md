@@ -53,32 +53,82 @@ small speed-ups. Prefer the plainest code that does the job:
 
 ## Working with agents
 
-The usual way larger work gets done: one agent (the orchestrator, talking
-with the user) plans, hands the pieces to subagents, reviews and merges
-their work, and runs the full test suite once at the end.
+The usual way work gets done here: one agent (the orchestrator) talks with
+the user, plans, hands the pieces to subagents, reviews and merges their
+work, and runs the full test suite once at the end. This section is enough
+to pick that up in a new session.
+
+**The user and how they like to work.**
+
+- One developer owns the app and uses it daily as an installed PWA on a
+  Galaxy Z Fold 7 (cover screen 480×1120, inner screen 875×971) and a
+  desktop (about 1986×1127 up to 2560×1600), all Chromium. Those are the
+  `cover`, `inner` and `desktop` test devices, and the screens a change
+  must look right on.
+- They decide; the orchestrator recommends. Questions come up front with a
+  recommended answer first, as a choice (not a wall of text), and only the
+  ones whose answer changes the work. Settle the rest with sensible
+  defaults and say which.
+- A plan with the effort comes before any work, then the user says go. After
+  that they want the work done without check-ins per agent: report once
+  at the end, unless a plan needs their decisions or something doesn't fit.
+- Maintainable, plain code matters more than anything clever (see
+  "Maintainability first"). Keep subagents on a tight leash: say what is out
+  of scope, forbid options and abstractions nothing uses yet, and review
+  each phase.
+- Commit freely on local `dev`; never push without the user's OK in that
+  conversation ("Push to dev"). `master` (prod) is pushed only when they ask.
+- Plans and write-ups are markdown files in the repo (`docs/plans/`), never
+  a Claude Doc or other outside document, so they are versioned with the
+  code.
+- A bug found along the way that isn't part of the change goes in
+  `KNOWN_ISSUES.md`, not into the change.
+- Before calling something a bug from a test alone, find its cause in the
+  code. Playwright is faster than a person (a debounced input, a click
+  during an animation), and a timing artifact reported as a bug wastes the
+  user's time. When it's visible in the app, ask them to try it; they're
+  happy to.
+
+**Starting a session.**
+
+- Read `docs/status.md` (the board) and `KNOWN_ISSUES.md`.
+- Check `git branch --show-current`, `git status` and
+  `git log --oneline origin/dev..dev`. The user may have switched the main
+  checkout to another branch (a prototype) since the last session, and
+  local `dev` may hold unpushed work.
+- `git worktree list`: a worktree left under `.claude/worktrees/` is an
+  agent's unmerged or paused work; ask before removing it.
 
 **Planning (orchestrator, with the user).**
 
-- Start from `docs/status.md`. Ask the questions whose answers change the
-  work, then propose the split into pieces, which agent does which, and the
+- Start from the status board. Ask the questions that change the work, then
+  propose the split into pieces, which agent does which (model) and the
   effort, and wait for a go.
 - Large or security-sensitive work (auth, migrations, anything over about
   a day) starts with a plan: the subagent writes `docs/plans/<name>.md`
-  (with its open questions) and stops. The orchestrator reviews it and takes
-  the open questions to the user, and only then does the subagent write code.
-- Small things (a helper, a label) the orchestrator does itself.
+  (screens, API, migrations, security, tests, effort per phase, open
+  questions) and stops. The orchestrator reads it, takes the open questions
+  to the user, and sends the answers to the same subagent, which keeps its
+  context, to build it phase by phase.
+- Small things (a helper, a label) the orchestrator does itself, while the
+  subagents run.
+- When work starts, add a line under "In progress" in `docs/status.md`.
 
 **Subagents.**
 
-- One subagent per independent piece, each in its own git worktree
-  (`.claude/worktrees/`, ignored by git) on a branch off `dev`. Two agents
-  never touch the same files.
+- Start each one with the Agent tool: `isolation: "worktree"` (its own git
+  worktree under `.claude/worktrees/`, ignored by git, on a branch off
+  `dev`) and `run_in_background: true`. One subagent per independent piece;
+  two never touch the same files.
 - Sonnet for contained UI work that follows an existing pattern; Opus for
   security, design-heavy or cross-cutting work.
+- A worktree has no `node_modules`: the subagent runs `yarn install` in the
+  packages it tests (or links the main checkout's and removes the link
+  before committing).
 - Every brief says:
   - read this file first;
   - what done looks like, and the files and existing examples to follow;
-  - the decisions already made;
+  - the decisions already made, and what is out of scope;
   - the rules below;
   - what to report.
 - **Rules for subagents:**
@@ -100,35 +150,58 @@ their work, and runs the full test suite once at the end.
 - **The report:** the branch and its commits; the files and migrations; what
   could not be done or verified; which e2e specs and snapshots will need a
   run or a re-record.
+- The orchestrator waits for each subagent's completion notice instead of
+  polling, and treats the report as a claim to check, not as proof.
 
 **Review and merge (orchestrator).**
 
 - Read each diff before merging (`git diff dev...<branch>`), most carefully
   where it touches auth, data or migrations. Merge with
   `git merge --no-ff <branch>`.
-- If the main checkout is on another branch, merge in a temporary worktree of
-  `dev` and remove it afterwards: a branch held by one worktree can't be
-  checked out in another.
+- If the main checkout is on another branch, work in a temporary worktree of
+  `dev` (`git worktree add <scratch dir> dev`, commit there, then
+  `git worktree remove`): a branch held by one worktree can't be checked out
+  in another, and the user's checkout stays as they left it.
 - After merging: `yarn install`, `yarn lint` and the unit tests in both
   packages. Add the tests the agent left out (often a phone-width or
   interaction test), then run the touched pages' tagged tests
   (`TEST_TAGS=@settings yarn test`).
+- **Seeing a change in a browser:** the dev database is the user's real
+  development data, and signing in needs their passkey, which an agent
+  can't use. So check through the e2e setup instead (its own MariaDB,
+  seed data and test passkey): write or extend a test, and read the
+  screenshots it records (`tests/test-results/**/*-actual.png`, or the
+  baseline a new `toHaveScreenshot` writes). The cover-screen
+  `screens-cover` project shows the phone layout.
 - **Then one full suite:** `TEST_WORKERS=1 yarn test` in `tests`, in the
   background, with the local dev servers stopped. The default 4 workers ran
-  this machine out of memory; one worker takes about half an hour.
+  this machine out of memory; one worker takes about half an hour. A failed
+  read-only project stops `interactions` from running, so fix those first
+  and rerun.
   - Look at every changed screenshot before re-recording it
     (`yarn test:update`). A diff can be a real bug: an error message showing
     in a new screen, for example.
-  - Fix what it finds, and rerun the affected tags.
+  - Fix what it finds, and rerun the affected tags until all pass.
 - **Finish:** in the last commit, update `docs/status.md` (and move a shipped
   plan to `features/`) and bump the version (see "Code Quality"). Remove
   each agent's worktree and branch: check with
   `git merge-base --is-ancestor <branch> dev`, then `git worktree remove`
   and `git branch -D`. Check `ps` for leftover processes.
-- Ask the user before pushing. A push to `dev` deploys the dev site (see
-  "Code Quality"); watch the run with `gh run watch`.
-- Bugs found along the way that are not part of the change go in
-  `KNOWN_ISSUES.md`, not into the change.
+
+**Reporting and deploying.**
+
+- The final report to the user says what changed, what was verified and
+  how, and what was not. It also lists what only they can do: set a new
+  backend variable in the Portainer stacks (see "Environment Variables"),
+  check something by hand on a real device or browser (passkey prompts,
+  autofill, clipboard, the Fold), and retake `docs/user/images/`
+  screenshots.
+- On the user's OK, `git push origin dev`, then
+  `gh run watch <id> --exit-status` (the newest run from
+  `gh run list --branch dev --limit 1`). The workflow only calls Portainer's
+  webhook; Portainer then rebuilds the stack, which takes a few minutes. An
+  instant 502 from the webhook means Portainer itself is down: ask the user
+  to start it. The new version shows in the top bar of the dev site.
 
 ## Code Style Guidelines
 
