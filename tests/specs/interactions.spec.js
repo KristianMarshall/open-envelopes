@@ -17,6 +17,9 @@ test.describe.configure({ mode: "serial" });
 // Transactions rows start with their selection checkbox's label
 // Budget Config numbers its rows (A1 notation), so a name may follow a number
 const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?(\\d+ )?${name}`) });
+// Budget Config's Budget cell is edited in MUI's floating formula editor (a
+// dialog over the focused cell, not an input inside it)
+const budgetEditor = (page) => page.getByRole("dialog", { name: "Budget" }).locator("[contenteditable]");
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 
@@ -4680,7 +4683,10 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
 
     await field(page, 4, "categoryName").dblclick();
     await field(page, 4, "categoryName").getByRole("textbox").fill("Internet Plus");
-    await field(page, 4, "categoryBudgetFormula").getByRole("textbox").fill("95");
+    // The budget is edited in MUI's formula editor, which opens on the focused cell
+    await field(page, 4, "categoryBudgetFormula").click();
+    await budgetEditor(page).press("ControlOrMeta+A");
+    await page.keyboard.type("95");
     await field(page, 4, "timeOpID").getByRole("combobox").click();
     await page.getByRole("option", { name: "Yearly", exact: true }).click();
     await field(page, 4, "catGroupID").getByRole("combobox").click();
@@ -5074,6 +5080,36 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await putBack(page);
   });
 
+  test("a first = typed over a plain budget gets the formula editor at once", async ({ page }) => {
+    await openBudgetConfig(page);
+    // In a row being edited: the cell holds a number, and the = typed over it
+    // is a formula straight away, so a click on Rent's budget (row 2) types B2
+    await budgetCell(page, DINING_OUT).dblclick();
+    await expect(budgetEditor(page)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("=");
+    await budgetCell(page, 3).click();
+    await expect(budgetEditor(page)).toHaveText("=B2");
+    await page.keyboard.type("/12");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await saved;
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$100.00");
+    expect((await stored(page, DINING_OUT)).categoryBudgetFormula).toContain("ROW(3)");
+    await putBack(page);
+    await page.reload();
+
+    // Typing = on a cell that isn't being edited starts the row's edit with it
+    await budgetCell(page, DINING_OUT).click();
+    await page.keyboard.type("=12*2");
+    await expect(budgetEditor(page)).toHaveText("=12*2");
+    const typed = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await typed;
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 24, categoryBudgetFormula: "=12*2" });
+    await putBack(page);
+  });
+
   test("the sidebar's pay is clicked into a formula as PAYCHECK() and INCOME()", async ({ page }) => {
     await openBudgetConfig(page);
     await budgetCell(page, DINING_OUT).click();
@@ -5122,7 +5158,8 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
 
     // Rent to $1,300: Internet follows, and Dining Out through Internet
     await budgetCell(page, 3).dblclick();
-    await budgetCell(page, 3).getByRole("textbox").fill("1300");
+    await budgetEditor(page).press("ControlOrMeta+A");
+    await page.keyboard.type("1300");
     await byId(page, 5).getByRole("gridcell").first().click();
     await expectBudgets(page, [3, 4, 6], [1300, 130, 260]);
     await expect(budgetCell(page, 6)).toHaveText("$260.00");

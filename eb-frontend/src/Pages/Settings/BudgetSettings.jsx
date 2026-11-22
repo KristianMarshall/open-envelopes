@@ -661,9 +661,14 @@ export function BudgetSettings() {
       align: "right",
       headerAlign: "right",
       valueParser: budgetParser,
-      // MUI's formula editor needs the grid's own cell editor: a custom one
-      // (the calculator in `CurrencyEditCell`) turns it off
-      renderEditCell: undefined,
+      // No edit cell of our own, not even the text column's input: the formula
+      // feature then edits every budget in MUI's formula editor (it uses the
+      // column's own editor for a plain value when there is one, and a custom
+      // one, like the calculator in `CurrencyEditCell`, for formulas too). So
+      // a first `=` typed over a number gets the editor's colours and
+      // autocomplete at once (`undefined` would keep the text input: the grid
+      // skips undefined column props and the column type's editor stays).
+      renderEditCell: null,
       allowFormulas: true,
       valueGetter: budgetGetter,
       valueSetter: budgetSetter,

@@ -132,7 +132,12 @@ Picked up after the Portfolio ships.
 1. **Hard to start a formula.** Typing `=` in a plain cell gives a plain
    text input; MUI's formula editor only appears after saving and opening
    the cell again (the first-`=` editor in "What's left" 2). After that it
-   works well.
+   works well. **Done (2026-11-22):** the Budget column has no edit cell of
+   its own (`renderEditCell: null`), so the formula feature edits every
+   budget, plain numbers too, in its own editor; a first `=` gets colours,
+   autocomplete and click-to-reference at once. Left: the outlines of the
+   referenced cells show only once the formula is saved and opened again
+   (MUI decides that when the edit starts).
 2. **`NaN` shows up** in cells, and backspace can't remove it: only
    selecting all and typing a number over it does. Find where it comes from
    (a result or a typed value that isn't a number) and what the editor does
