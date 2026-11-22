@@ -1434,7 +1434,7 @@ test.describe("bulk editing with the fill handle and paste", { tag: "@transactio
       await expect(page.getByText(/of 35$/)).toBeVisible();
       const [newRow, second] = await rowIds(page);
       expect(newRow).toBeLessThanOrEqual(0);
-      await page.keyboard.press("Escape");
+      // The new row stays in edit mode (Escape would remove it)
       await selectRange(page, second, newRow, "transactionMemo");
       await paste(page, "for all");
       await expect(alertOf(page)).toContainText("not saved");
