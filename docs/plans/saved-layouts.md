@@ -1,6 +1,6 @@
 # Saved table and chart layouts
 
-**Status: planned, waiting for a go (2026-11-22).**
+**Status: phases 1 to 5 built on `feature/saved-layouts` (2026-11-22), not merged yet. How it works is in `AGENTS.md`, "Saved layouts". The Settings > Accounts and "Later" sections are not part of that work.**
 
 Tables and charts remember how you arranged them, on each device. Good
 defaults stay, and you can put any of it back from Settings. The same plan

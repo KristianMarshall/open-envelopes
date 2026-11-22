@@ -19,7 +19,7 @@ export default function useSavedSetting(viewId, name, defaultValue, urlValue) {
   }));
 
   let value = values[name];
-  if (value === undefined) {
+  if (!(name in values)) {
     value = savedValue(viewId, name, defaultValue);
     setValues({ ...values, [name]: value });
   }
