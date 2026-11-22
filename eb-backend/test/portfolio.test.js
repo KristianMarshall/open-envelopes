@@ -6,6 +6,8 @@ const {
   portfolioAt,
   marketOn,
   valueHistory,
+  signedAmount,
+  tradeAmount,
 } = require("../utils/portfolio");
 
 const USD = { securityID: 1, securityCurrency: "USD" };
@@ -342,4 +344,33 @@ test("the one-pass value history matches valuing each day on its own", () => {
   assert.equal(history[0].values.get(1), 0, "before any activity");
   assert.equal(history[2].values.get(1), null, "no price yet on Mar 3");
   assert.equal(history[9].values.get(1), null, "an unconverted sale on Mar 10");
+});
+
+test("a trade's CAD amount is worked out from its fill, fee and rate", () => {
+  const buy = { activityType: "buy", activityQuantity: 15, activityPrice: 32.37 };
+  // 15 x 32.37 is 485.54999999999995 in floating point: still $485.55
+  assert.equal(tradeAmount(buy, 1), -485.55);
+  assert.equal(tradeAmount({ ...buy, activityFee: 4.95 }, 1), -490.5);
+  // A USD buy at 1.338304 CAD per USD: 420 x 1.338304 = 562.08768
+  const usd = { activityType: "buy", activityQuantity: 3, activityPrice: 140 };
+  assert.equal(tradeAmount(usd, 1.338304), -562.09);
+  // A sale's fee comes off its proceeds: 575 x 1.36071 = 782.40825
+  const sale = {
+    activityType: "sell",
+    activityQuantity: 4,
+    activityPrice: 145,
+    activityFee: 5,
+  };
+  assert.equal(tradeAmount(sale, 1.36071), 782.41);
+  // The broker's fill amount replaces shares x price
+  assert.equal(tradeAmount({ ...usd, activityNativeAmount: 419.5 }, 1), -419.5);
+});
+
+test("an amount's sign follows its type", () => {
+  assert.equal(signedAmount("buy", 100), -100);
+  assert.equal(signedAmount("withdrawal", 100), -100);
+  assert.equal(signedAmount("withdrawal", -100), -100);
+  assert.equal(signedAmount("sell", -100), 100);
+  assert.equal(signedAmount("deposit", 100), 100);
+  assert.equal(signedAmount("dividend", -2.5), 2.5);
 });

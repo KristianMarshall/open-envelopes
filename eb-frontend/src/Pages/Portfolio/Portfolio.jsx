@@ -52,10 +52,12 @@ function incompleteReasons(holdingRows, activities, date) {
   const reasons = [];
   if (holdingRows.some((row) => row.value == null))
     reasons.push("a saved price or exchange rate is missing");
-  const unbooked = activities.some(
+  // Only activities saved before every one had an amount; saving one again
+  // works its amount out
+  const noAmount = activities.some(
     (row) => row.activityDate <= date && row.activityAmount == null,
   );
-  if (unbooked) reasons.push("some CAD amounts aren't booked yet");
+  if (noAmount) reasons.push("some activities have no CAD amount");
   return reasons;
 }
 

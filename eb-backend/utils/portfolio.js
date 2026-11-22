@@ -8,8 +8,10 @@
 // While adding up, money is kept in cents and shares in millionths, so sums
 // don't drift; results are in dollars and shares. An activity's CAD amount
 // counts from its activity date, even when the broker books it later (it is
-// then pending cash). A value is incomplete (null) only when a CAD amount, a
-// price or a USD rate it needs is missing.
+// then pending cash). A value is incomplete (null) only when a CAD amount (a
+// row saved before every activity had one), a price or a USD rate it needs
+// is missing. It also has the rules for a saved activity's CAD amount
+// (`signedAmount`, `tradeAmount`), which Portfolio.queries.js applies.
 const ApiError = require("./ApiError");
 
 const MICROS = 1e6;
@@ -318,4 +320,48 @@ function valueHistory(activities, accountIDs, dates, market) {
   });
 }
 
-module.exports = { portfolioAt, marketOn, valueHistory };
+/**
+ * Dollars rounded to cents. Rounding the cents' 12 significant digits first
+ * drops floating-point noise (15 x 32.37 is 485.54999999999995), so only a
+ * real half cent rounds up.
+ */
+const roundCents = (dollars) =>
+  Math.round(Number((dollars * 100).toPrecision(12))) / 100;
+
+/**
+ * An amount with the sign its activity type gives it: buys and withdrawals
+ * are debits (negative), sales, deposits and dividends credits. People type
+ * the number without a sign.
+ *
+ * @param {string} type - The activity type.
+ * @param {number} amount
+ */
+const signedAmount = (type, amount) =>
+  type === "buy" || type === "withdrawal" ? -Math.abs(amount) : Math.abs(amount);
+
+/**
+ * A trade's CAD amount, worked out from its fill: (shares x price + fee) x
+ * rate for a buy, as a debit; (shares x price - fee) x rate for a sale, a
+ * credit. The broker's fill amount, when given, replaces shares x price.
+ * Rounded to cents.
+ *
+ * @param {Object} activity - A buy or sell.
+ * @param {number} rate - CAD per unit of the security's currency (1 for CAD).
+ */
+function tradeAmount(activity, rate) {
+  const fill =
+    activity.activityNativeAmount ??
+    activity.activityQuantity * activity.activityPrice;
+  const fee = activity.activityFee ?? 0;
+  return activity.activityType === "buy"
+    ? -roundCents((fill + fee) * rate)
+    : roundCents((fill - fee) * rate);
+}
+
+module.exports = {
+  portfolioAt,
+  marketOn,
+  valueHistory,
+  signedAmount,
+  tradeAmount,
+};

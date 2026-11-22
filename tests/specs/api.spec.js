@@ -845,7 +845,10 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
   };
 
   test("the snapshot counts a sale booked later as pending cash", async ({ request }) => {
-    const { accounts, holdings, history } = await getJson(request, "portfolio?date=2022-12-20");
+    const { accounts, holdings, history, activities } = await getJson(request, "portfolio?date=2022-12-20");
+    // A CAD buy's amount is worked out (no rate); the AAPL buy's was typed, with the day's rate
+    expect(activities.find((row) => row.activityID === 2)).toMatchObject({ activityAmountManual: 0, activityConversionRate: null });
+    expect(activities.find((row) => row.activityID === 3)).toMatchObject({ activityAmountManual: 1, activityConversionRate: 1.340551 });
     const tfsa = accounts.find((account) => account.portfolioAccountName === "TFSA");
     // 6000 - 3615 - 2045 + 21.75 booked; the sale's 783 is booked on Dec 21
     expect(tfsa).toMatchObject({ cash: 361.75, pendingCash: 783 });
@@ -880,8 +883,9 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
       [{ ...cadDeposit, activityType: "split" }, /Invalid activityType/],
       [{ ...cadDeposit, activityDate: "2022-02-30" }, /activityDate must be a date/],
       [{ ...cadDeposit, portfolioAccountID: 999 }, /Choose an investment account/],
-      [{ ...cadDeposit, activityAmount: null }, /Enter the booked CAD amount/],
-      [{ ...cadDeposit, activityAmount: -5 }, /positive CAD credit/],
+      // A deposit's amount is typed (its sign follows the type)
+      [{ ...cadDeposit, activityAmount: null }, /Enter the amount/],
+      [{ ...cadDeposit, activityAmount: 0 }, /other than zero/],
       [{ ...cadDeposit, activityAmount: 1e10 }, /activityAmount is too large/],
       [{ ...usdBuy, securityID: null }, /Choose a security/],
       [{ ...usdBuy, securityID: 999 }, /Choose a security/],
@@ -889,25 +893,29 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
       [{ ...usdBuy, activityPrice: -1 }, /positive shares/],
       [{ ...usdBuy, activityFee: -1 }, /nonnegative fee/],
       [{ ...usdBuy, activityNativeAmount: 0 }, /positive amounts/],
-      [{ ...usdBuy, activityAmount: 190 }, /negative CAD debit/],
+      [{ ...usdBuy, activityConversionRate: -1.3 }, /positive amounts and rates/],
       [{ ...usdBuy, activityFillTime: "2022-12-01T10:00" }, /time and UTC offset/],
       [{ ...usdBuy, activityFillTime: "2022-12-02T10:00-05:00" }, /Fill time must be on the activity date/],
-      [{ ...usdBuy, activityBookingDate: "2022-11-30" }, /booking date cannot precede/],
-      [{ ...usdBuy, activityAmount: null, activityBookingDate: "2022-12-05" }, /before setting its booking date/],
-      // A CAD security's amount is worked out from the fill when left empty,
-      // so a dividend needs one of the two
-      [{ ...usdBuy, activityType: "dividend", securityID: 1, activityAmount: null }, /Enter the booked CAD amount/],
+      [{ ...usdBuy, activityBookingDate: "2022-11-30" }, /Settlement date cannot precede/],
+      // Only a trade's amount is worked out; a dividend's is typed
+      [{ ...usdBuy, activityType: "dividend", securityID: 1, activityAmount: null }, /Enter the amount/],
+      // A worked-out sale of 1 XEQT.TO at $1 with a $5 fee
+      [
+        { ...usdBuy, activityType: "sell", securityID: 1, activityPrice: 1, activityFee: 5, activityAmount: null },
+        /fee can't be more than its proceeds/,
+      ],
       [{ ...cadDeposit, activityID: 1 }, /Activity ID already in use/],
     ];
     for (const [body, pattern] of refusals)
       await expectRefused(await send(request, "POST", "portfolio/activity", { ...body, today }), pattern, JSON.stringify(body));
 
     expect((await send(request, "PATCH", "portfolio/activity", { activityID: 999999, activityMemo: "x", today })).status()).toBe(404);
-    // A partial row is checked whole: activity 2 is a buy
+    // A partial row is checked whole: activity 2 is a buy with a worked-out
+    // amount, so a typed one needs a number
     await expectRefused(
-      await send(request, "PATCH", "portfolio/activity", { activityID: 2, activityAmount: 50, today }),
-      /negative CAD debit/,
-      "a buy's credit",
+      await send(request, "PATCH", "portfolio/activity", { activityID: 2, activityAmountManual: true, activityAmount: null, today }),
+      /Enter the amount/,
+      "a typed amount without one",
     );
     // The ledger is replayed: 6 AAPL are left after the sale of 4
     await expectRefused(

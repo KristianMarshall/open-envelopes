@@ -346,6 +346,7 @@ CREATE TABLE portfolioActivity (
     activityNativeAmount DECIMAL(14,4) NULL,
     activityFillTime VARCHAR(40) NULL,
     activityAmount DECIMAL(12,2) NULL,
+    activityAmountManual BOOLEAN NOT NULL DEFAULT 0,
     activityBookingDate DATE NULL,
     activityConversionRate DECIMAL(12,6) NULL,
     activityConversionMemo VARCHAR(255) NULL,

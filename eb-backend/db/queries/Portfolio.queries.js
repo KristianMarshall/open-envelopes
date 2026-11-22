@@ -14,11 +14,15 @@ const {
   text,
   nullable,
 } = require("../../utils/pickColumns");
+const { toBoolean } = require("../../utils/common");
 const {
   portfolioAt,
   marketOn,
   valueHistory,
+  signedAmount,
+  tradeAmount,
 } = require("../../utils/portfolio");
+const { usdRateOn, fetchUsdRate } = require("./PortfolioPrices.queries");
 const {
   querySql,
   tableInsert,
@@ -90,7 +94,9 @@ const securityColumns = {
   securityType: nullable(text(32)),
 };
 
-// The digits match the columns in migration 021
+// The digits match the columns in migration 021. `activityAmountManual` is
+// set from whether an amount was typed (see setAmount); an undo sends it
+// back with the rest of the row.
 const activityColumns = {
   portfolioAccountID: id,
   activityDate: date,
@@ -102,6 +108,7 @@ const activityColumns = {
   activityNativeAmount: nullable(decimal(10, 4)),
   activityFillTime: nullable(fillTime),
   activityAmount: nullable(decimal(10, 2)),
+  activityAmountManual: flag,
   activityBookingDate: nullable(date),
   activityConversionRate: nullable(decimal(6, 6)),
   activityConversionMemo: nullable(text()),
@@ -225,7 +232,16 @@ async function saveSecurity(body, source) {
 
 const isTrade = (type) => type === "buy" || type === "sell";
 const usesSecurity = (type) => isTrade(type) || type === "dividend";
-const isDebit = (type) => type === "buy" || type === "withdrawal";
+
+// What only a buy or sell has
+const TRADE_FIELDS = [
+  "activityQuantity",
+  "activityPrice",
+  "activityFee",
+  "activityNativeAmount",
+  "activityFillTime",
+  "activityConversionRate",
+];
 
 /** Checks the fill time and booking date against the activity date. */
 function checkDates(activity) {
@@ -233,26 +249,23 @@ function checkDates(activity) {
   if (activityFillTime && !activityFillTime.startsWith(`${activityDate}T`))
     throw new ApiError(400, "Fill time must be on the activity date.");
   if (activityBookingDate && activityBookingDate < activityDate)
-    throw new ApiError(400, "CAD booking date cannot precede the activity date.");
+    throw new ApiError(400, "Settlement date cannot precede the activity date.");
 }
 
 /** Sets to null the fields the activity's type doesn't use. */
 function clearUnusedFields(activity) {
   const type = activity.activityType;
   if (!isTrade(type)) {
-    activity.activityQuantity = null;
-    activity.activityPrice = null;
+    for (const field of TRADE_FIELDS) activity[field] = null;
+    activity.activityAmountManual = false;
   }
   if (!usesSecurity(type)) {
     activity.securityID = null;
-    activity.activityNativeAmount = null;
-    activity.activityFee = null;
-    activity.activityConversionRate = null;
     activity.activityConversionMemo = null;
   }
 }
 
-/** Checks shares, price, fee, fill amount and conversion rate. */
+/** Checks shares, price, fee, fill amount and rate. */
 function checkTradeNumbers(activity) {
   const {
     activityType,
@@ -275,47 +288,6 @@ function checkTradeNumbers(activity) {
     );
 }
 
-/**
- * The CAD amount of a CAD security's trade or dividend entered without one:
- * the broker's fill amount (or shares times price), signed, less the fee.
- * Null when there is nothing to work it out from. A USD amount is never
- * converted here: only the CAD amount the broker booked counts as cash.
- */
-function cadAmountFromFill(activity) {
-  const gross =
-    activity.activityNativeAmount ??
-    (isTrade(activity.activityType)
-      ? activity.activityQuantity * activity.activityPrice
-      : null);
-  if (gross == null) return null;
-  const signed = isDebit(activity.activityType) ? -gross : gross;
-  return decimal(10, 2)(signed - (activity.activityFee ?? 0), "CAD amount");
-}
-
-/**
- * Checks the CAD amount: buys and withdrawals are debits (negative), the
- * others credits. Only a USD security's activity may leave it empty (not
- * converted yet), and then it can't have a booking date.
- */
-function checkCadAmount(activity, currency) {
-  const { activityType, activityAmount, activityBookingDate } = activity;
-  const debit = isDebit(activityType);
-  if (activityAmount == null) {
-    if (currency !== "USD")
-      throw new ApiError(400, "Enter the booked CAD amount.");
-    if (activityBookingDate)
-      throw new ApiError(
-        400,
-        "Enter the booked CAD amount before setting its booking date."
-      );
-    return;
-  }
-  if (debit && activityAmount >= 0)
-    throw new ApiError(400, "Enter a negative CAD debit.");
-  if (!debit && activityAmount <= 0)
-    throw new ApiError(400, "Enter a positive CAD credit.");
-}
-
 /** The currency of the activity's security, or null for cash activities. */
 async function securityCurrency(activity, connection) {
   if (!usesSecurity(activity.activityType)) return null;
@@ -329,18 +301,100 @@ async function securityCurrency(activity, connection) {
 }
 
 /**
- * Checks a whole activity row, clears what its type doesn't use and fills in
- * a CAD security's CAD amount when it was left empty (sending null for it
- * works it out again).
+ * Whether a USD trade's rate is looked up: it has none, or its date changed
+ * without a rate typed with it. `fields` are what the request set.
  */
-async function prepareActivity(activity, connection) {
+const needsRate = (activity, fields) =>
+  activity.activityConversionRate == null ||
+  ("activityDate" in fields && !("activityConversionRate" in fields));
+
+/**
+ * A trade's rate (`activityConversionRate`, CAD per USD): none for a CAD
+ * security, whose rate is 1; for a USD one the rate typed, else the saved
+ * USD/CAD close on its date (saveActivity has fetched it if none was saved).
+ * It is kept on the row, so it doesn't move later.
+ */
+async function setTradeRate(activity, fields, currency, connection) {
+  if (currency !== "USD") {
+    activity.activityConversionRate = null;
+    return;
+  }
+  if (!needsRate(activity, fields)) return;
+  const rate = await usdRateOn(activity.activityDate, connection);
+  if (rate == null)
+    throw new ApiError(
+      400,
+      `No USD/CAD rate could be found for ${activity.activityDate}. Try again later, or type the rate.`
+    );
+  activity.activityConversionRate = rate;
+}
+
+/**
+ * Sets the CAD amount, with the sign its type gives it. A trade's is worked
+ * out from the fill and its rate, unless one was typed: a typed amount
+ * (`activityAmountManual`) stays while other fields change, and clearing it
+ * goes back to the worked-out one. Deposits, withdrawals and dividends need
+ * one typed.
+ */
+function setAmount(activity, fields) {
+  const type = activity.activityType;
+  if (isTrade(type)) {
+    // Typing or clearing the amount says whether it is typed, unless the
+    // request says so itself (an undo puts a whole row back)
+    if ("activityAmount" in fields && !("activityAmountManual" in fields))
+      activity.activityAmountManual = fields.activityAmount != null;
+    activity.activityAmountManual = Boolean(
+      toBoolean(activity.activityAmountManual)
+    );
+    if (!activity.activityAmountManual) {
+      const rate = activity.activityConversionRate ?? 1;
+      activity.activityAmount = tradeAmount(activity, rate);
+      if (type === "sell" && activity.activityAmount <= 0)
+        throw new ApiError(400, "A sale's fee can't be more than its proceeds.");
+    }
+  }
+  if (activity.activityAmount == null)
+    throw new ApiError(400, "Enter the amount.");
+  activity.activityAmount = decimal(10, 2)(
+    signedAmount(type, activity.activityAmount),
+    "activityAmount"
+  );
+  if (activity.activityAmount === 0)
+    throw new ApiError(400, "Enter an amount other than zero.");
+}
+
+/**
+ * Checks a whole activity row, clears what its type doesn't use, and sets a
+ * trade's rate and CAD amount. `fields` are what the request set (a PATCH
+ * names only what changed).
+ */
+async function prepareActivity(activity, fields, connection) {
   checkDates(activity);
   clearUnusedFields(activity);
   const currency = await securityCurrency(activity, connection);
   checkTradeNumbers(activity);
-  if (activity.activityAmount == null && currency === "CAD")
-    activity.activityAmount = cadAmountFromFill(activity);
-  checkCadAmount(activity, currency);
+  if (isTrade(activity.activityType))
+    await setTradeRate(activity, fields, currency, connection);
+  setAmount(activity, fields);
+}
+
+/** The stored row's columns, which a PATCH's fields are laid over. */
+const storedColumns = (activity) =>
+  Object.fromEntries(
+    Object.keys(activityColumns).map((column) => [column, activity[column]])
+  );
+
+/**
+ * Fetches the USD/CAD close a USD trade needs, if none is saved, before the
+ * save's transaction starts: a slow price source shouldn't hold the
+ * accounts' locks.
+ */
+async function fetchRateFor(fields, activityID, source) {
+  const stored = activityID == null ? undefined : await readActivity(activityID);
+  const activity = { ...(stored && storedColumns(stored)), ...fields };
+  if (!isTrade(activity.activityType) || !needsRate(activity, fields)) return;
+  if ((await securityCurrency(activity)) === "USD")
+    await fetchUsdRate(activity.activityDate, source);
 }
 
 /**
@@ -366,12 +420,6 @@ function checkSalesCovered(activities) {
   portfolioAt(activities, "9999-12-31");
 }
 
-/** The stored row's columns, which a PATCH's fields are laid over. */
-const storedColumns = (activity) =>
-  Object.fromEntries(
-    Object.keys(activityColumns).map((column) => [column, activity[column]])
-  );
-
 /**
  * Creates an activity (POST; with an `activityID` that isn't in use, an undo
  * restoring a deleted one) or changes one (PATCH, a partial row: the fields
@@ -387,6 +435,7 @@ async function saveActivity(body, source, isNew) {
   // A new activity may bring its old ID back (undo of a delete)
   let activityID =
     isNew && body.activityID == null ? null : id(body.activityID, "Activity");
+  await fetchRateFor(fields, activityID, source);
 
   await transactionWrapper(async (connection) => {
     const accountIDs = await lockAccounts(connection);
@@ -398,7 +447,7 @@ async function saveActivity(body, source, isNew) {
     const activity = { ...(existing && storedColumns(existing)), ...fields };
     if (!accountIDs.includes(activity.portfolioAccountID))
       throw new ApiError(400, "Choose an investment account.");
-    await prepareActivity(activity, connection);
+    await prepareActivity(activity, fields, connection);
 
     if (isNew) {
       const row = activityID == null ? activity : { ...activity, activityID };

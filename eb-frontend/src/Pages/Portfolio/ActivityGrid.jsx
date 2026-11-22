@@ -2,7 +2,7 @@
 // dividends. Edited inline like Envelope Transfer (undo, other sessions'
 // changes, bulk delete); a phone shows cards (list view) and edits in a
 // full-screen dialog.
-import { use, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { DateTime } from "luxon";
 import { Add, Delete, ViewColumn } from "@mui/icons-material";
@@ -34,6 +34,7 @@ import deleteGridRows from "../../utils/deleteGridRows";
 import { activityChanges, hasChanges } from "./activityChanges";
 import { activityColumns, OPTIONAL_FIELDS } from "./activityColumns";
 import ActivityEditDialog from "./ActivityEditDialog";
+import { usesField } from "./activityFields";
 import { activityListViewColumn } from "./portfolioListViewColumns";
 
 const getRowId = (row) => row.gridRowID ?? row.activityID;
@@ -130,9 +131,22 @@ export default function ActivityGrid({
     },
   });
 
-  const currencyOf = (securityID) =>
-    securities.find((security) => security.securityID === securityID)
-      ?.securityCurrency;
+  // A cell is edited only where the row's type uses it, and the rate only
+  // for a USD security (a CAD one's is 1). A row being added can be any
+  // type, so all of its cells are editable; the API clears what its type
+  // doesn't use.
+  const isCellEditable = useCallback(
+    ({ row, field }) => {
+      if (row.newRow) return true;
+      const currency = securities.find(
+        (security) => security.securityID === row.securityID,
+      )?.securityCurrency;
+      if (field === "activityConversionRate" && currency === "CAD")
+        return false;
+      return usesField(row.activityType, field);
+    },
+    [securities],
+  );
   const showError = (error) =>
     setSnackbar({ children: error.message, severity: "error" });
 
@@ -197,11 +211,7 @@ export default function ActivityGrid({
     const isNew = isNewRow(updatedRow);
     const changes = isNew
       ? updatedRow
-      : activityChanges(
-          updatedRow,
-          originalRow,
-          currencyOf(updatedRow.securityID),
-        );
+      : activityChanges(updatedRow, originalRow);
     if (!isNew && !hasChanges(changes)) return originalRow;
     const saved = await savePortfolioActivity(updatedRow, changes);
     history.recordSave(saved, originalRow);
@@ -218,12 +228,7 @@ export default function ActivityGrid({
       onChange(saved);
       return;
     }
-    const updated = { ...dialogRow, ...fields };
-    const changes = activityChanges(
-      updated,
-      dialogRow,
-      currencyOf(updated.securityID),
-    );
+    const changes = activityChanges({ ...dialogRow, ...fields }, dialogRow);
     if (!hasChanges(changes)) return;
     const saved = await savePortfolioActivity(dialogRow, changes);
     apiRef.current.updateRows([saved]);
@@ -288,6 +293,7 @@ export default function ActivityGrid({
         pageSizeOptions={pageSizes}
         localeText={{ noRowsLabel: "No portfolio activity" }}
         processRowUpdate={saveRow}
+        isCellEditable={isCellEditable}
         initialState={{
           sorting: {
             // List view has no headers to sort by: newest first

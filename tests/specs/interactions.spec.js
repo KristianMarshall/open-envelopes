@@ -2878,7 +2878,8 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
     expect(await accountOn(request, "2022-11-01")).toMatchObject({ cash: 1000, pendingCash: 0, value: 1000 });
   });
 
-  test("a USD fill records the actual CAD debit, and without one the value is incomplete", async ({ request }) => {
+  test("a USD buy's typed CAD debit is kept, and clearing it works it out from the day's rate", async ({ request }) => {
+    // Typed without a sign: a buy is a debit
     const buy = await saveActivity(request, "POST", {
       portfolioAccountID: accountID,
       activityDate: "2022-11-02",
@@ -2888,10 +2889,17 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
       activityQuantity: 2,
       activityPrice: 150.25,
       activityNativeAmount: 300.5,
-      activityAmount: -410.5,
+      activityAmount: 410.5,
     });
     activityIDs.buy = buy.activityID;
-    expect(buy).toMatchObject({ securitySymbol: "AAPL", securityCurrency: "USD", activityAmount: -410.5 });
+    // The seeded USD/CAD close of Nov 2 is kept as the rate
+    expect(buy).toMatchObject({
+      securitySymbol: "AAPL",
+      securityCurrency: "USD",
+      activityAmount: -410.5,
+      activityAmountManual: 1,
+      activityConversionRate: 1.30513,
+    });
 
     const bought = await accountOn(request, "2022-11-02");
     expect(bought).toMatchObject({ cash: 589.5, pendingCash: 0 });
@@ -2899,10 +2907,11 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
     expect(holding).toMatchObject({ shares: 2, cost: 410.5, avgCost: 150.25, currency: "USD" });
     expect(bought.value).toBeCloseTo(589.5 + holding.value, 2);
 
-    // A partial edit: clearing the CAD amount (not converted yet) makes the value incomplete
+    // A partial edit: a cleared amount is the broker's fill times the rate,
+    // USD 300.50 x 1.30513, and the value stays complete
     const cleared = await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: null });
-    expect(cleared).toMatchObject({ activityAmount: null, activityQuantity: 2, activityNativeAmount: 300.5 });
-    expect((await accountOn(request, "2022-11-02")).value).toBeNull();
+    expect(cleared).toMatchObject({ activityAmount: -392.19, activityAmountManual: 0, activityQuantity: 2, activityNativeAmount: 300.5 });
+    expect((await accountOn(request, "2022-11-02")).cash).toBe(607.81);
     await saveActivity(request, "PATCH", { activityID: buy.activityID, activityAmount: -410.5 });
     expect((await accountOn(request, "2022-11-02")).value).toBe(bought.value);
   });
@@ -2991,11 +3000,25 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
   });
 
   test("a month that becomes incomplete keeps its generated entry", async ({ request }) => {
+    // A buy of a security with no saved prices makes November's value unknown.
+    // (The security stays: there is no way to delete one.)
     const before = await itemEntries(request);
-    await saveActivity(request, "PATCH", { activityID: activityIDs.buy, activityAmount: null });
+    const { securityID } = await call(request, "POST", "portfolio/securities", {
+      securitySymbol: "NOPRICE.TO",
+      securityName: "No Price",
+      securityCurrency: "CAD",
+    });
+    const unpriced = await saveActivity(request, "POST", {
+      portfolioAccountID: accountID,
+      activityDate: "2022-11-10",
+      activityType: "buy",
+      securityID,
+      activityQuantity: 1,
+      activityPrice: 10,
+    });
     expect((await accountOn(request, "2022-11-30")).value).toBeNull();
     expect(await itemEntries(request)).toEqual(before);
-    await saveActivity(request, "PATCH", { activityID: activityIDs.buy, activityAmount: -410.5 });
+    await call(request, "DELETE", "portfolio/activity", { activityID: unpriced.activityID, today });
     expect(await itemEntries(request)).toEqual(before);
   });
 
@@ -3082,8 +3105,9 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await expect(addedRow).toContainText("Inline buy");
     expect((await activities(page)).map((row) => row.activityID)).toContain(saved.activityID);
 
-    // Editing a cell sends only what changed, and recalculates the amount.
-    // (A row being edited has no text to find it by: use its row ID.)
+    // Editing a cell sends only what changed, and the server works the
+    // amount out again. (A row being edited has no text to find it by: use
+    // its row ID.)
     const rowID = await addedRow.getAttribute("data-id");
     const editedRow = page.locator(`[role="row"][data-id="${rowID}"]`);
     await editedRow.getByRole("gridcell").nth(5).dblclick();
@@ -3094,13 +3118,90 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     expect((await request).postDataJSON()).toEqual({
       activityID: saved.activityID,
       activityQuantity: 12,
-      activityAmount: null,
       today,
     });
     expect((await (await patched).json()).activityAmount).toBe(-300);
     await expect(editedRow).toContainText("-$300.00");
 
     await deleteByAPI(page, [saved.activityID]);
+  });
+
+  test("a USD buy typed with only its date, account, type, symbol, shares and price gets the day's rate and amount", async ({ page }) => {
+    await openActivity(page);
+    await page.getByRole("button", { name: "Add activity" }).click();
+    const added = dataRows(page).first();
+    // Its row ID stays after the save, while the row moves to its date
+    const rowID = await added.getAttribute("data-id");
+    // (The settlement date's cell has a Day too)
+    await added.locator('[data-field="activityDate"]').getByRole("spinbutton", { name: "Day" }).click();
+    await page.keyboard.type("01122022");
+    await added.locator('[data-field="portfolioAccountID"] [role="combobox"]').click();
+    await page.getByRole("option", { name: "TFSA", exact: true }).click();
+    // A new row is a buy already
+    await expect(added.locator('[data-field="activityType"]')).toContainText("Buy");
+    await added.getByRole("combobox", { name: "Symbol" }).fill("AAPL");
+    await page.getByRole("option", { name: /^AAPL/ }).first().click();
+    await added.locator('[data-field="activityQuantity"] input').fill("3");
+    await added.locator('[data-field="activityPrice"] input').fill("140");
+    const created = waitForApi(page, "POST", "portfolio/activity");
+    await page.keyboard.press("Enter");
+    const saved = await (await created).json();
+
+    // The seeded close of Dec 1 is 1.338304 CAD per USD: 3 x 140 x 1.338304
+    expect(saved).toMatchObject({
+      portfolioAccountID: 1,
+      activityDate: "2022-12-01",
+      securitySymbol: "AAPL",
+      activityConversionRate: 1.338304,
+      activityAmount: -562.09,
+      activityAmountManual: 0,
+    });
+    const savedRow = page.locator(`[role="row"][data-id="${rowID}"]`);
+    await expect(savedRow.locator('[data-field="activityConversionRate"]')).toHaveText("1.3383");
+    await expect(savedRow.locator('[data-field="activityAmount"]')).toHaveText("-$562.09");
+
+    await deleteByAPI(page, [saved.activityID]);
+  });
+
+  test("a typed amount stays when the shares change, and clearing it works it out again", async ({ page }) => {
+    const response = await page.request.post("/api/portfolio/activity", {
+      data: { portfolioAccountID: 1, activityDate: "2022-12-01", activityType: "buy", securityID: 2, activityQuantity: 3, activityPrice: 140, today },
+    });
+    const { activityID } = await response.json();
+    await openActivity(page);
+    const activityRow = page.locator(`[role="row"][data-id="${activityID}"]`);
+    const amountCell = activityRow.locator('[data-field="activityAmount"]');
+    await expect(amountCell).toHaveText("-$562.09");
+
+    // Save one edit of the row: start editing at `field`, set the fields,
+    // press Enter and return what was sent and what came back
+    async function edit(field, values) {
+      await activityRow.locator(`[data-field="${field}"]`).dblclick();
+      for (const [name, value] of Object.entries(values)) await activityRow.locator(`[data-field="${name}"] input`).fill(value);
+      const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
+      const patched = waitForApi(page, "PATCH", "portfolio/activity");
+      await page.keyboard.press("Enter");
+      return { sent: (await request).postDataJSON(), saved: await (await patched).json() };
+    }
+
+    // The broker's debit, typed without a sign
+    const typed = await edit("activityAmount", { activityAmount: "600" });
+    expect(typed.sent).toEqual({ activityID, activityAmount: -600, today });
+    expect(typed.saved).toMatchObject({ activityAmount: -600, activityAmountManual: 1 });
+    await expect(amountCell).toHaveText("-$600.00edited");
+
+    const moreShares = await edit("activityQuantity", { activityQuantity: "4" });
+    expect(moreShares.sent).toEqual({ activityID, activityQuantity: 4, today });
+    expect(moreShares.saved).toMatchObject({ activityQuantity: 4, activityAmount: -600, activityAmountManual: 1 });
+    await expect(amountCell).toHaveText("-$600.00edited");
+
+    // Cleared, it is 4 x 140 x 1.338304 again
+    const cleared = await edit("activityAmount", { activityAmount: "" });
+    expect(cleared.sent).toEqual({ activityID, activityAmount: null, today });
+    expect(cleared.saved).toMatchObject({ activityAmount: -749.45, activityAmountManual: 0 });
+    await expect(amountCell).toHaveText("-$749.45");
+
+    await deleteByAPI(page, [activityID]);
   });
 
   test("selected rows are deleted in one request and one undo brings them back", async ({ page }) => {
@@ -3249,7 +3350,9 @@ test.describe("portfolio activity list view on a phone", { tag: "@portfolio" }, 
     const dialog = page.getByRole("dialog", { name: "Add activity" });
     await dialog.getByRole("combobox", { name: "Type" }).tap();
     await page.getByRole("option", { name: "Deposit" }).tap();
-    await dialog.getByRole("textbox", { name: /^CAD/ }).fill("25");
+    // A deposit has only the date, account, amount and memo
+    await expect(dialog.getByRole("textbox", { name: "Shares" })).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Amount (CAD)" }).fill("25");
     await dialog.getByRole("textbox", { name: "Memo", exact: true }).fill("Phone deposit");
     const created = waitForApi(page, "POST", "portfolio/activity");
     await dialog.getByRole("button", { name: "Save" }).tap();

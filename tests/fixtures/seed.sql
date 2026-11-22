@@ -158,14 +158,17 @@ INSERT INTO security (securityID, securitySymbol, securityName, securityCurrency
 (1, 'XEQT.TO', 'iShares Core Equity ETF Portfolio', 'CAD', 'ETF',    '2022-12-20 11:30:00'),
 (2, 'AAPL',    'Apple Inc.',                        'USD', 'EQUITY', '2022-12-20 11:30:00');
 
-INSERT INTO portfolioActivity (activityID, portfolioAccountID, activityDate, activityType, securityID, activityQuantity, activityPrice, activityFee, activityNativeAmount, activityFillTime, activityAmount, activityBookingDate, activityMemo) VALUES
-(1, 1, '2022-09-06', 'deposit',  NULL, NULL, NULL,   NULL, NULL,    NULL,                     6000.00, NULL,         'Contribution'),
-(2, 1, '2022-09-07', 'buy',      1,    150,  24.10,  NULL, NULL,    NULL,                    -3615.00, NULL,         NULL),
-(3, 1, '2022-09-08', 'buy',      2,    10,   155.00, NULL, 1550.00, '2022-09-08T10:31-04:00', -2045.00, NULL,        'Converted from CAD'),
-(4, 2, '2022-10-03', 'deposit',  NULL, NULL, NULL,   NULL, NULL,    NULL,                     3000.00, NULL,         'Contribution'),
-(5, 2, '2022-10-04', 'buy',      1,    100,  23.50,  4.95, NULL,    NULL,                    -2354.95, NULL,         NULL),
-(6, 1, '2022-12-12', 'sell',     2,    4,    145.00, NULL, 580.00,  '2022-12-12T14:02-05:00',  783.00, '2022-12-21', 'Proceeds converted to CAD'),
-(7, 1, '2022-12-15', 'dividend', 1,    NULL, NULL,   NULL, NULL,    NULL,                       21.75, NULL,         NULL);
+-- The CAD trades' amounts are worked out from the fill; the AAPL trades'
+-- were typed to match the broker (activityAmountManual) and keep the
+-- day's USD/CAD close (the fxRate rows below) as their rate.
+INSERT INTO portfolioActivity (activityID, portfolioAccountID, activityDate, activityType, securityID, activityQuantity, activityPrice, activityFee, activityNativeAmount, activityFillTime, activityAmount, activityAmountManual, activityConversionRate, activityBookingDate, activityMemo) VALUES
+(1, 1, '2022-09-06', 'deposit',  NULL, NULL, NULL,   NULL, NULL,    NULL,                     6000.00, 0, NULL,     NULL,         'Contribution'),
+(2, 1, '2022-09-07', 'buy',      1,    150,  24.10,  NULL, NULL,    NULL,                    -3615.00, 0, NULL,     NULL,         NULL),
+(3, 1, '2022-09-08', 'buy',      2,    10,   155.00, NULL, 1550.00, '2022-09-08T10:31-04:00', -2045.00, 1, 1.340551, NULL,        'Converted from CAD'),
+(4, 2, '2022-10-03', 'deposit',  NULL, NULL, NULL,   NULL, NULL,    NULL,                     3000.00, 0, NULL,     NULL,         'Contribution'),
+(5, 2, '2022-10-04', 'buy',      1,    100,  23.50,  4.95, NULL,    NULL,                    -2354.95, 0, NULL,     NULL,         NULL),
+(6, 1, '2022-12-12', 'sell',     2,    4,    145.00, NULL, 580.00,  '2022-12-12T14:02-05:00',  783.00, 1, 1.360710, '2022-12-21', 'Proceeds converted to CAD'),
+(7, 1, '2022-12-15', 'dividend', 1,    NULL, NULL,   NULL, NULL,    NULL,                       21.75, 0, NULL,     NULL,         NULL);
 
 -- A close for every weekday from a week before the first activity to
 -- TEST_NOW (day 0 is Mon Aug 29, day 113 Tue Dec 20), and the USD/CAD rate

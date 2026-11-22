@@ -1,10 +1,10 @@
-// The Portfolio grids' list view cards (phones), and the activity type chip
-// both the grid and the cards show. A card reads the account and security
+// The Portfolio grids' list view cards (phones), the activity type chip
+// both the grid and the cards show, and the grid's "edited" amount cell. A card reads the account and security
 // names from the page's loader data.
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Chip, Tooltip, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { ACTIVITY_TYPES } from "./activityFields";
+import { ACTIVITY_TYPES, tradeAmount } from "./activityFields";
 import {
   currencyFormatter,
   getCurrencyColour,
@@ -21,6 +21,30 @@ import {
 export function ActivityTypeChip({ type }) {
   const { label, color } = ACTIVITY_TYPES[type];
   return <Chip label={label} color={color} size="small" variant="outlined" />;
+}
+
+/**
+ * The activity grid's cell for a trade's amount typed over the worked-out
+ * one: "edited" beside it and, in its tooltip, what the trade works out to.
+ */
+export function EditedAmount({ row, formattedValue }) {
+  const workedOut = tradeAmount(row, row.activityConversionRate ?? 1);
+  return (
+    <Tooltip
+      title={`Typed to match the broker. The trade works out to ${formatSignedCad(workedOut)}; clear the amount to use that.`}
+    >
+      <span>
+        {formattedValue}
+        <Typography
+          component="span"
+          variant="caption"
+          sx={{ ml: 0.5, color: "text.secondary" }}
+        >
+          edited
+        </Typography>
+      </span>
+    </Tooltip>
+  );
 }
 
 function CardLayout({ title, amount, amountColour, details, aside }) {
@@ -111,11 +135,7 @@ export function ActivityCard({ row }) {
   return (
     <CardLayout
       title={security ? `${type} ${security.securitySymbol}` : type}
-      amount={
-        row.activityAmount == null
-          ? "Not converted"
-          : formatSignedCad(row.activityAmount)
-      }
+      amount={formatSignedCad(row.activityAmount)}
       amountColour={getCurrencyColour(row.activityAmount)}
       details={`${shortDate(row.activityDate)} · ${accountName}${trade}`}
     />

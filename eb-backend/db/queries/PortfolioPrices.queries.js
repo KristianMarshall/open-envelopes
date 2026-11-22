@@ -3,7 +3,9 @@
 // never replaces a manual one. POST /api/portfolio/refresh calls
 // refreshPrices: each security used by an activity is backfilled from a week
 // before its first activity, then topped up; the page and the Net Worth sync
-// only ever read the saved rows.
+// only ever read the saved rows. A USD trade being saved takes its rate from
+// here too (usdRateOn), fetching the week's closes first if none is saved
+// (fetchUsdRate).
 const { DateTime } = require("luxon");
 const { USD_CAD, history } = require("../../Services/prices.service");
 const { querySql, transactionWrapper } = require("../db");
@@ -207,6 +209,40 @@ function refreshPrices(date, force, source) {
   return refreshInFlight;
 }
 
+/**
+ * The USD/CAD close a USD trade on `date` uses: the one on that date, or the
+ * newest of the week before it (weekends and holidays have none), else null.
+ */
+async function usdRateOn(date, connection) {
+  const [rate] = await querySql(
+    `SELECT rateToCad FROM fxRate
+     WHERE rateCurrency = 'USD' AND rateDate <= ?
+       AND rateDate >= ? - INTERVAL ? DAY
+     ORDER BY rateDate DESC LIMIT 1;`,
+    [date, date, OVERLAP_DAYS],
+    connection
+  );
+  return rate?.rateToCad ?? null;
+}
+
+/**
+ * Fetches and saves the USD/CAD closes of the week up to `date` when
+ * usdRateOn has none, for a USD trade being saved. A failure is only
+ * logged: the save then says that it has no rate.
+ */
+async function fetchUsdRate(date, source) {
+  if ((await usdRateOn(date)) != null) return;
+  try {
+    await fetchAndSave(
+      { symbol: USD_CAD, start: daysBefore(date, OVERLAP_DAYS) },
+      date,
+      source
+    );
+  } catch (error) {
+    console.warn(`USD/CAD rate fetch failed for ${date}: ${error.message}`);
+  }
+}
+
 /** Saves a price typed by hand; fetched prices never replace it. */
 async function saveManualPrice(securityID, date, close, source) {
   await querySql(
@@ -222,4 +258,4 @@ async function saveManualPrice(securityID, date, close, source) {
   return { ok: true };
 }
 
-module.exports = { refreshPrices, saveManualPrice };
+module.exports = { refreshPrices, saveManualPrice, usdRateOn, fetchUsdRate };

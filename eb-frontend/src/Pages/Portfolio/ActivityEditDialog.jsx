@@ -1,20 +1,34 @@
 // The full-screen dialog that adds or edits an activity in the phone's list
-// view (the desktop grid edits inline). The owner (`ActivityGrid`) saves
-// the row through the undo history.
+// view (the desktop grid edits inline). It has the grid's fields, only the
+// ones the type uses: a trade's amount is worked out when it is saved unless
+// one is typed, and the rarely used fields are behind "More fields". The
+// owner (`ActivityGrid`) saves the row through the undo history.
 import { useState } from "react";
 import { Box, Button, MenuItem, Stack, TextField } from "@mui/material";
 import { DatePicker } from "#mui-x/datePickers";
 import { DateTime } from "luxon";
 import RowEditDialog from "../../Components/RowEditDialog";
+import { OPTIONAL_FIELDS } from "./activityColumns";
 import {
   ACTIVITY_TYPES,
   activityFromForm,
-  isDebit,
+  formTradeAmount,
   isTrade,
   usesSecurity,
 } from "./activityFields";
+import { formatSignedCad } from "./portfolioFormat";
 import SecurityPicker from "./SecurityPicker";
 import { AddSecurityDialog } from "./SecurityDialogs";
+
+/**
+ * The amount the form shows: without its sign (the type gives it), and
+ * empty for a trade whose amount is worked out
+ */
+function amountText(row) {
+  if (row?.activityAmount == null) return "";
+  if (isTrade(row.activityType) && !row.activityAmountManual) return "";
+  return Math.abs(row.activityAmount);
+}
 
 /** The form's values for a row (a new one starts as a buy today) */
 const formOf = (row, accountID, accounts) => ({
@@ -29,7 +43,20 @@ const formOf = (row, accountID, accounts) => ({
   activityBookingDate: row?.activityBookingDate
     ? DateTime.fromISO(row.activityBookingDate)
     : null,
+  activityAmount: amountText(row),
 });
+
+/** The help under a trade's amount: what it works out to, or that it's typed */
+function tradeAmountHelp(fields, currency) {
+  const workedOut = formTradeAmount(fields, currency);
+  const total =
+    workedOut == null
+      ? "from shares × price when saved"
+      : `to ${formatSignedCad(workedOut)}`;
+  return String(fields.activityAmount ?? "").trim() === ""
+    ? `Works out ${total}. Type the broker's amount to override it.`
+    : `Typed to match the broker; leave it empty to work it out ${total}.`;
+}
 
 /**
  * `row` is the activity to edit, or null for a new one. `onSave(row)` and
@@ -52,9 +79,13 @@ export default function ActivityEditDialog({
       securities.find((item) => item.securityID === row?.securityID) ?? null,
   );
   const [addingSecurity, setAddingSecurity] = useState(false);
+  const [showMore, setShowMore] = useState(() =>
+    OPTIONAL_FIELDS.some((field) => row?.[field] != null),
+  );
 
   const type = fields.activityType;
-  const currency = security?.securityCurrency ?? "security currency";
+  const currency = security?.securityCurrency;
+  const isUsd = currency === "USD";
   const set = (field, value) =>
     setFields((current) => ({ ...current, [field]: value }));
   const text = (field, label, helperText) => (
@@ -77,16 +108,36 @@ export default function ActivityEditDialog({
     />
   );
 
+  const save = () => {
+    const activity = activityFromForm(fields, security);
+    // An empty amount on a trade that was worked out stays worked out: not
+    // sending it leaves it to the server, without an edit when nothing else
+    // changed
+    if (
+      isTrade(type) &&
+      activity.activityAmount == null &&
+      row &&
+      !row.activityAmountManual
+    )
+      delete activity.activityAmount;
+    return onSave(activity);
+  };
+
   return (
     <>
       <RowEditDialog
         title={row ? "Edit activity" : "Add activity"}
         onClose={onClose}
-        onSave={() => onSave(activityFromForm(fields, security))}
+        onSave={save}
         onDelete={onDelete}
         deleteLabel="Delete activity"
       >
         <Stack spacing={2}>
+          <DatePicker
+            label="Date"
+            value={fields.activityDate}
+            onChange={(value) => set("activityDate", value)}
+          />
           <TextField
             select
             label="Account"
@@ -114,11 +165,6 @@ export default function ActivityEditDialog({
               </MenuItem>
             ))}
           </TextField>
-          <DatePicker
-            label="Date"
-            value={fields.activityDate}
-            onChange={(value) => set("activityDate", value)}
-          />
           {usesSecurity(type) && (
             <Box>
               <SecurityPicker
@@ -135,48 +181,60 @@ export default function ActivityEditDialog({
           {isTrade(type) && (
             <>
               {number("activityQuantity", "Shares")}
-              {number("activityPrice", `Price (${currency})`)}
-            </>
-          )}
-          {usesSecurity(type) && (
-            <>
-              {number("activityFee", `Fee (${currency})`)}
-              {number(
-                "activityNativeAmount",
-                `Broker fill amount (${currency})`,
-                "Optional.",
-              )}
+              {number("activityPrice", isUsd ? "Price (USD)" : "Price")}
+              {number("activityFee", isUsd ? "Fee (USD)" : "Fee")}
+              {isUsd &&
+                number(
+                  "activityConversionRate",
+                  "USD/CAD",
+                  "The day's close is filled in when saved.",
+                )}
             </>
           )}
           {number(
             "activityAmount",
-            `CAD ${isDebit(type) ? "debit (negative)" : "credit"}`,
-            security?.securityCurrency === "USD"
-              ? "What the broker booked. Leave empty until it is converted."
-              : "Leave empty to work it out from the fill.",
-          )}
-          <DatePicker
-            label="CAD booking date"
-            value={fields.activityBookingDate}
-            onChange={(value) => set("activityBookingDate", value)}
-            slotProps={{
-              field: { clearable: true },
-              textField: { helperText: "Leave empty if the activity's date." },
-            }}
-          />
-          {isTrade(type) &&
-            text(
-              "activityFillTime",
-              "Fill time",
-              "With the UTC offset: 2022-09-08T10:31-04:00",
-            )}
-          {usesSecurity(type) && (
-            <>
-              {number("activityConversionRate", "Conversion rate")}
-              {text("activityConversionMemo", "Conversion memo")}
-            </>
+            "Amount (CAD)",
+            isTrade(type) ? tradeAmountHelp(fields, currency) : undefined,
           )}
           {text("activityMemo", "Memo")}
+          {showMore ? (
+            <>
+              <DatePicker
+                label="Settlement date"
+                value={fields.activityBookingDate}
+                onChange={(value) => set("activityBookingDate", value)}
+                slotProps={{
+                  field: { clearable: true },
+                  textField: {
+                    helperText: "When the cash moved, if after the date.",
+                  },
+                }}
+              />
+              {isTrade(type) && (
+                <>
+                  {text(
+                    "activityFillTime",
+                    "Fill time",
+                    "With the UTC offset: 2022-09-08T10:31-04:00",
+                  )}
+                  {number(
+                    "activityNativeAmount",
+                    isUsd ? "Broker fill amount (USD)" : "Broker fill amount",
+                    "Replaces shares × price.",
+                  )}
+                </>
+              )}
+              {usesSecurity(type) && text("activityConversionMemo", "Conversion memo")}
+            </>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => setShowMore(true)}
+              sx={{ alignSelf: "flex-start" }}
+            >
+              More fields
+            </Button>
+          )}
         </Stack>
       </RowEditDialog>
       {addingSecurity && (
