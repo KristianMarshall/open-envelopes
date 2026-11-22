@@ -48,3 +48,15 @@
   - paragraph: 1–4 of 4
   - button "Go to previous page" [disabled]
   - button "Go to next page" [disabled]
+  - region "Investment accounts":
+    - heading "Investment accounts" [level=2]
+    - button "Add investment account"
+    - list:
+      - listitem:
+        - text: RRSP
+        - button "Edit RRSP": Edit
+        - button "Net Worth link for RRSP": Link to Net Worth
+      - listitem:
+        - text: TFSA
+        - button "Edit TFSA": Edit
+        - button "Net Worth link for TFSA": Link to Net Worth

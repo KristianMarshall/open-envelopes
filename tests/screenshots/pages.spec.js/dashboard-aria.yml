@@ -114,4 +114,17 @@
     - listitem: Chequing $10,990.64
     - listitem: Savings $10,500.00
     - listitem: Cash $51.32
+    - listitem:
+      - text: Investments
+      - paragraph: $8,942.91
+    - listitem:
+      - link "RRSP $3,067.57":
+        - /url: /portfolio?account=2
+        - text: RRSP
+        - paragraph: $3,067.57
+    - listitem:
+      - link "TFSA $5,875.34":
+        - /url: /portfolio?account=1
+        - text: TFSA
+        - paragraph: $5,875.34
     - listitem

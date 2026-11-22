@@ -13,6 +13,9 @@
       - link "Net Worth":
         - /url: /networth
     - listitem:
+      - link "Portfolio":
+        - /url: /portfolio
+    - listitem:
       - link "Account Reports":
         - /url: /reports/account
   - list:

@@ -296,13 +296,16 @@ test("transactions chart", { tag: "@transactions" }, async ({ page }, testInfo) 
   await press(page.getByRole("menuitem", { name: "Add to Categories" }), device);
   const chart = page.getByRole("region", { name: "Chart" });
   await expect(chart.getByText("Groceries", { exact: true })).toBeVisible();
-  // The bars grow in (a script animation, which the screenshot can't turn off)
-  // Full page: the menus above can leave the page scrolled
-  await expectScreenshot(page, testInfo, "transactions-charts-panel", { fullPage: true, timeout: 15_000 });
+  // The bars grow in (a script animation, which the screenshot can't turn off).
+  // The viewport, scrolled to the panel: a full-page capture resizes the page
+  // under the grid, which then logs MUI's "empty height" error now and then
+  await page.getByRole("tab", { name: "Fields" }).scrollIntoViewIfNeeded();
+  await expectScreenshot(page, testInfo, "transactions-charts-panel", { timeout: 15_000 });
 
   await press(page.getByRole("button", { name: "Close charts configuration" }), device);
   await expect(page.getByRole("tab", { name: "Fields" })).toBeHidden();
-  await expectScreenshot(page, testInfo, "transactions-chart", { fullPage: true });
+  await chart.scrollIntoViewIfNeeded();
+  await expectScreenshot(page, testInfo, "transactions-chart");
 });
 
 test.describe("signed out", { tag: "@login" }, () => {
