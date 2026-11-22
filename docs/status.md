@@ -1,15 +1,16 @@
 # Status
 
-Last updated 2026-11-22 (v2.22.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-22 (v2.22.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **Portfolio tracker**: on `dev` (2.22.0). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync. Activities are entered inline (a trade's CAD amount works itself out from shares, price, fee and the day's USD/CAD rate; a typed amount works out the rate or fee, live while editing), and investment accounts are rows in Settings > Accounts with an Investment box; the page shows in the sidebar once one exists. The value chart has a lines/stacked switch and a brush that shows the change over a dragged span. First milestone: match a Questrade statement (the user's check). No budget transaction link in v1. The focus: ship it first; what's left is the plan's "Left to do". [plan](plans/portfolio-tracker.md)
-- **Formulas in Budget Config**: on `dev` (2.22.0); the QA pass is merged locally (not pushed): a first `=` gets the formula editor, no `NaN`, the rows scroll under the formula bar, and the phone dialog keeps, shows and takes a formula. Two questions for the user (references on a phone; typing a formula's own result over it), then `GROUP()`, the delete warning, formulas on the Dashboard, saving results changed from another tab. [plan](plans/budget-config-formulas.md)
-- **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers: on `dev` (2.22.0); the feedback is merged locally (not pushed): the grid keeps five rows under the chart, a Reset view button, the panel's headings in dark mode, the grouped column no longer shows twice. Left: the charts panel is cramped on the inner screen (needs a look on the Fold). [plan](plans/grid-charts.md)
+- **Portfolio tracker**: on `dev` (2.22.1). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync. Activities are entered inline (a trade's CAD amount works itself out from shares, price, fee and the day's USD/CAD rate; a typed amount works out the rate or fee, live while editing), and investment accounts are rows in Settings > Accounts with an Investment box; the page shows in the sidebar once one exists. The value chart has a lines/stacked switch and a brush that shows the change over a dragged span. First milestone: match a Questrade statement (the user's check). No budget transaction link in v1. The focus: ship it first; what's left is the plan's "Left to do". [plan](plans/portfolio-tracker.md)
+- **Formulas in Budget Config**: on `dev` (2.22.1). The QA pass is done: a first `=` gets the formula editor, no `NaN`, the rows scroll under the formula bar, and the phone dialog keeps, shows and takes a formula. Two questions for the user (references on a phone; typing a formula's own result over it), then `GROUP()`, the delete warning, formulas on the Dashboard, saving results changed from another tab. [plan](plans/budget-config-formulas.md)
+- **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers: on `dev` (2.22.1). The feedback is done: the grid keeps five rows under the chart, a Reset view button, the panel's headings in dark mode, the grouped column no longer shows twice. Left: the charts panel is cramped on the inner screen (needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Next (agreed or obvious, not started)
 
+- **Saved table and chart layouts,** per device: columns (widths, order, hidden, pinned) and chart switches, with a reset per table in Settings > Display. Plus the Investment box beside Hidden and a starting balance (a Deposit) for investment accounts. Planned, waiting for a go. [plan](plans/saved-layouts.md)
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
 
 ## Ideas (not planned)
@@ -18,7 +19,7 @@ Last updated 2026-11-22 (v2.22.0). One place for what is open; the history is in
 - **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section waits until that page stops changing).
 - **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
-- **Save each grid's column layout per device** (widths, order, hidden columns) in `localStorage`, so the desktop and the Fold keep their own.
+- **Budget to Portfolio transfers:** enter a transfer once in the budget and it shows as cash in the Portfolio. Left out of v1, to revisit once the balances match Questrade. [plan](plans/portfolio-tracker.md)
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 
