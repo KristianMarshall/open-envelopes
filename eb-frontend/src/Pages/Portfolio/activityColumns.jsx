@@ -2,6 +2,7 @@
 // time, the broker's fill amount, the CAD booking date, the conversion rate
 // and memo) are hidden until some row in view has a value or they are turned
 // on in the Columns panel (`ActivityGrid`).
+import { DateTime } from "luxon";
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 import { ACTIVITY_TYPES } from "./activityFields";
@@ -142,6 +143,12 @@ export function activityColumns(accounts, securities, renderActions) {
       headerName: "Fill time",
       width: 210,
       editable: true,
+      // Shown as the time in the fill's own zone ("2:02 PM EST"); edited as
+      // the ISO text with its offset, which the API takes
+      valueFormatter: (value) =>
+        value
+          ? DateTime.fromISO(value, { setZone: true }).toFormat("h:mm a ZZZZ")
+          : "",
     },
     {
       field: "activityNativeAmount",
