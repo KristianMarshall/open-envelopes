@@ -1,7 +1,7 @@
 # Charts from the Transactions grid
 
-**Status: planning** (2026-11-22). Starts with a half-day spike; the rest
-waits on what it finds.
+**Status: merged into `dev`** (2026-11-22, not pushed yet). What is left
+is under "Left to do"; paused until the Portfolio ships.
 
 Goal: chart what the Transactions grid shows (spending by envelope, by
 month, by vendor) with Data Grid Premium's charts integration, both from a
@@ -163,3 +163,16 @@ About 2.5 days.
 
 **Out of scope:** the other grids, saving charts, exporting a chart as an
 image, and charts on phones.
+
+## Left to do (feedback, 2026-11-22)
+
+1. **The grid gets crushed** while the chart is open: give the grid a
+   minimum height (a few rows plus its toolbar and footer) and let the page
+   scroll, rather than squeezing it under the chart.
+2. **One "reset view" button** that clears filters, grouping, sorting,
+   aggregation, pivoting and the chart at once: the grid (and the assistant)
+   can pile up a lot, and undoing it a piece at a time is tedious.
+3. **Dark mode: the charts panel's headings are black** (e.g. under
+   Fields). Find which MUI piece doesn't take the theme's text colour.
+4. Polish seen earlier: a duplicate Envelope column when grouped by
+   envelope, and the panel is cramped on the inner screen.

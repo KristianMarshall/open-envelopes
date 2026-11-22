@@ -124,3 +124,20 @@ After any save that can change a result, the grid's results are compared with th
 1. **Other tabs and the assistant.** A pay or budget changed elsewhere while the page is open updates the grid's results (SSE events and the loader reach the grid) but not the stored budgets; they are saved the next time the page opens. Running the same settle on those events would need a rule for which tab saves (all of them would).
 2. `GROUP()`, the delete dialog listing envelopes that use the deleted one, formulas on the Dashboard (its rows lack the budget and frequency), formulas in the phone dialog (typing a number there clears the formula; the bar is hidden in list view), and the first-`=`-in-a-cell editor above.
 3. Re-record Budget Config's screenshots and ARIA snapshot (A1 notation). `settings-accounts` on the inner screen differed by 82 pixels in the runs here; the page isn't touched by this change, so check it on the machine that made the baselines.
+
+## QA findings (the user, 2026-11-22): needs a QA pass
+
+Picked up after the Portfolio ships.
+
+1. **Hard to start a formula.** Typing `=` in a plain cell gives a plain
+   text input; MUI's formula editor only appears after saving and opening
+   the cell again (the first-`=` editor in "What's left" 2). After that it
+   works well.
+2. **`NaN` shows up** in cells, and backspace can't remove it: only
+   selecting all and typing a number over it does. Find where it comes from
+   (a result or a typed value that isn't a number) and what the editor does
+   with it.
+3. **The formula bar scrolls away.** It is in the toolbar, so it's gone as
+   soon as the page scrolls; it needs to stay in view (a sticky header) to
+   be useful.
+4. Then a QA pass over the whole feature.
