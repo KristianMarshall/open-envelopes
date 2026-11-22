@@ -1,6 +1,7 @@
 // Two small dialogs for what the price search can't do: adding a security by
-// hand (when the search is unavailable or doesn't know it) and entering a
-// closing price by hand. Mount each only while it is open.
+// hand (the Symbol pickers' last entry, when the search is unavailable or
+// doesn't know it) and entering a closing price by hand (a row action of the
+// holdings). Mount each only while it is open.
 import { useId, useState } from "react";
 import {
   Alert,
@@ -39,10 +40,13 @@ function useSubmit(action, onClose) {
   return { busy, error, submit };
 }
 
-/** `onSaved(security)` gets the security as saved */
-export function AddSecurityDialog({ onClose, onSaved }) {
+/**
+ * `initialSymbol` is what was typed in the picker that opened it;
+ * `onSaved(security)` gets the security as saved.
+ */
+export function AddSecurityDialog({ initialSymbol = "", onClose, onSaved }) {
   const titleId = useId();
-  const [symbol, setSymbol] = useState("");
+  const [symbol, setSymbol] = useState(initialSymbol.toUpperCase());
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("CAD");
   const { busy, error, submit } = useSubmit(async () => {
@@ -111,11 +115,17 @@ export function AddSecurityDialog({ onClose, onSaved }) {
 
 /**
  * A closing price typed by hand, which a fetched price never replaces.
- * `onSaved()` runs after it was saved.
+ * `initialSecurity` is the one a row's action chose; `onSaved()` runs after
+ * it was saved.
  */
-export function ManualPriceDialog({ securities, onClose, onSaved }) {
+export function ManualPriceDialog({
+  securities,
+  initialSecurity = null,
+  onClose,
+  onSaved,
+}) {
   const titleId = useId();
-  const [security, setSecurity] = useState(null);
+  const [security, setSecurity] = useState(initialSecurity);
   const [priceDate, setPriceDate] = useState(DateTime.now());
   const [price, setPrice] = useState("");
   const close = Number(price.replace(/[$,]/g, ""));

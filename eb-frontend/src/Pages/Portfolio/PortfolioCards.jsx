@@ -1,7 +1,8 @@
 // The Portfolio grids' list view cards (phones), the activity type chip
 // both the grid and the cards show, and the grid's "edited" amount cell. A card reads the account and security
 // names from the page's loader data.
-import { Box, Chip, Tooltip, Typography } from "@mui/material";
+import { Box, Chip, IconButton, Tooltip, Typography } from "@mui/material";
+import { PriceChange } from "@mui/icons-material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { ACTIVITY_TYPES, tradeAmount } from "./activityFields";
@@ -86,8 +87,11 @@ const useAccountName = (accountID) =>
     (account) => account.portfolioAccountID === accountID,
   )?.portfolioAccountName;
 
-/** A holding: symbol and value, then shares × price and the gain */
-export function HoldingCard({ row }) {
+/**
+ * A holding: symbol and value, then shares × price and the gain, with a
+ * button for `onSetPrice(securityID)` on a security
+ */
+export function HoldingCard({ row, onSetPrice }) {
   const accountName = useAccountName(row.portfolioAccountID);
   if (row.isCash)
     return (
@@ -107,12 +111,22 @@ export function HoldingCard({ row }) {
       amount={formatCad(row.value)}
       details={`${formatShares(row.shares)} × ${formatOwnCurrency(row.price, row.currency)}`}
       aside={
-        <Typography
-          variant="body2"
-          sx={{ flexShrink: 0, color: getCurrencyColour(row.gain) }}
-        >
-          {formatPercent(row.gainPct)}
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Typography
+            variant="body2"
+            sx={{ flexShrink: 0, color: getCurrencyColour(row.gain) }}
+          >
+            {formatPercent(row.gainPct)}
+          </Typography>
+          <IconButton
+            size="small"
+            aria-label={`Set a closing price for ${row.symbol}`}
+            onClick={() => onSetPrice(row.securityID)}
+            sx={{ my: -0.5 }}
+          >
+            <PriceChange fontSize="small" />
+          </IconButton>
+        </Box>
       }
     />
   );

@@ -1,15 +1,20 @@
 // The Portfolio's holdings: a row per security per account and a Cash row per
 // account (with its pending cash), and a total row. Read-only: holdings come
-// from the activity log. Phones get cards (list view). A value that isn't
-// known yet is a dash.
-import { useMemo } from "react";
+// from the activity log, except a security row's "Set a closing price"
+// action. Phones get cards (list view). A value that isn't known yet is a
+// dash.
+import { useMemo, useState } from "react";
+import { useRevalidator } from "react-router";
+import { GridActionsCell, GridActionsCellItem } from "#mui-x/dataGrid";
+import { PriceChange } from "@mui/icons-material";
 import { Box, Typography } from "@mui/material";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import useListView from "../../Hooks/useListView";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import { currencyFormatter } from "../../utils/common";
 import { totalRowOf } from "./portfolioData";
-import { holdingListViewColumn } from "./portfolioListViewColumns";
+import { holdingListViewColumnFor } from "./portfolioListViewColumns";
+import { ManualPriceDialog } from "./SecurityDialogs";
 import {
   formatCad,
   formatOwnCurrency,
@@ -46,7 +51,7 @@ function HoldingCell({ row }) {
   );
 }
 
-const columnsFor = (accounts) => [
+const columnsFor = (accounts, setPriceFor) => [
   {
     field: "symbol",
     headerName: "Holding",
@@ -132,18 +137,47 @@ const columnsFor = (accounts) => [
     valueFormatter: onlySecurities(formatPercent),
     cellClassName: signClass,
   },
+  {
+    field: "actions",
+    type: "actions",
+    headerName: "Actions",
+    width: 50,
+    renderCell: (params) =>
+      params.row.isCash || params.row.isTotal ? null : (
+        <GridActionsCell {...params}>
+          <GridActionsCellItem
+            icon={<PriceChange />}
+            label="Set a closing price"
+            onClick={() => setPriceFor(params.row.securityID)}
+          />
+        </GridActionsCell>
+      ),
+  },
 ];
 
 /**
  * `rows` are `holdingRowsOf`'s; the Account column shows when `showAccount`
- * (the page shows every account).
+ * (the page shows every account). `securities` are the saved ones, for the
+ * closing price dialog a row's action opens.
  */
-export default function HoldingsGrid({ rows, accounts, showAccount }) {
-  const { isListView, gridProps } = useListView(holdingListViewColumn);
+export default function HoldingsGrid({
+  rows,
+  accounts,
+  securities,
+  showAccount,
+}) {
+  const { revalidate } = useRevalidator();
+  // The security whose closing price is being set, or null
+  const [priceFor, setPriceFor] = useState(null);
+  const listViewColumn = useMemo(
+    () => holdingListViewColumnFor(setPriceFor),
+    [],
+  );
+  const { isListView, gridProps } = useListView(listViewColumn);
   // On the inner screen the detail columns give way, so the value and the
   // gain stay in view without scrolling sideways
   const isNarrow = usePageMediaQuery("down", "lg");
-  const columns = useMemo(() => columnsFor(accounts), [accounts]);
+  const columns = useMemo(() => columnsFor(accounts, setPriceFor), [accounts]);
   const pinnedRows = useMemo(() => ({ bottom: [totalRowOf(rows)] }), [rows]);
   const columnVisibilityModel = {
     portfolioAccountID: showAccount,
@@ -154,19 +188,29 @@ export default function HoldingsGrid({ rows, accounts, showAccount }) {
   };
 
   return (
-    <StripedDataGrid
-      key={`${showAccount}-${isNarrow}`}
-      rows={rows}
-      columns={columns}
-      getRowId={getRowId}
-      autoHeight
-      hideFooter
-      disableRowSelectionOnClick
-      // The cards have no total (the page's figures above give it)
-      pinnedRows={isListView ? undefined : pinnedRows}
-      localeText={{ noRowsLabel: "No holdings yet" }}
-      initialState={{ columns: { columnVisibilityModel } }}
-      {...gridProps}
-    />
+    <>
+      <StripedDataGrid
+        key={`${showAccount}-${isNarrow}`}
+        rows={rows}
+        columns={columns}
+        getRowId={getRowId}
+        autoHeight
+        hideFooter
+        disableRowSelectionOnClick
+        // The cards have no total (the page's figures above give it)
+        pinnedRows={isListView ? undefined : pinnedRows}
+        localeText={{ noRowsLabel: "No holdings yet" }}
+        initialState={{ columns: { columnVisibilityModel } }}
+        {...gridProps}
+      />
+      {priceFor !== null && (
+        <ManualPriceDialog
+          securities={securities}
+          initialSecurity={securities.find((item) => item.securityID === priceFor)}
+          onSaved={revalidate}
+          onClose={() => setPriceFor(null)}
+        />
+      )}
+    </>
   );
 }
