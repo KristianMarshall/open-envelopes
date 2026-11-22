@@ -5,6 +5,7 @@ import {
   ViewColumn,
   FilterList,
   FileDownload,
+  BarChart,
 } from "@mui/icons-material";
 import { Box } from "@mui/material";
 import {
@@ -16,7 +17,12 @@ import {
   ColumnsPanelTrigger,
   FilterPanelTrigger,
   ExportCsv,
+  ChartsPanelTrigger,
+  GridChartsPanel,
+  GridChartsIntegrationContextProvider,
+  useGridChartsIntegrationContext,
 } from "#mui-x/dataGrid";
+import { configurationOptions } from "#mui-x/charts";
 import { useGridBulkEdit } from "#mui-x/gridBulkEdit";
 import {
   deleteTransaction,
@@ -60,6 +66,12 @@ import useListView, {
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import { transactionListViewColumn } from "./transactionListViewColumn";
 import TransactionEditDialog from "./TransactionEditDialog";
+import TransactionsChart from "./TransactionsChart";
+import {
+  CHART_ID,
+  transactionMonth,
+  transactionSpent,
+} from "./transactionChart";
 import { StateContext } from "../../Context";
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
@@ -185,6 +197,13 @@ function TransactionsToolbar({
               </ToolbarButton>
             )}
           />
+          <ChartsPanelTrigger
+            render={(props) => (
+              <ToolbarButton {...props} aria-label="Chart">
+                <BarChart fontSize="small" />
+              </ToolbarButton>
+            )}
+          />
         </>
       )}
       <ExportCsv
@@ -210,7 +229,19 @@ function TransactionsToolbar({
   );
 }
 
+// The chart's panel (MUI's chart types and their settings)
+const CHARTS_PANEL_PROPS = { schema: configurationOptions };
+
+// The charts integration needs its context around the grid and the chart
 export default function Transactions() {
+  return (
+    <GridChartsIntegrationContextProvider>
+      <TransactionsGrid />
+    </GridChartsIntegrationContextProvider>
+  );
+}
+
+function TransactionsGrid() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const { setSnackbar } = use(StateContext);
@@ -247,6 +278,17 @@ export default function Transactions() {
       },
     },
   );
+
+  // The chart strip shows once a chart type is chosen; not in list view
+  const { chartStateLookup } = useGridChartsIntegrationContext();
+  const chart = chartStateLookup[CHART_ID];
+  const chartOpen = Boolean(chart?.type) && !isListView;
+  const closeChart = () => {
+    apiRef.current.setChartsPanelOpen(false);
+    apiRef.current.updateChartDimensionsData(CHART_ID, []);
+    apiRef.current.updateChartValuesData(CHART_ID, []);
+    apiRef.current.setChartType(CHART_ID, "");
+  };
 
   const handleAddRow = () => {
     if (isListView) {
@@ -324,6 +366,9 @@ export default function Transactions() {
       getOptionValue: (value) => value?.vendorID || "",
       getOptionLabel: (value) => value.vendorName,
       valueOptions: vendors || [],
+      // Rows with no vendor make a group of their own (MUI leaves them
+      // ungrouped, which the chart can't label)
+      groupingValueGetter: (value) => value ?? "",
       pastedValueParser: optionPastedValueParser({
         options: vendors,
         idField: "vendorID",
@@ -346,6 +391,22 @@ export default function Transactions() {
       width: 50,
       editable: true,
       pastedValueParser: booleanPastedValueParser(),
+    },
+    // Hidden, for charts and the assistant: spending per month, and spending
+    // as positive amounts (see transactionChart.js)
+    {
+      field: "month",
+      headerName: "Month",
+      width: 100,
+      valueGetter: (_value, row) => transactionMonth(row.transactionDate),
+    },
+    {
+      field: "spent",
+      headerName: "Spent",
+      type: "number",
+      width: 110,
+      valueGetter: (_value, row) => transactionSpent(row.transactionAmt),
+      valueFormatter: currencyColumn.valueFormatter,
     },
     {
       field: "newRow",
@@ -389,75 +450,100 @@ export default function Transactions() {
   ];
 
   return (
-    <Box>
-      <StripedDataGrid
-        apiRef={apiRef}
-        getRowId={getTransactionGridRowId}
-        rows={tableData}
-        columns={columns}
-        autoPageSize
-        editMode="row"
-        checkboxSelection={!isListView}
-        checkboxSelectionVisibleOnly
-        disableRowSelectionOnClick
-        {...listViewProps}
-        {...assistantGridProps}
-        sx={{
-          '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
-            {
-              paddingLeft: "9px",
-              paddingRight: "9px",
+    // With the chart open the page is a column: the chart, then the grid in
+    // the height that is left (the same elements either way, so the grid
+    // keeps its state)
+    <Box
+      sx={
+        chartOpen
+          ? {
+              display: "flex",
+              flexDirection: "column",
+              height: "calc(100dvh - 100px)",
+              // The chart takes the width it is given, so it mustn't hold
+              // the page at its own width beside the Accounts panel
+              minWidth: 0,
+            }
+          : undefined
+      }
+    >
+      <TransactionsChart open={chartOpen} onClose={closeChart} />
+      <Box sx={chartOpen ? { flex: 1, minHeight: 0 } : undefined}>
+        <StripedDataGrid
+          apiRef={apiRef}
+          height={chartOpen ? "100%" : undefined}
+          chartsIntegration
+          getRowId={getTransactionGridRowId}
+          rows={tableData}
+          columns={columns}
+          autoPageSize
+          editMode="row"
+          checkboxSelection={!isListView}
+          checkboxSelectionVisibleOnly
+          disableRowSelectionOnClick
+          {...listViewProps}
+          {...assistantGridProps}
+          sx={{
+            '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
+              {
+                paddingLeft: "9px",
+                paddingRight: "9px",
+              },
+          }}
+          slots={{
+            toolbar: TransactionsToolbar,
+            chartsPanel: GridChartsPanel,
+          }}
+          slotProps={{
+            chartsPanel: CHARTS_PANEL_PROPS,
+            toolbar: {
+              isListView,
+              onAddRow: handleAddRow,
+              onDeleteSelected: (rows) =>
+                deleteGridRows(rows, {
+                  apiRef,
+                  history,
+                  getRowId: getTransactionGridRowId,
+                  isNewRow: isNewTransaction,
+                  removeMany: deleteTransactions,
+                  // Refreshes the balances and lookups (not the rows)
+                  onChange: () => revalidator.revalidate(),
+                }),
+              onDeleteError: (error) =>
+                setSnackbar({ children: error.message, severity: "error" }),
             },
-        }}
-        slots={{
-          toolbar: TransactionsToolbar,
-        }}
-        slotProps={{
-          toolbar: {
-            isListView,
-            onAddRow: handleAddRow,
-            onDeleteSelected: (rows) =>
-              deleteGridRows(rows, {
-                apiRef,
-                history,
-                getRowId: getTransactionGridRowId,
-                isNewRow: isNewTransaction,
-                removeMany: deleteTransactions,
-                // Refreshes the balances and lookups (not the rows)
-                onChange: () => revalidator.revalidate(),
-              }),
-            onDeleteError: (error) =>
-              setSnackbar({ children: error.message, severity: "error" }),
-          },
-        }}
-        showToolbar
-        {...bulkEdit.gridProps}
-        processRowUpdate={bulkEdit.processRowUpdate(
-          async (updatedRow, originalRow) => {
-            if (
-              updatedRow.skipRowEqualCheck ||
-              !equalRow(updatedRow, originalRow)
-            ) {
-              delete updatedRow.skipRowEqualCheck;
-              return saveTransactionRow(updatedRow);
-            } else return originalRow;
-          },
-        )}
-        initialState={{
-          sorting: {
-            sortModel: [
-              isListView
-                ? { field: "transactionDate", sort: "desc" }
-                : { field: "newRow", sort: "desc" },
-            ],
-          },
-          columns: {
-            columnVisibilityModel: {
-              newRow: false,
+          }}
+          showToolbar
+          {...bulkEdit.gridProps}
+          processRowUpdate={bulkEdit.processRowUpdate(
+            async (updatedRow, originalRow) => {
+              if (
+                updatedRow.skipRowEqualCheck ||
+                !equalRow(updatedRow, originalRow)
+              ) {
+                delete updatedRow.skipRowEqualCheck;
+                return saveTransactionRow(updatedRow);
+              } else return originalRow;
             },
-          },
-        }}
-      />
+          )}
+          initialState={{
+            sorting: {
+              sortModel: [
+                isListView
+                  ? { field: "transactionDate", sort: "desc" }
+                  : { field: "newRow", sort: "desc" },
+              ],
+            },
+            columns: {
+              columnVisibilityModel: {
+                newRow: false,
+                month: false,
+                spent: false,
+              },
+            },
+          }}
+        />
+      </Box>
       {dialogRow !== undefined && (
         <TransactionEditDialog
           row={dialogRow}
