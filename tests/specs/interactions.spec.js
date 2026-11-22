@@ -17,6 +17,9 @@ test.describe.configure({ mode: "serial" });
 // Transactions rows start with their selection checkbox's label
 // Budget Config numbers its rows (A1 notation), so a name may follow a number
 const row = (page, name) => page.getByRole("row", { name: new RegExp(`^(Select row )?(\\d+ )?${name}`) });
+// Budget Config's Budget cell is edited in MUI's floating formula editor (a
+// dialog over the focused cell, not an input inside it)
+const budgetEditor = (page) => page.getByRole("dialog", { name: "Budget" }).locator("[contenteditable]");
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 
@@ -4689,7 +4692,10 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
 
     await field(page, 4, "categoryName").dblclick();
     await field(page, 4, "categoryName").getByRole("textbox").fill("Internet Plus");
-    await field(page, 4, "categoryBudgetFormula").getByRole("textbox").fill("95");
+    // The budget is edited in MUI's formula editor, which opens on the focused cell
+    await field(page, 4, "categoryBudgetFormula").click();
+    await budgetEditor(page).press("ControlOrMeta+A");
+    await page.keyboard.type("95");
     await field(page, 4, "timeOpID").getByRole("combobox").click();
     await page.getByRole("option", { name: "Yearly", exact: true }).click();
     await field(page, 4, "catGroupID").getByRole("combobox").click();
@@ -5038,6 +5044,13 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await page.keyboard.press("Enter");
     await replaced;
     expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 130, categoryBudgetFormula: null });
+
+    // 0 is a budget too
+    await typeInBar(page, DINING_OUT, "0");
+    const zero = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await zero;
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 0, categoryBudgetFormula: null });
     await putBack(page);
   });
 
@@ -5053,6 +5066,46 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await typeInBar(page, DINING_OUT, "=SUM(B2:B3)");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toContainText("Ranges");
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
+  });
+
+  test("the formula bar stays in view while the rows scroll", async ({ page }) => {
+    // Short enough that the envelopes don't fit
+    await page.setViewportSize({ width: 1986, height: 500 });
+    await openBudgetConfig(page);
+    const scroller = page.locator(".MuiDataGrid-virtualScroller");
+    await scroller.hover();
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(formulaBar(page)).toBeInViewport();
+    await expect(page.getByRole("columnheader", { name: /Budget$/ })).toBeInViewport();
+  });
+
+  test("an emptied budget or a lone = is refused, and NaN never shows", async ({ page }) => {
+    await openBudgetConfig(page);
+    await budgetCell(page, DINING_OUT).dblclick();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    await expect(budgetEditor(page)).toHaveText("");
+    // Text that isn't a number stays as typed, and backspace takes it away
+    await page.keyboard.type("ab");
+    await expect(budgetEditor(page)).toHaveText("ab");
+    await page.keyboard.press("Backspace");
+    await expect(budgetEditor(page)).toHaveText("a");
+    await page.keyboard.press("Backspace");
+    await expect(budgetEditor(page)).toHaveText("");
+    // An empty budget isn't saved: the row stays in edit mode
+    await page.keyboard.press("Enter");
+    await expect(byId(page, DINING_OUT)).toHaveClass(/MuiDataGrid-row--editing/);
+
+    // A lone = is refused with a message
+    await page.keyboard.type("=");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Type a formula after the =");
+    await expect(byId(page, DINING_OUT)).not.toContainText("NaN");
+    await page.keyboard.press("Escape");
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$120.00");
+    await expect(byId(page, DINING_OUT).locator('[data-field="monthlyBudget"]')).toHaveText("$120.00");
     expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 120, categoryBudgetFormula: null });
   });
 
@@ -5080,6 +5133,36 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await savedAgain;
     await expect(budgetCell(page, DINING_OUT)).toHaveText("$225.00");
     expect((await stored(page, DINING_OUT)).categoryBudget).toBe(225);
+    await putBack(page);
+  });
+
+  test("a first = typed over a plain budget gets the formula editor at once", async ({ page }) => {
+    await openBudgetConfig(page);
+    // In a row being edited: the cell holds a number, and the = typed over it
+    // is a formula straight away, so a click on Rent's budget (row 2) types B2
+    await budgetCell(page, DINING_OUT).dblclick();
+    await expect(budgetEditor(page)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("=");
+    await budgetCell(page, 3).click();
+    await expect(budgetEditor(page)).toHaveText("=B2");
+    await page.keyboard.type("/12");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await saved;
+    await expect(budgetCell(page, DINING_OUT)).toHaveText("$100.00");
+    expect((await stored(page, DINING_OUT)).categoryBudgetFormula).toContain("ROW(3)");
+    await putBack(page);
+    await page.reload();
+
+    // Typing = on a cell that isn't being edited starts the row's edit with it
+    await budgetCell(page, DINING_OUT).click();
+    await page.keyboard.type("=12*2");
+    await expect(budgetEditor(page)).toHaveText("=12*2");
+    const typed = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Enter");
+    await typed;
+    expect(await stored(page, DINING_OUT)).toMatchObject({ categoryBudget: 24, categoryBudgetFormula: "=12*2" });
     await putBack(page);
   });
 
@@ -5131,7 +5214,8 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
 
     // Rent to $1,300: Internet follows, and Dining Out through Internet
     await budgetCell(page, 3).dblclick();
-    await budgetCell(page, 3).getByRole("textbox").fill("1300");
+    await budgetEditor(page).press("ControlOrMeta+A");
+    await page.keyboard.type("1300");
     await byId(page, 5).getByRole("gridcell").first().click();
     await expectBudgets(page, [3, 4, 6], [1300, 130, 260]);
     await expect(budgetCell(page, 6)).toHaveText("$260.00");
@@ -5206,6 +5290,8 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await deleted;
     await expect(budgetCell(page, 4)).toHaveText("#REF!");
     await expectBudgets(page, [4], [100]);
+    // Monthly goes on from the stored budget, as Got Paid does
+    await expect(byId(page, 4).locator('[data-field="monthlyBudget"]')).toHaveText("$100.00");
 
     // Undo brings the envelope back and the formula works again
     await undoRedo(page, "Undo", "POST", "category");
@@ -5294,6 +5380,62 @@ test.describe("Budget Config list view on a phone", { tag: "@settings" }, () => 
     await deleted;
     await expect(savings).toHaveCount(0);
     expect(await stored(page, "Phone Savings")).toBeUndefined();
+  });
+
+  test("the dialog keeps and shows a formula, and enters one", { tag: "@budget-formulas" }, async ({ page }) => {
+    // Dining Out (ID 6) as a formula of the pay: $4,550 a month / 50
+    await send_patch(page, { categoryID: 6, categoryBudget: 91, categoryBudgetFormula: "=INCOME()/50" });
+    await page.goto("/settings");
+    const dining = cardNamed(page, "Dining Out");
+    await expect(dining).toContainText("$91.00");
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    const budget = editDialog.getByRole("textbox", { name: "Budget" });
+
+    // The field shows the formula and what it works out to; another change
+    // keeps it
+    await dining.tap();
+    await expect(budget).toHaveValue("=INCOME()/50");
+    await expect(editDialog).toContainText("= $91.00");
+    await editDialog.getByRole("combobox", { name: "Frequency" }).tap();
+    await page.getByRole("option", { name: "Yearly", exact: true }).tap();
+    await expect(editDialog).toContainText("$7.58 a month");
+    const kept = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await kept;
+    await expect(editDialog).toBeHidden();
+    expect(await stored(page, "Dining Out")).toMatchObject({
+      categoryBudget: 91,
+      categoryBudgetFormula: "=INCOME()/50",
+      timeOpID: 1,
+    });
+
+    // A typed formula is worked out as the grid does, PAYCHECK() included
+    await dining.tap();
+    await budget.fill("=PAYCHECK()/20");
+    await expect(editDialog).toContainText("Worked out when you save");
+    const typed = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await typed;
+    await expect(editDialog).toBeHidden();
+    await expect(dining).toContainText("Yearly $105.00");
+    expect(await stored(page, "Dining Out")).toMatchObject({ categoryBudget: 105, categoryBudgetFormula: "=PAYCHECK()/20" });
+
+    // A lone = is refused, and the dialog says why
+    await dining.tap();
+    await budget.fill("=");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await expect(editDialog.getByRole("alert")).toContainText("Type a formula after the =");
+    await expect(editDialog).not.toContainText("NaN");
+
+    // A typed number replaces the formula
+    await budget.fill("130");
+    const replaced = waitForApi(page, "PATCH", "category");
+    await editDialog.getByRole("button", { name: "Save" }).tap();
+    await replaced;
+    await expect(editDialog).toBeHidden();
+    expect(await stored(page, "Dining Out")).toMatchObject({ categoryBudget: 130, categoryBudgetFormula: null });
+
+    await send_patch(page, { categoryID: 6, categoryBudget: 120, categoryBudgetFormula: null, timeOpID: 2 });
   });
 });
 

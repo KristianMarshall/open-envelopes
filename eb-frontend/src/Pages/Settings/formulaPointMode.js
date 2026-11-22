@@ -65,7 +65,9 @@ export function insertIntoFormulaEditor(text) {
   const editor = focusedFormulaEditor();
   if (!editor) return false;
   const before = textBeforeCaret(editor);
-  if (before === null || !VALUE_EXPECTED.test(before)) return false;
+  // The cell editor also edits plain numbers ("12+" is no formula)
+  if (before === null || !before.startsWith("=") || !VALUE_EXPECTED.test(before))
+    return false;
   const inserted = document.execCommand("insertText", false, text);
   if (inserted) swallowRestOfClick();
   return inserted;

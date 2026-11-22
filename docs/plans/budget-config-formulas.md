@@ -132,15 +132,82 @@ Picked up after the Portfolio ships.
 1. **Hard to start a formula.** Typing `=` in a plain cell gives a plain
    text input; MUI's formula editor only appears after saving and opening
    the cell again (the first-`=` editor in "What's left" 2). After that it
-   works well.
+   works well. **Done (2026-11-22):** the Budget column has no edit cell of
+   its own (`renderEditCell: null`), so the formula feature edits every
+   budget, plain numbers too, in its own editor; a first `=` gets colours,
+   autocomplete and click-to-reference at once. Left: the outlines of the
+   referenced cells show only once the formula is saved and opened again
+   (MUI decides that when the edit starts).
 2. **`NaN` shows up** in cells, and backspace can't remove it: only
    selecting all and typing a number over it does. Find where it comes from
    (a result or a typed value that isn't a number) and what the editor does
    with it.
+   **Done (2026-11-22).** Cause: the column's `valueParser` returned `NaN`
+   for an empty or non-numeric text (on purpose, so the edit was refused),
+   and the grid's text input shows what the parser returns: emptying the
+   cell showed "NaN", and each backspace ("Na") parsed to `NaN` again. The
+   parser now gives a number or `null` (`parseBudgetText`), the check refuses
+   anything that isn't a finite number, a lone `=` is refused with a message
+   (`formulaProblem`), and the cell's formatter never shows "$NaN" for a
+   result that isn't a number (`formatBudget`, e.g. `=A2`, an envelope's
+   name, until the save refuses it). Nothing with `NaN` was ever saved: the
+   checks before a save (`preProcessEditCellProps`, `budgetFromFormulaResult`,
+   the dialog's) all refuse it.
 3. **The formula bar scrolls away.** It is in the toolbar, so it's gone as
    soon as the page scrolls; it needs to stay in view (a sticky header) to
    be useful.
+   **Done (2026-11-22):** the page scrolled because the grid was
+   `autoHeight`. The grid's root clips its content (`overflow: hidden`), so
+   a sticky toolbar can't stick; instead the grid is now the window's height
+   above list view and its rows scroll inside it, as on the other pages, so
+   the bar and the column letters stay in view. On the inner screen the
+   sidebar sits above the grid, so the page still scrolls by the sidebar's
+   height first. List view (phones) keeps `autoHeight`.
 4. **Phones: formulas don't work in list view.** The envelope dialog has
    no formula editor and typing a number clears the formula ("What's left"
    2); a phone needs a way to enter and see one.
-5. Then a QA pass over the whole feature.
+   **Done, the simple part (2026-11-22):** the dialog's Budget field shows
+   the stored formula with its result under it, takes a typed `=...` (worked
+   out by the grid on save, `INCOME()` and `PAYCHECK()` included, so the
+   result is the grid's) and keeps the formula when another field changes; a
+   typed number still clears it. Open: references. List view has no column
+   letters or row numbers, and MUI's A1 conversion uses the visible columns
+   (in list view, only the card), so a stored reference shows as stored
+   (`REF(COLUMN("categoryBudgetFormula"), ROW(3))`) and a typed `B2` is
+   refused. Choices for the user: show references by envelope name (needs
+   our own conversion both ways), a picker that inserts a reference, or
+   leave references to the wider screens.
+5. Then a QA pass over the whole feature. **Done (2026-11-22)**, by
+   reading the code and the tests (not in a browser). Fixed:
+   - A number typed in the formula bar went through the currency column's
+     paste parser, which refuses 0, so a budget of 0 typed there was
+     ignored without a word. The column has its own parser now.
+   - While a formula is an error (`#REF!` after its envelope was deleted)
+     the Monthly column showed $0.00 (the error code isn't a number), and a
+     formula referring to that Monthly got 0; it now uses the stored budget,
+     which the formula keeps and Got Paid uses.
+   - (With item 1) a click on a cell while the cell editor held a plain
+     number ending in an operator (`12+`) would type a reference into it;
+     only a text starting with `=` takes one now.
+
+   Left as they are:
+   - Typing a formula's own result over it in the grid (`24` over `=12*2`)
+     keeps the formula: MUI's data-loss protection in the formula feature's
+     `valueSetter` returns the row unchanged when the typed value equals the
+     result, before our setter runs. The phone dialog does replace it. The
+     "Dependents" note above ("A typed number always replaces the formula,
+     even one equal to its result") holds only for other values.
+   - A new envelope saved while other budgets have drifted (changed in
+     another tab since the page opened) records the new row in the same
+     `recordSaveMany` step as an edit, so its undo is an edit, not a delete.
+     Rare (drift is saved when the page opens); a fix would record the new
+     row as a step of its own.
+   - The unfocused Budget cell of a row being edited shows the raw number
+     (`120`, not `$120.00`), as the text input did before.
+   - The sidebar's pay takes `Number(text)`: `$2,500` is refused ("Enter
+     the pay as a number"), while a budget takes it.
+   - A budget stored as NULL (the API takes `categoryBudget: null`) can't
+     be saved from a row edit until a number is typed: the check refuses an
+     empty value.
+   - On the inner screen the sidebar is above the grid, so the page still
+     scrolls by its height before the grid's rows do.

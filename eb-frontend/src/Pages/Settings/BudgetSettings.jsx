@@ -50,12 +50,14 @@ import BudgetEnvelopeDialog from "./BudgetEnvelopeDialog";
 import BudgetGroupDialog from "./BudgetGroupDialog";
 import {
   budgetFromFormulaResult,
-  isFormula,
+  formatBudget,
+  formulaProblem,
+  parseBudgetText,
   payFunctions,
-  unsupportedFormulaPart,
 } from "./budgetFormula";
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
+import { rejectPastedValue } from "../../utils/pasteRejections";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -111,9 +113,12 @@ const budgetSetter = (value, row) => ({
   categoryBudget: value,
   categoryBudgetFormula: null,
 });
-// An empty budget is not a number: the edit is refused, as it was before
-const budgetParser = (text) =>
-  String(text).trim() === "" ? NaN : Number(String(text).replace(/[$,]/g, ""));
+// A typed number, else null (never NaN, which the editor would show); an
+// empty or invalid budget is refused, as it was before (see the column's
+// `preProcessEditCellProps`)
+const budgetParser = (text) => parseBudgetText(text);
+const budgetPastedValueParser = (text, _row, colDef) =>
+  parseBudgetText(text) ?? rejectPastedValue(colDef, "is not a number");
 // What the formula functions above read, and the id of the row for the
 // dependents (see budgetDependents.js)
 const BUDGET_ROWS = { field: BUDGET_FIELD, getRowId: getBudgetRowId };
@@ -169,18 +174,20 @@ export function BudgetSettings() {
     () => ({
       frequency: (value, row) =>
         row.header ? undefined : (value ?? monthlyTimeOpID),
-      // Of the evaluated budget: a formula row's `categoryBudget` is its last
-      // saved result
-      monthly: (_value, row, _column, apiRef) =>
-        row.header
-          ? undefined
-          : monthlyBudget(
-              apiRef.current.getRowValue(
-                row,
-                apiRef.current.getColumn(BUDGET_FIELD),
-              ),
-              lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
-            ),
+      // Of the evaluated budget, or of the stored one (a formula row's last
+      // saved result) while the formula is an error (`#REF!`), which is what
+      // Got Paid uses meanwhile; not $0.00
+      monthly: (_value, row, _column, apiRef) => {
+        if (row.header) return undefined;
+        const evaluated = apiRef.current.getRowValue(
+          row,
+          apiRef.current.getColumn(BUDGET_FIELD),
+        );
+        return monthlyBudget(
+          Number.isFinite(evaluated) ? evaluated : row.categoryBudget,
+          lengthByTimeOp.get(row.timeOpID ?? monthlyTimeOpID),
+        );
+      },
     }),
     [lengthByTimeOp, monthlyTimeOpID],
   );
@@ -295,8 +302,8 @@ export function BudgetSettings() {
   // envelope that is gone) puts the old row back and refuses the save, as an
   // invalid amount is.
   function withFormulaResult(row, originalRow) {
-    const unsupported = unsupportedFormulaPart(row.categoryBudgetFormula);
-    if (unsupported) throw new Error(unsupported);
+    const problem = formulaProblem(row.categoryBudgetFormula);
+    if (problem) throw new Error(problem);
     apiRef.current.updateRows([row]);
     try {
       const result = gridCellFormulaResultSelector(apiRef, {
@@ -338,7 +345,8 @@ export function BudgetSettings() {
   // the formulas never settle ("Circular reference").
   async function saveEnvelope(updatedRow, originalRow) {
     let row = updatedRow;
-    if (isFormula(row.categoryBudgetFormula))
+    // Any formula text, also one that can't be saved (`'=5`, a lone `=`)
+    if (row.categoryBudgetFormula != null)
       row = withFormulaResult(row, originalRow);
     else apiRef.current.updateRows([row]);
     let changes;
@@ -581,31 +589,38 @@ export function BudgetSettings() {
     },
   );
 
+  // The dialog's values carry the budget as `budgetFromField` gives it (a
+  // typed number clears the formula; a typed formula is worked out by the
+  // grid, as an edit in a cell is). A new envelope goes into the grid first,
+  // unsaved, like a row added in the grid, and is taken out again if it
+  // can't be saved.
   async function saveEnvelopeFromDialog(values) {
-    const original = envelopeDialogRow;
-    if (original) {
-      // A typed budget replaces the formula
-      const budgetChanged =
-        values.categoryBudget !== (original.categoryBudget ?? 0);
-      const saved = await saveEnvelope(
-        {
-          ...original,
-          ...values,
-          ...(budgetChanged && { categoryBudgetFormula: null }),
-        },
-        original,
-      );
-      apiRef.current.updateRows([saved]);
-    } else {
+    let before = envelopeDialogRow;
+    if (!before) {
       const tempID = --nextRowIDRef.current;
-      const saved = await updateCategory({
-        ...values,
+      const { categoryName, catGroupID, timeOpID, categoryHidden } = values;
+      before = {
+        categoryName,
+        catGroupID,
+        timeOpID,
+        categoryHidden,
+        categoryBudget: 0,
+        categoryBudgetFormula: null,
         categoryID: tempID,
         gridRowID: tempID,
         newRow: true,
-      });
-      await addRowToGroup(saved);
-      history.recordSave(saved, { newRow: true });
+      };
+      await addRowToGroup(before);
+    }
+    try {
+      const saved = await saveEnvelope({ ...before, ...values }, before);
+      apiRef.current.updateRows([saved]);
+    } catch (error) {
+      if (before.newRow)
+        apiRef.current.updateRows([
+          { gridRowID: getBudgetRowId(before), _action: "delete" },
+        ]);
+      throw error;
     }
     revalidator.revalidate();
   }
@@ -661,18 +676,29 @@ export function BudgetSettings() {
       align: "right",
       headerAlign: "right",
       valueParser: budgetParser,
-      // MUI's formula editor needs the grid's own cell editor: a custom one
-      // (the calculator in `CurrencyEditCell`) turns it off
-      renderEditCell: undefined,
+      // No edit cell of our own, not even the text column's input: the formula
+      // feature then edits every budget in MUI's formula editor (it uses the
+      // column's own editor for a plain value when there is one, and a custom
+      // one, like the calculator in `CurrencyEditCell`, for formulas too). So
+      // a first `=` typed over a number gets the editor's colours and
+      // autocomplete at once (`undefined` would keep the text input: the grid
+      // skips undefined column props and the column type's editor stays).
+      renderEditCell: null,
       allowFormulas: true,
       valueGetter: budgetGetter,
       valueSetter: budgetSetter,
+      valueFormatter: formatBudget,
+      // The formula bar commits through the paste path, so this is what a
+      // number typed there goes through (the currency column's parser
+      // refuses 0, a budget of nothing)
+      pastedValueParser: budgetPastedValueParser,
       width: 120,
       sortable: false,
-      preProcessEditCellProps: (params) => {
-        const hasError = isNaN(parseFloat(params.props.value));
-        return { ...params.props, error: hasError };
-      },
+      // A formula's text never gets here (the formula feature lets it through)
+      preProcessEditCellProps: (params) => ({
+        ...params.props,
+        error: !Number.isFinite(params.props.value),
+      }),
     },
     {
       field: "timeOpID",
@@ -776,8 +802,11 @@ export function BudgetSettings() {
             featureDependencies={FEATURE_DEPENDENCIES}
             formulaFunctions={formulaFunctions}
             formulaA1Notation
-            //autoPageSize
-            autoHeight
+            // On wider screens the grid is the window's height and its rows
+            // scroll inside it, so the toolbar's formula bar (and the column
+            // letters) stay in view; the grid's root clips, so a sticky toolbar
+            // can't work. A list of cards on a phone grows with the page.
+            autoHeight={isListView}
             editMode="row"
             //checkboxSelection
             disableRowSelectionOnClick
