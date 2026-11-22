@@ -117,7 +117,7 @@ Screenshots: `/home/kristian/.config/Claude/side-session-notes/local_0d8b728a-f6
 
 ### Dependents, drift and the pay (built, 2026-11-21)
 
-After any save that can change a result, the grid's results are compared with the stored budgets and the differences are saved: see AGENTS.md ("Budget formulas", Dependents) for how. Choices made: one PATCH per changed row in parallel (no bulk endpoint); the edit and its dependents are one `recordSaveMany` step; the pay change and the envelopes it changed are one `payChange` step (own kind, since Available to Budget isn't a grid row); an error result is skipped except for the row being saved, so a deleted envelope leaves its dependents' stored budget and `#REF!` on screen; drift on opening the page is saved quietly with a snackbar. The API now clears a formula when a body sets the budget without one (decided), so the Dashboard, the assistant and MCP can't leave a stale formula. A typed number always replaces the formula (even one equal to its result), and an empty budget is refused as before.
+After any save that can change a result, the grid's results are compared with the stored budgets and the differences are saved: see AGENTS.md ("Budget formulas", Dependents) for how. Choices made: one PATCH per changed row in parallel (no bulk endpoint); the edit and its dependents are one `recordSaveMany` step; the pay change and the envelopes it changed are one `payChange` step (own kind, since Available to Budget isn't a grid row); an error result is skipped except for the row being saved, so a deleted envelope leaves its dependents' stored budget and `#REF!` on screen; drift on opening the page is saved quietly with a snackbar. The API now clears a formula when a body sets the budget without one (decided), so the Dashboard, the assistant and MCP can't leave a stale formula. A typed number replaces the formula (in the grid, except one equal to its result, which MUI keeps: see the QA findings), and an empty budget is refused as before.
 
 ### What's left
 
@@ -191,12 +191,12 @@ Picked up after the Portfolio ships.
      only a text starting with `=` takes one now.
 
    Left as they are:
-   - Typing a formula's own result over it in the grid (`24` over `=12*2`)
-     keeps the formula: MUI's data-loss protection in the formula feature's
+   - **Decided (the user, 2026-11-22): keep MUI's behaviour.** Typing a
+     formula's own result over it in the grid (`24` over `=12*2`) keeps the
+     formula: MUI's data-loss protection in the formula feature's
      `valueSetter` returns the row unchanged when the typed value equals the
      result, before our setter runs. The phone dialog does replace it. The
-     "Dependents" note above ("A typed number always replaces the formula,
-     even one equal to its result") holds only for other values.
+     "Dependents" note above says the same.
    - A new envelope saved while other budgets have drifted (changed in
      another tab since the page opened) records the new row in the same
      `recordSaveMany` step as an edit, so its undo is an edit, not a delete.

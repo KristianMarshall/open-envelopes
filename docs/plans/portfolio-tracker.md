@@ -318,6 +318,10 @@ Gathered from trying the page; to be built together once the feedback is in.
     account (added in Settings > Accounts).
 11. **The first milestone** (the user): match a Questrade statement; try it on
    the Fold.
+12. **Budget to Portfolio transfers,** after that milestone (not in v1, see
+    Agreed 7): enter a transfer once in the budget and it shows as cash in the
+    Portfolio, so a contribution isn't typed on both sides. Needs its own plan
+    (which side owns the row, edits and deletes on either side, undo).
 
 ## Answered (2026-11-22)
 
