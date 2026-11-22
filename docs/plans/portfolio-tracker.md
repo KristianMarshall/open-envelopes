@@ -1,9 +1,7 @@
 # Portfolio tracker
 
-**Status: in progress** on `portfolio-tracker`, branched from `dev`. The
-backend (phases 1, 2 and 4) is done and tested; the page (phase 3) is next
-(see the [handoff](portfolio-tracker-handoff.md)). The `portfolio-mockup`
-branch is the main screen reference.
+**Status: merged into `dev`** (not pushed yet). Built: every phase but
+the user guide; what is left is under "Left to do" below.
 The first milestone is proving the numbers against a Questrade statement,
 without any link to budget transactions.
 
@@ -263,6 +261,39 @@ an account, and stock splits.
 **Known gap: stock splits.** Entering a split as a sell and a buy would book a
 fake gain, so it needs its own activity type (shares change, cost stays the
 same). Not in v1; until then a split can't be entered correctly.
+
+## Left to do (feedback, 2026-11-22)
+
+Gathered from trying the page; to be built together once the feedback is in.
+
+1. **A typed amount works out the rest instead of showing "edited".** On a USD
+   trade it sets the rate (CAD amount / (shares x price +- fee)), which is the
+   broker's own rate with its conversion spread in it (the sample below: CAD
+   49.63 for USD 34.99 is 1.4184, Questrade's "1 CAD = 0.7050 USD"). On a CAD
+   trade it sets the fee; one below shares x price is refused ("check the
+   price"). Typing the rate or the fee works out the amount, as now. The
+   USD/CAD cell shows how far the rate is above the day's close ("+1.5%",
+   tooltip with both rates). `activityAmountManual` goes, with a migration for
+   the rows that have it. Not the fee for the spread: Fee is in USD and part
+   of the per-share average cost, and commission and spread would be mixed.
+2. **Deleted investment accounts free their name,** as budget accounts do
+   (renamed "X (deleted)"): a new account with the old name starts empty
+   instead of bringing back the old one and its history. Undo still restores
+   by ID.
+3. **Toolbar:** "Add a security" becomes the last entry of the Symbol cell's
+   list (when the search finds nothing or is down), "Set a closing price" a
+   row action on a holding; the toolbar keeps the account picker, Refresh and
+   Settings.
+4. **Live amount in the grid:** a row being edited shows what Amount (CAD)
+   works out to as the fields change (the phone dialog already does).
+5. **Escape on a new unsaved row** leaves an empty row until a reload (nothing
+   is saved). Check Envelope Transfer, which adds rows the same way.
+6. **Realized gains per year** are worked out (`ledger.realized`) but only
+   added into the account's gain; the page doesn't show them per year yet.
+7. **User guide:** a Portfolio section with screenshots, once the feature
+   stops changing.
+8. **The first milestone** (the user): match a Questrade statement; try it on
+   the Fold.
 
 ## Answered (2026-11-22)
 
