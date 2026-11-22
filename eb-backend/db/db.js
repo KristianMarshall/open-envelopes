@@ -31,7 +31,6 @@ const connectionInfo = {
   password: process.env.MYSQL_PASSWORD,
   port: process.env.MYSQL_PORT,
   database: process.env.MYSQL_DATABASE,
-  multipleStatements: true,
   decimalNumbers: true,
   typeCast: function (field, next) {
     if (field.type === "DATE") {
@@ -132,7 +131,7 @@ async function createSchema() {
     database: null,
   });
 
-  const sql = `CREATE DATABASE ${process.env.MYSQL_DATABASE};`;
+  const sql = `CREATE DATABASE ${mysql.escapeId(process.env.MYSQL_DATABASE)};`;
   try {
     await connection.query(sql);
     console.log("Schema created successfully");
@@ -147,9 +146,9 @@ async function setupDatabase(schemaCreated) {
   console.log("Setting up database...");
 
   try {
-    await querySql(setupDatabaseSQL);
-    await querySql(createViewsSQL);
-    await querySql(createProcsSQL);
+    await runSqlScript(setupDatabaseSQL);
+    await runSqlScript(createViewsSQL);
+    await runSqlScript(createProcsSQL);
 
     // Update the schema version
     await updateSchemaVersion(schemaVersion);
@@ -163,7 +162,9 @@ async function setupDatabase(schemaCreated) {
   } catch (error) {
     // If an error occurs, drop the database if it was created in this run
     if (schemaCreated)
-      await querySql(`DROP DATABASE ${process.env.MYSQL_DATABASE}`);
+      await querySql(
+        `DROP DATABASE ${mysql.escapeId(process.env.MYSQL_DATABASE)}`
+      );
     throw error;
   }
 
@@ -198,15 +199,15 @@ async function runMigrations() {
       .toString();
     console.log("Running migration", file);
 
-    await querySql(migrationSQL);
+    await runSqlScript(migrationSQL);
 
     //update the migrations table
     await updateMigrationTable(file);
   }
 
   //update the views and procs
-  await querySql(createViewsSQL);
-  await querySql(createProcsSQL);
+  await runSqlScript(createViewsSQL);
+  await runSqlScript(createProcsSQL);
 
   //Update the schema version
   await updateSchemaVersion(schemaVersion);
@@ -215,15 +216,31 @@ async function runMigrations() {
 }
 
 async function updateSchemaVersion(schemaVersion) {
-  await querySql(
-    `INSERT INTO schemaVersion (version) VALUES (${schemaVersion})`
-  );
+  await querySql(`INSERT INTO schemaVersion (version) VALUES (?)`, [
+    schemaVersion,
+  ]);
 }
 
 async function updateMigrationTable(migrationName) {
-  await querySql(
-    `INSERT INTO migrations (migrationName) VALUES ('${migrationName}')`
-  );
+  await querySql(`INSERT INTO migrations (migrationName) VALUES (?)`, [
+    migrationName,
+  ]);
+}
+
+// The setup, migration, view and procedure files hold many statements each.
+// They run on a pool of their own, the only one with multipleStatements: on
+// the shared pool an injection could then only ever be one statement.
+async function runSqlScript(sql) {
+  const scriptPool = mysql.createPool({
+    ...connectionInfo,
+    multipleStatements: true,
+    connectionLimit: 1,
+  });
+  try {
+    await querySql(sql, undefined, scriptPool);
+  } finally {
+    await scriptPool.end();
+  }
 }
 
 /**

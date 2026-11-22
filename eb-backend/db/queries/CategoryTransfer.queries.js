@@ -152,10 +152,7 @@ function deleteCatTransfers(ids, triggeringSessionID) {
 // month they budget for.
 async function autoCatTransfer(date, connection) {
   const today = parseISODate(date, "Invalid or missing date, use yyyy-MM-dd.");
-  const newCatTransfers = (
-    await querySql(autoCatTransferSQL, [today], connection)
-  )[5];
-  return newCatTransfers;
+  return querySql(autoCatTransferSQL, [today], connection);
 }
 
 /**

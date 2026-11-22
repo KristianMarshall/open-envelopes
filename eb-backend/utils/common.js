@@ -1,12 +1,6 @@
 const { DateTime } = require("luxon");
 const ApiError = require("./ApiError");
 
-const rotateArray = (arr, count) => {
-  const len = arr.length;
-  arr.push(...arr.splice(0, ((-count % len) + len) % len));
-  return arr;
-};
-
 /**
  * Reads a boolean from a request body. MySQL booleans come back as 0 and 1,
  * so those count too.
@@ -80,7 +74,6 @@ const parseISODate = (value, message = "Invalid date provided.") => {
 };
 
 module.exports = {
-  rotateArray,
   parseId,
   parseIdList,
   parseISODate,

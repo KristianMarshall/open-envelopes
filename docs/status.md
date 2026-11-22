@@ -9,7 +9,6 @@ Nothing recorded. Add a line here with the branch when work starts.
 ## Next (agreed or obvious, not started)
 
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
-- **List view cards for Accounts** (accounts edited in a dialog). [list-view](features/list-view.md)
 
 ## Ideas (not planned)
 
@@ -22,10 +21,6 @@ Nothing recorded. Add a line here with the branch when work starts.
 - **Formulas in Budget Config.** The prototype works and the design is agreed; wanted a growing formula box, a live result and click-to-reference. About 4 to 5 days. [plan](plans/budget-config-formulas.md)
 - **Conflict check (409) for undo,** which would let the history survive a reload. [global-undo](features/global-undo.md)
 - **Parallel `interactions` e2e tests,** about 7 down to 5 minutes for 2 to 3 days of work. [test-speedup](features/test-speedup.md)
-
-## Loose ends from reviews
-
-- The code review's "Smaller things" were not worked through: dead code (`eb-backend/db/oldQueries.js`, `rotateArray`), the license import from `@mui/x-license-pro` (should be `@mui/x-license`), `multipleStatements: true` on the shared pool. The SSE heartbeat is done. [review](archive/code-review-2026-11.md)
 
 ## Done (newest first)
 

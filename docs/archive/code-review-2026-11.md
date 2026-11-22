@@ -1,6 +1,6 @@
 # High-level code review (2026-11-12)
 
-**Status: archived.** The top five findings were fixed 2026-11-12. The "Smaller things" list at the end was not worked through: dead code (`db/oldQueries.js`), the old license import, the legacy login path and `multipleStatements` (the SSE heartbeat was done); see `docs/status.md`.
+**Status: archived.** The top five findings were fixed 2026-11-12. Of the "Smaller things" at the end, the SSE heartbeat, the legacy login path, the dead code and `multipleStatements` (only the setup and migration scripts' own pool has it; Got Paid's query is one statement) were done by 2026-11-21; the license import was left as it is, since it works.
 
 A quick read of the backend core (`index.js`, `db/db.js`, middleware, routes,
 queries, auth services) and the frontend core (`utils/api.js`, `MainLayout`,

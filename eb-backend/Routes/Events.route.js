@@ -1,8 +1,6 @@
 const express = require("express");
 const { validTabId } = require("../Middleware/eventSource");
 const router = express.Router();
-// const ApiError = require("../utils/ApiError");
-// const { asyncHandler } = require("../Middleware");
 
 let clients = [];
 
