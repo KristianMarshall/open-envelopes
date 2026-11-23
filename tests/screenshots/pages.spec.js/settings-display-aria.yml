@@ -14,3 +14,31 @@
   - text: Row density
   - combobox "Row density": Compact
   - paragraph: The height of the rows in every table. Saved on this device only.
+  - region "Saved layouts":
+    - heading "Saved layouts" [level=3]
+    - paragraph: Tables remember their columns and charts their switches, on this device only. Tick the ones to put back to their defaults.
+    - checkbox "Dashboard table" [disabled]
+    - text: Dashboard table
+    - checkbox "Transactions table" [disabled]
+    - text: Transactions table
+    - checkbox "Envelope Transfer table" [disabled]
+    - text: Envelope Transfer table
+    - checkbox "Net Worth table" [disabled]
+    - text: Net Worth table
+    - checkbox "Portfolio holdings table" [disabled]
+    - text: Portfolio holdings table
+    - checkbox "Portfolio activity table" [disabled]
+    - text: Portfolio activity table
+    - checkbox "Budget Config table" [disabled]
+    - text: Budget Config table
+    - checkbox "Accounts table" [disabled]
+    - text: Accounts table
+    - checkbox "Vendors table" [disabled]
+    - text: Vendors table
+    - checkbox "Account Reports charts" [disabled]
+    - text: Account Reports charts
+    - checkbox "Net Worth chart" [disabled]
+    - text: Net Worth chart
+    - checkbox "Portfolio chart" [disabled]
+    - text: Portfolio chart
+    - button "Reset selected" [disabled]

@@ -73,6 +73,7 @@ import {
   transactionSpent,
 } from "./transactionChart";
 import { StateContext } from "../../Context";
+import { setAutoColumnVisibility } from "../../SavedLayouts/autoColumns";
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
 
@@ -311,20 +312,20 @@ function TransactionsGrid() {
 
   // A column that rows are grouped by is shown by MUI's grouping column, so
   // its own column hides while grouped (the Envelope column showed twice) and
-  // comes back when the grouping is removed (hidden ones, like Month, stay so)
+  // comes back when the grouping is removed (hidden ones, like Month, stay so
+  // unless the user chose to show them)
   // (MUI's useKeepGroupedColumnsHidden would show Month again after a chart
   // grouped by it)
   const groupedFieldsRef = useRef([]);
   const handleRowGroupingChange = (model) => {
-    const api = apiRef.current;
     groupedFieldsRef.current
-      .filter(
-        (field) => !model.includes(field) && !HIDDEN_COLUMNS.includes(field),
-      )
-      .forEach((field) => api.setColumnVisibility(field, true));
+      .filter((field) => !model.includes(field))
+      .forEach((field) =>
+        setAutoColumnVisibility(apiRef, field, !HIDDEN_COLUMNS.includes(field)),
+      );
     model
       .filter((field) => !groupedFieldsRef.current.includes(field))
-      .forEach((field) => api.setColumnVisibility(field, false));
+      .forEach((field) => setAutoColumnVisibility(apiRef, field, false));
     groupedFieldsRef.current = model;
   };
 
@@ -448,6 +449,7 @@ function TransactionsGrid() {
     },
     {
       field: "newRow",
+      hideable: false,
       headerName: "New Row",
       type: "boolean",
       width: 50,
@@ -513,6 +515,7 @@ function TransactionsGrid() {
         }
       >
         <StripedDataGrid
+          layoutId="transactions"
           apiRef={apiRef}
           height={chartOpen ? "100%" : undefined}
           chartsIntegration

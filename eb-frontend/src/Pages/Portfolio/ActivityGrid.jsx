@@ -29,6 +29,7 @@ import {
   deletePortfolioActivity,
   savePortfolioActivity,
 } from "../../Undo/resources/portfolioActivity";
+import { setAutoColumnVisibility } from "../../SavedLayouts/autoColumns";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import deleteGridRows from "../../utils/deleteGridRows";
 import { activityChanges, hasChanges } from "./activityChanges";
@@ -165,10 +166,11 @@ export default function ActivityGrid({
         value: accountID,
       });
     else api.deleteFilterItem({ id: "account" });
-    api.setColumnVisibility("portfolioAccountID", !accountID);
+    setAutoColumnVisibility(apiRef, "portfolioAccountID", !accountID);
   }, [apiRef, accountID]);
 
-  // Optional columns show while a row in view has a value
+  // Optional columns show while a row in view has a value, unless the user
+  // chose otherwise in the Columns panel
   const usedFields = OPTIONAL_FIELDS.filter((field) =>
     activities.some(
       (row) =>
@@ -178,7 +180,8 @@ export default function ActivityGrid({
   ).join();
   useEffect(() => {
     for (const field of OPTIONAL_FIELDS)
-        apiRef.current.setColumnVisibility(
+      setAutoColumnVisibility(
+        apiRef,
         field,
         usedFields.split(",").includes(field),
       );
@@ -293,6 +296,7 @@ export default function ActivityGrid({
   return (
     <>
       <StripedDataGrid
+        layoutId="portfolioActivity"
         apiRef={apiRef}
         getRowId={getRowId}
         rows={rows}

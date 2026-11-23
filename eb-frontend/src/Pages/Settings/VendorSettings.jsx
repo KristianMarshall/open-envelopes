@@ -115,6 +115,7 @@ export function VendorSettings() {
     },
     {
       field: "newRow",
+      hideable: false,
       headerName: "New Row",
       type: "boolean",
       width: 50,
@@ -140,6 +141,7 @@ export function VendorSettings() {
 
   return (
     <StripedDataGrid
+      layoutId="vendors"
       apiRef={apiRef}
       rows={vendors}
       columns={columns}

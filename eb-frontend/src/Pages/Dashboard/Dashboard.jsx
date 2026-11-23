@@ -359,6 +359,7 @@ export default function Dashboard() {
     <Grid container>
       <MonthSelector />
       <StripedDataGrid
+        layoutId="dashboard"
         apiRef={apiRef}
         rows={tableData}
         columns={columns}

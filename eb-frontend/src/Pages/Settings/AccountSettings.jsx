@@ -383,6 +383,7 @@ export function AccountSettings() {
   return (
     <>
       <StripedDataGrid
+        layoutId="accounts"
         isCellEditable={isCellEditable}
         apiRef={apiRef}
         rows={rows}
