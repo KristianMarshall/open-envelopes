@@ -958,6 +958,9 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     // An account that is there can't be created again under its ID, and only a
     // known one can be deleted
     await expectRefused(await send(request, "POST", "portfolio/accounts", { portfolioAccountID: 1, portfolioAccountName: "Again" }), /already exists/, "live ID");
+    // A starting balance needs the local date and can't be negative
+    await expectRefused(await send(request, "POST", "portfolio/accounts", { portfolioAccountName: "Rich", startingBalance: 100 }), /local date/, "balance without today");
+    await expectRefused(await send(request, "POST", "portfolio/accounts", { portfolioAccountName: "Poor", startingBalance: -5, today: "2022-12-20" }), /zero or more/, "negative balance");
     expect((await send(request, "DELETE", "portfolio/accounts", { portfolioAccountID: 999 })).status()).toBe(404);
     expect((await send(request, "DELETE", "portfolio/accounts", {})).status()).toBe(400);
     expect(await getJson(request, "portfolio/accounts")).toEqual(accounts);

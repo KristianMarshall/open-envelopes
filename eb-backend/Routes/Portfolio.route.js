@@ -76,7 +76,11 @@ router
   )
   .post(
     asyncHandler(async (req, res) => {
-      res.json(await portfolio.saveAccount(req.body, req.eventSourceID, true));
+      // `today` is the date of a starting balance's deposit
+      const today = req.body?.startingBalance ? localToday(req) : undefined;
+      res.json(
+        await portfolio.saveAccount(req.body, req.eventSourceID, true, today)
+      );
     })
   )
   .patch(

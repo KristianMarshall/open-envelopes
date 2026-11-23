@@ -6,6 +6,7 @@ import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { use, useRef, useState } from "react";
 import {
+  Box,
   Button,
   Checkbox,
   Dialog,
@@ -15,6 +16,7 @@ import {
   DialogTitle,
   Tooltip,
 } from "@mui/material";
+import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
@@ -84,6 +86,17 @@ function TableToolbar({ addAccount, isListView }) {
 
 // The kind of an account is only chosen when it is added
 const KIND_TOOLTIP = "An account's kind can't change once it has history.";
+
+const STARTING_BALANCE_TOOLTIP =
+  "An investment account's starting balance is a Deposit; edit it in the Portfolio.";
+
+// A saved account's kind can't change, and a saved investment account's
+// starting balance is a Deposit. (MUI reads this from the grid, not a column.)
+const isCellEditable = ({ row, field }) => {
+  if (field === "investment") return Boolean(row.newRow);
+  if (field === "startingBalance") return !row.investment || Boolean(row.newRow);
+  return true;
+};
 
 export function AccountSettings() {
   const {
@@ -198,9 +211,16 @@ export function AccountSettings() {
     const response = await fetchWrapper({
       method: row.newRow ? "POST" : "PATCH",
       url: "portfolio/accounts",
-      body: investmentBody(row),
+      // A new account's starting balance becomes a Deposit dated today
+      body: row.newRow
+        ? {
+            ...investmentBody(row),
+            startingBalance: row.startingBalance || undefined,
+            today: DateTime.now().toISODate(),
+          }
+        : investmentBody(row),
     });
-    // An investment account has no starting balance
+    // The balance is a Deposit now, not a field of the account
     const saved = { ...row, startingBalance: undefined };
     if (row.newRow) {
       saved.newRow = false;
@@ -276,35 +296,21 @@ export function AccountSettings() {
       },
     },
     {
-      field: "investment",
-      headerName: "Investment",
-      type: "boolean",
-      sortable: false,
-      width: 100,
-      editable: true,
-      isCellEditable: (params) => Boolean(params.row.newRow),
-      // Read-only once saved, with a reason
-      renderCell: (params) => (
-        <Tooltip title={params.row.newRow ? "" : KIND_TOOLTIP}>
-          <span>
-            <Checkbox
-              checked={Boolean(params.value)}
-              disabled
-              size="small"
-              slotProps={{ input: { "aria-label": "Investment account" } }}
-            />
-          </span>
-        </Tooltip>
-      ),
-    },
-    {
       field: "startingBalance",
       headerName: "Starting Balance",
       ...currencyColumn,
       width: 150,
       sortable: false,
-      // Investment accounts have none
-      isCellEditable: (params) => !params.row.investment,
+      // A new investment account's becomes a Deposit; a saved one has none
+      // here (the deposit is edited in the Portfolio)
+      renderCell: (params) =>
+        params.row.investment && !params.row.newRow ? (
+          <Tooltip title={STARTING_BALANCE_TOOLTIP}>
+            <Box sx={{ width: "100%", height: "100%" }} />
+          </Tooltip>
+        ) : (
+          params.formattedValue
+        ),
       preProcessEditCellProps: (params) => {
         const hasError =
           Boolean(params.props.value) &&
@@ -319,6 +325,27 @@ export function AccountSettings() {
       sortable: false,
       width: 100,
       editable: true,
+    },
+    {
+      field: "investment",
+      headerName: "Investment",
+      type: "boolean",
+      sortable: false,
+      width: 100,
+      editable: true,
+      // Read-only once saved, with a reason
+      renderCell: (params) => (
+        <Tooltip title={params.row.newRow ? "" : KIND_TOOLTIP}>
+          <span>
+            <Checkbox
+              checked={Boolean(params.value)}
+              disabled
+              size="small"
+              slotProps={{ input: { "aria-label": "Investment account" } }}
+            />
+          </span>
+        </Tooltip>
+      ),
     },
     {
       field: "netWorthName",
@@ -356,6 +383,7 @@ export function AccountSettings() {
   return (
     <>
       <StripedDataGrid
+        isCellEditable={isCellEditable}
         apiRef={apiRef}
         rows={rows}
         columns={columns}

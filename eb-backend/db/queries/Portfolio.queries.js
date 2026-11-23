@@ -195,13 +195,14 @@ async function loadMarketData(date, connection) {
  * the portfolioAccountID of a deleted one brings that one back (undoing a
  * delete), under the name sent, else its old name.
  */
-async function saveAccount(body, source, isNew) {
+async function saveAccount(body, source, isNew, today) {
   const account = pickColumns(body, accountColumns, {
     required: isNew ? ["portfolioAccountName"] : [],
   });
   if (isNew) {
     const deleted = await deletedAccount(body);
-    if (!deleted) return tableInsert("portfolioAccount", account, source);
+    // A restore never deposits: the first save's deposit is still there
+    if (!deleted) return insertAccount(account, body.startingBalance, today, source);
     const result = await tableUpdate(
       "portfolioAccount",
       {
@@ -231,6 +232,33 @@ async function saveAccount(body, source, isNew) {
     "portfolioAccountID",
     source
   );
+}
+
+/**
+ * Adds an account and, for a starting balance above zero, a deposit of it
+ * dated `today`, in one transaction (a refused deposit leaves no account).
+ * Blank, null or 0 means no deposit.
+ */
+async function insertAccount(account, startingBalance, today, source) {
+  const balance = startingBalance ? decimal(10, 2)(startingBalance, "Starting balance") : 0;
+  if (balance < 0)
+    throw new ApiError(400, "Enter a starting balance of zero or more.");
+  if (!balance) return tableInsert("portfolioAccount", account, source);
+
+  let result;
+  await transactionWrapper(async (connection) => {
+    result = await tableInsert("portfolioAccount", account, source, connection);
+    const deposit = {
+      portfolioAccountID: result.insertId,
+      activityDate: today,
+      activityType: "deposit",
+      activityAmount: balance,
+      activityMemo: "Starting balance",
+    };
+    await prepareActivity(deposit, deposit, undefined, connection);
+    await tableInsert("portfolioActivity", deposit, source, connection);
+  });
+  return result;
 }
 
 // What a deleted account's name ends with: " (deleted)", " (deleted 2)", ...
