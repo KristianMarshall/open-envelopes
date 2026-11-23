@@ -30,7 +30,7 @@ export function ActivityTypeChip({ type }) {
 export function BudgetChip() {
   return (
     <Tooltip title={BUDGET_ROW_TOOLTIP}>
-      <Chip label="Budget" size="small" sx={{ ml: 0.5 }} />
+      <Chip label="Budget" size="small" />
     </Tooltip>
   );
 }

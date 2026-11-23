@@ -101,14 +101,9 @@ export function activityColumns(
       headerName: "Type",
       type: "singleSelect",
       valueOptions: typeOptions,
-      width: 190,
+      width: 125,
       editable: true,
-      renderCell: ({ row, value }) => (
-        <>
-          <ActivityTypeChip type={value} />
-          {isBudgetRow(row) && <BudgetChip />}
-        </>
-      ),
+      renderCell: ({ value }) => <ActivityTypeChip type={value} />,
     },
     {
       field: "securityID",
@@ -120,6 +115,9 @@ export function activityColumns(
       // Room for "XEQT.TO" beside the edit cell's clear and open buttons
       width: 160,
       editable: true,
+      // A budget row has no security, so its chip takes the empty cell
+      renderCell: ({ row, formattedValue }) =>
+        isBudgetRow(row) ? <BudgetChip /> : formattedValue,
       renderEditCell: (params) => <SymbolEditCell {...params} />,
     },
     {

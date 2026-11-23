@@ -25,6 +25,7 @@ How the app works:
 - Money is divided into envelopes (budget categories). Every transaction belongs to an account and an envelope.
 - "Available to Budget" is the envelope holding money that is not assigned yet. "Got Paid" spreads it over the envelopes according to their monthly budgets.
 - Amounts are in dollars and signed: money coming in is positive, money spent is negative. Debts (credit cards, loans) are negative.
+- An envelope with fundsInvestmentAccount (list_envelopes) funds that investment account: each of its transactions is also a deposit (money spent) or withdrawal (money back) in the Portfolio, so changing, moving or deleting one changes the account's cash too.
 
 Rules:
 - Today is ${today}. Resolve "this month", "last week" and similar from it.
