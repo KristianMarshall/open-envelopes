@@ -282,7 +282,7 @@ same). Not in v1; until then a split can't be entered correctly.
 
 Gathered from trying the page; to be built together once the feedback is in.
 
-1. **A typed amount works out the rest instead of showing "edited".** On a USD
+1. **Done.** **A typed amount works out the rest instead of showing "edited".** On a USD
    trade it sets the rate (CAD amount / (shares x price +- fee)), which is the
    broker's own rate with its conversion spread in it (the sample below: CAD
    49.63 for USD 34.99 is 1.4184, Questrade's "1 CAD = 0.7050 USD"). On a CAD
@@ -296,11 +296,11 @@ Gathered from trying the page; to be built together once the feedback is in.
    (renamed "X (deleted)"): a new account with the old name starts empty
    instead of bringing back the old one and its history. Undo still restores
    by ID.
-3. **Toolbar:** "Add a security" becomes the last entry of the Symbol cell's
+3. **Done.** **Toolbar:** "Add a security" becomes the last entry of the Symbol cell's
    list (when the search finds nothing or is down), "Set a closing price" a
    row action on a holding; the toolbar keeps the account picker, Refresh and
    Settings.
-4. **Live amount in the grid:** a row being edited shows what Amount (CAD)
+4. **Done.** **Live amount in the grid:** a row being edited shows what Amount (CAD)
    works out to as the fields change (the phone dialog already does).
 5. **Done** (every grid, in `StripedDataGrid`). **Escape on a new unsaved row** leaves an empty row until a reload (nothing
    is saved). Check Envelope Transfer, which adds rows the same way.
