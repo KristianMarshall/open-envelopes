@@ -17,12 +17,14 @@ Last updated 2026-11-22 (v2.23.0). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
+- **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
+- **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
 - **The assistant knows the page you're on and your screen.** Today it can't tell which page is open or whether it's a phone. With that it could chart or filter the open page's grid when there's room (or offer to move you there, on your OK), and keep everything inline in the chat on a phone, where the panel covers the page.
 - **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section waits until that page stops changing).
-- **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
+- **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 
 ## Parked
 
@@ -31,15 +33,15 @@ Last updated 2026-11-22 (v2.23.0). One place for what is open; the history is in
 
 ## Done (newest first)
 
-| Version      | What                                                                                                    | Doc                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 2.22.x       | Portfolio tracker; formulas in Budget Config; charts from the Transactions grid | [portfolio](plans/portfolio-tracker.md), [formulas](plans/budget-config-formulas.md), [charts](plans/grid-charts.md) |
-| 2.21.0       | Passkey-first sign-in (usernameless, autofill), legacy login removed; Settings > Users with invite and reset links, your passkeys; Budget Config list view; abbreviated token counts | [login-and-users](features/login-and-users.md), [list-view](features/list-view.md) |
-| 2.20.x       | First-time setup with the assistant; delete envelope groups; long chats keep working                    | [setup guide](features/assistant/setup-guide.md)                            |
-| 2.19.x       | Self-hosting (compose, setup script, README, guide); images and CSV in the assistant; Approve all       | [self-hosting](ops/self-hosting.md), [images](features/assistant/images.md) |
-| 2.18.x       | Assistant panel polish, drawer beside the page, QA fixes                                                | [panel polish](features/assistant/panel-polish.md)                          |
-| 2.12 to 2.18 | Budget assistant: read tools, approved writes, MCP and OAuth, providers, memory, undo, views and charts | [plan](features/assistant/plan.md)                                          |
-| 2.16, 2.17   | Global undo and redo                                                                                    | [global-undo](features/global-undo.md)                                      |
-| 2.10, 2.11   | Bulk delete, fill handle and paste, list view on phones                                                 | [bulk-edit](features/bulk-edit.md), [list-view](features/list-view.md)      |
-| 2.9.0        | Got Paid rework, monthly budgets, known-issues batch                                                    | [got-paid](features/got-paid-rework.md)                                     |
-| 2.8.0        | Faster e2e tests (parallel read-only projects, tags, 7 devices)                                         | [test-speedup](features/test-speedup.md)                                    |
+| Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.22.x       | Portfolio tracker; formulas in Budget Config; charts from the Transactions grid                                                                                                      | [portfolio](plans/portfolio-tracker.md), [formulas](plans/budget-config-formulas.md), [charts](plans/grid-charts.md) |
+| 2.21.0       | Passkey-first sign-in (usernameless, autofill), legacy login removed; Settings > Users with invite and reset links, your passkeys; Budget Config list view; abbreviated token counts | [login-and-users](features/login-and-users.md), [list-view](features/list-view.md)                                   |
+| 2.20.x       | First-time setup with the assistant; delete envelope groups; long chats keep working                                                                                                 | [setup guide](features/assistant/setup-guide.md)                                                                     |
+| 2.19.x       | Self-hosting (compose, setup script, README, guide); images and CSV in the assistant; Approve all                                                                                    | [self-hosting](ops/self-hosting.md), [images](features/assistant/images.md)                                          |
+| 2.18.x       | Assistant panel polish, drawer beside the page, QA fixes                                                                                                                             | [panel polish](features/assistant/panel-polish.md)                                                                   |
+| 2.12 to 2.18 | Budget assistant: read tools, approved writes, MCP and OAuth, providers, memory, undo, views and charts                                                                              | [plan](features/assistant/plan.md)                                                                                   |
+| 2.16, 2.17   | Global undo and redo                                                                                                                                                                 | [global-undo](features/global-undo.md)                                                                               |
+| 2.10, 2.11   | Bulk delete, fill handle and paste, list view on phones                                                                                                                              | [bulk-edit](features/bulk-edit.md), [list-view](features/list-view.md)                                               |
+| 2.9.0        | Got Paid rework, monthly budgets, known-issues batch                                                                                                                                 | [got-paid](features/got-paid-rework.md)                                                                              |
+| 2.8.0        | Faster e2e tests (parallel read-only projects, tags, 7 devices)                                                                                                                      | [test-speedup](features/test-speedup.md)                                                                             |
