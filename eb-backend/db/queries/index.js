@@ -5,6 +5,7 @@ const vendorTable = require("./Vendor.queries.js");
 const catTransferTable = require("./CategoryTransfer.queries.js");
 const netWorthTable = require("./NetWorth.queries.js");
 const netWorthCategoryTable = require("./NetWorthCategory.queries.js");
+const portfolioFunding = require("./PortfolioFunding.queries.js");
 const dashboard = require("./Dashboard.queries.js");
 const reports = require("./Reports.queries.js");
 const settings = require("./Settings.queries.js");
@@ -31,6 +32,7 @@ module.exports = {
   assistantConversationTable,
   assistantMemoryTable,
   assistantAttachmentTable,
+  portfolioFunding,
   dashboard,
   reports,
   settings,

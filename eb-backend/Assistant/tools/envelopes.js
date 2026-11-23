@@ -19,13 +19,17 @@ module.exports = [
       "(budget as a monthly amount) and balance, all in dollars. A positive " +
       "balance is money available to spend in that envelope. 'Available to " +
       "Budget' (ID 1) holds money not yet given to an envelope. Hidden " +
-      "envelopes are flagged hidden: true.",
+      "envelopes are flagged hidden: true. fundsInvestmentAccount names the " +
+      "investment account an envelope funds, if any.",
     input: z.object({}),
     readOnly: true,
     run: async () =>
       (await categoryTable.getEnvelopes()).map((envelope) => ({
         categoryID: envelope.categoryID,
         name: envelope.categoryName,
+        ...(envelope.fundsInvestmentAccount && {
+          fundsInvestmentAccount: envelope.fundsInvestmentAccount,
+        }),
         group: envelope.catGroupName,
         hidden: Boolean(envelope.categoryHidden),
         budget: envelope.categoryBudget,

@@ -82,19 +82,22 @@ function getCategories() {
 /**
  * Every envelope that isn't deleted, with its group, budget, frequency, the
  * budget as a monthly amount (the app's rule: budget * timeOpLength / 12, no
- * frequency means monthly) and its balance. Leaves out the built-in Account
- * Transfer; includes Available to Budget.
+ * frequency means monthly), its balance and the investment account it funds,
+ * if any. Leaves out the built-in Account Transfer; includes Available to
+ * Budget.
  */
 function getEnvelopes() {
   return querySql(`SELECT c.categoryID, c.categoryName, g.catGroupName,
                           c.categoryHidden, c.categoryBudget,
                           f.timeOpName AS frequency,
                           ROUND(COALESCE(c.categoryBudget, 0) * COALESCE(f.timeOpLength, 12) / 12, 2) AS monthlyBudget,
-                          COALESCE(cB.Balance, 0) AS balance
+                          COALESCE(cB.Balance, 0) AS balance,
+                          p.portfolioAccountName AS fundsInvestmentAccount
                    FROM category c
                    LEFT JOIN catGroup g ON g.catGroupID = c.catGroupID
                    LEFT JOIN timeOptions f ON f.timeOpID = c.timeOpID
                    LEFT JOIN CategoryBalance cB ON cB.categoryID = c.categoryID
+                   LEFT JOIN portfolioAccount p ON p.fundingCategoryID = c.categoryID
                    WHERE c.categoryDeleted = 0 AND c.categoryID <> 2
                    ORDER BY c.catGroupID, c.categoryID;`);
 }
@@ -142,8 +145,30 @@ async function createCategory(category, triggeringSessionID) {
   return tableInsert(categoryTableName, category, triggeringSessionID);
 }
 
-function updateCategory(category, triggeringSessionID) {
+/**
+ * Refuses a change that would delete an investment account's funding envelope.
+ *
+ * @throws {ApiError} 400 when the envelope funds an account.
+ */
+async function assertNotFunding(categoryID) {
+  const [funded] = await querySql(
+    `SELECT c.categoryName, p.portfolioAccountName
+     FROM portfolioAccount p
+     JOIN ${categoryTableName} c ON c.categoryID = p.fundingCategoryID
+     WHERE p.fundingCategoryID = ?;`,
+    [categoryID]
+  );
+  if (funded)
+    throw new ApiError(
+      400,
+      `${funded.categoryName} funds ${funded.portfolioAccountName}. Unlink it in Settings > Accounts first.`
+    );
+}
+
+async function updateCategory(category, triggeringSessionID) {
   parseId(category?.categoryID, "Invalid category ID provided.");
+  // A PATCH can set the flag too, which would skip deleteCategory's check
+  if (category.categoryDeleted) await assertNotFunding(category.categoryID);
   return tableUpdate(
     categoryTableName,
     category,
@@ -158,6 +183,9 @@ function getCategoryGroups() {
 
 async function deleteCategory(body, triggeringSessionID) {
   const categoryID = parseId(body?.id, "Invalid category ID provided.");
+  // First: below, the balance may move, and a foreign-key refusal (which this
+  // link would cause) turns into a soft delete
+  await assertNotFunding(categoryID);
   const moveBalance = body.moveBalance;
 
   //Check category balance

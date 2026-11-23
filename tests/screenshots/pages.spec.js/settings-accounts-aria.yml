@@ -59,7 +59,7 @@
         - gridcell
         - gridcell "Delete":
           - button "Delete"
-      - row "RRSP An investment account's starting balance is a Deposit; edit it in the Portfolio. no An account's kind can't change once it has history. Net Worth link Delete":
+      - row "RRSP An investment account's starting balance is a Deposit; edit it in the Portfolio. no An account's kind can't change once it has history. Net Worth link Funding envelope Delete":
         - gridcell "RRSP"
         - gridcell "An investment account's starting balance is a Deposit; edit it in the Portfolio."
         - gridcell "no":
@@ -67,10 +67,11 @@
         - gridcell "An account's kind can't change once it has history.":
           - checkbox "Investment account" [checked] [disabled]
         - gridcell
-        - gridcell "Net Worth link Delete":
+        - gridcell "Net Worth link Funding envelope Delete":
           - button "Net Worth link"
+          - button "Funding envelope"
           - button "Delete"
-      - row "TFSA An investment account's starting balance is a Deposit; edit it in the Portfolio. no An account's kind can't change once it has history. Net Worth link Delete":
+      - row "TFSA An investment account's starting balance is a Deposit; edit it in the Portfolio. no An account's kind can't change once it has history. Net Worth link Funding envelope Delete":
         - gridcell "TFSA"
         - gridcell "An investment account's starting balance is a Deposit; edit it in the Portfolio."
         - gridcell "no":
@@ -78,8 +79,9 @@
         - gridcell "An account's kind can't change once it has history.":
           - checkbox "Investment account" [checked] [disabled]
         - gridcell
-        - gridcell "Net Worth link Delete":
+        - gridcell "Net Worth link Funding envelope Delete":
           - button "Net Worth link"
+          - button "Funding envelope"
           - button "Delete"
   - paragraph: 1–6 of 6
   - button "Go to previous page" [disabled]

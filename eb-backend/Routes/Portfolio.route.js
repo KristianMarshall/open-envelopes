@@ -1,7 +1,8 @@
 // The Portfolio API (/api/portfolio/*): the page's snapshot and the Accounts
 // panel's balances, investment accounts, securities, activities, price
-// search, refresh and manual prices, and the Net Worth link. Writes that
-// change a value (activities, prices) then sync the linked Net Worth items.
+// search, refresh and manual prices, the Net Worth link and the funding
+// envelope. Writes that change a value (activities, prices, the funding
+// envelope) then sync the linked Net Worth items.
 const router = require("express").Router();
 const { DateTime } = require("luxon");
 const { asyncHandler } = require("../Middleware");
@@ -9,6 +10,7 @@ const { parseId, parseIdList, parseISODate } = require("../utils/common");
 const ApiError = require("../utils/ApiError");
 const portfolio = require("../db/queries/Portfolio.queries");
 const netWorth = require("../db/queries/PortfolioNetWorth.queries");
+const { portfolioFunding } = require("../db/queries");
 const {
   refreshPrices,
   saveManualPrice,
@@ -218,6 +220,50 @@ router
   .delete(
     asyncHandler(async (req, res) => {
       res.json(await netWorth.unlink(accountID(req), req.eventSourceID));
+    })
+  );
+
+// --- The funding envelope ---------------------------------------------------
+
+const FUNDING_PATH = "/portfolio/accounts/:id/funding";
+
+router.get(
+  `${FUNDING_PATH}/preview`,
+  asyncHandler(async (req, res) => {
+    res.json(
+      await portfolioFunding.previewFunding(
+        accountID(req),
+        parseId(req.query.categoryID, "Choose an envelope.")
+      )
+    );
+  })
+);
+
+// Linking or unlinking changes the account's cash history, so its Net Worth
+// entries follow
+router
+  .route(FUNDING_PATH)
+  .put(
+    asyncHandler(async (req, res) => {
+      const today = localToday(req);
+      const result = await portfolioFunding.linkFunding(
+        accountID(req),
+        parseId(req.body?.categoryID, "Choose an envelope."),
+        req.eventSourceID
+      );
+      await netWorth.syncLinked(today, req.eventSourceID);
+      res.json(result);
+    })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      const today = localToday(req);
+      const result = await portfolioFunding.unlinkFunding(
+        accountID(req),
+        req.eventSourceID
+      );
+      await netWorth.syncLinked(today, req.eventSourceID);
+      res.json(result);
     })
   );
 

@@ -7367,3 +7367,180 @@ test.describe("saved layouts", { tag: "@saved-layouts" }, () => {
     await expect(header(page, "vendorID")).toBeVisible();
   });
 });
+
+// An envelope funds an investment account: its transactions are the account's
+// deposits and withdrawals. Each test adds its own envelope, account and
+// transactions and removes them again.
+test.describe("funding envelope", { tag: "@portfolio" }, () => {
+  const today = TEST_NOW.slice(0, 10);
+  const cardOf = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const fundingPath = (accountID) => `portfolio/accounts/${accountID}/funding`;
+
+  async function call(request, method, path, data) {
+    const response = await request.fetch(`/api/${path}`, { method, data });
+    expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+    return response.json();
+  }
+
+  async function refused(request, method, path, data, pattern) {
+    const response = await request.fetch(`/api/${path}`, { method, data });
+    expect(response.status(), `${method} ${path}`).toBe(400);
+    expect((await response.json()).error).toMatch(pattern);
+  }
+
+  // $500 into the account and $100 back out of it, in November
+  async function addFunding(request, name) {
+    const { insertId: categoryID } = await call(request, "POST", "category", {
+      categoryName: `${name} envelope`,
+      catGroupID: 4,
+      timeOpID: 2,
+    });
+    const { insertId: accountID } = await call(request, "POST", "portfolio/accounts", {
+      portfolioAccountName: `${name} account`,
+    });
+    const addTransaction = async (transactionDate, transactionAmt) =>
+      (
+        await call(request, "POST", "transaction", {
+          transactionDate,
+          transactionAmt,
+          categoryID,
+          accountID: 1,
+          transactionPending: 0,
+        })
+      ).insertId;
+    const deposit = await addTransaction("2022-11-10", -500);
+    const withdrawal = await addTransaction("2022-11-20", 100);
+    return { categoryID, accountID, deposit, withdrawal };
+  }
+
+  async function removeFunding(request, { categoryID, accountID }, transactionIDs) {
+    await call(request, "DELETE", fundingPath(accountID), { today });
+    await call(request, "DELETE", "transaction", { ids: transactionIDs });
+    await call(request, "DELETE", "category", { id: categoryID });
+    await call(request, "DELETE", "portfolio/accounts", { portfolioAccountID: accountID });
+  }
+
+  const accountOn = async (request, accountID) =>
+    (await call(request, "GET", `portfolio?date=${today}`)).accounts.find(
+      (account) => account.portfolioAccountID === accountID,
+    );
+
+  test("an envelope's transactions are the account's cash, read-only in the Portfolio", async ({ page, request }) => {
+    test.slow();
+    const added = await addFunding(request, "Funding");
+    const { categoryID, accountID, deposit, withdrawal } = added;
+
+    // The dialog says what linking will do, and offers no built-in envelope
+    await page.goto("/settings/accounts");
+    const settingsRow = cardOf(page, `investment-${accountID}`);
+    await settingsRow.getByRole("button", { name: "Funding envelope" }).click();
+    let dialog = page.getByRole("dialog", { name: "Funding envelope: Funding account" });
+    const envelope = dialog.getByRole("combobox", { name: "Envelope" });
+    await expect(envelope.getByRole("option", { name: "Available to Budget" })).toHaveCount(0);
+    await expect(envelope.getByRole("option", { name: "Account Transfer" })).toHaveCount(0);
+    await envelope.selectOption({ label: "Funding envelope" });
+    await expect(dialog).toContainText("2 transactions, Nov 2022: $500.00 in, $100.00 out.");
+    const linked = waitForApi(page, "PUT", fundingPath(accountID));
+    await dialog.getByRole("button", { name: "Confirm link" }).click();
+    await linked;
+    await expect(dialog).toBeHidden();
+    expect(await accountOn(request, accountID)).toMatchObject({ cash: 400, value: 400 });
+
+    // Another account can't take it, and neither side can be deleted
+    await refused(request, "PUT", fundingPath(1), { categoryID, today }, /already funds Funding account/);
+    await refused(request, "DELETE", "category", { id: categoryID, moveBalance: true }, /funds Funding account/);
+    await refused(request, "DELETE", "portfolio/accounts", { portfolioAccountID: accountID }, /funding envelope/);
+
+    // A Net Worth link gets November's value from the transactions
+    const item = await call(request, "POST", "networth/category", {
+      netWorthCatName: "Funding item",
+      netWorthCatType: "asset",
+    });
+    const itemID = item.insertId;
+    const linkPath = `portfolio/accounts/${accountID}/net-worth`;
+    const { token } = await call(request, "POST", `${linkPath}/preview`, { netWorthCatID: itemID, today });
+    await call(request, "PUT", linkPath, { netWorthCatID: itemID, today, token });
+    const november = async () =>
+      (await call(request, "GET", "networth")).find(
+        (entry) => entry.netWorthCatID === itemID && entry.netWorthDate === "2022-11-30",
+      );
+    expect((await november()).netWorthAmt).toBe(400);
+
+    // Budget rows: the chip, and nothing opens them for editing
+    await page.goto(`/portfolio?account=${accountID}`);
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    const depositRow = cardOf(page, `budget-${deposit}`);
+    const withdrawalRow = cardOf(page, `budget-${withdrawal}`);
+    await expect(depositRow).toContainText("Deposit");
+    await expect(depositRow).toContainText("Budget");
+    await expect(depositRow).toContainText("$500.00");
+    await expect(withdrawalRow).toContainText("Withdrawal");
+    await expect(depositRow.getByRole("checkbox")).toBeDisabled();
+    await expect(depositRow.getByRole("button")).toHaveCount(0);
+    const amountCell = depositRow.locator('[data-field="activityAmount"]');
+    await amountCell.dblclick();
+    await page.keyboard.press("Enter");
+    await expect(depositRow.getByRole("textbox")).toHaveCount(0);
+
+    // A change in the budget reaches the open grid and Net Worth
+    await call(request, "PATCH", "transaction", { transactionID: deposit, transactionAmt: -600 });
+    await expect(depositRow).toContainText("$600.00");
+    expect((await november()).netWorthAmt).toBe(500);
+    await call(request, "DELETE", "transaction", { id: withdrawal });
+    await expect(withdrawalRow).toHaveCount(0);
+    expect((await november()).netWorthAmt).toBe(600);
+
+    // Unlinking: the cash and its Net Worth entries go, the transaction stays
+    await page.goto("/settings/accounts");
+    await settingsRow.getByRole("button", { name: "Funding envelope" }).click();
+    dialog = page.getByRole("dialog", { name: "Funding envelope: Funding account" });
+    await expect(dialog).toContainText("Funded by the envelope Funding envelope");
+    await dialog.getByRole("button", { name: "Unlink" }).click();
+    await expect(dialog).toContainText("will lose this cash history");
+    const unlinked = waitForApi(page, "DELETE", fundingPath(accountID));
+    await dialog.getByRole("button", { name: "Confirm unlink" }).click();
+    await unlinked;
+    await expect(dialog).toBeHidden();
+    expect((await accountOn(request, accountID)).cash).toBe(0);
+    expect(await november()).toBeUndefined();
+    const { activities } = await call(request, "GET", "portfolio");
+    expect(activities.filter((row) => row.portfolioAccountID === accountID)).toEqual([]);
+
+    await call(request, "DELETE", linkPath);
+    await call(request, "DELETE", "networth/category", { id: itemID });
+    await removeFunding(request, added, [deposit]);
+  });
+
+  test.describe("on a phone", () => {
+    const { DEVICES } = require("../support/devices.cjs");
+    const cover = DEVICES.find((device) => device.name === "cover");
+    test.use({
+      viewport: { width: cover.width, height: cover.height },
+      isMobile: true,
+      hasTouch: true,
+    });
+
+    test("a budget card can't be edited, and the account's dialog shows the link", async ({ page, request }) => {
+      const added = await addFunding(request, "Phone funding");
+      const { categoryID, accountID, deposit, withdrawal } = added;
+      await call(request, "PUT", fundingPath(accountID), { categoryID, today });
+
+      await page.goto(`/portfolio?account=${accountID}`);
+      await page.getByRole("tab", { name: /^Activity/ }).tap();
+      const card = cardOf(page, `budget-${deposit}`);
+      await expect(card).toContainText("Budget");
+      await card.tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+
+      await page.goto("/settings/accounts");
+      await cardOf(page, `investment-${accountID}`).tap();
+      const editDialog = page.getByRole("dialog", { name: "Edit account" });
+      await editDialog.getByRole("button", { name: "Funding envelope" }).tap();
+      await expect(
+        page.getByRole("dialog", { name: "Funding envelope: Phone funding account" }),
+      ).toContainText("Funded by the envelope Phone funding envelope");
+
+      await removeFunding(request, added, [deposit, withdrawal]);
+    });
+  });
+});

@@ -22,9 +22,10 @@ const blankBalance = (row) => (row?.startingBalance == null ? undefined : null);
  * latter's becomes a Deposit). `onSave(values)` saves (`values` has
  * `accountName`, `accountHidden`, `investment` and, for a budget account,
  * `startingBalance`), `onDelete(row)` deletes, `onLink(row)` opens the Net
- * Worth link of a saved investment account.
+ * Worth link and `onFunding(row)` the funding envelope of a saved investment
+ * account.
  */
-export default function AccountEditDialog({ row, onSave, onDelete, onLink, onClose }) {
+export default function AccountEditDialog({ row, onSave, onDelete, onLink, onFunding, onClose }) {
   const isNew = row === null;
   const [name, setName] = useState(row?.accountName ?? "");
   const [investment, setInvestment] = useState(Boolean(row?.investment));
@@ -113,6 +114,11 @@ export default function AccountEditDialog({ row, onSave, onDelete, onLink, onClo
       {row?.investment && (
         <Button type="button" variant="outlined" onClick={() => onLink(row)}>
           Net Worth link
+        </Button>
+      )}
+      {row?.investment && (
+        <Button type="button" variant="outlined" onClick={() => onFunding(row)}>
+          Funding envelope
         </Button>
       )}
     </RowEditDialog>

@@ -12,7 +12,8 @@ import { DateTime } from "luxon";
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 import { ACTIVITY_TYPES } from "./activityFields";
-import { ActivityTypeChip, RateCell } from "./PortfolioCards";
+import { isBudgetRow } from "./budgetRows";
+import { ActivityTypeChip, BudgetChip, RateCell } from "./PortfolioCards";
 import {
   formatOwnCurrency,
   formatShares,
@@ -48,7 +49,7 @@ const compareActivities = (_a, _b, paramsA, paramsB) => {
     String(toISODate(a.activityDate)).localeCompare(
       String(toISODate(b.activityDate)),
     ) ||
-    a.activityID - b.activityID
+    (a.activityID ?? 0) - (b.activityID ?? 0)
   );
 };
 
@@ -114,6 +115,9 @@ export function activityColumns(
       // Room for "XEQT.TO" beside the edit cell's clear and open buttons
       width: 160,
       editable: true,
+      // A budget row has no security, so its chip takes the empty cell
+      renderCell: ({ row, formattedValue }) =>
+        isBudgetRow(row) ? <BudgetChip /> : formattedValue,
       renderEditCell: (params) => <SymbolEditCell {...params} />,
     },
     {

@@ -1,15 +1,15 @@
 # Status
 
-Last updated 2026-11-22 (v2.22.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-22 (v2.23.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **Portfolio tracker**: on `master` (2.22.2). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync. Activities are entered inline (a trade's CAD amount works itself out from shares, price, fee and the day's USD/CAD rate; a typed amount works out the rate or fee, live while editing), and investment accounts are rows in Settings > Accounts with an Investment box; the page shows in the sidebar once one exists. The value chart has a lines/stacked switch and a brush that shows the change over a dragged span. First milestone: match a Questrade statement (the user's check). No budget transaction link in v1. What's left is the plan's "Left to do". [plan](plans/portfolio-tracker.md)
+- **Portfolio tracker**: on `master` (2.22.2). CAD cash ledger, CAD/USD securities, saved Yahoo prices, month-end Net Worth sync. Activities are entered inline (a trade's CAD amount works itself out from shares, price, fee and the day's USD/CAD rate; a typed amount works out the rate or fee, live while editing), and investment accounts are rows in Settings > Accounts with an Investment box; the page shows in the sidebar once one exists. The value chart has a lines/stacked switch and a brush that shows the change over a dragged span. First milestone: match a Questrade statement (the user's check). What's left is the plan's "Left to do". [plan](plans/portfolio-tracker.md)
 - **Formulas in Budget Config**: on `master` (2.22.2). The QA pass is done: a first `=` gets the formula editor, no `NaN`, the rows scroll under the formula bar, and the phone dialog keeps, shows and takes a formula. One question for the user (references on a phone), then `GROUP()`, the delete warning, formulas on the Dashboard, saving results changed from another tab. [plan](plans/budget-config-formulas.md)
 - **Charts from the Transactions grid**, and the assistant reaching for charts and grid views instead of listing numbers: on `master` (2.22.2). The feedback is done: the grid keeps five rows under the chart, a Reset view button, the panel's headings in dark mode, the grouped column no longer shows twice. Left: the charts panel is cramped on the inner screen (needs a look on the Fold). [plan](plans/grid-charts.md)
-- **Saved table and chart layouts,** per device: columns (widths, order, hidden, pinned) and chart switches, with a reset per table in Settings > Display. Merged on local `dev`, not pushed yet. [plan](plans/saved-layouts.md)
-- **Investment accounts: a starting balance** (a Deposit), and the Investment box beside Hidden. Merged on local `dev`, not pushed yet. [plan](plans/saved-layouts.md)
-- **Budget to Portfolio transfers:** an envelope funds an investment account, and its transactions show as cash in the Portfolio. Being built on `feature/portfolio-transfers`, whose branch holds the plan (`docs/plans/budget-portfolio-transfers.md`). [Portfolio plan](plans/portfolio-tracker.md)
+- **Saved table and chart layouts,** per device: columns (widths, order, hidden, pinned) and chart switches, with a reset per table in Settings > Display. On `dev` (2.23.0), to try on the Fold. [design](features/saved-layouts.md)
+- **Investment accounts: a starting balance** (a Deposit), and the Investment box beside Hidden. On `dev` (2.23.0). [design](features/saved-layouts.md)
+- **Budget to Portfolio transfers:** an envelope funds an investment account, and its transactions show as cash in the Portfolio. On `dev` (2.23.0), for the user to try with their real envelope. [design](features/budget-portfolio-transfers.md)
 
 ## Next (agreed or obvious, not started)
 

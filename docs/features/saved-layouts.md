@@ -1,6 +1,6 @@
 # Saved table and chart layouts
 
-**Status: phases 1 to 5 built on `feature/saved-layouts` (2026-11-22), not merged yet. How it works is in `AGENTS.md`, "Saved layouts". The Settings > Accounts and "Later" sections are not part of that work.**
+**Status: shipped in 2.23.0 (2026-11-22). How it works is in `AGENTS.md`, "Saved layouts".**
 
 Tables and charts remember how you arranged them, on each device. Good
 defaults stay, and you can put any of it back from Settings. The same plan
@@ -140,7 +140,6 @@ it can write its own layout over a reset done elsewhere.
 
 ## Later, its own feature
 
-**Budget to Portfolio transfers** don't exist yet: the Portfolio plan left
-them out of v1 ("No budget transaction link"), to revisit once the balances
-match Questrade. A transfer entered once in the budget would appear as cash in
-the Portfolio. A starting deposit doesn't get in its way.
+**Budget to Portfolio transfers** shipped in the same version, as a funding
+envelope: see [budget-portfolio-transfers.md](budget-portfolio-transfers.md). A
+starting deposit doesn't get in its way.

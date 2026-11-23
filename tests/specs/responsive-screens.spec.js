@@ -202,6 +202,26 @@ test("envelope balances sidebar", { tag: "@layout" }, async ({ page }, testInfo)
 // Under 600px the grid is a list of cards and rows are edited in a dialog
 const LIST_VIEW_BELOW = 600;
 
+// What linking an envelope would do; nothing is saved
+test("funding envelope dialog", { tag: "@portfolio" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("settings-accounts"));
+  if (device.width < LIST_VIEW_BELOW) {
+    await press(row(page, "TFSA"), device);
+    await press(
+      page.getByRole("dialog", { name: "Edit account" }).getByRole("button", { name: "Funding envelope" }),
+      device,
+    );
+  } else {
+    await press(row(page, "TFSA").getByRole("button", { name: "Funding envelope" }), device);
+  }
+  const dialog = page.getByRole("dialog", { name: "Funding envelope: TFSA" });
+  await dialog.getByRole("combobox", { name: "Envelope" }).selectOption({ label: "Groceries" });
+  await expect(dialog.getByRole("button", { name: "Confirm link" })).toBeEnabled();
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "funding-envelope-dialog");
+});
+
 // The assistant is a drawer beside the page, a full-screen dialog under 600px
 test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);

@@ -24,7 +24,12 @@ import {
   Toolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
-import { Add, Delete, Link as LinkIcon } from "@mui/icons-material";
+import {
+  Add,
+  Delete,
+  Link as LinkIcon,
+  Savings,
+} from "@mui/icons-material";
 import { currencyColumn } from "../../Components/CustomColumns";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { accountBody, removeAccount } from "../../Undo/resources/account";
@@ -40,6 +45,7 @@ import useListView, {
 } from "../../Hooks/useListView";
 import { accountListViewColumn } from "./accountListViewColumn";
 import AccountEditDialog from "./AccountEditDialog";
+import FundingEnvelopeDialog from "./FundingEnvelopeDialog";
 import NetWorthLinkDialog from "./NetWorthLinkDialog";
 import {
   accountGridRows,
@@ -103,6 +109,7 @@ export function AccountSettings() {
     accounts: loadedAccounts = [],
     investmentAccounts: loadedInvestments = [],
     netWorthItems = [],
+    categories = [],
   } = useLoaderData();
   // The grid takes its rows from the loader once and keeps them current
   // itself. Rows that follow every loader refresh would let a refresh that
@@ -140,6 +147,7 @@ export function AccountSettings() {
   // the Net Worth link dialog's row
   const [dialogRow, setDialogRow] = useState();
   const [linkRow, setLinkRow] = useState();
+  const [fundingRow, setFundingRow] = useState();
   const { isListView, gridProps: listViewProps } = useListView(
     accountListViewColumn,
     {
@@ -151,6 +159,16 @@ export function AccountSettings() {
   );
   const linkableItems = netWorthItems.filter(
     (item) => item.netWorthCatType === "asset" && !item.netWorthCatDeleted,
+  );
+  // The envelopes an account can be funded by: the user's own (the built-in
+  // ones are in group 1), not deleted and not funding another account
+  const fundingChoices = categories.filter(
+    (category) =>
+      category.catGroupID !== 1 &&
+      !category.categoryDeleted &&
+      !loadedInvestments.some(
+        (account) => account.fundingCategoryID === category.categoryID,
+      ),
   );
   const netWorthName = (row) =>
     netWorthItems.find((item) => item.netWorthCatID === row.netWorthCatID)
@@ -227,6 +245,7 @@ export function AccountSettings() {
       saved.portfolioAccountID = response.insertId;
       saved.gridRowID = `investment-${response.insertId}`;
       saved.netWorthCatID = null;
+      saved.fundingCategoryID = null;
     }
     return saved;
   }
@@ -358,7 +377,7 @@ export function AccountSettings() {
     {
       field: "Actions",
       type: "actions",
-      width: 90,
+      width: 135,
       renderCell: (params) => (
         <GridActionsCell {...params}>
           {params.row.investment && !params.row.newRow && (
@@ -366,6 +385,13 @@ export function AccountSettings() {
               icon={<LinkIcon />}
               label="Net Worth link"
               onClick={() => setLinkRow(params.row)}
+            />
+          )}
+          {params.row.investment && !params.row.newRow && (
+            <GridActionsCellItem
+              icon={<Savings />}
+              label="Funding envelope"
+              onClick={() => setFundingRow(params.row)}
             />
           )}
           <GridActionsCellItem
@@ -408,6 +434,7 @@ export function AccountSettings() {
           onSave={saveFromDialog}
           onDelete={(row) => deleteAccount(row)}
           onLink={setLinkRow}
+          onFunding={setFundingRow}
           onClose={() => setDialogRow(undefined)}
         />
       )}
@@ -421,6 +448,25 @@ export function AccountSettings() {
               { gridRowID: linkRow.gridRowID, netWorthCatID },
             ]);
             setLinkRow(undefined);
+            revalidator.revalidate();
+          }}
+        />
+      )}
+      {fundingRow && (
+        <FundingEnvelopeDialog
+          account={fundingRow}
+          envelopes={fundingChoices}
+          linkedName={
+            categories.find(
+              (category) => category.categoryID === fundingRow.fundingCategoryID,
+            )?.categoryName
+          }
+          close={() => setFundingRow(undefined)}
+          saved={(fundingCategoryID) => {
+            apiRef.current.updateRows([
+              { gridRowID: fundingRow.gridRowID, fundingCategoryID },
+            ]);
+            setFundingRow(undefined);
             revalidator.revalidate();
           }}
         />

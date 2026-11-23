@@ -1003,6 +1003,38 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     await expectRefused(await send(request, "POST", "portfolio/net-worth/sync", {}), /today's local date/, "sync without today");
     expect((await getJson(request, "portfolio/accounts")).every((account) => account.netWorthCatID === null)).toBe(true);
   });
+
+  // Only refusals: a real link would change the account. An envelope that
+  // funds another account needs one, so the page tests cover it
+  test("a funding envelope must be one of the user's own", async ({ request }) => {
+    const before = await getJson(request, "portfolio/accounts");
+    const funding = (accountID, method, body) => send(request, method, `portfolio/accounts/${accountID}/funding`, body);
+    const preview = (accountID, categoryID) =>
+      send(request, "GET", `portfolio/accounts/${accountID}/funding/preview?categoryID=${categoryID}`);
+
+    for (const categoryID of [1, 2]) {
+      await expectRefused(await preview(1, categoryID), /can't fund/, `preview built-in ${categoryID}`);
+      await expectRefused(await funding(1, "PUT", { categoryID, today }), /can't fund/, `link built-in ${categoryID}`);
+    }
+    await expectRefused(await preview(1, 999), /envelope that exists/, "preview unknown envelope");
+    await expectRefused(await funding(1, "PUT", { categoryID: 999, today }), /envelope that exists/, "link unknown envelope");
+    await expectRefused(await preview(1, "abc"), /Choose an envelope/, "preview bad ID");
+    await expectRefused(await funding(1, "PUT", { today }), /Choose an envelope/, "link without an envelope");
+    await expectRefused(await funding(1, "PUT", { categoryID: 5 }), /today's local date/, "link without today");
+    await expectRefused(await funding(1, "DELETE", {}), /today's local date/, "unlink without today");
+
+    expect((await preview(999, 5)).status()).toBe(404);
+    expect((await funding(999, "PUT", { categoryID: 5, today })).status()).toBe(404);
+    expect((await funding(999, "DELETE", { today })).status()).toBe(404);
+
+    // The account's own PATCH can't set it: with nothing else, nothing to save
+    await expectRefused(
+      await send(request, "PATCH", "portfolio/accounts", { portfolioAccountID: 1, fundingCategoryID: 5 }),
+      /Nothing to update/,
+      "set through PATCH"
+    );
+    expect(await getJson(request, "portfolio/accounts")).toEqual(before);
+  });
 });
 
 test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
