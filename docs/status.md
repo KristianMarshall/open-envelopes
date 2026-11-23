@@ -10,7 +10,7 @@ Last updated 2026-11-22 (v2.23.0). One place for what is open; the history is in
 - **Saved table and chart layouts,** per device: columns (widths, order, hidden, pinned) and chart switches, with a reset per table in Settings > Display. On `dev` (2.23.0), to try on the Fold. [design](features/saved-layouts.md)
 - **Investment accounts: a starting balance** (a Deposit), and the Investment box beside Hidden. On `dev` (2.23.0). [design](features/saved-layouts.md)
 - **Budget to Portfolio transfers:** an envelope funds an investment account, and its transactions show as cash in the Portfolio. On `dev` (2.23.0), for the user to try with their real envelope. [design](features/budget-portfolio-transfers.md)
-- **Portfolio: trade times and the user guide.** A buy or sell's time is picked in the Date column, and the guide has a Portfolio section. On `feature/portfolio-trade-time`, not merged.
+- **Portfolio: trade times and the user guide.** A buy or sell's time is picked in the Date column, and the guide has a Portfolio section. On local `dev`, not pushed yet.
 
 ## Next (agreed or obvious, not started)
 
