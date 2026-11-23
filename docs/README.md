@@ -19,6 +19,8 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [List view on phones](features/list-view.md)
 - [Got Paid rework](features/got-paid-rework.md)
 - [Faster end-to-end tests](features/test-speedup.md)
+- [Saved table and chart layouts](features/saved-layouts.md)
+- [Budget to Portfolio transfers](features/budget-portfolio-transfers.md)
 
 ## Plans
 

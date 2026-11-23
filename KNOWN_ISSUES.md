@@ -16,10 +16,6 @@ edit cell's plain format is intended.
 
 ## Functional
 
-- **A saved account's Investment box isn't locked in Settings > Accounts.**
-  `isCellEditable` is set on the columns, where MUI ignores it (it is a prop of
-  the grid), so the box works while a saved row is edited. Saving then answers
-  400 and changes nothing. Fixed on `feature/portfolio-starting-balance`.
 - **Transactions added by another session appear on the last page.** The
   Transactions grid's only sort is the hidden `newRow` column, so rows added by
   `useSSEvents` (and undo of a delete is fine, it restores the index) are
