@@ -3658,8 +3658,8 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     const dialog = page.getByRole("dialog", { name: "Add account" });
     await dialog.getByRole("textbox", { name: "Name" }).fill("Phone Account");
     await dialog.getByRole("switch", { name: "Investment account" }).check();
-    // An investment account has no starting balance
-    await expect(dialog.getByRole("textbox", { name: "Starting balance" })).toHaveCount(0);
+    // A new investment account's starting balance becomes a Deposit
+    await expect(dialog.getByRole("textbox", { name: "Starting balance (deposited today)" })).toBeVisible();
     const created = waitForApi(page, "POST", "portfolio/accounts");
     await dialog.getByRole("button", { name: "Save" }).tap();
     const { insertId } = await (await created).json();
@@ -3671,6 +3671,8 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     await added.tap();
     const editDialog = page.getByRole("dialog", { name: "Edit account" });
     await expect(editDialog.getByRole("switch", { name: "Investment account" })).toBeDisabled();
+    // A saved one has none: its deposit is edited in the Portfolio
+    await expect(editDialog.getByRole("textbox", { name: /Starting balance/ })).toHaveCount(0);
     await expect(editDialog.getByRole("button", { name: "Net Worth link" })).toBeVisible();
     await editDialog.getByRole("textbox", { name: "Name" }).fill("Phone Account 2");
     const saved = waitForApi(page, "PATCH", "portfolio/accounts");
@@ -3782,7 +3784,9 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await cash.getByRole("gridcell").first().dblclick();
     await cash.getByRole("textbox").nth(0).fill("Petty Cash");
     await cash.getByRole("textbox").nth(1).fill("100");
-    await cash.getByRole("checkbox").last().check();
+    // A saved account's kind can't change
+    await expect(cash.getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
+    await cash.getByRole("checkbox").first().check();
     const saved = waitForApi(page, "PATCH", "account");
     const savedRefresh = waitForApi(page, "GET", "account/settings");
     await clickAway(page, "Chequing");

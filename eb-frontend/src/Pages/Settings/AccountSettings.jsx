@@ -90,6 +90,14 @@ const KIND_TOOLTIP = "An account's kind can't change once it has history.";
 const STARTING_BALANCE_TOOLTIP =
   "An investment account's starting balance is a Deposit; edit it in the Portfolio.";
 
+// A saved account's kind can't change, and a saved investment account's
+// starting balance is a Deposit. (MUI reads this from the grid, not a column.)
+const isCellEditable = ({ row, field }) => {
+  if (field === "investment") return Boolean(row.newRow);
+  if (field === "startingBalance") return !row.investment || Boolean(row.newRow);
+  return true;
+};
+
 export function AccountSettings() {
   const {
     accounts: loadedAccounts = [],
@@ -295,7 +303,6 @@ export function AccountSettings() {
       sortable: false,
       // A new investment account's becomes a Deposit; a saved one has none
       // here (the deposit is edited in the Portfolio)
-      isCellEditable: (params) => !params.row.investment || params.row.newRow,
       renderCell: (params) =>
         params.row.investment && !params.row.newRow ? (
           <Tooltip title={STARTING_BALANCE_TOOLTIP}>
@@ -326,7 +333,6 @@ export function AccountSettings() {
       sortable: false,
       width: 100,
       editable: true,
-      isCellEditable: (params) => Boolean(params.row.newRow),
       // Read-only once saved, with a reason
       renderCell: (params) => (
         <Tooltip title={params.row.newRow ? "" : KIND_TOOLTIP}>
@@ -377,6 +383,7 @@ export function AccountSettings() {
   return (
     <>
       <StripedDataGrid
+        isCellEditable={isCellEditable}
         apiRef={apiRef}
         rows={rows}
         columns={columns}
