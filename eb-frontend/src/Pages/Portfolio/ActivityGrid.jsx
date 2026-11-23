@@ -214,7 +214,7 @@ export default function ActivityGrid({
       {
         activityID: id,
         gridRowID: id,
-        activityDate: DateTime.now(),
+        activityDate: DateTime.now().startOf("day"),
         portfolioAccountID: accountID ?? account?.portfolioAccountID,
         activityType: "buy",
         newRow: true,

@@ -2,8 +2,14 @@ import { DesktopDatePicker } from "#mui-x/datePickers";
 import { useGridApiContext } from "#mui-x/dataGrid";
 import { useEffect, useRef } from "react";
 
-export function DateEditCell(props) {
-  const { id, value, field, hasFocus } = props;
+// `Picker` replaces the date picker (the Portfolio's trades use a date and time)
+export function DateEditCell({
+  id,
+  value,
+  field,
+  hasFocus,
+  Picker = DesktopDatePicker,
+}) {
   const apiRef = useGridApiContext();
   const sectionListRef = useRef(null);
 
@@ -20,7 +26,7 @@ export function DateEditCell(props) {
   };
 
   return (
-    <DesktopDatePicker
+    <Picker
       value={value || null}
       onChange={handleChange}
       slotProps={{

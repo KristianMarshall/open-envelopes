@@ -5,6 +5,7 @@
 // and dates) becomes an activity row. The API checks every value, so the
 // form only reads the numbers and says what is missing to pick.
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
+import { dateFieldsFrom } from "./activityDateTime";
 
 /** The five kinds of activity, with the chip's colour */
 export const ACTIVITY_TYPES = {
@@ -256,13 +257,14 @@ const readText =(text) => String(text ?? "").trim() || null;
 
 /**
  * The activity row the form describes. `fields` holds the form's values (the
- * numbers as text, dates as Luxon dates), `security` the chosen security. A
+ * numbers as text, dates as Luxon dates), `security` the chosen security and
+ * `stored` the row before the edit (nothing for a new one). A
  * trade's empty amount is null, which the API works out; a typed one gets the
  * type's sign. The fields the type doesn't use are null.
  *
  * @throws {Error} With a message for the dialog when a value can't be read.
  */
-export function activityFromForm(fields, security) {
+export function activityFromForm(fields, security, stored) {
   const type = fields.activityType;
   if (!fields.activityDate?.isValid)
     throw new Error("Enter a valid activity date.");
@@ -272,7 +274,7 @@ export function activityFromForm(fields, security) {
   const row = {
     portfolioAccountID: fields.portfolioAccountID,
     activityType: type,
-    activityDate: fields.activityDate,
+    ...dateFieldsFrom(fields.activityDate, stored),
     securityID: security?.securityID ?? null,
     activityQuantity: readNumber(fields.activityQuantity, "Shares"),
     activityPrice: readNumber(fields.activityPrice, "Price"),
@@ -283,7 +285,6 @@ export function activityFromForm(fields, security) {
     ),
     activityAmount: amount == null ? null : signedAmount(type, amount),
     activityBookingDate: booking?.isValid ? booking : null,
-    activityFillTime: readText(fields.activityFillTime),
     activityNativeAmount: readNumber(
       fields.activityNativeAmount,
       "Broker fill amount",
