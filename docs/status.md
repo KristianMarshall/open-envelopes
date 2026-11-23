@@ -10,6 +10,7 @@ Last updated 2026-11-22 (v2.23.0). One place for what is open; the history is in
 - **Saved table and chart layouts,** per device: columns (widths, order, hidden, pinned) and chart switches, with a reset per table in Settings > Display. On `dev` (2.23.0), to try on the Fold. [design](features/saved-layouts.md)
 - **Investment accounts: a starting balance** (a Deposit), and the Investment box beside Hidden. On `dev` (2.23.0). [design](features/saved-layouts.md)
 - **Budget to Portfolio transfers:** an envelope funds an investment account, and its transactions show as cash in the Portfolio. On `dev` (2.23.0), for the user to try with their real envelope. [design](features/budget-portfolio-transfers.md)
+- **Portfolio: trade times and the user guide.** A buy or sell's time is picked in the Date column, and the guide has a Portfolio section. On `feature/portfolio-trade-time`, not merged.
 
 ## Next (agreed or obvious, not started)
 
@@ -20,7 +21,7 @@ Last updated 2026-11-22 (v2.23.0). One place for what is open; the history is in
 - **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
 - **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
 - **The assistant knows the page you're on and your screen.** Today it can't tell which page is open or whether it's a phone. With that it could chart or filter the open page's grid when there's room (or offer to move you there, on your OK), and keep everything inline in the chat on a phone, where the panel covers the page.
-- **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section waits until that page stops changing).
+- **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section is written).
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)

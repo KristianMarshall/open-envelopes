@@ -121,7 +121,8 @@ starting balance in Available to Budget), then Transactions, Got Paid and
 Envelope Transfer, the Dashboard, Net Worth, Account Reports, undo, the
 assistant, and the phone layout. Screenshots come from the demo data
 (`scripts/demoData.js`) on the stack step 5 starts, at desktop size, saved
-in `docs/user/images/`.
+in `docs/user/images/`. The demo data has no investments, so the Portfolio's
+come from the e2e seed.
 
 ### 5. Check it end to end
 
