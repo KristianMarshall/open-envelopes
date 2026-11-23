@@ -7140,7 +7140,25 @@ test.describe("saved layouts", { tag: "@saved-layouts" }, () => {
     await page.mouse.up();
   }
 
+  // MUI moves a column while the pointer crosses the others, so the drag needs
+  // steps (Playwright's dragTo jumps straight to the target)
+  async function dragColumnBefore(page, field, targetField) {
+    const from = await header(page, field).boundingBox();
+    const to = await header(page, targetField).boundingBox();
+    const y = from.y + from.height / 2;
+    await page.mouse.move(from.x + from.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 - 10, y, { steps: 3 });
+    // Past the header's padding: a drop there isn't on its draggable part,
+    // and MUI puts the column back
+    await page.mouse.move(to.x + 20, y, { steps: 20 });
+    await page.mouse.up();
+  }
+
   test("a resized, moved and hidden column survive a reload", async ({ page }) => {
+    // Wide enough that the widened table doesn't scroll the page sideways,
+    // which would put the drag's target under the sidebar
+    await page.setViewportSize({ width: 1986, height: 1127 });
     await openTransactionsTable(page);
     const memoWidth = (await header(page, "transactionMemo").boundingBox()).width;
 
@@ -7150,9 +7168,7 @@ test.describe("saved layouts", { tag: "@saved-layouts" }, () => {
       .toBeGreaterThan(memoWidth + 40);
 
     // Memo dropped on the left half of Date goes before it
-    await header(page, "transactionMemo").dragTo(header(page, "transactionDate"), {
-      targetPosition: { x: 5, y: 10 },
-    });
+    await dragColumnBefore(page, "transactionMemo", "transactionDate");
     await expect.poll(async () => (await shownFields(page))[0]).toBe("transactionMemo");
 
     await openColumnMenu(page, "vendorID");
