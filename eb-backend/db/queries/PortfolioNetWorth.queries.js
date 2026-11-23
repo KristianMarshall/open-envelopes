@@ -120,7 +120,7 @@ async function planFor(accountID, itemID, today, connection) {
       entry.netWorthDate >= firstDate &&
       values.has(monthEnd(entry.netWorthDate))
   );
-  return { accountID, itemID, values, entries, replaced };
+  return { accountID, itemID, firstDate, values, entries, replaced };
 }
 
 /**
@@ -154,8 +154,10 @@ async function releaseEntries(accountID, source, connection) {
 /**
  * Writes the plan's month-end values as the account's generated entries:
  * adds the missing ones and updates changed amounts, skipping `skipMonths`
- * (month-end dates). Generated entries whose month has no value any more (it
- * became incomplete) are left as they are.
+ * (month-end dates). A generated entry from before the account's first
+ * activity is deleted, since the account held nothing then (a funding envelope
+ * was unlinked, or its earliest transaction moved). One whose month has no
+ * value any more for another reason (it became incomplete) is left as it is.
  */
 async function writeValues(plan, skipMonths, source, connection) {
   const { accountID, itemID } = plan;
@@ -164,6 +166,9 @@ async function writeValues(plan, skipMonths, source, connection) {
       .filter((entry) => entry.portfolioAccountID === accountID)
       .map((entry) => [entry.netWorthDate, entry])
   );
+  for (const [netWorthDate, { netWorthID }] of generated)
+    if (plan.firstDate == null || netWorthDate < plan.firstDate)
+      await tableDelete("netWorth", "netWorthID", netWorthID, source, connection);
   for (const [netWorthDate, netWorthAmt] of plan.values) {
     if (skipMonths.has(netWorthDate)) continue;
     const entry = generated.get(netWorthDate);
