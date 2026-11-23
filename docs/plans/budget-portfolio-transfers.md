@@ -1,6 +1,6 @@
 # Budget to Portfolio transfers
 
-**Status: plan, not built.** Questions 1, 2, 3 and 5 are answered (2026-11-22); question 4 is still open. Follows
+**Status: plan, not built.** Every question is answered (2026-11-22). Waiting for a go. Follows
 "Left to do" item 12 of [portfolio-tracker.md](portfolio-tracker.md), which
 says to build this after the Questrade statement milestone (Agreed 7).
 
@@ -18,7 +18,9 @@ as a transaction in the budget and as cash in the Portfolio.
 - **Existing rows are left alone.** The one danger is making a transfer for
   money already typed as a deposit, so the dialog looks for that deposit and
   offers to replace it.
-- **About 3.5 days,** in four phases.
+- **Past contributions are linked in bulk,** so the Portfolio's cash history
+  comes from the budget with nothing typed.
+- **About 4.5 days,** in four phases.
 
 ## What the code does today
 
@@ -247,6 +249,33 @@ A row that sits in Account Transfer today opens with an empty envelope, and
 choosing one is what corrects the budget. That lowers the chosen envelope,
 which is right: it was holding money that had already left.
 
+### Linking past contributions
+
+On Transactions (desktop and inner screen, where rows can be ticked): filter to
+the envelope, tick the rows, and a toolbar action **Link to investment account**
+opens a dialog with the account and a summary of what will happen:
+
+> 42 transactions, Mar 2023 to Nov 2026: 40 into TFSA ($18,500.00), 2 out of it
+> ($600.00). Net Worth entries for those months will update.
+
+- **The user picks the rows,** since an envelope can hold contributions to more
+  than one account (link each account's rows in turn) and other spending.
+- **A positive row becomes a withdrawal,** so the summary counts them apart.
+- **A row with a matching typed deposit is left out and listed,** to link one at
+  a time with the Replace choice. This is what stops a double count.
+- **Budget numbers don't change:** only `portfolioAccountID` is set.
+- `POST /api/portfolio/transfers/link` takes `{ ids, portfolioAccountID, today }`
+  (`parseIdList`) and is all or nothing, in one `transactionWrapper`: it locks
+  the rows and refuses Account Transfer, a zero amount, a row already linked,
+  and a deleted account. One `syncLinked` follows.
+- **Undo is one step** (`history.recordSaveMany`, as a fill or paste is), and
+  puts every row back.
+
+**What the result means.** Linked history is the cash that went in. The
+account's cash only matches the broker once its buys, sales and dividends are
+entered too; until then the contributions all show as cash. A difference from
+the statement after that points at a contribution or trade that is missing.
+
 ## Currency
 
 The budget and Portfolio cash are both CAD, so a transfer is one CAD amount
@@ -314,6 +343,8 @@ corrected by the next.
   - a split keeps both halves;
   - Account Transfer is refused;
   - a typed deposit is replaced and undone;
+  - rows are linked in bulk, a row with a matching deposit is left out, and
+    one undo puts them all back;
   - a delete from the Portfolio removes the transaction;
   - a month-end Net Worth entry updates;
   - a phone test on the cover size.
@@ -327,16 +358,16 @@ corrected by the next.
 | # | What | Agent | Effort |
 | - | ---- | ----- | ------ |
 | 1 | Migration, column map, refusals, `activityFromTransfer`, `readActivities`, Net Worth sync, unit and API tests | Opus | 1 day |
-| 2 | Matches and replace routes, their tests | Opus (same agent) | 0.5 day |
-| 3 | Transfer dialog, Transactions column, action and split, activity grid's budget rows, cards, `replaceDeposit` undo | Sonnet | 1.5 days |
+| 2 | Matches, replace and bulk link routes, their tests | Opus (same agent) | 1 day |
+| 3 | Transfer dialog, bulk link dialog, Transactions column, action and split, activity grid's budget rows, cards, `replaceDeposit` undo | Sonnet | 2 days |
 | 4 | Assistant descriptions and setup guide, e2e, `AGENTS.md`, status board | Orchestrator | 0.5 day |
 
-**About 3.5 days.** Phase 3 starts once phases 1 and 2 are merged.
+**About 4.5 days.** Phase 3 starts once phases 1 and 2 are merged.
 
 ## Out of scope
 
 - Separate bank and broker dates for one transfer (open question 3).
-- A bulk screen to match old deposits (open question 4).
+- Linking past rows on a phone (one at a time works there).
 - Transfers between two investment accounts.
 - Creating transfers from the assistant or MCP, and any other Portfolio tools.
 - USD cash, or transfers in USD.
@@ -353,18 +384,6 @@ corrected by the next.
 5. **Contributions stay expenses** in Account Reports, with the page's envelope
    filter to leave them out.
 
-## Open question
-
-4. **The past contributions.** The prod budget has a lot of them, in an
-   envelope, and the Portfolio there has no history yet. Typing each as a
-   deposit would enter them twice by hand, so the choice is between:
-   - **Link them in bulk (recommended, about 1 day more).** Filter the
-     envelope, tick the rows, choose the investment account: each becomes a
-     transfer, so the Portfolio's cash history comes from the budget with
-     nothing typed. Budget numbers don't change. It must skip or ask about any
-     row with a matching typed deposit, and be one undo step.
-   - Leave them, and link one at a time through the row action. The Portfolio
-     then needs its past deposits typed, or one starting balance.
-
-   Not every transaction in that envelope has to be a contribution to one
-   account, so the user picks the rows.
+4. **Past contributions are linked in bulk.** The prod budget has a lot of
+   them in an envelope, and they become the Portfolio's cash history. See
+   "Linking past contributions".
