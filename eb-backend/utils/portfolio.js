@@ -40,6 +40,45 @@ const byFillTime = (a, b) =>
   a.activityID - b.activityID;
 
 /**
+ * A budget transaction in an account's funding envelope as the activity it
+ * stands for: money spent from the envelope (-500) is a deposit (+500), money
+ * back into it (+300) a withdrawal (-300). It has no activityID (null counts
+ * as 0 in the orderings here, so on one day it comes before the trades and a
+ * contribution funds a buy made that day) and no trade fields.
+ *
+ * @param {Object} transaction - transactionID, transactionDate,
+ *   transactionAmt (not 0) and transactionMemo.
+ * @param {number} accountID - The account the envelope funds.
+ * @returns {Object} A row like those of readActivities.
+ */
+function activityFromTransfer(transaction, accountID) {
+  const { transactionID, transactionDate, transactionAmt } = transaction;
+  return {
+    activityID: null,
+    transactionID,
+    gridRowID: `budget-${transactionID}`,
+    portfolioAccountID: accountID,
+    activityDate: transactionDate,
+    activityType: transactionAmt < 0 ? "deposit" : "withdrawal",
+    activityAmount: -transactionAmt,
+    activityMemo: transaction.transactionMemo ?? null,
+    securityID: null,
+    securitySymbol: null,
+    securityName: null,
+    securityCurrency: null,
+    activityQuantity: null,
+    activityPrice: null,
+    activityFee: null,
+    activityNativeAmount: null,
+    activityFillTime: null,
+    activityBookingDate: null,
+    activityConversionRate: null,
+    activityConversionMemo: null,
+    activityMarketRate: null,
+  };
+}
+
+/**
  * Puts activities in the order they happened: by date, then by ID. Within a
  * date, the ones with a fill time are put in time order among themselves,
  * while those without one keep their place.
@@ -401,6 +440,8 @@ function feeFromAmount(activity, amount) {
 }
 
 module.exports = {
+  byDateThenID,
+  activityFromTransfer,
   portfolioAt,
   marketOn,
   valueHistory,

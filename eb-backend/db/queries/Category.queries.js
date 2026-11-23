@@ -142,8 +142,30 @@ async function createCategory(category, triggeringSessionID) {
   return tableInsert(categoryTableName, category, triggeringSessionID);
 }
 
-function updateCategory(category, triggeringSessionID) {
+/**
+ * Refuses a change that would delete an investment account's funding envelope.
+ *
+ * @throws {ApiError} 400 when the envelope funds an account.
+ */
+async function assertNotFunding(categoryID) {
+  const [funded] = await querySql(
+    `SELECT c.categoryName, p.portfolioAccountName
+     FROM portfolioAccount p
+     JOIN ${categoryTableName} c ON c.categoryID = p.fundingCategoryID
+     WHERE p.fundingCategoryID = ?;`,
+    [categoryID]
+  );
+  if (funded)
+    throw new ApiError(
+      400,
+      `${funded.categoryName} funds ${funded.portfolioAccountName}. Unlink it in Settings > Accounts first.`
+    );
+}
+
+async function updateCategory(category, triggeringSessionID) {
   parseId(category?.categoryID, "Invalid category ID provided.");
+  // A PATCH can set the flag too, which would skip deleteCategory's check
+  if (category.categoryDeleted) await assertNotFunding(category.categoryID);
   return tableUpdate(
     categoryTableName,
     category,
@@ -158,6 +180,9 @@ function getCategoryGroups() {
 
 async function deleteCategory(body, triggeringSessionID) {
   const categoryID = parseId(body?.id, "Invalid category ID provided.");
+  // First: below, the balance may move, and a foreign-key refusal (which this
+  // link would cause) turns into a soft delete
+  await assertNotFunding(categoryID);
   const moveBalance = body.moveBalance;
 
   //Check category balance

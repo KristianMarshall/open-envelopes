@@ -15,6 +15,8 @@ const {
   nullable,
 } = require("../../utils/pickColumns");
 const {
+  byDateThenID,
+  activityFromTransfer,
   portfolioAt,
   marketOn,
   valueHistory,
@@ -143,16 +145,39 @@ function readAccounts(connection) {
 }
 
 /**
- * Activities with their security's symbol, name and currency, in date order:
- * one account's, or every account's when `accountID` is null.
+ * The non-zero transactions of funding envelopes, as activities: one
+ * account's, or every account's when `accountID` is null.
  */
-function readActivities(accountID, connection) {
+async function readTransfers(accountID, connection) {
+  const where = accountID == null ? "" : "AND p.portfolioAccountID = ?";
+  const rows = await querySql(
+    `SELECT t.transactionID, t.transactionDate, t.transactionAmt,
+            t.transactionMemo, p.portfolioAccountID
+     FROM transaction t
+     JOIN portfolioAccount p ON p.fundingCategoryID = t.categoryID
+     WHERE t.transactionAmt <> 0 ${where}
+     ORDER BY t.transactionDate, t.transactionID;`,
+    accountID == null ? [] : [accountID],
+    connection
+  );
+  return rows.map((row) => activityFromTransfer(row, row.portfolioAccountID));
+}
+
+/**
+ * Activities with their security's symbol, name and currency, and the
+ * transactions of funding envelopes as deposits and withdrawals (activityID
+ * null, see activityFromTransfer), in date order: one account's, or every
+ * account's when `accountID` is null. On one day the transactions come first.
+ */
+async function readActivities(accountID, connection) {
   const where = accountID == null ? "" : "WHERE a.portfolioAccountID = ?";
-  return querySql(
+  const activities = await querySql(
     `${ACTIVITY_SQL} ${where} ORDER BY a.activityDate, a.activityID;`,
     accountID == null ? [] : [accountID],
     connection
   );
+  const transfers = await readTransfers(accountID, connection);
+  return [...transfers, ...activities].toSorted(byDateThenID);
 }
 
 /** One activity with its security's fields, or undefined. */
@@ -294,12 +319,14 @@ async function deletedAccountName(accountName) {
 /**
  * Deletes an account, which only marks it (its activities stay for the
  * ledger) and renames it "<name> (deleted)", so a new account can have its
- * name. An account linked to a Net Worth item must be unlinked first.
+ * name. An account linked to a Net Worth item or funded by an envelope must
+ * be unlinked first.
  */
 async function deleteAccount(body, source) {
   const accountID = id(body?.portfolioAccountID, "Portfolio account");
   const [existing] = await querySql(
-    `SELECT netWorthCatID, portfolioAccountName FROM portfolioAccount
+    `SELECT netWorthCatID, fundingCategoryID, portfolioAccountName
+     FROM portfolioAccount
      WHERE portfolioAccountID = ? AND NOT portfolioAccountDeleted;`,
     [accountID]
   );
@@ -308,6 +335,11 @@ async function deleteAccount(body, source) {
     throw new ApiError(
       400,
       "This investment account is linked to a Net Worth item. Unlink it first."
+    );
+  if (existing.fundingCategoryID != null)
+    throw new ApiError(
+      400,
+      "This investment account has a funding envelope. Unlink it first."
     );
   return tableUpdate(
     "portfolioAccount",

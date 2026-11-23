@@ -304,9 +304,12 @@ CREATE TABLE portfolioAccount (
     portfolioAccountID MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     portfolioAccountName VARCHAR(255) NOT NULL UNIQUE,
     netWorthCatID MEDIUMINT NULL UNIQUE,
+    fundingCategoryID MEDIUMINT NULL,
     portfolioAccountHidden BOOLEAN NOT NULL DEFAULT 0,
     portfolioAccountDeleted BOOLEAN NOT NULL DEFAULT 0,
-    FOREIGN KEY (netWorthCatID) REFERENCES netWorthCategory(netWorthCatID)
+    UNIQUE KEY portfolioAccount_funding (fundingCategoryID),
+    FOREIGN KEY (netWorthCatID) REFERENCES netWorthCategory(netWorthCatID),
+    FOREIGN KEY (fundingCategoryID) REFERENCES category(categoryID)
 );
 
 CREATE TABLE security (

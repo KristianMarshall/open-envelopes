@@ -1,3 +1,4 @@
+const { DateTime } = require("luxon");
 const ApiError = require("../../utils/ApiError");
 const { parseId, parseISODate } = require("../../utils/common");
 const {
@@ -9,6 +10,7 @@ const {
   transactionWrapper,
 } = require("../db");
 const { vendorIDsByName } = require("./Vendor.queries");
+const { syncLinked } = require("./PortfolioNetWorth.queries");
 const {
   pickColumns,
   id,
@@ -169,29 +171,76 @@ async function summarizeTransactions({ groupBy, ...filters }) {
     : rows;
 }
 
-function createTransaction(transaction, triggeringSessionID, connection) {
-  return tableInsert(tableName, transaction, triggeringSessionID, connection);
+/** The envelopes the transactions are in, read before a change moves them. */
+async function envelopesOf(ids) {
+  const rows = await querySql(
+    `SELECT DISTINCT categoryID FROM ${tableName} WHERE transactionID IN (?);`,
+    [ids]
+  );
+  return rows.map((row) => row.categoryID);
 }
 
-function updateTransaction(transaction, triggeringSessionID, connection) {
-  parseId(transaction?.transactionID, "Invalid transaction ID provided.");
-  return tableUpdate(
+/**
+ * After a committed change to transactions in these envelopes (before or
+ * after it): when one funds an investment account, that account's value
+ * changed, so the linked Net Worth entries are brought up to date. A failure
+ * is logged and doesn't fail the budget save; opening Net Worth syncs again.
+ */
+async function syncFundedNetWorth(categoryIDs) {
+  if (!categoryIDs.length) return;
+  try {
+    const [funded] = await querySql(
+      "SELECT 1 FROM portfolioAccount WHERE fundingCategoryID IN (?) LIMIT 1;",
+      [categoryIDs]
+    );
+    if (funded) await syncLinked(DateTime.now().toISODate());
+  } catch (error) {
+    console.error("Net Worth sync after a transaction change failed:", error);
+  }
+}
+
+// A call given an outer `connection` isn't committed yet, so it doesn't sync
+async function createTransaction(transaction, triggeringSessionID, connection) {
+  const result = await tableInsert(
+    tableName,
+    transaction,
+    triggeringSessionID,
+    connection
+  );
+  if (!connection) await syncFundedNetWorth([transaction.categoryID]);
+  return result;
+}
+
+async function updateTransaction(transaction, triggeringSessionID, connection) {
+  const transactionID = parseId(
+    transaction?.transactionID,
+    "Invalid transaction ID provided."
+  );
+  const envelopes = connection ? [] : await envelopesOf([transactionID]);
+  const result = await tableUpdate(
     tableName,
     transaction,
     "transactionID",
     triggeringSessionID,
     connection
   );
+  if (!connection && transaction.categoryID)
+    envelopes.push(transaction.categoryID);
+  await syncFundedNetWorth(envelopes);
+  return result;
 }
 
-function deleteTransaction(id, triggeringSessionID, connection) {
-  return tableDelete(
+async function deleteTransaction(id, triggeringSessionID, connection) {
+  const envelopes = connection ? [] : await envelopesOf([id]);
+  const result = await tableDelete(
     tableName,
     "transactionID",
     id,
     triggeringSessionID,
     connection
   );
+  await syncFundedNetWorth(envelopes);
+  return result;
 }
 
 /**
@@ -201,14 +250,17 @@ function deleteTransaction(id, triggeringSessionID, connection) {
  * @param {number[]} ids - Validated IDs (see parseIdList)
  * @param {string} triggeringSessionID
  */
-function deleteTransactions(ids, triggeringSessionID) {
-  return tableDeleteMany(
+async function deleteTransactions(ids, triggeringSessionID) {
+  const envelopes = await envelopesOf(ids);
+  const result = await tableDeleteMany(
     tableName,
     "transactionID",
     ids,
     triggeringSessionID,
     "Transaction not found."
   );
+  await syncFundedNetWorth(envelopes);
+  return result;
 }
 
 const MAX_IMPORT = 100;
@@ -249,6 +301,7 @@ async function createTransactions(rows, triggeringSessionID) {
       transactionIDs.push(result.insertId);
     }
   });
+  await syncFundedNetWorth(transactions.map((row) => row.categoryID));
   return { transactionIDs, newVendors };
 }
 

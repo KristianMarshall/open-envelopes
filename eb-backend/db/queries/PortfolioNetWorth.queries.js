@@ -283,4 +283,4 @@ async function syncLinked(today, source) {
   return { synced: accounts.length };
 }
 
-module.exports = { previewLink, link, unlink, syncLinked };
+module.exports = { lockAccount, previewLink, link, unlink, syncLinked };

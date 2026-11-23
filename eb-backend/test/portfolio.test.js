@@ -3,6 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  byDateThenID,
+  activityFromTransfer,
   portfolioAt,
   marketOn,
   valueHistory,
@@ -412,4 +414,86 @@ test("a typed CAD amount works out the fee", () => {
   assert.equal(feeFromAmount(sale, 500), -14.45);
   // The broker's fill amount replaces shares x price
   assert.equal(feeFromAmount({ ...buy, activityNativeAmount: 486 }, -490.5), 4.5);
+});
+
+const transfer = (transactionID, transactionDate, transactionAmt, transactionMemo = null) =>
+  activityFromTransfer({ transactionID, transactionDate, transactionAmt, transactionMemo }, 1);
+
+test("money spent from a funding envelope is a deposit", () => {
+  assert.deepEqual(
+    Object.entries(transfer(7, "2026-03-02", -500, "TFSA contribution")).filter(
+      ([, value]) => value !== null
+    ),
+    [
+      ["transactionID", 7],
+      ["gridRowID", "budget-7"],
+      ["portfolioAccountID", 1],
+      ["activityDate", "2026-03-02"],
+      ["activityType", "deposit"],
+      ["activityAmount", 500],
+      ["activityMemo", "TFSA contribution"],
+    ]
+  );
+});
+
+test("money back into a funding envelope is a withdrawal", () => {
+  const row = transfer(8, "2026-03-03", 300.25);
+  assert.equal(row.activityType, "withdrawal");
+  assert.equal(row.activityAmount, -300.25);
+  assert.equal(row.activityMemo, null);
+  assert.equal(row.activityID, null);
+  assert.equal(row.securityID, null);
+  assert.equal(row.activityQuantity, null);
+});
+
+test("a same-day contribution funds a buy, and transfers keep their order", () => {
+  const buy = activity({
+    ...CAD,
+    activityDate: "2026-03-02",
+    activityType: "buy",
+    activityQuantity: 4,
+    activityPrice: 100,
+    activityAmount: -400,
+  });
+  const rows = [buy, transfer(7, "2026-03-02", -500), transfer(9, "2026-03-02", -50)];
+  assert.deepEqual(
+    rows.toSorted(byDateThenID).map((row) => row.transactionID ?? "buy"),
+    [7, 9, "buy"]
+  );
+
+  const prices = new Map([[CAD.securityID, 110]]);
+  const result = portfolioAt(rows, "2026-03-02", prices);
+  assert.equal(result.cash, 150);
+  assert.equal(result.value, 590);
+  assert.equal(result.holdings[0].cost, 400);
+});
+
+test("a ledger of transfers and trades values the same in one pass", () => {
+  const rows = [
+    transfer(7, "2026-03-02", -1000),
+    activity({
+      ...CAD,
+      activityDate: "2026-03-02",
+      activityType: "buy",
+      activityQuantity: 5,
+      activityPrice: 100,
+      activityAmount: -500,
+    }),
+    deposit("2026-03-10", 25),
+    transfer(8, "2026-03-20", 200),
+  ];
+  const market = {
+    prices: [{ securityID: CAD.securityID, priceDate: "2026-03-02", priceClose: 120 }],
+    rates: [],
+  };
+  const history = valueHistory(rows, [1], ["2026-03-02", "2026-03-31"], market);
+  for (const point of history) {
+    const { prices, usdToCad } = marketOn(market, point.date);
+    assert.equal(
+      point.values.get(1),
+      portfolioAt(rows, point.date, prices, usdToCad).value
+    );
+  }
+  // 1000 - 500 + 25 - 200 in cash, and 5 shares at 120
+  assert.equal(history[1].values.get(1), 925);
 });
