@@ -115,6 +115,7 @@ export function VendorSettings() {
     },
     {
       field: "newRow",
+      hideable: false,
       headerName: "New Row",
       type: "boolean",
       width: 50,
