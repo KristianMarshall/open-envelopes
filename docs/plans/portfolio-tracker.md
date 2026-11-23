@@ -306,7 +306,7 @@ Gathered from trying the page; to be built together once the feedback is in.
    is saved). Check Envelope Transfer, which adds rows the same way.
 6. **Done:** "Realized this year" beside the other figures. **Realized gains per year** are worked out (`ledger.realized`) but only
    added into the account's gain; the page doesn't show them per year yet.
-7. **User guide:** a Portfolio section with screenshots, once the feature
+7. **Done.** **User guide:** a Portfolio section with screenshots, once the feature
    stops changing.
 8. **Done.** **Value chart: lines or stacked.** A switch beside the 6M/1Y/ALL buttons:
    stacked areas (the total, as now) or a line per account (how the accounts

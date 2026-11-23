@@ -3271,6 +3271,47 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await deleteByAPI(page, [activityID]);
   });
 
+  test("a trade's time is picked in the Date cell, undone, and 12:00 AM clears it", async ({ page }) => {
+    const activityID = await addByAPI(page, { activityType: "buy", securityID: 1, activityQuantity: 1, activityPrice: 25, activityMemo: "Timed buy" });
+    await openActivity(page);
+    const activityRow = page.locator(`[role="row"][data-id="${activityID}"]`);
+    const dateCell = activityRow.locator('[data-field="activityDate"]');
+    await expect(dateCell).toHaveText("Thu, Dec 01, 2022");
+    const typeTime = async (hours, minutes, meridiem) => {
+      await dateCell.dblclick();
+      await dateCell.getByRole("spinbutton", { name: "Hours" }).click();
+      await page.keyboard.type(`${hours}${minutes}${meridiem}`);
+      const patched = waitForApi(page, "PATCH", "portfolio/activity");
+      const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
+      await page.keyboard.press("Enter");
+      await patched;
+      return (await request).postDataJSON();
+    };
+
+    // Only the time is sent, with the browser's offset (the tests run in UTC)
+    expect(await typeTime("02", "15", "p")).toEqual({ activityID, activityFillTime: "2022-12-01T14:15+00:00", today });
+    await expect(dateCell).toHaveText("Thu, Dec 01, 2022, 2:15 PM");
+    await expect(page.getByRole("columnheader", { name: "Fill time" })).toHaveCount(0);
+
+    await undoRedo(page, "Undo", "PATCH", "portfolio/activity");
+    await expect(dateCell).toHaveText("Thu, Dec 01, 2022");
+    await undoRedo(page, "Redo", "PATCH", "portfolio/activity");
+    await expect(dateCell).toHaveText("Thu, Dec 01, 2022, 2:15 PM");
+
+    // A deposit has no time: the cell follows the Type while it is edited
+    await dateCell.dblclick();
+    await expect(dateCell.getByRole("spinbutton", { name: "Hours" })).toBeVisible();
+    await activityRow.locator('[data-field="activityType"] [role="combobox"]').click();
+    await page.getByRole("option", { name: "Deposit" }).click();
+    await expect(dateCell.getByRole("spinbutton", { name: "Hours" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dateCell).toHaveText("Thu, Dec 01, 2022, 2:15 PM");
+
+    expect(await typeTime("12", "00", "a")).toEqual({ activityID, activityFillTime: null, today });
+    await expect(dateCell).toHaveText("Thu, Dec 01, 2022");
+    await deleteByAPI(page, [activityID]);
+  });
+
   test("selected rows are deleted in one request and one undo brings them back", async ({ page }) => {
     const ids = [];
     for (const memo of ["Bulk A", "Bulk B"]) {
@@ -3576,6 +3617,40 @@ test.describe("portfolio activity list view on a phone", { tag: "@portfolio" }, 
 
   const card = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
   const apiActivities = async (page) => (await getJson(page, "portfolio")).activities;
+
+  test("the dialog keeps a trade's saved time and changes it", async ({ page }) => {
+    const today = TEST_NOW.slice(0, 10);
+    const created = await page.request.post("/api/portfolio/activity", {
+      data: { portfolioAccountID: 1, activityDate: "2022-12-01", activityType: "buy", securityID: 1, activityQuantity: 1, activityPrice: 25, activityFillTime: "2022-12-01T10:31-05:00", activityMemo: "Phone time", today },
+    });
+    const { activityID } = await created.json();
+    const sendSave = async (dialog) => {
+      const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
+      const saved = waitForApi(page, "PATCH", "portfolio/activity");
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      await saved;
+      await expect(dialog).toBeHidden();
+      return (await request).postDataJSON();
+    };
+    await page.goto("/portfolio");
+    await page.getByRole("tab", { name: /^Activity/ }).tap();
+
+    // Another field's edit leaves the time and its zone alone
+    await card(page, activityID).tap();
+    const dialog = page.getByRole("dialog", { name: "Edit activity" });
+    await expect(dialog.getByRole("spinbutton", { name: "Hours" })).toHaveText("10");
+    await expect(dialog.getByRole("textbox", { name: "Fill time" })).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Memo", exact: true }).fill("Phone time edited");
+    expect(await sendSave(dialog)).toEqual({ activityID, activityMemo: "Phone time edited", today });
+
+    await card(page, activityID).tap();
+    await dialog.getByRole("spinbutton", { name: "Minutes" }).click();
+    await page.keyboard.type("45");
+    expect(await sendSave(dialog)).toEqual({ activityID, activityFillTime: "2022-12-01T10:45+00:00", today });
+
+    const removed = await page.request.delete("/api/portfolio/activity", { data: { ids: [activityID], today } });
+    expect(removed.ok()).toBe(true);
+  });
 
   test("cards show the activity and the dialog adds, edits and deletes one with undo", async ({ page }) => {
     test.slow();

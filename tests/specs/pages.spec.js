@@ -155,7 +155,6 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   // The optional fields' columns show when some row has a value. Only the
   // columns in view are drawn, so scroll to the last one
   await page.locator(".MuiDataGrid-virtualScroller").evaluate((element) => (element.scrollLeft = element.scrollWidth));
-  await expect(page.getByRole("columnheader", { name: "Fill time" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Settlement date" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);
 });

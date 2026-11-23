@@ -103,6 +103,60 @@ paid off). Debts count against your net worth with or without a minus sign.
 
 ![Net Worth](images/net-worth.png)
 
+## Portfolio
+
+Your investment accounts (a TFSA, an RRSP...), valued from their trades, in
+CAD, with daily prices from Yahoo Finance. It stays separate from your budget
+unless you link an envelope (below).
+
+![The Portfolio](images/portfolio.png)
+
+**Add an account** in Settings > Accounts: **Add Account**, tick
+**Investment**, and give it a name. If it already holds cash, enter that as
+the starting balance, which becomes a Deposit dated today. Portfolio then
+appears in the sidebar.
+
+**Enter what happened** on the **Activity** tab with **Add activity**: a buy,
+sell, deposit, withdrawal or dividend.
+
+- Find a security by typing its symbol (`XEQT.TO`, `AAPL`). If the search
+  doesn't find it, choose **Add by hand**.
+- A buy or sell can have the time of the trade in its date, which puts
+  same-day trades in the right order. Leave it at 12:00 am for no time.
+- A trade's CAD amount works itself out from the shares, price and fee, and
+  for a US security that day's USD/CAD rate. To match your broker, type the
+  CAD amount from your statement instead: it works out the rate (US) or the
+  fee (Canadian). Typing the rate or fee works out the amount.
+- Deposits, withdrawals and dividends need their amount typed.
+- The columns button adds the settlement date (cash that moves later shows as
+  pending until then), the broker's fill amount and a conversion memo.
+
+![The Activity tab](images/portfolio-activity.png)
+
+**Prices** update when you open the page, and the refresh button fetches
+them now. If Yahoo doesn't have one, use **Set a closing price** on the
+holding. A dash and an "incomplete" note mean a price, a rate or an amount is
+missing, so the app won't guess a value.
+
+**The value chart** shows stacked accounts or a line per account, over 6
+months, a year or everything. Drag across it to see the change over that
+span, which counts money you put in or took out.
+
+**Fund it from an envelope** if you pay into the account from your budget.
+Choose **Funding envelope** on the account's row in Settings > Accounts (on a
+phone, tap the account). Each transaction in that envelope then shows in the
+Portfolio with a **Budget** chip: spending $500 from the envelope is a $500
+Deposit, and $300 put back is a $300 Withdrawal. Edit them in Transactions.
+Envelope transfers don't count, only transactions. Before you confirm, delete
+any deposits you typed that are also in the envelope, or they count twice.
+
+![Linking a funding envelope](images/portfolio-funding.png)
+
+**Add it to your Net Worth** with **Net Worth link** on the same row. It shows
+which entries you typed would be replaced, then keeps one entry per finished
+month up to date. Those entries are locked while linked, and become ordinary
+ones if you unlink.
+
 ## Account Reports
 
 Money in and out of each account per month, and each account's balance over

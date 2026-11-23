@@ -6,10 +6,11 @@
 // owner (`ActivityGrid`) saves the row through the undo history.
 import { useState } from "react";
 import { Button, MenuItem, Stack, TextField } from "@mui/material";
-import { DatePicker } from "#mui-x/datePickers";
+import { DatePicker, DateTimePicker } from "#mui-x/datePickers";
 import { DateTime } from "luxon";
 import RowEditDialog from "../../Components/RowEditDialog";
 import { OPTIONAL_FIELDS } from "./activityColumns";
+import { activityDateTime } from "./activityDateTime";
 import {
   ACTIVITY_TYPES,
   activityFromForm,
@@ -39,7 +40,7 @@ const formOf = (row, accountID, accounts) => ({
     accounts.find((account) => !account.portfolioAccountHidden)
       ?.portfolioAccountID,
   activityType: row?.activityType ?? "buy",
-  activityDate: DateTime.fromISO(row?.activityDate ?? DateTime.now().toISODate()),
+  activityDate: row ? activityDateTime(row) : DateTime.now().startOf("day"),
   activityBookingDate: row?.activityBookingDate
     ? DateTime.fromISO(row.activityBookingDate)
     : null,
@@ -121,7 +122,7 @@ export default function ActivityEditDialog({
   );
 
   const save = () => {
-    const activity = activityFromForm(fields, security);
+    const activity = activityFromForm(fields, security, row);
     // A trade's empty amount isn't sent: the server works it out from the
     // rate and fee (or keeps it when nothing it comes from changed). A typed
     // one is sent only when it differs from the saved amount (the owner
@@ -141,11 +142,23 @@ export default function ActivityEditDialog({
         deleteLabel="Delete activity"
       >
         <Stack spacing={2}>
-          <DatePicker
-            label="Date"
-            value={fields.activityDate}
-            onChange={(value) => set("activityDate", value)}
-          />
+          {isTrade(type) ? (
+            <DateTimePicker
+              ampm
+              label="Date"
+              value={fields.activityDate}
+              onChange={(value) => set("activityDate", value)}
+              slotProps={{
+                textField: { helperText: "Leave 12:00 am for no time." },
+              }}
+            />
+          ) : (
+            <DatePicker
+              label="Date"
+              value={fields.activityDate}
+              onChange={(value) => set("activityDate", value)}
+            />
+          )}
           <TextField
             select
             label="Account"
@@ -213,20 +226,12 @@ export default function ActivityEditDialog({
                   },
                 }}
               />
-              {isTrade(type) && (
-                <>
-                  {text(
-                    "activityFillTime",
-                    "Fill time",
-                    "With the UTC offset: 2022-09-08T10:31-04:00",
-                  )}
-                  {number(
-                    "activityNativeAmount",
-                    isUsd ? "Broker fill amount (USD)" : "Broker fill amount",
-                    "Replaces shares × price.",
-                  )}
-                </>
-              )}
+              {isTrade(type) &&
+                number(
+                  "activityNativeAmount",
+                  isUsd ? "Broker fill amount (USD)" : "Broker fill amount",
+                  "Replaces shares × price.",
+                )}
               {usesSecurity(type) && text("activityConversionMemo", "Conversion memo")}
             </>
           ) : (

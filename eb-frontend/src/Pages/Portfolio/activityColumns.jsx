@@ -4,11 +4,10 @@
 // fee); the USD/CAD cell shows how far the rate is from the day's close.
 // While a row is edited, its amount and rate or fee follow each other
 // (`TradeEditCell`).
-// The optional fields (settlement date, fill time, the
+// The optional fields (settlement date, the
 // broker's fill amount and the conversion memo) are hidden until some row in
 // view has a value or they are turned on in the Columns panel
 // (`ActivityGrid`).
-import { DateTime } from "luxon";
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 import { ACTIVITY_TYPES } from "./activityFields";
@@ -20,13 +19,18 @@ import {
   formatSignedCad,
   signClass,
 } from "./portfolioFormat";
+import ActivityDateEditCell from "./ActivityDateEditCell";
+import {
+  activityDateTime,
+  dateFieldsFrom,
+  timeText,
+} from "./activityDateTime";
 import { SymbolEditCell } from "./SymbolEditCell";
 import TradeEditCell from "./TradeEditCell";
 
 /** The optional columns, which `ActivityGrid` shows when they have a value */
 export const OPTIONAL_FIELDS = [
   "activityBookingDate",
-  "activityFillTime",
   "activityNativeAmount",
   "activityConversionMemo",
 ];
@@ -36,8 +40,12 @@ const typeOptions = Object.entries(ACTIVITY_TYPES).map(([value, { label }]) => (
   label,
 }));
 
+// A fill time as a number to sort by; a row without one comes first in its day
+const fillMillis = (row) =>
+  row.activityFillTime ? Date.parse(row.activityFillTime) : 0;
+
 // The hidden "New Row" column is the grid's only sort (descending). It orders
-// rows like the server does (date, then ID, newest first) with rows added in
+// rows by date, then fill time, then ID, newest first, with rows added in
 // the grid on top, so a row that arrives later (another session's) lands
 // where it belongs. MUI inverts a descending comparator, so this one is
 // written for ascending order.
@@ -49,6 +57,7 @@ const compareActivities = (_a, _b, paramsA, paramsB) => {
     String(toISODate(a.activityDate)).localeCompare(
       String(toISODate(b.activityDate)),
     ) ||
+    fillMillis(a) - fillMillis(b) ||
     (a.activityID ?? 0) - (b.activityID ?? 0)
   );
 };
@@ -85,7 +94,23 @@ export function activityColumns(
   );
 
   return [
-    { field: "activityDate", headerName: "Date", ...dateColumn },
+    {
+      field: "activityDate",
+      headerName: "Date",
+      ...dateColumn,
+      width: 215,
+      // One value for the date and the optional fill time of a trade
+      valueGetter: (_value, row) => activityDateTime(row),
+      valueSetter: (value, row) => ({
+        ...row,
+        ...dateFieldsFrom(value, row),
+      }),
+      valueFormatter: (value) =>
+        [dateColumn.valueFormatter(value), timeText(value)]
+          .filter(Boolean)
+          .join(", "),
+      renderEditCell: (params) => <ActivityDateEditCell {...params} />,
+    },
     {
       field: "portfolioAccountID",
       headerName: "Account",
@@ -113,7 +138,7 @@ export function activityColumns(
       getOptionValue: (security) => security.securityID,
       getOptionLabel: (security) => security.securitySymbol,
       // Room for "XEQT.TO" beside the edit cell's clear and open buttons
-      width: 160,
+      width: 120,
       editable: true,
       // A budget row has no security, so its chip takes the empty cell
       renderCell: ({ row, formattedValue }) =>
@@ -172,25 +197,13 @@ export function activityColumns(
       field: "activityMemo",
       headerName: "Memo",
       flex: 1,
-      minWidth: 170,
+      minWidth: 150,
       editable: true,
     },
     {
       field: "activityBookingDate",
       headerName: "Settlement date",
       ...dateColumn,
-    },
-    {
-      field: "activityFillTime",
-      headerName: "Fill time",
-      width: 210,
-      editable: true,
-      // Shown as the time in the fill's own zone ("2:02 PM EST"); edited as
-      // the ISO text with its offset, which the API takes
-      valueFormatter: (value) =>
-        value
-          ? DateTime.fromISO(value, { setZone: true }).toFormat("h:mm a ZZZZ")
-          : "",
     },
     {
       field: "activityNativeAmount",
