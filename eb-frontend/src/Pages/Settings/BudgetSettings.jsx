@@ -795,6 +795,7 @@ export function BudgetSettings() {
           }
         >
           <StripedDataGrid
+            layoutId="budgetConfig"
             apiRef={apiRef}
             rows={tableData}
             columns={columns}

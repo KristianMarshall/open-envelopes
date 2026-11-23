@@ -190,6 +190,7 @@ export default function HoldingsGrid({
   return (
     <>
       <StripedDataGrid
+        layoutId="portfolioHoldings"
         key={`${showAccount}-${isNarrow}`}
         rows={rows}
         columns={columns}

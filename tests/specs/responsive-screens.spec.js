@@ -152,6 +152,8 @@ sharedPageTest("settings-accounts", { tag: "@settings" }, async ({ page }, testI
   }
   const warning = page.getByRole("dialog", { name: "Account Has Balance" });
   await expect(warning).toBeVisible();
+  // The row's Delete icon fades with hover: the mouse is still on it
+  await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "settings-accounts-delete-warning");
   await press(warning.getByRole("button", { name: "Cancel" }), device);
   await expect(warning).toBeHidden();

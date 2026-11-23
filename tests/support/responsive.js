@@ -114,7 +114,12 @@ const PAGES = [
 // already showing it (a full load takes about 2s in the dev server). Moves like
 // following a link: the router handles a popstate event for the new location.
 async function openPage(page, pageDef) {
-  if (/^https?:/.test(page.url())) {
+  // Settings' tab strip scrolls only as far as the selected tab needs, so its
+  // position would depend on the tab this shared page was on before (and so
+  // on the order the tests ran in): those pages load fresh, and the strip
+  // gets a moment to finish scrolling
+  const isSettings = pageDef.path.startsWith("/settings");
+  if (/^https?:/.test(page.url()) && !isSettings) {
     // Close anything a previous check left open, like a drawer or menu, and
     // forget its pointer, focus and scroll, which would show in screenshots
     await page.keyboard.press("Escape");
@@ -127,6 +132,14 @@ async function openPage(page, pageDef) {
     }, pageDef.path);
   } else await page.goto(pageDef.path);
   await pageDef.ready(page);
+  if (isSettings) {
+    const tabs = page.locator(".MuiTabs-scroller");
+    await expect(async () => {
+      const before = await tabs.evaluate((element) => element.scrollLeft);
+      await page.waitForTimeout(200);
+      expect(await tabs.evaluate((element) => element.scrollLeft)).toBe(before);
+    }).toPass();
+  }
 }
 
 // Taps on touch devices and clicks otherwise. Both fail if something else

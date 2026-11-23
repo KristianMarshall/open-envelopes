@@ -3409,13 +3409,14 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   await expect(byId("investment-1").getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
   await expect(byId("account-1").getByRole("button", { name: "Net Worth link" })).toHaveCount(0);
 
-  // Add: the box on a new row makes it an investment account (no starting balance)
+  // Add: the box on a new row makes it an investment account (without a starting balance)
   await page.getByRole("button", { name: "Add Account" }).click();
   const added = byId("new-0");
   await expect(added.getByRole("textbox").first()).toBeFocused();
   await page.keyboard.type("UI Account");
   await page.waitForTimeout(400);
-  await added.getByRole("checkbox").first().check();
+  // Hidden comes first, then Investment
+  await added.getByRole("checkbox").nth(1).check();
   const created = waitForApi(page, "POST", "portfolio/accounts");
   await row(page, "Chequing").getByRole("gridcell").first().click();
   const { insertId: accountID } = await (await created).json();
@@ -3426,7 +3427,7 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   // Rename and hide it, then undo and redo
   await account.getByRole("gridcell").first().dblclick();
   await account.getByRole("textbox").first().fill("UI Account 2");
-  await account.getByRole("checkbox").last().check();
+  await account.getByRole("checkbox").first().check();
   const renamed = waitForApi(page, "PATCH", "portfolio/accounts");
   await row(page, "Chequing").getByRole("gridcell").first().click();
   await renamed;
@@ -3499,6 +3500,67 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   expect((await getJson(page, "portfolio/accounts")).some((one) => one.portfolioAccountID === accountID)).toBe(true);
   await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
   await expect(account).toHaveCount(0);
+});
+
+// A new investment account's starting balance is an ordinary Deposit dated
+// today. The test removes what it adds.
+test("an investment account's starting balance becomes a deposit", { tag: ["@portfolio", "@settings"] }, async ({ page }) => {
+  const today = TEST_NOW.slice(0, 10);
+  const byId = (id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const deposits = async (accountID) =>
+    (await getJson(page, "portfolio")).activities.filter((one) => one.portfolioAccountID === accountID && one.activityType === "deposit");
+  await page.goto("/settings/accounts");
+
+  // The starting balance is editable on a new row once Investment is ticked,
+  // and read-only (blank, with a reason) after saving
+  await page.getByRole("button", { name: "Add Account" }).click();
+  const added = byId("new-0");
+  await expect(added.getByRole("textbox").first()).toBeFocused();
+  await page.keyboard.type("UI Starting");
+  await page.waitForTimeout(400);
+  await added.getByRole("checkbox").nth(1).check();
+  await added.locator('[data-field="startingBalance"]').dblclick();
+  await added.locator('[data-field="startingBalance"] input').fill("250");
+  const created = waitForApi(page, "POST", "portfolio/accounts");
+  await row(page, "Chequing").getByRole("gridcell").first().click();
+  const { insertId: accountID } = await (await created).json();
+  const account = byId(`investment-${accountID}`);
+  await expect(account).toContainText("UI Starting");
+  await expect(account.locator('[data-field="startingBalance"]')).toHaveText("");
+
+  // One deposit of 250 dated today, and the account's value
+  expect(await deposits(accountID)).toEqual([expect.objectContaining({ activityAmount: 250, activityDate: today })]);
+  const value = async () => (await getJson(page, "portfolio/balances")).find((one) => one.portfolioAccountID === accountID).value;
+  expect(await value()).toBe(250);
+
+  // The deposit shows in the Portfolio
+  await page.goto(`/portfolio?account=${accountID}`);
+  await page.getByRole("tab", { name: /^Activity/ }).click();
+  await expect(page.getByRole("row", { name: /Deposit/ })).toContainText("$250.00");
+
+  // Undo (delete) and redo (restore) leave exactly one deposit: the account
+  // is only marked deleted, so its deposit stays and a restore adds none
+  await page.goto("/settings/accounts");
+  const deleted = waitForApi(page, "DELETE", "portfolio/accounts");
+  await account.getByRole("button", { name: "Delete" }).click();
+  await deleted;
+  await undoRedo(page, "Undo", "POST", "portfolio/accounts");
+  await expect(account).toContainText("UI Starting");
+  expect(await deposits(accountID)).toHaveLength(1);
+  await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
+  await expect(account).toHaveCount(0);
+  expect(await deposits(accountID)).toHaveLength(1);
+
+  // A restore ignores a starting balance sent with it
+  const restored = await page.request.post("/api/portfolio/accounts", {
+    data: { portfolioAccountID: accountID, portfolioAccountName: "UI Starting", startingBalance: 999, today },
+  });
+  expect(restored.ok()).toBe(true);
+  expect(await deposits(accountID)).toEqual([expect.objectContaining({ activityAmount: 250 })]);
+
+  // Clean up
+  await page.request.delete("/api/portfolio/activity", { data: { ids: (await deposits(accountID)).map((one) => one.activityID), today } });
+  await page.request.delete("/api/portfolio/accounts", { data: { portfolioAccountID: accountID } });
 });
 
 // The phone's list view: cards, and a full-screen dialog to add, edit and
@@ -3596,8 +3658,8 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     const dialog = page.getByRole("dialog", { name: "Add account" });
     await dialog.getByRole("textbox", { name: "Name" }).fill("Phone Account");
     await dialog.getByRole("switch", { name: "Investment account" }).check();
-    // An investment account has no starting balance
-    await expect(dialog.getByRole("textbox", { name: "Starting balance" })).toHaveCount(0);
+    // A new investment account's starting balance becomes a Deposit
+    await expect(dialog.getByRole("textbox", { name: "Starting balance (deposited today)" })).toBeVisible();
     const created = waitForApi(page, "POST", "portfolio/accounts");
     await dialog.getByRole("button", { name: "Save" }).tap();
     const { insertId } = await (await created).json();
@@ -3609,6 +3671,8 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     await added.tap();
     const editDialog = page.getByRole("dialog", { name: "Edit account" });
     await expect(editDialog.getByRole("switch", { name: "Investment account" })).toBeDisabled();
+    // A saved one has none: its deposit is edited in the Portfolio
+    await expect(editDialog.getByRole("textbox", { name: /Starting balance/ })).toHaveCount(0);
     await expect(editDialog.getByRole("button", { name: "Net Worth link" })).toBeVisible();
     await editDialog.getByRole("textbox", { name: "Name" }).fill("Phone Account 2");
     const saved = waitForApi(page, "PATCH", "portfolio/accounts");
@@ -3720,7 +3784,9 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await cash.getByRole("gridcell").first().dblclick();
     await cash.getByRole("textbox").nth(0).fill("Petty Cash");
     await cash.getByRole("textbox").nth(1).fill("100");
-    await cash.getByRole("checkbox").last().check();
+    // A saved account's kind can't change
+    await expect(cash.getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
+    await cash.getByRole("checkbox").first().check();
     const saved = waitForApi(page, "PATCH", "account");
     const savedRefresh = waitForApi(page, "GET", "account/settings");
     await clickAway(page, "Chequing");
@@ -7097,4 +7163,207 @@ test("a CSV file attached in the chat reaches the model", { tag: "@assistant" },
   const found = conversations.find((one) => one.title === "what is in this statement");
   const response = await page.request.delete(`/api/assistant/conversations/${found.id}`);
   expect(response.ok()).toBe(true);
+});
+
+// Tables and charts remember their layout in this browser's localStorage.
+// Each test has its own browser context, so nothing carries over to the next.
+test.describe("saved layouts", { tag: "@saved-layouts" }, () => {
+  const storageKey = (id) => `savedLayout:v1:${id}`;
+  const savedLayout = (page, id) =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey(id));
+  const writeLayout = (page, id, layout) =>
+    page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [
+      storageKey(id),
+      layout,
+    ]);
+  const header = (page, field) => page.locator(`.MuiDataGrid-columnHeader[data-field="${field}"]`);
+  // The columns in the order the grid shows them, without its own (`__check__`)
+  const shownFields = (page) =>
+    page
+      .locator(".MuiDataGrid-columnHeader[data-field]")
+      .evaluateAll((cells) =>
+        cells.map((cell) => cell.dataset.field).filter((field) => !field.startsWith("__")),
+      );
+
+  async function openTransactionsTable(page) {
+    await page.goto("/transactions");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+  }
+
+  async function openColumnMenu(page, field) {
+    await header(page, field).hover();
+    await header(page, field).getByRole("button", { name: /menu/i }).click();
+  }
+
+  async function resizeColumn(page, field, by) {
+    await header(page, field).hover();
+    const box = await header(page, field).locator(".MuiDataGrid-columnSeparator").boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + by, y, { steps: 5 });
+    await page.mouse.up();
+  }
+
+  // MUI moves a column while the pointer crosses the others, so the drag needs
+  // steps (Playwright's dragTo jumps straight to the target)
+  async function dragColumnBefore(page, field, targetField) {
+    const from = await header(page, field).boundingBox();
+    const to = await header(page, targetField).boundingBox();
+    const y = from.y + from.height / 2;
+    await page.mouse.move(from.x + from.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 - 10, y, { steps: 3 });
+    // Past the header's padding: a drop there isn't on its draggable part,
+    // and MUI puts the column back
+    await page.mouse.move(to.x + 20, y, { steps: 20 });
+    await page.mouse.up();
+  }
+
+  test("a resized, moved and hidden column survive a reload", async ({ page }) => {
+    // Wide enough that the widened table doesn't scroll the page sideways,
+    // which would put the drag's target under the sidebar
+    await page.setViewportSize({ width: 1986, height: 1127 });
+    await openTransactionsTable(page);
+    const memoWidth = (await header(page, "transactionMemo").boundingBox()).width;
+
+    await resizeColumn(page, "transactionMemo", 80);
+    await expect
+      .poll(async () => (await savedLayout(page, "transactions"))?.widths?.transactionMemo)
+      .toBeGreaterThan(memoWidth + 40);
+
+    // Memo dropped on the left half of Date goes before it
+    await dragColumnBefore(page, "transactionMemo", "transactionDate");
+    await expect.poll(async () => (await shownFields(page))[0]).toBe("transactionMemo");
+
+    await openColumnMenu(page, "vendorID");
+    await page.getByRole("menuitem", { name: "Hide column" }).click();
+    await expect(header(page, "vendorID")).toHaveCount(0);
+
+    const saved = await savedLayout(page, "transactions");
+    expect(saved.hidden).toEqual({ vendorID: true });
+    expect(saved.order[0]).toBe("transactionMemo");
+
+    await page.reload();
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    expect((await shownFields(page))[0]).toBe("transactionMemo");
+    await expect(header(page, "vendorID")).toHaveCount(0);
+    const width = (await header(page, "transactionMemo").boundingBox()).width;
+    expect(width).toBeGreaterThan(memoWidth + 40);
+  });
+
+  test("the table's width cap follows a widened column", async ({ page }) => {
+    await openTransactionsTable(page);
+    // StripedDataGrid's box around the grid holds the cap
+    const cap = () =>
+      page
+        .locator(".MuiDataGrid-root")
+        .evaluate((grid) => parseFloat(getComputedStyle(grid.parentElement).maxWidth));
+    const before = await cap();
+    await resizeColumn(page, "transactionMemo", 60);
+    await expect.poll(cap).toBeGreaterThan(before + 40);
+  });
+
+  test("grouping's automatic hide isn't saved", async ({ page }) => {
+    await openTransactionsTable(page);
+    await openColumnMenu(page, "categoryID");
+    await page.getByRole("menuitem", { name: "Group by Envelope" }).click();
+    await expect(header(page, "categoryID")).toHaveCount(0);
+    expect(await savedLayout(page, "transactions")).toBeNull();
+
+    await page.reload();
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await expect(header(page, "categoryID")).toBeVisible();
+  });
+
+  test("the assistant's column moves aren't saved", async ({ page }) => {
+    const panel = page.getByRole("complementary", { name: "Assistant" });
+    await page.goto("/settings/vendors");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await panel.getByRole("button", { name: "New chat" }).click();
+    await panel.getByRole("textbox").fill("show transactions over 100");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(panel.getByText("Here it is.")).toBeVisible();
+    expect(await savedLayout(page, "transactions")).toBeNull();
+
+    const conversations = await getJson(page, "assistant/conversations");
+    const found = conversations.find((one) => one.title === "show transactions over 100");
+    const response = await page.request.delete(`/api/assistant/conversations/${found.id}`);
+    expect(response.ok()).toBe(true);
+  });
+
+  test("a new column reaches a saved table, and a removed one is dropped", async ({ page }) => {
+    await openTransactionsTable(page);
+    // Saved by an older version: no Memo column yet, and one that is gone
+    await writeLayout(page, "transactions", {
+      order: ["removedColumn", "vendorID", "transactionDate", "transactionAmt", "categoryID", "accountID"],
+    });
+
+    await page.reload();
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    const fields = await shownFields(page);
+    expect(fields).not.toContain("removedColumn");
+    // Memo follows Vendor by default, wherever Vendor is now
+    expect(fields.slice(0, 3)).toEqual(["vendorID", "transactionMemo", "transactionPending"]);
+  });
+
+  test("the user's choice beats a column the app shows or hides itself", async ({ page }) => {
+    // With one account chosen the Activity grid hides its Account column,
+    // and that isn't saved as the user's
+    await page.goto("/portfolio?account=2");
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await expect(header(page, "portfolioAccountID")).toHaveCount(0);
+    expect(await savedLayout(page, "portfolioActivity")).toBeNull();
+
+    await writeLayout(page, "portfolioActivity", { hidden: { portfolioAccountID: false } });
+    await page.reload();
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    await expect(header(page, "portfolioAccountID")).toBeVisible();
+  });
+
+  test("a chart switch is remembered, and a link's value wins", async ({ page }) => {
+    const stack = page.getByRole("button", { name: "Stack", exact: true });
+    await page.goto("/networth");
+    await expect(stack).toHaveAttribute("aria-pressed", "true");
+    await stack.click();
+    await expect(stack).toHaveAttribute("aria-pressed", "false");
+    expect(await savedLayout(page, "netWorthChart")).toEqual({ stacked: false });
+
+    await page.goto("/networth");
+    await expect(stack).toHaveAttribute("aria-pressed", "false");
+
+    await page.goto("/networth?stack=true");
+    await expect(stack).toHaveAttribute("aria-pressed", "true");
+    // The link doesn't change what is saved
+    expect(await savedLayout(page, "netWorthChart")).toEqual({ stacked: false });
+  });
+
+  test("Settings resets the chosen views and leaves the others", async ({ page }) => {
+    await page.goto("/settings/display");
+    await writeLayout(page, "transactions", { hidden: { vendorID: true } });
+    await writeLayout(page, "vendors", { widths: { vendorName: 300 } });
+    await page.reload();
+
+    const transactions = page.getByRole("checkbox", { name: "Transactions table" });
+    await expect(transactions).toBeEnabled();
+    await expect(page.getByRole("checkbox", { name: "Vendors table" })).toBeEnabled();
+    // Nothing saved for it, so nothing to reset
+    await expect(page.getByRole("checkbox", { name: "Dashboard table" })).toBeDisabled();
+
+    await transactions.check();
+    await page.getByRole("button", { name: "Reset selected" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(page.getByText("Transactions table is back to its defaults")).toBeVisible();
+
+    expect(await savedLayout(page, "transactions")).toBeNull();
+    expect(await savedLayout(page, "vendors")).toEqual({ widths: { vendorName: 300 } });
+    await expect(transactions).toBeDisabled();
+
+    await openTransactionsTable(page);
+    await expect(header(page, "vendorID")).toBeVisible();
+  });
 });

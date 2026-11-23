@@ -28,6 +28,7 @@ import {
   Select,
 } from "@mui/material";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import useSavedSetting from "../../SavedLayouts/useSavedSetting";
 import { useMemo, useRef, useState } from "react";
 import {
   compactCurrencyFormatter,
@@ -110,13 +111,24 @@ export default function AccountReports() {
   );
   const allCategoriesSelected =
     categories.length > 0 && categorySelect.length === categories.length;
-  const [stackSwitch, setStackSwitch] = useState(
-    searchParams.get("stack") === "true",
+  // A shared link's switches win over the ones saved on this device
+  const [stackSwitch, setStackSwitch] = useSavedSetting(
+    "accountReportsChart",
+    "stacked",
+    false,
+    searchParams.get("stack") !== null
+      ? searchParams.get("stack") === "true"
+      : undefined,
   );
-  const [legendSwitch, setLegendSwitch] = useState(
+  // Phone-width and wider screens keep their own choice (the Fold's cover and
+  // inner screens), as their defaults differ
+  const [legendSwitch, setLegendSwitch] = useSavedSetting(
+    "accountReportsChart",
+    isSmall ? "legendPhone" : "legend",
+    isLargerThanMd,
     searchParams.get("legend") !== null
       ? searchParams.get("legend") !== "false"
-      : isLargerThanMd,
+      : undefined,
   );
 
   const [hiddenActivity, setHiddenActivity] = useState(() =>

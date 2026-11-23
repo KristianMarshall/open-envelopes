@@ -390,6 +390,7 @@ export default function CatTransfer() {
   return (
     <>
       <StripedDataGrid
+        layoutId="envelopeTransfer"
         apiRef={apiRef}
         getRowId={getCatTransferRowId}
         rows={tableData}
