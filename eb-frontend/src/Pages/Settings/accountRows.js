@@ -28,6 +28,8 @@ export function toGridInvestment(account) {
   if ("portfolioAccountHidden" in account)
     row.accountHidden = Boolean(account.portfolioAccountHidden);
   if ("netWorthCatID" in account) row.netWorthCatID = account.netWorthCatID;
+  if ("fundingCategoryID" in account)
+    row.fundingCategoryID = account.fundingCategoryID;
   return row;
 }
 

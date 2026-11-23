@@ -6,6 +6,7 @@ import { PriceChange } from "@mui/icons-material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { ACTIVITY_TYPES } from "./activityFields";
+import { BUDGET_ROW_TOOLTIP, isBudgetRow } from "./budgetRows";
 import {
   currencyFormatter,
   getCurrencyColour,
@@ -23,6 +24,15 @@ import {
 export function ActivityTypeChip({ type }) {
   const { label, color } = ACTIVITY_TYPES[type];
   return <Chip label={label} color={color} size="small" variant="outlined" />;
+}
+
+/** Marks a Deposit or Withdrawal that comes from the funding envelope */
+export function BudgetChip() {
+  return (
+    <Tooltip title={BUDGET_ROW_TOOLTIP}>
+      <Chip label="Budget" size="small" sx={{ ml: 0.5 }} />
+    </Tooltip>
+  );
 }
 
 /**
@@ -157,6 +167,7 @@ export function ActivityCard({ row }) {
       amount={formatSignedCad(row.activityAmount)}
       amountColour={getCurrencyColour(row.activityAmount)}
       details={`${shortDate(row.activityDate)} · ${accountName}${trade}`}
+      aside={isBudgetRow(row) ? <BudgetChip /> : undefined}
     />
   );
 }

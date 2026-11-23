@@ -35,6 +35,7 @@ import deleteGridRows from "../../utils/deleteGridRows";
 import { activityChanges, hasChanges } from "./activityChanges";
 import { activityColumns, OPTIONAL_FIELDS } from "./activityColumns";
 import ActivityEditDialog from "./ActivityEditDialog";
+import { budgetRowUpdates, isBudgetRow } from "./budgetRows";
 import { followerOf, signedAmount, usesField } from "./activityFields";
 import { activityListViewColumn } from "./portfolioListViewColumns";
 
@@ -96,6 +97,9 @@ function ActivityToolbar({
 
 const slots = { toolbar: ActivityToolbar };
 
+// Budget rows can't be checked, so they can't reach the bulk delete
+const isRowSelectable = ({ row }) => !isBudgetRow(row);
+
 /**
  * `activities` are the page's current activities (the grid keeps its own rows
  * from the first of them), `accountID` the account the page shows (or null
@@ -129,9 +133,12 @@ export default function ActivityGrid({
   const [dialogRow, setDialogRow] = useState();
 
   const { isListView, gridProps } = useListView(activityListViewColumn, {
-    onRowClick: ({ row }) => setDialogRow(row),
+    // A budget row is edited in Transactions
+    onRowClick: ({ row }) => {
+      if (!isBudgetRow(row)) setDialogRow(row);
+    },
     onCellKeyDown: ({ row }, event) => {
-      if (event.key === "Enter") setDialogRow(row);
+      if (event.key === "Enter" && !isBudgetRow(row)) setDialogRow(row);
     },
   });
 
@@ -141,6 +148,7 @@ export default function ActivityGrid({
   // doesn't use.
   const isCellEditable = useCallback(
     ({ row, field }) => {
+      if (isBudgetRow(row)) return false;
       if (row.newRow) return true;
       const currency = securities.find(
         (security) => security.securityID === row.securityID,
@@ -153,6 +161,17 @@ export default function ActivityGrid({
   );
   const showError = (error) =>
     setSnackbar({ children: error.message, severity: "error" });
+
+  // The grid's budget rows follow the loader's (the funding envelope's
+  // transactions, which can change from Transactions, another session or an
+  // undo); the typed rows are the grid's own
+  useEffect(() => {
+    const updates = budgetRowUpdates(
+      Array.from(apiRef.current.getRowModels().values()),
+      activities,
+    );
+    if (updates.length) apiRef.current.updateRows(updates);
+  }, [apiRef, activities]);
 
   // The page's account filter: only that account's rows, without the Account
   // column
@@ -232,7 +251,10 @@ export default function ActivityGrid({
       changes = { ...updatedRow, ...(follower && { [follower]: undefined }) };
     else {
       changes = activityChanges(
-        { ...updatedRow, ...(follower && { [follower]: originalRow[follower] }) },
+        {
+          ...updatedRow,
+          ...(follower && { [follower]: originalRow[follower] }),
+        },
         originalRow,
       );
       const amount = updatedRow.activityAmount;
@@ -275,19 +297,20 @@ export default function ActivityGrid({
       activityColumns(
         accounts,
         securities,
-        (params) => (
-          <GridActionsCell {...params}>
-            <GridActionsCellItem
-              icon={<Delete />}
-              label="Delete"
-              onClick={() => {
-                const { deleteRow, showError } = handlersRef.current;
-                deleteRow(params.row).catch(showError);
-              }}
-              showInMenu
-            />
-          </GridActionsCell>
-        ),
+        (params) =>
+          isBudgetRow(params.row) ? null : (
+            <GridActionsCell {...params}>
+              <GridActionsCellItem
+                icon={<Delete />}
+                label="Delete"
+                onClick={() => {
+                  const { deleteRow, showError } = handlersRef.current;
+                  deleteRow(params.row).catch(showError);
+                }}
+                showInMenu
+              />
+            </GridActionsCell>
+          ),
         typedFields,
       ),
     [accounts, securities, typedFields],
@@ -323,6 +346,7 @@ export default function ActivityGrid({
         editMode="row"
         checkboxSelection={!isListView}
         checkboxSelectionVisibleOnly
+        isRowSelectable={isRowSelectable}
         disableRowSelectionOnClick
         pageSizeOptions={pageSizes}
         localeText={{ noRowsLabel: "No portfolio activity" }}

@@ -50,13 +50,15 @@ export async function loader() {
 }
 
 export async function accountLoader() {
-  const [accounts, investmentAccounts, netWorthItems] = await Promise.all([
-    fetchWrapper({ url: "account/settings" }),
-    fetchWrapper({ url: "portfolio/accounts" }),
-    fetchWrapper({ url: "networth/category" }),
-  ]);
+  const [accounts, investmentAccounts, netWorthItems, categories] =
+    await Promise.all([
+      fetchWrapper({ url: "account/settings" }),
+      fetchWrapper({ url: "portfolio/accounts" }),
+      fetchWrapper({ url: "networth/category" }),
+      fetchWrapper({ url: "category" }),
+    ]);
 
-  return { accounts, investmentAccounts, netWorthItems };
+  return { accounts, investmentAccounts, netWorthItems, categories };
 }
 
 export async function vendorLoader() {

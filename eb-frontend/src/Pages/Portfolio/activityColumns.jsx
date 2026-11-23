@@ -12,7 +12,8 @@ import { DateTime } from "luxon";
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 import { ACTIVITY_TYPES } from "./activityFields";
-import { ActivityTypeChip, RateCell } from "./PortfolioCards";
+import { isBudgetRow } from "./budgetRows";
+import { ActivityTypeChip, BudgetChip, RateCell } from "./PortfolioCards";
 import {
   formatOwnCurrency,
   formatShares,
@@ -48,7 +49,7 @@ const compareActivities = (_a, _b, paramsA, paramsB) => {
     String(toISODate(a.activityDate)).localeCompare(
       String(toISODate(b.activityDate)),
     ) ||
-    a.activityID - b.activityID
+    (a.activityID ?? 0) - (b.activityID ?? 0)
   );
 };
 
@@ -100,9 +101,14 @@ export function activityColumns(
       headerName: "Type",
       type: "singleSelect",
       valueOptions: typeOptions,
-      width: 125,
+      width: 190,
       editable: true,
-      renderCell: ({ value }) => <ActivityTypeChip type={value} />,
+      renderCell: ({ row, value }) => (
+        <>
+          <ActivityTypeChip type={value} />
+          {isBudgetRow(row) && <BudgetChip />}
+        </>
+      ),
     },
     {
       field: "securityID",
