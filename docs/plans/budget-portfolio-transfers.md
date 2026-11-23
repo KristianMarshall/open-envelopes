@@ -1,6 +1,6 @@
 # Budget to Portfolio transfers
 
-**Status: plan, not built.** Waiting on the open questions at the end. Follows
+**Status: plan, not built.** Questions 1, 2, 3 and 5 are answered (2026-11-22); question 4 is still open. Follows
 "Left to do" item 12 of [portfolio-tracker.md](portfolio-tracker.md), which
 says to build this after the Questrade statement milestone (Agreed 7).
 
@@ -343,37 +343,28 @@ corrected by the next.
 - Recurring transfers.
 - A live current-month value in Net Worth.
 
-## Open questions
+## Answers (the user, 2026-11-22)
 
-1. **Should a contribution come out of a real envelope?**
-   - **Yes (recommended).** You pick one, such as a new "Investments" envelope
-     or Available to Budget. The envelopes stay equal to your accounts.
-   - No, treat it like Account Transfer. The budget would then show money you
-     no longer have, so this needs a different budget model first.
+1. **A contribution comes out of a real envelope.** Yes.
+2. **Today's contributions** are one transaction in a normal envelope, counted
+   as spending. So the budget is already right and needs no cleanup, and no
+   Account Transfer rows or mirror account have to be fixed.
+3. **One date per transfer** is enough.
+5. **Contributions stay expenses** in Account Reports, with the page's envelope
+   filter to leave them out.
 
-2. **How do you record a contribution in the budget today?** Only you can see
-   this, and agents don't read the real data.
-   - **One transaction in a normal envelope (recommended, and nothing to do).**
-   - A single row in Account Transfer: your envelopes are overstated by those
-     rows' total. Pick an envelope as you convert each one, or plan a small
-     cleanup first.
-   - A pair to a budget account for the same Questrade money: turn off that
-     account's "in Net Worth", or it counts twice with the linked Portfolio
-     account.
+## Open question
 
-3. **Is one date per transfer enough?**
-   - **Yes (recommended).** Use the date that matters to you. Portfolio cash can
-     differ from a Questrade statement for the days the money is in transit.
-   - No: add an optional arrival date for the Portfolio (about 0.5 day more).
+4. **The past contributions.** The prod budget has a lot of them, in an
+   envelope, and the Portfolio there has no history yet. Typing each as a
+   deposit would enter them twice by hand, so the choice is between:
+   - **Link them in bulk (recommended, about 1 day more).** Filter the
+     envelope, tick the rows, choose the investment account: each becomes a
+     transfer, so the Portfolio's cash history comes from the budget with
+     nothing typed. Budget numbers don't change. It must skip or ask about any
+     row with a matching typed deposit, and be one undo step.
+   - Leave them, and link one at a time through the row action. The Portfolio
+     then needs its past deposits typed, or one starting balance.
 
-4. **What about the deposits you have already typed?**
-   - **Leave them, and replace one only when a new transfer matches it
-     (recommended).**
-   - Also add a screen to match old pairs in bulk (about 1 day more). Their
-     numbers wouldn't change.
-
-5. **Should contributions count as spending in Account Reports?**
-   - **Keep them as expenses and use the page's envelope filter (recommended).**
-     No change.
-   - Leave transfers out of income and expenses everywhere (about 0.5 day more,
-     in the report view, its query, the procedures and the assistant's summary).
+   Not every transaction in that envelope has to be a contribution to one
+   account, so the user picks the rows.
