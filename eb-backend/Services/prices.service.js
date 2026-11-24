@@ -1,9 +1,11 @@
 // The price source: Yahoo Finance through yahoo-finance2, the only module
 // that imports it. `search` finds securities for the symbol picker and
-// `history` fetches daily closes (and USD/CAD rates, symbol USDCAD=X) for
-// PortfolioPrices.queries.js to save. Only symbols leave the server. With
-// PRICE_SOURCE=mock (the e2e backend) both answer from fixed data, so tests
-// make no outside calls.
+// `history` fetches daily closes (and USD/CAD rates, symbol USDCAD=X) and
+// the splits Yahoo lists, for PortfolioPrices.queries.js to save. Yahoo's
+// closes are adjusted for later splits; `history` turns them back into each
+// day's real price. Only symbols leave the server. With PRICE_SOURCE=mock
+// (the e2e backend) both answer from fixed data, so tests make no outside
+// calls.
 const { DateTime } = require("luxon");
 const ApiError = require("../utils/ApiError");
 
@@ -15,6 +17,14 @@ const USD_CAD = "USDCAD=X";
 // What the mock answers for every weekday
 const MOCK_PRICE = 160;
 const MOCK_USD_CAD = 1.4;
+// The mock's one split, of a made-up symbol (the mock's search calls every
+// .TO symbol CAD)
+const MOCK_SPLIT = {
+  symbol: "SPLT.TO",
+  date: "2022-12-01",
+  splitNew: 2,
+  splitOld: 1,
+};
 
 const isMock = () => process.env.PRICE_SOURCE === "mock";
 const isSupported = (symbol) => SYMBOL_PATTERN.test(symbol);
@@ -79,28 +89,47 @@ async function search(text) {
     }));
 }
 
-/** The mock's closes: the same price (or rate) every weekday. */
-function mockHistory(symbol, start, end) {
-  const close = symbol === USD_CAD ? MOCK_USD_CAD : MOCK_PRICE;
-  const closes = [];
-  let day = DateTime.fromISO(start);
-  for (; day.toISODate() <= end; day = day.plus({ days: 1 }))
-    if (day.weekday <= 5) closes.push([day.toISODate(), close]);
-  return closes;
+/**
+ * Real closes from Yahoo's, which are adjusted for every split after their
+ * day: each close times the ratio (new for old) of the splits dated after
+ * it, to 4 places. A split's own day is already in split shares.
+ *
+ * @param {Array<[string, number]>} quotes - `[[date, close], ...]` as Yahoo
+ *   gives them.
+ * @param {Array<{date: string, splitNew: number, splitOld: number}>} splits
+ *   - The splits in the same response.
+ * @returns {Array<[string, number]>}
+ */
+function realCloses(quotes, splits) {
+  return quotes.map(([day, close]) => {
+    const ratio = splits
+      .filter((split) => split.date > day)
+      .reduce((product, split) => product * (split.splitNew / split.splitOld), 1);
+    return [day, ratio === 1 ? close : Math.round(close * ratio * 1e4) / 1e4];
+  });
 }
 
 /**
- * Daily closes from `start` to `end` (yyyy-MM-dd), each dated in the
- * exchange's time zone: `[[date, close], ...]`.
- *
- * @param {string} symbol - A security's symbol, or USDCAD=X for the rate.
- * @param {string} [currency] - The saved security's currency; a price in
- *   another one is refused.
+ * The mock's closes, adjusted as Yahoo's are: the same price (or rate) every
+ * weekday. SPLT.TO splits 2 for 1 on MOCK_SPLIT.date, so its adjusted closes
+ * are all half the price, which realCloses turns back into the price before
+ * the split and half of it after.
  */
-async function history(symbol, start, end, currency) {
-  if (!isSupported(symbol)) throw new ApiError(400, "Invalid price symbol.");
-  if (isMock()) return mockHistory(symbol, start, end);
+function mockHistory(symbol, start, end) {
+  const isSplit = symbol === MOCK_SPLIT.symbol;
+  let close = symbol === USD_CAD ? MOCK_USD_CAD : MOCK_PRICE;
+  if (isSplit) close /= MOCK_SPLIT.splitNew / MOCK_SPLIT.splitOld;
+  const quotes = [];
+  let day = DateTime.fromISO(start);
+  for (; day.toISODate() <= end; day = day.plus({ days: 1 }))
+    if (day.weekday <= 5) quotes.push([day.toISODate(), close]);
+  const inRange = MOCK_SPLIT.date >= start && MOCK_SPLIT.date <= end;
+  const { date, splitNew, splitOld } = MOCK_SPLIT;
+  return { quotes, splits: isSplit && inRange ? [{ date, splitNew, splitOld }] : [] };
+}
 
+/** Yahoo's daily closes and splits from `start` to `end`, as Yahoo adjusts them. */
+async function yahooHistory(symbol, start, end, currency) {
   const dayAfterEnd = DateTime.fromISO(end).plus({ days: 1 }).toISODate();
   const chart = await yahoo().chart(symbol, {
     period1: start,
@@ -111,11 +140,39 @@ async function history(symbol, start, end, currency) {
     throw new Error("Yahoo price currency differs from the saved security.");
 
   const zone = chart.meta.exchangeTimezoneName;
-  return chart.quotes.flatMap(({ date, close }) => {
-    const day = DateTime.fromJSDate(date, { zone }).toISODate();
+  const dayOf = (date) => DateTime.fromJSDate(date, { zone }).toISODate();
+  const quotes = chart.quotes.flatMap(({ date, close }) => {
+    const day = dayOf(date);
     const inRange = day && day >= start && day <= end;
     return inRange && close > 0 ? [[day, close]] : [];
   });
+  const splits = (chart.events?.splits ?? [])
+    .filter((split) => split.numerator > 0 && split.denominator > 0)
+    .map((split) => ({
+      date: dayOf(split.date),
+      splitNew: split.numerator,
+      splitOld: split.denominator,
+    }));
+  return { quotes, splits };
 }
 
-module.exports = { USD_CAD, history, search };
+/**
+ * Daily closes from `start` to `end` (yyyy-MM-dd), each dated in the
+ * exchange's time zone and in the real price of its day (Yahoo's are
+ * adjusted for later splits: see realCloses), and the splits Yahoo lists in
+ * that span: `{ closes: [[date, close], ...], splits: [{ date, splitNew,
+ * splitOld }] }`. A split's numbers may not be whole (a stock dividend).
+ *
+ * @param {string} symbol - A security's symbol, or USDCAD=X for the rate.
+ * @param {string} [currency] - The saved security's currency; a price in
+ *   another one is refused.
+ */
+async function history(symbol, start, end, currency) {
+  if (!isSupported(symbol)) throw new ApiError(400, "Invalid price symbol.");
+  const { quotes, splits } = isMock()
+    ? mockHistory(symbol, start, end)
+    : await yahooHistory(symbol, start, end, currency);
+  return { closes: realCloses(quotes, splits), splits };
+}
+
+module.exports = { USD_CAD, history, realCloses, search };

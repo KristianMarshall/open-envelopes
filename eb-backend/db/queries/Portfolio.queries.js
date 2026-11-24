@@ -21,6 +21,7 @@ const {
   portfolioAt,
   marketOn,
   valueHistory,
+  splitHints,
   signedAmount,
   tradeAmount,
   rateFromAmount,
@@ -159,6 +160,18 @@ function readAccounts(connection) {
 /** The saved securities, by symbol. */
 function readSecurities() {
   return querySql("SELECT * FROM security ORDER BY securitySymbol;");
+}
+
+/** The splits Yahoo listed up to `date`, with their security's symbol. */
+function readSplits(date) {
+  return querySql(
+    `SELECT p.securityID, s.securitySymbol, p.splitDate, p.splitNew, p.splitOld
+     FROM securitySplit p
+     JOIN security s ON s.securityID = p.securityID
+     WHERE p.splitDate <= ?
+     ORDER BY p.splitDate, s.securitySymbol;`,
+    [date]
+  );
 }
 
 /**
@@ -936,18 +949,29 @@ function historyRows(accounts, activities, date, market) {
 
 /**
  * Everything the Portfolio page shows on `date`, from saved prices only:
- * `{ date, accounts, securities, activities, holdings, history, pricesAt }`.
- * `pricesAt` is the newest saved price's date.
+ * `{ date, accounts, securities, activities, holdings, history, pricesAt,
+ * splitHints }`. `pricesAt` is the newest saved price's date; `splitHints`
+ * are the splits Yahoo listed up to `date` that an account held shares for
+ * and has no Split activity for (see splitHints in utils/portfolio.js).
  */
 async function snapshot(date) {
-  const [accounts, activities, market, securities] = await Promise.all([
-    readAccounts(),
-    readActivities(null),
-    loadMarketData(date),
-    readSecurities(),
-  ]);
+  const [accounts, activities, market, securities, splits] = await Promise.all(
+    [
+      readAccounts(),
+      readActivities(null),
+      loadMarketData(date),
+      readSecurities(),
+      readSplits(date),
+    ]
+  );
   const byAccount = Map.groupBy(activities, (row) => row.portfolioAccountID);
   const bySecurity = new Map(securities.map((row) => [row.securityID, row]));
+  const accountActivities = new Map(
+    accounts.map((account) => [
+      account.portfolioAccountID,
+      byAccount.get(account.portfolioAccountID) ?? [],
+    ])
+  );
 
   const summaries = accounts.map((account) =>
     accountSummary(
@@ -966,6 +990,7 @@ async function snapshot(date) {
     holdings: summaries.flatMap((summary) => summary.holdings),
     history: historyRows(accounts, activities, date, market),
     pricesAt: market.prices.at(-1)?.priceDate ?? null,
+    splitHints: splitHints(splits, accountActivities),
   };
 }
 

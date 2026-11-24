@@ -13,7 +13,8 @@
 // row saved before every activity had one), a price or a USD rate it needs
 // is missing. Saved closes are the real prices of their day: a split
 // multiplies the shares from its date and leaves the cost, and a close from
-// before a split the ledger has applied is divided by its ratio. It also has the rules for a saved trade's CAD amount and for
+// before a split the ledger has applied is divided by its ratio; `splitHints`
+// finds the splits Yahoo listed that an account has no Split for. It also has the rules for a saved trade's CAD amount and for
 // the rate or fee a typed amount works out to (`signedAmount`,
 // `tradeAmount`, `rateFromAmount`, `feeFromAmount`), which
 // Portfolio.queries.js applies.
@@ -419,6 +420,56 @@ function valueHistory(activities, accountIDs, dates, market) {
   });
 }
 
+// A Split activity this many days either side of Yahoo's date counts as it
+const SPLIT_MATCH_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether a Split activity is the split Yahoo listed: same ratio, near its date. */
+const matchesSplit = (activity, split) =>
+  isSplit(activity) &&
+  activity.securityID === split.securityID &&
+  activity.activitySplitNew * split.splitOld ===
+    activity.activitySplitOld * split.splitNew &&
+  Math.abs(Date.parse(activity.activityDate) - Date.parse(split.splitDate)) <=
+    SPLIT_MATCH_DAYS * DAY_MS;
+
+/**
+ * The splits Yahoo listed that an account held shares for the day before,
+ * and that the account has no Split activity for (same ratio, within a week
+ * of Yahoo's date): what the Portfolio page and the assistant point out.
+ * The app never adds them itself.
+ *
+ * @param {Object[]} splits - Saved splits: { securityID, securitySymbol,
+ *   splitDate, splitNew, splitOld }.
+ * @param {Map<number, Object[]>} activitiesByAccount - Each account's
+ *   activities.
+ * @returns {Object[]} { portfolioAccountID, securityID, symbol, splitDate,
+ *   splitNew, splitOld }
+ */
+function splitHints(splits, activitiesByAccount) {
+  const hints = [];
+  for (const split of splits)
+    for (const [accountID, activities] of activitiesByAccount) {
+      if (activities.some((activity) => matchesSplit(activity, split))) continue;
+      const before = activities.filter(
+        (activity) => activity.activityDate < split.splitDate
+      );
+      const held = portfolioAt(before, split.splitDate).holdings.some(
+        (holding) => holding.securityID === split.securityID
+      );
+      if (held)
+        hints.push({
+          portfolioAccountID: accountID,
+          securityID: split.securityID,
+          symbol: split.securitySymbol,
+          splitDate: split.splitDate,
+          splitNew: split.splitNew,
+          splitOld: split.splitOld,
+        });
+    }
+  return hints;
+}
+
 /**
  * Dollars rounded to cents. Rounding the cents' 12 significant digits first
  * drops floating-point noise (15 x 32.37 is 485.54999999999995), so only a
@@ -503,6 +554,7 @@ module.exports = {
   portfolioAt,
   marketOn,
   valueHistory,
+  splitHints,
   signedAmount,
   tradeAmount,
   rateFromAmount,

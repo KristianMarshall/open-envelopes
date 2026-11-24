@@ -8,6 +8,7 @@ const {
   portfolioAt,
   marketOn,
   valueHistory,
+  splitHints,
   signedAmount,
   tradeAmount,
   rateFromAmount,
@@ -533,6 +534,58 @@ test("the one-pass value history matches valuing each day on its own", () => {
   assert.equal(history[0].values.get(1), 0, "before any activity");
   assert.equal(history[2].values.get(1), null, "no price yet on Mar 3");
   assert.equal(history[9].values.get(1), null, "an unconverted sale on Mar 10");
+});
+
+const yahooSplit = {
+  securityID: CAD.securityID,
+  securitySymbol: "SPLT.TO",
+  splitDate: "2026-02-02",
+  splitNew: 2,
+  splitOld: 1,
+};
+const hintsFor = (rows, splits = [yahooSplit]) =>
+  splitHints(splits, new Map([[1, rows]]));
+
+test("a split Yahoo lists is pointed out to an account that held shares the day before", () => {
+  assert.deepEqual(hintsFor([cadBuy("2026-01-05", 10, 160)]), [
+    {
+      portfolioAccountID: 1,
+      securityID: CAD.securityID,
+      symbol: "SPLT.TO",
+      splitDate: "2026-02-02",
+      splitNew: 2,
+      splitOld: 1,
+    },
+  ]);
+});
+
+test("no hint without shares the day before the split", () => {
+  assert.deepEqual(hintsFor([]), []);
+  assert.deepEqual(hintsFor([cadBuy("2026-02-02", 10, 80)]), [], "bought that day");
+  const soldOut = [cadBuy("2026-01-05", 10, 160), cadSell("2026-01-30", 10, 160)];
+  assert.deepEqual(hintsFor(soldOut), []);
+});
+
+test("a Split of the same ratio within a week counts as the one Yahoo lists", () => {
+  const buy = cadBuy("2026-01-05", 10, 160);
+  assert.deepEqual(hintsFor([buy, split("2026-02-02", 2, 1)]), []);
+  assert.deepEqual(hintsFor([buy, split("2026-02-05", 4, 2)]), [], "3 days later, 4 for 2");
+  assert.deepEqual(hintsFor([buy, split("2026-01-26", 2, 1)]), [], "7 days before");
+  assert.equal(hintsFor([buy, split("2026-01-25", 2, 1)]).length, 1, "8 days before");
+  assert.equal(hintsFor([buy, split("2026-02-02", 3, 1)]).length, 1, "another ratio");
+  const otherSecurity = split("2026-02-02", 2, 1, { securityID: USD.securityID });
+  assert.equal(hintsFor([buy, otherSecurity]).length, 1);
+});
+
+test("each account that held the shares gets its own hint", () => {
+  const second = { portfolioAccountID: 2 };
+  const activities = new Map([
+    [1, [cadBuy("2026-01-05", 10, 160)]],
+    [2, [cadBuy("2026-01-06", 5, 160, second), split("2026-02-02", 2, 1, second)]],
+    [3, []],
+  ]);
+  const hints = splitHints([yahooSplit], activities);
+  assert.deepEqual(hints.map((hint) => hint.portfolioAccountID), [1]);
 });
 
 test("a trade's CAD amount is worked out from its fill, fee and rate", () => {
