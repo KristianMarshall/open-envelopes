@@ -155,7 +155,7 @@ export function activityColumns(
       // (or "2 for 1", "2/1"); blank on the other types
       field: "splitRatio",
       headerName: "Ratio",
-      width: 95,
+      width: 70,
       editable: true,
       valueGetter: (_value, row) => splitRatioText(row),
       valueSetter: (value, row) => {
@@ -186,7 +186,7 @@ export function activityColumns(
       field: "activityPrice",
       headerName: "Price",
       type: "number",
-      width: 110,
+      width: 100,
       editable: true,
       valueFormatter: ownCurrency,
     },
@@ -206,7 +206,7 @@ export function activityColumns(
       field: "activityConversionRate",
       headerName: "USD/CAD",
       type: "number",
-      width: 130,
+      width: 115,
       editable: true,
       valueFormatter: blankIfNull((rate) => rate.toFixed(4)),
       renderCell: (params) => <RateCell {...params} />,
@@ -216,7 +216,7 @@ export function activityColumns(
       field: "activityAmount",
       headerName: "Amount (CAD)",
       type: "number",
-      width: 130,
+      width: 120,
       editable: true,
       // A split has no cash, so no amount (a dash would read as missing)
       valueFormatter: (value, row) =>
@@ -228,7 +228,7 @@ export function activityColumns(
       field: "activityMemo",
       headerName: "Memo",
       flex: 1,
-      minWidth: 150,
+      minWidth: 125,
       editable: true,
     },
     {
