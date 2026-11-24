@@ -72,6 +72,15 @@ edit cell's plain format is intended.
   dialog. The dialog should close, or say the transaction was deleted, when
   an SSE delete removes its row. (Found by the list view agent, 2026-11-10.)
 
+- **Undoing a bulk delete of a buy and its later sale fails.** (From reading
+  the code, not reproduced.) `recordDeleteMany` keeps the grid's order and
+  `restoreRows` puts rows back one at a time, so on the Portfolio's activity
+  grid (newest first) the sale comes back before its buy. The API refuses a
+  sale of more shares than are held, so the undo fails with a 400 and its step
+  is dropped, and the rows stay deleted. Fix planned in
+  [portfolio-assistant-tools.md](docs/plans/portfolio-assistant-tools.md)
+  ("Undo of several activities").
+
 ## Display and accessibility
 
 - **The balances panel sometimes slides the wrong way on the Fold's inner

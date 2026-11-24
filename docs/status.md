@@ -14,6 +14,7 @@ Last updated 2026-11-23 (v2.23.2). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **The assistant's Portfolio tools:** everything the page can do, with changes behind the approval card. About 3 to 3.5 days. [plan](plans/portfolio-assistant-tools.md)
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
 
 ## Ideas (not planned)

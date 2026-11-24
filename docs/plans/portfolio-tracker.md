@@ -322,6 +322,19 @@ Gathered from trying the page; to be built together once the feedback is in.
     investment account, and its transactions are the account's cash. See
     [budget-portfolio-transfers.md](../features/budget-portfolio-transfers.md).
 
+13. **The assistant's tools:** planned in
+    [portfolio-assistant-tools.md](portfolio-assistant-tools.md).
+14. **Undo of a bulk delete** of a buy and its sale fails (`KNOWN_ISSUES.md`);
+    the fix is part of item 13.
+
+**Not built, and no plan yet:**
+
+- **Stock splits.** A split can't be entered correctly today (see "Known gap").
+- **USD cash held in an account.**
+- **Importing a broker's CSV.** Item 13's bulk create makes it possible through
+  the chat; a screen for it isn't planned.
+- **Tax reports,** only if a user asks.
+
 ## Answered (2026-11-22)
 
 1. **Currency conversions:** not needed; trades carry their own exchange rate
