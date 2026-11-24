@@ -157,6 +157,25 @@ const chartFields = (columns, { type, dimensions, values }) => {
   return { dimensions: dimensionFields, values: valueFields };
 };
 
+// The ID of a filter item the page itself keeps on its grid (the Portfolio's
+// account). The grid's AI Assistant replaces the whole filter model, so
+// browserTools.js puts this one back after a view.
+export const PAGE_FILTER_ID = "pageFilter";
+
+/**
+ * The page's own filter item in the grid's filter model, if it has one.
+ *
+ * @throws {Error} for "or", which would let rows of other accounts through
+ */
+export const pageFilterOf = (filterModel, { filterOperator }) => {
+  const item = filterModel.items.find(({ id }) => id === PAGE_FILTER_ID);
+  if (item && filterOperator === "or")
+    throw new Error(
+      'The page shows one account, so filters can\'t combine with "or". Use "and".',
+    );
+  return item;
+};
+
 /**
  * @param {object} input - the tool's arguments (see tools/browser.js)
  * @param {Array} columns - the grid's column definitions

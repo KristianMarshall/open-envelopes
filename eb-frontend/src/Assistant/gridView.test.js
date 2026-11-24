@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { describeColumns, toPromptResponse } from "./gridView";
+import {
+  describeColumns,
+  PAGE_FILTER_ID,
+  pageFilterOf,
+  toPromptResponse,
+} from "./gridView";
 
 const operators = (...values) => values.map((value) => ({ value }));
 const columns = [
@@ -253,4 +258,14 @@ test("a chart the grid can't draw is an error the model can read", () => {
     /combined with pivoting/,
     { pivoting: { rows: ["categoryID"], columns: [], values: [] } },
   );
+});
+
+test("the page's own filter is found, and can't be combined with or", () => {
+  const item = { id: PAGE_FILTER_ID, field: "portfolioAccountID", operator: "is", value: 2 };
+  const model = { items: [{ id: 0, field: "activityType" }, item] };
+  expect(pageFilterOf(model, {})).toBe(item);
+  expect(pageFilterOf(model, { filterOperator: "and" })).toBe(item);
+  expect(() => pageFilterOf(model, { filterOperator: "or" })).toThrow(/one account/);
+  // Without one, "or" is fine
+  expect(pageFilterOf({ items: [{ id: 0 }] }, { filterOperator: "or" })).toBeUndefined();
 });

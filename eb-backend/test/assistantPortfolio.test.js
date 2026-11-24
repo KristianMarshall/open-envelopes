@@ -270,3 +270,20 @@ test("only delete tools and the Net Worth link are destructive", () => {
   assert.equal(byName("delete_portfolio_activities").destructive, true);
   assert.equal(byName("delete_investment_account").destructive, true);
 });
+
+test("the browser tools reach the Portfolio's Activity tab and grid", () => {
+  const open = byName("open_page").input;
+  assert.equal(open.safeParse({ page: "portfolio" }).success, true);
+  assert.equal(open.safeParse({ page: "portfolio_activity" }).success, true);
+  const view = byName("set_grid_view").input;
+  assert.equal(
+    view.safeParse({
+      grid: "portfolio_activity",
+      filters: [{ column: "activityType", operator: "is", value: "Buy" }],
+      aggregation: { activityAmount: "sum" },
+    }).success,
+    true
+  );
+  // The holdings grid stays out: its pinned total doesn't follow a filter
+  assert.equal(view.safeParse({ grid: "portfolio_holdings" }).success, false);
+});
