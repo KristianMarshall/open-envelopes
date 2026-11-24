@@ -5,6 +5,19 @@
 
 const toCents = (value) => Math.round(value * 100);
 
+/** Whether two URLs of the page differ in nothing but the `tab` parameter */
+export function onlyTabChanged(currentUrl, nextUrl) {
+  const withoutTab = (url) => {
+    const params = new URLSearchParams(url.search);
+    params.delete("tab");
+    return `${url.pathname}?${params}`;
+  };
+  return (
+    currentUrl.search !== nextUrl.search &&
+    withoutTab(currentUrl) === withoutTab(nextUrl)
+  );
+}
+
 /** The sum of `field` over `rows`, or null when any row's value is null */
 export function sumOrNull(rows, field) {
   if (rows.some((row) => row[field] == null)) return null;

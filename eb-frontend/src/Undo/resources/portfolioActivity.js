@@ -58,6 +58,21 @@ const restorePortfolioActivity = (row) =>
     },
   });
 
+// Puts deleted activities back together, all or nothing (a sale can't come
+// back before the buy it needs)
+const restorePortfolioActivities = (rows) =>
+  fetchWrapper({
+    method: "POST",
+    url: `${ACTIVITY_URL}/restore`,
+    body: {
+      rows: rows.map((row) => ({
+        ...activityFields(row),
+        activityID: row.activityID,
+      })),
+      today: localDate(),
+    },
+  });
+
 export const deletePortfolioActivity = (row) =>
   fetchWrapper({
     method: "DELETE",
@@ -87,6 +102,7 @@ defineUndoResource("portfolioActivity", {
   ],
   save: (row) => savePortfolioActivity({ ...row, newRow: false }),
   restore: restorePortfolioActivity,
+  restoreMany: restorePortfolioActivities,
   remove: deletePortfolioActivity,
   removeMany: deletePortfolioActivities,
   labels: { one: "portfolio activity", many: "portfolio activities" },

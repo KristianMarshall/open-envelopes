@@ -130,6 +130,9 @@ test("tool names are unique", () => {
   assert.equal(new Set(names).size, names.length);
 });
 
+// Not a delete, but it replaces the manual entries the preview listed
+const DESTRUCTIVE_EXCEPTIONS = ["link_net_worth_item"];
+
 test("every tool that changes data asks for a summary and deletes are destructive", () => {
   // The memory notes run without approval and have no summary (see below)
   const writes = tools.filter((tool) => !tool.readOnly && tool.approval !== false);
@@ -139,7 +142,8 @@ test("every tool that changes data asks for a summary and deletes are destructiv
     assert.equal(tool.input.safeParse({}).success, false, tool.name);
     assert.equal(
       tool.destructive === true,
-      tool.name.startsWith("delete_"),
+      tool.name.startsWith("delete_") ||
+        DESTRUCTIVE_EXCEPTIONS.includes(tool.name),
       `${tool.name} destructive flag`
     );
   }

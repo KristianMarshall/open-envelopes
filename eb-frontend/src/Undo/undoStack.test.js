@@ -136,6 +136,49 @@ describe("the stack", () => {
     expect(removeMany).toHaveBeenCalledWith([row(1), row(2)]);
   });
 
+  test("restoreMany restores a batch in one request, and the grid follows in order", async () => {
+    const restoreMany = vi.fn();
+    const restore = vi.fn();
+    defineUndoResource("thing", {
+      idField: "thingID",
+      ignoreFields: [],
+      restore,
+      restoreMany,
+      remove: vi.fn(),
+      labels: { one: "thing", many: "things" },
+    });
+    const inserted = [];
+    const unregister = registerUndoView("thing", {
+      insert: (shown, index) => inserted.push([shown.thingID, index]),
+    });
+    push(remove(1, 2));
+    await undo();
+    unregister();
+    expect(restoreMany).toHaveBeenCalledWith([row(1), row(2)]);
+    expect(restore).not.toHaveBeenCalled();
+    expect(inserted).toEqual([
+      [1, 1],
+      [2, 2],
+    ]);
+  });
+
+  test("a single row is restored by restore, even with restoreMany", async () => {
+    const restoreMany = vi.fn();
+    const restore = vi.fn();
+    defineUndoResource("thing", {
+      idField: "thingID",
+      ignoreFields: [],
+      restore,
+      restoreMany,
+      remove: vi.fn(),
+      labels: { one: "thing", many: "things" },
+    });
+    push(remove(1));
+    await undo();
+    expect(restore).toHaveBeenCalledWith(row(1));
+    expect(restoreMany).not.toHaveBeenCalled();
+  });
+
   test("a failed step stays for a retry", async () => {
     push(edit(1));
     fail = () => new Error("offline");

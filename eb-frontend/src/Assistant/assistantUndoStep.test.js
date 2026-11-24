@@ -49,6 +49,19 @@ test("a group rename is saved under the name the group resource reads", () => {
   expect(step.data.entries[0].changes).toEqual({ categoryName: { from: "Home", to: "House" } });
 });
 
+test("an investment account's step uses the rows of Settings > Accounts", () => {
+  const before = { portfolioAccountID: 3, portfolioAccountName: "TFSA", portfolioAccountHidden: 0, netWorthCatID: null };
+  const after = { ...before, portfolioAccountName: "Margin" };
+  const edit = stepFromChange({ table: "portfolioAccount", kind: "update", rows: [{ id: 3, before, after }] });
+  expect(edit.data.entries[0]).toMatchObject({
+    id: "investment-3",
+    row: { gridRowID: "investment-3", portfolioAccountID: 3, accountName: "Margin", accountHidden: false },
+    changes: { accountName: { from: "TFSA", to: "Margin" } },
+  });
+  const removed = stepFromChange({ table: "portfolioAccount", kind: "delete", rows: [{ id: 3, before }] });
+  expect(removed.data.entries[0]).toMatchObject({ id: "investment-3", index: -1, row: { accountName: "TFSA" } });
+});
+
 test("the finished changes of loaded messages are listed, a pending call is not", () => {
   const change = { table: "vendor", kind: "create", rows: [] };
   const done = { type: "tool-create_vendor", toolCallId: "a", state: "output-available", output: { change } };

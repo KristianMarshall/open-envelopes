@@ -11,6 +11,8 @@
 //   - restore(row): re-create a deleted row, with its original ID
 //   - remove(row): delete a saved row
 //   - removeMany(rows): optional; delete several saved rows in one request
+//   - restoreMany(rows): optional; re-create several rows in one request, for
+//     rows that can only come back together (a sale and the buy it needs)
 //   - labels: { one, many }, for the step's label ("edit transaction")
 //   - kinds: optional, `{ name: { verb, undo(resource, data), redo(resource,
 //     data), touches(data) } }`, for an action that is more than a row change
@@ -127,9 +129,15 @@ export async function removeRows(resource, entries) {
   entries.forEach((entry) => views.get(resource.name)?.remove(entry.row));
 }
 
-// Rows are restored in their original order, so each lands at its own index
-export const restoreRows = (resource, entries) =>
-  eachOrRevert(entries, restoreRow(resource), removeRow(resource));
+// Rows are restored in their original order, so each lands at its own index;
+// in one request when the resource can, and the grid follows afterwards
+export async function restoreRows(resource, entries) {
+  if (!resource.restoreMany || entries.length === 1)
+    return eachOrRevert(entries, restoreRow(resource), removeRow(resource));
+  await resource.restoreMany(entries.map((entry) => entry.row));
+  for (const entry of entries)
+    await views.get(resource.name)?.insert(entry.row, entry.index);
+}
 
 export const editRows = (resource, entries, side, otherSide) =>
   eachOrRevert(

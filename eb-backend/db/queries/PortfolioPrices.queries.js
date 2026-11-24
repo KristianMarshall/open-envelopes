@@ -5,8 +5,9 @@
 // before its first activity, then topped up; the page and the Net Worth sync
 // only ever read the saved rows. A USD trade being saved takes its rate from
 // here too (usdRateOn), fetching the week's closes first if none is saved
-// (fetchUsdRate).
+// (fetchUsdRates).
 const { DateTime } = require("luxon");
+const ApiError = require("../../utils/ApiError");
 const { USD_CAD, history } = require("../../Services/prices.service");
 const { querySql, transactionWrapper } = require("../db");
 const { sendEvent } = require("../../Routes/Events.route");
@@ -200,8 +201,11 @@ async function refresh(date, force, source) {
  *
  * @param {string} date - The user's local date.
  * @param {boolean} force - Fetch even what was fetched recently.
+ * @throws {ApiError} 400 for a date after tomorrow.
  */
-function refreshPrices(date, force, source) {
+async function refreshPrices(date, force, source) {
+  if (date > DateTime.now().plus({ days: 1 }).toISODate())
+    throw new ApiError(400, "Cannot fetch future prices.");
   if (!refreshInFlight)
     refreshInFlight = refresh(date, force, source).finally(() => {
       refreshInFlight = null;
@@ -226,25 +230,47 @@ async function usdRateOn(date, connection) {
 }
 
 /**
- * Fetches and saves the USD/CAD closes of the week up to `date` when
- * usdRateOn has none, for a USD trade being saved. A failure is only
- * logged: the save then says that it has no rate.
+ * Fetches and saves the USD/CAD closes that USD trades on `dates` need when
+ * usdRateOn has none, in one fetch from the week before the earliest of them
+ * to the latest. A failure is only logged: the save then says it has no rate.
  */
-async function fetchUsdRate(date, source) {
-  if ((await usdRateOn(date)) != null) return;
+async function fetchUsdRates(dates, source) {
+  const missing = [];
+  for (const date of new Set(dates))
+    if ((await usdRateOn(date)) == null) missing.push(date);
+  if (!missing.length) return;
+  missing.sort();
   try {
     await fetchAndSave(
-      { symbol: USD_CAD, start: daysBefore(date, OVERLAP_DAYS) },
-      date,
+      { symbol: USD_CAD, start: daysBefore(missing[0], OVERLAP_DAYS) },
+      missing.at(-1),
       source
     );
   } catch (error) {
-    console.warn(`USD/CAD rate fetch failed for ${date}: ${error.message}`);
+    console.warn(
+      `USD/CAD rate fetch failed for ${missing.join(", ")}: ${error.message}`
+    );
   }
 }
 
-/** Saves a price typed by hand; fetched prices never replace it. */
-async function saveManualPrice(securityID, date, close, source) {
+/** A manual price: a number from 0.0001 up to the column's size. */
+function closingPrice(value) {
+  const valid =
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0.0001 &&
+    value < 1e10;
+  if (!valid) throw new ApiError(400, "Enter a positive closing price.");
+  return value;
+}
+
+/**
+ * Saves a price typed by hand; fetched prices never replace it.
+ *
+ * @throws {ApiError} 400 when the price isn't a positive number.
+ */
+async function saveManualPrice(securityID, date, price, source) {
+  const close = closingPrice(price);
   await querySql(
     `INSERT INTO securityPrice (securityID, priceDate, priceClose, priceManual)
      VALUES (?, ?, ?, 1)
@@ -258,4 +284,4 @@ async function saveManualPrice(securityID, date, close, source) {
   return { ok: true };
 }
 
-module.exports = { refreshPrices, saveManualPrice, usdRateOn, fetchUsdRate };
+module.exports = { refreshPrices, saveManualPrice, usdRateOn, fetchUsdRates };
