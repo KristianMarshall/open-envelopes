@@ -358,7 +358,7 @@ export default function ActivityGrid({
         slotProps={{
           toolbar: {
             isListView,
-            onAdd: isListView ? () => setDialogRow(null) : addRow,
+            onAdd: isListView ? () => setDialogRow(null) : () => addRow(),
             onDeleteSelected: (selected) =>
               deleteGridRows(selected, {
                 apiRef,
