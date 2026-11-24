@@ -1004,6 +1004,29 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     expect((await getJson(request, "portfolio/accounts")).every((account) => account.netWorthCatID === null)).toBe(true);
   });
 
+  // Only refusals, none of which reaches an insert (an explicit ID would move
+  // the auto-increment counter)
+  test("the restore route takes only rows with their old IDs", async ({ request }) => {
+    const before = await getJson(request, "portfolio");
+    const restore = (body) => send(request, "POST", "portfolio/activity/restore", body);
+    const row = { ...cadDeposit, activityID: 999 };
+
+    await expectRefused(await restore({ rows: [row] }), /today's local date/, "no today");
+    await expectRefused(await restore({ rows: [row], today: "2001-01-01" }), /today's local date/, "another day");
+    for (const rows of [undefined, "1", {}, [], [5], [null]])
+      await expectRefused(await restore({ rows, today }), /Invalid activity IDs/, `rows ${JSON.stringify(rows)}`);
+    await expectRefused(await restore({ rows: [cadDeposit], today }), /Invalid activity IDs/, "a new row");
+    await expectRefused(await restore({ rows: [row, row], today }), /Invalid activity IDs/, "a repeated ID");
+    const tooMany = Array.from({ length: 501 }, (_, index) => ({ ...cadDeposit, activityID: 1000 + index }));
+    await expectRefused(await restore({ rows: tooMany, today }), /Invalid activity IDs/, "too many");
+    await expectRefused(await restore({ rows: [{ ...cadDeposit, activityID: 1 }], today }), /already in use/, "an ID in use");
+
+    const after = await getJson(request, "portfolio");
+    expect(after.activities.map((activity) => activity.activityID)).toEqual(
+      before.activities.map((activity) => activity.activityID),
+    );
+  });
+
   // Only refusals: a real link would change the account. An envelope that
   // funds another account needs one, so the page tests cover it
   test("a funding envelope must be one of the user's own", async ({ request }) => {

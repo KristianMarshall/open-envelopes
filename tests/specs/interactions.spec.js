@@ -3339,7 +3339,7 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await deleted;
     await expect(page.getByRole("tab", { name: `Activity (${before.length - 2})` })).toBeVisible();
 
-    await undoRedo(page, "Undo", "POST", "portfolio/activity");
+    await undoRedo(page, "Undo", "POST", "portfolio/activity/restore");
     await expect(page.getByRole("tab", { name: `Activity (${before.length})` })).toBeVisible();
     for (const id of ids) await expect(page.locator(`[role="row"][data-id="${id}"]`)).toHaveCount(1);
     expect((await activities(page)).map((row) => row.activityID).sort()).toEqual(before.map((row) => row.activityID).sort());
@@ -6830,6 +6830,192 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
     await page.getByRole("button", { name: "Redo" }).click();
     await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
     expect(await vendorID(page, "Deleted Vendor")).toBeUndefined();
+  });
+});
+
+// The assistant's Portfolio tools, with the scripted model. Each test starts
+// from the seed's portfolio and leaves it as it found it.
+test.describe("assistant portfolio tools", { tag: ["@assistant", "@portfolio"] }, () => {
+  const today = TEST_NOW.slice(0, 10);
+  const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
+  const rowOf = (page, id) => page.locator(`[role="row"][data-id="${id}"]`);
+  const activities = async (page) => (await getJson(page, "portfolio")).activities;
+  const snackbar = (page, text) => expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+  const openWithPanel = async (page, path) => {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page)).toBeVisible();
+  };
+  const ask = async (page, text) => {
+    await panel(page).getByRole("textbox").fill(text);
+    await panel(page).getByRole("textbox").press("Enter");
+  };
+  const approve = async (page) => {
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText("Done, the change was made.").last()).toBeVisible();
+  };
+  const addByAPI = async (page, fields) => {
+    const response = await page.request.post("/api/portfolio/activity", {
+      data: { portfolioAccountID: 2, securityID: 2, ...fields, today },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()).activityID;
+  };
+
+  test("a trade waits for Approve, reaches the open grid and is undone and redone", async ({ page }) => {
+    await openWithPanel(page, "/portfolio?tab=activity");
+    const before = await activities(page);
+
+    await ask(page, "buy 3 xeqt");
+    await expect(panel(page).getByText("Buy 3 XEQT.TO in the TFSA", { exact: true })).toBeVisible();
+    expect(await activities(page)).toHaveLength(before.length);
+    await approve(page);
+
+    const added = (await activities(page)).find((row) => !before.some((old) => old.activityID === row.activityID));
+    expect(added).toMatchObject({
+      portfolioAccountID: 1,
+      activityType: "buy",
+      activityQuantity: 3,
+      activityPrice: 25,
+      activityAmount: -75,
+    });
+    await expect(rowOf(page, added.activityID)).toBeVisible();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: add portfolio activity");
+    await expect(rowOf(page, added.activityID)).toHaveCount(0);
+    expect(await activities(page)).toHaveLength(before.length);
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await snackbar(page, "Redid: add portfolio activity");
+    await expect(rowOf(page, added.activityID)).toBeVisible();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(rowOf(page, added.activityID)).toHaveCount(0);
+  });
+
+  test("a denied trade changes nothing", async ({ page }) => {
+    await openWithPanel(page, "/portfolio?tab=activity");
+    const before = await activities(page);
+    await ask(page, "buy 2 xeqt");
+    await panel(page).getByRole("button", { name: "Deny" }).click();
+    await expect(panel(page).getByText("Okay, I did not change anything.")).toBeVisible();
+    expect(await activities(page)).toHaveLength(before.length);
+  });
+
+  test("a bulk create with its sale listed first is one undo step", async ({ page }) => {
+    await openWithPanel(page, "/portfolio?tab=activity");
+    const before = await activities(page);
+    const added = async () =>
+      (await activities(page)).filter((row) => ["Mock sale", "Mock buy"].includes(row.activityMemo));
+
+    await ask(page, "import portfolio trades");
+    await expect(panel(page).getByText("Import 2 portfolio trades", { exact: true })).toBeVisible();
+    await approve(page);
+    const rows = await added();
+    expect(rows.map((row) => row.activityType).sort()).toEqual(["buy", "sell"]);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: add 2 portfolio activities");
+    await expect.poll(added).toEqual([]);
+
+    // Redo puts both back in one request, under the same IDs
+    const restored = waitForApi(page, "POST", "portfolio/activity/restore");
+    await page.getByRole("button", { name: "Redo" }).click();
+    await restored;
+    expect((await added()).map((row) => row.activityID).sort()).toEqual(rows.map((row) => row.activityID).sort());
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: add 2 portfolio activities");
+    await expect.poll(added).toEqual([]);
+    expect(await activities(page)).toHaveLength(before.length);
+  });
+
+  test("a bulk delete of a buy and its later sale is undone, from the grid and from the assistant", async ({ page }) => {
+    const buy = await addByAPI(page, { activityDate: "2022-12-16", activityType: "buy", activityQuantity: 5, activityPrice: 140 });
+    const sale = await addByAPI(page, { activityDate: "2022-12-19", activityType: "sell", activityQuantity: 5, activityPrice: 150 });
+    const ids = [buy, sale];
+    const stored = async () =>
+      (await activities(page)).filter((row) => ids.includes(row.activityID)).map((row) => row.activityID);
+
+    // The grid is newest first, so the sale would come back before its buy
+    await openWithPanel(page, "/portfolio?tab=activity");
+    for (const id of ids) await rowOf(page, id).getByRole("checkbox", { name: "Select row" }).check();
+    await page.getByRole("button", { name: "Delete selected (2)" }).click();
+    const deleted = waitForApi(page, "DELETE", "portfolio/activity");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await deleted;
+    await expect(rowOf(page, sale)).toHaveCount(0);
+
+    await undoRedo(page, "Undo", "POST", "portfolio/activity/restore");
+    await snackbar(page, "Undid: delete 2 portfolio activities");
+    await expect(rowOf(page, buy)).toHaveCount(1);
+    await expect(rowOf(page, sale)).toHaveCount(1);
+    expect((await stored()).sort()).toEqual([...ids].sort());
+
+    // The same through the assistant's delete
+    await ask(page, `delete activities ${buy} and ${sale}`);
+    await expect(panel(page).getByText(`Delete activities ${buy} and ${sale}`, { exact: true })).toBeVisible();
+    await approve(page);
+    await expect.poll(stored).toEqual([]);
+    await expect(rowOf(page, sale)).toHaveCount(0);
+
+    await undoRedo(page, "Undo", "POST", "portfolio/activity/restore");
+    await expect(rowOf(page, buy)).toHaveCount(1);
+    expect((await stored()).sort()).toEqual([...ids].sort());
+
+    const removed = await page.request.delete("/api/portfolio/activity", { data: { ids, today } });
+    expect(removed.ok()).toBe(true);
+  });
+
+  test("the Activity tab is opened and filtered, and stays on the account shown", async ({ page }) => {
+    await openWithPanel(page, "/portfolio?account=2");
+    await ask(page, "show portfolio buys");
+    await expect(panel(page).getByText("Here it is.")).toBeVisible();
+    await expect(page).toHaveURL(/tab=activity/);
+    await expect(page).toHaveURL(/account=2/);
+    await expect(page.getByRole("tab", { name: /^Activity/ })).toHaveAttribute("aria-selected", "true");
+    // The RRSP's buy; not its deposit, and not the TFSA's buys
+    await expect(rowOf(page, 5)).toBeVisible();
+    await expect(rowOf(page, 4)).toHaveCount(0);
+    await expect(rowOf(page, 2)).toHaveCount(0);
+  });
+
+  test("a Net Worth link is previewed, approved and replaces the listed entry", async ({ page }) => {
+    const call = async (method, path, data) => {
+      const response = await page.request.fetch(`/api/${path}`, { method, data });
+      expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+      return response.json();
+    };
+    const { insertId: itemID } = await call("POST", "networth/category", {
+      netWorthCatName: "Assistant link",
+      netWorthCatType: "asset",
+    });
+    const { insertId: manualID } = await call("POST", "networth", {
+      netWorthCatID: itemID,
+      netWorthDate: "2022-10-31",
+      netWorthAmt: 1,
+    });
+    const linkedItem = async () =>
+      (await getJson(page, "portfolio/accounts")).find((account) => account.portfolioAccountID === 2).netWorthCatID;
+    const itemEntries = async () => (await getJson(page, "networth")).filter((entry) => entry.netWorthCatID === itemID);
+
+    await openWithPanel(page, "/portfolio");
+    await ask(page, `link account 2 to net worth item ${itemID}`);
+    await expect(panel(page).getByText("Link to Net Worth, replacing 1 entries", { exact: true })).toBeVisible();
+    expect(await linkedItem()).toBeNull();
+    expect((await itemEntries()).map((entry) => entry.netWorthID)).toEqual([manualID]);
+
+    await approve(page);
+    expect(await linkedItem()).toBe(itemID);
+    const generated = await itemEntries();
+    expect(generated.length).toBeGreaterThan(0);
+    expect(generated.map((entry) => entry.netWorthID)).not.toContain(manualID);
+    expect(generated.every((entry) => entry.portfolioAccountID === 2)).toBe(true);
+
+    await call("DELETE", "portfolio/accounts/2/net-worth");
+    for (const { netWorthID } of generated) await call("DELETE", "networth", { id: netWorthID });
+    await call("DELETE", "networth/category", { id: itemID });
   });
 });
 
