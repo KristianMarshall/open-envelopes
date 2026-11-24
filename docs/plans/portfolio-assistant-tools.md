@@ -1,6 +1,6 @@
 # Portfolio tools for the assistant
 
-**Status: planned, not started (2026-11-23).** To be built on
+**Status: in progress (started 2026-11-23)** on
 `feature/portfolio-assistant-tools`.
 
 The assistant can do everything on the Portfolio that the page can. Every
@@ -10,8 +10,9 @@ as the routes, so it can't do what the API refuses. MCP gets the same tools
 
 ## Tools
 
-20 new tools, plus two additions to the browser tools. The assistant has 48
-today.
+20 new tools (7 read, 13 change), plus additions to the two browser tools
+`open_page` and `set_grid_view`. That takes the assistant from 48 tools to 68:
+23 read, 42 change and 3 browser.
 
 **Read (no approval)**
 
