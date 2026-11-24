@@ -1,7 +1,8 @@
 # Portfolio tools for the assistant
 
-**Status: in progress (started 2026-11-23)** on
-`feature/portfolio-assistant-tools`.
+**Status: built and tested on `feature/portfolio-assistant-tools` (2026-11-23),
+not merged.** Tested with the scripted mock model and mock prices; not yet
+with a real model or Yahoo.
 
 The assistant can do everything on the Portfolio that the page can. Every
 change goes through the existing approval card, and the same query functions
@@ -64,6 +65,15 @@ as the routes, so it can't do what the API refuses. MCP gets the same tools
 5. **Stock splits and USD cash stay unsupported.** The prompt tells the
    assistant to say so instead of faking a split with a sell and a buy, which
    would book a false gain.
+
+6. **Same-day order in a bulk create** (settled while building): rows go in by
+   date, a day's buys before its sales, unless fill times say otherwise. So a
+   same-day sale and rebuy with no fill times gets its average cost worked out
+   as buy first; the tool asks the model to send fill times when order matters.
+7. **`refresh_portfolio_prices` always forces a fetch,** like the page's Refresh
+   button.
+8. **A failed Net Worth sync after a saved change is logged, not reported as a
+   failure,** so the model doesn't retry and add the trade twice.
 
 ## Groundwork in the existing code
 

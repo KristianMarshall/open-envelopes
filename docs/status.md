@@ -11,7 +11,7 @@ Last updated 2026-11-23 (v2.23.2). One place for what is open; the history is in
 - **Investment accounts: a starting balance** (a Deposit), and the Investment box beside Hidden. On `dev` (2.23.0). [design](features/saved-layouts.md)
 - **Budget to Portfolio transfers:** an envelope funds an investment account, and its transactions show as cash in the Portfolio. On `dev` (2.23.0), for the user to try with their real envelope. [design](features/budget-portfolio-transfers.md)
 - **Portfolio: trade times and the user guide.** A buy or sell's time is picked in the Date column, and the guide has a Portfolio section. On `dev` (2.23.1), to try on the Fold.
-- **The assistant's Portfolio tools:** everything the page can do, with changes behind the approval card (48 tools to 68). Being built on `feature/portfolio-assistant-tools`. [plan](plans/portfolio-assistant-tools.md)
+- **The assistant's Portfolio tools:** everything the page can do, with changes behind the approval card (48 tools to 68). Built and tested on `feature/portfolio-assistant-tools`, not merged; to try with a real model. [plan](plans/portfolio-assistant-tools.md)
 
 ## Next (agreed or obvious, not started)
 

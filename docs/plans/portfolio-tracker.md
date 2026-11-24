@@ -322,10 +322,9 @@ Gathered from trying the page; to be built together once the feedback is in.
     investment account, and its transactions are the account's cash. See
     [budget-portfolio-transfers.md](../features/budget-portfolio-transfers.md).
 
-13. **The assistant's tools:** planned in
-    [portfolio-assistant-tools.md](portfolio-assistant-tools.md).
-14. **Undo of a bulk delete** of a buy and its sale fails (`KNOWN_ISSUES.md`);
-    the fix is part of item 13.
+13. **The assistant's tools:** built on `feature/portfolio-assistant-tools`, not
+    merged yet. See [portfolio-assistant-tools.md](portfolio-assistant-tools.md).
+14. **Undo of a bulk delete** of a buy and its sale: fixed with item 13.
 
 **Not built, and no plan yet:**
 

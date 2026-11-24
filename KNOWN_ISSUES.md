@@ -72,14 +72,17 @@ edit cell's plain format is intended.
   dialog. The dialog should close, or say the transaction was deleted, when
   an SSE delete removes its row. (Found by the list view agent, 2026-11-10.)
 
-- **Undoing a bulk delete of a buy and its later sale fails.** (From reading
-  the code, not reproduced.) `recordDeleteMany` keeps the grid's order and
-  `restoreRows` puts rows back one at a time, so on the Portfolio's activity
-  grid (newest first) the sale comes back before its buy. The API refuses a
-  sale of more shares than are held, so the undo fails with a 400 and its step
-  is dropped, and the rows stay deleted. Fix planned in
-  [portfolio-assistant-tools.md](docs/plans/portfolio-assistant-tools.md)
-  ("Undo of several activities").
+- **The Portfolio's activity list may include deleted accounts' rows.** (From
+  reading the code, not reproduced.) `snapshot()` reads every account's
+  activities, so with "All accounts" the Activity tab can show a soft-deleted
+  account's rows. The assistant's `list_portfolio_activity` leaves them out.
+- **The assistant reports a duplicate name as "The change failed."** (From
+  reading the code, not reproduced.) `aiSdkTools.js` passes on only an
+  `ApiError`'s message, while the API's `errorHandler` also turns duplicate-key
+  and foreign-key errors into a plain message. It affects every write tool, for
+  example renaming an investment account to a name in use.
+- **Security search takes one word.** `search` refuses a query with a space, so
+  "S&P 500" finds nothing, on the page and through the assistant.
 
 ## Display and accessibility
 
