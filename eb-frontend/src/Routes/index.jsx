@@ -113,6 +113,7 @@ export const mainRoutes = [
           return {
             Component: module.default,
             loader: module.loader,
+            shouldRevalidate: module.shouldRevalidate,
             HydrateFallback: module.PortfolioLoading,
           };
         },

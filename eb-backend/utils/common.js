@@ -73,9 +73,28 @@ const parseISODate = (value, message = "Invalid date provided.") => {
   return value;
 };
 
+/**
+ * Reads the user's local date from a request or the chat, which must be
+ * within a day of the server's date (time zones differ, clocks don't).
+ *
+ * @param {*} value
+ * @returns {string} The date, as given
+ * @throws {ApiError} 400 when it isn't a date, or isn't about today
+ */
+const localToday = (value) => {
+  const message = "Enter today's local date.";
+  const today = parseISODate(value, message);
+  const now = DateTime.now();
+  const earliest = now.minus({ days: 1 }).toISODate();
+  const latest = now.plus({ days: 1 }).toISODate();
+  if (today < earliest || today > latest) throw new ApiError(400, message);
+  return today;
+};
+
 module.exports = {
   parseId,
   parseIdList,
   parseISODate,
+  localToday,
   toBoolean,
 };

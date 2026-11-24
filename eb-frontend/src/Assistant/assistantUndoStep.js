@@ -3,18 +3,23 @@
 // after }], transferID? }`, rows as the database holds them) into a step for
 // the global undo history (`Undo/undoStack.js`), or undefined when nothing
 // changed. Pure: no React, no registry. The table is the undo resource's name.
-// Tools the backend doesn't record (accounts) never
+// Tools the backend doesn't record (budget accounts) never
 // reach it, since the existing resources can't undo them.
+import { toGridInvestment } from "../Pages/Settings/accountRows";
 
 // An envelope group's resource saves the name as `categoryName` (it shares
-// the grid rows of Budget Config)
+// the grid rows of Budget Config), and an investment account's resource uses
+// the rows of Settings > Accounts
 const rowOf = {
   catGroup: (row) => ({
     catGroupID: row.catGroupID,
     categoryName: row.catGroupName,
   }),
+  portfolioAccount: toGridInvestment,
 };
 const asRow = (table, row) => (rowOf[table] ? rowOf[table](row) : row);
+// A grid whose rows have their own ID finds an entry by it
+const entryID = (id, row) => row.gridRowID ?? id;
 
 // The fields whose value differs, as an edit entry's `changes`
 const changesOf = (before, after) =>
@@ -32,7 +37,7 @@ export function stepFromChange({ table, kind, rows, transferID }) {
     const entries = rows
       .map(({ id, before, after }) => {
         const [from, to] = [asRow(table, before), asRow(table, after)];
-        return { id, row: to, changes: changesOf(from, to) };
+        return { id: entryID(id, to), row: to, changes: changesOf(from, to) };
       })
       .filter((entry) => Object.keys(entry.changes).length > 0);
     return entries.length > 0
@@ -41,11 +46,10 @@ export function stepFromChange({ table, kind, rows, transferID }) {
   }
 
   // No open grid knows where such a row sits, so its index is "at the end"
-  const entries = rows.map(({ id, before, after }) => ({
-    id,
-    index: -1,
-    row: asRow(table, kind === "create" ? after : before),
-  }));
+  const entries = rows.map(({ id, before, after }) => {
+    const row = asRow(table, kind === "create" ? after : before);
+    return { id: entryID(id, row), index: -1, row };
+  });
   if (entries.length === 0) return undefined;
   // An envelope deleted with its balance moved to Available to Budget
   if (kind === "delete" && transferID !== undefined)

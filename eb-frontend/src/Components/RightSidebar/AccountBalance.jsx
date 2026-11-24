@@ -7,7 +7,7 @@ import {
   Typography,
   alpha,
 } from "@mui/material";
-import { Link, useLoaderData } from "react-router";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 import { currencyFormatter, getCurrencyColour } from "../../utils/common";
 import {
   ExpandLess,
@@ -24,6 +24,9 @@ export default function AccountBalance() {
     : investmentBalances.reduce((sum, { value }) => sum + value, 0);
   const [viewPending, setViewPending] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
+  // Picking another account stays on the Portfolio's Activity tab
+  const [params] = useSearchParams();
+  const portfolioTab = params.get("tab") === "activity" ? "&tab=activity" : "";
 
   return (
     <>
@@ -108,7 +111,7 @@ export default function AccountBalance() {
               <ListItemButton
                 component={Link}
                 nativeButton={false}
-                to={`/portfolio?account=${account.portfolioAccountID}`}
+                to={`/portfolio?account=${account.portfolioAccountID}${portfolioTab}`}
               >
                 <ListItemText primary={account.portfolioAccountName} />
                 <Typography variant="body2">

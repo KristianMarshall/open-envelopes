@@ -25,7 +25,7 @@ const {
   rateFromAmount,
   feeFromAmount,
 } = require("../../utils/portfolio");
-const { usdRateOn, fetchUsdRate } = require("./PortfolioPrices.queries");
+const { usdRateOn, fetchUsdRates } = require("./PortfolioPrices.queries");
 const {
   querySql,
   tableInsert,
@@ -142,6 +142,11 @@ function readAccounts(connection) {
     [],
     connection
   );
+}
+
+/** The saved securities, by symbol. */
+function readSecurities() {
+  return querySql("SELECT * FROM security ORDER BY securitySymbol;");
 }
 
 /**
@@ -598,16 +603,19 @@ const storedColumns = (activity) =>
   );
 
 /**
- * Fetches the USD/CAD close a USD trade needs, if none is saved, before the
- * save's transaction starts: a slow price source shouldn't hold the
- * accounts' locks.
+ * Fetches the USD/CAD closes that the USD trades among `rows` need, if none
+ * are saved, before the save's transaction starts: a slow price source
+ * shouldn't hold the accounts' locks. A row is `{ activity, fields }`, the
+ * whole row and what the request set.
  */
-async function fetchRateFor(fields, activityID, source) {
-  const stored = activityID == null ? undefined : await readActivity(activityID);
-  const activity = { ...(stored && storedColumns(stored)), ...fields };
-  if (!isTrade(activity.activityType) || !needsRate(activity, fields)) return;
-  if ((await securityCurrency(activity)) === "USD")
-    await fetchUsdRate(activity.activityDate, source);
+async function fetchRatesFor(rows, source) {
+  const dates = [];
+  for (const { activity, fields } of rows) {
+    if (!isTrade(activity.activityType) || !needsRate(activity, fields)) continue;
+    if ((await securityCurrency(activity)) === "USD")
+      dates.push(activity.activityDate);
+  }
+  if (dates.length) await fetchUsdRates(dates, source);
 }
 
 /**
@@ -633,6 +641,76 @@ function checkSalesCovered(activities) {
   portfolioAt(activities, "9999-12-31");
 }
 
+const NEW_ACTIVITY_REQUIRED = [
+  "portfolioAccountID",
+  "activityDate",
+  "activityType",
+];
+
+// The order a batch is inserted in, which is the order of a day's rows
+// without a fill time: by date, a day's buys before its sales
+const buysFirst = (a, b) =>
+  a.fields.activityDate.localeCompare(b.fields.activityDate) ||
+  Number(a.fields.activityType === "sell") -
+    Number(b.fields.activityType === "sell");
+
+/** Checks a new row of a batch and inserts it; returns its ID. */
+async function insertActivity({ fields, activityID }, accountIDs, source, connection) {
+  if (activityID != null && (await readActivity(activityID, connection)))
+    throw new ApiError(400, "Activity ID already in use.");
+  const activity = { ...fields };
+  if (!accountIDs.includes(activity.portfolioAccountID))
+    throw new ApiError(400, "Choose an investment account.");
+  await prepareActivity(activity, fields, undefined, connection);
+  const result = await tableInsert(
+    "portfolioActivity",
+    activityID == null ? activity : { ...activity, activityID },
+    source,
+    connection
+  );
+  return activityID ?? result.insertId;
+}
+
+/**
+ * Creates activities in one transaction, all or nothing. A row may carry the
+ * `activityID` of a deleted one (an undo bringing it back). The ledgers are
+ * replayed once, after every row is in, so a sale listed before its buy is
+ * fine, on the same day too: a day's buys go in first unless fill times say
+ * otherwise.
+ *
+ * @param {Object[]} bodies - Rows as a POST takes them.
+ * @returns {Promise<number[]>} The IDs, in the order the rows were sent.
+ */
+async function createActivities(bodies, source) {
+  const rows = bodies.map((body, index) => ({
+    index,
+    fields: pickColumns(body, activityColumns, {
+      required: NEW_ACTIVITY_REQUIRED,
+    }),
+    activityID: body.activityID == null ? null : id(body.activityID, "Activity"),
+  }));
+  await fetchRatesFor(
+    rows.map(({ fields }) => ({ activity: fields, fields })),
+    source
+  );
+
+  const activityIDs = [];
+  await transactionWrapper(async (connection) => {
+    const accountIDs = await lockAccounts(connection);
+    for (const row of rows.toSorted(buysFirst))
+      activityIDs[row.index] = await insertActivity(
+        row,
+        accountIDs,
+        source,
+        connection
+      );
+    const touched = new Set(rows.map((row) => row.fields.portfolioAccountID));
+    for (const accountID of touched)
+      checkSalesCovered(await readActivities(accountID, connection));
+  });
+  return activityIDs;
+}
+
 /**
  * Creates an activity (POST; with an `activityID` that isn't in use, an undo
  * restoring a deleted one) or changes one (PATCH, a partial row: the fields
@@ -642,50 +720,41 @@ function checkSalesCovered(activities) {
  * @returns {Promise<Object>} The saved activity, as readActivities gives it.
  */
 async function saveActivity(body, source, isNew) {
-  const fields = pickColumns(body, activityColumns, {
-    required: isNew ? ["portfolioAccountID", "activityDate", "activityType"] : [],
-  });
-  // A new activity may bring its old ID back (undo of a delete)
-  let activityID =
-    isNew && body.activityID == null ? null : id(body.activityID, "Activity");
-  await fetchRateFor(fields, activityID, source);
+  if (isNew) {
+    const [activityID] = await createActivities([body], source);
+    return readActivity(activityID);
+  }
+
+  const fields = pickColumns(body, activityColumns);
+  const activityID = id(body.activityID, "Activity");
+  const found = await readActivity(activityID);
+  await fetchRatesFor(
+    [{ activity: { ...(found && storedColumns(found)), ...fields }, fields }],
+    source
+  );
 
   await transactionWrapper(async (connection) => {
     const accountIDs = await lockAccounts(connection);
-    const existing =
-      activityID == null ? undefined : await readActivity(activityID, connection);
-    if (isNew && existing) throw new ApiError(400, "Activity ID already in use.");
-    if (!isNew && !existing) throw new ApiError(404, "Activity not found.");
+    const existing = await readActivity(activityID, connection);
+    if (!existing) throw new ApiError(404, "Activity not found.");
 
-    const stored = existing && storedColumns(existing);
+    const stored = storedColumns(existing);
     const activity = { ...stored, ...fields };
     if (!accountIDs.includes(activity.portfolioAccountID))
       throw new ApiError(400, "Choose an investment account.");
     await prepareActivity(activity, fields, stored, connection);
-
-    if (isNew) {
-      const row = activityID == null ? activity : { ...activity, activityID };
-      const result = await tableInsert(
-        "portfolioActivity",
-        row,
-        source,
-        connection
-      );
-      activityID ??= result.insertId;
-    } else {
-      await tableUpdate(
-        "portfolioActivity",
-        { ...activity, activityID },
-        "activityID",
-        source,
-        connection
-      );
-    }
+    await tableUpdate(
+      "portfolioActivity",
+      { ...activity, activityID },
+      "activityID",
+      source,
+      connection
+    );
 
     // The account it is in now, and the one it was moved from
     const touched = new Set([
       activity.portfolioAccountID,
-      existing?.portfolioAccountID ?? activity.portfolioAccountID,
+      existing.portfolioAccountID,
     ]);
     for (const accountID of touched)
       checkSalesCovered(await readActivities(accountID, connection));
@@ -840,7 +909,7 @@ async function snapshot(date) {
     readAccounts(),
     readActivities(null),
     loadMarketData(date),
-    querySql("SELECT * FROM security ORDER BY securitySymbol;"),
+    readSecurities(),
   ]);
   const byAccount = Map.groupBy(activities, (row) => row.portfolioAccountID);
   const bySecurity = new Map(securities.map((row) => [row.securityID, row]));
@@ -894,12 +963,14 @@ async function balances(date) {
 
 module.exports = {
   readAccounts,
+  readSecurities,
   readActivities,
   loadMarketData,
   saveAccount,
   deleteAccount,
   saveSecurity,
   saveActivity,
+  createActivities,
   deleteActivities,
   snapshot,
   balances,

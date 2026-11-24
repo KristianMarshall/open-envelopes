@@ -11,6 +11,14 @@
 //   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
+//   "buy <n> xeqt"           -> calls create_portfolio_activities with one buy
+//   "import portfolio trades" -> calls create_portfolio_activities, a sale
+//                               listed before the buy it needs
+//   "delete activities <a> and <b>" -> calls delete_portfolio_activities
+//   "show portfolio buys"    -> calls open_page, then set_grid_view (a filter on
+//                               the Type column), in one step
+//   "link account <a> to net worth item <b>" -> calls preview_net_worth_link,
+//                               then link_net_worth_item with its token
 //   "remember <text>"        -> calls remember with kind preference (no approval)
 //   "Summarize the conversation below" (the summary call, answered by
 //                               doGenerate) -> a canned summary
@@ -69,6 +77,17 @@ const script = (prompt) => {
       );
     if (results.some((part) => part.toolName === "read_setup_guide"))
       return textChunks("Let's set up your budget.");
+    const preview = results.find((part) => part.toolName === "preview_net_worth_link");
+    if (preview?.output?.type === "json") {
+      const call = prompt
+        .findLast((message) => message.role === "assistant")
+        .content.find((part) => part.toolCallId === preview.toolCallId);
+      return toolChunks("link_net_worth_item", {
+        summary: `Link to Net Worth, replacing ${preview.output.value.entries.length} entries`,
+        ...call.input,
+        token: preview.output.value.token,
+      });
+    }
     const output = results[0]?.output;
     if (output?.type === "execution-denied")
       return textChunks("Okay, I did not change anything.");
@@ -112,6 +131,45 @@ const script = (prompt) => {
         { date: "2022-12-19", amount: -12.5, accountID: 1, categoryID: 5, vendorName: "freshmart" },
         { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
       ],
+    });
+  const buy = /buy (\d+) xeqt/i.exec(text);
+  if (buy)
+    return toolChunks("create_portfolio_activities", {
+      summary: `Buy ${buy[1]} XEQT.TO in the TFSA`,
+      activities: [
+        { portfolioAccountID: 1, date: "2022-12-19", type: "buy", securityID: 1, shares: Number(buy[1]), price: 25 },
+      ],
+    });
+  if (/import portfolio trades/i.test(text))
+    return toolChunks("create_portfolio_activities", {
+      summary: "Import 2 portfolio trades",
+      activities: [
+        { portfolioAccountID: 2, date: "2022-12-19", type: "sell", securityID: 2, shares: 3, price: 150, memo: "Mock sale" },
+        { portfolioAccountID: 2, date: "2022-12-16", type: "buy", securityID: 2, shares: 5, price: 140, memo: "Mock buy" },
+      ],
+    });
+  const removeActivities = /delete activities (\d+) and (\d+)/i.exec(text);
+  if (removeActivities)
+    return toolChunks("delete_portfolio_activities", {
+      summary: `Delete activities ${removeActivities[1]} and ${removeActivities[2]}`,
+      activityIDs: removeActivities.slice(1).map(Number),
+    });
+  if (/show portfolio buys/i.test(text))
+    return callChunks([
+      ["open_page", { page: "portfolio_activity" }],
+      [
+        "set_grid_view",
+        {
+          grid: "portfolio_activity",
+          filters: [{ column: "activityType", operator: "is", value: "Buy" }],
+        },
+      ],
+    ]);
+  const netWorthLink = /link account (\d+) to net worth item (\d+)/i.exec(text);
+  if (netWorthLink)
+    return toolChunks("preview_net_worth_link", {
+      portfolioAccountID: Number(netWorthLink[1]),
+      netWorthCatID: Number(netWorthLink[2]),
     });
   const remove = /delete vendor (\d+)/i.exec(text);
   if (remove)

@@ -50,6 +50,20 @@ test("inputs accept valid examples", () => {
     list_envelope_transfers: { categoryID: 3, limit: 10 },
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
+    get_portfolio: { date: "2022-12-20", portfolioAccountID: 1 },
+    list_portfolio_activity: {
+      portfolioAccountID: 1,
+      securityID: 2,
+      type: "buy",
+      from: "2022-01-01",
+      to: "2022-12-31",
+      limit: 200,
+    },
+    portfolio_value_history: { from: "2022-01-01", interval: "day" },
+    list_securities: {},
+    search_securities: { query: "XEQT.TO" },
+    preview_funding_envelope: { portfolioAccountID: 1, categoryID: 5 },
+    preview_net_worth_link: { portfolioAccountID: 1, netWorthCatID: 2 },
     search_memory: { query: "coffee budget" },
     read_setup_guide: {},
     open_page: { page: "net_worth" },
@@ -89,6 +103,13 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
   refuses("budget_month", { date: "2022-12" });
   refuses("list_envelope_transfers", { categoryID: "5" });
   refuses("account_reports", { months: 61 });
+  refuses("get_portfolio", { date: "2022-13-01" });
+  refuses("list_portfolio_activity", { type: "split" });
+  refuses("list_portfolio_activity", { limit: 500 });
+  refuses("portfolio_value_history", { interval: "week" });
+  refuses("search_securities", { query: "" });
+  refuses("preview_funding_envelope", { portfolioAccountID: 1 });
+  refuses("preview_net_worth_link", { portfolioAccountID: 1 });
   refuses("open_page", { page: "login" });
   refuses("set_grid_view", { grid: "accounts" });
   refuses("set_grid_view", { grid: "transactions", aggregation: { transactionAmt: "median" } });
@@ -118,6 +139,13 @@ test("the prompt asks for a chart or the table instead of listing numbers or row
   assert.match(prompt, /A single number or a short answer stays text/);
 });
 
+test("the prompt keeps budget rows read-only and refuses to fake a split", () => {
+  const prompt = systemPrompt("2022-12-20", "ask", undefined);
+  assert.match(prompt, /fromBudget come from a funding envelope/);
+  assert.match(prompt, /never fake a split with a sell and a buy/);
+  assert.match(prompt, /before link_net_worth_item call preview_net_worth_link/);
+});
+
 test("a bad date gives a message that names the field", () => {
   const result = byName("find_transactions").input.safeParse({
     from: "yesterday",
@@ -130,6 +158,9 @@ test("tool names are unique", () => {
   assert.equal(new Set(names).size, names.length);
 });
 
+// Not a delete, but it replaces the manual entries the preview listed
+const DESTRUCTIVE_EXCEPTIONS = ["link_net_worth_item"];
+
 test("every tool that changes data asks for a summary and deletes are destructive", () => {
   // The memory notes run without approval and have no summary (see below)
   const writes = tools.filter((tool) => !tool.readOnly && tool.approval !== false);
@@ -139,7 +170,8 @@ test("every tool that changes data asks for a summary and deletes are destructiv
     assert.equal(tool.input.safeParse({}).success, false, tool.name);
     assert.equal(
       tool.destructive === true,
-      tool.name.startsWith("delete_"),
+      tool.name.startsWith("delete_") ||
+        DESTRUCTIVE_EXCEPTIONS.includes(tool.name),
       `${tool.name} destructive flag`
     );
   }

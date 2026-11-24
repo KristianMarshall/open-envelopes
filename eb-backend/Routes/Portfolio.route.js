@@ -6,7 +6,12 @@
 const router = require("express").Router();
 const { DateTime } = require("luxon");
 const { asyncHandler } = require("../Middleware");
-const { parseId, parseIdList, parseISODate } = require("../utils/common");
+const {
+  parseId,
+  parseIdList,
+  parseISODate,
+  localToday,
+} = require("../utils/common");
 const ApiError = require("../utils/ApiError");
 const portfolio = require("../db/queries/Portfolio.queries");
 const netWorth = require("../db/queries/PortfolioNetWorth.queries");
@@ -24,35 +29,24 @@ const asOf = (req) =>
     "Enter a valid portfolio date."
   );
 
-/**
- * The body's `today`, the user's local date, which must be within a day of
- * the server's date.
- */
-function localToday(req) {
-  const message = "Enter today's local date.";
-  const today = parseISODate(req.body?.today, message);
-  const now = DateTime.now();
-  const earliest = now.minus({ days: 1 }).toISODate();
-  const latest = now.plus({ days: 1 }).toISODate();
-  if (today < earliest || today > latest) throw new ApiError(400, message);
-  return today;
-}
-
 /** The IDs of a DELETE: `{ ids: [...] }` or `{ activityID }`. */
 const activityIDs = (body) =>
   body?.ids === undefined
     ? [parseId(body?.activityID, "Invalid activity ID.")]
     : parseIdList(body.ids, "Invalid activity IDs.");
 
-/** A manual price: a number from 0.0001 up to the column's size. */
-function closingPrice(value) {
-  const valid =
-    typeof value === "number" &&
-    Number.isFinite(value) &&
-    value >= 0.0001 &&
-    value < 1e10;
-  if (!valid) throw new ApiError(400, "Enter a positive closing price.");
-  return value;
+/**
+ * The rows of an undo's restore: each must carry the ID it had, so this route
+ * can't add new activities.
+ */
+function restoredRows(body) {
+  const message = "Invalid activity IDs.";
+  if (!Array.isArray(body?.rows)) throw new ApiError(400, message);
+  parseIdList(
+    body.rows.map((row) => row?.activityID),
+    message
+  );
+  return body.rows;
 }
 
 router.get(
@@ -79,7 +73,7 @@ router
   .post(
     asyncHandler(async (req, res) => {
       // `today` is the date of a starting balance's deposit
-      const today = req.body?.startingBalance ? localToday(req) : undefined;
+      const today = req.body?.startingBalance ? localToday(req.body?.today) : undefined;
       res.json(
         await portfolio.saveAccount(req.body, req.eventSourceID, true, today)
       );
@@ -108,7 +102,7 @@ router
   .route("/portfolio/activity")
   .post(
     asyncHandler(async (req, res) => {
-      const today = localToday(req);
+      const today = localToday(req.body?.today);
       const saved = await portfolio.saveActivity(
         req.body,
         req.eventSourceID,
@@ -120,7 +114,7 @@ router
   )
   .patch(
     asyncHandler(async (req, res) => {
-      const today = localToday(req);
+      const today = localToday(req.body?.today);
       const saved = await portfolio.saveActivity(
         req.body,
         req.eventSourceID,
@@ -133,12 +127,27 @@ router
   .delete(
     asyncHandler(async (req, res) => {
       const ids = activityIDs(req.body);
-      const today = localToday(req);
+      const today = localToday(req.body?.today);
       const result = await portfolio.deleteActivities(ids, req.eventSourceID);
       await netWorth.syncLinked(today, req.eventSourceID);
       res.json(result);
     })
   );
+
+// Undo of a bulk delete: the rows come back together, so a sale doesn't need
+// its buy to be back first
+router.post(
+  "/portfolio/activity/restore",
+  asyncHandler(async (req, res) => {
+    const today = localToday(req.body?.today);
+    const activityIDs = await portfolio.createActivities(
+      restoredRows(req.body),
+      req.eventSourceID
+    );
+    await netWorth.syncLinked(today, req.eventSourceID);
+    res.json({ activityIDs });
+  })
+);
 
 router.get(
   "/portfolio/search",
@@ -161,8 +170,6 @@ router.post(
   "/portfolio/refresh",
   asyncHandler(async (req, res) => {
     const date = parseISODate(req.body?.date, "Enter a valid portfolio date.");
-    if (date > DateTime.now().plus({ days: 1 }).toISODate())
-      throw new ApiError(400, "Cannot fetch future prices.");
     const force = req.body?.force === true;
     const result = await refreshPrices(date, force, req.eventSourceID);
     await netWorth.syncLinked(date);
@@ -175,11 +182,10 @@ router.put(
   asyncHandler(async (req, res) => {
     const securityID = parseId(req.body?.securityID);
     const date = parseISODate(req.body?.priceDate, "Enter a valid price date.");
-    const close = closingPrice(req.body?.priceClose);
     const result = await saveManualPrice(
       securityID,
       date,
-      close,
+      req.body?.priceClose,
       req.eventSourceID
     );
     await netWorth.syncLinked(DateTime.now().toISODate(), req.eventSourceID);
@@ -197,7 +203,7 @@ router.post(
   `${LINK_PATH}/preview`,
   asyncHandler(async (req, res) => {
     res.json(
-      await netWorth.previewLink(accountID(req), itemID(req), localToday(req))
+      await netWorth.previewLink(accountID(req), itemID(req), localToday(req.body?.today))
     );
   })
 );
@@ -210,7 +216,7 @@ router
         await netWorth.link(
           accountID(req),
           itemID(req),
-          localToday(req),
+          localToday(req.body?.today),
           req.body?.token,
           req.eventSourceID
         )
@@ -245,7 +251,7 @@ router
   .route(FUNDING_PATH)
   .put(
     asyncHandler(async (req, res) => {
-      const today = localToday(req);
+      const today = localToday(req.body?.today);
       const result = await portfolioFunding.linkFunding(
         accountID(req),
         parseId(req.body?.categoryID, "Choose an envelope."),
@@ -257,7 +263,7 @@ router
   )
   .delete(
     asyncHandler(async (req, res) => {
-      const today = localToday(req);
+      const today = localToday(req.body?.today);
       const result = await portfolioFunding.unlinkFunding(
         accountID(req),
         req.eventSourceID
@@ -270,7 +276,7 @@ router
 router.post(
   "/portfolio/net-worth/sync",
   asyncHandler(async (req, res) => {
-    res.json(await netWorth.syncLinked(localToday(req), req.eventSourceID));
+    res.json(await netWorth.syncLinked(localToday(req.body?.today), req.eventSourceID));
   })
 );
 

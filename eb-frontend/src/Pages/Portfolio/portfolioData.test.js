@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   allocationSlices,
   holdingRowsOf,
+  onlyTabChanged,
   spanChange,
   sumOrNull,
   totalRowOf,
@@ -90,4 +91,13 @@ test("spanChange: the total's change between the span's first and last points", 
   expect(
     spanChange(history, twoAccounts, "2022-10-02", "2022-10-04"),
   ).toBeNull();
+});
+
+test("only a change of the tab parameter counts as a tab change", () => {
+  const url = (search) => new URL(`http://app/portfolio${search}`);
+  expect(onlyTabChanged(url(""), url("?tab=activity"))).toBe(true);
+  expect(onlyTabChanged(url("?account=2"), url("?account=2&tab=activity"))).toBe(true);
+  expect(onlyTabChanged(url("?tab=activity"), url("?account=2&tab=activity"))).toBe(false);
+  // A revalidation of the same URL is not a tab change
+  expect(onlyTabChanged(url("?tab=activity"), url("?tab=activity"))).toBe(false);
 });

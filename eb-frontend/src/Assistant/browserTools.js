@@ -7,10 +7,10 @@
 //   show_chart     nothing to do here: the chat draws it from the call's input
 //                  (ChartPartRenderer.jsx)
 // A thrown Error is the tool's error result: the model sees its message.
-import { gridListViewSelector } from "#mui-x/dataGrid";
+import { gridFilterModelSelector, gridListViewSelector } from "#mui-x/dataGrid";
 import { routes } from "../Routes/routes";
 import { applyGridResponse, waitForGrid } from "./assistantGrids";
-import { describeColumns, toPromptResponse } from "./gridView";
+import { describeColumns, pageFilterOf, toPromptResponse } from "./gridView";
 
 const absolute = (path) => (path.startsWith("/") ? path : `/${path}`);
 
@@ -20,6 +20,8 @@ export const PAGE_PATHS = {
   transactions: absolute(routes.Transactions),
   envelope_transfer: absolute(routes.catTran),
   net_worth: absolute(routes.NetWorth),
+  portfolio: absolute(routes.portfolio),
+  portfolio_activity: `${absolute(routes.portfolio)}?tab=activity`,
   account_reports: absolute(routes.accountReports),
   settings: absolute(routes.settings),
 };
@@ -29,6 +31,23 @@ const GRID_PAGES = {
   transactions: "transactions",
   envelope_transfers: "envelope_transfer",
   net_worth_entries: "net_worth",
+  portfolio_activity: "portfolio_activity",
+};
+
+// A page's path; moving within the Portfolio keeps the account it shows
+const pagePath = (page) => {
+  const path = PAGE_PATHS[page];
+  const here = globalThis.location;
+  if (
+    !path.startsWith(PAGE_PATHS.portfolio) ||
+    here?.pathname !== PAGE_PATHS.portfolio
+  )
+    return path;
+  const account = new URLSearchParams(here.search).get("account");
+  if (!account) return path;
+  const url = new URL(path, here.origin);
+  url.searchParams.set("account", account);
+  return url.pathname + url.search;
 };
 
 const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
@@ -64,8 +83,10 @@ const setGridView = async (input, gridWaitMs) => {
   const chartId = input.chart
     ? await waitForChartId(apiRef)
     : hasCharts && apiRef.current.state.chartsIntegration.activeChartId;
+  const pageFilter = pageFilterOf(gridFilterModelSelector(apiRef), input);
   const columns = apiRef.current.getAllColumns();
   await applyGridResponse(apiRef, toPromptResponse(input, columns));
+  if (pageFilter) apiRef.current.upsertFilterItem(pageFilter);
   if (chartId) {
     // The grid has the categories and series now; the type draws the chart.
     // A call without a chart clears the one shown (the call is the whole view).
@@ -93,7 +114,7 @@ const setGridView = async (input, gridWaitMs) => {
 export const runBrowserTool = async (toolName, input, { navigate, gridWaitMs }) => {
   switch (toolName) {
     case "open_page":
-      await navigate(PAGE_PATHS[input.page]);
+      await navigate(pagePath(input.page));
       return { opened: input.page };
     case "set_grid_view":
       return setGridView(input, gridWaitMs);

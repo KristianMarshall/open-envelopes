@@ -7,6 +7,8 @@ test("every page name has an absolute path of the app's routes", () => {
     transactions: "/transactions",
     envelope_transfer: "/envelope-transfer",
     net_worth: "/networth",
+    portfolio: "/portfolio",
+    portfolio_activity: "/portfolio?tab=activity",
     account_reports: "/reports/account",
     settings: "/settings",
   });
@@ -21,6 +23,27 @@ test("open_page navigates, and only the browser tools are ours to run", async ()
   expect(isBrowserTool("open_page")).toBe(true);
   expect(isBrowserTool("show_chart")).toBe(true);
   expect(isBrowserTool("list_accounts")).toBe(false);
+});
+
+test("open_page keeps the account shown when moving within the Portfolio", async () => {
+  const navigate = vi.fn().mockResolvedValue(undefined);
+  const open = (page) => runBrowserTool("open_page", { page }, { navigate });
+  vi.stubGlobal("location", {
+    origin: "http://app",
+    pathname: "/portfolio",
+    search: "?account=2",
+  });
+  await open("portfolio_activity");
+  expect(navigate).toHaveBeenLastCalledWith("/portfolio?tab=activity&account=2");
+  await open("portfolio");
+  expect(navigate).toHaveBeenLastCalledWith("/portfolio?account=2");
+  await open("net_worth");
+  expect(navigate).toHaveBeenLastCalledWith("/networth");
+
+  vi.stubGlobal("location", { origin: "http://app", pathname: "/", search: "?account=2" });
+  await open("portfolio_activity");
+  expect(navigate).toHaveBeenLastCalledWith("/portfolio?tab=activity");
+  vi.unstubAllGlobals();
 });
 
 test("set_grid_view says so when the table isn't open", async () => {

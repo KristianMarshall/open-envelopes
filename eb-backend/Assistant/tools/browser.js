@@ -10,10 +10,17 @@ const PAGES = [
   "transactions",
   "envelope_transfer",
   "net_worth",
+  "portfolio",
+  "portfolio_activity",
   "account_reports",
   "settings",
 ];
-const GRIDS = ["transactions", "envelope_transfers", "net_worth_entries"];
+const GRIDS = [
+  "transactions",
+  "envelope_transfers",
+  "net_worth_entries",
+  "portfolio_activity",
+];
 const AGGREGATIONS = ["sum", "avg", "min", "max", "size"];
 const CHART_TYPES = ["column", "bar", "line", "area", "pie"];
 
@@ -30,7 +37,8 @@ module.exports = [
     name: "open_page",
     description:
       "Opens one of the app's pages for the user (it is shown on their screen). " +
-      "Use it before set_grid_view when the table you need is on another page.",
+      "Use it before set_grid_view when the table you need is on another page. " +
+      "portfolio shows the holdings; portfolio_activity the Portfolio's Activity tab.",
     input: z.object({ page: z.enum(PAGES) }),
     readOnly: true,
     browser: true,
@@ -41,7 +49,7 @@ module.exports = [
       "Shows the user's data in the table on their screen the way they asked: " +
       "filters, sorting, grouping rows, totals (aggregation) and pivoting. Use it " +
       "instead of listing rows when the user wants to look through or slice their " +
-      "own transactions, transfers or net worth entries. Every call " +
+      "own transactions, transfers, net worth entries or portfolio activity. Every call " +
       "describes the WHOLE view: anything you leave out is cleared, so repeat the " +
       "parts that should stay. The page must be open (open_page first); the result " +
       "lists the table's columns (field, header, type, filter operators). " +
@@ -50,8 +58,13 @@ module.exports = [
       "charts: month (yyyy-MM) and spent (money spent as a positive amount, 0 for money " +
       "coming in); envelope_transfers = " +
       "catTranDate, catTranAmt, fromCategoryID, toCategoryID, catTranMemo, catTranExtra; " +
-      "net_worth_entries = netWorthDate, netWorthAmt, netWorthCatID (Item), netWorthMemo. " +
-      "Envelope, account, vendor and item columns are chosen by NAME as the user sees " +
+      "net_worth_entries = netWorthDate, netWorthAmt, netWorthCatID (Item), netWorthMemo; " +
+      "portfolio_activity = activityDate, portfolioAccountID (Account), activityType (Type: " +
+      "Buy, Sell, Deposit, Withdrawal, Dividend), securityID (Symbol), activityQuantity " +
+      "(Shares), activityPrice, activityFee, activityConversionRate (USD/CAD), activityAmount " +
+      "(signed CAD), activityMemo; while the page shows one account the table stays on it, " +
+      'so its filters can\'t use filterOperator "or". ' +
+      "Envelope, account, vendor, item, type and symbol columns are chosen by NAME as the user sees " +
       'them (e.g. value "Groceries" with operator "is", or an array of names with ' +
       '"isAnyOf"); no IDs are needed. Dates are yyyy-MM-dd; amounts are signed ' +
       "numbers (spending is negative). Operators: text contains, equals, startsWith, " +

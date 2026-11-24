@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
+import { onlyTabChanged } from "./portfolioData";
 
 export { default } from "./Portfolio";
 export { default as PortfolioLoading } from "./PortfolioLoading";
@@ -13,3 +14,10 @@ export function loader({ request }) {
     new URL(request.url).searchParams.get("date") || DateTime.now().toISODate();
   return fetchWrapper({ url: "portfolio", searchParams: { date } });
 }
+
+// Another tab shows the same snapshot, so it fetches nothing
+export const shouldRevalidate = ({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}) => !onlyTabChanged(currentUrl, nextUrl) && defaultShouldRevalidate;

@@ -24,6 +24,8 @@ import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
 } from "../../Hooks/useListView";
 import useSSEvents from "../../Hooks/useSSEvents";
+import { useAssistantGrid } from "../../Assistant/assistantGrids";
+import { PAGE_FILTER_ID } from "../../Assistant/gridView";
 import {
   deletePortfolioActivities,
   deletePortfolioActivity,
@@ -117,6 +119,8 @@ export default function ActivityGrid({
   const { revalidate } = useRevalidator();
   const { setSnackbar } = use(StateContext);
   useSSEvents(apiRef, "portfolioActivity", "activityID");
+  // Lets the budget assistant set this grid's view (filters, grouping, ...)
+  const assistantGridProps = useAssistantGrid("portfolio_activity", apiRef);
   const history = useUndoGrid("portfolioActivity", apiRef, {
     getRowId,
     isNewRow,
@@ -179,12 +183,12 @@ export default function ActivityGrid({
     const api = apiRef.current;
     if (accountID)
       api.upsertFilterItem({
-        id: "account",
+        id: PAGE_FILTER_ID,
         field: "portfolioAccountID",
         operator: "is",
         value: accountID,
       });
-    else api.deleteFilterItem({ id: "account" });
+    else api.deleteFilterItem({ id: PAGE_FILTER_ID });
     setAutoColumnVisibility(apiRef, "portfolioAccountID", !accountID);
   }, [apiRef, accountID]);
 
@@ -365,6 +369,7 @@ export default function ActivityGrid({
           pagination: { paginationModel: { pageSize: 10 } },
           columns: { columnVisibilityModel: hiddenColumns },
         }}
+        {...assistantGridProps}
         {...gridProps}
       />
       {dialogRow !== undefined && (

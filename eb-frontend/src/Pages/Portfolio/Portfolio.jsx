@@ -2,8 +2,8 @@
 // allocation, then the holdings and the activity log in tabs. The loader's
 // snapshot is built from saved prices, so the page shows at once; prices are
 // fetched after it opens (`usePriceRefresh`). The account to show is the
-// `?account=` search parameter, as the Accounts panel links to it.
-import { useState } from "react";
+// `?account=` search parameter, as the Accounts panel links to it, and the
+// tab is `?tab=activity`, which the assistant's open_page opens.
 import {
   Link,
   useLoaderData,
@@ -81,7 +81,7 @@ export default function Portfolio() {
   const [params, setParams] = useSearchParams();
   const isWide = usePageMediaQuery("up", "md");
   const isSmall = usePageMediaQuery("down", "sm");
-  const [tab, setTab] = useState("holdings");
+  const tab = params.get("tab") === "activity" ? "activity" : "holdings";
   const [savedRange, setRange] = useSavedSetting(
     "portfolioChart",
     "range",
@@ -146,6 +146,13 @@ export default function Portfolio() {
     const next = new URLSearchParams(params);
     if (event.target.value === "all") next.delete("account");
     else next.set("account", event.target.value);
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+
+  const changeTab = (_event, value) => {
+    const next = new URLSearchParams(params);
+    if (value === "activity") next.set("tab", value);
+    else next.delete("tab");
     setParams(next, { replace: true, preventScrollReset: true });
   };
 
@@ -352,7 +359,7 @@ export default function Portfolio() {
       <Box sx={{ minWidth: 0 }}>
         <Tabs
           value={tab}
-          onChange={(_event, value) => setTab(value)}
+          onChange={changeTab}
           aria-label="Portfolio details"
           sx={{ mb: 1 }}
         >

@@ -3,7 +3,7 @@
 // with the rows as the database holds them (before is missing for a create,
 // after for a delete). The panel turns it into an undo step (see
 // eb-frontend/src/Assistant/assistantUndoStep.js). A tool that can't be
-// undone with the existing undo resources (accounts) isn't wrapped.
+// undone with the existing undo resources (budget accounts) isn't wrapped.
 const { querySql } = require("../../db/db");
 const { tablePrimaryKeys } = require("../../db/constants");
 
