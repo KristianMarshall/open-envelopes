@@ -166,13 +166,9 @@ export function activityColumns(
           activitySplitOld: ratio?.activitySplitOld ?? null,
         };
       },
-      // An empty one waits for the API's message (only a split needs one)
-      preProcessEditCellProps: ({ props }) => ({
-        ...props,
-        error:
-          String(props.value ?? "").trim() !== "" &&
-          !parseSplitRatio(props.value),
-      }),
+      // No preProcessEditCellProps: it would keep the row processing after
+      // every change, and MUI ignores Enter then (see TradeEditCell.jsx).
+      // Text that isn't a ratio is no ratio, which the API refuses on a split
     },
     {
       field: "activityQuantity",
