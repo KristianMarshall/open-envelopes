@@ -142,6 +142,72 @@ test("restored rows keep their IDs, and an ID in use refuses the whole batch", a
   assert.equal(state.activities.length, 2);
 });
 
+const splitRow = (activityDate, activitySplitNew, activitySplitOld, extra = {}) => ({
+  portfolioAccountID: 1,
+  activityDate,
+  activityType: "split",
+  securityID: 1,
+  activitySplitNew,
+  activitySplitOld,
+  ...extra,
+});
+
+test("a split keeps only its security, ratio and memo", async () => {
+  const [, id] = await createActivities([
+    trade("buy", "2022-12-01", 5),
+    splitRow("2022-12-05", 2, 1, {
+      activityQuantity: 3,
+      activityPrice: 4,
+      activityFee: 1,
+      activityAmount: 50,
+      activityBookingDate: "2022-12-07",
+      activityConversionMemo: "x",
+      activityMemo: "2 for 1",
+    }),
+  ]);
+  const saved = state.activities.find((row) => row.activityID === id);
+  assert.equal(saved.securityID, 1);
+  assert.equal(saved.activitySplitNew, 2);
+  assert.equal(saved.activitySplitOld, 1);
+  assert.equal(saved.activityMemo, "2 for 1");
+  for (const field of [
+    "activityQuantity",
+    "activityPrice",
+    "activityFee",
+    "activityAmount",
+    "activityBookingDate",
+    "activityConversionMemo",
+  ])
+    assert.equal(saved[field], null, field);
+});
+
+test("other types drop a split's ratio", async () => {
+  const [id] = await createActivities([
+    trade("buy", "2022-12-01", 5, { activitySplitNew: 2, activitySplitOld: 1 }),
+  ]);
+  const saved = state.activities.find((row) => row.activityID === id);
+  assert.equal(saved.activitySplitNew, null);
+  assert.equal(saved.activitySplitOld, null);
+});
+
+test("a split needs a security, a ratio of two different whole numbers and shares", async () => {
+  const buy = trade("buy", "2022-12-01", 5);
+  const refusals = [
+    [splitRow("2022-12-05", 2, null), /ratio, new shares for old/],
+    [splitRow("2022-12-05", 2, 2), /ratio, new shares for old/],
+    [splitRow("2022-12-05", 0, 1), /whole number from 1 to 10000/],
+    [splitRow("2022-12-05", 10001, 1), /whole number from 1 to 10000/],
+    [splitRow("2022-12-05", 2.5, 1), /whole number from 1 to 10000/],
+    [splitRow("2022-12-05", 2, 1, { securityID: null }), /Choose a security/],
+    // Nothing held before the buy
+    [splitRow("2022-11-30", 2, 1), /no shares of this security to split/],
+  ];
+  for (const [row, pattern] of refusals) {
+    await assert.rejects(createActivities([buy, row]), pattern, JSON.stringify(row));
+    assert.deepEqual(state.activities, []);
+  }
+});
+
 test("saveManualPrice refuses anything but a positive number", async () => {
   for (const close of [0, -1, "5", null, undefined, Infinity, 1e10])
     await assert.rejects(

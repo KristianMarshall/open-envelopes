@@ -330,6 +330,15 @@ CREATE TABLE securityPrice (
     FOREIGN KEY (securityID) REFERENCES security(securityID)
 );
 
+CREATE TABLE securitySplit (
+    securityID MEDIUMINT NOT NULL,
+    splitDate DATE NOT NULL,
+    splitNew SMALLINT UNSIGNED NOT NULL,
+    splitOld SMALLINT UNSIGNED NOT NULL,
+    PRIMARY KEY (securityID, splitDate),
+    FOREIGN KEY (securityID) REFERENCES security(securityID)
+);
+
 CREATE TABLE fxRate (
     rateCurrency ENUM('USD') NOT NULL,
     rateDate DATE NOT NULL,
@@ -341,10 +350,12 @@ CREATE TABLE portfolioActivity (
     activityID INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     portfolioAccountID MEDIUMINT NOT NULL,
     activityDate DATE NOT NULL,
-    activityType ENUM('buy', 'sell', 'deposit', 'withdrawal', 'dividend') NOT NULL,
+    activityType ENUM('buy', 'sell', 'deposit', 'withdrawal', 'dividend', 'split') NOT NULL,
     securityID MEDIUMINT NULL,
     activityQuantity DECIMAL(18,6) NULL,
     activityPrice DECIMAL(14,4) NULL,
+    activitySplitNew SMALLINT UNSIGNED NULL,
+    activitySplitOld SMALLINT UNSIGNED NULL,
     activityFee DECIMAL(10,2) NULL,
     activityNativeAmount DECIMAL(14,4) NULL,
     activityFillTime VARCHAR(40) NULL,

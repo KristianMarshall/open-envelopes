@@ -882,7 +882,16 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
   test("invalid activities are refused", async ({ request }) => {
     const before = await getJson(request, "portfolio");
     const refusals = [
-      [{ ...cadDeposit, activityType: "split" }, /Invalid activityType/],
+      [{ ...cadDeposit, activityType: "swap" }, /Invalid activityType/],
+      // A split needs a security and a ratio of two different whole numbers
+      // from 1 to 10000 (refused before any insert; one of a security not
+      // held is refused by the ledger after its insert, a unit test)
+      [{ ...cadDeposit, activityType: "split", activitySplitNew: 2, activitySplitOld: 1 }, /Choose a security/],
+      [{ ...cadDeposit, activityType: "split", securityID: 1 }, /ratio, new shares for old/],
+      [{ ...cadDeposit, activityType: "split", securityID: 1, activitySplitNew: 2, activitySplitOld: 2 }, /ratio, new shares for old/],
+      [{ ...cadDeposit, activityType: "split", securityID: 1, activitySplitNew: 0, activitySplitOld: 1 }, /whole number from 1 to 10000/],
+      [{ ...cadDeposit, activityType: "split", securityID: 1, activitySplitNew: 10001, activitySplitOld: 1 }, /whole number from 1 to 10000/],
+      [{ ...cadDeposit, activityType: "split", securityID: 1, activitySplitNew: 2.5, activitySplitOld: 1 }, /whole number from 1 to 10000/],
       [{ ...cadDeposit, activityDate: "2022-02-30" }, /activityDate must be a date/],
       [{ ...cadDeposit, portfolioAccountID: 999 }, /Choose an investment account/],
       // A deposit's amount is typed (its sign follows the type)

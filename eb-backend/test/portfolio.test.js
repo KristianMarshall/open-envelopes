@@ -37,7 +37,10 @@ const deposit = (date, amount, fields) =>
     ...fields,
   });
 
-const usdPrices = (price) => new Map([[USD.securityID, price]]);
+// Closes per securityID as marketOn gives them, dated long before any split
+const closes = (entries) =>
+  new Map(entries.map(([id, close]) => [id, { close, date: "2000-01-01" }]));
+const usdPrices = (price) => closes([[USD.securityID, price]]);
 
 test("the Questrade sample buy uses the broker's fill and CAD debit once", () => {
   // 0.2582 shares at USD 135.5065, a reported fill of USD 34.98 and no fee;
@@ -201,7 +204,7 @@ test("partial sales remove shares at average cost and book realized gains", () =
       activityAmount: 100,
     }),
   ];
-  const partly = portfolioAt(rows, "2026-02-05", new Map([[CAD.securityID, 25]]));
+  const partly = portfolioAt(rows, "2026-02-05", closes([[CAD.securityID, 25]]));
   assert.equal(partly.holdings[0].shares, 6);
   assert.equal(partly.holdings[0].cost, 123, "205 less 4/10 of it");
   assert.equal(partly.holdings[0].avgCost, 20.5);
@@ -246,7 +249,7 @@ test("fills on one day are applied in fill-time order", () => {
       activityAmount: -40,
     }),
   ];
-  const result = portfolioAt(rows, "2026-01-05", new Map([[CAD.securityID, 20]]));
+  const result = portfolioAt(rows, "2026-01-05", closes([[CAD.securityID, 20]]));
   assert.equal(result.holdings[0].shares, 1);
 });
 
@@ -270,6 +273,188 @@ test("a sale can't use shares bought later", () => {
     }),
   ];
   assert.throws(() => portfolioAt(rows, "2026-01-06"), /exceed shares/);
+});
+
+const cadBuy = (date, shares, price, fields) =>
+  activity({
+    ...CAD,
+    activityDate: date,
+    activityType: "buy",
+    activityQuantity: shares,
+    activityPrice: price,
+    activityAmount: -shares * price,
+    ...fields,
+  });
+
+const cadSell = (date, shares, price, fields) =>
+  activity({
+    ...CAD,
+    activityDate: date,
+    activityType: "sell",
+    activityQuantity: shares,
+    activityPrice: price,
+    activityAmount: shares * price,
+    ...fields,
+  });
+
+const split = (date, splitNew, splitOld, fields) =>
+  activity({
+    ...CAD,
+    activityDate: date,
+    activityType: "split",
+    activitySplitNew: splitNew,
+    activitySplitOld: splitOld,
+    activityAmount: null,
+    ...fields,
+  });
+
+/** Closes per CAD security dated `date`. */
+const cadClose = (close, date) =>
+  new Map([[CAD.securityID, { close, date }]]);
+
+test("a split multiplies the shares and keeps the cost, with no gain or cash", () => {
+  const rows = [
+    deposit("2026-01-02", 2000),
+    cadBuy("2026-01-05", 10, 160, { activityFee: 5, activityAmount: -1605 }),
+    split("2026-02-02", 2, 1),
+  ];
+  const before = portfolioAt(rows, "2026-01-30", cadClose(160, "2026-01-30"));
+  const after = portfolioAt(rows, "2026-02-02", cadClose(80, "2026-02-02"));
+
+  const [holding] = after.holdings;
+  assert.equal(holding.shares, 20);
+  assert.equal(holding.cost, 1605, "the CAD cost stays");
+  assert.equal(holding.avgCost, 80.25, "(1600 + 5) / 20 shares");
+  assert.equal(after.cash, before.cash, "a split has no cash");
+  assert.deepEqual(after.realized, {});
+  assert.equal(after.value, before.value, "20 x 80 is 10 x 160");
+});
+
+test("a split is never a missing amount", () => {
+  const rows = [cadBuy("2026-01-05", 10, 160), split("2026-02-02", 2, 1)];
+  assert.notEqual(
+    portfolioAt(rows, "2026-02-02", cadClose(80, "2026-02-02")).value,
+    null
+  );
+});
+
+test("a sale after a split can use the split's shares", () => {
+  const rows = [
+    cadBuy("2026-01-05", 10, 160),
+    split("2026-02-02", 3, 1),
+    cadSell("2026-02-03", 25, 60),
+  ];
+  const result = portfolioAt(rows, "2026-02-03", cadClose(60, "2026-02-03"));
+  assert.equal(result.holdings[0].shares, 5);
+  assert.equal(result.holdings[0].cost, 266.67, "5/30 of 1600");
+  assert.equal(result.realized[2026], 166.67, "1500 less 25/30 of 1600");
+  assert.throws(
+    () => portfolioAt([cadBuy("2026-01-05", 10, 160), cadSell("2026-02-03", 25, 60)], "2026-02-03"),
+    /exceed shares/,
+    "not without the split"
+  );
+});
+
+test("a reverse split leaves a fraction, which a sale of it pays out", () => {
+  const rows = [
+    cadBuy("2026-01-05", 100, 1),
+    split("2026-02-02", 1, 3),
+    // Cash in lieu: the broker sells the third of a share
+    cadSell("2026-02-02", 0.333333, 3, { activityAmount: 1 }),
+  ];
+  const result = portfolioAt(rows, "2026-02-02", cadClose(3, "2026-02-02"));
+  assert.equal(result.holdings[0].shares, 33);
+  assert.equal(result.holdings[0].avgCost, 3, "100 / 33.333333, kept by the sale");
+  assert.equal(result.holdings[0].cost, 99);
+});
+
+test("fractional shares split like whole ones", () => {
+  const rows = [cadBuy("2026-01-05", 10.5, 20), split("2026-02-02", 2, 1)];
+  const [holding] = portfolioAt(rows, "2026-02-02").holdings;
+  assert.equal(holding.shares, 21);
+  assert.equal(holding.avgCost, 10);
+});
+
+test("a split of a security that isn't held is refused", () => {
+  assert.throws(
+    () => portfolioAt([split("2026-02-02", 2, 1, { securitySymbol: "XEQT.TO" })], "2026-02-02"),
+    /no shares of XEQT.TO to split on 2026-02-02/
+  );
+  const soldOut = [
+    cadBuy("2026-01-05", 10, 20),
+    cadSell("2026-01-06", 10, 20),
+    split("2026-02-02", 2, 1),
+  ];
+  assert.throws(() => portfolioAt(soldOut, "2026-02-02"), /no shares/);
+  // Nor before its buy
+  const early = [split("2026-01-02", 2, 1), cadBuy("2026-01-05", 10, 20)];
+  assert.throws(() => portfolioAt(early, "2026-01-05"), /no shares/);
+});
+
+test("a split comes before the day's trades, whatever order they were entered", () => {
+  // A buy of 20 at the split price, entered before the split of that day
+  const rows = [
+    cadBuy("2026-01-05", 10, 160),
+    cadBuy("2026-02-02", 20, 80, { activityFillTime: "2026-02-02T10:00-05:00" }),
+    cadBuy("2026-02-02", 2, 80),
+    split("2026-02-02", 2, 1),
+  ];
+  const [holding] = portfolioAt(rows, "2026-02-02").holdings;
+  assert.equal(holding.shares, 42, "10 x 2 + 20 + 2");
+});
+
+test("a close from before a split is divided by its ratio", () => {
+  const rows = [cadBuy("2026-01-05", 10, 160), split("2026-02-02", 2, 1)];
+  // The morning of the split, the newest close is Friday's
+  const morning = portfolioAt(rows, "2026-02-02", cadClose(160, "2026-01-30"));
+  assert.equal(morning.holdings[0].price, 80);
+  assert.equal(morning.holdings[0].value, 1600);
+  // The close on the split's day is already in split shares
+  const evening = portfolioAt(rows, "2026-02-02", cadClose(81, "2026-02-02"));
+  assert.equal(evening.holdings[0].price, 81);
+  // Two splits after the close: 2 for 1, then 1 for 4
+  rows.push(split("2026-02-03", 1, 4));
+  const later = portfolioAt(rows, "2026-02-03", cadClose(160, "2026-01-30"));
+  assert.equal(later.holdings[0].shares, 5);
+  assert.equal(later.holdings[0].price, 320);
+});
+
+test("the one-pass value history matches valuing each day, with splits", () => {
+  const activities = [
+    deposit("2026-03-02", 3000),
+    cadBuy("2026-03-03", 10, 100),
+    split("2026-03-05", 2, 1),
+    cadBuy("2026-03-06", 4, 50),
+    cadSell("2026-03-09", 8, 52),
+    split("2026-03-10", 1, 4),
+  ];
+  // No close on the first split's day, so Mar 5 uses Mar 4's
+  const market = {
+    prices: [
+      { securityID: CAD.securityID, priceDate: "2026-03-03", priceClose: 100 },
+      { securityID: CAD.securityID, priceDate: "2026-03-04", priceClose: 102 },
+      { securityID: CAD.securityID, priceDate: "2026-03-06", priceClose: 50 },
+      { securityID: CAD.securityID, priceDate: "2026-03-09", priceClose: 52 },
+      { securityID: CAD.securityID, priceDate: "2026-03-11", priceClose: 210 },
+    ],
+    rates: [],
+  };
+  const dates = [];
+  for (let day = 1; day <= 12; day++)
+    dates.push(`2026-03-${String(day).padStart(2, "0")}`);
+
+  const history = valueHistory(activities, [1], dates, market);
+  for (const { date, values } of history) {
+    const { prices, usdToCad } = marketOn(market, date);
+    assert.equal(
+      values.get(1),
+      portfolioAt(activities, date, prices, usdToCad).value,
+      date
+    );
+  }
+  assert.equal(history[4].values.get(1), 2000 + 20 * 51, "Mar 5: 102 / 2");
+  // Mar 10: 16 shares became 4, valued at Mar 9's 52 x 4
+  assert.equal(history[9].values.get(1), 2000 - 200 + 416 + 4 * 208);
 });
 
 test("the one-pass value history matches valuing each day on its own", () => {
@@ -461,7 +646,7 @@ test("a same-day contribution funds a buy, and transfers keep their order", () =
     [7, 9, "buy"]
   );
 
-  const prices = new Map([[CAD.securityID, 110]]);
+  const prices = closes([[CAD.securityID, 110]]);
   const result = portfolioAt(rows, "2026-03-02", prices);
   assert.equal(result.cash, 150);
   assert.equal(result.value, 590);

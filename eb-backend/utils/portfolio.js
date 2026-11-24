@@ -1,16 +1,19 @@
 // The portfolio's arithmetic, kept free of the database so it can be unit
 // tested: what an investment account holds, its cash, gains and value in CAD
 // on a date, worked out from its activities (buy, sell, deposit, withdrawal,
-// dividend) and the saved prices and USD/CAD rates. Portfolio.queries.js
-// reads the rows and uses it for the page's snapshot and value history, and
-// PortfolioNetWorth.queries.js for the month-end values it writes to Net Worth.
+// dividend, split) and the saved prices and USD/CAD rates.
+// Portfolio.queries.js reads the rows and uses it for the page's snapshot
+// and value history, and PortfolioNetWorth.queries.js for the month-end
+// values it writes to Net Worth.
 //
 // While adding up, money is kept in cents and shares in millionths, so sums
 // don't drift; results are in dollars and shares. An activity's CAD amount
 // counts from its activity date, even when the broker books it later (it is
 // then pending cash). A value is incomplete (null) only when a CAD amount (a
 // row saved before every activity had one), a price or a USD rate it needs
-// is missing. It also has the rules for a saved trade's CAD amount and for
+// is missing. Saved closes are the real prices of their day: a split
+// multiplies the shares from its date and leaves the cost, and a close from
+// before a split the ledger has applied is divided by its ratio. It also has the rules for a saved trade's CAD amount and for
 // the rate or fee a typed amount works out to (`signedAmount`,
 // `tradeAmount`, `rateFromAmount`, `feeFromAmount`), which
 // Portfolio.queries.js applies.
@@ -78,10 +81,13 @@ function activityFromTransfer(transaction, accountID) {
   };
 }
 
+const isSplit = (activity) => activity.activityType === "split";
+
 /**
- * Puts activities in the order they happened: by date, then by ID. Within a
- * date, the ones with a fill time are put in time order among themselves,
- * while those without one keep their place.
+ * Puts activities in the order they happened: by date, then by ID. A day's
+ * splits come first (the shares trade split from the morning of its date);
+ * of the rest, the ones with a fill time are put in time order among
+ * themselves, while those without one keep their place.
  *
  * @param {Object[]} activities
  * @returns {Object[]} A new array.
@@ -92,9 +98,11 @@ function inFillOrder(activities) {
     activity.activityDate
   );
   for (const day of days.values()) {
-    const timed = day.filter((activity) => activity.activityFillTime);
+    const rest = day.filter((activity) => !isSplit(activity));
+    const timed = rest.filter((activity) => activity.activityFillTime);
     timed.sort(byFillTime);
-    for (const activity of day)
+    ordered.push(...day.filter(isSplit));
+    for (const activity of rest)
       ordered.push(activity.activityFillTime ? timed.shift() : activity);
   }
   return ordered;
@@ -108,7 +116,7 @@ function emptyLedger() {
   return {
     // securityID -> { currency, shares (millionths), cadCost (cents, null
     // while a buy's CAD amount is missing), nativeCost (in the security's
-    // currency) }
+    // currency), splits ({ date, ratio } applied to it) }
     positions: new Map(),
     knownCents: 0, // every known CAD amount, booked or pending
     laterBookings: [], // { bookingDate, cents } booked after their activity date
@@ -144,6 +152,7 @@ function positionFor(ledger, activity) {
       shares: 0,
       cadCost: 0,
       nativeCost: 0,
+      splits: [],
     };
     ledger.positions.set(activity.securityID, position);
   }
@@ -200,12 +209,39 @@ function applySell(ledger, activity, cents) {
 }
 
 /**
+ * Multiplies a position's shares by a split's ratio (new for old), to the
+ * millionth. The CAD and native costs stay, so the average cost changes and
+ * no gain is booked; a split has no cash.
+ *
+ * @throws {ApiError} 400 when the account holds none of the security then.
+ */
+function applySplit(ledger, activity) {
+  const position = ledger.positions.get(activity.securityID);
+  if (!position) {
+    const security = activity.securitySymbol ?? "this security";
+    throw new ApiError(
+      400,
+      `There are no shares of ${security} to split on ${activity.activityDate}.`
+    );
+  }
+  const ratio = activity.activitySplitNew / activity.activitySplitOld;
+  position.shares = Math.round(position.shares * ratio);
+  position.splits.push({ date: activity.activityDate, ratio });
+  if (position.shares === 0) ledger.positions.delete(activity.securityID);
+}
+
+/**
  * Applies one activity to a ledger. Activities must come in the order of
  * inFillOrder.
  *
- * @throws {ApiError} 400 when a sale is for more shares than are held.
+ * @throws {ApiError} 400 when a sale is for more shares than are held, or a
+ *   split is of a security that isn't held.
  */
 function applyActivity(ledger, activity) {
+  if (isSplit(activity)) {
+    applySplit(ledger, activity);
+    return;
+  }
   const cents =
     activity.activityAmount == null ? null : toCents(activity.activityAmount);
   recordCash(ledger, activity, cents);
@@ -217,13 +253,28 @@ function applyActivity(ledger, activity) {
 }
 
 /**
+ * A close in the position's current shares: divided by the ratio of every
+ * split dated after the close's day (the morning of a split, before its
+ * first close is saved). Null without a close.
+ *
+ * @param {{close: number, date: string}|undefined} quote
+ */
+function priceAfterSplits(position, quote) {
+  if (!quote) return null;
+  const ratio = position.splits
+    .filter((split) => split.date > quote.date)
+    .reduce((product, split) => product * split.ratio, 1);
+  return ratio === 1 ? quote.close : roundTo(quote.close / ratio, 4);
+}
+
+/**
  * A position's shares, costs and CAD market value (null without a price, or
  * a USD rate for a USD security). `avgCost` is per share in the security's
  * own currency; `cost` is the CAD cost basis, which gains are measured from.
  */
 function holdingOf(securityID, position, prices, usdToCad) {
   const shares = position.shares / MICROS;
-  const price = prices.get(securityID) ?? null;
+  const price = priceAfterSplits(position, prices.get(securityID));
   const rate = position.currency === "USD" ? usdToCad : 1;
   const value =
     price == null || rate == null ? null : toCents(shares * price * rate) / 100;
@@ -253,7 +304,8 @@ const yearsInDollars = (totals) =>
  * @param {Object} ledger - From emptyLedger, with the activities up to
  *   `date` applied.
  * @param {string} date - yyyy-MM-dd.
- * @param {Map<number, number>} prices - Price per securityID, in its currency.
+ * @param {Map<number, {close: number, date: string}>} prices - The newest
+ *   close per securityID, in its currency, with its date.
  * @param {number|null} usdToCad
  */
 function valuation(ledger, date, prices, usdToCad) {
@@ -286,12 +338,14 @@ function valuation(ledger, date, prices, usdToCad) {
  *
  * @param {Object[]} activities - The account's activities, any order.
  * @param {string} cutoff - yyyy-MM-dd.
- * @param {Map<number, number>} [prices] - Price per securityID on the cutoff.
+ * @param {Map<number, {close: number, date: string}>} [prices] - The newest
+ *   close per securityID on the cutoff, with its date.
  * @param {number|null} [usdToCad] - The USD/CAD rate on the cutoff.
  * @returns {{cash: number, pendingCash: number, holdings: Object[],
  *   value: number|null, realized: Object, dividends: Object}}
  *   `realized` and `dividends` are dollars per year.
- * @throws {ApiError} 400 when a sale is for more shares than are held.
+ * @throws {ApiError} 400 when a sale is for more shares than are held, or a
+ *   split is of a security that isn't held.
  */
 function portfolioAt(activities, cutoff, prices = new Map(), usdToCad = null) {
   const ledger = emptyLedger();
@@ -302,18 +356,22 @@ function portfolioAt(activities, cutoff, prices = new Map(), usdToCad = null) {
   return valuation(ledger, cutoff, prices, usdToCad);
 }
 
+/** A saved price row as its close and the close's date. */
+const quoteOf = (row) => ({ close: row.priceClose, date: row.priceDate });
+
 /**
  * The newest saved price per security, and the newest USD rate, on or
  * before `date`.
  *
  * @param {{prices: Object[], rates: Object[]}} market - See valueHistory.
  * @param {string} date - yyyy-MM-dd.
- * @returns {{prices: Map<number, number>, usdToCad: number|null}}
+ * @returns {{prices: Map<number, {close: number, date: string}>,
+ *   usdToCad: number|null}}
  */
 function marketOn(market, date) {
   const prices = new Map();
   for (const row of market.prices)
-    if (row.priceDate <= date) prices.set(row.securityID, row.priceClose);
+    if (row.priceDate <= date) prices.set(row.securityID, quoteOf(row));
   const rate = market.rates.findLast((row) => row.rateDate <= date);
   return { prices, usdToCad: rate?.rateToCad ?? null };
 }
@@ -349,7 +407,7 @@ function valueHistory(activities, accountIDs, dates, market) {
     }
     for (; market.prices[nextPrice]?.priceDate <= date; nextPrice++) {
       const row = market.prices[nextPrice];
-      prices.set(row.securityID, row.priceClose);
+      prices.set(row.securityID, quoteOf(row));
     }
     for (; market.rates[nextRate]?.rateDate <= date; nextRate++)
       usdToCad = market.rates[nextRate].rateToCad;

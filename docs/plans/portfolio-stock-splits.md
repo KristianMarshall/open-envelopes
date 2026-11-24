@@ -1,7 +1,6 @@
 # Stock splits in the Portfolio
 
-**Status: plan, waiting for answers to the open questions (2026-11-23).**
-Nothing is built yet. Branch `feature/portfolio-splits`, from v2.24.0.
+**Status: building** (answers at the end, 2026-11-23). Branch `feature/portfolio-splits`, from v2.24.0.
 
 Goal: enter a stock split as its own activity, so the shares change, the
 cost stays the same and no gain is booked. When Yahoo lists a split the
@@ -61,7 +60,7 @@ change.
 - **The user's holdings.** AAPL split 4 for 1 on 2020-08-31 (and 7 for 1
   in 2014); XEQT.TO has not split since it was listed in 2019, as far as I
   know. Whether either falls inside the saved history depends on the first
-  activity's date, which only the user can check (open question 2).
+  activity's date, which only the user can check (answer 2).
 
 ## The rule: real prices, split shares
 
@@ -93,8 +92,7 @@ split happens later.
   from its first activity with the new rule and saves its splits. Opening the
   Portfolio or Net Worth page refreshes; until then values are incomplete,
   and the Net Worth sync leaves incomplete months as they were. A security
-  that Yahoo no longer lists (delisted) would lose its history: open
-  question 2.
+  that Yahoo no longer lists (delisted) would lose its history (answer 2).
 - **Risk:** Yahoo sometimes lags a day in adjusting after a split. The
   overlap week is fetched again on every top-up, so a lag shorter than a
   week heals itself; otherwise a manual close fixes a day.
@@ -136,7 +134,7 @@ ratio isn't reduced (4 for 2 is stored as typed and matches 2 for 1).
   recorded, so a split never makes a value incomplete.
 - **A split needs shares.** One on a security the account doesn't hold on
   its date is refused with a 400 ("TFSA holds no AAPL on 2020-08-31"), like
-  a sale of more than is held. `checkSalesCovered` already replays the whole
+  a sale of more than is held. `checkSalesCovered` (now `checkSharesCovered`) replays the whole
   ledger on every create, edit and delete, so the same check refuses
   deleting a buy a split needs, or moving it after the split. Its comment
   and name say it covers splits too.
@@ -207,8 +205,7 @@ own `syncLinked` rewrites any month whose value changed.
   can't read. The column's `valueGetter` and `valueSetter` map it to the two
   fields. `isCellEditable` (through `usesField`) allows only date, account,
   type, symbol, ratio and memo on a saved split; Shares, Price, Fee,
-  USD/CAD and Amount are blank. Open question 3 is whether the column is
-  always shown.
+  USD/CAD and Amount are blank. The column is always shown (answer 3).
 - **Phone dialog** (`ActivityEditDialog.jsx`, `activityFromForm`): for a
   Split, the fields are Date, Account, Type, Symbol, Ratio and Memo. The
   ratio's help text: "New shares for old: 2:1, or 1:10 for a reverse split.
@@ -221,7 +218,7 @@ own `syncLinked` rewrites any month whose value changed.
   so it shows on both tabs), one per hint, for the accounts in view:
   "Yahoo lists a 4-for-1 split of AAPL on Aug 31, 2020, and TFSA has no
   Split for it. Its value is off from that date until you add it." With an
-  **Add split** button (open question 5), which opens the Activity tab with
+  **Add split** button (answer 5), which opens the Activity tab with
   a new row filled in (desktop and inner screen) or the dialog filled in
   (phone). Nothing is saved until the user saves. The text wraps on the
   cover screen (480 wide); the button sits under it there, as an Alert's
@@ -269,8 +266,7 @@ under the card.
   full error, as one string (MUI shows a string as it is). The title is
   still worked out from the original input.
 - MUI X Chat's section components aren't exported, so a separate "Error"
-  section would mean copying their look into our own `error` slot; open
-  question 9.
+  section would mean copying their look into our own `error` slot (answer 9).
 - An error of one short line shows as now.
 
 ## Security
@@ -307,8 +303,7 @@ under the card.
   "split xeqt 2 for 1" approved and undone in "assistant portfolio tools".
   A broken tool call isn't something the mock can send through the AI SDK,
   so the error shortening is a unit test only.
-- **Screenshots:** open question 8. The Portfolio baselines change only
-  if the seed shows a hint.
+- **Screenshots:** none change (answer 8): the seed shows no hint.
 
 ## Phases
 
@@ -339,55 +334,30 @@ screenshot is needed; the user may retake `portfolio.png` if a hint shows.
 
 - Check whether any holding split between its first activity and today
   (AAPL's last was 2020-08-31), and whether any security is no longer listed
-  on Yahoo (open question 2).
+  on Yahoo (answer 2).
 - After the deploy, open the Portfolio once so the prices are fetched again,
   then enter the splits the hints list.
 - Try the Ratio cell, the dialog and the hint on the Fold's cover and inner
   screens.
 
-## Open questions (recommended answer first)
+## Answered (2026-11-23)
 
-1. **Which prices are saved?** *Recommended:* real prices: Yahoo's closes
-   are un-adjusted with the splits in the same response, and a Split
-   activity changes the shares. Alternative: keep Yahoo's adjusted closes
-   and work every past date in post-split shares; past values and Net Worth
-   months would move whenever a split is entered or missed.
-2. **Re-fetch the saved prices once?** *Recommended:* yes, the migration
-   deletes the fetched closes and the next refresh backfills them, which
-   also saves the past splits for the hint. Manual closes stay. A security
-   Yahoo no longer lists would lose its fetched history, so the user checks
-   there is none first. Alternative: no reset, if the user confirms that
-   none of their holdings split since its first activity; past splits then
-   give no hint.
-3. **Ratio column always shown?** *Recommended:* yes, after Symbol, about
-   90px, blank on other types; an optional column (shown only when a split
-   is in view) would be hidden just when a new row needs it. Alternative: an
-   optional column, with code to show it while a new row's type is Split.
-4. **How close must a Split be to Yahoo's date to count as entered?**
-   *Recommended:* 7 days either side, same ratio. The Add split button fills
-   in Yahoo's date.
-5. **An Add split button on the hint?** *Recommended:* yes, it fills in a
-   new row (or the dialog) for the user to check and save. Alternative: text
-   only, and the user adds it by hand.
-6. **Dismissing a hint the user thinks is wrong?** *Recommended:* no, not
-   now (it would need storage); entering the split clears it. Add one later
-   if Yahoo turns out wrong for a holding.
-7. **A split on a security the account doesn't hold then?** *Recommended:*
-   refused, like a sale of more than is held, so a wrong account or date is
-   caught. Alternative: allowed and does nothing.
-8. **Tests and screenshots of the hint.** *Recommended:* leave the seed
-   alone; the interactions test with SPLT.TO checks the hint, and the
-   orchestrator reads that test's recorded screenshots at cover and desktop
-   width. Alternative: seed a `securitySplit` row for AAPL (Nov 1) so every
-   Portfolio screenshot in `responsive-screens.spec.js` shows a hint; its
-   prices wouldn't match a split, and the Portfolio baselines are
-   re-recorded.
-9. **Where the full tool error goes.** *Recommended:* in the existing Input
-   section, after the arguments. Alternative: an Error section of its own,
-   our own `error` slot copying MUI's section look.
-10. **Ratio limits.** *Recommended:* whole numbers from 1 to 10000, not
-    equal; 1.5 for 1 is typed as 3:2.
-11. **A close from before a split** (the morning of its date, or a split
-    dated before the ex-date). *Recommended:* the ledger divides it by the
-    ratio. Alternative: leave it, and the value is the ratio times too high
-    until the first close after the split is saved.
+1. **Prices:** real prices, un-adjusted from Yahoo's closes with the splits
+   in the same response; a Split activity changes the shares.
+2. **Re-fetch once:** yes (the user's choice). Migration 025 deletes the
+   fetched closes; manual ones stay. Checked in the code: `securityJob`
+   returns a backfill from a week before the first activity whenever the
+   oldest fetched close is missing or later than the first activity, before
+   it looks at the hour since the last fetch (`recent`), so a deleted series
+   is never taken as fresh, forced or not. The USD/CAD rates aren't deleted.
+3. **Ratio column:** always shown, after Symbol.
+4. **Matching a hint:** a Split of the same ratio within 7 days either side.
+5. **Add split button:** yes; it fills in the row or the dialog, and the
+   user still saves.
+6. **Dismissing a hint:** no, not now.
+7. **A split when the account held none:** refused.
+8. **Tests:** the seed stays as it is; the interactions test uses SPLT.TO.
+9. **The full tool error:** in the existing Input section, after the
+   arguments.
+10. **Ratio limits:** whole numbers from 1 to 10000, not equal.
+11. **A close from before a split:** divided by the ratio.
