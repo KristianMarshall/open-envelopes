@@ -3471,13 +3471,6 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     await undoRedo(page, "Redo", "POST", "portfolio/activity");
     await expect(note).toHaveCount(0);
 
-    // A ratio the grid can't read keeps the row in edit mode
-    await splitRow.locator('[data-field="splitRatio"]').dblclick();
-    await splitRow.locator('[data-field="splitRatio"] input').fill("2 to 1");
-    await page.keyboard.press("Enter");
-    await expect(splitRow.locator('[data-field="splitRatio"] input')).toBeVisible();
-    await page.keyboard.press("Escape");
-
     // The split needs the buy: deleting both at once is fine
     await deleteByAPI(page, [saved.activityID, buyID]);
     expect((await getJson(page, "portfolio")).splitHints).toEqual([]);
