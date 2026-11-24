@@ -16,6 +16,7 @@ module.exports = [
   ...require("./transactions"),
   ...require("./envelopeTransfers"),
   ...require("./netWorth"),
+  ...require("./portfolio"),
   ...require("./reports"),
   ...require("./memory"),
   ...require("./guides").tools,

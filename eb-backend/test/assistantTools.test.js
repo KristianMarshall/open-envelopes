@@ -50,6 +50,20 @@ test("inputs accept valid examples", () => {
     list_envelope_transfers: { categoryID: 3, limit: 10 },
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
+    get_portfolio: { date: "2022-12-20", portfolioAccountID: 1 },
+    list_portfolio_activity: {
+      portfolioAccountID: 1,
+      securityID: 2,
+      type: "buy",
+      from: "2022-01-01",
+      to: "2022-12-31",
+      limit: 200,
+    },
+    portfolio_value_history: { from: "2022-01-01", interval: "day" },
+    list_securities: {},
+    search_securities: { query: "XEQT.TO" },
+    preview_funding_envelope: { portfolioAccountID: 1, categoryID: 5 },
+    preview_net_worth_link: { portfolioAccountID: 1, netWorthCatID: 2 },
     search_memory: { query: "coffee budget" },
     read_setup_guide: {},
     open_page: { page: "net_worth" },
@@ -89,6 +103,13 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
   refuses("budget_month", { date: "2022-12" });
   refuses("list_envelope_transfers", { categoryID: "5" });
   refuses("account_reports", { months: 61 });
+  refuses("get_portfolio", { date: "2022-13-01" });
+  refuses("list_portfolio_activity", { type: "split" });
+  refuses("list_portfolio_activity", { limit: 500 });
+  refuses("portfolio_value_history", { interval: "week" });
+  refuses("search_securities", { query: "" });
+  refuses("preview_funding_envelope", { portfolioAccountID: 1 });
+  refuses("preview_net_worth_link", { portfolioAccountID: 1 });
   refuses("open_page", { page: "login" });
   refuses("set_grid_view", { grid: "accounts" });
   refuses("set_grid_view", { grid: "transactions", aggregation: { transactionAmt: "median" } });

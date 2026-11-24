@@ -144,6 +144,11 @@ function readAccounts(connection) {
   );
 }
 
+/** The saved securities, by symbol. */
+function readSecurities() {
+  return querySql("SELECT * FROM security ORDER BY securitySymbol;");
+}
+
 /**
  * The non-zero transactions of funding envelopes, as activities: one
  * account's, or every account's when `accountID` is null.
@@ -904,7 +909,7 @@ async function snapshot(date) {
     readAccounts(),
     readActivities(null),
     loadMarketData(date),
-    querySql("SELECT * FROM security ORDER BY securitySymbol;"),
+    readSecurities(),
   ]);
   const byAccount = Map.groupBy(activities, (row) => row.portfolioAccountID);
   const bySecurity = new Map(securities.map((row) => [row.securityID, row]));
@@ -958,6 +963,7 @@ async function balances(date) {
 
 module.exports = {
   readAccounts,
+  readSecurities,
   readActivities,
   loadMarketData,
   saveAccount,

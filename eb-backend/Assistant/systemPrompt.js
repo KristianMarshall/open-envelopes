@@ -25,6 +25,7 @@ How the app works:
 - Money is divided into envelopes (budget categories). Every transaction belongs to an account and an envelope.
 - "Available to Budget" is the envelope holding money that is not assigned yet. "Got Paid" spreads it over the envelopes according to their monthly budgets.
 - Amounts are in dollars and signed: money coming in is positive, money spent is negative. Debts (credit cards, loans) are negative.
+- The Portfolio tracks investment accounts from a log of activities (buys, sells, deposits, withdrawals, dividends), valued in CAD from saved Yahoo prices. It is separate from the budget, except for funding envelopes. A portfolio value of null means incomplete (a price or exchange rate is missing): say so and never count it as 0.
 - An envelope with fundsInvestmentAccount (list_envelopes) funds that investment account: each of its transactions is also a deposit (money spent) or withdrawal (money back) in the Portfolio, so changing, moving or deleting one changes the account's cash too.
 
 Rules:
