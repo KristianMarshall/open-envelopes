@@ -75,7 +75,13 @@ const newActivity = z.object({
 const thenSyncNetWorth = (change) => async (args, ctx) => {
   const today = localToday(ctx.today);
   const result = await change(args, ctx, today);
-  await netWorthLink.syncLinked(today, ctx.sourceID);
+  // The change is saved: reporting a failure now would invite a retry, and a
+  // duplicate trade. The next sync catches up.
+  try {
+    await netWorthLink.syncLinked(today, ctx.sourceID);
+  } catch (error) {
+    console.error("Net Worth sync after a Portfolio change failed:", error);
+  }
   return result;
 };
 

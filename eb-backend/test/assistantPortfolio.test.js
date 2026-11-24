@@ -3,12 +3,14 @@
 // rows marked as such, and the arguments each tool takes.
 const { test, mock, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
+const { DateTime } = require("luxon");
 const tools = require("../Assistant/tools");
 const portfolio = require("../db/queries/Portfolio.queries");
 const netWorthLink = require("../db/queries/PortfolioNetWorth.queries");
 
 const byName = (name) => tools.find((tool) => tool.name === name);
-const ctx = { today: "2026-11-23", sourceID: "assistant:tab" };
+// A change tool needs today to be within a day of the real date
+const ctx = { today: DateTime.now().toISODate(), sourceID: "assistant:tab" };
 
 const accounts = [
   { portfolioAccountID: 1, portfolioAccountName: "TFSA", value: 100.1 },
@@ -193,6 +195,21 @@ test("a change that syncs Net Worth checks today before it changes anything", as
   );
   assert.equal(created.mock.callCount(), 0);
   assert.equal(synced.mock.callCount(), 0);
+});
+
+test("a failed Net Worth sync doesn't report a saved change as failed", async () => {
+  const { portfolioFunding } = require("../db/queries");
+  mock.method(portfolioFunding, "linkFunding", async () => ({ ok: true }));
+  mock.method(netWorthLink, "syncLinked", async () => {
+    throw new Error("sync failed");
+  });
+  mock.method(console, "error", () => {});
+  const result = await byName("link_funding_envelope").run(
+    { portfolioAccountID: 1, categoryID: 5 },
+    ctx
+  );
+  assert.deepEqual(result, { ok: true });
+  assert.equal(console.error.mock.callCount(), 1);
 });
 
 test("update_portfolio_activity can clear a value, and an activity needs its ID", () => {
