@@ -1,8 +1,7 @@
 # Portfolio tools for the assistant
 
-**Status: built and tested on `feature/portfolio-assistant-tools` (2026-11-23),
-not merged.** Tested with the scripted mock model and mock prices; not yet
-with a real model or Yahoo.
+**Status: on `dev` (2.24.0, 2026-11-23).** Tested with the scripted mock model
+and mock prices; not yet with a real model or Yahoo.
 
 The assistant can do everything on the Portfolio that the page can. Every
 change goes through the existing approval card, and the same query functions
