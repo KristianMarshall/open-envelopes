@@ -104,7 +104,7 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
   refuses("list_envelope_transfers", { categoryID: "5" });
   refuses("account_reports", { months: 61 });
   refuses("get_portfolio", { date: "2022-13-01" });
-  refuses("list_portfolio_activity", { type: "split" });
+  refuses("list_portfolio_activity", { type: "swap" });
   refuses("list_portfolio_activity", { limit: 500 });
   refuses("portfolio_value_history", { interval: "week" });
   refuses("search_securities", { query: "" });
@@ -139,10 +139,12 @@ test("the prompt asks for a chart or the table instead of listing numbers or row
   assert.match(prompt, /A single number or a short answer stays text/);
 });
 
-test("the prompt keeps budget rows read-only and refuses to fake a split", () => {
+test("the prompt keeps budget rows read-only and enters a split as a split", () => {
   const prompt = systemPrompt("2022-12-20", "ask", undefined);
   assert.match(prompt, /fromBudget come from a funding envelope/);
-  assert.match(prompt, /never fake a split with a sell and a buy/);
+  assert.match(prompt, /stock split is a split activity/);
+  assert.match(prompt, /never a sell and a buy/);
+  assert.match(prompt, /splitHints, tell the user/);
   assert.match(prompt, /before link_net_worth_item call preview_net_worth_link/);
 });
 

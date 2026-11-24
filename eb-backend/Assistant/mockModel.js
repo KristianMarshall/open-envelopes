@@ -11,6 +11,10 @@
 //   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
+//   "split xeqt <n> for <m>" -> calls create_portfolio_activities with one
+//                               split of XEQT.TO in the TFSA
+//   "check splits"           -> calls get_portfolio, then says how many
+//                               splitHints came back
 //   "buy <n> xeqt"           -> calls create_portfolio_activities with one buy
 //   "import portfolio trades" -> calls create_portfolio_activities, a sale
 //                               listed before the buy it needs
@@ -89,6 +93,10 @@ const script = (prompt) => {
       });
     }
     const output = results[0]?.output;
+    if (results[0]?.toolName === "get_portfolio" && output?.type === "json")
+      return textChunks(
+        `Yahoo lists ${output.value.splitHints.length} split(s) you haven't entered.`,
+      );
     if (output?.type === "execution-denied")
       return textChunks("Okay, I did not change anything.");
     if (output?.type !== "json") return textChunks("The lookup failed.");
@@ -132,6 +140,22 @@ const script = (prompt) => {
         { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
       ],
     });
+  const split = /split xeqt (\d+) for (\d+)/i.exec(text);
+  if (split)
+    return toolChunks("create_portfolio_activities", {
+      summary: `Split XEQT.TO ${split[1]} for ${split[2]} in the TFSA`,
+      activities: [
+        {
+          portfolioAccountID: 1,
+          date: "2022-12-19",
+          type: "split",
+          securityID: 1,
+          splitNew: Number(split[1]),
+          splitOld: Number(split[2]),
+        },
+      ],
+    });
+  if (/check splits/i.test(text)) return toolChunks("get_portfolio", {});
   const buy = /buy (\d+) xeqt/i.exec(text);
   if (buy)
     return toolChunks("create_portfolio_activities", {

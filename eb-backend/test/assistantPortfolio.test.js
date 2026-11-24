@@ -22,6 +22,9 @@ const snapshot = {
   accounts,
   securities: [{ securityID: 1 }],
   activities: [{ activityID: 1 }],
+  splitHints: [
+    { portfolioAccountID: 2, securityID: 2, symbol: "AAPL", splitDate: "2026-11-02", splitNew: 4, splitOld: 1 },
+  ],
   holdings: [
     { portfolioAccountID: 1, symbol: "XEQT.TO", value: 50 },
     { portfolioAccountID: 2, symbol: "AAPL", value: null },
@@ -44,6 +47,7 @@ test("get_portfolio leaves out the activity list and history, and keeps a null",
     "date",
     "holdings",
     "pricesAt",
+    "splitHints",
   ]);
   assert.equal(portfolio.snapshot.mock.calls[0].arguments[0], ctx.today);
   assert.equal(result.accounts[1].value, null);
@@ -56,6 +60,9 @@ test("get_portfolio narrows to one account and refuses an unknown one", async ()
   const one = await tool.run({ portfolioAccountID: 1 }, ctx);
   assert.deepEqual(one.accounts.map((row) => row.portfolioAccountName), ["TFSA"]);
   assert.deepEqual(one.holdings.map((row) => row.symbol), ["XEQT.TO"]);
+  assert.deepEqual(one.splitHints, [], "the hint is the RRSP's");
+  const rrsp = await tool.run({ portfolioAccountID: 2 }, ctx);
+  assert.equal(rrsp.splitHints[0].symbol, "AAPL");
   await assert.rejects(tool.run({ portfolioAccountID: 9 }, ctx), /not found/);
 });
 
@@ -154,7 +161,12 @@ test("create_portfolio_activities takes 1 to 100 rows, each checked", () => {
   );
   assert.equal(ok([]), false);
   assert.equal(ok(Array(101).fill(trade)), false);
-  assert.equal(ok([{ ...trade, type: "split" }]), false);
+  assert.equal(ok([{ ...trade, type: "swap" }]), false);
+  const split = { portfolioAccountID: 1, date: "2022-12-19", type: "split", securityID: 1, splitNew: 1, splitOld: 10 };
+  assert.equal(ok([split]), true);
+  assert.equal(ok([{ ...split, splitNew: 2.5 }]), false);
+  assert.equal(ok([{ ...split, splitOld: 0 }]), false);
+  assert.equal(ok([{ ...split, splitNew: 10001 }]), false);
   assert.equal(ok([{ ...trade, date: "2022-02-30" }]), false);
   assert.equal(ok([{ ...trade, shares: -1 }]), false);
   assert.equal(ok([{ ...trade, fee: -1 }]), false);
@@ -181,6 +193,28 @@ test("create_portfolio_activities saves the rows under the table's columns, then
   assert.equal(body.activityAmount, 70);
   assert.equal(body.activityMemo, "m");
   assert.equal(body.activityFee, undefined);
+});
+
+test("a split's ratio goes to the table's columns", async () => {
+  const created = mock.method(portfolio, "createActivities", async () => {
+    throw new Error("stop before the recorded read");
+  });
+  await assert.rejects(
+    byName("create_portfolio_activities").run(
+      {
+        activities: [
+          { portfolioAccountID: 1, date: "2022-12-19", type: "split", securityID: 1, splitNew: 2, splitOld: 1 },
+        ],
+      },
+      { ...ctx, today: new Date().toISOString().slice(0, 10) }
+    ),
+    /stop/
+  );
+  const [[body]] = created.mock.calls[0].arguments;
+  assert.equal(body.activityType, "split");
+  assert.equal(body.activitySplitNew, 2);
+  assert.equal(body.activitySplitOld, 1);
+  assert.equal(body.activityAmount, undefined);
 });
 
 test("a change that syncs Net Worth checks today before it changes anything", async () => {
