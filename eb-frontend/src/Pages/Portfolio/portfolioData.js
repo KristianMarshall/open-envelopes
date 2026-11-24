@@ -2,8 +2,51 @@
 // the Portfolio page shows. A value the API couldn't work out (a missing
 // price, a CAD amount not booked yet) is null, and a total over it is null
 // too: the page shows a dash and says the figures are incomplete, never $0.
+// It also words the note about a split Yahoo lists that has no Split
+// activity (the snapshot's `splitHints`) and fills in the Split it offers.
+import { shortDate } from "../../utils/common";
 
 const toCents = (value) => Math.round(value * 100);
+
+/** What is missing when a figure isn't known, for the page's note */
+export function incompleteReasons(holdingRows, activities, date) {
+  const reasons = [];
+  if (holdingRows.some((row) => row.value == null))
+    reasons.push("a saved price or exchange rate is missing");
+  // Only activities saved before every one had an amount; saving one again
+  // works its amount out. A split has no amount.
+  const noAmount = activities.some(
+    (row) =>
+      row.activityDate <= date &&
+      row.activityAmount == null &&
+      row.activityType !== "split",
+  );
+  if (noAmount) reasons.push("some activities have no CAD amount");
+  return reasons;
+}
+
+/**
+ * The note about a split Yahoo lists that an account has no Split for:
+ * "Yahoo lists a 4-for-1 split of AAPL on Aug 31, 2020, and TFSA has no
+ * Split for it. ..."
+ */
+export function splitHintText(hint, accountName) {
+  const ratio = `${hint.splitNew}-for-${hint.splitOld}`;
+  return (
+    `Yahoo lists a ${ratio} split of ${hint.symbol} on ${shortDate(hint.splitDate)}, ` +
+    `and ${accountName} has no Split for it. Its value is off from that date until you add it.`
+  );
+}
+
+/** The Split activity a hint offers to add, for the user to check and save */
+export const splitRowOf = (hint) => ({
+  portfolioAccountID: hint.portfolioAccountID,
+  activityDate: hint.splitDate,
+  activityType: "split",
+  securityID: hint.securityID,
+  activitySplitNew: hint.splitNew,
+  activitySplitOld: hint.splitOld,
+});
 
 /** Whether two URLs of the page differ in nothing but the `tab` parameter */
 export function onlyTabChanged(currentUrl, nextUrl) {

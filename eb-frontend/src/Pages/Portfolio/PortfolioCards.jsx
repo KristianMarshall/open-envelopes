@@ -5,7 +5,7 @@ import { Box, Chip, IconButton, Tooltip, Typography } from "@mui/material";
 import { PriceChange } from "@mui/icons-material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { ACTIVITY_TYPES } from "./activityFields";
+import { ACTIVITY_TYPES, isSplit, splitRatioText } from "./activityFields";
 import { BUDGET_ROW_TOOLTIP, isBudgetRow } from "./budgetRows";
 import {
   currencyFormatter,
@@ -161,12 +161,14 @@ export function ActivityCard({ row }) {
   const trade = row.activityQuantity
     ? ` · ${formatShares(row.activityQuantity)} @ ${price}`
     : "";
+  // A split shows its ratio, and has no amount
+  const split = isSplit(row.activityType) ? ` · ${splitRatioText(row)}` : "";
   return (
     <CardLayout
       title={security ? `${type} ${security.securitySymbol}` : type}
-      amount={formatSignedCad(row.activityAmount)}
+      amount={split ? "" : formatSignedCad(row.activityAmount)}
       amountColour={getCurrencyColour(row.activityAmount)}
-      details={`${shortDate(row.activityDate)} · ${accountName}${trade}`}
+      details={`${shortDate(row.activityDate)} · ${accountName}${trade}${split}`}
       aside={isBudgetRow(row) ? <BudgetChip /> : undefined}
     />
   );

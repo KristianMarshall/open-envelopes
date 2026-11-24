@@ -3,7 +3,10 @@
 // snapshot is built from saved prices, so the page shows at once; prices are
 // fetched after it opens (`usePriceRefresh`). The account to show is the
 // `?account=` search parameter, as the Accounts panel links to it, and the
-// tab is `?tab=activity`, which the assistant's open_page opens.
+// tab is `?tab=activity`, which the assistant's open_page opens. A note
+// points out each split Yahoo lists that an account has no Split for, with
+// an Add split that fills one in on the Activity tab.
+import { useState } from "react";
 import {
   Link,
   useLoaderData,
@@ -40,7 +43,14 @@ import ActivityGrid from "./ActivityGrid";
 import HoldingsGrid from "./HoldingsGrid";
 import { AllocationChart, ValueChart } from "./PortfolioCharts";
 import PortfolioStats from "./PortfolioStats";
-import { allocationSlices, holdingRowsOf, sumOrNull } from "./portfolioData";
+import {
+  allocationSlices,
+  holdingRowsOf,
+  incompleteReasons,
+  splitHintText,
+  splitRowOf,
+  sumOrNull,
+} from "./portfolioData";
 import usePriceRefresh from "./usePriceRefresh";
 
 const ACCOUNT_SETTINGS = `/${routes.settings}/accounts`;
@@ -53,20 +63,6 @@ const DEFAULT_RANGE = "1Y";
 // Saved prices older than this many days (before the page's date) are stale
 const STALE_DAYS = 3;
 
-/** What is missing when a figure isn't known, for the page's note */
-function incompleteReasons(holdingRows, activities, date) {
-  const reasons = [];
-  if (holdingRows.some((row) => row.value == null))
-    reasons.push("a saved price or exchange rate is missing");
-  // Only activities saved before every one had an amount; saving one again
-  // works its amount out
-  const noAmount = activities.some(
-    (row) => row.activityDate <= date && row.activityAmount == null,
-  );
-  if (noAmount) reasons.push("some activities have no CAD amount");
-  return reasons;
-}
-
 export default function Portfolio() {
   const {
     accounts,
@@ -76,8 +72,12 @@ export default function Portfolio() {
     history,
     date,
     pricesAt,
+    splitHints,
   } = useLoaderData();
   const { revalidate } = useRevalidator();
+  // A Split to start adding from the split note's Add split, until the
+  // activity grid has shown it
+  const [newSplit, setNewSplit] = useState(null);
   const [params, setParams] = useSearchParams();
   const isWide = usePageMediaQuery("up", "md");
   const isSmall = usePageMediaQuery("down", "sm");
@@ -155,6 +155,15 @@ export default function Portfolio() {
     else next.delete("tab");
     setParams(next, { replace: true, preventScrollReset: true });
   };
+
+  // The split note's Add split: the Activity tab, with the Split filled in
+  const addSplit = (hint) => {
+    setNewSplit(splitRowOf(hint));
+    changeTab(null, "activity");
+  };
+  const accountName = (accountIDOfHint) =>
+    accounts.find((account) => account.portfolioAccountID === accountIDOfHint)
+      ?.portfolioAccountName;
 
   // After an activity was saved or deleted: update the figures, and fetch the
   // prices of a security that has none yet
@@ -277,6 +286,20 @@ export default function Portfolio() {
           {reasons.length > 0 && `: ${reasons.join(" and ")}`}.
         </Alert>
       )}
+      {/* Splits Yahoo lists that an account in view has no Split for */}
+      {splitHints.filter(inView).map((hint) => (
+        <Alert
+          key={`${hint.portfolioAccountID}:${hint.securityID}:${hint.splitDate}`}
+          severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={() => addSplit(hint)}>
+              Add split
+            </Button>
+          }
+        >
+          {splitHintText(hint, accountName(hint.portfolioAccountID))}
+        </Alert>
+      ))}
 
       {/* Value over time beside the allocation (stacked on narrow pages) */}
       <Box
@@ -392,6 +415,8 @@ export default function Portfolio() {
             securities={securities}
             accountID={accountID}
             onChange={activityChanged}
+            newActivity={newSplit}
+            onNewActivityShown={() => setNewSplit(null)}
           />
         )}
       </Box>

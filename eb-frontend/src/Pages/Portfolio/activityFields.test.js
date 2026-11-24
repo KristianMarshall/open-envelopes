@@ -8,8 +8,10 @@ import {
   followingValue,
   formCounterpart,
   formTradeAmount,
+  parseSplitRatio,
   rateFromAmount,
   signedAmount,
+  splitRatioText,
   tradeAmount,
   usesField,
 } from "./activityFields";
@@ -151,4 +153,55 @@ test("the form's row: a typed amount is signed, an empty trade amount is null", 
   );
   expect(buy).toMatchObject({ activityAmount: null, securityID: 2, activityQuantity: 5, activityPrice: 140 });
   expect(() => activityFromForm({ ...form, activityAmount: "abc" }, null)).toThrow("Amount must be a number.");
+});
+
+test("a split uses its security, ratio and memo, and no cash", () => {
+  for (const field of ["securityID", "activitySplitNew", "activitySplitOld", "splitRatio", "activityMemo"])
+    expect(usesField("split", field), field).toBe(true);
+  for (const field of ["activityAmount", "activityBookingDate", "activityConversionMemo", "activityQuantity", "activityPrice"])
+    expect(usesField("split", field), field).toBe(false);
+  expect(usesField("buy", "splitRatio")).toBe(false);
+  expect(usesField("dividend", "activityConversionMemo")).toBe(true);
+});
+
+test("a split's ratio is typed new for old, and shown as people say it", () => {
+  const twoForOne = { activitySplitNew: 2, activitySplitOld: 1 };
+  for (const text of ["2:1", "2 for 1", " 2 FOR 1 ", "2/1", "2 : 1"])
+    expect(parseSplitRatio(text), text).toEqual(twoForOne);
+  expect(parseSplitRatio("1:10")).toEqual({ activitySplitNew: 1, activitySplitOld: 10 });
+  for (const text of ["", "2", "2:2", "0:1", "10001:1", "2.5:1", "-2:1", "two for one", null])
+    expect(parseSplitRatio(text), String(text)).toBeNull();
+
+  expect(splitRatioText(twoForOne)).toBe("2 for 1");
+  expect(splitRatioText({ activitySplitNew: 1, activitySplitOld: 10 })).toBe("1 for 10");
+  expect(splitRatioText({ activityType: "buy" })).toBe("");
+  expect(splitRatioText(null)).toBe("");
+});
+
+test("the form's split: its ratio, and nothing of a trade or cash", () => {
+  const security = { securityID: 3, securityCurrency: "CAD" };
+  const form = {
+    portfolioAccountID: 1,
+    activityType: "split",
+    activityDate: DateTime.fromISO("2022-12-01"),
+    splitRatio: "1:10",
+    // Left from another type before Split was picked
+    activityAmount: "abc",
+    activityQuantity: "5",
+    activityMemo: "Consolidation",
+  };
+  expect(activityFromForm(form, security)).toMatchObject({
+    activityType: "split",
+    securityID: 3,
+    activitySplitNew: 1,
+    activitySplitOld: 10,
+    activityAmount: null,
+    activityQuantity: null,
+    activityMemo: "Consolidation",
+  });
+  expect(() => activityFromForm({ ...form, splitRatio: "1:1" }, security)).toThrow("Enter the ratio");
+  expect(() => activityFromForm(form, null)).toThrow("Choose a security.");
+  // Another type drops a ratio left in the form
+  const deposit = activityFromForm({ ...form, activityType: "deposit", activityAmount: "5" }, null);
+  expect(deposit).toMatchObject({ activitySplitNew: null, activitySplitOld: null });
 });

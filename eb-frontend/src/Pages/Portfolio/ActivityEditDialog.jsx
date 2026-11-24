@@ -1,8 +1,9 @@
 // The full-screen dialog that adds or edits an activity in the phone's list
 // view (the desktop grid edits inline). It has the grid's fields, only the
 // ones the type uses: a trade's amount is worked out when it is saved unless
-// one is typed, which works out the rate (USD) or the fee (CAD) instead, and
-// the rarely used fields are behind "More fields". The
+// one is typed, which works out the rate (USD) or the fee (CAD) instead, a
+// split has its ratio and no amount, and the rarely used fields are behind
+// "More fields". The
 // owner (`ActivityGrid`) saves the row through the undo history.
 import { useState } from "react";
 import { Button, MenuItem, Stack, TextField } from "@mui/material";
@@ -16,7 +17,10 @@ import {
   activityFromForm,
   formCounterpart,
   formTradeAmount,
+  isSplit,
   isTrade,
+  SPLIT_RATIO_HELP,
+  splitRatioText,
   usesSecurity,
 } from "./activityFields";
 import { formatCad, formatSignedCad } from "./portfolioFormat";
@@ -45,6 +49,7 @@ const formOf = (row, accountID, accounts) => ({
     ? DateTime.fromISO(row.activityBookingDate)
     : null,
   activityAmount: amountText(row),
+  splitRatio: splitRatioText(row),
 });
 
 /**
@@ -73,9 +78,11 @@ function tradeAmountHelp(fields, currency) {
 }
 
 /**
- * `row` is the activity to edit, or null for a new one. `onSave(row)` and
- * `onDelete()` are async; the dialog closes when they resolve and shows what
- * they throw. `onSecuritySaved()` runs after a security was added.
+ * `row` is the activity to edit, or null for a new one (or a new one filled
+ * in, `newRow: true`, as the Portfolio's split note's Add split gives it).
+ * `onSave(row)` and `onDelete()` are async; the dialog closes when they
+ * resolve and shows what they throw. `onSecuritySaved()` runs after a
+ * security was added.
  */
 export default function ActivityEditDialog({
   row,
@@ -135,7 +142,7 @@ export default function ActivityEditDialog({
   return (
     <>
       <RowEditDialog
-        title={row ? "Edit activity" : "Add activity"}
+        title={row && !row.newRow ? "Edit activity" : "Add activity"}
         onClose={onClose}
         onSave={save}
         onDelete={onDelete}
@@ -207,13 +214,16 @@ export default function ActivityEditDialog({
                 )}
             </>
           )}
-          {number(
-            "activityAmount",
-            "Amount (CAD)",
-            isTrade(type) ? tradeAmountHelp(fields, currency) : undefined,
-          )}
+          {isSplit(type)
+            ? text("splitRatio", "Ratio", SPLIT_RATIO_HELP)
+            : number(
+                "activityAmount",
+                "Amount (CAD)",
+                isTrade(type) ? tradeAmountHelp(fields, currency) : undefined,
+              )}
           {text("activityMemo", "Memo")}
-          {showMore ? (
+          {/* A split has none of the optional fields */}
+          {isSplit(type) ? null : showMore ? (
             <>
               <DatePicker
                 label="Settlement date"

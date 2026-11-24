@@ -10,6 +10,8 @@ export const ACTIVITY_COLUMNS = [
   "securityID",
   "activityQuantity",
   "activityPrice",
+  "activitySplitNew",
+  "activitySplitOld",
   "activityFee",
   "activityNativeAmount",
   "activityFillTime",
