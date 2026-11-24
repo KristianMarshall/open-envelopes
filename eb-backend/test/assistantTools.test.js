@@ -139,6 +139,13 @@ test("the prompt asks for a chart or the table instead of listing numbers or row
   assert.match(prompt, /A single number or a short answer stays text/);
 });
 
+test("the prompt keeps budget rows read-only and refuses to fake a split", () => {
+  const prompt = systemPrompt("2022-12-20", "ask", undefined);
+  assert.match(prompt, /fromBudget come from a funding envelope/);
+  assert.match(prompt, /never fake a split with a sell and a buy/);
+  assert.match(prompt, /before link_net_worth_item call preview_net_worth_link/);
+});
+
 test("a bad date gives a message that names the field", () => {
   const result = byName("find_transactions").input.safeParse({
     from: "yesterday",

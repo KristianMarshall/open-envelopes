@@ -55,6 +55,19 @@ const LABELS = {
   create_net_worth_item: "Add net worth item",
   update_net_worth_item: "Change net worth item",
   delete_net_worth_item: "Delete net worth item",
+  create_portfolio_activities: "Add portfolio activity",
+  update_portfolio_activity: "Change portfolio activity",
+  delete_portfolio_activities: "Delete portfolio activity",
+  create_investment_account: "Add investment account",
+  update_investment_account: "Change investment account",
+  delete_investment_account: "Delete investment account",
+  add_security: "Add security",
+  set_closing_price: "Set closing price",
+  refresh_portfolio_prices: "Refresh prices",
+  link_funding_envelope: "Link funding envelope",
+  unlink_funding_envelope: "Unlink funding envelope",
+  link_net_worth_item: "Link to Net Worth",
+  unlink_net_worth_item: "Unlink from Net Worth",
 };
 
 /** A tool's readable name; a tool without a label shows its name with spaces. */

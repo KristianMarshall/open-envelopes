@@ -131,3 +131,142 @@ test("preview_net_worth_link checks today before it reads anything", async () =>
   );
   assert.equal(preview.mock.callCount(), 0);
 });
+
+const trade = {
+  portfolioAccountID: 1,
+  date: "2022-12-19",
+  type: "buy",
+  securityID: 1,
+  shares: 2.5,
+  price: 25,
+};
+
+test("create_portfolio_activities takes 1 to 100 rows, each checked", () => {
+  const input = byName("create_portfolio_activities").input;
+  const ok = (activities) => input.safeParse({ summary: "s", activities }).success;
+  assert.equal(ok([trade]), true);
+  assert.equal(ok(Array(100).fill(trade)), true);
+  assert.equal(
+    ok([{ ...trade, fee: 0, amount: 62.5, fillAmount: 62, fillTime: "2022-12-19T10:00-05:00", settlementDate: "2022-12-21", usdCadRate: 1.3, conversionMemo: "c", memo: "m" }]),
+    true
+  );
+  assert.equal(ok([]), false);
+  assert.equal(ok(Array(101).fill(trade)), false);
+  assert.equal(ok([{ ...trade, type: "split" }]), false);
+  assert.equal(ok([{ ...trade, date: "2022-02-30" }]), false);
+  assert.equal(ok([{ ...trade, shares: -1 }]), false);
+  assert.equal(ok([{ ...trade, fee: -1 }]), false);
+  assert.equal(ok([{ ...trade, portfolioAccountID: 0 }]), false);
+  assert.equal(input.safeParse({ activities: [trade] }).success, false);
+});
+
+test("create_portfolio_activities saves the rows under the table's columns, then syncs", async () => {
+  const created = mock.method(portfolio, "createActivities", async () => {
+    throw new Error("stop before the recorded read");
+  });
+  await assert.rejects(
+    byName("create_portfolio_activities").run(
+      { activities: [{ ...trade, amount: 70, memo: "m" }] },
+      { ...ctx, today: new Date().toISOString().slice(0, 10) }
+    ),
+    /stop/
+  );
+  const [[body], source] = created.mock.calls[0].arguments;
+  assert.equal(source, ctx.sourceID);
+  assert.equal(body.activityDate, "2022-12-19");
+  assert.equal(body.activityType, "buy");
+  assert.equal(body.activityQuantity, 2.5);
+  assert.equal(body.activityAmount, 70);
+  assert.equal(body.activityMemo, "m");
+  assert.equal(body.activityFee, undefined);
+});
+
+test("a change that syncs Net Worth checks today before it changes anything", async () => {
+  const created = mock.method(portfolio, "createActivities", async () => [1]);
+  const synced = mock.method(netWorthLink, "syncLinked", async () => ({}));
+  await assert.rejects(
+    byName("create_portfolio_activities").run(
+      { activities: [trade] },
+      { ...ctx, today: "2001-01-01" }
+    ),
+    /today's local date/
+  );
+  assert.equal(created.mock.callCount(), 0);
+  assert.equal(synced.mock.callCount(), 0);
+});
+
+test("update_portfolio_activity can clear a value, and an activity needs its ID", () => {
+  const input = byName("update_portfolio_activity").input;
+  const base = { summary: "s", activityID: 5 };
+  assert.equal(input.safeParse({ ...base, amount: null, memo: null, fee: null }).success, true);
+  assert.equal(input.safeParse({ summary: "s", amount: 5 }).success, false);
+  // A budget row's activityID is null: it can't be sent
+  assert.equal(input.safeParse({ ...base, activityID: null }).success, false);
+  assert.equal(input.safeParse({ ...base, shares: null }).success, false);
+});
+
+test("delete_portfolio_activities takes 1 to 100 different IDs", () => {
+  const input = byName("delete_portfolio_activities").input;
+  const ok = (activityIDs) => input.safeParse({ summary: "s", activityIDs }).success;
+  assert.equal(ok([1, 2]), true);
+  assert.equal(ok(Array.from({ length: 100 }, (_, index) => index + 1)), true);
+  assert.equal(ok([]), false);
+  assert.equal(ok([1, 1]), false);
+  assert.equal(ok([null]), false);
+  assert.equal(ok(Array.from({ length: 101 }, (_, index) => index + 1)), false);
+});
+
+test("the other change tools check their arguments", () => {
+  const accepts = (name, args) =>
+    assert.equal(byName(name).input.safeParse({ summary: "s", ...args }).success, true, name);
+  const refuses = (name, args) =>
+    assert.equal(byName(name).input.safeParse({ summary: "s", ...args }).success, false, name);
+  accepts("create_investment_account", { portfolioAccountName: "TFSA", startingBalance: 100 });
+  refuses("create_investment_account", { portfolioAccountName: "TFSA", startingBalance: -1 });
+  refuses("create_investment_account", {});
+  accepts("update_investment_account", { portfolioAccountID: 1, portfolioAccountHidden: true });
+  refuses("update_investment_account", { portfolioAccountName: "x" });
+  accepts("delete_investment_account", { portfolioAccountID: 1 });
+  accepts("add_security", { securitySymbol: "VFV.TO", securityName: "Vanguard", securityCurrency: "CAD" });
+  refuses("add_security", { securitySymbol: "VFV.TO", securityName: "Vanguard", securityCurrency: "EUR" });
+  accepts("set_closing_price", { securityID: 1, date: "2022-12-19", price: 25.5 });
+  refuses("set_closing_price", { securityID: 1, date: "2022-12-19", price: 0 });
+  accepts("refresh_portfolio_prices", {});
+  accepts("link_funding_envelope", { portfolioAccountID: 1, categoryID: 5 });
+  refuses("link_funding_envelope", { portfolioAccountID: 1 });
+  accepts("unlink_funding_envelope", { portfolioAccountID: 1 });
+  accepts("link_net_worth_item", { portfolioAccountID: 1, netWorthCatID: 2, token: "abc" });
+  refuses("link_net_worth_item", { portfolioAccountID: 1, netWorthCatID: 2 });
+  accepts("unlink_net_worth_item", { portfolioAccountID: 1 });
+});
+
+test("set_closing_price refuses a security that isn't saved", async () => {
+  mock.method(portfolio, "readSecurities", async () => [{ securityID: 1 }]);
+  await assert.rejects(
+    byName("set_closing_price").run(
+      { securityID: 9, date: "2022-12-19", price: 5 },
+      { ...ctx, today: new Date().toISOString().slice(0, 10) }
+    ),
+    /isn't saved/
+  );
+});
+
+test("only delete tools and the Net Worth link are destructive", () => {
+  const portfolioWrites = [
+    "create_portfolio_activities",
+    "update_portfolio_activity",
+    "create_investment_account",
+    "update_investment_account",
+    "add_security",
+    "set_closing_price",
+    "refresh_portfolio_prices",
+    "link_funding_envelope",
+    "unlink_funding_envelope",
+    "unlink_net_worth_item",
+  ];
+  for (const name of portfolioWrites)
+    assert.equal(byName(name).destructive, undefined, name);
+  assert.equal(byName("link_net_worth_item").destructive, true);
+  assert.equal(byName("delete_portfolio_activities").destructive, true);
+  assert.equal(byName("delete_investment_account").destructive, true);
+});
