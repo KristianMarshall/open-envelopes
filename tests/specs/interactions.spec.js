@@ -1394,9 +1394,14 @@ test.describe("bulk editing with the fill handle and paste", { tag: "@transactio
     const sorted = await rowIds(page);
     await selectRange(page, sorted[0], sorted[2], "transactionMemo");
     await page.keyboard.press("ControlOrMeta+D");
-    const rows = await stored(page);
-    const memo = (id) => rows.find((r) => r.transactionID === id).transactionMemo;
-    await expect.poll(async () => memo(sorted[2]) === (await stored(page)).find((r) => r.transactionID === sorted[0]).transactionMemo).toBe(true);
+    // Read the rows again each time: the fill's saves may still be running
+    await expect
+      .poll(async () => {
+        const rows = await stored(page);
+        const memo = (id) => rows.find((r) => r.transactionID === id).transactionMemo;
+        return memo(sorted[1]) === memo(sorted[0]) && memo(sorted[2]) === memo(sorted[0]);
+      })
+      .toBe(true);
     await stepRecorded(page);
     await undoRedo(page, "Undo");
     await expect.poll(() => storedJson(page)).toBe(before);
@@ -1617,15 +1622,15 @@ test.describe("Envelope Transfer undo and redo", { tag: "@envelope-transfer" }, 
     await transfer.getByRole("checkbox").last().check();
     await saveTransfer(page);
     expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
-    await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-value", "true");
 
     await undoRedoTransfer(page, "Undo");
     expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
-    await expect(extraCell.locator("svg")).not.toHaveAttribute("data-testid", "CheckIcon");
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-value", "false");
 
     await undoRedoTransfer(page, "Redo");
     expect((await storedTransfer(page, 24)).catTranExtra).toBe(1);
-    await expect(extraCell.locator("svg")).toHaveAttribute("data-testid", "CheckIcon");
+    await expect(extraCell.locator("svg")).toHaveAttribute("data-value", "true");
 
     await undoRedoTransfer(page, "Undo");
     expect((await storedTransfer(page, 24)).catTranExtra).toBe(0);
@@ -3511,7 +3516,7 @@ test("an investment account is added in Settings and linked to Net Worth", { tag
   await page.goto("/networth");
   const generated = row(page, "Wed, Nov 30, 2022 \\$100\\.00 UI Brokerage");
   await expect(generated).toBeVisible();
-  await expect(generated.locator('[data-testid="LockOutlinedIcon"]')).toBeVisible();
+  await expect(generated.getByRole("img", { name: "From Portfolio" })).toBeVisible();
   await generated.getByRole("gridcell").nth(1).dblclick();
   await expect(generated.getByRole("spinbutton")).toHaveCount(0);
 
