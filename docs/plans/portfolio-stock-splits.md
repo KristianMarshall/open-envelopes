@@ -1,6 +1,9 @@
 # Stock splits in the Portfolio
 
-**Status: building** (answers at the end, 2026-11-23). Branch `feature/portfolio-splits`, from v2.24.0.
+**Status: built on `feature/portfolio-splits`** (2026-11-24; answers at the
+end), from v2.24.0. Unit tests and lint pass; the e2e specs are written but
+haven't run, and the Portfolio's ARIA snapshot and screenshots need a
+re-record for the Ratio column.
 
 Goal: enter a stock split as its own activity, so the shares change, the
 cost stays the same and no gain is booked. When Yahoo lists a split the
@@ -140,7 +143,7 @@ ratio isn't reduced (4 for 2 is stored as typed and matches 2 for 1).
   and name say it covers splits too.
 - **Order on a day.** A split comes before the day's trades, since the
   shares trade split from the morning of its date. `inFillOrder` puts a
-  day's splits first (after the budget rows, which have no ID); both
+  day's splits first; both
   `portfolioAt` and `valueHistory` use it, so they stay the same.
 - **Fractional shares** (DRIP) multiply like whole ones. A reverse split's
   cash for a fraction is a separate Sell the user enters, of that fraction,
@@ -221,8 +224,7 @@ own `syncLinked` rewrites any month whose value changed.
   **Add split** button (answer 5), which opens the Activity tab with
   a new row filled in (desktop and inner screen) or the dialog filled in
   (phone). Nothing is saved until the user saves. The text wraps on the
-  cover screen (480 wide); the button sits under it there, as an Alert's
-  action does.
+  cover screen (480 wide), beside the button.
 - **"Incomplete" note:** `incompleteReasons` leaves splits out of "some
   activities have no CAD amount".
 - **Undo:** the `portfolioActivity` resource's `ACTIVITY_COLUMNS` gets the
@@ -303,7 +305,11 @@ under the card.
   "split xeqt 2 for 1" approved and undone in "assistant portfolio tools".
   A broken tool call isn't something the mock can send through the AI SDK,
   so the error shortening is a unit test only.
-- **Screenshots:** none change (answer 8): the seed shows no hint.
+- **Screenshots:** the seed shows no hint (answer 8), but the Activity
+  tab's new Ratio column changes the Portfolio's ARIA snapshot in
+  `pages.spec.js` and the `portfolio-activity` screenshots: re-record them.
+  The split tests save screenshots of the note and the phone dialog in
+  their `test-results` folders to look at.
 
 ## Phases
 

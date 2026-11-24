@@ -117,7 +117,7 @@ the starting balance, which becomes a Deposit dated today. Portfolio then
 appears in the sidebar.
 
 **Enter what happened** on the **Activity** tab with **Add activity**: a buy,
-sell, deposit, withdrawal or dividend.
+sell, deposit, withdrawal, dividend or split.
 
 - Find a security by typing its symbol (`XEQT.TO`, `AAPL`). If the search
   doesn't find it, choose **Add by hand**.
@@ -128,6 +128,10 @@ sell, deposit, withdrawal or dividend.
   CAD amount from your statement instead: it works out the rate (US) or the
   fee (Canadian). Typing the rate or fee works out the amount.
 - Deposits, withdrawals and dividends need their amount typed.
+- A **Split** has its ratio instead: `2:1` for two new shares for each old
+  one, or `1:10` for a reverse split. Date it on the first day the shares
+  trade split. The shares change and the cost doesn't, so it books no gain.
+  If your broker pays cash for a fraction of a share, enter that as a Sell.
 - The columns button adds the settlement date (cash that moves later shows as
   pending until then), the broker's fill amount and a conversion memo.
 
@@ -136,7 +140,10 @@ sell, deposit, withdrawal or dividend.
 **Prices** update when you open the page, and the refresh button fetches
 them now. If Yahoo doesn't have one, use **Set a closing price** on the
 holding. A dash and an "incomplete" note mean a price, a rate or an amount is
-missing, so the app won't guess a value.
+missing, so the app won't guess a value. Prices are what each day really
+closed at. When Yahoo lists a split of something you held that you haven't
+entered, a note at the top of the page says so: **Add split** fills one in
+for you to check and save.
 
 **The value chart** shows stacked accounts or a line per account, over 6
 months, a year or everything. Drag across it to see the change over that
