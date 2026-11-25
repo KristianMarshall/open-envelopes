@@ -15,6 +15,8 @@ Last updated 2026-11-23 (v2.24.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Household memory for the assistant.** Notes are Household (every member's assistant knows them: how an envelope works, pay, bills) or Personal (how one person likes help), and the prompt says who is talking and who shares the budget. About a day. [plan](plans/household-memory.md)
+
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
 
 ## Ideas (not planned)
