@@ -3,6 +3,7 @@ import { useRevalidator } from "react-router";
 import {
   Alert,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -24,8 +25,10 @@ const TEXT_MAX = 500;
 
 // The budget assistant's memory (the "Memory" section of Settings > Assistant):
 // the switch that turns it on or off, and the notes it has kept, which can be
-// edited (kind and text) and deleted here. The assistant adds notes itself
-// (its remember tool); `memory` is { enabled, notes } from GET /api/assistant/memory.
+// edited (kind, text and whether the household shares it) and deleted here.
+// A note is the household's (every member's assistant sees it; any member can
+// change it) or the user's own. The assistant adds notes itself (its remember
+// tool); `memory` is { enabled, notes } from GET /api/assistant/memory.
 export function MemorySettings({ memory }) {
   const revalidator = useRevalidator();
   const [error, setError] = useState(null);
@@ -52,6 +55,8 @@ export function MemorySettings({ memory }) {
       <Typography sx={{ color: "text.secondary" }}>
         Short notes the assistant keeps about how you budget, so you don't have
         to repeat yourself. They go to the model provider with every chat.
+        Household notes are about the budget and everyone in it sees them;
+        personal ones are only for you.
       </Typography>
       {error && <Alert severity="error">{error}</Alert>}
       <FormControlLabel
@@ -89,7 +94,12 @@ export function MemorySettings({ memory }) {
                   </Stack>
                 }
               >
-                <ListItemText primary={note.memoryText} secondary={note.memoryKind} sx={{ pr: 16 }} />
+                <ListItemText
+                  primary={note.memoryText}
+                  secondary={<NoteDetails note={note} />}
+                  slotProps={{ secondary: { component: "div" } }}
+                  sx={{ pr: 16 }}
+                />
               </ListItem>
             ))}
           </List>
@@ -108,10 +118,23 @@ export function MemorySettings({ memory }) {
   );
 }
 
-// Edits one note's kind and text; mounted only while open, so it starts fresh
+// A note's chip (Household or Personal), its kind and who added a household one
+function NoteDetails({ note }) {
+  const author = note.mine ? "you" : (note.addedBy ?? "a removed user");
+  return (
+    <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap", mt: 0.5 }}>
+      <Chip size="small" variant="outlined" label={note.memoryShared ? "Household" : "Personal"} />
+      <span>{note.memoryShared ? `${note.memoryKind} · Added by ${author}` : note.memoryKind}</span>
+    </Stack>
+  );
+}
+
+// Edits one note's kind, text and sharing; mounted only while open, so it
+// starts fresh. Making a note personal makes it the user's (the backend does it)
 function NoteDialog({ note, onClose, onSave }) {
   const [kind, setKind] = useState(note.memoryKind);
   const [text, setText] = useState(note.memoryText);
+  const [shared, setShared] = useState(note.memoryShared);
   const empty = text.trim() === "";
 
   return (
@@ -136,11 +159,18 @@ function NoteDialog({ note, onClose, onSave }) {
             onChange={(event) => setText(event.target.value)}
             slotProps={{ htmlInput: { maxLength: TEXT_MAX } }}
           />
+          <FormControlLabel
+            label="Share with the household"
+            control={<Switch checked={shared} onChange={(event) => setShared(event.target.checked)} />}
+          />
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button disabled={empty} onClick={() => onSave({ memoryKind: kind, memoryText: text })}>
+        <Button
+          disabled={empty}
+          onClick={() => onSave({ memoryKind: kind, memoryText: text, memoryShared: shared })}
+        >
           Save
         </Button>
       </DialogActions>

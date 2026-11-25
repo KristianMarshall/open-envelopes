@@ -127,8 +127,10 @@ two `ALTER TABLE` statements.)
 
 ## Tests
 
-- Unit: `assistantMemoryPrompt.test.js` (two groups, names, one-user prompt,
-  limits across both), `assistantMemory.test.js` (the tool's `shared`), the
+- Unit: `assistantMemory.test.js` (two groups, names, one-user prompt,
+  limits across both, the tool's `shared`), `assistantMemoryQueries.test.js`
+  (the scoping with a fake `db/db.js`: a note made personal becomes the
+  caller's, another member's conversation ID isn't returned), the
   `toMuiMessages` card title.
 - API (`specs/api.spec.js`, "assistant memory"; no inserts): `memoryShared`
   must be a boolean on PATCH; the 404s stay.

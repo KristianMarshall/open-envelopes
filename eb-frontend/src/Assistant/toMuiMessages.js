@@ -4,7 +4,8 @@
 // `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
 // a `summary` argument (a sentence for the user): it is the card's whole
 // title, so the approval card says what will happen. A memory note (remember)
-// has no summary: its text follows the label instead. A failed call shows
+// has no summary: its text follows the label instead, and "(household)" when
+// it is shared. A failed call shows
 // the first line of its error (cut at 120 characters); the whole error goes
 // into the collapsed Input section, after the arguments.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
@@ -20,7 +21,7 @@ import { toolLabel } from "./toolLabels";
 // A change's summary already says what will happen, so it is the whole title
 const toolTitle = (toolName, input) => {
   if (toolName === "remember" && typeof input?.text === "string") {
-    return `${toolLabel(toolName)}: ${input.text}`;
+    return `${toolLabel(toolName)}: ${input.text}${input.shared === true ? " (household)" : ""}`;
   }
   if (typeof input?.summary !== "string") return toolLabel(toolName);
   // The import's card also shows totals worked out from its rows

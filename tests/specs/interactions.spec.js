@@ -7335,12 +7335,21 @@ test("the assistant remembers a note without asking, and Settings lists, edits a
   await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await expect(panel.getByText("memoryKind")).toBeHidden();
   const [note] = await notes();
-  expect(note).toMatchObject({ memoryKind: "preference", memoryText: "keep answers short" });
+  expect(note).toMatchObject({
+    memoryKind: "preference",
+    memoryText: "keep answers short",
+    memoryShared: false,
+    mine: true,
+    addedBy: TEST_USER_EMAIL,
+  });
   expect(note.memoryConversationID).toEqual(expect.any(String));
 
-  // Settings lists it; edit its text and kind
+  // Settings lists it as personal; edit its text and kind
   await page.goto("/settings/assistant");
   await expect(memory.getByText("keep answers short")).toBeVisible();
+  await expect(
+    memory.getByRole("listitem").filter({ hasText: "keep answers short" }).getByText("Personal", { exact: true }),
+  ).toBeVisible();
   await memory.getByRole("button", { name: "Edit note: keep answers short" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit note" });
   await dialog.getByLabel("Kind").click();
@@ -7363,6 +7372,108 @@ test("the assistant remembers a note without asking, and Settings lists, edits a
   await memory.getByRole("button", { name: "Delete note: pays the card in full" }).click();
   await expect(memory.getByText("No notes yet.")).toBeVisible();
   expect(await notes()).toEqual([]);
+});
+
+// Household memory (docs/plans/household-memory.md): a household note reaches
+// every member's Settings and chat, a personal one only its author's. Making
+// another member's household note personal makes it yours (the author no
+// longer sees it), and removing a member deletes their personal notes and
+// keeps their household ones as "added by a removed user". The mock answers
+// "which notes" with who it is talking with and the notes in its prompt.
+test("household notes reach every member, personal ones only their author", { tag: "@assistant" }, async ({ page, browser }) => {
+  test.slow();
+  const ALEX = "alex@example.com";
+  const GROCERIES = "groceries covers household supplies";
+  const INSURANCE = "the car insurance is due in March";
+  const memoryOf = (somePage) => somePage.getByRole("region", { name: "Memory" });
+  const noteItem = (somePage, text) => memoryOf(somePage).getByRole("listitem").filter({ hasText: text });
+  const say = async (somePage, text, replies) => {
+    const panel = somePage.getByRole("complementary", { name: "Assistant" });
+    await panel.getByRole("textbox").fill(text);
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel.getByText(replies.text)).toHaveCount(replies.count);
+    return panel;
+  };
+  const done = (count) => ({ text: "Done, the change was made.", count });
+
+  // The test user keeps a household note and a personal one
+  await page.goto("/settings/assistant");
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  const panel = await say(page, `remember for the household ${GROCERIES}`, done(1));
+  await expect(panel.getByText(`Remembered: ${GROCERIES} (household)`)).toBeVisible();
+  await say(page, "remember keep answers short", done(2));
+  await expect(panel.getByText("Remembered: keep answers short", { exact: true })).toBeVisible();
+
+  // Alex joins by an invite link
+  await page.goto("/settings/users");
+  const inviteUrl = await makeLink(page, () => page.getByRole("button", { name: "Invite someone" }).click(), {
+    email: ALEX,
+  });
+  const alex = await newPerson(browser);
+  try {
+    await alex.page.goto(inviteUrl);
+    await alex.page.getByRole("button", { name: "Create passkey" }).click();
+    await expect(alex.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // Alex's Settings has the household note, added by the test user, and not the personal one
+    await alex.page.goto("/settings/assistant");
+    await expect(noteItem(alex.page, GROCERIES).getByText("Household", { exact: true })).toBeVisible();
+    await expect(noteItem(alex.page, GROCERIES)).toContainText(`fact · Added by ${TEST_USER_EMAIL}`);
+    await expect(memoryOf(alex.page).getByText("keep answers short")).toHaveCount(0);
+    const [shared] = (await getJson(alex.page, "assistant/memory")).notes;
+    // The test user's conversation stays private
+    expect(shared).toMatchObject({ memoryText: GROCERIES, memoryShared: true, mine: false, memoryConversationID: null });
+
+    // Alex's chat gets the household note in its prompt, and names Alex
+    await alex.page.getByRole("button", { name: "Open assistant" }).click();
+    const alexPanel = await say(alex.page, "which notes", { text: `Talking with ${ALEX}.`, count: 1 });
+    await expect(alexPanel).toContainText(`[${shared.memoryID}] fact: ${GROCERIES} (added by ${TEST_USER_EMAIL})`);
+    await expect(alexPanel).not.toContainText("keep answers short");
+
+    // Alex keeps a household note of their own; the test user sees who added it
+    await say(alex.page, `remember for the household ${INSURANCE}`, done(1));
+    await page.goto("/settings/assistant");
+    await expect(noteItem(page, INSURANCE)).toContainText(`fact · Added by ${ALEX}`);
+    await expect(noteItem(page, GROCERIES)).toContainText("fact · Added by you");
+
+    // Alex makes the test user's household note personal: it becomes Alex's
+    await alex.page.goto("/settings/assistant");
+    await memoryOf(alex.page).getByRole("button", { name: `Edit note: ${GROCERIES}` }).click();
+    const dialog = alex.page.getByRole("dialog", { name: "Edit note" });
+    await dialog.getByRole("switch", { name: "Share with the household" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(noteItem(alex.page, GROCERIES).getByText("Personal", { exact: true })).toBeVisible();
+    expect((await getJson(alex.page, "assistant/memory")).notes.find((one) => one.memoryText === GROCERIES)).toMatchObject({
+      memoryShared: false,
+      mine: true,
+      addedBy: ALEX,
+    });
+    // The test user no longer sees it or can change it
+    await page.reload();
+    await expect(noteItem(page, INSURANCE)).toBeVisible();
+    await expect(memoryOf(page).getByText(GROCERIES)).toHaveCount(0);
+    const refused = await page.request.patch(`/api/assistant/memory/${shared.memoryID}`, { data: { memoryText: "x" } });
+    expect(refused.status()).toBe(404);
+
+    // Removing Alex deletes Alex's personal note and keeps the household one
+    await page.goto("/settings/users");
+    await page.getByRole("button", { name: `Remove ${ALEX}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: ALEX })).toHaveCount(0);
+  } finally {
+    await alex.context.close();
+  }
+  await page.goto("/settings/assistant");
+  await expect(noteItem(page, INSURANCE)).toContainText("fact · Added by a removed user");
+  const left = (await getJson(page, "assistant/memory")).notes;
+  expect(left.map((one) => one.memoryText).sort()).toEqual(["keep answers short", INSURANCE]);
+  expect(left.find((one) => one.memoryText === INSURANCE)).toMatchObject({ addedBy: null, mine: false });
+
+  // Remove what this test added
+  for (const text of ["keep answers short", INSURANCE])
+    await memoryOf(page).getByRole("button", { name: `Delete note: ${text}` }).click();
+  await expect(memoryOf(page).getByText("No notes yet.")).toBeVisible();
 });
 
 // Browser tools: the model's call runs in the panel (open a page, set the

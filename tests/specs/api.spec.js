@@ -685,6 +685,9 @@ test.describe("assistant memory", { tag: "@assistant" }, () => {
     await expectRefused(await send(request, "PATCH", missing, { memoryKind: "guess" }), /memoryKind must be one of/, "kind");
     await expectRefused(await send(request, "PATCH", missing, { memoryText: "  " }), /can't be empty/, "blank text");
     await expectRefused(await send(request, "PATCH", missing, { memoryText: "x".repeat(501) }), /at most 500/, "long text");
+    for (const memoryShared of ["yes", null, 2])
+      await expectRefused(await send(request, "PATCH", missing, { memoryShared }), /memoryShared must be true or false/, `shared ${memoryShared}`);
+    expect((await send(request, "PATCH", missing, { memoryShared: false })).status()).toBe(404);
     await expectRefused(await send(request, "PATCH", "assistant/memory/abc", { memoryText: "x" }), /Invalid note ID/, "ID");
     await expectRefused(await send(request, "DELETE", "assistant/memory/0"), /Invalid note ID/, "ID 0");
   });

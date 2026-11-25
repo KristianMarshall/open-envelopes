@@ -114,8 +114,11 @@ test("a remembered note's card title is Remembered and the note", () => {
       ],
       false,
     )[0].parts[0].toolInvocation.toolName;
-  expect(title("remember", { kind: "preference", text: "Keep answers short" })).toBe(
+  expect(title("remember", { kind: "preference", text: "Keep answers short", shared: false })).toBe(
     "Remembered: Keep answers short",
+  );
+  expect(title("remember", { kind: "fact", text: "Paid on the 15th", shared: true })).toBe(
+    "Remembered: Paid on the 15th (household)",
   );
   expect(title("search_memory", { query: "coffee" })).toBe("Searched memory");
   expect(title("forget", { memoryID: 3 })).toBe("Forgot a note");
