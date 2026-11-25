@@ -1,9 +1,8 @@
 # Stock splits in the Portfolio
 
-**Status: built on `feature/portfolio-splits`** (2026-11-24; answers at the
-end), from v2.24.0. Unit tests and lint pass; the e2e specs are written but
-haven't run, and the Portfolio's ARIA snapshot and screenshots need a
-re-record for the Ratio column.
+**Status: on `dev` (2.25.0, 2026-11-24; answers at the end).** The full e2e
+suite passes and migration 025 was rehearsed on the v2.24.0 schema. Not yet
+tried with live Yahoo data or on the Fold.
 
 Goal: enter a stock split as its own activity, so the shares change, the
 cost stays the same and no gain is booked. When Yahoo lists a split the

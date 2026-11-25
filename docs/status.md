@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-23 (v2.24.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-24 (v2.25.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -12,7 +12,7 @@ Last updated 2026-11-23 (v2.24.0). One place for what is open; the history is in
 - **Budget to Portfolio transfers:** an envelope funds an investment account, and its transactions show as cash in the Portfolio. On `dev` (2.23.0), for the user to try with their real envelope. [design](features/budget-portfolio-transfers.md)
 - **Portfolio: trade times and the user guide.** A buy or sell's time is picked in the Date column, and the guide has a Portfolio section. On `dev` (2.23.1), to try on the Fold.
 - **The assistant's Portfolio tools:** everything the page can do, with changes behind the approval card (48 tools to 68). On `dev` (2.24.0), to try with a real model. [design](features/assistant/portfolio-tools.md)
-- **Portfolio: stock splits,** a typed Split activity with its ratio, real (un-adjusted) prices re-fetched once, a hint when Yahoo lists a split that isn't entered, and shorter tool errors in the assistant panel. Being built on `feature/portfolio-splits` (about 3.5 to 4 days). Its plan is on that branch: `docs/plans/portfolio-stock-splits.md`.
+- **Portfolio: stock splits,** a typed Split activity with its ratio, real (un-adjusted) prices re-fetched once, a hint when Yahoo lists a split that isn't entered, and shorter tool errors in the assistant panel. On `dev` (2.25.0): open the Portfolio once to re-fetch the prices, then add the splits its note lists. [design](features/portfolio-stock-splits.md)
 
 ## Next (agreed or obvious, not started)
 

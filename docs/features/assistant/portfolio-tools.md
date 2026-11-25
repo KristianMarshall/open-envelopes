@@ -64,7 +64,7 @@ as the routes, so it can't do what the API refuses. MCP gets the same tools
 5. **Stock splits and USD cash stay unsupported.** The prompt tells the
    assistant to say so instead of faking a split with a sell and a buy, which
    would book a false gain. (Splits came later, as a Split activity the tools
-   take: see [portfolio-stock-splits.md](../../plans/portfolio-stock-splits.md).)
+   take: see [portfolio-stock-splits.md](../portfolio-stock-splits.md).)
 
 6. **Same-day order in a bulk create** (settled while building): rows go in by
    date, a day's buys before its sales, unless fill times say otherwise. So a

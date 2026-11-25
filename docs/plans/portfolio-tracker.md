@@ -276,8 +276,8 @@ an account, and stock splits.
 
 **Known gap: stock splits.** Entering a split as a sell and a buy would book a
 fake gain, so it needs its own activity type (shares change, cost stays the
-same). Not in v1; being built as a Split activity, see
-[portfolio-stock-splits.md](portfolio-stock-splits.md).
+same). Not in v1; added in 2.25.0 as a Split activity, see
+[portfolio-stock-splits.md](../features/portfolio-stock-splits.md).
 
 ## Left to do (feedback, 2026-11-22)
 
@@ -329,7 +329,6 @@ Gathered from trying the page; to be built together once the feedback is in.
 
 **Not built, and no plan yet:**
 
-- **Stock splits.** Being built: [portfolio-stock-splits.md](portfolio-stock-splits.md).
 - **USD cash held in an account.**
 - **Importing a broker's CSV.** Item 13's bulk create makes it possible through
   the chat; a screen for it isn't planned.
