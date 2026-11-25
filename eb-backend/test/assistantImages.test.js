@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const ApiError = require("../utils/ApiError");
 const {
   sniffImageType,
-  imageSize,
   isCsvText,
   attachmentID,
   checkImageParts,
@@ -127,14 +126,6 @@ const pngOf = (width, height) => {
   return bytes;
 };
 
-test("a header says an image's size", () => {
-  assert.deepEqual(imageSize(pngOf(1080, 2576)), { width: 1080, height: 2576 });
-  // JPEG: SOI, an APP0 segment, then a start-of-frame marker
-  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x0a, 0x00, 0x04, 0x38, 3]);
-  assert.deepEqual(imageSize(jpeg), { width: 1080, height: 2560 });
-  assert.equal(imageSize(Buffer.from("plain text")), undefined);
-});
-
 test("each slice of a cut image is introduced by what it is part of", () => {
   const slices = new Map([
     [1, { mediaType: "image/png", data: pngOf(1080, 2576) }],
@@ -144,13 +135,13 @@ test("each slice of a cut image is introduced by what it is part of", () => {
   assert.equal(message.parts.length, 3);
   assert.deepEqual(message.parts[1], {
     type: "text",
-    text: "[list, part 2 of 6: one tall image cut top to bottom; the parts overlap, so a row at an edge shows in both: count it once]",
+    text: "[list, part 2 of 6: one image cut into overlapping parts, top to bottom if tall, left to right if wide; a row or column at an edge shows in both parts: count it once]",
   });
   assert.equal(message.parts[2].type, "file");
   assert.equal(message.parts[2].filename, "list (2 of 6).png");
 
   const [wide] = withModelImages([user(file(2, "table (1 of 3).png"))], slices, true);
-  assert.match(wide.parts[1].text, /^\[table, part 1 of 3: one wide image cut left to right;.*a column at an edge/);
+  assert.match(wide.parts[1].text, /^\[table, part 1 of 3: /);
 
   // An image without "(n of N)" gets no line
   const [plain] = withModelImages([user(file(1, "plain.png"))], slices, true);

@@ -83,54 +83,19 @@ const modelImageIDs = (messages) => [
   ...new Set(allImageIDs(messages).slice(-MAX_IMAGES_FOR_MODEL)),
 ];
 
-/** The pixel size an image's header says, or undefined when it can't be read (only the shape matters) */
-const imageSize = (bytes) => {
-  const type = sniffImageType(bytes);
-  if (type === "image/png" && bytes.length >= 24)
-    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-  if (type === "image/jpeg") {
-    // Walk the segments to the first start-of-frame marker
-    for (let at = 2; at + 9 <= bytes.length && bytes[at] === 0xff; ) {
-      const marker = bytes[at + 1];
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
-        return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
-      at += 2 + bytes.readUInt16BE(at + 2);
-    }
-  }
-  if (type === "image/webp" && bytes.length >= 30) {
-    const chunk = bytes.subarray(12, 16).toString("latin1");
-    if (chunk === "VP8 ")
-      return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
-    if (chunk === "VP8L")
-      return {
-        width: 1 + (bytes[21] | ((bytes[22] & 0x3f) << 8)),
-        height: 1 + ((bytes[22] >> 6) | (bytes[23] << 2) | ((bytes[24] & 0x0f) << 10)),
-      };
-    if (chunk === "VP8X")
-      return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
-  }
-  return undefined;
-};
-
 const SLICE_NAME = /^(.*) \((\d+) of (\d+)\)\.\w+$/;
 
 /**
  * The line that goes before a slice of a cut image, or undefined for an image
- * that isn't one (a name without "(n of N)"). The direction comes from the
- * slice's shape: taller than wide is cut top to bottom.
+ * that isn't one (a name without "(n of N)"). The model sees each slice's
+ * shape, so the line names both directions rather than reading the image.
  * @param {string|undefined} filename - "<name> (2 of 6).png"
- * @param {Buffer} bytes - the slice's image
  */
-const sliceNote = (filename, bytes) => {
+const sliceNote = (filename) => {
   const match = SLICE_NAME.exec(filename ?? "");
   if (!match) return undefined;
   const [, name, number, count] = match;
-  const size = imageSize(bytes);
-  const tall = !size || size.height >= size.width;
-  const [look, direction, line] = tall
-    ? ["tall", "top to bottom", "row"]
-    : ["wide", "left to right", "column"];
-  return `[${name}, part ${number} of ${count}: one ${look} image cut ${direction}; the parts overlap, so a ${line} at an edge shows in both: count it once]`;
+  return `[${name}, part ${number} of ${count}: one image cut into overlapping parts, top to bottom if tall, left to right if wide; a row or column at an edge shows in both parts: count it once]`;
 };
 
 /**
@@ -164,7 +129,7 @@ const withModelImages = (messages, loaded, vision) => {
         url: `data:${image.mediaType};base64,${image.data.toString("base64")}`,
       };
       // A slice of a cut image is told apart from a picture of its own
-      const note = sliceNote(part.filename, image.data);
+      const note = sliceNote(part.filename);
       return note ? [textPart(note), filePart] : [filePart];
     }),
   }));
@@ -175,7 +140,6 @@ module.exports = {
   CSV_MEDIA_TYPE,
   CSV_UPLOAD_TYPES,
   sniffImageType,
-  imageSize,
   isCsvText,
   attachmentID,
   checkImageParts,
