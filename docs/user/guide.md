@@ -195,7 +195,7 @@ can be undone.
 Once a model is set up (README, "The budget assistant"), the robot button in
 the top bar opens a chat. Ask about your budget ("Which envelopes are
 overspent?", "Where did my money go this month?"), attach or paste a photo of
-a receipt, or ask it to add or change things. Changes wait for your
+a receipt (long or wide screenshots are fine; they are sent in pieces), or ask it to add or change things. Changes wait for your
 **Approve** (or **Approve all**), and each one can be undone from the top bar
 like your own. It can also open a page with a filter set, or draw a chart.
 Settings > Assistant has the models, and **Memory**: notes it keeps about

@@ -10,6 +10,7 @@ const {
   signIn,
 } = require("../support/passkey");
 const http = require("http");
+const zlib = require("zlib");
 const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
@@ -7543,6 +7544,56 @@ test("an image attached in the chat reaches the model and comes back after a rel
   const response = await page.request.delete(`/api/assistant/conversations/${(await saved()).id}`);
   expect(response.ok()).toBe(true);
   expect((await page.request.get(url)).status()).toBe(404);
+});
+
+// A tall screenshot is cut in the browser into overlapping slices, each
+// uploaded as its own attachment: 1080x6000 makes 3 (2576px each, 200px
+// overlap). The PNG is built here (white with dark bars every 100px; a few KB).
+test("a tall screenshot attached in the chat is sent as slices", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const width = 1080;
+  const height = 6000;
+  const rows = Buffer.alloc((width + 1) * height, 255);
+  for (let y = 0; y < height; y++) {
+    rows[y * (width + 1)] = 0; // filter type: none
+    if (y % 100 < 10) rows.fill(0x33, y * (width + 1) + 1, (y + 1) * (width + 1));
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bit depth
+  header[9] = 0; // grayscale
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", zlib.deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByLabel("Upload file").setInputFiles({ name: "tall.png", mimeType: "image/png", buffer: png });
+  await panel.getByRole("textbox").fill("read this long screenshot");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(panel.getByText("I see 3 image(s).")).toBeVisible();
+  for (const number of [1, 2, 3]) {
+    await expect(panel.getByRole("img", { name: `tall (${number} of 3).png` })).toBeVisible();
+  }
+
+  // Delete the conversation (and its slices)
+  const found = (await getJson(page, "assistant/conversations")).find((one) => one.title === "read this long screenshot");
+  expect((await page.request.delete(`/api/assistant/conversations/${found.id}`)).ok()).toBe(true);
 });
 
 // CSV files: attachable with every model, uploaded as they are, shown as a
