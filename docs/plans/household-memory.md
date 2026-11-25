@@ -1,6 +1,6 @@
 # Household memory for the assistant
 
-**Status: planned, not started (2026-11-24).**
+**Status: being built on `feature/household-memory` (2026-11-24).**
 
 ## Why
 
@@ -25,11 +25,19 @@ Defaults settled without asking (say so if any is wrong):
 - Any user can edit, switch or delete a household note, as anyone can change
   the shared budget. A personal note belongs to its author only (another user's
   personal note answers 404, as today).
+- **Making a note Personal makes it the caller's** (decided 2026-11-24): an
+  update that sets `memoryShared` to false also sets `userID` to the caller.
+  Otherwise switching another member's household note to Personal would hand
+  it to its author and hide it from the caller, and a removed user's note
+  (`userID` NULL) would be hidden from everyone, with nobody able to edit or
+  delete it.
 - The memory switch stays per user. Switched off, *your* chats get no notes
   (household or personal) and can't add any; other users' assistants still
   use the household notes.
 - Conversations and their summaries stay private. `search_memory` searches your
-  personal notes, the household notes and *your own* conversations.
+  personal notes, the household notes and *your own* conversations, and
+  returns a note's `memoryConversationID` only for your own notes (null for
+  another member's), as the notes list does.
 - Removing a user deletes their personal notes and keeps the household notes
   they added (shown as "added by a removed user").
 - The prompt names the person talking and the other members of the household.
@@ -45,13 +53,18 @@ this transaction".
 
 ## Design
 
-### Database (migration 025, `schemaVersion` 26, and `setupDatabase.sql`)
+### Database (migration 026, `schemaVersion` 27, and `setupDatabase.sql`)
+
+Migration 025 is stock splits, so this is 026.
 
 ```sql
+-- MariaDB 12 can't drop and re-add a constraint of the same name in one
+-- statement, so the foreign key goes, the column changes, the key comes back
+ALTER TABLE assistantMemory DROP FOREIGN KEY assistantMemory_fk_user;
 ALTER TABLE assistantMemory
-    ADD COLUMN memoryShared BOOLEAN NOT NULL DEFAULT 0,
     MODIFY userID MEDIUMINT NULL,
-    DROP FOREIGN KEY assistantMemory_fk_user,
+    ADD COLUMN memoryShared BOOLEAN NOT NULL DEFAULT 0 AFTER userID;
+ALTER TABLE assistantMemory
     ADD CONSTRAINT assistantMemory_fk_user
         FOREIGN KEY(userID) REFERENCES user(userID) ON DELETE SET NULL;
 
@@ -72,10 +85,13 @@ two `ALTER TABLE` statements.)
   one) and `mine` (author is the caller).
 - `createMemory(userID, row, conversationID)` stores `memoryShared`.
 - `updateMemory` / `deleteMemory`: `WHERE memoryID = ? AND <visible>`;
-  404 otherwise.
+  404 otherwise. An update that sets `memoryShared` to false also sets
+  `userID` to the caller.
 - `memoryFromBody` gains `memoryShared: flag` (optional on update; required on
   create, so the tool always decides).
 - `searchMemory`: notes by `visible`, conversations still `userID = ?`.
+- `memoryConversationID` is returned only for the caller's own notes (null
+  otherwise), in `listMemory` and `searchMemory` alike.
 
 ### Tools (`Assistant/tools/memory.js`)
 
@@ -111,8 +127,10 @@ two `ALTER TABLE` statements.)
 
 ## Tests
 
-- Unit: `assistantMemoryPrompt.test.js` (two groups, names, one-user prompt,
-  limits across both), `assistantMemory.test.js` (the tool's `shared`), the
+- Unit: `assistantMemory.test.js` (two groups, names, one-user prompt,
+  limits across both, the tool's `shared`), `assistantMemoryQueries.test.js`
+  (the scoping with a fake `db/db.js`: a note made personal becomes the
+  caller's, another member's conversation ID isn't returned), the
   `toMuiMessages` card title.
 - API (`specs/api.spec.js`, "assistant memory"; no inserts): `memoryShared`
   must be a boolean on PATCH; the 404s stay.

@@ -23,7 +23,13 @@
 //                               the Type column), in one step
 //   "link account <a> to net worth item <b>" -> calls preview_net_worth_link,
 //                               then link_net_worth_item with its token
-//   "remember <text>"        -> calls remember with kind preference (no approval)
+//   "remember for the household <text>" -> calls remember with kind fact,
+//                               shared (no approval)
+//   "remember <text>"        -> calls remember with kind preference, personal
+//   "which notes"            -> says who it is talking with and the note
+//                               lines of its system prompt ("Talking with
+//                               <name>. Notes: [3] fact: ... | ..."), so a
+//                               test can see which notes a user's chat gets
 //   "Summarize the conversation below" (the summary call, answered by
 //                               doGenerate) -> a canned summary
 //   "show transactions over N" -> calls open_page, then set_grid_view (a filter),
@@ -116,8 +122,12 @@ const script = (prompt) => {
   if (csvFiles > 0) return textChunks(`I see ${csvFiles} file(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
   if (/set up my budget/i.test(text)) return toolChunks("read_setup_guide");
+  const household = /^remember for the household (.+)/i.exec(text);
+  if (household)
+    return toolChunks("remember", { kind: "fact", text: household[1], shared: true });
   const note = /^remember (.+)/i.exec(text);
-  if (note) return toolChunks("remember", { kind: "preference", text: note[1] });
+  if (note) return toolChunks("remember", { kind: "preference", text: note[1], shared: false });
+  if (/which notes/i.test(text)) return textChunks(notesInPrompt(prompt));
   const addTwo = /add vendors (.+) and (.+)/i.exec(text);
   if (addTwo)
     return callChunks(
@@ -234,6 +244,14 @@ const script = (prompt) => {
   if (/accounts/i.test(text)) return toolChunks("list_accounts");
   if (/vendors/i.test(text)) return toolChunks("list_vendors");
   return textChunks("I can look up your accounts or vendors.");
+};
+
+// Who the system prompt says is talking, and its memory notes' lines
+const notesInPrompt = (prompt) => {
+  const system = prompt.find((message) => message.role === "system")?.content ?? "";
+  const speaker = /You're talking with (.+?)\.(?=\s|$)/.exec(system)?.[1];
+  const notes = system.match(/^- \[\d+\] .+$/gm)?.map((line) => line.slice(2)) ?? [];
+  return `Talking with ${speaker}. Notes: ${notes.length > 0 ? notes.join(" | ") : "none"}`;
 };
 
 // The text of the newest message of a prompt

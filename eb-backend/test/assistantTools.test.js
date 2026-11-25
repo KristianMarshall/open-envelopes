@@ -131,7 +131,7 @@ test("browser tools are read-only, so they never ask for approval", () => {
 });
 
 test("the prompt asks for a chart or the table instead of listing numbers or rows", () => {
-  const prompt = systemPrompt("2022-12-20", "ask", undefined);
+  const prompt = systemPrompt({ today: "2022-12-20", approval: "ask", household: { speaker: "kim", members: ["kim"] } });
   assert.match(prompt, /compares amounts .* draw it instead of listing the numbers/);
   assert.match(prompt, /set_grid_view's chart\) when the data is the user's transactions, otherwise show_chart/);
   assert.match(prompt, /open_page and set_grid_view instead of listing them/);
@@ -140,7 +140,7 @@ test("the prompt asks for a chart or the table instead of listing numbers or row
 });
 
 test("the prompt keeps budget rows read-only and enters a split as a split", () => {
-  const prompt = systemPrompt("2022-12-20", "ask", undefined);
+  const prompt = systemPrompt({ today: "2022-12-20", approval: "ask", household: { speaker: "kim", members: ["kim"] } });
   assert.match(prompt, /fromBudget come from a funding envelope/);
   assert.match(prompt, /stock split is a split activity/);
   assert.match(prompt, /never a sell and a buy/);

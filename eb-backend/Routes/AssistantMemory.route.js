@@ -1,7 +1,8 @@
 // The assistant's memory notes, for Settings > Assistant > Memory: read the
-// notes and the memory switch, turn memory on or off, edit or delete a note.
-// Notes are made by the assistant (the remember tool), not here. All scoped
-// to the signed-in user; a note of another user answers 404.
+// notes and the memory switch, turn memory on or off, edit, share or delete a
+// note (`memoryShared`: the household's or the user's own). Notes are made by
+// the assistant (the remember tool), not here. A user sees and changes the
+// household's notes and their own; another user's personal note answers 404.
 // See db/queries/AssistantMemory.queries.js.
 const express = require("express");
 const router = express.Router();

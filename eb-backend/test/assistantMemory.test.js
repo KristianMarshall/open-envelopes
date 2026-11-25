@@ -1,6 +1,7 @@
 // The assistant's memory without a database: the notes' checks, the prompt
-// with its cap, the memory tools' shape and approval flag, and the rule for
-// when a conversation needs a new summary.
+// with its cap, its household and personal groups and the people in it, the
+// memory tools' shape and approval flag, and the rule for when a conversation
+// needs a new summary. The queries' scoping is in assistantMemoryQueries.test.js.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { memoryFromBody } = require("../db/queries/AssistantMemory.queries");
@@ -10,18 +11,32 @@ const { needsSummary, transcript, summaryPrompt, MIN_NEW_MESSAGES } = require(".
 const { toolApprovalFor } = require("../Assistant/approval");
 const tools = require("../Assistant/tools");
 
-const note = (memoryID, memoryKind, memoryText = `note ${memoryID}`) => ({
+const note = (memoryID, memoryKind, memoryText = `note ${memoryID}`, more = {}) => ({
   memoryID,
   memoryKind,
   memoryText,
+  memoryShared: false,
+  ...more,
 });
 
-test("a note needs a known kind and text of at most 500 characters", () => {
+const ONE = { speaker: "kim", members: ["kim"] };
+const TWO = { speaker: "kim", members: ["kim", "sam"] };
+const prompt = (more = {}) =>
+  systemPrompt({ today: "2022-12-20", approval: "ask", household: ONE, ...more });
+
+test("a note needs a known kind, text of at most 500 characters and whether it is shared", () => {
   assert.deepEqual(
-    memoryFromBody({ memoryKind: "goal", memoryText: "  Vacation by June  ", extra: 1 }, true),
-    { memoryKind: "goal", memoryText: "Vacation by June" },
+    memoryFromBody(
+      { memoryKind: "goal", memoryText: "  Vacation by June  ", memoryShared: true, extra: 1 },
+      true,
+    ),
+    { memoryKind: "goal", memoryText: "Vacation by June", memoryShared: 1 },
   );
   assert.deepEqual(memoryFromBody({ memoryText: "x" }, false), { memoryText: "x" });
+  assert.deepEqual(memoryFromBody({ memoryShared: false }, false), { memoryShared: 0 });
+  assert.throws(() => memoryFromBody({ memoryKind: "goal", memoryText: "x" }, true), /memoryShared is required/);
+  assert.throws(() => memoryFromBody({ memoryShared: "yes" }, false), /memoryShared must be true or false/);
+  assert.throws(() => memoryFromBody({ memoryShared: null }, false), { status: 400 });
   assert.throws(() => memoryFromBody({ memoryKind: "goal" }, true), { status: 400 });
   assert.throws(() => memoryFromBody({ memoryKind: "guess", memoryText: "x" }, true), { status: 400 });
   assert.throws(() => memoryFromBody({ memoryKind: "fact", memoryText: "  " }, true), { status: 400 });
@@ -33,7 +48,7 @@ test("the prompt lists every note while they fit", () => {
   const { chosen, leftOut } = chooseNotes(notes);
   assert.deepEqual(chosen.map((n) => n.memoryID), [2, 1, 3]);
   assert.equal(leftOut, false);
-  const section = memorySection(notes);
+  const section = memorySection(notes, "kim");
   assert.match(section, /\[2\] goal: note 2/);
   assert.doesNotMatch(section, /search_memory finds the rest/);
 });
@@ -50,7 +65,7 @@ test("past the limits goals and preferences come first, then the newest", () => 
   assert.deepEqual(chosen.slice(0, 2).map((n) => n.memoryID), [5, 4]);
   assert.equal(chosen[2].memoryID, 100);
   assert.equal(leftOut, true);
-  assert.match(memorySection(notes), /search_memory finds the rest/);
+  assert.match(memorySection(notes, "kim"), /search_memory finds the rest/);
 });
 
 test("the character limit cuts the list too", () => {
@@ -60,19 +75,65 @@ test("the character limit cuts the list too", () => {
   assert.equal(leftOut, true);
 });
 
+test("the limits count household and personal notes together", () => {
+  const notes = [
+    note(4, "fact", "a".repeat(300), { memoryShared: true, addedBy: "sam" }),
+    note(3, "fact", "b".repeat(300)),
+    note(2, "fact", "c".repeat(300), { memoryShared: true, addedBy: "kim" }),
+  ];
+  const section = memorySection(notes, "kim", { maxChars: 700 });
+  assert.match(section, /\[4\] fact: a+ \(added by sam\)/);
+  assert.match(section, /\[3\] fact: b+$/m);
+  assert.doesNotMatch(section, /\[2\]/);
+  assert.match(section, /search_memory finds the rest/);
+});
+
 test("the system prompt has the notes only when memory is on", () => {
-  assert.doesNotMatch(systemPrompt("2022-12-20", "ask", undefined), /remember|Memory/);
-  const withMemory = systemPrompt("2022-12-20", "ask", [note(7, "preference", "keep answers short")]);
+  assert.doesNotMatch(prompt(), /remember|Memory/);
+  const withMemory = prompt({ notes: [note(7, "preference", "keep answers short")] });
   assert.match(withMemory, /\[7\] preference: keep answers short/);
   assert.match(withMemory, /turned down/);
-  assert.match(systemPrompt("2022-12-20", "ask", []), /no notes about this user yet/);
+  assert.match(prompt({ notes: [] }), /You have no notes yet\./);
+});
+
+test("notes are in two groups: the household's, with who added each, and the speaker's own", () => {
+  const section = prompt({
+    household: TWO,
+    notes: [
+      note(9, "fact", "Groceries covers household supplies too", { memoryShared: true, addedBy: "sam" }),
+      note(8, "fact", "The car insurance is due in March", { memoryShared: true, addedBy: null }),
+      note(7, "preference", "keep answers short"),
+    ],
+  });
+  assert.match(
+    section,
+    /Household notes \(every member's assistant sees these\):\n- \[9\] fact: Groceries covers household supplies too \(added by sam\)\n- \[8\] fact: The car insurance is due in March \(added by a removed user\)/,
+  );
+  assert.match(
+    section,
+    /Your notes about kim \(only kim's chats see these\):\n- \[7\] preference: keep answers short/,
+  );
+  // Where a note goes
+  assert.match(section, /the household's \(shared true\) for anything about the budget itself/);
+  assert.match(section, /Personal \(shared false\) for how this person likes help/);
+  // Without household notes, no empty group
+  assert.doesNotMatch(prompt({ notes: [note(7, "preference")] }), /Household notes/);
+});
+
+test("the prompt names the person talking, and the household when there are several", () => {
+  assert.match(prompt(), /You're talking with kim\.\n/);
+  assert.doesNotMatch(prompt(), /shared by/);
+  assert.match(
+    prompt({ household: TWO }),
+    /You're talking with kim\. The budget is shared by kim, sam; each of them has their own chats with you\./,
+  );
 });
 
 test("a long chat's prompt says older messages are left out, with the saved summary", () => {
-  assert.doesNotMatch(systemPrompt("2022-12-20", "ask", undefined), /chat is long/);
-  assert.match(systemPrompt("2022-12-20", "ask", undefined, { summary: null }), /chat is long/);
+  assert.doesNotMatch(prompt(), /chat is long/);
+  assert.match(prompt({ earlier: { summary: null } }), /chat is long/);
   assert.match(
-    systemPrompt("2022-12-20", "ask", undefined, { summary: "Set up 3 accounts." }),
+    prompt({ earlier: { summary: "Set up 3 accounts." } }),
     /summary of the chat so far: Set up 3 accounts\./,
   );
 });
@@ -117,10 +178,16 @@ test("memory tools change no budget data: no approval, but not read-only", () =>
 
 test("memory tool inputs refuse a bad kind, a long text and a bad ID", () => {
   const input = (name) => tools.find((tool) => tool.name === name).input;
-  assert.ok(input("remember").safeParse({ kind: "goal", text: "Save $500" }).success);
-  assert.equal(input("remember").safeParse({ kind: "guess", text: "x" }).success, false);
-  assert.equal(input("remember").safeParse({ kind: "fact", text: "x".repeat(501) }).success, false);
+  assert.ok(input("remember").safeParse({ kind: "goal", text: "Save $500", shared: true }).success);
+  assert.equal(input("remember").safeParse({ kind: "goal", text: "Save $500" }).success, false);
+  assert.equal(input("remember").safeParse({ kind: "goal", text: "x", shared: "yes" }).success, false);
+  assert.equal(input("remember").safeParse({ kind: "guess", text: "x", shared: false }).success, false);
+  assert.equal(
+    input("remember").safeParse({ kind: "fact", text: "x".repeat(501), shared: false }).success,
+    false,
+  );
   assert.ok(input("update_memory").safeParse({ memoryID: 3, text: "new" }).success);
+  assert.ok(input("update_memory").safeParse({ memoryID: 3, shared: false }).success);
   assert.equal(input("update_memory").safeParse({ memoryID: 0 }).success, false);
   assert.equal(input("forget").safeParse({}).success, false);
 });

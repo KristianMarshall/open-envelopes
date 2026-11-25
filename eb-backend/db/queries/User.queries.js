@@ -60,8 +60,9 @@ async function listUsers(currentUserID) {
  * each other at the same moment must not both succeed, since a household with
  * no user reopens registration to anyone. Since the caller stays, the last
  * user can't be removed. The cascades remove their passkeys, links and
- * assistant data; their OAuth grants and tokens go too. The caller ends their
- * sessions and event streams after the commit.
+ * assistant data; their OAuth grants and tokens go too, and their personal
+ * memory notes (their household notes stay, with no author). The caller ends
+ * their sessions and event streams after the commit.
  */
 async function removeUser(callerID, userID) {
   await transactionWrapper(async (connection) => {
@@ -72,6 +73,11 @@ async function removeUser(callerID, userID) {
       throw new ApiError(400, "You can't remove yourself. Ask someone else in your household to remove you.");
     if (!ids.includes(Number(userID))) throw new ApiError(404, "User not found");
     await deleteOAuthRows(userID, connection);
+    await querySql(
+      "DELETE FROM assistantMemory WHERE userID = ? AND memoryShared = 0;",
+      [userID],
+      connection,
+    );
     await querySql("DELETE FROM user WHERE userID = ?;", [userID], connection);
   });
 }
