@@ -25,6 +25,7 @@ Last updated 2026-11-23 (v2.24.0). One place for what is open; the history is in
 - **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section is written).
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
+- **Net Worth's chart shows the change over a dragged span,** like the Portfolio's chart.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 - **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 
