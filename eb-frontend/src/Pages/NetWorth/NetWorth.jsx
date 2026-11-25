@@ -37,9 +37,11 @@ import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import { netWorthListViewColumn } from "./netWorthListViewColumn";
 import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
+import NetWorthBrush from "./NetWorthBrush";
 import {
   BarPlot,
   ChartsAxisHighlight,
+  ChartsBrushOverlay,
   ChartsLegend,
   ChartsReferenceLine,
   ChartsTooltip,
@@ -719,6 +721,7 @@ export default function NetWorth() {
         xAxis={xAxis}
         yAxis={chartYAxis}
         series={series}
+        brushConfig={{ enabled: true }}
       >
         <ChartsWrapper
           legendDirection={isSmall ? "horizontal" : "vertical"}
@@ -744,6 +747,8 @@ export default function NetWorth() {
             <ChartsYAxis position="left" axisId="dollars" />
             <ChartsTooltip trigger="item" />
             <ChartsAxisHighlight x="band" />
+            <ChartsBrushOverlay />
+            <NetWorthBrush months={dataset} />
             <ChartsReferenceLine
               y={0}
               lineStyle={{ stroke: theme.palette.grey[700] }}

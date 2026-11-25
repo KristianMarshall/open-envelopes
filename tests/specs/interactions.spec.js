@@ -2184,6 +2184,25 @@ test("double-tapping a net worth legend item solos its series", { tag: ["@net-wo
   }
 });
 
+test("dragging across the net worth chart shows the change over the span", { tag: "@net-worth" }, async ({ page }) => {
+  await page.goto("/networth");
+  const chart = page.locator(".MuiChartsSurface-root").first();
+  await expect(chart).toBeVisible();
+  const box = await chart.boundingBox();
+  const y = box.y + box.height / 3;
+  // From the left of the plot to the right of it: the first and last months
+  await page.mouse.move(box.x + box.width * 0.2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, y, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.9, y, { steps: 5 });
+  // A dashed line at each end and the signed change between them
+  await expect(chart.locator("line[stroke-dasharray]")).toHaveCount(2);
+  await expect(chart.getByText(/^[+-]\$[\d,]+\.\d\d$/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("net-worth-span.png") });
+  await page.mouse.up();
+  await expect(chart.getByText(/^[+-]\$[\d,]+\.\d\d$/)).toHaveCount(0);
+});
+
 test("adding a net worth entry saves it", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();
