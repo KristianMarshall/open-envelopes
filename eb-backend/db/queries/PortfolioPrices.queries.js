@@ -5,7 +5,9 @@
 // before its first activity, then topped up; the page and the Net Worth sync
 // only ever read the saved rows. A USD trade being saved takes its rate from
 // here too (usdRateOn), fetching the week's closes first if none is saved
-// (fetchUsdRates).
+// (fetchUsdRates). Saved closes are real prices (see history), and the
+// splits Yahoo lists in a fetched span are saved in securitySplit for the
+// Portfolio's note about a split that has no Split activity.
 const { DateTime } = require("luxon");
 const ApiError = require("../../utils/ApiError");
 const { USD_CAD, history } = require("../../Services/prices.service");
@@ -23,6 +25,9 @@ const OVERLAP_DAYS = 7;
 // STALE_DAYS, isn't fetched again unless the refresh is forced
 const RECENT_MINUTES = 60;
 const STALE_DAYS = 4;
+// The largest number in a saved split's ratio (SMALLINT UNSIGNED, migration
+// 025), as for a Split activity
+const MAX_SPLIT_SHARES = 10000;
 
 let refreshInFlight;
 
@@ -70,17 +75,48 @@ async function saveRates(closes, connection) {
 }
 
 /**
- * Fetches one job's closes up to `end` and saves them, then tells the open
- * pages. A job is `{ symbol, start, securityID, currency }`, without a
- * securityID for the USD/CAD rate.
+ * Saves the splits Yahoo listed for a security, for the page's note about a
+ * split that has no Split activity. One whose numbers aren't whole numbers
+ * up to MAX_SPLIT_SHARES (a stock dividend) isn't saved; its closes were
+ * still turned into real prices.
+ */
+async function saveSplits(securityID, splits, connection) {
+  const whole = (number) =>
+    Number.isInteger(number) && number >= 1 && number <= MAX_SPLIT_SHARES;
+  const rows = splits
+    .filter((split) => whole(split.splitNew) && whole(split.splitOld))
+    .map((split) => [securityID, split.date, split.splitNew, split.splitOld]);
+  if (!rows.length) return;
+  await querySql(
+    `INSERT INTO securitySplit (securityID, splitDate, splitNew, splitOld)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE
+       splitNew = VALUES(splitNew), splitOld = VALUES(splitOld);`,
+    [rows],
+    connection
+  );
+}
+
+/**
+ * Fetches one job's closes up to `end` and saves them (a security's splits
+ * too), then tells the open pages. A job is `{ symbol, start, securityID,
+ * currency }`, without a securityID for the USD/CAD rate.
  */
 async function fetchAndSave(job, end, source) {
-  const closes = await history(job.symbol, job.start, end, job.currency);
+  const { closes, splits } = await history(
+    job.symbol,
+    job.start,
+    end,
+    job.currency
+  );
   if (!closes.length) throw new Error("No daily closes returned.");
 
   await transactionWrapper(async (connection) => {
     if (job.securityID == null) await saveRates(closes, connection);
-    else await saveCloses(job.securityID, closes, connection);
+    else {
+      await saveCloses(job.securityID, closes, connection);
+      await saveSplits(job.securityID, splits, connection);
+    }
   });
   const table = job.securityID == null ? "fxRate" : "securityPrice";
   sendEvent(

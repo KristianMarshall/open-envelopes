@@ -14,7 +14,14 @@ const { portfolioFunding } = require("../../db/queries");
 const { z, isoDate, rowID, summary } = require("./schemas");
 const { recorded } = require("./recorded");
 
-const ACTIVITY_TYPES = ["buy", "sell", "deposit", "withdrawal", "dividend"];
+const ACTIVITY_TYPES = [
+  "buy",
+  "sell",
+  "deposit",
+  "withdrawal",
+  "dividend",
+  "split",
+];
 
 const AMOUNTS =
   "A buy or sell needs securityID (list_securities), shares and price in the " +
@@ -27,7 +34,11 @@ const AMOUNTS =
   "positive. fillTime is an ISO time with UTC offset on the activity's date " +
   "(2026-11-04T11:07-05:00); fillAmount is the broker's total for the shares " +
   "in the security's currency; settlementDate is when the cash is booked, if " +
-  "later. ";
+  "later. A stock split is a split: securityID, splitNew and splitOld (2 " +
+  "and 1 for a 2-for-1, 1 and 10 for a 1-for-10 reverse split), dated on " +
+  "the first day the shares trade split, and no amount; the shares change " +
+  "and the cost doesn't. Cash paid for a fraction of a share is a separate " +
+  "sell. ";
 
 // The tool's argument names as the table's columns (undefined is dropped by
 // pickColumns; null clears a value)
@@ -38,6 +49,8 @@ const activityBody = (row) => ({
   securityID: row.securityID,
   activityQuantity: row.shares,
   activityPrice: row.price,
+  activitySplitNew: row.splitNew,
+  activitySplitOld: row.splitOld,
   activityFee: row.fee,
   activityNativeAmount: row.fillAmount,
   activityFillTime: row.fillTime,
@@ -49,6 +62,8 @@ const activityBody = (row) => ({
 });
 
 const memo = z.string().max(255);
+// One number of a split's ratio
+const splitShares = z.number().int().min(1).max(10000);
 
 const newActivity = z.object({
   portfolioAccountID: rowID("portfolioAccountID"),
@@ -57,6 +72,8 @@ const newActivity = z.object({
   securityID: rowID("securityID").optional(),
   shares: z.number().positive().optional(),
   price: z.number().positive().optional(),
+  splitNew: splitShares.optional(),
+  splitOld: splitShares.optional(),
   fee: z.number().min(0).optional(),
   amount: z.number().optional(),
   fillAmount: z.number().positive().optional(),
@@ -90,13 +107,13 @@ module.exports = [
     name: "create_portfolio_activities",
     description:
       "Adds 1 to 100 Portfolio activities (buys, sells, deposits, " +
-      "withdrawals, dividends), all or nothing, as one change the user " +
-      "approves and can undo in one step. Use it for a single trade and for " +
-      "a pasted or attached broker statement. " +
+      "withdrawals, dividends, splits), all or nothing, as one change the " +
+      "user approves and can undo in one step. Use it for a single trade and " +
+      "for a pasted or attached broker statement. " +
       AMOUNTS +
       "Rows may come in any order, since the share count is checked once all " +
-      "are in. On one day, buys count before sales unless fillTime says " +
-      "otherwise. Returns activityIDs in the order sent.",
+      "are in. On one day a split counts first, then buys before sales " +
+      "unless fillTime says otherwise. Returns activityIDs in the order sent.",
     input: z.object({
       summary,
       activities: z.array(newActivity).min(1).max(100),
@@ -132,6 +149,8 @@ module.exports = [
       securityID: rowID("securityID").optional(),
       shares: z.number().positive().optional(),
       price: z.number().positive().optional(),
+      splitNew: splitShares.optional(),
+      splitOld: splitShares.optional(),
       fee: z.number().min(0).nullable().optional(),
       amount: z.number().nullable().optional(),
       fillAmount: z.number().positive().nullable().optional(),
@@ -161,7 +180,8 @@ module.exports = [
     description:
       "Deletes 1 to 100 Portfolio activities, all or nothing, as one step " +
       "the user can undo. Refused when a later sale would then sell more " +
-      "shares than are held, unless that sale is deleted too. activityIDs " +
+      "shares than are held, or a later split have none to split, unless " +
+      "that one is deleted too. activityIDs " +
       "come from list_portfolio_activity; a row with fromBudget has none and " +
       "is deleted with delete_transaction.",
     input: z.object({

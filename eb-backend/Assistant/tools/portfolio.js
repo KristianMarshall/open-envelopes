@@ -10,7 +10,14 @@ const { portfolioFunding } = require("../../db/queries");
 const { search } = require("../../Services/prices.service");
 const { z, isoDate, rowID, limit } = require("./schemas");
 
-const ACTIVITY_TYPES = ["buy", "sell", "deposit", "withdrawal", "dividend"];
+const ACTIVITY_TYPES = [
+  "buy",
+  "sell",
+  "deposit",
+  "withdrawal",
+  "dividend",
+  "split",
+];
 // The most points portfolio_value_history returns
 const MAX_POINTS = 400;
 
@@ -43,6 +50,8 @@ const activityRow = (accountNames) => (row) => ({
   symbol: row.securitySymbol,
   shares: row.activityQuantity,
   price: row.activityPrice,
+  splitNew: row.activitySplitNew,
+  splitOld: row.activitySplitOld,
   fee: row.activityFee,
   fillAmount: row.activityNativeAmount,
   fillTime: row.activityFillTime,
@@ -87,7 +96,11 @@ module.exports = [
       "as a fraction). " +
       INCOMPLETE +
       "pricesAt is the newest saved price's date. Holdings are valued from " +
-      "saved prices; refresh_portfolio_prices fetches new ones.",
+      "saved prices; refresh_portfolio_prices fetches new ones. splitHints " +
+      "are stock splits Yahoo lists for a security an account held, that the " +
+      "account has no Split activity for (portfolioAccountID, securityID, " +
+      "symbol, splitDate, splitNew new shares for splitOld old): its value is " +
+      "too low from splitDate until one is added.",
     input: z.object({
       date: isoDate("date").optional(),
       portfolioAccountID: rowID("portfolioAccountID").optional(),
@@ -103,6 +116,7 @@ module.exports = [
         pricesAt: snapshot.pricesAt,
         accounts,
         holdings: ofAccount(snapshot.holdings, portfolioAccountID),
+        splitHints: ofAccount(snapshot.splitHints, portfolioAccountID),
       };
     },
   },
@@ -110,10 +124,11 @@ module.exports = [
     name: "list_portfolio_activity",
     description:
       "The Portfolio's activity log, newest first: buys, sells, deposits, " +
-      "withdrawals and dividends. All filters are optional and combine with " +
-      "AND. amount is signed CAD (buys and withdrawals negative); shares, " +
-      "price, fee and fillAmount are in the security's currency; usdCadRate " +
-      "is a USD trade's rate. A row with fromBudget comes from the account's " +
+      "withdrawals, dividends and splits. All filters are optional and " +
+      "combine with AND. amount is signed CAD (buys and withdrawals " +
+      "negative; a split has none); shares, price, fee and fillAmount are in " +
+      "the security's currency; usdCadRate is a USD trade's rate; a split has " +
+      "splitNew new shares for splitOld old. A row with fromBudget comes from the account's " +
       "funding envelope: its activityID is null and it can't be changed " +
       "here, only as the budget transaction transactionID. Returns rows (at " +
       "most limit) and matched (how many matched in all).",

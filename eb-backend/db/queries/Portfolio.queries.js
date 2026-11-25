@@ -12,6 +12,7 @@ const {
   amount,
   flag,
   text,
+  integer,
   nullable,
 } = require("../../utils/pickColumns");
 const {
@@ -20,6 +21,7 @@ const {
   portfolioAt,
   marketOn,
   valueHistory,
+  splitHints,
   signedAmount,
   tradeAmount,
   rateFromAmount,
@@ -34,7 +36,16 @@ const {
   transactionWrapper,
 } = require("../db");
 
-const ACTIVITY_TYPES = ["deposit", "withdrawal", "buy", "sell", "dividend"];
+const ACTIVITY_TYPES = [
+  "deposit",
+  "withdrawal",
+  "buy",
+  "sell",
+  "dividend",
+  "split",
+];
+// The largest number in a split's ratio (SMALLINT UNSIGNED, migration 025)
+const MAX_SPLIT_SHARES = 10000;
 const CURRENCIES = ["CAD", "USD"];
 const SYMBOL_PATTERN = /^[A-Za-z0-9.^=-]{1,20}$/;
 const FILL_TIME_PATTERN =
@@ -97,7 +108,7 @@ const securityColumns = {
   securityType: nullable(text(32)),
 };
 
-// The digits match the columns in migration 021
+// The digits match the columns in migration 021, the split's in 025
 const activityColumns = {
   portfolioAccountID: id,
   activityDate: date,
@@ -105,6 +116,8 @@ const activityColumns = {
   securityID: nullable(id),
   activityQuantity: nullable(decimal(12, 6)),
   activityPrice: nullable(decimal(10, 4)),
+  activitySplitNew: nullable(integer(1, MAX_SPLIT_SHARES)),
+  activitySplitOld: nullable(integer(1, MAX_SPLIT_SHARES)),
   activityFee: nullable(decimal(8, 2)),
   activityNativeAmount: nullable(decimal(10, 4)),
   activityFillTime: nullable(fillTime),
@@ -147,6 +160,18 @@ function readAccounts(connection) {
 /** The saved securities, by symbol. */
 function readSecurities() {
   return querySql("SELECT * FROM security ORDER BY securitySymbol;");
+}
+
+/** The splits Yahoo listed up to `date`, with their security's symbol. */
+function readSplits(date) {
+  return querySql(
+    `SELECT p.securityID, s.securitySymbol, p.splitDate, p.splitNew, p.splitOld
+     FROM securitySplit p
+     JOIN security s ON s.securityID = p.securityID
+     WHERE p.splitDate <= ?
+     ORDER BY p.splitDate, s.securitySymbol;`,
+    [date]
+  );
 }
 
 /**
@@ -386,7 +411,9 @@ async function saveSecurity(body, source) {
 // --- Activities -------------------------------------------------------------
 
 const isTrade = (type) => type === "buy" || type === "sell";
-const usesSecurity = (type) => isTrade(type) || type === "dividend";
+const isSplit = (type) => type === "split";
+const usesSecurity = (type) =>
+  isTrade(type) || type === "dividend" || isSplit(type);
 
 // What only a buy or sell has
 const TRADE_FIELDS = [
@@ -397,6 +424,8 @@ const TRADE_FIELDS = [
   "activityFillTime",
   "activityConversionRate",
 ];
+// What only a split has: its ratio, new shares for old
+const SPLIT_FIELDS = ["activitySplitNew", "activitySplitOld"];
 
 /** Checks the fill time and booking date against the activity date. */
 function checkDates(activity) {
@@ -407,14 +436,31 @@ function checkDates(activity) {
     throw new ApiError(400, "Settlement date cannot precede the activity date.");
 }
 
-/** Sets to null the fields the activity's type doesn't use. */
+/**
+ * Sets to null the fields the activity's type doesn't use. A split has only
+ * its security, ratio and memo: no cash, so no amount or settlement date.
+ */
 function clearUnusedFields(activity) {
   const type = activity.activityType;
   if (!isTrade(type)) for (const field of TRADE_FIELDS) activity[field] = null;
-  if (!usesSecurity(type)) {
-    activity.securityID = null;
-    activity.activityConversionMemo = null;
+  if (!isSplit(type)) for (const field of SPLIT_FIELDS) activity[field] = null;
+  if (!usesSecurity(type)) activity.securityID = null;
+  if (!usesSecurity(type) || isSplit(type)) activity.activityConversionMemo = null;
+  if (isSplit(type)) {
+    activity.activityAmount = null;
+    activity.activityBookingDate = null;
   }
+}
+
+/** Checks a split's ratio: both numbers, and not the same. */
+function checkSplitRatio(activity) {
+  if (!isSplit(activity.activityType)) return;
+  const { activitySplitNew: newShares, activitySplitOld: oldShares } = activity;
+  if (newShares == null || oldShares == null || newShares === oldShares)
+    throw new ApiError(
+      400,
+      "Enter the split's ratio, new shares for old, such as 2 for 1."
+    );
 }
 
 /** Checks shares, price, fee, fill amount and rate. */
@@ -554,13 +600,14 @@ const amountReworked = (activity, fields, stored) =>
 
 /**
  * Sets the CAD amount, with the sign its type gives it. Deposits,
- * withdrawals and dividends need one typed. On a trade, whichever was
- * changed decides the other: a typed amount works out the rate (USD) or the
- * fee (CAD); otherwise the amount is worked out from the fill, fee and rate.
- * `stored` is the row before this request (none for a new one).
+ * withdrawals and dividends need one typed; a split has none. On a trade,
+ * whichever was changed decides the other: a typed amount works out the rate
+ * (USD) or the fee (CAD); otherwise the amount is worked out from the fill,
+ * fee and rate. `stored` is the row before this request (none for a new one).
  */
 function setAmount(activity, fields, stored, currency) {
   const type = activity.activityType;
+  if (isSplit(type)) return;
   if (!isTrade(type)) {
     activity.activityAmount = signedChecked(type, activity.activityAmount);
     return;
@@ -591,6 +638,7 @@ async function prepareActivity(activity, fields, stored, connection) {
   clearUnusedFields(activity);
   const currency = await securityCurrency(activity, connection);
   checkTradeNumbers(activity);
+  checkSplitRatio(activity);
   if (isTrade(activity.activityType))
     await setTradeRate(activity, fields, currency, connection);
   setAmount(activity, fields, stored, currency);
@@ -635,9 +683,9 @@ async function lockAccounts(connection) {
 
 /**
  * Replays an account's ledger, which throws when a sale is for more shares
- * than were held on its date.
+ * than were held on its date, or a split is of a security not held then.
  */
-function checkSalesCovered(activities) {
+function checkSharesCovered(activities) {
   portfolioAt(activities, "9999-12-31");
 }
 
@@ -706,7 +754,7 @@ async function createActivities(bodies, source) {
       );
     const touched = new Set(rows.map((row) => row.fields.portfolioAccountID));
     for (const accountID of touched)
-      checkSalesCovered(await readActivities(accountID, connection));
+      checkSharesCovered(await readActivities(accountID, connection));
   });
   return activityIDs;
 }
@@ -757,14 +805,14 @@ async function saveActivity(body, source, isNew) {
       existing.portfolioAccountID,
     ]);
     for (const accountID of touched)
-      checkSalesCovered(await readActivities(accountID, connection));
+      checkSharesCovered(await readActivities(accountID, connection));
   });
   return readActivity(activityID);
 }
 
 /**
  * Deletes activities, all or none. The ledgers are replayed without them
- * first, so a buy that a later sale needs can't be deleted.
+ * first, so a buy that a later sale or split needs can't be deleted.
  *
  * @param {number[]} activityIDs - Validated IDs.
  */
@@ -776,7 +824,7 @@ async function deleteActivities(activityIDs, source) {
   );
   for (const accountID of new Set(rows.map((row) => row.portfolioAccountID))) {
     const activities = await readActivities(accountID);
-    checkSalesCovered(
+    checkSharesCovered(
       activities.filter((activity) => !deleted.has(activity.activityID))
     );
   }
@@ -901,18 +949,29 @@ function historyRows(accounts, activities, date, market) {
 
 /**
  * Everything the Portfolio page shows on `date`, from saved prices only:
- * `{ date, accounts, securities, activities, holdings, history, pricesAt }`.
- * `pricesAt` is the newest saved price's date.
+ * `{ date, accounts, securities, activities, holdings, history, pricesAt,
+ * splitHints }`. `pricesAt` is the newest saved price's date; `splitHints`
+ * are the splits Yahoo listed up to `date` that an account held shares for
+ * and has no Split activity for (see splitHints in utils/portfolio.js).
  */
 async function snapshot(date) {
-  const [accounts, activities, market, securities] = await Promise.all([
-    readAccounts(),
-    readActivities(null),
-    loadMarketData(date),
-    readSecurities(),
-  ]);
+  const [accounts, activities, market, securities, splits] = await Promise.all(
+    [
+      readAccounts(),
+      readActivities(null),
+      loadMarketData(date),
+      readSecurities(),
+      readSplits(date),
+    ]
+  );
   const byAccount = Map.groupBy(activities, (row) => row.portfolioAccountID);
   const bySecurity = new Map(securities.map((row) => [row.securityID, row]));
+  const accountActivities = new Map(
+    accounts.map((account) => [
+      account.portfolioAccountID,
+      byAccount.get(account.portfolioAccountID) ?? [],
+    ])
+  );
 
   const summaries = accounts.map((account) =>
     accountSummary(
@@ -931,6 +990,7 @@ async function snapshot(date) {
     holdings: summaries.flatMap((summary) => summary.holdings),
     history: historyRows(accounts, activities, date, market),
     pricesAt: market.prices.at(-1)?.priceDate ?? null,
+    splitHints: splitHints(splits, accountActivities),
   };
 }
 

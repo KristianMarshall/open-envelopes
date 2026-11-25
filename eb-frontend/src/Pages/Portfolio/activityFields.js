@@ -1,25 +1,31 @@
 // What the activity types are, which fields each one uses, the rules for a
 // trade's CAD amount and the rate or fee a typed amount works out to (the
 // API applies the same ones when it saves), what a trade being edited inline
-// shows as its fields change, and how the phone dialog's form (text fields
-// and dates) becomes an activity row. The API checks every value, so the
-// form only reads the numbers and says what is missing to pick.
+// shows as its fields change, how a split's ratio is typed and shown, and
+// how the phone dialog's form (text fields and dates) becomes an activity
+// row. The API checks every value, so the form only reads the numbers and
+// says what is missing to pick.
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 import { dateFieldsFrom } from "./activityDateTime";
 
-/** The five kinds of activity, with the chip's colour */
+/** The six kinds of activity, with the chip's colour */
 export const ACTIVITY_TYPES = {
   buy: { label: "Buy", color: "primary" },
   sell: { label: "Sell", color: "warning" },
   deposit: { label: "Deposit", color: "success" },
   withdrawal: { label: "Withdrawal", color: "default" },
   dividend: { label: "Dividend", color: "info" },
+  split: { label: "Split", color: "secondary" },
 };
 
 export const isTrade = (type) => type === "buy" || type === "sell";
-export const usesSecurity = (type) => isTrade(type) || type === "dividend";
+export const isSplit = (type) => type === "split";
+export const usesSecurity = (type) =>
+  isTrade(type) || type === "dividend" || isSplit(type);
 
-// What only a buy or sell has, and what only an activity with a security has
+// What only a buy or sell has, what only a split has (its ratio, and the
+// grid's Ratio column showing it), and what only an activity with a
+// security has
 const TRADE_FIELDS = [
   "activityQuantity",
   "activityPrice",
@@ -28,14 +34,50 @@ const TRADE_FIELDS = [
   "activityFillTime",
   "activityNativeAmount",
 ];
+const SPLIT_FIELDS = ["activitySplitNew", "activitySplitOld", "splitRatio"];
 const SECURITY_FIELDS = ["securityID", "activityConversionMemo"];
+// A split has no cash, so none of these
+const CASH_FIELDS = [
+  "activityAmount",
+  "activityBookingDate",
+  "activityConversionMemo",
+];
 
 /** Whether an activity of `type` uses `field` (the API clears the others) */
 export function usesField(type, field) {
   if (TRADE_FIELDS.includes(field)) return isTrade(type);
+  if (SPLIT_FIELDS.includes(field)) return isSplit(type);
+  if (isSplit(type) && CASH_FIELDS.includes(field)) return false;
   if (SECURITY_FIELDS.includes(field)) return usesSecurity(type);
   return true;
 }
+
+// The largest number in a split's ratio, as the API allows
+const MAX_SPLIT_SHARES = 10000;
+
+/**
+ * A split's ratio typed as "2:1", "2 for 1", "2/1" or "1:10" (new shares for
+ * old), as `{ activitySplitNew, activitySplitOld }`; null when it isn't two
+ * different whole numbers from 1 to 10000.
+ */
+export function parseSplitRatio(text) {
+  const match = /^\s*(\d+)\s*(?::|\/|for)\s*(\d+)\s*$/i.exec(String(text ?? ""));
+  if (!match) return null;
+  const [newShares, oldShares] = [Number(match[1]), Number(match[2])];
+  const valid = (number) => number >= 1 && number <= MAX_SPLIT_SHARES;
+  if (!valid(newShares) || !valid(oldShares) || newShares === oldShares)
+    return null;
+  return { activitySplitNew: newShares, activitySplitOld: oldShares };
+}
+
+/** A split's ratio as people say it: "2 for 1"; empty without one */
+export const splitRatioText = (row) =>
+  row?.activitySplitNew && row?.activitySplitOld
+    ? `${row.activitySplitNew} for ${row.activitySplitOld}`
+    : "";
+
+export const SPLIT_RATIO_HELP =
+  "New shares for old: 2:1, or 1:10 for a reverse split. Date it on the first day it trades split.";
 
 /**
  * An amount with the sign its type gives it: buys and withdrawals are debits
@@ -269,7 +311,12 @@ export function activityFromForm(fields, security, stored) {
   if (!fields.activityDate?.isValid)
     throw new Error("Enter a valid activity date.");
   if (usesSecurity(type) && !security) throw new Error("Choose a security.");
-  const amount = readNumber(fields.activityAmount, "Amount");
+  const ratio = isSplit(type) ? parseSplitRatio(fields.splitRatio) : null;
+  if (isSplit(type) && !ratio)
+    throw new Error("Enter the ratio, new shares for old, such as 2:1.");
+  const amount = usesField(type, "activityAmount")
+    ? readNumber(fields.activityAmount, "Amount")
+    : null;
   const booking = fields.activityBookingDate;
   const row = {
     portfolioAccountID: fields.portfolioAccountID,
@@ -278,6 +325,8 @@ export function activityFromForm(fields, security, stored) {
     securityID: security?.securityID ?? null,
     activityQuantity: readNumber(fields.activityQuantity, "Shares"),
     activityPrice: readNumber(fields.activityPrice, "Price"),
+    activitySplitNew: ratio?.activitySplitNew ?? null,
+    activitySplitOld: ratio?.activitySplitOld ?? null,
     activityFee: readNumber(fields.activityFee, "Fee"),
     activityConversionRate: readNumber(
       fields.activityConversionRate,

@@ -3090,6 +3090,30 @@ test.describe("portfolio ledger and Net Worth link", { tag: "@portfolio" }, () =
 // The Portfolio's activity grid, through the page: a buy added inline and
 // undone, selected rows deleted in one request, and the phone's dialog. They
 // leave the data as they found it (the rows they add are deleted again).
+// Saves SPLT.TO (the mock price source's one split: 2 for 1 on Dec 1),
+// buys 10 of it in the TFSA on Nov 15 at $160, and refreshes the prices:
+// the backfill from a week before the buy saves the split, so the
+// Portfolio's note points it out. A refresh that isn't forced leaves the
+// seeded securities alone. Returns the buy's ID.
+async function addSplitSecurityBuy(page) {
+  const today = TEST_NOW.slice(0, 10);
+  const security = await page.request.post("/api/portfolio/securities", {
+    data: { securitySymbol: "SPLT.TO", securityName: "Split Test Fund", securityCurrency: "CAD" },
+  });
+  expect(security.ok(), await security.text()).toBe(true);
+  const { securityID } = await security.json();
+  const bought = await page.request.post("/api/portfolio/activity", {
+    data: { portfolioAccountID: 1, activityDate: "2022-11-15", activityType: "buy", securityID, activityQuantity: 10, activityPrice: 160, today },
+  });
+  expect(bought.ok(), await bought.text()).toBe(true);
+  const refreshed = await page.request.post("/api/portfolio/refresh", { data: { date: today, force: false } });
+  expect(await refreshed.json()).toEqual({ failed: [] });
+  expect((await getJson(page, "portfolio")).splitHints).toEqual([
+    { portfolioAccountID: 1, securityID, symbol: "SPLT.TO", splitDate: "2022-12-01", splitNew: 2, splitOld: 1 },
+  ]);
+  return (await bought.json()).activityID;
+}
+
 test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
   const today = TEST_NOW.slice(0, 10);
   const activities = async (page) => (await getJson(page, "portfolio")).activities;
@@ -3169,7 +3193,7 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     // its row ID.)
     const rowID = await addedRow.getAttribute("data-id");
     const editedRow = page.locator(`[role="row"][data-id="${rowID}"]`);
-    await editedRow.getByRole("gridcell").nth(5).dblclick();
+    await editedRow.locator('[data-field="activityQuantity"]').dblclick();
     await editedRow.locator('[data-field="activityQuantity"] input').fill("12");
     const request = page.waitForRequest((r) => r.method() === "PATCH" && new URL(r.url()).pathname === "/api/portfolio/activity");
     const patched = waitForApi(page, "PATCH", "portfolio/activity");
@@ -3396,6 +3420,60 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     expect(await (await created).json()).toMatchObject({ securitySymbol: "HANDMADE", securityCurrency: "CAD" });
     await expect(dialog).toHaveCount(0);
     await expect(symbol).toHaveValue("HANDMADE");
+  });
+
+  // SPLT.TO is the mock price source's one split: 2 for 1 on Dec 1, its
+  // closes 160 before it and 80 from then (Services/prices.service.js). The
+  // test removes its activities again; the security and its prices stay.
+  test("a split Yahoo lists is pointed out, added from the note, undone and redone", async ({ page }, testInfo) => {
+    test.slow();
+    const buyID = await addSplitSecurityBuy(page);
+    const holding = async () =>
+      (await getJson(page, "portfolio")).holdings.find((row) => row.symbol === "SPLT.TO" && row.portfolioAccountID === 1);
+    // Without the split, 10 shares at the post-split price: half the value
+    expect(await holding()).toMatchObject({ shares: 10, price: 80, value: 800, cost: 1600 });
+
+    await page.goto("/portfolio");
+    const note = page.getByRole("alert").filter({ hasText: "Yahoo lists a 2-for-1 split of SPLT.TO" });
+    await expect(note).toHaveText(/on Dec 1, and TFSA has no Split for it\. Its value is off from that date until you add it\./);
+    await page.screenshot({ path: testInfo.outputPath("split-note-desktop.png"), fullPage: true });
+
+    // Add split opens the Activity tab with the Split filled in, in edit mode
+    await note.getByRole("button", { name: "Add split" }).click();
+    await expect(page).toHaveURL(/tab=activity/);
+    const added = dataRows(page).first();
+    await expect(added.locator('[data-field="activityType"]')).toContainText("Split");
+    await expect(added.locator('[data-field="splitRatio"] input')).toHaveValue("2 for 1");
+    await expect(added.getByRole("combobox", { name: "Symbol" })).toHaveValue("SPLT.TO");
+    await added.locator('[data-field="activityMemo"] input').fill("From the note");
+    const created = waitForApi(page, "POST", "portfolio/activity");
+    await page.keyboard.press("Enter");
+    const saved = await (await created).json();
+    expect(saved).toMatchObject({
+      portfolioAccountID: 1,
+      activityDate: "2022-12-01",
+      activityType: "split",
+      securitySymbol: "SPLT.TO",
+      activitySplitNew: 2,
+      activitySplitOld: 1,
+      activityAmount: null,
+      activityMemo: "From the note",
+    });
+    const splitRow = dataRows(page).filter({ hasText: "From the note" });
+    await expect(splitRow.locator('[data-field="splitRatio"]')).toHaveText("2 for 1");
+    await expect(splitRow.locator('[data-field="activityAmount"]')).toHaveText("");
+    await expect(note).toHaveCount(0);
+    // The shares double, the cost stays and the value is whole again
+    expect(await holding()).toMatchObject({ shares: 20, price: 80, value: 1600, cost: 1600, avgCost: 80 });
+
+    await undoRedo(page, "Undo", "DELETE", "portfolio/activity");
+    await expect(note).toBeVisible();
+    await undoRedo(page, "Redo", "POST", "portfolio/activity");
+    await expect(note).toHaveCount(0);
+
+    // The split needs the buy: deleting both at once is fine
+    await deleteByAPI(page, [saved.activityID, buyID]);
+    expect((await getJson(page, "portfolio")).splitHints).toEqual([]);
   });
 
   test.describe("refused saves", () => {
@@ -3710,6 +3788,47 @@ test.describe("portfolio activity list view on a phone", { tag: "@portfolio" }, 
     await undoRedo(page, "Redo", "DELETE", "portfolio/activity");
     await expect(added).toHaveCount(0);
     expect(await apiActivities(page)).toEqual(before);
+  });
+
+  test("a split note's Add split opens the dialog filled in", async ({ page }, testInfo) => {
+    test.slow();
+    const buyID = await addSplitSecurityBuy(page);
+    await page.goto("/portfolio");
+    const note = page.getByRole("alert").filter({ hasText: "Yahoo lists a 2-for-1 split of SPLT.TO" });
+    await expect(note.getByRole("button", { name: "Add split" })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("split-note-cover.png"), fullPage: true });
+
+    await note.getByRole("button", { name: "Add split" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Add activity" });
+    await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveText("Split");
+    await expect(dialog.getByRole("textbox", { name: "Ratio" })).toHaveValue("2 for 1");
+    // A split has no shares, amount or optional fields
+    await expect(dialog.getByRole("textbox", { name: "Shares" })).toHaveCount(0);
+    await expect(dialog.getByRole("textbox", { name: "Amount (CAD)" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "More fields" })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("split-dialog-cover.png") });
+
+    // A ratio it can't read is refused before anything is sent
+    await dialog.getByRole("textbox", { name: "Ratio" }).fill("2");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await expect(dialog.getByRole("alert")).toContainText("Enter the ratio, new shares for old");
+    await dialog.getByRole("textbox", { name: "Ratio" }).fill("2:1");
+    const created = waitForApi(page, "POST", "portfolio/activity");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const saved = await (await created).json();
+    expect(saved).toMatchObject({ activityType: "split", activityDate: "2022-12-01", activitySplitNew: 2, activitySplitOld: 1 });
+    await expect(dialog).toBeHidden();
+    await expect(note).toHaveCount(0);
+
+    // Its card shows the ratio and no amount
+    const added = card(page, saved.activityID);
+    await expect(added).toContainText("Split SPLT.TO");
+    await expect(added).toContainText("Dec 1 · TFSA · 2 for 1");
+
+    const removed = await page.request.delete("/api/portfolio/activity", {
+      data: { ids: [saved.activityID, buyID], today: TEST_NOW.slice(0, 10) },
+    });
+    expect(removed.ok()).toBe(true);
   });
 });
 
@@ -6892,6 +7011,30 @@ test.describe("assistant portfolio tools", { tag: ["@assistant", "@portfolio"] }
 
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(rowOf(page, added.activityID)).toHaveCount(0);
+  });
+
+  test("a split is a split activity, and its undo puts the shares back", async ({ page }) => {
+    await openWithPanel(page, "/portfolio?tab=activity");
+    const shares = async () =>
+      (await getJson(page, "portfolio")).holdings.find((row) => row.symbol === "XEQT.TO" && row.portfolioAccountID === 1).shares;
+    const before = await shares();
+
+    // The seed has no split Yahoo lists
+    await ask(page, "check splits");
+    await expect(panel(page).getByText("Yahoo lists 0 split(s) you haven't entered.")).toBeVisible();
+
+    await ask(page, "split xeqt 2 for 1");
+    await expect(panel(page).getByText("Split XEQT.TO 2 for 1 in the TFSA", { exact: true })).toBeVisible();
+    await approve(page);
+    const [split] = (await activities(page)).filter((row) => row.activityType === "split");
+    expect(split).toMatchObject({ securitySymbol: "XEQT.TO", activitySplitNew: 2, activitySplitOld: 1, activityAmount: null });
+    await expect(rowOf(page, split.activityID).locator('[data-field="splitRatio"]')).toHaveText("2 for 1");
+    expect(await shares()).toBe(before * 2);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, "Undid: add portfolio activity");
+    await expect(rowOf(page, split.activityID)).toHaveCount(0);
+    expect(await shares()).toBe(before);
   });
 
   test("a denied trade changes nothing", async ({ page }) => {

@@ -1,5 +1,5 @@
-// The activity grid's columns: Date, Account, Type, Symbol, Shares, Price,
-// Fee, USD/CAD, Amount (CAD) and Memo. A trade's rate, fee and amount are
+// The activity grid's columns: Date, Account, Type, Symbol, Ratio (a
+// split's), Shares, Price, Fee, USD/CAD, Amount (CAD) and Memo. A trade's rate, fee and amount are
 // settled by the API when it is saved (a typed amount works out the rate or
 // fee); the USD/CAD cell shows how far the rate is from the day's close.
 // While a row is edited, its amount and rate or fee follow each other
@@ -10,7 +10,12 @@
 // (`ActivityGrid`).
 import { dateColumn } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
-import { ACTIVITY_TYPES } from "./activityFields";
+import {
+  ACTIVITY_TYPES,
+  isSplit,
+  parseSplitRatio,
+  splitRatioText,
+} from "./activityFields";
 import { isBudgetRow } from "./budgetRows";
 import { ActivityTypeChip, BudgetChip, RateCell } from "./PortfolioCards";
 import {
@@ -146,6 +151,26 @@ export function activityColumns(
       renderEditCell: (params) => <SymbolEditCell {...params} />,
     },
     {
+      // A split's ratio, new shares for old: shown "2 for 1", typed "2:1"
+      // (or "2 for 1", "2/1"); blank on the other types
+      field: "splitRatio",
+      headerName: "Ratio",
+      width: 70,
+      editable: true,
+      valueGetter: (_value, row) => splitRatioText(row),
+      valueSetter: (value, row) => {
+        const ratio = parseSplitRatio(value);
+        return {
+          ...row,
+          activitySplitNew: ratio?.activitySplitNew ?? null,
+          activitySplitOld: ratio?.activitySplitOld ?? null,
+        };
+      },
+      // No preProcessEditCellProps: it would keep the row processing after
+      // every change, and MUI ignores Enter then (see TradeEditCell.jsx).
+      // Text that isn't a ratio is no ratio, which the API refuses on a split
+    },
+    {
       field: "activityQuantity",
       headerName: "Shares",
       type: "number",
@@ -157,7 +182,7 @@ export function activityColumns(
       field: "activityPrice",
       headerName: "Price",
       type: "number",
-      width: 110,
+      width: 100,
       editable: true,
       valueFormatter: ownCurrency,
     },
@@ -177,7 +202,7 @@ export function activityColumns(
       field: "activityConversionRate",
       headerName: "USD/CAD",
       type: "number",
-      width: 130,
+      width: 115,
       editable: true,
       valueFormatter: blankIfNull((rate) => rate.toFixed(4)),
       renderCell: (params) => <RateCell {...params} />,
@@ -187,9 +212,11 @@ export function activityColumns(
       field: "activityAmount",
       headerName: "Amount (CAD)",
       type: "number",
-      width: 130,
+      width: 120,
       editable: true,
-      valueFormatter: formatSignedCad,
+      // A split has no cash, so no amount (a dash would read as missing)
+      valueFormatter: (value, row) =>
+        isSplit(row.activityType) ? "" : formatSignedCad(value),
       cellClassName: signClass,
       renderEditCell: renderTradeEditCell,
     },
@@ -197,7 +224,7 @@ export function activityColumns(
       field: "activityMemo",
       headerName: "Memo",
       flex: 1,
-      minWidth: 150,
+      minWidth: 125,
       editable: true,
     },
     {

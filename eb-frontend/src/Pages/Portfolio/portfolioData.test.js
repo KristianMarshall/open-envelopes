@@ -2,11 +2,51 @@ import { expect, test } from "vitest";
 import {
   allocationSlices,
   holdingRowsOf,
+  incompleteReasons,
   onlyTabChanged,
   spanChange,
+  splitHintText,
+  splitRowOf,
   sumOrNull,
   totalRowOf,
 } from "./portfolioData";
+
+test("a split's missing amount doesn't make the figures incomplete", () => {
+  const split = { activityDate: "2022-12-01", activityType: "split", activityAmount: null };
+  expect(incompleteReasons([{ value: 1 }], [split], "2022-12-20")).toEqual([]);
+  const old = { activityDate: "2022-12-01", activityType: "buy", activityAmount: null };
+  expect(incompleteReasons([{ value: null }], [old], "2022-12-20")).toEqual([
+    "a saved price or exchange rate is missing",
+    "some activities have no CAD amount",
+  ]);
+  expect(incompleteReasons([], [old], "2022-11-30"), "not yet").toEqual([]);
+});
+
+const hint = {
+  portfolioAccountID: 1,
+  securityID: 4,
+  symbol: "AAPL",
+  splitDate: "2020-08-31",
+  splitNew: 4,
+  splitOld: 1,
+};
+
+test("a split hint says what Yahoo lists and which account has no Split", () => {
+  expect(splitHintText(hint, "TFSA")).toBe(
+    "Yahoo lists a 4-for-1 split of AAPL on Aug 31, 2020, and TFSA has no Split for it. Its value is off from that date until you add it.",
+  );
+});
+
+test("a split hint's Add split fills in the Split", () => {
+  expect(splitRowOf(hint)).toEqual({
+    portfolioAccountID: 1,
+    activityDate: "2020-08-31",
+    activityType: "split",
+    securityID: 4,
+    activitySplitNew: 4,
+    activitySplitOld: 1,
+  });
+});
 
 const accounts = [
   { portfolioAccountID: 1, cash: 100.1, pendingCash: 0.2 },

@@ -235,3 +235,48 @@ test("an attached image's /api URL becomes the backend's full URL", () => {
     url: expect.stringMatching(/^https?:\/\/.+\/api\/assistant\/attachments\/abc$/),
   });
 });
+
+/** The tool card a failed call becomes */
+const failedCard = (input, errorText) =>
+  toMuiMessages(
+    [
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-create_portfolio_activities",
+            toolCallId: "c9",
+            state: "output-error",
+            input,
+            errorText,
+          },
+        ],
+      },
+    ],
+    false,
+  )[0].parts[0].toolInvocation;
+
+test("a long tool error shows its first line, and the whole of it is with the arguments", () => {
+  const input = { summary: "Import 2 trades", activities: [{ type: "buy" }] };
+  const first = `Invalid input for tool create_portfolio_activities: Type validation failed: Value: ${JSON.stringify(input)}.`;
+  const errorText = `${first}\nError message: [\n  {\n    "code": "invalid_type"\n  }\n]`;
+  const card = failedCard(input, errorText);
+
+  expect(card.errorText).toBe(`${first.slice(0, 120)}…`);
+  expect(card.input).toBe(`${JSON.stringify(input, null, 2)}\n\n${errorText}`);
+  expect(card.toolName).toBe("Import 2 trades");
+});
+
+test("a short error shows as it is, and a broken call's raw input is kept", () => {
+  const short = failedCard({ summary: "Buy" }, "Choose a security.");
+  expect(short.errorText).toBe("Choose a security.");
+  expect(short.input).toEqual({ summary: "Buy" });
+
+  const twoLines = failedCard('{"activities": [', "Bad input.\nMore detail.");
+  expect(twoLines.errorText).toBe("Bad input.");
+  expect(twoLines.input).toBe('{"activities": [\n\nBad input.\nMore detail.');
+
+  const noInput = failedCard(undefined, "Bad input.\nMore detail.");
+  expect(noInput.input).toBe("Bad input.\nMore detail.");
+});

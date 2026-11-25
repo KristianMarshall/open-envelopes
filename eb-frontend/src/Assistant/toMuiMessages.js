@@ -4,7 +4,9 @@
 // `{ type: "tool", toolInvocation }` in MUI. A call that changes data carries
 // a `summary` argument (a sentence for the user): it is the card's whole
 // title, so the approval card says what will happen. A memory note (remember)
-// has no summary: its text follows the label instead.
+// has no summary: its text follows the label instead. A failed call shows
+// the first line of its error (cut at 120 characters); the whole error goes
+// into the collapsed Input section, after the arguments.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
 // which ChartPartRenderer draws; until its input has arrived it has no part.
 // A message's reasoning parts become one `data-reasoning` part holding their
@@ -28,6 +30,42 @@ const toolTitle = (toolName, input) => {
   return input.summary;
 };
 
+// The longest error a tool card shows under its title
+const MAX_ERROR_LENGTH = 120;
+
+/**
+ * A failed call's error for the card: its first line, cut short. A broken
+ * call's validation error is one very long line and a report after it.
+ */
+const errorLine = (errorText) => {
+  const line = (errorText.split("\n").find((text) => text.trim()) ?? "").trim();
+  return line.length > MAX_ERROR_LENGTH
+    ? `${line.slice(0, MAX_ERROR_LENGTH)}…`
+    : line;
+};
+
+/**
+ * The card's Input section for a failed call whose error was cut short: the
+ * arguments (as MUI formats them) and then the whole error, as one text,
+ * which MUI shows as it is
+ */
+const inputWithError = (input, errorText) => {
+  if (input === undefined) return errorText;
+  const args = typeof input === "string" ? input : JSON.stringify(input, null, 2);
+  return `${args}\n\n${errorText}`;
+};
+
+/**
+ * A long error is cut to its first line, and the whole text goes behind the
+ * Input section's arrow with the arguments
+ */
+function shortenedError(state, input, errorText) {
+  if (state !== "output-error" || !errorText) return { input, errorText };
+  const line = errorLine(errorText);
+  if (line === errorText.trim()) return { input, errorText };
+  return { input: inputWithError(input, errorText), errorText: line };
+}
+
 const toMuiPart = (part) => {
   if (part.type === "file" && part.url.startsWith("/api/")) {
     return { ...part, url: apiUrl(part.url.slice("/api/".length)) };
@@ -47,9 +85,8 @@ const toMuiPart = (part) => {
         toolCallId,
         toolName: toolTitle(toolName, input),
         state,
-        input,
+        ...shortenedError(state, input, errorText),
         output,
-        errorText,
         // The id Approve and Deny answer with (useChat's addToolApprovalResponse)
         approvalId: approval?.id,
       },

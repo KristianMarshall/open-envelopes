@@ -1,5 +1,5 @@
-// The Portfolio's activity log: buys, sells, deposits, withdrawals and
-// dividends. Edited inline like Envelope Transfer (undo, other sessions'
+// The Portfolio's activity log: buys, sells, deposits, withdrawals,
+// dividends and splits. Edited inline like Envelope Transfer (undo, other sessions'
 // changes, bulk delete); a phone shows cards (list view) and edits in a
 // full-screen dialog.
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -107,6 +107,8 @@ const isRowSelectable = ({ row }) => !isBudgetRow(row);
  * from the first of them), `accountID` the account the page shows (or null
  * for all), and `onChange(row)` runs after a save or delete so the page can
  * update its figures (and fetch prices for the row's security).
+ * `newActivity`, when set, is a new activity's fields to start editing (the
+ * page's Add split); `onNewActivityShown()` runs once it is.
  */
 export default function ActivityGrid({
   activities,
@@ -114,6 +116,8 @@ export default function ActivityGrid({
   securities,
   accountID,
   onChange,
+  newActivity,
+  onNewActivityShown,
 }) {
   const apiRef = useGridApiRef();
   const { revalidate } = useRevalidator();
@@ -210,7 +214,8 @@ export default function ActivityGrid({
       );
   }, [apiRef, usedFields]);
 
-  const addRow = () => {
+  // A new row in edit mode: a buy today, or the fields given
+  const addRow = (fields) => {
     const id = nextTempIDRef.current--;
     const account = accounts.find((item) => !item.portfolioAccountHidden);
     apiRef.current.setSortModel([{ field: "newRow", sort: "desc" }]);
@@ -221,10 +226,29 @@ export default function ActivityGrid({
         activityDate: DateTime.now().startOf("day"),
         portfolioAccountID: accountID ?? account?.portfolioAccountID,
         activityType: "buy",
+        ...fields,
         newRow: true,
       },
     ]);
     apiRef.current.startRowEditMode({ id });
+  };
+
+  // The page's Add split (its note about a split Yahoo lists): a new row
+  // filled in for the user to check and save, or on a phone the dialog,
+  // open until it closes (`editedRow` below)
+  useEffect(() => {
+    if (!newActivity || isListView) return;
+    addRow(newActivity);
+    onNewActivityShown();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request; addRow reads the latest props
+  }, [newActivity]);
+  const requestedRow =
+    isListView && newActivity ? { ...newActivity, newRow: true } : undefined;
+  // The dialog's row: one tapped or added, else the page's Add split
+  const editedRow = dialogRow !== undefined ? dialogRow : requestedRow;
+  const closeDialog = () => {
+    setDialogRow(undefined);
+    if (requestedRow) onNewActivityShown();
   };
 
   const deleteRow = async (row) => {
@@ -275,18 +299,18 @@ export default function ActivityGrid({
 
   // The phone's dialog: a new activity, or the fields that changed
   const saveFromDialog = async (fields) => {
-    if (dialogRow === null) {
+    if (editedRow === null || editedRow.newRow) {
       const saved = await savePortfolioActivity({ ...fields, newRow: true });
       apiRef.current.updateRows([saved]);
       history.recordSave(saved, { newRow: true });
       onChange(saved);
       return;
     }
-    const changes = activityChanges({ ...dialogRow, ...fields }, dialogRow);
+    const changes = activityChanges({ ...editedRow, ...fields }, editedRow);
     if (!hasChanges(changes)) return;
-    const saved = await savePortfolioActivity(dialogRow, changes);
+    const saved = await savePortfolioActivity(editedRow, changes);
     apiRef.current.updateRows([saved]);
-    history.recordSave(saved, dialogRow);
+    history.recordSave(saved, editedRow);
     onChange(saved);
   };
 
@@ -334,7 +358,7 @@ export default function ActivityGrid({
         slotProps={{
           toolbar: {
             isListView,
-            onAdd: isListView ? () => setDialogRow(null) : addRow,
+            onAdd: isListView ? () => setDialogRow(null) : () => addRow(),
             onDeleteSelected: (selected) =>
               deleteGridRows(selected, {
                 apiRef,
@@ -372,16 +396,20 @@ export default function ActivityGrid({
         {...assistantGridProps}
         {...gridProps}
       />
-      {dialogRow !== undefined && (
+      {editedRow !== undefined && (
         <ActivityEditDialog
-          row={dialogRow}
+          row={editedRow}
           accountID={accountID}
           accounts={accounts}
           securities={securities}
           onSave={saveFromDialog}
-          onDelete={dialogRow ? () => deleteRow(dialogRow) : undefined}
+          onDelete={
+            editedRow && !editedRow.newRow
+              ? () => deleteRow(editedRow)
+              : undefined
+          }
           onSecuritySaved={revalidate}
-          onClose={() => setDialogRow(undefined)}
+          onClose={closeDialog}
         />
       )}
     </>
