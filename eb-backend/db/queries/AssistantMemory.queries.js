@@ -1,11 +1,14 @@
-// The budget assistant's memory (table assistantMemory, migration 014): short
-// notes about how the user budgets, and the user's switch for memory
-// (user.userAssistantMemory). Every query is scoped to a user. These use
-// querySql, not the table* helpers: no page shows the table live, so no SSE
-// events are needed.
+// The budget assistant's memory (table assistantMemory, migrations 014 and
+// 026): short notes about the household's budget (memoryShared, every
+// member's assistant gets them) or about how one user wants help (their own),
+// and each user's switch for memory (user.userAssistantMemory). A user sees
+// and changes the household's notes and their own; another user's personal
+// note answers 404. These use querySql, not the table* helpers: no page shows
+// the table live, so no SSE events are needed.
 const ApiError = require("../../utils/ApiError");
 const { querySql } = require("../db");
-const { pickColumns, text } = require("../../utils/pickColumns");
+const { pickColumns, text, flag } = require("../../utils/pickColumns");
+const { toBoolean } = require("../../utils/common");
 
 const KINDS = ["preference", "decision", "goal", "fact"];
 const TEXT_MAX = 500;
@@ -20,45 +23,69 @@ const kind = (value, name) => {
 const noteText = (value, name) =>
   text(TEXT_MAX, { allowEmpty: false })(value, name).trim();
 
-/** A note from a request body or a tool's arguments (kind and text). */
+const shared = (value, name) => (toBoolean(flag(value, name)) ? 1 : 0);
+
+/**
+ * A note from a request body or a tool's arguments (kind, text and whether
+ * it is the household's; all three required for a new one).
+ */
 const memoryFromBody = (body, isNew) =>
   pickColumns(
     body,
-    { memoryKind: kind, memoryText: noteText },
-    { required: isNew ? ["memoryKind", "memoryText"] : [] },
+    { memoryKind: kind, memoryText: noteText, memoryShared: shared },
+    { required: isNew ? ["memoryKind", "memoryText", "memoryShared"] : [] },
   );
 
-const NOTE_COLUMNS = `memoryID, memoryKind, memoryText, memoryCreated,
-  memoryUpdated, memoryConversationID`;
+// The notes a user sees: the household's and their own
+const VISIBLE = "(m.memoryShared = 1 OR m.userID = ?)";
 
-/** The user's notes, newest first. */
-const listMemory = (userID) =>
-  querySql(
-    `SELECT ${NOTE_COLUMNS} FROM assistantMemory
-     WHERE userID = ? ORDER BY memoryCreated DESC, memoryID DESC;`,
-    [userID],
-  );
+// A note's columns for the user `?` (the first two placeholders): its author's
+// name (`addedBy`, null for a removed user), whether it is theirs, and the
+// conversation it came from only when it is theirs, since conversations are
+// private
+const NOTE_COLUMNS = `m.memoryID, m.memoryKind, m.memoryText, m.memoryShared,
+  m.memoryCreated, m.memoryUpdated, u.userEmail AS addedBy,
+  m.userID <=> ? AS mine,
+  IF(m.userID <=> ?, m.memoryConversationID, NULL) AS memoryConversationID`;
+
+const notesQuery = (where = "", limit = "") =>
+  `SELECT ${NOTE_COLUMNS}
+   FROM assistantMemory m LEFT JOIN user u ON u.userID = m.userID
+   WHERE ${VISIBLE} ${where}
+   ORDER BY m.memoryCreated DESC, m.memoryID DESC ${limit};`;
+
+const toNote = (row) => ({ ...row, memoryShared: Boolean(row.memoryShared), mine: Boolean(row.mine) });
+
+/** The notes the user sees, newest first. */
+const listMemory = async (userID) =>
+  (await querySql(notesQuery(), [userID, userID, userID])).map(toNote);
 
 async function createMemory(userID, row, conversationID = null) {
   const result = await querySql(
     `INSERT INTO assistantMemory
-      (userID, memoryKind, memoryText, memoryConversationID)
-     VALUES (?, ?, ?, ?);`,
-    [userID, row.memoryKind, row.memoryText, conversationID],
+      (userID, memoryShared, memoryKind, memoryText, memoryConversationID)
+     VALUES (?, ?, ?, ?, ?);`,
+    [userID, row.memoryShared, row.memoryKind, row.memoryText, conversationID],
   );
   return { memoryID: result.insertId };
 }
 
-/** Changes a note's kind and/or text; 400 with nothing to set, 404 for none. */
+/**
+ * Changes a note's kind, text and/or sharing; 400 with nothing to set, 404
+ * for a note the user doesn't see. A note made personal becomes the caller's:
+ * otherwise another member's household note would go back to its author and
+ * a removed user's to nobody.
+ */
 async function updateMemory(userID, memoryID, row) {
-  const columns = Object.keys(row);
-  if (columns.length === 0) throw new ApiError(400, "Nothing to update.");
+  if (Object.keys(row).length === 0) throw new ApiError(400, "Nothing to update.");
+  const set = row.memoryShared === 0 ? { ...row, userID } : row;
+  const columns = Object.keys(set);
   const result = await querySql(
-    `UPDATE assistantMemory
-     SET ${columns.map((column) => `${column} = ?`).join(", ")},
-       memoryUpdated = CURRENT_TIMESTAMP
-     WHERE userID = ? AND memoryID = ?;`,
-    [...columns.map((column) => row[column]), userID, memoryID],
+    `UPDATE assistantMemory m
+     SET ${columns.map((column) => `m.${column} = ?`).join(", ")},
+       m.memoryUpdated = CURRENT_TIMESTAMP
+     WHERE m.memoryID = ? AND ${VISIBLE};`,
+    [...columns.map((column) => set[column]), memoryID, userID],
   );
   if (result.affectedRows === 0)
     throw new ApiError(404, "That note doesn't exist.");
@@ -67,8 +94,8 @@ async function updateMemory(userID, memoryID, row) {
 
 async function deleteMemory(userID, memoryID) {
   const result = await querySql(
-    `DELETE FROM assistantMemory WHERE userID = ? AND memoryID = ?;`,
-    [userID, memoryID],
+    `DELETE m FROM assistantMemory m WHERE m.memoryID = ? AND ${VISIBLE};`,
+    [memoryID, userID],
   );
   if (result.affectedRows === 0)
     throw new ApiError(404, "That note doesn't exist.");
@@ -103,8 +130,9 @@ const likePatterns = (query) =>
     .map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
 
 /**
- * Notes, and saved conversations' titles and summaries, that hold any word of
- * `query` (plain LIKE); the newest first. No words gives the newest.
+ * The notes the user sees, and the titles and summaries of their own saved
+ * conversations, that hold any word of `query` (plain LIKE); the newest
+ * first. No words gives the newest.
  */
 async function searchMemory(userID, query) {
   const patterns = likePatterns(query);
@@ -116,13 +144,11 @@ async function searchMemory(userID, query) {
           .join(" OR ")})`;
   const params = (columns) =>
     patterns.flatMap((pattern) => columns.map(() => pattern));
-  const noteColumns = ["memoryText"];
+  const noteColumns = ["m.memoryText"];
   const conversationColumns = ["conversationTitle", "conversationSummary"];
   const notes = await querySql(
-    `SELECT ${NOTE_COLUMNS} FROM assistantMemory
-     WHERE userID = ? ${where(noteColumns)}
-     ORDER BY memoryCreated DESC, memoryID DESC LIMIT ${SEARCH_LIMIT};`,
-    [userID, ...params(noteColumns)],
+    notesQuery(where(noteColumns), `LIMIT ${SEARCH_LIMIT}`),
+    [userID, userID, userID, ...params(noteColumns)],
   );
   const conversations = await querySql(
     `SELECT conversationID AS id, conversationTitle AS title,
@@ -132,7 +158,7 @@ async function searchMemory(userID, query) {
      ORDER BY conversationUpdated DESC LIMIT ${SEARCH_LIMIT};`,
     [userID, ...params(conversationColumns)],
   );
-  return { notes, conversations };
+  return { notes: notes.map(toNote), conversations };
 }
 
 module.exports = {

@@ -193,6 +193,12 @@ router.post(
     );
 
     const approval = await userTable.getAssistantApproval(req.user.userID);
+    // Who is talking, and everyone who shares the budget
+    const users = await userTable.listUsers(userID);
+    const household = {
+      speaker: users.find((user) => user.you)?.userEmail,
+      members: users.map((user) => user.userEmail),
+    };
     // A long chat: the newest messages, and the saved summary of the rest
     const history = newestMessages(validated.data);
     const earlier = history.leftOut
@@ -200,7 +206,7 @@ router.post(
       : undefined;
     const result = streamText({
       ...modelSettings(model),
-      system: systemPrompt(date, approval, notes, earlier),
+      system: systemPrompt({ today: date, approval, household, notes, earlier }),
       // Without a failed reply's unanswered reasoning (Assistant/modelHistory.js)
       messages: await convertToModelMessages(
         withModelImages(historyForModel(history.messages), loadedImages, model.vision),

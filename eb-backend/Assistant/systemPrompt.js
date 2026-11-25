@@ -1,10 +1,16 @@
 // The assistant's system prompt. `today` is the user's local date (yyyy-MM-dd);
 // `approval` is the user's setting ("ask": every change waits for Approve,
-// "allow": changes run at once); `memoryNotes` is the user's notes (newest
-// first), or undefined when the user has memory switched off; `earlier` is
-// set when older messages of a long chat were left out: `{ summary }`, the
-// saved summary of the chat or null.
+// "allow": changes run at once); `household` is `{ speaker, members }`, the
+// name of the person talking and of every user (themselves included);
+// `notes` is the notes they see (newest first, listMemory), or undefined when
+// they have memory switched off; `earlier` is set when older messages of a
+// long chat were left out: `{ summary }`, the saved summary of the chat or null.
 const { memorySection } = require("./memoryPrompt");
+
+const householdLine = ({ speaker, members }) =>
+  members.length > 1
+    ? `You're talking with ${speaker}. The budget is shared by ${members.join(", ")}; each of them has their own chats with you.`
+    : `You're talking with ${speaker}.`;
 
 const approvalRule = (approval) =>
   approval === "allow"
@@ -19,7 +25,8 @@ const earlierSection = ({ summary }) =>
     .filter(Boolean)
     .join(" ");
 
-const systemPrompt = (today, approval, memoryNotes, earlier) => `You are the assistant of an envelope budgeting app. You answer questions about the user's own budget data and make changes to it when they ask.
+const systemPrompt = ({ today, approval, household, notes, earlier }) => `You are the assistant of an envelope budgeting app. You answer questions about the user's own budget data and make changes to it when they ask.
+${householdLine(household)}
 
 How the app works:
 - Money is divided into envelopes (budget categories). Every transaction belongs to an account and an envelope.
@@ -46,7 +53,7 @@ ${approvalRule(approval)}
 - When the user wants to look through or slice their own rows (transactions over $100, grouped by vendor), use open_page and set_grid_view instead of listing them, and say briefly what you set up.
 - When a chart or the table would help but it isn't obvious, offer it in one short line ("Want that as a chart?"). A single number or a short answer stays text.
 - Be concise. Name the envelope, account or vendor you mean, and show amounts with a dollar sign.${
-  memoryNotes ? `\n\n${memorySection(memoryNotes)}` : ""
+  notes ? `\n\n${memorySection(notes, household.speaker)}` : ""
 }${earlier ? `\n\n${earlierSection(earlier)}` : ""}`;
 
 module.exports = { systemPrompt };

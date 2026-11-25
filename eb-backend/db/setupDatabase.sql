@@ -264,15 +264,18 @@ CREATE TABLE assistantConversation
 	PRIMARY KEY (userID, conversationID)
 );
 
--- The assistant's memory notes (migration 014): what it remembers about how
--- the user budgets. Every query is scoped to a user.
+-- The assistant's memory notes (migrations 014 and 026): what it remembers
+-- about the budget (memoryShared, every member's assistant gets it) or about
+-- how one user wants help (their own). userID is the author; a removed
+-- user's household notes stay, with NULL.
 CREATE TABLE assistantMemory
 (
 	memoryID				MEDIUMINT		NOT NULL	AUTO_INCREMENT		PRIMARY KEY,
-	userID					MEDIUMINT		NOT NULL,
+	userID					MEDIUMINT		NULL,
 		CONSTRAINT	assistantMemory_fk_user
 		FOREIGN KEY(userID)
-		REFERENCES user(userID) ON DELETE CASCADE,
+		REFERENCES user(userID) ON DELETE SET NULL,
+	memoryShared			BOOLEAN			NOT NULL	DEFAULT 0,
 	memoryKind				VARCHAR(10)		NOT NULL,
 	memoryText				VARCHAR(500)	NOT NULL,
 	memoryCreated			DATETIME		NOT NULL	DEFAULT CURRENT_TIMESTAMP,
