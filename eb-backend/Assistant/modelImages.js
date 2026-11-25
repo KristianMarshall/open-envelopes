@@ -8,8 +8,9 @@
 // text), every other one as a line of text (they would cost tokens each turn).
 // The saved conversation keeps the URLs.
 
-const MAX_IMAGES_PER_MESSAGE = 4;
-const MAX_IMAGES_FOR_MODEL = 4;
+// A tall or wide image arrives as several slices, so a message holds up to 16
+const MAX_IMAGES_PER_MESSAGE = 16;
+const MAX_IMAGES_FOR_MODEL = 16;
 const URL_PATTERN = /^\/api\/assistant\/attachments\/(\d+)$/;
 
 const ApiError = require("../utils/ApiError");
@@ -57,7 +58,7 @@ const attachmentID = (url) => {
 
 /**
  * Throws a 400 unless every file part is an upload in a user message, at most
- * 4 to a message.
+ * 16 to a message.
  */
 const checkImageParts = (messages) => {
   for (const message of messages) {
@@ -67,7 +68,7 @@ const checkImageParts = (messages) => {
     if (files.some((part) => attachmentID(part.url) === undefined))
       throw new ApiError(400, "Images must be uploaded first.");
     if (files.length > MAX_IMAGES_PER_MESSAGE)
-      throw new ApiError(400, "At most 4 images per message.");
+      throw new ApiError(400, "At most 16 images per message.");
   }
 };
 
@@ -82,6 +83,56 @@ const modelImageIDs = (messages) => [
   ...new Set(allImageIDs(messages).slice(-MAX_IMAGES_FOR_MODEL)),
 ];
 
+/** The pixel size an image's header says, or undefined when it can't be read (only the shape matters) */
+const imageSize = (bytes) => {
+  const type = sniffImageType(bytes);
+  if (type === "image/png" && bytes.length >= 24)
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  if (type === "image/jpeg") {
+    // Walk the segments to the first start-of-frame marker
+    for (let at = 2; at + 9 <= bytes.length && bytes[at] === 0xff; ) {
+      const marker = bytes[at + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+        return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+      at += 2 + bytes.readUInt16BE(at + 2);
+    }
+  }
+  if (type === "image/webp" && bytes.length >= 30) {
+    const chunk = bytes.subarray(12, 16).toString("latin1");
+    if (chunk === "VP8 ")
+      return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+    if (chunk === "VP8L")
+      return {
+        width: 1 + (bytes[21] | ((bytes[22] & 0x3f) << 8)),
+        height: 1 + ((bytes[22] >> 6) | (bytes[23] << 2) | ((bytes[24] & 0x0f) << 10)),
+      };
+    if (chunk === "VP8X")
+      return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
+  }
+  return undefined;
+};
+
+const SLICE_NAME = /^(.*) \((\d+) of (\d+)\)\.\w+$/;
+
+/**
+ * The line that goes before a slice of a cut image, or undefined for an image
+ * that isn't one (a name without "(n of N)"). The direction comes from the
+ * slice's shape: taller than wide is cut top to bottom.
+ * @param {string|undefined} filename - "<name> (2 of 6).png"
+ * @param {Buffer} bytes - the slice's image
+ */
+const sliceNote = (filename, bytes) => {
+  const match = SLICE_NAME.exec(filename ?? "");
+  if (!match) return undefined;
+  const [, name, number, count] = match;
+  const size = imageSize(bytes);
+  const tall = !size || size.height >= size.width;
+  const [look, direction, line] = tall
+    ? ["tall", "top to bottom", "row"]
+    : ["wide", "left to right", "column"];
+  return `[${name}, part ${number} of ${count}: one ${look} image cut ${direction}; the parts overlap, so a ${line} at an edge shows in both: count it once]`;
+};
+
 /**
  * The messages as the model gets them.
  * @param {Array} messages - UI messages whose file parts passed `checkImageParts`
@@ -95,23 +146,26 @@ const withModelImages = (messages, loaded, vision) => {
   const textPart = (text) => ({ type: "text", text });
   return messages.map((message) => ({
     ...message,
-    parts: message.parts.map((part) => {
-      if (!isFile(part)) return part;
+    parts: message.parts.flatMap((part) => {
+      if (!isFile(part)) return [part];
       const id = attachmentID(part.url);
       if (!seeable.has(id))
-        return textPart(`[File attached earlier: ${part.filename ?? "file"}]`);
+        return [textPart(`[File attached earlier: ${part.filename ?? "file"}]`)];
       const image = loaded.get(id);
-      if (!image) return textPart("[A file that is no longer available]");
+      if (!image) return [textPart("[A file that is no longer available]")];
       if (image.mediaType === CSV_MEDIA_TYPE)
-        return textPart(`Attached file ${part.filename ?? "file"}:\n${image.data.toString("utf8")}`);
+        return [textPart(`Attached file ${part.filename ?? "file"}:\n${image.data.toString("utf8")}`)];
       if (!vision)
-        return textPart(`[File attached earlier: ${part.filename ?? "file"}]`);
-      return {
+        return [textPart(`[File attached earlier: ${part.filename ?? "file"}]`)];
+      const filePart = {
         type: "file",
         mediaType: image.mediaType,
         filename: part.filename,
         url: `data:${image.mediaType};base64,${image.data.toString("base64")}`,
       };
+      // A slice of a cut image is told apart from a picture of its own
+      const note = sliceNote(part.filename, image.data);
+      return note ? [textPart(note), filePart] : [filePart];
     }),
   }));
 };
@@ -121,6 +175,7 @@ module.exports = {
   CSV_MEDIA_TYPE,
   CSV_UPLOAD_TYPES,
   sniffImageType,
+  imageSize,
   isCsvText,
   attachmentID,
   checkImageParts,

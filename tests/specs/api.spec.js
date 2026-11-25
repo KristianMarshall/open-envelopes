@@ -650,7 +650,7 @@ test.describe("assistant images", { tag: "@assistant" }, () => {
     expect((await response.json()).error).toBe("That image doesn't exist.");
   });
 
-  test("a chat message's images must be uploads, at most 4", async ({ request }) => {
+  test("a chat message's images must be uploads, at most 16", async ({ request }) => {
     await expectRefused(
       await send(request, "POST", "assistant/chat", withFiles(filePart("data:image/png;base64,iVBORw0KGgo="))),
       /uploaded first/,
@@ -661,8 +661,8 @@ test.describe("assistant images", { tag: "@assistant" }, () => {
       /uploaded first/,
       "outside URL",
     );
-    const five = Array.from({ length: 5 }, (_, index) => filePart(`/api/assistant/attachments/${index + 1}`));
-    await expectRefused(await send(request, "POST", "assistant/chat", withFiles(...five)), /At most 4 images/, "5 images");
+    const seventeen = Array.from({ length: 17 }, (_, index) => filePart(`/api/assistant/attachments/${index + 1}`));
+    await expectRefused(await send(request, "POST", "assistant/chat", withFiles(...seventeen)), /At most 16 images/, "17 images");
   });
 });
 
