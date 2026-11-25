@@ -7455,6 +7455,8 @@ test("household notes reach every member, personal ones only their author", { ta
     await page.goto("/settings/assistant");
     await expect(noteItem(page, INSURANCE)).toContainText(`fact · Added by ${ALEX}`);
     await expect(noteItem(page, GROCERIES)).toContainText("fact · Added by you");
+    // For a person to look at; not compared
+    await page.screenshot({ path: test.info().outputPath("memory-settings.png"), fullPage: true });
 
     // Alex makes the test user's household note personal: it becomes Alex's
     await alex.page.goto("/settings/assistant");
@@ -7718,8 +7720,12 @@ test("a tall screenshot attached in the chat is sent as slices", { tag: "@assist
 
   await expect(panel.getByText("I see 3 image(s).")).toBeVisible();
   for (const number of [1, 2, 3]) {
-    await expect(panel.getByRole("img", { name: `tall (${number} of 3).png` })).toBeVisible();
+    const slice = panel.getByRole("img", { name: `tall (${number} of 3).png` });
+    await expect(slice).toBeVisible();
+    await expect.poll(() => slice.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
   }
+  // For a person to look at; not compared
+  await page.screenshot({ path: test.info().outputPath("slices.png") });
 
   // Delete the conversation (and its slices)
   const found = (await getJson(page, "assistant/conversations")).find((one) => one.title === "read this long screenshot");
