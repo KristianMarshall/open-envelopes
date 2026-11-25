@@ -16,6 +16,8 @@ Last updated 2026-11-24 (v2.25.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Household memory for the assistant.** Notes are Household (every member's assistant knows them: how an envelope works, pay, bills) or Personal (how one person likes help), and the prompt says who is talking and who shares the budget. Planned (questions answered 2026-11-24), waiting to be built: about a day, one Opus subagent. [plan](plans/household-memory.md)
+
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
 
 ## Ideas (not planned)
@@ -26,6 +28,7 @@ Last updated 2026-11-24 (v2.25.0). One place for what is open; the history is in
 - **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section is written).
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
+- **Net Worth's chart shows the change over a dragged span,** like the Portfolio's chart.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 - **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 
