@@ -86,7 +86,7 @@ import {
 import DrawerResizeHandle from "./DrawerResizeHandle";
 import ImagePartRenderer from "./ImagePartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
-import { IMAGE_TYPES, shrinkImage } from "./shrinkImage";
+import { IMAGE_TYPES, shrinkImages } from "./shrinkImage";
 import { CSV_TYPES, uploadAttachment } from "./uploadAttachment";
 import {
   conversationTotals,
@@ -380,11 +380,9 @@ export default function AssistantPanel({ open, onClose }) {
             return emptyStream();
           }
           try {
-            files = await Promise.all(
-              (attachments ?? []).map(async ({ file }) =>
-                uploadAttachment(file.type.startsWith("image/") ? await shrinkImage(file) : file),
-              ),
-            );
+            // Slicing can make several files of one image; too many refuses before any upload
+            const ready = await shrinkImages((attachments ?? []).map(({ file }) => file));
+            files = await Promise.all(ready.map(uploadAttachment));
           } catch (error) {
             setAttachError(error.message);
             return emptyStream();

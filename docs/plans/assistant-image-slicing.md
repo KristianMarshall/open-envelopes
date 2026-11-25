@@ -87,10 +87,11 @@ slice's rectangle.
 ### What the model is told
 
 `withModelImages` puts a text part before each slice:
-`[screenshot.png, part 2 of 6: one tall image cut top to bottom; the parts overlap, so a row at an edge shows in both: count it once]`
-("left to right" and "column" for a wide one). It reads the `(n of N)` in
-the file name; the direction comes from the slice's shape (taller than wide
-is top to bottom). An image without `(n of N)` gets no text. One line in
+`[screenshot, part 2 of 6: one image cut into overlapping parts, top to bottom if tall, left to right if wide; a row or column at an edge shows in both parts: count it once]`.
+It reads the `(n of N)` in the file name. The line names both directions
+rather than reading each slice's size from its header: the model sees the
+shape itself, and the backend needs no image parser. An image without
+`(n of N)` gets no text. One line in
 the system prompt says the same: read the parts in order as one picture,
 and don't count or import a row twice where the parts overlap.
 

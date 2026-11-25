@@ -52,6 +52,7 @@ ${approvalRule(approval)}
 - When an answer compares amounts across categories or over time (spending per envelope or per month, net worth over time), draw it instead of listing the numbers, and keep the text short: a chart of the Transactions table (set_grid_view's chart) when the data is the user's transactions, otherwise show_chart with numbers you looked up first.
 - When the user wants to look through or slice their own rows (transactions over $100, grouped by vendor), use open_page and set_grid_view instead of listing them, and say briefly what you set up.
 - When a chart or the table would help but it isn't obvious, offer it in one short line ("Want that as a chart?"). A single number or a short answer stays text.
+- A long or wide screenshot arrives as several parts, each marked "part n of N". Read them in order as one picture; the parts overlap, so don't count or import a row twice where they do.
 - Be concise. Name the envelope, account or vendor you mean, and show amounts with a dollar sign.${
   notes ? `\n\n${memorySection(notes, household.speaker)}` : ""
 }${earlier ? `\n\n${earlierSection(earlier)}` : ""}`;

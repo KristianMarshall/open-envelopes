@@ -8,8 +8,9 @@
 // text), every other one as a line of text (they would cost tokens each turn).
 // The saved conversation keeps the URLs.
 
-const MAX_IMAGES_PER_MESSAGE = 4;
-const MAX_IMAGES_FOR_MODEL = 4;
+// A tall or wide image arrives as several slices, so a message holds up to 16
+const MAX_IMAGES_PER_MESSAGE = 16;
+const MAX_IMAGES_FOR_MODEL = 16;
 const URL_PATTERN = /^\/api\/assistant\/attachments\/(\d+)$/;
 
 const ApiError = require("../utils/ApiError");
@@ -57,7 +58,7 @@ const attachmentID = (url) => {
 
 /**
  * Throws a 400 unless every file part is an upload in a user message, at most
- * 4 to a message.
+ * 16 to a message.
  */
 const checkImageParts = (messages) => {
   for (const message of messages) {
@@ -67,7 +68,7 @@ const checkImageParts = (messages) => {
     if (files.some((part) => attachmentID(part.url) === undefined))
       throw new ApiError(400, "Images must be uploaded first.");
     if (files.length > MAX_IMAGES_PER_MESSAGE)
-      throw new ApiError(400, "At most 4 images per message.");
+      throw new ApiError(400, "At most 16 images per message.");
   }
 };
 
@@ -82,6 +83,21 @@ const modelImageIDs = (messages) => [
   ...new Set(allImageIDs(messages).slice(-MAX_IMAGES_FOR_MODEL)),
 ];
 
+const SLICE_NAME = /^(.*) \((\d+) of (\d+)\)\.\w+$/;
+
+/**
+ * The line that goes before a slice of a cut image, or undefined for an image
+ * that isn't one (a name without "(n of N)"). The model sees each slice's
+ * shape, so the line names both directions rather than reading the image.
+ * @param {string|undefined} filename - "<name> (2 of 6).png"
+ */
+const sliceNote = (filename) => {
+  const match = SLICE_NAME.exec(filename ?? "");
+  if (!match) return undefined;
+  const [, name, number, count] = match;
+  return `[${name}, part ${number} of ${count}: one image cut into overlapping parts, top to bottom if tall, left to right if wide; a row or column at an edge shows in both parts: count it once]`;
+};
+
 /**
  * The messages as the model gets them.
  * @param {Array} messages - UI messages whose file parts passed `checkImageParts`
@@ -95,23 +111,26 @@ const withModelImages = (messages, loaded, vision) => {
   const textPart = (text) => ({ type: "text", text });
   return messages.map((message) => ({
     ...message,
-    parts: message.parts.map((part) => {
-      if (!isFile(part)) return part;
+    parts: message.parts.flatMap((part) => {
+      if (!isFile(part)) return [part];
       const id = attachmentID(part.url);
       if (!seeable.has(id))
-        return textPart(`[File attached earlier: ${part.filename ?? "file"}]`);
+        return [textPart(`[File attached earlier: ${part.filename ?? "file"}]`)];
       const image = loaded.get(id);
-      if (!image) return textPart("[A file that is no longer available]");
+      if (!image) return [textPart("[A file that is no longer available]")];
       if (image.mediaType === CSV_MEDIA_TYPE)
-        return textPart(`Attached file ${part.filename ?? "file"}:\n${image.data.toString("utf8")}`);
+        return [textPart(`Attached file ${part.filename ?? "file"}:\n${image.data.toString("utf8")}`)];
       if (!vision)
-        return textPart(`[File attached earlier: ${part.filename ?? "file"}]`);
-      return {
+        return [textPart(`[File attached earlier: ${part.filename ?? "file"}]`)];
+      const filePart = {
         type: "file",
         mediaType: image.mediaType,
         filename: part.filename,
         url: `data:${image.mediaType};base64,${image.data.toString("base64")}`,
       };
+      // A slice of a cut image is told apart from a picture of its own
+      const note = sliceNote(part.filename);
+      return note ? [textPart(note), filePart] : [filePart];
     }),
   }));
 };

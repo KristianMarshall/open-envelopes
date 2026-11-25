@@ -124,8 +124,12 @@ message.
 
 ## Limits
 
-- At most 4 images per message, 2 MB each after shrinking (the server
-  answers 400 above that).
+- Since slicing was added: a large screenshot is cut into overlapping slices (see
+  `docs/plans/assistant-image-slicing.md`), each its own upload. The
+  composer takes 4 picked files, a message holds at most 16 files after
+  slicing and the model sees the newest 16 (the server answers 400 above
+  that), 2 MB each. Ordinary images are scaled to 2576px on the long edge
+  instead of 1568.
 - The chat's JSON limit (1 MB then, 5 MB since 2.20.4) didn't need raising for images: the messages carry URLs only.
 - Uploads fall under the app's general rate limit, not the chat's own:
   an upload costs no model tokens.
