@@ -101,7 +101,8 @@ on this page, then **Add Entry** with their value now and then; each keeps
 its latest value until you enter a new one (enter 0 when something is sold or
 paid off). Debts count against your net worth with or without a minus sign.
 Drag across the chart to see how much your net worth changed between two
-months.
+months. With some items hidden (click them in the legend), it shows the
+change in the items still shown.
 
 ![Net Worth](images/net-worth.png)
 

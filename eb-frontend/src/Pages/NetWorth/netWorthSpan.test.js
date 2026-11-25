@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { monthIndexAt, spanChange } from "./netWorthSpan";
+import { monthIndexAt, spanChange, visibleMonths } from "./netWorthSpan";
 
 describe("monthIndexAt", () => {
   test("maps a pixel to the month band it is in", () => {
@@ -61,5 +61,45 @@ describe("spanChange", () => {
     expect(spanChange(months, 1, 2)).toBeNull();
     expect(spanChange(months, 2, 2)).toBeNull();
     expect(spanChange(months, 1, 1)).toBeNull();
+  });
+});
+
+describe("visibleMonths", () => {
+  const rows = [
+    {
+      date: "Sep 2022",
+      net: 70,
+      "item-1": 100,
+      "item-2": -40.1,
+      "account-3": 10.1,
+    },
+    {
+      date: "Oct 2022",
+      net: 90,
+      "item-1": 120,
+      "item-2": -40,
+      "account-3": 10,
+    },
+  ];
+  const keys = ["item-1", "item-2", "account-3"];
+
+  test("keeps the Net line while every item shows", () => {
+    expect(visibleMonths(rows, keys, [])).toBe(rows);
+    expect(visibleMonths(rows, keys, ["net"])).toBe(rows);
+  });
+
+  test("keeps the Net line when only it shows", () => {
+    expect(visibleMonths(rows, keys, keys)).toBe(rows);
+  });
+
+  test("sums the items still shown, liabilities negative", () => {
+    expect(visibleMonths(rows, keys, ["account-3", "net"])).toEqual([
+      { date: "Sep 2022", net: 59.9 },
+      { date: "Oct 2022", net: 80 },
+    ]);
+    expect(visibleMonths(rows, keys, ["item-2", "account-3"])).toEqual([
+      { date: "Sep 2022", net: 100 },
+      { date: "Oct 2022", net: 120 },
+    ]);
   });
 });

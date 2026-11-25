@@ -1,9 +1,8 @@
 # Portfolio tracker
 
-**Status: merged into `dev`** (not pushed yet). Built: every phase but
-the user guide; what is left is under "Left to do" below.
-The first milestone is proving the numbers against a Questrade statement,
-without any link to budget transactions.
+**Status: shipped** (2.22 to 2.26, on `master`). Every item of "Left to do"
+below is done, and the first milestone passed on 2026-11-25: the user's
+Questrade statement matched to within a cent.
 
 Goal: track investment accounts (TFSA, RRSP, non-registered, ...) from their
 trades and cash, value them with market prices fetched automatically, and let
@@ -317,8 +316,8 @@ Gathered from trying the page; to be built together once the feedback is in.
    `useBrush`, like the brush demo).
 10. **Done.** The sidebar shows Portfolio only once there is an investment
     account (added in Settings > Accounts).
-11. **The first milestone** (the user): match a Questrade statement; try it on
-   the Fold.
+11. **Done (2026-11-25).** **The first milestone** (the user): the Portfolio
+    matched a Questrade statement, one cent off.
 12. **Done (2.23.0).** Budget to Portfolio transfers: an envelope funds an
     investment account, and its transactions are the account's cash. See
     [budget-portfolio-transfers.md](../features/budget-portfolio-transfers.md).

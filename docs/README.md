@@ -22,12 +22,12 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Saved table and chart layouts](features/saved-layouts.md)
 - [Budget to Portfolio transfers](features/budget-portfolio-transfers.md)
 - [Stock splits in the Portfolio](features/portfolio-stock-splits.md)
+- [Portfolio tracker](features/portfolio-tracker.md)
 
 ## Plans
 
 These are built and on `master`, with work left; each plan's last section says what.
 
-- [Portfolio tracker](plans/portfolio-tracker.md)
 - [Formulas in Budget Config](plans/budget-config-formulas.md) and its [prototype findings](plans/budget-config-formulas-prototype.md)
 - [Charts from the Transactions grid](plans/grid-charts.md)
 

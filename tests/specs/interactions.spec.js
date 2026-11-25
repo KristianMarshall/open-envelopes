@@ -2204,6 +2204,35 @@ test("dragging across the net worth chart shows the change over the span", { tag
   await expect(chart.getByText(/^[+-]\$[\d,]+\.\d\d$/)).toHaveCount(0);
 });
 
+test("a dragged span measures only the items the legend shows", { tag: "@net-worth" }, async ({ page }) => {
+  await page.goto("/networth?legend=true");
+  const chart = page.locator(".MuiChartsSurface-root").first();
+  await expect(chart).toBeVisible();
+  const change = chart.getByText(/^[+-]\$[\d,]+\.\d\d$/);
+  // Drags from the first months to the last and reads the change shown
+  const dragChange = async () => {
+    const box = await chart.boundingBox();
+    const y = box.y + box.height / 3;
+    await page.mouse.move(box.x + box.width * 0.2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.9, y, { steps: 10 });
+    await expect(change).toBeVisible();
+    const text = await change.textContent();
+    await page.mouse.up();
+    await expect(change).toHaveCount(0);
+    return text;
+  };
+  const netChange = await dragChange();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Investments", exact: true })
+    .dblclick();
+  await expect(
+    page.getByRole("main").locator("button.MuiChartsLegend-hidden"),
+  ).toHaveCount(9);
+  expect(await dragChange()).not.toBe(netChange);
+});
+
 test("adding a net worth entry saves it", { tag: "@net-worth" }, async ({ page }) => {
   await openNetWorth(page);
   await expect(page.getByText(/1–13 of 13$/)).toBeVisible();

@@ -38,6 +38,7 @@ import { netWorthListViewColumn } from "./netWorthListViewColumn";
 import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
 import NetWorthBrush from "./NetWorthBrush";
+import { visibleMonths } from "./netWorthSpan";
 import {
   BarPlot,
   ChartsAxisHighlight,
@@ -396,6 +397,17 @@ export default function NetWorth() {
     [netWorthReport, isSmall],
   );
 
+  // What a dragged span measures: Net, or the items the legend leaves shown
+  const brushMonths = useMemo(
+    () =>
+      visibleMonths(
+        dataset,
+        netWorthReport.series.map((item) => item.key),
+        hiddenSeries,
+      ),
+    [dataset, netWorthReport, hiddenSeries],
+  );
+
   const xAxis = useMemo(
     () => [
       {
@@ -748,7 +760,7 @@ export default function NetWorth() {
             <ChartsTooltip trigger="item" />
             <ChartsAxisHighlight x="band" />
             <ChartsBrushOverlay />
-            <NetWorthBrush months={dataset} />
+            <NetWorthBrush months={brushMonths} />
             <ChartsReferenceLine
               y={0}
               lineStyle={{ stroke: theme.palette.grey[700] }}

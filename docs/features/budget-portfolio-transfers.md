@@ -1,7 +1,7 @@
 # Budget to Portfolio transfers
 
 **Status: shipped in 2.23.0 (2026-11-22). How it works is in `AGENTS.md`, "Portfolio".**
-Follows "Left to do" item 12 of [portfolio-tracker.md](../plans/portfolio-tracker.md).
+Follows "Left to do" item 12 of [portfolio-tracker.md](portfolio-tracker.md).
 The user chose to build it now, ahead of the Questrade statement milestone.
 
 Goal: a contribution or withdrawal is entered once, as a budget transaction,
