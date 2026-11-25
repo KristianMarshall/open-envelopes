@@ -7495,7 +7495,7 @@ test("an image attached in the chat reaches the model and comes back after a rel
   const image = panel.getByRole("img", { name: "receipt.png" });
   const loaded = () => image.evaluate((img) => img.complete && img.naturalWidth > 0);
   const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==",
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
     "base64",
   );
 
