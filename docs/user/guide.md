@@ -100,6 +100,8 @@ automatically. Add other things (an RRSP, a car, a loan) under **Settings**
 on this page, then **Add Entry** with their value now and then; each keeps
 its latest value until you enter a new one (enter 0 when something is sold or
 paid off). Debts count against your net worth with or without a minus sign.
+Drag across the chart to see how much your net worth changed between two
+months.
 
 ![Net Worth](images/net-worth.png)
 
@@ -195,11 +197,17 @@ can be undone.
 Once a model is set up (README, "The budget assistant"), the robot button in
 the top bar opens a chat. Ask about your budget ("Which envelopes are
 overspent?", "Where did my money go this month?"), attach or paste a photo of
-a receipt (long or wide screenshots are fine; they are sent in pieces), or ask it to add or change things. Changes wait for your
-**Approve** (or **Approve all**), and each one can be undone from the top bar
-like your own. It can also open a page with a filter set, or draw a chart.
-Settings > Assistant has the models, and **Memory**: notes it keeps about
-your preferences and goals, which you can edit or turn off.
+a receipt (long or wide screenshots are fine; they are sent in pieces), or
+ask it to add or change things. Changes wait for your **Approve** (or
+**Approve all**), and each one can be undone from the top bar like your own.
+It can also open a page with a filter set, or draw a chart.
+
+Settings > Assistant has the models, and **Memory**: notes it keeps between
+chats. **Household** notes are about the budget (how an envelope is used, when
+you're paid, yearly bills) and everyone's assistant knows them; **Personal**
+notes are about how you like help, and only yours knows them. Each note says
+which it is and who added it, and you can edit, share, delete or turn off
+memory there. Your chats stay your own.
 
 ## On a phone
 

@@ -7394,7 +7394,7 @@ test("the assistant remembers a note without asking, and Settings lists, edits a
   expect(await notes()).toEqual([]);
 });
 
-// Household memory (docs/plans/household-memory.md): a household note reaches
+// Household memory (docs/features/assistant/household-memory.md): a household note reaches
 // every member's Settings and chat, a personal one only its author's. Making
 // another member's household note personal makes it yours (the author no
 // longer sees it), and removing a member deletes their personal notes and

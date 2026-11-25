@@ -1,6 +1,6 @@
 # Household memory for the assistant
 
-**Status: being built on `feature/household-memory` (2026-11-24).**
+**Status: shipped on `dev` (2.26.0, 2026-11-25).** How it works now is in `AGENTS.md` ("Memory").
 
 ## Why
 

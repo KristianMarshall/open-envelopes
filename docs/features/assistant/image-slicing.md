@@ -1,7 +1,8 @@
 # Large screenshots in the assistant: slicing
 
-**Status: planned, not started (2026-11-24).** Questions answered
-2026-11-24 (see "Decisions").
+**Status: shipped on `dev` (2.26.0, 2026-11-25).** Questions answered
+2026-11-24 (see "Decisions"). How it works now is in `AGENTS.md`
+("Images and CSV files").
 
 ## Why
 

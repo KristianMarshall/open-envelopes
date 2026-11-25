@@ -12,7 +12,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 ## Features
 
-- Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md)
+- Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [slicing large screenshots](features/assistant/image-slicing.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md), [Portfolio tools](features/assistant/portfolio-tools.md), [household memory](features/assistant/household-memory.md)
 - [Sign-in rework, users and one-time links](features/login-and-users.md)
 - [Global undo and redo](features/global-undo.md)
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
@@ -21,10 +21,15 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Faster end-to-end tests](features/test-speedup.md)
 - [Saved table and chart layouts](features/saved-layouts.md)
 - [Budget to Portfolio transfers](features/budget-portfolio-transfers.md)
+- [Stock splits in the Portfolio](features/portfolio-stock-splits.md)
 
 ## Plans
 
-- [Formulas in Budget Config](plans/budget-config-formulas.md) (parked) and its [prototype findings](plans/budget-config-formulas-prototype.md)
+These are built and on `master`, with work left; each plan's last section says what.
+
+- [Portfolio tracker](plans/portfolio-tracker.md)
+- [Formulas in Budget Config](plans/budget-config-formulas.md) and its [prototype findings](plans/budget-config-formulas-prototype.md)
+- [Charts from the Transactions grid](plans/grid-charts.md)
 
 ## Archive
 

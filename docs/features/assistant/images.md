@@ -125,7 +125,7 @@ message.
 ## Limits
 
 - Since slicing was added: a large screenshot is cut into overlapping slices (see
-  `docs/plans/assistant-image-slicing.md`), each its own upload. The
+  [image-slicing.md](image-slicing.md)), each its own upload. The
   composer takes 4 picked files, a message holds at most 16 files after
   slicing and the model sees the newest 16 (the server answers 400 above
   that), 2 MB each. Ordinary images are scaled to 2576px on the long edge
