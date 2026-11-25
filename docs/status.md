@@ -18,7 +18,7 @@ Last updated 2026-11-24 (v2.25.0). One place for what is open; the history is in
 
 - **Household memory for the assistant.** Notes are Household (every member's assistant knows them: how an envelope works, pay, bills) or Personal (how one person likes help), and the prompt says who is talking and who shares the budget. Planned (questions answered 2026-11-24), waiting to be built: about a day, one Opus subagent. [plan](plans/household-memory.md)
 
-- **Long screenshots in the assistant: slicing.** A tall screenshot (a bank's transaction list) is cut in the browser into slices the model reads at full size, instead of being shrunk to 1568px tall and unreadable. Planned 2026-11-24, open questions to answer: about half a day, one Sonnet subagent. [plan](plans/assistant-image-slicing.md)
+- **Large screenshots in the assistant: slicing.** A tall or wide screenshot (a bank's transaction list, a statement table) is cut in the browser into overlapping slices the model reads at full size, instead of being shrunk to 1568px and unreadable. Planned (questions answered 2026-11-24), waiting to be built: about half a day, one Sonnet subagent. [plan](plans/assistant-image-slicing.md)
 
 - **Touch path for bulk edit.** Fill handle and paste are desktop only; phones and tablets need another way (an "Edit selected" dialog was the first idea). [bulk-edit](features/bulk-edit.md)
 
