@@ -43,7 +43,9 @@ const categoryColumns = {
   categoryBudget: nullable(amount(8)),
   categoryBudgetFormula: nullable(budgetFormula),
   timeOpID: nullable(id),
-  catGroupID: nullable(id),
+  // Every envelope is in a group: the pages group their envelope pickers by it
+  // and an envelope without one sorts before Available to Budget
+  catGroupID: id,
 };
 
 const categoryGroupColumns = {
@@ -52,8 +54,8 @@ const categoryGroupColumns = {
 };
 
 /**
- * Reads an envelope from a request body: a new one needs a name, an update its
- * categoryID. A body that sets the budget without a formula replaces the
+ * Reads an envelope from a request body: a new one needs a name and a group, an
+ * update its categoryID. A body that sets the budget without a formula replaces the
  * formula with that number (`categoryBudgetFormula: null`), as typing a number
  * over a formula does in a spreadsheet, so a client that knows nothing of
  * formulas (the Dashboard, the assistant, MCP) can't leave one behind that no
@@ -61,7 +63,7 @@ const categoryGroupColumns = {
  */
 const categoryFromBody = (body, isNew) => {
   const row = pickColumns(body, categoryColumns, {
-    required: isNew ? ["categoryName"] : ["categoryID"],
+    required: isNew ? ["categoryName", "catGroupID"] : ["categoryID"],
   });
   if (row.categoryBudget !== undefined && row.categoryBudgetFormula === undefined)
     row.categoryBudgetFormula = null;

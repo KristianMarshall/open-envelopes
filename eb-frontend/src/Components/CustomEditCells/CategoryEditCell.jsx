@@ -58,7 +58,7 @@ export function CategoryEditCell(props) {
       renderGroup={(params) => (
         <li key={params.key}>
           <GroupHeader>
-            {categoryGroupMap[params.group].catGroupName}
+            {categoryGroupMap[params.group]?.catGroupName}
           </GroupHeader>
           <GroupItems>{params.children}</GroupItems>
         </li>

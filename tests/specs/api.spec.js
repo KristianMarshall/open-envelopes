@@ -182,6 +182,8 @@ test.describe("updates", () => {
       ["category", { categoryID, categoryBudget: "lots" }, /categoryBudget must be a number/],
       ["category", { categoryID, categoryHidden: "no" }, /categoryHidden must be true or false/],
       ["category", { categoryID, catGroupID: "abc" }, /catGroupID must be a positive integer/],
+      // An envelope without a group sorts before Available to Budget and broke the envelope pickers
+      ["category", { categoryID, catGroupID: null }, /catGroupID must be a positive integer/],
       ["category", { categoryID, timeOpID: 0 }, /timeOpID must be a positive integer/],
       ["category", { categoryID, categoryBudgetFormula: "12.99*1.13" }, /categoryBudgetFormula must start with "="/],
       ["category", { categoryID, categoryBudgetFormula: 5 }, /categoryBudgetFormula must be text/],
@@ -231,9 +233,10 @@ test.describe("creating", () => {
     ["envelope-transfer", { ...transfer, catTranAmt: "five" }, /catTranAmt must be a number/],
     ["category", {}, /categoryName is required/],
     ["category", { categoryName: "" }, /categoryName can't be empty/],
-    ["category", { categoryName: "API Envelope", categoryBudget: 1e9 }, /categoryBudget is too large/],
+    ["category", { categoryName: "API Envelope" }, /catGroupID is required/],
+    ["category", { categoryName: "API Envelope", catGroupID: 3, categoryBudget: 1e9 }, /categoryBudget is too large/],
     // An envelope comes back under its old ID only when that ID is free (undoing a delete)
-    ["category", { categoryName: "API Envelope", categoryID: 3 }, /An envelope with this ID exists/],
+    ["category", { categoryName: "API Envelope", catGroupID: 3, categoryID: 3 }, /An envelope with this ID exists/],
     ["category/group", {}, /catGroupName is required/],
     ["category/group", { catGroupName: 5 }, /catGroupName must be text/],
     // A group comes back under its old ID only when that ID is free (undoing a delete)

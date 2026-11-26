@@ -139,7 +139,7 @@ module.exports = [
       categoryName: z.string().max(255),
       categoryBudget: z.number().optional(),
       timeOpID: rowID("timeOpID").optional(),
-      catGroupID: rowID("catGroupID").optional(),
+      catGroupID: rowID("catGroupID"),
       categoryHidden: z.boolean().optional(),
     }),
     readOnly: false,
@@ -164,7 +164,7 @@ module.exports = [
       "(ID 1) budget and frequency: set its categoryBudget (the average " +
       "paycheque, dollars) and timeOpID (how often you are paid). Send only " +
       "what changes; " +
-      "categoryBudget, timeOpID or catGroupID set to null clears it. " +
+      "categoryBudget or timeOpID set to null clears it. " +
       "categoryID comes from list_envelopes. This doesn't move money; use " +
       "create_envelope_transfer.",
     input: z.object({
@@ -173,7 +173,7 @@ module.exports = [
       categoryName: z.string().max(255).optional(),
       categoryBudget: z.number().nullable().optional(),
       timeOpID: rowID("timeOpID").nullable().optional(),
-      catGroupID: rowID("catGroupID").nullable().optional(),
+      catGroupID: rowID("catGroupID").optional(),
       categoryHidden: z.boolean().optional(),
     }),
     readOnly: false,
