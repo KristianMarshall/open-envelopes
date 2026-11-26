@@ -36,7 +36,7 @@ test("a budget set without a formula clears the formula", () => {
     categoryBudgetFormula: null,
   });
   assert.equal(
-    categoryFromBody({ categoryName: "Phone", categoryBudget: 5 }, true).categoryBudgetFormula,
+    categoryFromBody({ categoryName: "Phone", catGroupID: 3, categoryBudget: 5 }, true).categoryBudgetFormula,
     null,
   );
   // a null budget is a budget set too
@@ -59,7 +59,7 @@ test("a formula must start with = and be at most 500 characters", () => {
 
 test("a new envelope can carry a formula too (an undo puts a deleted one back)", () => {
   const row = categoryFromBody(
-    { categoryName: "Phone", categoryBudget: 14.68, categoryBudgetFormula: "=12.99*1.13" },
+    { categoryName: "Phone", catGroupID: 3, categoryBudget: 14.68, categoryBudgetFormula: "=12.99*1.13" },
     true,
   );
   assert.equal(row.categoryBudgetFormula, "=12.99*1.13");

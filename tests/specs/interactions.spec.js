@@ -4955,19 +4955,8 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     expect((await page.request.patch("/api/category", { data: restore })).ok()).toBe(true);
     await expect(pay).toHaveValue("2100");
     await expect(frequency).toHaveText("Bi-Weekly");
-
-    // An envelope with no group comes first from the API; the pay is still
-    // Available to Budget's (the assistant can make such an envelope)
-    const yearly = (await getJson(page, "settings/timeOptions")).find((option) => option.timeOpName === "Yearly");
-    const created = await page.request.post("/api/category", {
-      data: { categoryName: "No Group Yet", categoryBudget: 1000, timeOpID: yearly.timeOpID },
-    });
-    expect(created.ok()).toBe(true);
-    await page.reload();
-    await expect(pay).toHaveValue("2100");
-    await expect(frequency).toHaveText("Bi-Weekly");
-    const { insertId } = await created.json();
-    expect((await page.request.delete("/api/category", { data: { id: insertId } })).ok()).toBe(true);
+    // An envelope with no group can't be made any more (api.spec.js checks
+    // the refusal), so Available to Budget is always first from the API
   });
 
   test("undo and redo cover every field of an edited envelope", async ({ page }) => {

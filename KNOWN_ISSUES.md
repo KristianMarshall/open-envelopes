@@ -28,6 +28,18 @@ edit cell's plain format is intended.
   3 to 5, so saving it would fail on the foreign key). The group heading's own
   "Envelope" button works. Fix: ask for the group, as the Dashboard's phone
   dialog does, or add to the first group.
+- **Deleting a group leaves its deleted envelopes with no group.**
+  `deleteCategoryGroup` sets `catGroupID = NULL` on the envelopes in it that
+  were only marked deleted. Since every envelope now needs a group (an
+  envelope without one broke the envelope pickers on prod, 2026-11-25), undoing
+  the delete of such an envelope is refused with a 400. Fix: move them to
+  group 2 instead, or bring the group back on undo.
+- **Dashboard group headings are named by position.** `Pages/Dashboard/index.js`
+  names a heading `categoryGroups[catGroupID - 1]`, which is the right group
+  only while the group IDs have no gaps; after a group is deleted the
+  headings below it show the wrong names, and the grid's group column
+  (`Dashboard.jsx`, `categoryGroups[value - 1].catGroupName`, no `?.`) can
+  throw. Fix: look the name up with `categoryGroupMap`.
 - **Budget Config shows other sessions' new envelopes at the end.** Since the
   grid keeps its own rows (for undo), an envelope another session adds or
   restores is appended at the bottom instead of under its group, and another

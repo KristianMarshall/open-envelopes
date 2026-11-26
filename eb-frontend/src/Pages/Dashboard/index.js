@@ -2,16 +2,21 @@ import { fetchWrapper } from "../../utils/api";
 import { buildMap } from "../../utils/common";
 import { withGroupBalances } from "./envelopeCardText";
 
+const ACCOUNT_TRANSFER = 2;
+
 export async function loader({ request }) {
   const endDate = new URL(request.url).searchParams.get("endDate");
 
-  const [[dates, dashboard, categoryGroups], categories] = await Promise.all([
+  const [[dates, dashboard, categoryGroups], allCategories] = await Promise.all([
     fetchWrapper({ url: "dashboard", searchParams: { endDate } }),
     // The envelope pickers of the phone's "Move money here" dialog
     fetchWrapper({ url: "category" }),
   ]);
-  // Like Envelope Transfer, leave out the "Transfer" category
-  categories.splice(1, 1);
+  // Like Envelope Transfer, leave out Account Transfer (by its ID, not its
+  // position)
+  const categories = allCategories.filter(
+    (category) => category.categoryID !== ACCOUNT_TRANSFER,
+  );
   const categoryGroupMap = buildMap(categoryGroups, "catGroupID");
 
   //Splices in category group headers into the data

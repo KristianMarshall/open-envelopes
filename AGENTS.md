@@ -471,6 +471,7 @@ One history for the whole app (plan and reasons: `docs/features/global-undo.md`)
 - Auto-creates schema, views, procedures on first connect
 - Use `transactionWrapper()` for multi-query operations (account create, update and delete each run in one); `querySql`, `tableInsert`, `tableUpdate` and `tableDelete` take its connection as their last argument
 - Validate row IDs with `parseId(value, message)` from `utils/common.js` (a positive integer, or a string of digits; 400 otherwise)
+- Every envelope has a group: `categoryFromBody` requires `catGroupID` for a new one and refuses `null` (an envelope without one sorted before Available to Budget, which the pages that dropped Account Transfer by its position then removed, and broke the envelope pickers' group headings). Pages leave out Account Transfer by its ID (2), never by its place in the list
 
 ### Authentication
 
