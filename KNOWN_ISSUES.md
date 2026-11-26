@@ -121,3 +121,9 @@ edit cell's plain format is intended.
 - **"double-tapping a net worth legend item solos its series" failed once.**
   It found no hidden legend items on one `TEST_QUICK` run (2026-11-07) and
   passed on the rerun. Watch for it under load.
+- **The inner-screen Portfolio screenshot failed once under load.** On a
+  4-worker full run (2026-11-25) `screens-inner` "portfolio" logged MUI's
+  "The parent DOM element of the Data Grid has an empty width" error, which
+  stopped `interactions`; it passed four times alone and in the next full
+  run. A grid on the page is measured for a moment while its box has no
+  width; the cause isn't found yet. Watch for it under load.

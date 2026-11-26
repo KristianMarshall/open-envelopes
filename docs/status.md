@@ -1,11 +1,10 @@
 # Status
 
-Last updated 2026-11-25 (v2.26.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **The assistant knows the page you're on and your screen** (`feature/assistant-page-context`, started 2026-11-25). The page, its address and how the chat sits on screen go with each message; a `read_screen` tool reads the open table (filters, sort, the rows on screen); it asks before moving you to another page unless "Ask before changes" is off; a `read_user_guide` tool, and the guide's "The idea" always in its prompt. It already knows who it's talking with (household memory, 2.26.0).
-- **User guide pass** (`feature/user-guide-pass`, started 2026-11-25): Budget Config and formulas, how Got Paid divides pay, bulk edit and charts on Transactions, Settings (accounts, Display, the assistant, Connected apps), so people and the assistant get detailed answers.
+Nothing right now.
 
 ## Next (agreed or obvious, not started)
 
@@ -31,6 +30,7 @@ Last updated 2026-11-25 (v2.26.1). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.27.0       | The assistant knows the page you're on and how the chat sits on screen, reads the table on screen (`read_screen`) and the user guide (`read_user_guide`, with its "The idea" in every prompt), and asks before moving you to another page; the user guide filled out (Budget Config and formulas, how Got Paid divides pay, Transactions tools, Settings) | [plan](features/assistant/plan.md), [guide](user/guide.md) |
 | 2.26.0       | Household memory for the assistant; large screenshots cut into slices; Net Worth's change over a dragged span                                                                        | [household memory](features/assistant/household-memory.md), [slicing](features/assistant/image-slicing.md)           |
 | 2.25.0       | Portfolio stock splits (real prices, a hint for a split not entered)                                                                                                                 | [stock splits](features/portfolio-stock-splits.md)                                                                   |
 | 2.24.0       | The assistant's Portfolio tools                                                                                                                                                      | [portfolio tools](features/assistant/portfolio-tools.md)                                                             |
