@@ -348,7 +348,12 @@ overspent?", "Where did my money go this month?"), attach or paste a photo of
 a receipt (long or wide screenshots are fine; they are sent in pieces), or
 ask it to add or change things. Changes wait for your **Approve** (or
 **Approve all**), and each one can be undone from the top bar like your own.
-It can also open a page with a filter set, or draw a chart.
+It can also open a page with a filter set, or draw a chart. It knows which
+page you're on and whether the chat covers it (on a phone) or sits beside
+it, and can read the table on your screen when you ask about "these" rows;
+before taking you to another page it asks, unless you asked to see
+something or **Ask before changes** is off. It reads this guide to answer
+how something in the app works.
 
 The panel's header has **New chat**, the list of your past **Conversations**
 (reopen, rename or delete one; they are saved), the cost so far if your

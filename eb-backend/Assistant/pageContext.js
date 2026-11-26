@@ -23,17 +23,17 @@ const PAGES = {
   portfolio: { title: "the Portfolio's holdings", section: "Portfolio" },
   portfolio_activity: { title: "the Portfolio's Activity tab", section: "Portfolio" },
   account_reports: { title: "Account Reports", section: "Account Reports" },
-  settings: { title: "Settings", section: "First steps" },
+  settings: { title: "Settings", section: "Settings" },
 };
 
 // Settings' tabs by the last part of the address; some have their own section
 const SETTINGS_TABS = {
-  "": { title: "Budget Config" },
+  "": { title: "Budget Config", section: "Budget Config" },
   accounts: { title: "Accounts" },
   vendors: { title: "Vendors" },
   users: { title: "Users", section: "Users and passkeys" },
   assistant: { title: "Assistant", section: "The budget assistant" },
-  "connected-apps": { title: "Connected apps", section: "The budget assistant" },
+  "connected-apps": { title: "Connected apps" },
   display: { title: "Display" },
 };
 

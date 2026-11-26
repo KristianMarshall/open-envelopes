@@ -35,7 +35,7 @@ same total; the envelopes only say what the money is *for*.
    Tick Hidden on an envelope you no longer use. On the right, set
    your average paycheque and how often you're paid: the app shows your
    monthly income and how much of it is still not budgeted ("To Allocate in
-   Budget").
+   Budget"). More in "Budget Config" below.
 
    ![Settings > Budget Config](images/budget-config.png)
 
@@ -62,6 +62,56 @@ adds purchases still marked pending.
 
 ![The Dashboard](images/dashboard.png)
 
+## Budget Config
+
+Settings > Budget Config is where envelopes and their budgets live. Envelopes
+sit in groups (Housing, Everyday...); **Add Group** and **Add Envelope** add
+them, and a group's row has its own add button for an envelope in it. Click a
+cell to change it, or, on a phone, tap a card to edit it in a form.
+
+- **Budget** is the amount for the envelope's **Frequency**: a $600 insurance
+  bill with Yearly frequency is $50 a month. The read-only **Monthly** column
+  shows that monthly amount, and Got Paid, the Dashboard and **To Allocate in
+  Budget** all work from it. Leave the frequency empty for monthly.
+- **To Allocate in Budget**, on the right (above the table on a narrower
+  screen), is your monthly income minus every envelope's monthly budget:
+  green when there's money left to give a job, red when you've budgeted more
+  than you earn. Hidden envelopes still count.
+- **Avg Paycheque** and **Frequency** there are your pay; they make
+  **Monthly Income**.
+- **Hidden** takes an envelope off the Dashboard and out of Got Paid. Use it
+  for one you don't use now. Its balance stays where it is.
+- **Delete** (the bin) removes an envelope. One with a balance can't be
+  deleted until you agree: its balance then moves to Available to Budget.
+  Undo brings the envelope and the balance back. An envelope that was already
+  used keeps its past transactions.
+- A group with no envelopes shows **Delete group**. Move or delete its
+  envelopes first.
+
+**Formulas.** A budget can be a formula, as in a spreadsheet: type `=`
+and then arithmetic (`=12.99*1.13`, `=(450+80)/2`). The grid works it out,
+rounds it to cents and that is the budget; the formula stays in the cell to
+edit later. Typing a plain number over a formula replaces it. A formula can
+use other envelopes' budgets: while editing, click another envelope's Budget
+cell (or its Monthly cell) and its address is typed for you, like `B2`
+(column letter, row number, as in the grid's margins). Click **Monthly Income**
+or **Avg Paycheque** on the right to type `INCOME()` or `PAYCHECK()`, so
+`=INCOME()/50` is a fiftieth of your monthly pay and follows it when your pay
+changes. On a computer a bar above the table shows the focused cell's formula
+and result; you can edit there too.
+
+When a budget changes, every formula that uses it is worked out again and
+saved, and one Undo puts them all back. A formula that can't be worked out
+(dividing by zero, pointing at itself or an envelope you deleted) is refused
+with a message. Ranges like `B2:B5` aren't supported. When you open the page,
+budgets whose formula now gives a different amount (because you changed a
+budget on the Dashboard, say) are updated and a message tells you how many.
+
+On a phone, the Budget field of an envelope's form takes a number, arithmetic,
+`INCOME()` and `PAYCHECK()`, and shows the result below as you type. Formulas
+that point at other envelopes are shown in a stored form there, so write
+those on a computer.
+
 ## Transactions
 
 Every purchase, bill and paycheque: date, amount (negative for spending),
@@ -72,12 +122,35 @@ Cash) is two rows in the **Account Transfer** envelope, one negative and one
 positive, so no envelope changes.
 
 - **Pending** marks a purchase that hasn't cleared the bank yet (orange).
-- **Split** (the row's menu) divides a purchase across two envelopes.
-- Tick rows to delete several at once.
-- On a computer you can copy and paste cells, or drag a cell's corner to fill
-  the cells below, like a spreadsheet.
+- **Split** (the row's menu) halves the amount and adds the other half as a
+  new row just below, with "(split)" added to both memos. Both halves start
+  in the same envelope; change one to the envelope it really belongs to. It
+  is one step to undo. There is no Split on a phone.
+- **Delete several at once:** tick rows (the box in the header ticks the
+  page's rows), then **Delete selected**. It asks first, and Undo brings them
+  back. With rows ticked, Delete or Backspace on a cell opens the same
+  question. Not on a phone.
+- **Search** finds rows by any word; **Columns** and **Filters** choose what
+  the table shows, and **Export CSV** saves the table as a file.
+  **Reset view** clears the filters, search, grouping, sort and chart in one
+  go.
 - Amounts take a formula, as in a spreadsheet: `=12.50*3` or `=-20-5.50`.
 - The right panel lists every envelope's balance as you go.
+
+**Fill and paste** work like a spreadsheet, on a computer with a mouse (not a
+touch screen or phone). Drag across cells to select a range, then drag the
+small square at its corner to fill the cells below, press Ctrl+D to fill down
+or Ctrl+R to fill right, or paste copied cells with Ctrl+V (from this table or
+a spreadsheet). They reach only the rows on the current page, and skip rows
+being edited or not yet saved. Anything that didn't apply is listed in a
+message, for example "3 values didn't apply: Envelope not found (2)". A fill
+or paste is one step to undo.
+
+**Charts:** the **Chart** button (not on a phone) opens a panel to pick a chart
+type and what to compare, such as spending per envelope or per month. First
+group the rows by that column from its menu; the chart then follows the
+grouping. The chart appears above the table and **Close chart** removes it.
+Charts aren't saved. On a phone, ask the assistant to draw one.
 
 ![Transactions](images/transactions.png)
 
@@ -89,7 +162,34 @@ monthly budget divided by the paycheques left this month, never more than it
 still needs. Add a row by hand to move money yourself, for example from
 Vacation to an overspent Groceries. Tick **Extra** on a transfer that
 shouldn't count towards the month's budget (a one-off top-up), so Got Paid
-doesn't hold it back next time.
+doesn't hold it back next time. As on Transactions, tick rows and use
+**Delete selected** to delete several (not on a phone; Undo brings them
+back), and **Search transfers** and **Export CSV** work the same.
+
+### How Got Paid divides your pay
+
+Got Paid works out, for each envelope, what it still needs this month:
+
+1. Its monthly budget (see Budget Config) minus what was moved into it
+   already this month, taking out what was moved out. Moving money between
+   envelopes by hand counts as budgeting, so Got Paid doesn't add that money
+   again. A transfer ticked **Extra** is left out of this sum.
+2. That shortfall is divided by the paycheques left this month. Your pay
+   frequency, set in Budget Config, says how many there are in a month: one
+   for monthly, two for semi-monthly or bi-weekly, four for weekly. Each Got
+   Paid this month uses one up (its transfers are memoed "Auto Transfer 1",
+   "Auto Transfer 2"...); once none are left, an envelope gets its whole
+   shortfall.
+
+An envelope never gets more than it still needs. One that is already full or
+over its budget gets nothing, and hidden envelopes are skipped. So the first
+paycheque of a month with two fills half of each envelope's budget, and the
+second fills the rest, however much you moved by hand between them.
+
+The button's tooltip shows how much Available to Budget needs to hold. If it
+holds less, Got Paid asks "Available to Budget is short ... Transfer
+anyway?" and goes ahead only if you choose **Transfer anyway**; Available to
+Budget then goes negative. The whole Got Paid is one step to undo.
 
 ![Envelope Transfer, after a Got Paid](images/envelope-transfer.png)
 
@@ -178,7 +278,54 @@ time. Exclude envelopes (Account Transfer, say) to see real spending only.
 
 The arrows in the top bar undo and redo your last changes on any page
 (Ctrl+Z, Ctrl+Shift+Z): edits, added and deleted rows, a whole paste or a
-Got Paid as one step. Hover to see what the step was.
+Got Paid as one step. It covers Budget Config (a deleted envelope comes back
+with its balance), Accounts, Vendors, Net Worth, Portfolio activities and what
+the assistant changed. Hover to see what the step was. It isn't kept when you
+reload the page, and a step is dropped if someone else changes the same row.
+Removing users and passkeys can't be undone.
+
+## Settings
+
+Besides Budget Config (above), Users (below) and Assistant (below), Settings
+has these tabs.
+
+**Accounts** lists your budget accounts and investment accounts in one table,
+budget accounts first. **Add Account** adds a row: a name, a **Starting
+Balance** (what's in it today; for a budget account that money goes to
+Available to Budget), and the **Investment** box for an account of trades
+rather than purchases. The Investment box can only be ticked on a new row:
+once saved, an account's kind can't change. A saved investment account's
+starting balance is a Deposit you edit in the Portfolio. **Hidden** leaves an
+account out of the balances on the Accounts panel. **Net Worth** shows which
+Net Worth item an investment account is linked to. On an investment account's
+row, **Net Worth link** and **Funding envelope** are the two actions described
+under Portfolio. **Delete** removes an account; it keeps its history, its name
+gets "(deleted)" so you can reuse the name, and Undo brings it back. An
+account that is linked to Net Worth must be unlinked first.
+
+**Vendors** is the list the Vendor column of Transactions offers. **Add
+Vendor**, rename one in place, or delete one.
+
+**Display** sets how the app looks on this device only. **Theme** is Light,
+Dark or System (follows the device), and **Row density** the height of the
+rows in every table. Tables and charts remember what you changed (a column's
+width, order, whether it's hidden or pinned; a chart's switches such as its
+legend), per device, so the Fold's two screens don't overwrite each other.
+Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
+the tables and charts to put back to their defaults and choose **Reset
+selected**.
+
+**Connected apps** (shown when the server has it turned on) lets other AI
+tools use your budget over MCP. To connect Claude Code, run this once in a
+terminal, with your site's address:
+
+    claude mcp add --transport http budget https://<your site>/mcp
+
+Then type `/mcp` in Claude Code, choose the budget and sign in: your browser
+asks you to approve the connection. The tab then lists
+the app and whether it reads or also changes the budget. **Revoke** ends its
+access (a token it already holds stops working within 10 minutes). Claude
+Code asks you before it makes a change, by its own permission settings.
 
 ## Users and passkeys
 
@@ -201,10 +348,29 @@ overspent?", "Where did my money go this month?"), attach or paste a photo of
 a receipt (long or wide screenshots are fine; they are sent in pieces), or
 ask it to add or change things. Changes wait for your **Approve** (or
 **Approve all**), and each one can be undone from the top bar like your own.
-It can also open a page with a filter set, or draw a chart.
+It can also open a page with a filter set, or draw a chart. It knows which
+page you're on and whether the chat covers it (on a phone) or sits beside
+it, and can read the table on your screen when you ask about "these" rows;
+before taking you to another page it asks, unless you asked to see
+something or **Ask before changes** is off. It reads this guide to answer
+how something in the app works.
 
-Settings > Assistant has the models, and **Memory**: notes it keeps between
-chats. **Household** notes are about the budget (how an envelope is used, when
+The panel's header has **New chat**, the list of your past **Conversations**
+(reopen, rename or delete one; they are saved), the cost so far if your
+models have prices, and a settings menu with **Ask before changes**: turn it
+off and the assistant makes changes without waiting for your **Approve**
+(each is still an undo step). With several models set up, a picker beside the
+message box chooses one for the next message. You can attach CSV files
+(a bank export, for instance) as well as images, and images only when the
+chosen model accepts them.
+
+Settings > Assistant has the providers and models. **Add provider** takes a
+name, the kind (Anthropic, or OpenAI-compatible for OpenAI, Ollama or Azure),
+a base URL for the latter, an API key and the models to offer, with optional
+prices per million tokens. A key is stored encrypted and never shown again;
+leave the field empty to keep it. If the server has a model of its own it is
+listed first. Below the providers is **Memory**: notes it keeps between
+chats, with a switch to turn it off. **Household** notes are about the budget (how an envelope is used, when
 you're paid, yearly bills) and everyone's assistant knows them; **Personal**
 notes are about how you like help, and only yours knows them. Each note says
 which it is and who added it, and you can edit, share, delete or turn off

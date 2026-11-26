@@ -50,7 +50,7 @@ test("the pages are open_page's, and each names a section the guide has", () => 
   assert.deepEqual(Object.keys(PAGES).sort(), [...openPage.input.shape.page.options].sort());
   for (const { section } of Object.values(PAGES)) assert.ok(guideSection(section), section);
   // Settings' tabs with their own section
-  for (const path of ["/settings/users", "/settings/assistant"])
+  for (const path of ["/settings", "/settings/accounts", "/settings/users", "/settings/assistant"])
     assert.ok(guideSection(/section for it is "([^"]+)"/.exec(pageLine(page({ name: "settings", path })))[1]));
 });
 
