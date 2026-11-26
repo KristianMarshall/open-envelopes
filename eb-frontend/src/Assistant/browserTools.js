@@ -6,11 +6,23 @@
 //                  and its chart where the page has one (Transactions)
 //   show_chart     nothing to do here: the chat draws it from the call's input
 //                  (ChartPartRenderer.jsx)
+//   read_screen    the page the user is on and its grid's view and rows on
+//                  screen (screenView.js)
 // A thrown Error is the tool's error result: the model sees its message.
-import { gridFilterModelSelector, gridListViewSelector } from "#mui-x/dataGrid";
+import {
+  gridAggregationModelSelector,
+  gridFilteredSortedRowEntriesSelector,
+  gridFilterModelSelector,
+  gridListViewSelector,
+  gridPaginatedVisibleSortedGridRowEntriesSelector,
+  gridRowGroupingSanitizedModelSelector,
+  gridSortModelSelector,
+  gridVisibleColumnDefinitionsSelector,
+} from "#mui-x/dataGrid";
 import { routes } from "../Routes/routes";
-import { applyGridResponse, waitForGrid } from "./assistantGrids";
+import { applyGridResponse, openGrid, waitForGrid } from "./assistantGrids";
 import { describeColumns, pageFilterOf, toPromptResponse } from "./gridView";
+import { describeScreen } from "./screenView";
 
 const absolute = (path) => (path.startsWith("/") ? path : `/${path}`);
 
@@ -50,7 +62,7 @@ const pagePath = (page) => {
   return url.pathname + url.search;
 };
 
-const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
+const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart", "read_screen"];
 export const isBrowserTool = (toolName) => BROWSER_TOOLS.includes(toolName);
 
 // The grid's chart, once its page has registered it (a moment after the grid)
@@ -104,14 +116,77 @@ const setGridView = async (input, gridWaitMs) => {
   };
 };
 
+// A cell as the grid shows it; a formatter that can't handle a group row's
+// empty value shows nothing
+const formattedCell = (apiRef, row, column) => {
+  try {
+    return apiRef.current.getRowFormattedValue(row, column);
+  } catch {
+    return undefined;
+  }
+};
+
+// A group row's name, formatted by the column it groups (an envelope's name, not its ID)
+const groupLabel = (apiRef, row, node) => {
+  const column = apiRef.current.getColumn(node.groupingField);
+  try {
+    return column?.valueFormatter
+      ? column.valueFormatter(node.groupingKey, row, column, apiRef)
+      : node.groupingKey;
+  } catch {
+    return node.groupingKey;
+  }
+};
+
+const readScreen = (page) => {
+  const open = openGrid();
+  if (!open) return describeScreen(page, null);
+  const { name, apiRef } = open;
+  const columns = gridVisibleColumnDefinitionsSelector(apiRef);
+  const rows = gridPaginatedVisibleSortedGridRowEntriesSelector(apiRef).map(({ id }) => {
+    const row = apiRef.current.getRow(id);
+    const node = apiRef.current.getRowNode(id);
+    return {
+      ...(node?.type === "group" && {
+        group: {
+          label: groupLabel(apiRef, row, node),
+          depth: node.depth,
+          size: node.children.length,
+        },
+      }),
+      values: Object.fromEntries(
+        columns.map((column) => [column.field, formattedCell(apiRef, row, column)]),
+      ),
+    };
+  });
+  return describeScreen(page, {
+    name,
+    listView: gridListViewSelector(apiRef),
+    filterModel: gridFilterModelSelector(apiRef),
+    sortModel: gridSortModelSelector(apiRef),
+    rowGrouping: gridRowGroupingSanitizedModelSelector(apiRef),
+    aggregation: gridAggregationModelSelector(apiRef),
+    matchingRows: gridFilteredSortedRowEntriesSelector(apiRef).filter(
+      ({ id }) => apiRef.current.getRowNode(id)?.type === "leaf",
+    ).length,
+    columns,
+    rows,
+  });
+};
+
 /**
  * @param {string} toolName
  * @param {object} input - the call's arguments
- * @param {{ navigate: Function, gridWaitMs?: number }} env - React Router's
- *   navigate; how long set_grid_view waits for a page's grid to open
+ * @param {{ navigate: Function, currentPage: Function, gridWaitMs?: number }} env -
+ *   React Router's navigate; the page the user is on (pageContext.js); how
+ *   long set_grid_view waits for a page's grid to open
  * @returns {Promise<object>} the tool's output
  */
-export const runBrowserTool = async (toolName, input, { navigate, gridWaitMs }) => {
+export const runBrowserTool = async (
+  toolName,
+  input,
+  { navigate, currentPage, gridWaitMs },
+) => {
   switch (toolName) {
     case "open_page":
       await navigate(pagePath(input.page));
@@ -120,6 +195,8 @@ export const runBrowserTool = async (toolName, input, { navigate, gridWaitMs }) 
       return setGridView(input, gridWaitMs);
     case "show_chart":
       return { shown: true };
+    case "read_screen":
+      return readScreen(currentPage());
     default:
       throw new Error(`Unknown tool ${toolName}.`);
   }

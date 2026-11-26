@@ -5,6 +5,8 @@
 // conversation is saved (AssistantConversations.route.js lists it). See
 // docs/features/assistant/plan.md. A user message may hold images or CSV files (file parts that name an
 // upload, see AssistantAttachments.route.js and Assistant/modelImages.js).
+// The request also says which page the user is on and where the chat sits
+// (`page`, Assistant/pageContext.js).
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const {
@@ -41,6 +43,7 @@ const {
 } = require("../db/queries");
 const { summarizeConversation } = require("../Assistant/summary");
 const { historyForModel, newestMessages } = require("../Assistant/modelHistory");
+const { checkPage, withPageLine } = require("../Assistant/pageContext");
 const {
   checkImageParts,
   allImageIDs,
@@ -146,12 +149,14 @@ router.post(
   "/assistant/chat",
   chatLimiter,
   asyncHandler(async (req, res) => {
-    const { id, messages, today, modelID } = req.body ?? {};
+    const { id, messages, today, modelID, page } = req.body ?? {};
     const conversationID = assistantConversationTable.conversationID(id);
     // An unknown or missing modelID means the default model
     const model = chooseModel(await loadModels(), modelID);
     if (!model) throw new ApiError(404, "The assistant is not switched on.");
     const date = parseISODate(today);
+    // Where the user is; it goes with their newest message (Assistant/pageContext.js)
+    const userPage = checkPage(page);
     if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_MESSAGES)
       throw new ApiError(400, "Invalid messages.");
     if (messages.some((message) => message?.role !== "user" && message?.role !== "assistant"))
@@ -207,9 +212,14 @@ router.post(
     const result = streamText({
       ...modelSettings(model),
       system: systemPrompt({ today: date, approval, household, notes, earlier }),
-      // Without a failed reply's unanswered reasoning (Assistant/modelHistory.js)
+      // Without a failed reply's unanswered reasoning (Assistant/modelHistory.js),
+      // with the page line on the newest question
       messages: await convertToModelMessages(
-        withModelImages(historyForModel(history.messages), loadedImages, model.vision),
+        withModelImages(
+          withPageLine(historyForModel(history.messages), userPage),
+          loadedImages,
+          model.vision,
+        ),
         { tools: aiTools },
       ),
       tools: aiTools,

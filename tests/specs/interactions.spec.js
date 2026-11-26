@@ -7612,6 +7612,66 @@ test("the assistant charts the transactions table above it", { tag: "@assistant"
   await expect(page.getByRole("gridcell", { name: "Paycheque" }).first()).toBeVisible();
 });
 
+// The page the user is on goes with every chat request (the mock's "where am
+// i" answers from the line the backend adds), and read_screen gives the open
+// table's view and rows (the mock's "what's on screen" says how many)
+const chatBody = (request) =>
+  request.url().endsWith("/api/assistant/chat") ? JSON.parse(request.postData()) : undefined;
+const readScreenOutput = (request) =>
+  chatBody(request)
+    ?.messages.at(-1)
+    .parts.find((part) => part.type === "tool-read_screen" && part.state === "output-available")?.output;
+
+test("the assistant knows the page and reads the table on screen", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/transactions");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByRole("textbox").fill("show transactions over 100");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+
+  const asked = page.waitForRequest((request) => chatBody(request)?.messages.at(-1).role === "user");
+  await panel.getByRole("textbox").fill("where am i");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(panel.getByText("You're on transactions, beside the page.")).toBeVisible();
+  expect(chatBody(await asked).page).toEqual({ name: "transactions", path: "/transactions", layout: "beside" });
+
+  const screen = page.waitForRequest(readScreenOutput);
+  await panel.getByRole("textbox").fill("what's on screen");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(panel.getByText("Read the screen")).toBeVisible();
+  await expect(panel.getByText(/^The screen shows [1-9]\d* row\(s\)\.$/)).toBeVisible();
+  const output = readScreenOutput(await screen);
+  expect(output.page).toEqual({ name: "transactions", path: "/transactions", layout: "beside" });
+  expect(output.table).toMatchObject({
+    name: "transactions",
+    listView: false,
+    filters: [{ column: "Amount", field: "transactionAmt", operator: ">", value: 100 }],
+  });
+  expect(output.table.columns).toEqual(expect.arrayContaining(["Date", "Amount", "Envelope"]));
+  // The rows as the grid shows them: paycheques stay, the rent rows are filtered out
+  expect(JSON.stringify(output.table.rows)).toContain("Paycheque");
+  expect(JSON.stringify(output.table.rows)).not.toContain("September rent");
+  expect(output.table.rows[0].Amount).toMatch(/^\$/);
+});
+
+test("the assistant reads the user guide to say how a feature works", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/envelope-transfer");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await panel.getByRole("textbox").fill("how does got paid work");
+  await panel.getByRole("textbox").press("Enter");
+
+  // A read tool: a card with its label and no Approve step
+  await expect(panel.getByText("Read the user guide")).toBeVisible();
+  await expect(panel.getByText("The user guide explains it: Got Paid fills your envelopes.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+});
+
 // List view (phones) has no room for a chart above the table: set_grid_view
 // refuses one and tells the model to use show_chart
 test.describe("the assistant on a phone", { tag: "@assistant" }, () => {
@@ -7633,6 +7693,19 @@ test.describe("the assistant on a phone", { tag: "@assistant" }, () => {
     await expect(panel.getByText("That did not work.")).toBeVisible();
     await panel.getByRole("button", { name: "Close assistant" }).tap();
     await expect(page.getByRole("region", { name: "Chart" })).toBeHidden();
+  });
+
+  test("says the chat covers the page", async ({ page }) => {
+    const panel = page.getByRole("dialog", { name: "Assistant" });
+    await page.goto("/transactions");
+    await expect(page.locator('[role="row"][data-id="31"]')).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).tap();
+    await panel.getByRole("button", { name: "New chat" }).tap();
+    const asked = page.waitForRequest((request) => chatBody(request)?.messages.at(-1).role === "user");
+    await panel.getByRole("textbox").fill("where am i");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel.getByText("You're on transactions, with the chat covering the page.")).toBeVisible();
+    expect(chatBody(await asked).page).toEqual({ name: "transactions", path: "/transactions", layout: "covers" });
   });
 });
 

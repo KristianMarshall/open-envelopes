@@ -66,6 +66,7 @@ test("inputs accept valid examples", () => {
     preview_net_worth_link: { portfolioAccountID: 1, netWorthCatID: 2 },
     search_memory: { query: "coffee budget" },
     read_setup_guide: {},
+    read_user_guide: {},
     open_page: { page: "net_worth" },
     set_grid_view: {
       grid: "transactions",
@@ -75,6 +76,7 @@ test("inputs accept valid examples", () => {
       aggregation: { transactionAmt: "sum" },
       chart: { type: "column", dimensions: ["month"], values: ["spent"] },
     },
+    read_screen: {},
     show_chart: {
       kind: "pie",
       labels: ["Groceries", "Rent"],
@@ -124,6 +126,7 @@ test("browser tools are read-only, so they never ask for approval", () => {
   const browserTools = tools.filter((tool) => tool.browser);
   assert.deepEqual(browserTools.map((tool) => tool.name).sort(), [
     "open_page",
+    "read_screen",
     "set_grid_view",
     "show_chart",
   ]);

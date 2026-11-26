@@ -597,6 +597,10 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     await expectRefused(await send(request, "POST", "assistant/chat", { ...good, messages: tooMany }), /messages/, "1001 messages");
     for (const id of [undefined, "", "a b", "../x", "x".repeat(65), 5])
       await expectRefused(await send(request, "POST", "assistant/chat", { ...good, id }), /conversation ID/, `id ${id}`);
+    // The page the panel sends (a missing one is fine: an older tab)
+    const page = { name: "transactions", path: "/transactions", layout: "beside" };
+    for (const bad of [null, "transactions", { ...page, name: "login" }, { ...page, path: "transactions" }, { ...page, layout: "side" }, { ...page, extra: 1 }])
+      await expectRefused(await send(request, "POST", "assistant/chat", { ...good, page: bad }), /Invalid page/, `page ${JSON.stringify(bad)}`);
     // Over the chat route's 5 MB JSON body limit
     expect((await send(request, "POST", "assistant/chat", question("x".repeat(5_300_000)))).status()).toBe(413);
   });

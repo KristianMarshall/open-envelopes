@@ -182,4 +182,18 @@ module.exports = [
     readOnly: true,
     browser: true,
   },
+  {
+    name: "read_screen",
+    description:
+      "Reads what the user sees now: the page they're on and where the chat sits " +
+      "and, on a page with a table (Transactions, Envelope Transfer, Net Worth, the " +
+      "Portfolio's Activity tab), the table's filters, search, sorting, grouping and " +
+      "totals, how many rows match, and the rows on screen as shown (at most 30, " +
+      "group rows with their totals). Call it when the user refers to what's on " +
+      'their screen ("this", "these", "what I\'m looking at") instead of guessing. ' +
+      "On another page it says there is no table: look the figures up with the read tools.",
+    input: z.object({}),
+    readOnly: true,
+    browser: true,
+  },
 ];

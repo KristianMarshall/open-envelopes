@@ -1,7 +1,7 @@
 // How the assistant reaches the open page's grid. A page's main grid calls
 // `useAssistantGrid(name, apiRef)` and spreads the result on the grid: while
 // the page is mounted the grid is registered under its name, so the chat
-// panel's set_grid_view tool can find it. The result is `aiAssistant` and
+// panel's set_grid_view and read_screen tools can find it. The result is `aiAssistant` and
 // `onPrompt`, Data Grid Premium's AI Assistant hooks: the tool hands the grid a
 // ready-made PromptResponse through `onPrompt` and `processPrompt()` applies
 // it (filters, sorting, grouping, aggregation, pivoting), so we reuse the
@@ -27,6 +27,12 @@ export const useAssistantGrid = (name, apiRef) => {
     };
   }, [name, apiRef]);
   return gridProps;
+};
+
+/** The open page's grid as { name, apiRef } (the newest registered), else null. */
+export const openGrid = () => {
+  const open = [...grids].filter(([, apiRef]) => apiRef.current?.aiAssistant).at(-1);
+  return open ? { name: open[0], apiRef: open[1] } : null;
 };
 
 /** The named grid's apiRef once it is open (a page just opened needs a moment), else null. */
