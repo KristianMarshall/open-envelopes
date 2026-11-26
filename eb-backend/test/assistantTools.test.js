@@ -66,6 +66,7 @@ test("inputs accept valid examples", () => {
     preview_net_worth_link: { portfolioAccountID: 1, netWorthCatID: 2 },
     search_memory: { query: "coffee budget" },
     read_setup_guide: {},
+    read_user_guide: {},
     open_page: { page: "net_worth" },
     set_grid_view: {
       grid: "transactions",

@@ -9,6 +9,7 @@
 //   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
 //   "delete vendor <id>"     -> calls delete_vendor
 //   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
+//   "how does got paid work" -> calls read_user_guide, then "The user guide explains it: ..."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
 //   "split xeqt <n> for <m>" -> calls create_portfolio_activities with one
@@ -87,6 +88,8 @@ const script = (prompt) => {
       );
     if (results.some((part) => part.toolName === "read_setup_guide"))
       return textChunks("Let's set up your budget.");
+    if (results.some((part) => part.toolName === "read_user_guide"))
+      return textChunks("The user guide explains it: Got Paid fills your envelopes.");
     const preview = results.find((part) => part.toolName === "preview_net_worth_link");
     if (preview?.output?.type === "json") {
       const call = prompt
@@ -122,6 +125,7 @@ const script = (prompt) => {
   if (csvFiles > 0) return textChunks(`I see ${csvFiles} file(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
   if (/set up my budget/i.test(text)) return toolChunks("read_setup_guide");
+  if (/how does got paid work/i.test(text)) return toolChunks("read_user_guide");
   const household = /^remember for the household (.+)/i.exec(text);
   if (household)
     return toolChunks("remember", { kind: "fact", text: household[1], shared: true });

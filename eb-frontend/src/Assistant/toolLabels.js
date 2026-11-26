@@ -23,6 +23,7 @@ const LABELS = {
   preview_net_worth_link: "Previewed a Net Worth link",
   search_memory: "Searched memory",
   read_setup_guide: "Read the setup guide",
+  read_user_guide: "Read the user guide",
   remember: "Remembered",
   update_memory: "Updated a note",
   forget: "Forgot a note",

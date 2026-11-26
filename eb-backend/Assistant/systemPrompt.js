@@ -5,7 +5,14 @@
 // `notes` is the notes they see (newest first, listMemory), or undefined when
 // they have memory switched off; `earlier` is set when older messages of a
 // long chat were left out: `{ summary }`, the saved summary of the chat or null.
+// The user guide's "The idea" section is always in it (the text lives in the
+// guide, Assistant/guides/user-guide.md). The prompt stays the same from one
+// message to the next, so the provider's prompt cache keeps working: the
+// page the user is on goes with their newest message instead (pageContext.js).
 const { memorySection } = require("./memoryPrompt");
+const { guideSection } = require("./tools/guides");
+
+const THE_IDEA = guideSection("The idea");
 
 const householdLine = ({ speaker, members }) =>
   members.length > 1
@@ -28,6 +35,9 @@ const earlierSection = ({ summary }) =>
 const systemPrompt = ({ today, approval, household, notes, earlier }) => `You are the assistant of an envelope budgeting app. You answer questions about the user's own budget data and make changes to it when they ask.
 ${householdLine(household)}
 
+The idea of the app, from its user guide:
+${THE_IDEA}
+
 How the app works:
 - Money is divided into envelopes (budget categories). Every transaction belongs to an account and an envelope.
 - "Available to Budget" is the envelope holding money that is not assigned yet. "Got Paid" spreads it over the envelopes according to their monthly budgets.
@@ -41,6 +51,7 @@ Rules:
 - You can change data with the write tools (add, edit and delete transactions, envelope transfers, envelopes, accounts, vendors, net worth entries and the Portfolio's activities and investment accounts, and run Got Paid). Look up the IDs a change needs with the read tools first.
 - Give every change a short, specific summary (what, which item, how much); the user sees it.
 ${approvalRule(approval)}
+- Before answering how a feature of the app works or how to do something in it, call read_user_guide and answer from it; don't guess at buttons or screens.
 - When the budget has no envelopes besides the built-in Available to Budget and Account Transfer, or the user asks to set up or rebuild their budget, call read_setup_guide first and follow it.
 - Portfolio trades: add one or a whole broker statement with create_portfolio_activities. A trade needs a saved security (list_securities, else search_securities and add_security). Leave a trade's amount out unless the user has the broker's CAD figure; the app works out the amount, rate and fee from each other.
 - Portfolio rows with fromBudget come from a funding envelope: change them with the transaction tools (their transactionID), never the activity tools.
