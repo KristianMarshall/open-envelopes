@@ -4,18 +4,17 @@ Last updated 2026-11-25 (v2.26.1). One place for what is open; the history is in
 
 ## In progress
 
-Nothing right now.
+- **The assistant knows the page you're on and your screen** (`feature/assistant-page-context`, started 2026-11-25). The page, its address and how the chat sits on screen go with each message; a `read_screen` tool reads the open table (filters, sort, the rows on screen); it asks before moving you to another page unless "Ask before changes" is off; a `read_user_guide` tool, and the guide's "The idea" always in its prompt. It already knows who it's talking with (household memory, 2.26.0).
+- **User guide pass** (`feature/user-guide-pass`, started 2026-11-25): Budget Config and formulas, how Got Paid divides pay, bulk edit and charts on Transactions, Settings (accounts, Display, the assistant, Connected apps), so people and the assistant get detailed answers.
 
 ## Next (agreed or obvious, not started)
 
-- **The assistant knows the page you're on and your screen.** It can then filter or chart the open page's table when the panel sits beside it, keep things in the chat on a phone, where the panel covers the page, and ask before moving you to another page. (It already knows who it's talking with: household memory, 2.26.0.)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
 
 - **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
 - **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
-- **The assistant looks things up in the user guide.** Like its first-time setup guide, a read-only tool that searches `docs/user/guide.md` when it doesn't know how a feature works. Worth it once the guide covers the newer features (the Portfolio's section is written).
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
