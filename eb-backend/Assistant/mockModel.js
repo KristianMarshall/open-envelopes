@@ -1,5 +1,7 @@
 // A scripted language model for ASSISTANT_PROVIDER=mock (the e2e tests; the AI
-// SDK's own test model). It reads only the newest message of the prompt:
+// SDK's own test model). It reads only the newest message of the prompt, and
+// leaves the page line the chat route adds to it (pageContext.js) out of the
+// text it matches:
 //   a user message with images -> "I see N image(s)." (checked first)
 //   a user message with CSV files -> "I see N file(s)." (a CSV reaches the model as text "Attached file <name>:")
 //   a read tool's result     -> answers in text, saying how many items came back
@@ -9,6 +11,8 @@
 //   "add vendor <name>"      -> calls create_vendor (a change: needs approval)
 //   "delete vendor <id>"     -> calls delete_vendor
 //   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
+//   "where am i"             -> says the page and layout of the page line
+//                               ("You're on transactions, beside the page.")
 //   "how does got paid work" -> calls read_user_guide, then "The user guide explains it: ..."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
@@ -44,6 +48,7 @@
 //   anything else            -> a canned answer
 const { MockLanguageModelV4 } = require("ai/test");
 const { simulateReadableStream } = require("ai");
+const { PAGE_LINE_PREFIX } = require("./pageContext");
 
 const usage = {
   inputTokens: { total: 5, noCache: 5, cacheRead: undefined, cacheWrite: undefined },
@@ -113,8 +118,10 @@ const script = (prompt) => {
     const count = output.value.length;
     return textChunks(`The lookup returned ${count} item(s).`);
   }
-  const text = last.content
-    .filter((part) => part.type === "text")
+  const texts = last.content.filter((part) => part.type === "text");
+  const pageText = texts.find((part) => part.text.startsWith(PAGE_LINE_PREFIX))?.text;
+  const text = texts
+    .filter((part) => part.text !== pageText)
     .map((part) => part.text)
     .join(" ");
   const images = last.content.filter((part) => part.type === "file").length;
@@ -125,6 +132,7 @@ const script = (prompt) => {
   if (csvFiles > 0) return textChunks(`I see ${csvFiles} file(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
   if (/set up my budget/i.test(text)) return toolChunks("read_setup_guide");
+  if (/where am i/i.test(text)) return textChunks(whereFrom(pageText));
   if (/how does got paid work/i.test(text)) return toolChunks("read_user_guide");
   const household = /^remember for the household (.+)/i.exec(text);
   if (household)
@@ -248,6 +256,18 @@ const script = (prompt) => {
   if (/accounts/i.test(text)) return toolChunks("list_accounts");
   if (/vendors/i.test(text)) return toolChunks("list_vendors");
   return textChunks("I can look up your accounts or vendors.");
+};
+
+// The page line in short: "You're on transactions, beside the page."
+const whereFrom = (line) => {
+  if (!line) return "I don't know which page you're on.";
+  const name = /open_page name "(\w+)"/.exec(line)?.[1] ?? "a page I can't open";
+  const layout = /covers the whole screen/.test(line)
+    ? "with the chat covering the page"
+    : /as cards/.test(line)
+      ? "beside the page, which shows cards"
+      : "beside the page";
+  return `You're on ${name}, ${layout}.`;
 };
 
 // Who the system prompt says is talking, and its memory notes' lines

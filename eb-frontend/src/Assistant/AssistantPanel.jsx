@@ -8,6 +8,8 @@
 // Browser tools (open a page, set a grid's view, draw a chart; browserTools.js)
 // have no server side: `onToolCall` runs them here and adds the output, and
 // `useChat` then continues the conversation like it does after an approval.
+// Every request says which page the user is on and how the panel sits beside
+// it (pageContext.js); read_screen reads the open page's grid.
 // Changes wait for Approve or Deny on the tool's card: `useChat` posts the
 // continuation itself once every approval in the last message is answered
 // (the adapter forwards MUI's Approve and Deny to it), and the setting in the
@@ -61,6 +63,7 @@ import {
 } from "#mui-x/chat";
 import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
+import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import ApproveAllBar from "./ApproveAllBar";
@@ -73,6 +76,7 @@ import {
   storeConversationID,
 } from "./conversationChoice";
 import ModelPicker from "./ModelPicker";
+import { pageContext } from "./pageContext";
 import PasteImagesTextArea from "./PasteImagesTextArea";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
@@ -149,12 +153,22 @@ const setupSuggestions = [
   ...suggestions,
 ];
 
+// How the panel sits on screen, kept current by the panel (there is one)
+let screen = { chatCovers: false, pageListView: false };
+// Where the user is now, for each request and the read_screen tool
+const currentPage = () => pageContext(globalThis.location, screen);
+
 // The whole conversation goes with every request, with the user's local date
+// and the page they're on
 const transport = new DefaultChatTransport({
   api: apiUrl("assistant/chat"),
   credentials: "include",
   headers: { "x-tab-id": tabId },
-  body: () => ({ today: DateTime.now().toISODate(), modelID: storedModelID() }),
+  body: () => ({
+    today: DateTime.now().toISODate(),
+    modelID: storedModelID(),
+    page: currentPage(),
+  }),
   // An expired session opens the sign-in dialog, like any other API call
   fetch: async (input, init) => {
     const response = await fetch(input, init);
@@ -246,6 +260,11 @@ function ThreadRoot({ children, ownerState, ...props }) {
 export default function AssistantPanel({ open, onClose }) {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down(LIST_VIEW_BREAKPOINT));
+  // Whether the page beside the drawer is narrow enough for list view
+  const pageListView = usePageMediaQuery("down", LIST_VIEW_BREAKPOINT);
+  useEffect(() => {
+    screen = { chatCovers: isPhone, pageListView };
+  });
   const [drawerWidth, setDrawerWidth] = useState(readAssistantDrawerWidth);
   // Tell the page how much room the drawer takes (usePageMediaQuery)
   useEffect(() => {
@@ -288,6 +307,7 @@ export default function AssistantPanel({ open, onClose }) {
       // Not awaited: the output is added once the tool has run
       runBrowserTool(toolCall.toolName, toolCall.input, {
         navigate: (path) => navigateRef.current(path),
+        currentPage,
       }).then(
         (output) => chatRef.current.addToolOutput({ ...answer, output }),
         (error) =>

@@ -24,6 +24,12 @@ const approvalRule = (approval) =>
     ? "- The user lets your changes run without asking first, so make only the changes they asked for. Afterwards say what you changed; they can undo it from the app's top bar."
     : "- Every change waits for the user to Approve or Deny it on a card in the chat; you don't need to ask in words first. A change's tool result means the user approved it and it is done: say so, and never ask them to approve it again. If they deny one (the call comes back denied, not as a result), don't try it again unless they ask.";
 
+// Moving the user off their page: asked first while changes wait for Approve
+const moveRule = (approval) =>
+  approval === "allow"
+    ? "- When another page would show the answer better, open it with open_page; no need to ask first."
+    : '- Before open_page takes the user off the page they\'re on, ask in one short line whether to go there, unless they asked to see something ("show me transactions over $100": go straight there).';
+
 const earlierSection = ({ summary }) =>
   [
     "This chat is long, so only its newest messages are included here.",
@@ -61,7 +67,12 @@ ${approvalRule(approval)}
 - Make a change only when the user asks for it. If a request is unclear (which envelope, what amount), ask before changing anything.
 - You can also change what the user sees: open_page opens a page, set_grid_view filters, sorts, groups, totals or pivots the table on Transactions, Envelope Transfer, Net Worth or the Portfolio's Activity tab (and charts the Transactions table above it), and show_chart draws a chart in the chat. These need no approval.
 - When an answer compares amounts across categories or over time (spending per envelope or per month, net worth over time), draw it instead of listing the numbers, and keep the text short: a chart of the Transactions table (set_grid_view's chart) when the data is the user's transactions, otherwise show_chart with numbers you looked up first.
-- When the user wants to look through or slice their own rows (transactions over $100, grouped by vendor), use open_page and set_grid_view instead of listing them, and say briefly what you set up.
+- When the user wants to look through or slice their own rows (transactions over $100, grouped by vendor), use open_page and set_grid_view instead of listing them, and say briefly what you set up (but see below for a phone).
+- The user's newest message ends with a line starting "[The user's screen]": the page they're on now, where the chat sits on their screen and the user guide's section for that page. The app adds it; they didn't type it.
+- When the chat covers the whole screen (a phone), the page is hidden while they read: answer in the chat (show_chart, short lists), and open a page only when they ask for one.
+- When the chat sits beside the page, work on the page's table where it has one: show rows with set_grid_view instead of describing them.
+- When the chat sits beside a page whose tables show as cards, filtering and sorting with set_grid_view is fine, but draw charts in the chat with show_chart (a chart above the table is refused there).
+${moveRule(approval)}
 - When a chart or the table would help but it isn't obvious, offer it in one short line ("Want that as a chart?"). A single number or a short answer stays text.
 - A long or wide screenshot arrives as several parts, each marked "part n of N". Read them in order as one picture; the parts overlap, so don't count or import a row twice where they do.
 - Be concise. Name the envelope, account or vendor you mean, and show amounts with a dollar sign.${
