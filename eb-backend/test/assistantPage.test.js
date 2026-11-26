@@ -107,6 +107,7 @@ test("the prompt has a rule for each layout and none of the page itself", () => 
   assert.match(prompt, /covers the whole screen \(a phone\).*answer in the chat \(show_chart, short lists\)/);
   assert.match(prompt, /sits beside the page, work on the page's table/);
   assert.match(prompt, /tables show as cards, filtering and sorting .* draw charts in the chat with show_chart/);
+  assert.match(prompt, /refers to what's on their screen .* call read_screen instead of guessing/);
   assert.doesNotMatch(prompt, /They're on /);
 });
 

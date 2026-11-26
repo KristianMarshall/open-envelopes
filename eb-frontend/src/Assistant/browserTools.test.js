@@ -46,6 +46,13 @@ test("open_page keeps the account shown when moving within the Portfolio", async
   vi.unstubAllGlobals();
 });
 
+test("read_screen gives the page, and no table when no grid is open", async () => {
+  const page = { name: "dashboard", path: "/", layout: "covers" };
+  const output = await runBrowserTool("read_screen", {}, { navigate: vi.fn(), currentPage: () => page });
+  expect(output).toEqual({ page, table: null, note: expect.any(String) });
+  expect(isBrowserTool("read_screen")).toBe(true);
+});
+
 test("set_grid_view says so when the table isn't open", async () => {
   await expect(
     runBrowserTool(

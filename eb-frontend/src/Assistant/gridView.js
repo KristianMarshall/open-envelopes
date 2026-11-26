@@ -21,7 +21,7 @@ export const dataColumns = (columns) =>
   );
 
 /** A singleSelect column's options as { value, label }, however it defines them. */
-const optionsOf = (column) => {
+export const optionsOf = (column) => {
   if (column.type !== "singleSelect" || !Array.isArray(column.valueOptions))
     return null;
   const getValue = column.getOptionValue ?? ((option) => option.value);

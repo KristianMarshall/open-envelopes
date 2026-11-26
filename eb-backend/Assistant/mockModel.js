@@ -13,6 +13,7 @@
 //   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
 //   "where am i"             -> says the page and layout of the page line
 //                               ("You're on transactions, beside the page.")
+//   "what's on screen"       -> calls read_screen, then says how many rows came back
 //   "how does got paid work" -> calls read_user_guide, then "The user guide explains it: ..."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
@@ -85,6 +86,13 @@ const script = (prompt) => {
   const last = prompt[prompt.length - 1];
   if (last.role === "tool") {
     const results = last.content.filter((part) => part.type === "tool-result");
+    const screen = results.find((part) => part.toolName === "read_screen");
+    if (screen)
+      return textChunks(
+        screen.output?.type === "json"
+          ? `The screen shows ${screen.output.value.table?.rows.length ?? 0} row(s).`
+          : "That did not work.",
+      );
     if (results.some((part) => BROWSER_TOOLS.includes(part.toolName)))
       return textChunks(
         results.every((part) => part.output?.type === "json")
@@ -132,6 +140,7 @@ const script = (prompt) => {
   if (csvFiles > 0) return textChunks(`I see ${csvFiles} file(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
   if (/set up my budget/i.test(text)) return toolChunks("read_setup_guide");
+  if (/what'?s on (my |the )?screen/i.test(text)) return toolChunks("read_screen");
   if (/where am i/i.test(text)) return textChunks(whereFrom(pageText));
   if (/how does got paid work/i.test(text)) return toolChunks("read_user_guide");
   const household = /^remember for the household (.+)/i.exec(text);

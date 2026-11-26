@@ -30,6 +30,7 @@ const LABELS = {
   open_page: "Opened a page",
   set_grid_view: "Set up the table",
   show_chart: "Drew a chart",
+  read_screen: "Read the screen",
   create_transaction: "Add transaction",
   create_transactions: "Add transactions",
   update_transaction: "Change transaction",

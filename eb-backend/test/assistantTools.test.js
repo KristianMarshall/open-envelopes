@@ -76,6 +76,7 @@ test("inputs accept valid examples", () => {
       aggregation: { transactionAmt: "sum" },
       chart: { type: "column", dimensions: ["month"], values: ["spent"] },
     },
+    read_screen: {},
     show_chart: {
       kind: "pie",
       labels: ["Groceries", "Rent"],
@@ -125,6 +126,7 @@ test("browser tools are read-only, so they never ask for approval", () => {
   const browserTools = tools.filter((tool) => tool.browser);
   assert.deepEqual(browserTools.map((tool) => tool.name).sort(), [
     "open_page",
+    "read_screen",
     "set_grid_view",
     "show_chart",
   ]);
