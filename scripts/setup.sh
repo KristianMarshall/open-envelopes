@@ -37,6 +37,13 @@ else
   fi
 fi
 
+# A Tailscale setup that stopped before it had the address (a failed
+# download, a closed terminal) carries on where it was
+if grep -q '^COMPOSE_PROFILES=tailscale' .env && ! grep -q '^CORS_ORIGIN=' .env; then
+  echo "Carrying on with the Tailscale setup."
+  exec ./scripts/tailscale.sh
+fi
+
 echo
 ./scripts/start.sh
 
