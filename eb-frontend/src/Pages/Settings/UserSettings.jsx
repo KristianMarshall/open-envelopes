@@ -64,9 +64,6 @@ export function UserSettings() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: "48rem" }}>
-      <Typography variant="h5" component="h2">
-        Users
-      </Typography>
       <Typography sx={{ color: "text.secondary" }}>
         Everyone here shares this one budget. Anyone signed in can invite people, make a reset
         link for someone who lost their passkey, or remove someone.

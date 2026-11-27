@@ -169,6 +169,17 @@ sharedPageTest("settings-display", { tag: "@settings" }, async ({ page }, testIn
   await expectScreenshot(page, testInfo, "settings-display", { fullPage: true });
 });
 
+// Settings' own page on the Fold is its list of sections; on the desktop it
+// opens Budget Config beside the list (settings-budget)
+sharedPageTest("settings-list", { tag: "@settings" }, async ({ page }, testInfo) => {
+  test.skip(deviceOf(testInfo).name === "desktop", "the desktop opens Budget Config");
+  await openPage(page, {
+    path: "/settings",
+    ready: (page) => expect(page.getByRole("heading", { name: "Settings", level: 2 })).toBeVisible(),
+  });
+  await expectScreenshot(page, testInfo, "settings-list", { fullPage: true });
+});
+
 sharedPageTest("error-404", { tag: "@layout" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("error-404"));
   await expectScreenshot(page, testInfo, "error-404", { fullPage: true });

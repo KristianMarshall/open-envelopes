@@ -4956,7 +4956,7 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
   const undoEnvelope = (page, how, method) => undoRedo(page, how, method, "category");
 
   async function openBudgetConfig(page) {
-    await page.goto("/settings");
+    await page.goto("/settings/budget");
     await expect(row(page, "Internet")).toBeVisible();
   }
 
@@ -5238,7 +5238,7 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
 });
 
 test("Budget Config turns an envelope's budget and frequency into a monthly amount",{ tag: "@settings" }, async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings/budget");
   const envelope = row(page, "Emergency Fund");
   const cell = (name) => envelope.locator(`[data-field="${name}"]`);
   await expect(cell("categoryBudgetFormula")).toHaveText("$100.00");
@@ -5287,7 +5287,7 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
   const formulaBar = (page) => page.getByRole("group", { name: /formula/i }).locator("[contenteditable]");
 
   async function openBudgetConfig(page) {
-    await page.goto("/settings");
+    await page.goto("/settings/budget");
     await expect(row(page, "Dining Out")).toBeVisible();
   }
 
@@ -5573,7 +5573,7 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
 
   test("a stored budget that differs from its formula is fixed when the page opens, with no undo step", async ({ page }) => {
     await seed(page, [{ categoryID: 4, categoryBudget: 999, categoryBudgetFormula: "=INCOME()/50" }]);
-    await page.goto("/settings");
+    await page.goto("/settings/budget");
     await expect(page.getByRole("alert")).toHaveText("Updated 1 budget from its formula");
     await expectBudgets(page, [4], [91]);
     await expect(budgetCell(page, 4)).toHaveText("$91.00");
@@ -5629,7 +5629,7 @@ test.describe("Budget Config list view on a phone", { tag: "@settings" }, () => 
 
   test("the dialog edits, adds and deletes envelopes, and undo works", async ({ page }) => {
     test.slow();
-    await page.goto("/settings");
+    await page.goto("/settings/budget");
     const fund = cardNamed(page, "Emergency Fund");
     await expect(fund).toContainText("$100.00");
     await expect(fund).toContainText("Monthly");
@@ -5690,7 +5690,7 @@ test.describe("Budget Config list view on a phone", { tag: "@settings" }, () => 
   test("the dialog keeps and shows a formula, and enters one", { tag: "@budget-formulas" }, async ({ page }) => {
     // Dining Out (ID 6) as a formula of the pay: $4,550 a month / 50
     await send_patch(page, { categoryID: 6, categoryBudget: 91, categoryBudgetFormula: "=INCOME()/50" });
-    await page.goto("/settings");
+    await page.goto("/settings/budget");
     const dining = cardNamed(page, "Dining Out");
     await expect(dining).toContainText("$91.00");
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });

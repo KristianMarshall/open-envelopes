@@ -1,13 +1,7 @@
 - main:
-  - tablist "settings nav tabs":
-    - tab "Budget Config"
-    - tab "Accounts"
-    - tab "Vendors"
-    - tab "Users"
-    - tab "Assistant"
-    - tab "Connected apps"
-    - tab "Display" [selected]
-  - heading "Display" [level=2]
+  - link "Back to Settings":
+    - /url: /settings
+  - heading "Display and updates" [level=2]
   - text: Theme
   - combobox "Theme": System
   - paragraph: System follows this device's light or dark setting. Saved on this device only.

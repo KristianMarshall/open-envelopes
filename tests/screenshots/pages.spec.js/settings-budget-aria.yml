@@ -1,12 +1,7 @@
 - main:
-  - tablist "settings nav tabs":
-    - tab "Budget Config" [selected]
-    - tab "Accounts"
-    - tab "Vendors"
-    - tab "Users"
-    - tab "Assistant"
-    - tab "Connected apps"
-    - tab "Display"
+  - link "Back to Settings":
+    - /url: /settings
+  - heading "Budget Config" [level=2]
   - toolbar:
     - group "Formula bar":
       - note "Active cell"

@@ -32,9 +32,6 @@ export function ConnectedApps() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: "40rem" }}>
-      <Typography variant="h5" component="h2">
-        Connected apps
-      </Typography>
       <Typography sx={{ color: "text.secondary" }}>
         Apps you allowed to use your budget through the MCP server. To add
         Claude Code, run{" "}

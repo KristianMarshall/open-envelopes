@@ -286,8 +286,11 @@ Removing users and passkeys can't be undone.
 
 ## Settings
 
-Besides Budget Config (above), Users (below) and Assistant (below), Settings
-has these tabs.
+Settings is a list of sections in three groups: Budget (Budget Config, above,
+Accounts and Vendors), Household (Users and passkeys, below, and Connected
+apps) and This app (Assistant, below, and Display and updates). On a computer
+the list sits beside the open section; on a phone Settings opens on the list,
+and the arrow at the top of a section goes back to it.
 
 **Accounts** lists your budget accounts and investment accounts in one table,
 budget accounts first. **Add Account** adds a row: a name, a **Starting
@@ -306,14 +309,16 @@ account that is linked to Net Worth must be unlinked first.
 **Vendors** is the list the Vendor column of Transactions offers. **Add
 Vendor**, rename one in place, or delete one.
 
-**Display** sets how the app looks on this device only. **Theme** is Light,
+**Display and updates** sets how the app looks on this device only. **Theme** is Light,
 Dark or System (follows the device), and **Row density** the height of the
 rows in every table. Tables and charts remember what you changed (a column's
 width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so the Fold's two screens don't overwrite each other.
 Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
-selected**.
+selected**. **Updates and backups** turns the check for new versions on or
+off and, on an install that has them, automatic updates at night and when
+the last backup was made.
 
 **Connected apps** (shown when the server has it turned on) lets other AI
 tools use your budget over MCP. To connect Claude Code, run this once in a
@@ -322,14 +327,14 @@ terminal, with your site's address:
     claude mcp add --transport http budget https://<your site>/mcp
 
 Then type `/mcp` in Claude Code, choose the budget and sign in: your browser
-asks you to approve the connection. The tab then lists
+asks you to approve the connection. The section then lists
 the app and whether it reads or also changes the budget. **Revoke** ends its
 access (a token it already holds stops working within 10 minutes). Claude
 Code asks you before it makes a change, by its own permission settings.
 
 ## Users and passkeys
 
-Everyone in your household can share the budget. In Settings > Users,
+Everyone in your household can share the budget. In Settings > Users and passkeys,
 **Invite someone** makes a link (it works once, for a day): send it to them,
 and opening it creates their passkey. Someone who lost their passkey gets a
 **Reset link** (it works once, for an hour); using it replaces their old

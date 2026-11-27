@@ -114,7 +114,7 @@ export default function SignInForm({ ready, onSignedIn }) {
         Continue
       </Button>
       <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center" }}>
-        Lost your passkey? Ask someone in your household for a reset link (Settings &gt; Users).
+        Lost your passkey? Ask someone in your household for a reset link (Settings &gt; Users and passkeys).
       </Typography>
     </Box>
   );

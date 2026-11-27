@@ -1,5 +1,7 @@
 // The page the chat panel sends with each request (Assistant/pageContext.js):
 // the check, the line the model gets, and the prompt's rules for it.
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const tools = require("../Assistant/tools");
@@ -7,6 +9,7 @@ const { guideSection } = require("../Assistant/tools/guides");
 const {
   PAGES,
   PAGE_LINE_PREFIX,
+  SETTINGS_SECTIONS,
   checkPage,
   pageLine,
   withPageLine,
@@ -49,10 +52,23 @@ test("the pages are open_page's, and each names a section the guide has", () => 
   const openPage = tools.find(({ name }) => name === "open_page");
   assert.deepEqual(Object.keys(PAGES).sort(), [...openPage.input.shape.page.options].sort());
   for (const { section } of Object.values(PAGES)) assert.ok(guideSection(section), section);
-  // Settings' tabs with their own section
-  for (const path of ["/settings", "/settings/accounts", "/settings/users", "/settings/assistant"])
-    assert.ok(guideSection(/section for it is "([^"]+)"/.exec(pageLine(page({ name: "settings", path })))[1]));
+  // Settings and its sections, each with a section of the guide
+  for (const address of ["/settings", ...Object.keys(SETTINGS_SECTIONS).map((key) => `/settings/${key}`)])
+    assert.ok(guideSection(/section for it is "([^"]+)"/.exec(pageLine(page({ name: "settings", path: address })))[1]));
 });
+
+// The frontend's list of Settings' sections can't be required from here, so
+// its paths are read from the file; the backend's image has no eb-frontend/
+const SECTIONS_FILE = path.join(__dirname, "../../eb-frontend/src/Pages/Settings/sections.jsx");
+test(
+  "every section of Settings has a line here",
+  { skip: !fs.existsSync(SECTIONS_FILE) && "eb-frontend isn't here" },
+  () => {
+    const paths = [...fs.readFileSync(SECTIONS_FILE, "utf8").matchAll(/^\s*path: "([^"]+)"/gm)].map((match) => match[1]);
+    assert.ok(paths.length > 0);
+    assert.deepEqual(paths.sort(), Object.keys(SETTINGS_SECTIONS).sort(), "Add the section to SETTINGS_SECTIONS in Assistant/pageContext.js");
+  },
+);
 
 test("the page line says the page, its address, the layout and the guide's section", () => {
   assert.equal(
@@ -73,9 +89,10 @@ test("the page line says the page, its address, the layout and the guide's secti
   assert.match(dashboard, /tables show as cards/);
   assert.match(
     pageLine(page({ name: "settings", path: "/settings/users" })),
-    /Settings > Users .*section for it is "Users and passkeys"/,
+    /Settings > Users and passkeys .*section for it is "Users and passkeys"/,
   );
-  assert.match(pageLine(page({ name: "settings", path: "/settings" })), /Settings > Budget Config/);
+  assert.match(pageLine(page({ name: "settings", path: "/settings/budget" })), /Settings > Budget Config/);
+  assert.match(pageLine(page({ name: "settings", path: "/settings" })), /They're on Settings \(/);
   assert.match(pageLine(page({ name: null, path: "/nowhere" })), /a page open_page can't open \(address \/nowhere\)/);
 });
 
