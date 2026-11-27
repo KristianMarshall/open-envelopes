@@ -11,6 +11,7 @@ const MySQLStore = require("express-mysql-session")(session);
 const { connectionInfo } = require("./db/db.js");
 
 const authRoute = require("./Routes/Auth.route.js");
+const { router: healthRoute } = require("./Routes/Health.route.js");
 const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
 const { checkForUpdate } = require("./Services/updateCheck.service.js");
 
@@ -42,6 +43,8 @@ app.use(compression({ filter: compressFilter }));
 app.use(cors({ origin: corsOrigin, credentials: true }));
 
 app.use(helmet());
+// Docker's health check: before the rate limiter and the session
+app.use(healthRoute);
 app.use(rateLimiter);
 
 // JSON only: form posts (urlencoded, multipart) are what another site can send

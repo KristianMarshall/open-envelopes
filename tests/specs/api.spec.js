@@ -315,6 +315,15 @@ test("the update settings refuse an empty body, a value that isn't true or false
   expect((await getJson(request, "updates")).timeZone).toBeNull();
 });
 
+test("the health check answers without a session and makes none", { tag: "@layout" }, async ({ playwright }) => {
+  const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+  const response = await anonymous.get("/api/health");
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ ok: true });
+  expect(response.headers()["set-cookie"]).toBeUndefined();
+  await anonymous.dispose();
+});
+
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
   expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false });
 });

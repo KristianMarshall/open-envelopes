@@ -46,6 +46,15 @@ services:
     volumes:
       - status:/status
     command: dumb-init yarn start
+    # Healthy once /api/health answers, which needs the database; failures in
+    # the first 10 minutes (updating the data) don't count. Portainer shows it.
+    # Plan: docs/plans/health-checks.md
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     networks:
       default:
         # nginx.conf proxies /api/ to http://backend:${BACKEND_PORT}
@@ -64,8 +73,16 @@ services:
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
     ports:
       - ${FRONTEND_PORT}:80
+    # Starts once the backend works
     depends_on:
-      - prod-backend
+      prod-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # A backup of the database when the newest is a day old (scripts/backup.sh;
   # docs/plans/backups-and-auto-updates.md). Set BACKUP_DIR in the stack to a

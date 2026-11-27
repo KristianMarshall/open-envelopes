@@ -5,12 +5,12 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 ## In progress
 
 - **Self-hosting: nightly backups and automatic updates with rollback** (built 2026-11-27 on the session branch, waiting for a test on a real install). [plan](plans/backups-and-auto-updates.md)
+- **Self-hosting: Docker health checks, phase 1** (built 2026-11-27 on the session branch, waiting for a test on a real install): `/api/health`, checks and start order in the all-in-one and prod compose files, `up --wait` in the update and restore scripts. Phase 2 (acting on "unhealthy") decided later. [plan](plans/health-checks.md)
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
 - **Prebuilt images and a Docker-only install** (started 2026-11-27): images on GHCR from `master`, a setup image that runs the same scripts with one `docker run`. Next: a setup page in the browser. [plan](plans/prebuilt-images.md)
 
 ## Next (agreed or obvious, not started)
 
-- **Self-hosting: Docker health checks** (plan written 2026-11-27, waiting for answers): a health route, checks and start order in the compose files, `--wait` in the update and restore scripts; acting on "unhealthy" later. [plan](plans/health-checks.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)

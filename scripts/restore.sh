@@ -8,9 +8,10 @@
 # first backs up the budget as it is now (a before-restore backup), stops the
 # backend, replaces the database through the backup service (backup.sh
 # restore), and starts the backend again, which brings an older backup's
-# data up to its version. Everyone signs in again afterwards (backups leave
-# out sign-ins). The setup image runs it for the Docker-only install
-# (`... envelope-budget-setup restore <file>`).
+# data up to its version, waiting until its health check passes. Everyone
+# signs in again afterwards (backups leave out sign-ins). The setup image
+# runs it for the Docker-only install (`... envelope-budget-setup restore
+# <file>`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -47,7 +48,10 @@ echo "Backing up the budget as it is now..."
 
 "${compose[@]}" stop backend
 "${compose[@]}" exec -T backup backup.sh restore "$name"
-"${compose[@]}" up -d --no-build backend
+# Back once its health check passes (docs/plans/health-checks.md)
+echo "Starting the budget again..."
+"${compose[@]}" up -d --no-build --wait --wait-timeout 600 backend frontend \
+  || { echo "$name is restored, but the budget didn't start. See: ${compose[*]} logs backend" >&2; exit 1; }
 
 echo
 echo "Restored $name. Everyone signs in again."

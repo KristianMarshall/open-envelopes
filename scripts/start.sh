@@ -5,11 +5,17 @@
 # install it downloads the prebuilt images: a new install starts them, a
 # running one updates through scripts/update.sh (a backup first, and back to
 # the old version if the new one doesn't start). Run by setup.sh and
-# tailscale.sh.
+# tailscale.sh. Compose starts the frontend only once the backend's health
+# check passes (docs/plans/health-checks.md), so the address works once this
+# finishes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 compose=(docker compose -f docker-compose-localDb.yml)
+didnt_start() {
+  echo "The budget didn't start. See what the backend says: ${compose[*]} logs backend" >&2
+  exit 1
+}
 
 running=$("${compose[@]}" ps -q backend 2>/dev/null || true)
 
@@ -21,11 +27,11 @@ if [ -d eb-backend ]; then
       || { echo "The backup failed, so nothing was updated." >&2; exit 1; }
   fi
   echo "Building and starting the budget (the first build takes a few minutes)..."
-  "${compose[@]}" up -d --build
+  "${compose[@]}" up -d --build || didnt_start
 elif [ -n "$running" ]; then
   ./scripts/update.sh latest
 else
   echo "Downloading and starting the budget..."
   "${compose[@]}" pull
-  "${compose[@]}" up -d --no-build
+  "${compose[@]}" up -d --no-build || didnt_start
 fi

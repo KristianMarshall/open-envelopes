@@ -332,7 +332,8 @@ your data to any other MariaDB or MySQL database.
 | Registering fails with a passkey error on `http://192.168...` | Passkeys only work on `localhost` or HTTPS. Use the Tailscale address (or `localhost` on the computer itself). |
 | `Wrong setup code` | Use the link the setup printed, or the code in the folder's `.env` file (`SETUP_CODE`). |
 | It asks you to sign in, not to register, on a new install | Someone registered first. If it wasn't you, start over: `docker compose -f docker-compose-localDb.yml down -v` in the budget's folder (this deletes the budget), then run the setup again. |
-| The budget stopped opening after a while | The computer is asleep or off, Docker Desktop isn't running, or Tailscale signed it out because key expiry is on (see "Disable key expiry" in "Open it from anywhere"). |
+| The budget stopped opening after a while | The computer is asleep or off, Docker Desktop isn't running, or Tailscale signed it out because key expiry is on (see "Disable key expiry" in "Open it from anywhere"). `docker compose -f docker-compose-localDb.yml ps` in the budget's folder shows which part isn't working: `unhealthy` beside `tailscale` means it's signed out. |
+| The setup or an update stops with `dependency failed to start: ... is unhealthy` | That part of the budget didn't start. `docker compose -f docker-compose-localDb.yml logs backend` (or `mysql`) in the budget's folder says why. An automatic update goes back to the version before by itself. |
 
 ## Development
 

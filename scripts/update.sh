@@ -12,7 +12,8 @@
 #    update.
 # 3. Sets APP_VERSION in .env and starts the new version; the backend
 #    updates the data as it starts.
-# 4. Waits up to 10 minutes for the app to answer through its nginx.
+# 4. Waits for the app's health checks (docs/plans/health-checks.md): the
+#    backend's may take up to 10 minutes while it updates the data.
 # 5. If it doesn't: puts the previous images and the backup back, records
 #    the version in failed-versions (the updater skips it), and checks again.
 #
@@ -29,7 +30,9 @@ REGISTRY=ghcr.io/kristianmarshall/envelope-budget
 # The services that run our own images (the updater updates itself through
 # the one-off container that runs this)
 OURS=(backend frontend backup)
-# How long the new version may take to answer (a test sets it lower)
+# How long the frontend may take to turn healthy once Compose has started
+# it (a test sets it lower); the backend's own 10 minutes are its health
+# check's start period in the compose file
 CHECK_SECONDS=${UPDATE_CHECK_SECONDS:-600}
 
 target=${1:-}
@@ -68,17 +71,15 @@ record() { # record <result> <message>
   status_file update.json "{\"time\":\"$(now_utc)\",\"from\":\"$from\",\"to\":\"$target\",\"result\":\"$1\",\"message\":\"$2\"}"
 }
 
-# True once the app answers through its own nginx: the backend only listens
-# after it has updated the data
-app_answers() {
-  local waited=0 answer
-  while (( waited < CHECK_SECONDS )); do
-    answer=$("${compose[@]}" exec -T frontend wget -qO- http://127.0.0.1/api/register/open 2>/dev/null || true)
-    [[ $answer == *'"open":'* ]] && return 0
-    sleep 5
-    waited=$((waited + 5))
-  done
-  return 1
+# Starts the budget and is true once it works. Compose starts the frontend
+# only once the backend's health check passes (the backend listens only
+# after it has updated the data), and --wait waits for the frontend's own
+# and the database's. Only those are waited for: Tailscale is unhealthy
+# while it's signed out, which an update can't fix. Then the rest start
+# (Tailscale, the updater).
+app_starts() {
+  "${compose[@]}" up -d --no-build --wait --wait-timeout "$CHECK_SECONDS" frontend \
+    && "${compose[@]}" up -d --no-build
 }
 
 # 1. The running images, kept as "previous"
@@ -134,13 +135,10 @@ fi
 echo "$backup"
 backup_file=$(sed -n 's/^Backed up to \([^ ]*\) .*/\1/p' <<<"$backup")
 
-# 3. The new version
+# 3. and 4. The new version: does it start?
 set_env APP_VERSION "$target"
-"${compose[@]}" up -d --no-build
-
-# 4. Does it answer?
-echo "Waiting for the new version to start (this can take a few minutes)..."
-if app_answers; then
+echo "Starting the new version (this can take a few minutes)..."
+if app_starts; then
   echo "Updated to $target."
   record updated "Updated to $target."
   # The old images aren't needed any more
@@ -163,7 +161,7 @@ fi
 set_env APP_VERSION "$back"
 "${compose[@]}" stop backend
 printf '%s\n' "$target" | "${compose[@]}" exec -T backup sh -c 'cat >> /status/failed-versions' || true
-if "${compose[@]}" exec -T backup backup.sh restore "$backup_file" && "${compose[@]}" up -d --no-build && app_answers; then
+if "${compose[@]}" exec -T backup backup.sh restore "$backup_file" && app_starts; then
   echo "The budget is back on ${from:-the previous version}, with its data from before the update."
   record rolled-back "Version $target didn't start, so the budget went back to ${from:-the previous version}."
   exit 1

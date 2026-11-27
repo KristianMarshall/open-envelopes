@@ -13,7 +13,18 @@ services:
     build: ./eb-backend
     restart: unless-stopped
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    # Healthy once /api/health answers, which needs the database. The backend
+    # listens only after it has updated the data, which can take minutes after
+    # an update, so failures in the first 10 minutes don't count (a success
+    # counts at once). Plan: docs/plans/health-checks.md
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     environment:
       PORT: ${BACKEND_PORT:-3003}
       NODE_ENV: ${NODE_ENV:-production}
@@ -76,8 +87,17 @@ services:
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
     ports:
       - "${VITE_APP_PORT:-3000}:80"
+    # Starts once the backend works, so the address never shows an error page
+    # while the backend starts
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # Opens the app from anywhere at https://budget.<tailnet>.ts.net with
   # Tailscale Funnel (README.md, "Open it from anywhere"). Only runs with the
@@ -95,6 +115,18 @@ services:
       TS_HOSTNAME: budget
       TS_STATE_DIR: /var/lib/tailscale
       TS_AUTH_ONCE: "true"
+      # Tailscale's own health endpoint, on the frontend's 127.0.0.1 only:
+      # healthy while the machine is signed in to the tailnet, so it turns
+      # unhealthy when it's signed out (key expiry). The scripts don't wait for
+      # it: it's unhealthy until the first sign-in.
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
     volumes:
       - tailscale_state:/var/lib/tailscale
     depends_on:
@@ -107,6 +139,15 @@ services:
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/setup.sh to create .env}
+    # MariaDB's own check: healthy once it takes connections (not during the
+    # first start's set-up). --connect is the one that needs no check user,
+    # which volumes made before this check don't have
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5m
     volumes:
       - mysql_data:/var/lib/mysql
 
@@ -122,7 +163,8 @@ services:
       dockerfile: backup/Dockerfile
     restart: unless-stopped
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     environment:
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306

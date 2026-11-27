@@ -1,8 +1,10 @@
 # Docker health checks
 
-**Status: plan for review (27 Nov 2026).** Nothing is built. The open
-questions are at the end. Noted first in
-[backups and auto-updates](backups-and-auto-updates.md) ("Later").
+**Status: phase 1 built (27 Nov 2026) on the session branch, waiting for a
+test on a real install; phase 2 decided later.** Noted first in
+[backups and auto-updates](backups-and-auto-updates.md) ("Later"). How it
+works now: AGENTS.md, "Health checks"; what changed while building:
+"Built" below.
 
 ## Goal
 
@@ -73,9 +75,8 @@ the health of both. Dev (`docker-compose.yml`) stays as it is.
 - `update.sh` replaces its loop with
   `docker compose up -d --no-build --wait --wait-timeout 600`, for the new
   version and for the check after going back. `--wait` fails when a
-  container turns unhealthy or exits, so a broken release is noticed in
-  about 2 minutes instead of 10 (after the grace period, three failed
-  checks). A release that is still migrating gets the whole 10 minutes.
+  container turns unhealthy or exits. (Built: a broken release is still
+  noticed after about 10 minutes, see "Built".)
 - `restore.sh` and `start.sh` use `--wait` too, so "Restored." and the
   setup's final address are printed only once the budget works.
 - The Compose in the setup image (5.x) has `--wait`. A Git checkout uses
@@ -117,7 +118,46 @@ shows whether phase 2 is worth it.
 | 1 | `/api/health`, the checks and start order in the all-in-one and prod files, `--wait` in update, restore and start, README troubleshooting line, AGENTS.md, tests | about half a day |
 | 2 | (if wanted) the updater reports health to Settings and restarts a stuck backend | about half a day |
 
-## Open questions
+## Built (phase 1)
+
+Differences from the design above, found while building:
+
+- **Detection isn't faster.** Failures during the start period don't
+  count, so a backend that never answers turns unhealthy after its 10
+  minutes plus three failed checks, about as long as the old loop. Shorter
+  would roll back a good release whose migrations take long.
+- **Intervals are 10 s** for the backend and the frontend, not 30 s. Docker
+  runs the first check one interval after the start, and the frontend
+  waits for the backend's, so 30 s added half a minute to every start.
+  `start_interval` would avoid that, but needs Docker Engine 25 (2024),
+  newer than some NAS boxes have.
+- **MariaDB's start period is 5 minutes**, not 1: a first start on a slow
+  machine sets up the database before it takes connections, and the
+  backend refuses to start once MariaDB is unhealthy. The backup service
+  waits for MariaDB's check too, so a restore never meets a database that
+  is still starting.
+- **The scripts never wait for Tailscale**, which is unhealthy until the
+  first sign-in and after key expiry: an update must not roll back for
+  that. `update.sh` waits with `up --wait frontend` (the frontend and what
+  it depends on), then starts the rest; `restore.sh` with
+  `up --wait backend frontend`.
+- **`start.sh` needs no `--wait`**: a plain `up -d` already waits for the
+  backend's check before it starts the frontend, and fails when the backend
+  turns unhealthy, so it only adds a message pointing to the logs.
+
+Tested here with stand-in images (a backend whose check passes or fails)
+and the real MariaDB, nginx and Tailscale images, with the start period cut
+to 40 s in the test's copy: a new install starts in order (MariaDB healthy
+after about 10 s on a new volume); an update to a broken version is
+refused by its health check and goes back with its data; a good update
+installs while Tailscale is signed out (503 from `/healthz`) without
+waiting for it; a restore waits for the backend; `docker compose config`
+for the all-in-one and prod files. Not here: the backend's check with the
+real image (it can't be built here), and Tailscale's healthy state.
+
+## Decisions (27 Nov 2026)
+
+The user took the recommendation on all three:
 
 1. **Tailscale's check in phase 1?**
    - **Yes (recommended):** it's the one that catches "the address stopped
