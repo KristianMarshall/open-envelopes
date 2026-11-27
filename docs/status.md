@@ -9,6 +9,7 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Self-hosting: nightly backups and automatic updates with rollback** (plan written 2026-11-27, waiting for answers to its open questions). [plan](plans/backups-and-auto-updates.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
@@ -17,7 +18,6 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 - **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
-- **Self-hosting: daily backups** (a backup container and a restore script; needs its own plan, sketched in [remote access](plans/remote-access-tailscale.md)).
 - **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 
 ## Parked
