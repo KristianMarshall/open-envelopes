@@ -14,6 +14,11 @@
   - text: Row density
   - combobox "Row density": Compact
   - paragraph: The height of the rows in every table. Saved on this device only.
+  - region "Updates and backups":
+    - heading "Updates and backups" [level=3]
+    - switch "Check for updates" [checked]
+    - text: Check for updates
+    - paragraph: Once a day the server asks GitHub whether a newer version is out, and the version in the top bar gets a dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
   - region "Saved layouts":
     - heading "Saved layouts" [level=3]
     - paragraph: Tables remember their columns and charts their switches, on this device only. Tick the ones to put back to their defaults.

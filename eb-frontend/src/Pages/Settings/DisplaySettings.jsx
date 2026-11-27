@@ -1,14 +1,9 @@
-import {
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-  useColorScheme,
-} from "@mui/material";
+import { MenuItem, Stack, TextField, Typography, useColorScheme } from "@mui/material";
 import { use } from "react";
 import { StateContext } from "../../Context";
 import { DENSITIES } from "../../Hooks/useGridDensity";
 import SavedLayoutsSection from "../../SavedLayouts/SavedLayoutsSection";
+import UpdatesSection from "./UpdatesSection";
 
 export function DisplaySettings() {
   const { density, setDensity } = use(StateContext);
@@ -43,6 +38,7 @@ export function DisplaySettings() {
           </MenuItem>
         ))}
       </TextField>
+      <UpdatesSection />
       <SavedLayoutsSection />
     </Stack>
   );

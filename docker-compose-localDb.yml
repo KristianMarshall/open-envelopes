@@ -1,14 +1,30 @@
 # The whole app with its own database: what a self-hosted install runs
-# (README.md). Settings come from .env (made by scripts/setup.sh from
+# (README.md), built from the source or pulled as prebuilt images
+# (scripts/start.sh). Settings come from .env (made by scripts/setup.sh from
 # .env.example); everything but the two secrets has a default.
 # The dev and prod stacks use docker-compose.yml and docker-compose-prod.yml,
 # which connect to an existing database instead.
 services:
   backend:
+    # Built from the source by the Git flow, pulled by the Docker-only install
+    # (scripts/start.sh); the images are published from master. APP_VERSION
+    # pins a version (scripts/update.sh sets it; unset is the newest)
+    image: ghcr.io/kristianmarshall/envelope-budget-backend:${APP_VERSION:-latest}
     build: ./eb-backend
     restart: unless-stopped
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    # Healthy once /api/health answers, which needs the database. The backend
+    # listens only after it has updated the data, which can take minutes after
+    # an update, so failures in the first 10 minutes don't count (a success
+    # counts at once). Plan: docs/plans/health-checks.md
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     environment:
       PORT: ${BACKEND_PORT:-3003}
       NODE_ENV: ${NODE_ENV:-production}
@@ -26,6 +42,14 @@ services:
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
+      # Registering the first account needs it while set (scripts/setup.sh makes one)
+      SETUP_CODE: ${SETUP_CODE:-}
+      # Proxies in front of the backend: 1 (nginx) by default, 2 behind another one
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
+      # Notes shared with the backup and updater services (the status volume)
+      STATUS_DIR: /status
+      # Automatic updates' default, the setup's answer ("1" is on)
+      AUTO_UPDATE: ${AUTO_UPDATE:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
       ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
@@ -43,11 +67,14 @@ services:
     # host.docker.internal, on Linux too
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - status:/status
     command: dumb-init yarn start
 
   # nginx serving the built app and passing /api/ (and the MCP paths) to
   # http://backend:${BACKEND_PORT}; the only port published on the host
   frontend:
+    image: ghcr.io/kristianmarshall/envelope-budget-frontend:${APP_VERSION:-latest}
     build:
       context: ./eb-frontend
       args:
@@ -60,8 +87,50 @@ services:
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
     ports:
       - "${VITE_APP_PORT:-3000}:80"
+    # Starts once the backend works, so the address never shows an error page
+    # while the backend starts
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Opens the app from anywhere at https://budget.<tailnet>.ts.net with
+  # Tailscale Funnel (README.md, "Open it from anywhere"). Only runs with the
+  # profile, which scripts/tailscale.sh turns on with COMPOSE_PROFILES in .env;
+  # that script also signs it in (a link, no auth key) and turns Funnel on
+  # (`tailscale funnel --bg 80`, kept in the state volume with the sign-in).
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [tailscale]
+    restart: unless-stopped
+    # Shares the frontend's network, so 127.0.0.1:80 is nginx: Tailscale's
+    # proxy only forwards to 127.0.0.1
+    network_mode: service:frontend
+    environment:
+      TS_HOSTNAME: budget
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+      # Tailscale's own health endpoint, on the frontend's 127.0.0.1 only:
+      # healthy while the machine is signed in to the tailnet, so it turns
+      # unhealthy when it's signed out (key expiry). The scripts don't wait for
+      # it: it's unhealthy until the first sign-in.
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    depends_on:
+      - frontend
 
   # The same MariaDB version as dev, prod and the tests; the backend creates
   # the database and its tables on first start
@@ -70,8 +139,61 @@ services:
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/setup.sh to create .env}
+    # MariaDB's own check: healthy once it takes connections (not during the
+    # first start's set-up). --connect is the one that needs no check user,
+    # which volumes made before this check don't have
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5m
     volumes:
       - mysql_data:/var/lib/mysql
 
+  # A backup of the database when the newest is a day old (scripts/backup.sh),
+  # into the backups folder as plain files; its result goes to the status
+  # volume for Settings > Display. BUDGET_DIR is the folder's path on the
+  # host, which the setup image saves in .env (inside it, "." isn't the
+  # host's folder); BACKUP_DIR puts the backups elsewhere (a synced folder)
+  backup:
+    image: ghcr.io/kristianmarshall/envelope-budget-backup:${APP_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: backup/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      # Read by mariadb-dump itself, so it isn't on a command line
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD:?Run scripts/setup.sh to create .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-envelopebudget}
+    volumes:
+      - ${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}:/backups
+      - status:/status
+
+  # Installs updates at night (scripts/updater.sh), only with the profile,
+  # which the setup adds when you answer yes. It has Docker's socket, which
+  # is the same as full control of the computer, so it has no network (Docker
+  # itself downloads the images) and no port; the app's notes reach it
+  # through the status volume
+  updater:
+    image: ghcr.io/kristianmarshall/envelope-budget-setup:${APP_VERSION:-latest}
+    profiles: [autoupdate]
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["/opt/envelope-budget/scripts/updater.sh"]
+    environment:
+      BUDGET_DIR: ${BUDGET_DIR:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - status:/status
+
 volumes:
   mysql_data:
+  tailscale_state:
+  status:

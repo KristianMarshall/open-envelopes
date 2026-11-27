@@ -22,7 +22,7 @@ const fs = require("fs");
 const path = require("path");
 const { expect } = require("@playwright/test");
 
-const { AUTH_DIR } = require("./config.cjs");
+const { AUTH_DIR, TEST_SETUP_CODE } = require("./config.cjs");
 
 const CREDENTIAL_FILE = path.join(AUTH_DIR, "passkey.json");
 const SIGN_IN_HEADING = "Sign in to Envelope Budget";
@@ -115,10 +115,21 @@ async function signInWithButton(page, authenticator, open, { email } = {}) {
   await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor({ state: "detached" });
 }
 
-// The first account, on the screen a fresh install shows
+// The first account, on the screen a fresh install shows, opened from the
+// link the setup prints: its #setup= code fills the field and leaves the
+// address. A wrong code is then refused; the right one is typed as a person
+// might (lower case, no dashes).
 async function registerFirstUser(page, email) {
+  await page.goto(`/#setup=${TEST_SETUP_CODE}`);
   await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor();
+  if ((await page.getByLabel("Setup code").inputValue()) !== TEST_SETUP_CODE)
+    throw new Error("The link's setup code didn't fill the field");
+  await page.waitForURL((url) => url.hash === "");
   await page.getByLabel("Email or username").fill(email);
+  await page.getByLabel("Setup code").fill("WRONG-CODE-0000");
+  await page.getByRole("button", { name: "Create passkey" }).click();
+  await page.getByRole("alert").filter({ hasText: "Wrong setup code" }).waitFor();
+  await page.getByLabel("Setup code").fill(TEST_SETUP_CODE.replaceAll("-", "").toLowerCase());
   const verified = page.waitForResponse(isApi("/api/register/passkey/verify"));
   await page.getByRole("button", { name: "Create passkey" }).click();
   if (!(await verified).ok()) throw new Error("Registration failed");

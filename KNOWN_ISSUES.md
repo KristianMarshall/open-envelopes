@@ -95,6 +95,15 @@ edit cell's plain format is intended.
   example renaming an investment account to a name in use.
 - **Security search takes one word.** `search` refuses a query with a space, so
   "S&P 500" finds nothing, on the page and through the assistant.
+- **Behind a second proxy (SWAG on prod) the backend probably sees neither
+  HTTPS nor the client's IP.** (From reading the code, to confirm on the dev
+  site.) `eb-frontend/nginx.conf` sets `X-Forwarded-Proto $scheme`, which is
+  `http` when SWAG forwards to nginx, so `secure: "auto"` never marks the
+  session cookie Secure. With `trust proxy` at 1, `req.ip` is SWAG's address,
+  so the per-IP rate limits (sign-in: 100 per 15 minutes) are shared by every
+  client. The nginx half is fixed (it keeps an incoming
+  `X-Forwarded-Proto`, 2026-11-27); prod still needs `TRUST_PROXY_HOPS=2` in
+  its Portainer stack, once confirmed that SWAG sends `X-Forwarded-For`.
 
 ## Display and accessibility
 
@@ -114,6 +123,20 @@ edit cell's plain format is intended.
 
 ## Tests
 
+- **A frontend unit test depends on the machine's time zone.**
+  `activityDateTime.test.js` "a changed time is saved in the device's zone
+  with that date's offset" expects `-05:00` (Toronto) and fails on a UTC
+  machine (a cloud container, 2026-11-27). Fix: set `TZ` for Vitest
+  (`process.env.TZ` in its config, or `TZ=America/Toronto` in the script).
+- **"is deleted with its balance moved, and undo and redo move it back and
+  forth" checks too early** (Budget Config undo, `interactions.spec.js`).
+  Its second Undo waits only for the POST that restores the envelope, then
+  reads the transfers, but the step deletes the moved balance's transfer
+  with a second request after that POST (`deleteMoved` in
+  `Undo/resources/category.js`), so the transfer can still be there. It
+  failed twice in a row in a cloud container (2026-11-27); the first Undo in
+  the same test waits for the "Undid" alert and passes. Fix: wait for the
+  alert (or the DELETE of `envelope-transfer`) before reading.
 - **The seeded accounts have no starting balance.** `tests/fixtures/seed.sql`
   inserts accounts without a `startTransactionID`, so Settings > Accounts
   shows a blank Starting Balance for each (not an app bug). Setting one would

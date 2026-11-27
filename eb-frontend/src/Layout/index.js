@@ -15,11 +15,20 @@ export async function loader() {
   let mcpEnabled = false;
   // The sidebar shows Portfolio only once there is an investment account
   let hasInvestments = false;
+  // GET /api/updates: the newest published version (the top bar's update
+  // notice), the update check's and automatic updates' switches and the last
+  // update and backup (Settings > Display)
+  let updates = { enabled: true, latest: null, timeZone: null, autoUpdate: null, backup: null };
   if (!userError) {
     try {
       const assistant = await fetchWrapper({ url: "assistant" });
       assistantEnabled = assistant.enabled;
       mcpEnabled = assistant.mcp;
+    } catch (error) {
+      console.error(error);
+    }
+    try {
+      updates = await fetchWrapper({ url: "updates" });
     } catch (error) {
       console.error(error);
     }
@@ -30,5 +39,5 @@ export async function loader() {
       console.error(error);
     }
   }
-  return { user, userError, assistantEnabled, mcpEnabled, hasInvestments };
+  return { user, userError, assistantEnabled, mcpEnabled, hasInvestments, updates };
 }

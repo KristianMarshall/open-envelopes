@@ -19,6 +19,15 @@ services:
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
+      # Registering the first account needs it while set (scripts/setup.sh makes one)
+      SETUP_CODE: ${SETUP_CODE:-}
+      # Proxies in front of the backend: 1 (nginx) by default, 2 behind another one
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
+      # Notes shared with the backup service (the status volume), for
+      # Settings > Display's "Last backup"
+      STATUS_DIR: /status
+      # Automatic updates' default; prod has no updater, so it stays off
+      AUTO_UPDATE: ${AUTO_UPDATE:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
       ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
@@ -34,9 +43,18 @@ services:
       OAUTH_REGISTRATION_LIMIT: ${OAUTH_REGISTRATION_LIMIT:-}
     ports:
       - ${BACKEND_PORT}:${BACKEND_PORT}
-    # volumes:
-    #   - ./server/src:/srv/app/fr-shohin-admin-server/src
+    volumes:
+      - status:/status
     command: dumb-init yarn start
+    # Healthy once /api/health answers, which needs the database; failures in
+    # the first 10 minutes (updating the data) don't count. Portainer shows it.
+    # Plan: docs/plans/health-checks.md
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     networks:
       default:
         # nginx.conf proxies /api/ to http://backend:${BACKEND_PORT}
@@ -55,5 +73,38 @@ services:
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
     ports:
       - ${FRONTEND_PORT}:80
+    # Starts once the backend works
     depends_on:
-      - prod-backend
+      prod-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # A backup of the database when the newest is a day old (scripts/backup.sh;
+  # docs/plans/backups-and-auto-updates.md). Set BACKUP_DIR in the stack to a
+  # folder on the server; unset, the backups stay in the prod_backups volume.
+  # The database user needs SELECT, SHOW VIEW, TRIGGER, LOCK TABLES and SHOW
+  # CREATE ROUTINE.
+  prod-backup:
+    build:
+      context: .
+      dockerfile: backup/Dockerfile
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_USER: ${MYSQL_USER}
+      # Read by mariadb-dump itself, so it isn't on a command line
+      MYSQL_PWD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    volumes:
+      - ${BACKUP_DIR:-prod_backups}:/backups
+      - status:/status
+
+volumes:
+  prod_backups:
+  status:

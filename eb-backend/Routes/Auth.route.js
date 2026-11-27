@@ -11,6 +11,7 @@ const { transactionWrapper } = require("../db/db");
 const { userTable, passkeyTable, passkeyLinkTable } = require("../db/queries");
 const passkeys = require("../Services/passkey.service");
 const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
+const { setupCodeMatches } = require("../utils/setupCode");
 const { closeUserStreams } = require("./Events.route");
 
 require("../Services/passport.service").initPassport();
@@ -18,6 +19,8 @@ require("../Services/passport.service").initPassport();
 const SIGN_IN = "pendingPasskeyAuthentication";
 const REGISTRATION = "pendingPasskeyRegistration";
 const LINK = "pendingPasskeyLink";
+// When set, the first account's registration needs it (utils/setupCode.js)
+const SETUP_CODE = process.env.SETUP_CODE || null;
 
 router.use(["/api/login/passkey", "/api/register/passkey", "/api/link"], authRateLimiter);
 
@@ -69,16 +72,21 @@ router.post(
 router.get(
   "/api/register/open",
   asyncHandler(async (req, res) => {
-    res.json({ open: await userTable.isRegistrationOpen() });
+    const open = await userTable.isRegistrationOpen();
+    res.json({ open, needsCode: open && SETUP_CODE !== null });
   }),
 );
 
-// Registration of the first account; afterwards people join by invite link
+// Registration of the first account; afterwards people join by invite link.
+// The setup code is checked here: verify needs the challenge only a passing
+// options request saves.
 router.post(
   "/api/register/passkey/options",
   asyncHandler(async (req, res) => {
     if (!(await userTable.isRegistrationOpen()))
       throw new ApiError(401, "Registration is closed. Ask for an invite link.");
+    if (SETUP_CODE !== null && !setupCodeMatches(req.body?.setupCode, SETUP_CODE))
+      throw new ApiError(401, "Wrong setup code. It's in the .env file as SETUP_CODE.");
     const userEmail = userEmailFrom(req.body);
     const { options, userHandle } = await passkeys.newPasskeyOptions(userEmail);
     passkeys.startPending(req, REGISTRATION, {

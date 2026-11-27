@@ -159,6 +159,36 @@ test("portfolio shows the totals, holdings and activity", { tag: "@portfolio" },
   await expect(page.getByRole("columnheader", { name: "Conversion memo" })).toHaveCount(0);
 });
 
+test("the version gets an orange dot when a newer one is out, and says how to update", { tag: "@layout" }, async ({ page }) => {
+  // The e2e backend answers an older version (no dot): answer a newer one
+  await page.route("**/api/updates", (route) => route.fulfill({ json: { enabled: true, latest: "99.0.0" } }));
+  await page.goto("/");
+  const version = page.getByRole("button", { name: /update available/ });
+  await expect(version).toBeVisible();
+  await version.hover();
+  await expect(page.getByRole("tooltip", { name: "Update available: v99.0.0" })).toBeVisible();
+  await version.click();
+  await expect(page.getByRole("heading", { name: "Version 99.0.0 is available" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "How to update" })).toHaveAttribute("href", /#updating$/);
+});
+
+test("with automatic updates on, the notice says the new version installs tonight", { tag: "@layout" }, async ({ page }) => {
+  // A time zone is set, so the page reports none (this project only reads)
+  const updates = {
+    enabled: true,
+    latest: "99.0.0",
+    timeZone: "UTC",
+    autoUpdate: { enabled: true, running: "1.0.0", last: null },
+    backup: null,
+  };
+  await page.route("**/api/updates", (route) => route.fulfill({ json: updates }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /update available/ }).click();
+  await expect(page.getByText("It installs automatically tonight, between 2 and 5 a.m.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/run the setup command again/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "How to update" })).toBeVisible();
+});
+
 test("the sidebar shows Portfolio only once there is an investment account", { tag: ["@portfolio", "@layout"] }, async ({ page }) => {
   const portfolioLink = page.getByRole("link", { name: "Portfolio" });
   await page.goto("/");

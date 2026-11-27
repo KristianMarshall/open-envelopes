@@ -1,0 +1,7 @@
+# The setup image is built from the repository's root: send only what it
+# copies (never .env or node_modules)
+*
+!docker-compose-localDb.yml
+!.env.example
+!scripts/*.sh
+!setup/entrypoint.sh

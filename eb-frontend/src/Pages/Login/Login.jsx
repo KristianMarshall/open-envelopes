@@ -5,12 +5,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Avatar, Box, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
-import { useNavigate, useRevalidator } from "react-router";
+import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { fetchWrapper } from "../../utils/api";
 import SignInForm from "./SignInForm";
 import PasskeySetup from "./PasskeySetup";
 import { createPasskey } from "./passkeyCeremonies";
 import { rememberSignInName } from "./lastSignInName";
+import { setupCodeFromHash } from "./setupCodeLink";
 
 const style = {
   position: "absolute",
@@ -33,12 +34,27 @@ export default function Login({ open = true, setOpen }) {
   // (also when asking fails). Asked each time the screen opens: MainLayout
   // keeps it mounted, and the answer changes once the first account exists.
   const [registration, setRegistration] = useState("unknown");
+  // Whether registering needs the setup code (SETUP_CODE on the server)
+  const [needsCode, setNeedsCode] = useState(false);
+  // The setup code from the link setup prints (#setup=...), read once
+  const location = useLocation();
+  const [linkCode] = useState(() => setupCodeFromHash(location.hash));
+
+  // Takes the code out of the address bar (and so out of a bookmark)
+  useEffect(() => {
+    if (linkCode) navigate({ pathname: location.pathname, search: location.search }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only once, when the page opened from the link
+  }, [linkCode]);
 
   useEffect(() => {
     if (!open) return;
     let ignore = false;
     fetchWrapper({ url: "register/open" })
-      .then((answer) => !ignore && setRegistration(answer.open ? "open" : "closed"))
+      .then((answer) => {
+        if (ignore) return;
+        setNeedsCode(answer.needsCode === true);
+        setRegistration(answer.open ? "open" : "closed");
+      })
       .catch(() => !ignore && setRegistration("closed"));
     return () => {
       ignore = true;
@@ -53,8 +69,8 @@ export default function Login({ open = true, setOpen }) {
     setOpen(false);
   }, [setOpen, revalidator, navigate]);
 
-  const registerFirstAccount = async (email) => {
-    const answer = await createPasskey("register/passkey", { email });
+  const registerFirstAccount = async (email, setupCode) => {
+    const answer = await createPasskey("register/passkey", { email, setupCode });
     rememberSignInName(answer.userEmail);
     await loginSuccess();
   };
@@ -66,6 +82,8 @@ export default function Login({ open = true, setOpen }) {
           <PasskeySetup
             title="Set up Envelope Budget"
             intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users."
+            askCode={needsCode}
+            initialCode={linkCode}
             askName
             lastStep="Your budget opens, empty and ready for your accounts and envelopes."
             onCreate={registerFirstAccount}

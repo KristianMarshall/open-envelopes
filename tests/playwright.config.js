@@ -13,6 +13,8 @@ const {
   MYSQL_DATABASE,
   TEST_NOW,
   STORAGE_STATE,
+  TEST_SETUP_CODE,
+  STATUS_DIR,
 } = require("./support/config.cjs");
 const { DEVICES } = require("./support/devices.cjs");
 
@@ -163,13 +165,14 @@ module.exports = defineConfig({
   webServer: [
     {
       // Starts a fresh in-memory MariaDB (replacing any left over from an
-      // interrupted run), then the backend, which only listens once the
-      // schema is set up. Playwright starts web servers before globalSetup,
-      // so the container can't be started there.
+      // interrupted run) and an empty status folder, then the backend, which
+      // only listens once the schema is set up. Playwright starts web servers
+      // before globalSetup, so the container can't be started there.
       command:
         `docker rm -f ${MYSQL_CONTAINER} >/dev/null 2>&1; ` +
         `docker run -d --rm --name ${MYSQL_CONTAINER} -p ${MYSQL_PORT}:3306 ` +
         `--tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=${MYSQL_PASSWORD} ${MYSQL_IMAGE} >/dev/null && ` +
+        `rm -rf "${STATUS_DIR}" && mkdir -p "${STATUS_DIR}" && ` +
         "exec node -r ../tests/support/fixed-clock.cjs index.js",
       cwd: BACKEND_DIR,
       url: `${backendUrl}/api/user`,
@@ -189,6 +192,12 @@ module.exports = defineConfig({
         // The assistant answers from a scripted model; no key needed
         ASSISTANT_PROVIDER: "mock",
         PRICE_SOURCE: "mock",
+        // The update check answers 1.0.0 (older than the app: no dot) and
+        // never asks GitHub
+        UPDATE_SOURCE: "mock",
+        // The status folder the backup and updater containers share with the
+        // backend; empty (both report null) until a test writes their files
+        STATUS_DIR,
         ASSISTANT_RATE_LIMIT: "100000",
         // Lets the tests save a provider's key (32 bytes in base64; a test-only value)
         ASSISTANT_SECRET_KEY: "dGVzdC1hc3Npc3RhbnQtc2VjcmV0LWtleS0zMmJ5dGU=",
@@ -198,6 +207,7 @@ module.exports = defineConfig({
         PUBLIC_URL: frontendUrl,
         CORS_ORIGIN: frontendUrl,
         SESSION_SECRET: "eb-test-session-secret",
+        SETUP_CODE: TEST_SETUP_CODE,
         MYSQL_HOST: "127.0.0.1",
         MYSQL_PORT: String(MYSQL_PORT),
         MYSQL_USER: "root",

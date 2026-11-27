@@ -185,6 +185,17 @@ CREATE TABLE oauthStore
 	INDEX oauthStore_expiresAt (expiresAt)
 );
 
+-- The install's own settings, one row (migrations 027 and 028)
+CREATE TABLE appSettings (
+	appSettingsID	TINYINT		NOT NULL	DEFAULT 1	PRIMARY KEY,
+	updateCheck		BOOLEAN		NOT NULL	DEFAULT 1,
+	autoUpdate		BOOLEAN		NULL,
+	timeZone		VARCHAR(64)	NULL,
+	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
+);
+
+INSERT INTO appSettings () VALUES ();
+
 CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,

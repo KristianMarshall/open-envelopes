@@ -1,8 +1,23 @@
 #!/usr/bin/env bash
-# Creates .env for docker-compose-localDb.yml from .env.example, with random
-# secrets (README.md, "Quick start"). Never overwrites an existing .env.
+# Installs or updates the budget (README.md, "Quick start"): creates .env for
+# docker-compose-localDb.yml from .env.example with random secrets, then starts
+# the budget (scripts/start.sh). On a new install it offers Tailscale and hands
+# over to scripts/tailscale.sh (README.md, "Open it from anywhere"). Never
+# overwrites an existing .env, so running it again updates the install. The
+# setup image (setup/) runs it for the Docker-only install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# set_env, env_value, add_profile
+source scripts/env.sh
+
+# 12 characters without look-alikes (no 0/O, 1/I/L), in groups of four:
+# about 60 bits, e.g. K7QM-3XPD-9TWA
+setup_code() {
+  local code
+  # 128 random base64 characters, about 60 of them in the alphabet
+  code=$(openssl rand -base64 96 | LC_ALL=C tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' | head -c 12)
+  echo "${code:0:4}-${code:4:4}-${code:8:4}"
+}
 
 if [ -e .env ]; then
   echo ".env already exists; leaving it as it is."
@@ -11,12 +26,62 @@ else
   sed -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" \
       -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)|" \
       -e "s|^ASSISTANT_SECRET_KEY=.*|ASSISTANT_SECRET_KEY=$(openssl rand -base64 32)|" \
+      -e "s|^SETUP_CODE=.*|SETUP_CODE=$(setup_code)|" \
       .env.example > .env
   chmod 600 .env
   echo "Created .env with new secrets."
+  new_install=yes
+fi
+
+# The folder's path on the host, from the setup image (setup/entrypoint.sh),
+# for Compose commands typed on the host
+if [ -n "${BUDGET_DIR:-}" ]; then set_env BUDGET_DIR "$BUDGET_DIR"; fi
+# Made here, so it belongs to you, not to Docker (root)
+mkdir -p backups
+
+# Automatic updates, asked once in a Docker-only install (a Git checkout
+# updates with git pull). AUTO_UPDATE_ANSWER=yes is the setup image's
+# autoupdate step, which also turns them on after a no
+if [ ! -d eb-backend ] && { [ -z "$(env_value AUTO_UPDATE)" ] || [ "${AUTO_UPDATE_ANSWER:-}" = yes ]; }; then
+  answer=${AUTO_UPDATE_ANSWER:-}
+  if [ -z "$answer" ] && [ -t 0 ]; then
+    echo
+    echo "New versions can install themselves at night (2 to 5 a.m.), with a backup"
+    echo "first, going back by themselves if one doesn't start. You can change this"
+    echo "later in Settings > Display."
+    read -r -p "Install updates automatically? [Y/n] " answer
+  fi
+  if [[ $answer =~ ^[Nn] ]]; then
+    set_env AUTO_UPDATE 0
+  else
+    set_env AUTO_UPDATE 1
+    add_profile autoupdate
+  fi
+fi
+
+if [ -n "${new_install:-}" ] && [ -t 0 ]; then
+  echo
+  echo "Your budget can have a free web address that works on your phone from"
+  echo "anywhere, through Tailscale (you sign in or make an account with a link)."
+  read -r -p "Set that up now? [y/N] " answer
+  [[ $answer =~ ^[Yy] ]] && exec ./scripts/tailscale.sh
+fi
+
+# A Tailscale setup that stopped before it had the address (a failed
+# download, a closed terminal) carries on where it was
+if [[ ,$(env_value COMPOSE_PROFILES), == *,tailscale,* ]] && [ -z "$(env_value CORS_ORIGIN)" ]; then
+  echo "Carrying on with the Tailscale setup."
+  exec ./scripts/tailscale.sh
 fi
 
 echo
-echo "Next:"
-echo "  docker compose -f docker-compose-localDb.yml up -d --build"
-echo "then open http://localhost:3000 and register with a passkey."
+./scripts/start.sh
+
+address=$(env_value CORS_ORIGIN)
+code=$(env_value SETUP_CODE)
+echo
+port=$(env_value VITE_APP_PORT)
+echo "Your budget is at ${address:-http://localhost:${port:-3000}}"
+echo "Register there with a passkey, unless you already have."
+[ -n "$code" ] && echo "Registering asks for the setup code: $code (it's in .env as SETUP_CODE)."
+true

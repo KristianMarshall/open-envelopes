@@ -27,7 +27,6 @@ setup.describe(() => {
 
   setup("register test user", async ({ page }) => {
     const authenticator = await addVirtualAuthenticator(page);
-    await page.goto("/");
     await registerFirstUser(page, TEST_USER_EMAIL);
     await savePasskey(authenticator);
     await page.context().storageState({ path: STORAGE_STATE });

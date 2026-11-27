@@ -11,7 +11,9 @@ const MySQLStore = require("express-mysql-session")(session);
 const { connectionInfo } = require("./db/db.js");
 
 const authRoute = require("./Routes/Auth.route.js");
+const { router: healthRoute } = require("./Routes/Health.route.js");
 const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
+const { checkForUpdate } = require("./Services/updateCheck.service.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
@@ -29,7 +31,11 @@ const corsOrigin = process.env.CORS_ORIGIN.split(",");
 const jsonParser = express.json();
 const assistantChatJsonParser = express.json({ limit: "5mb" });
 
-app.set("trust proxy", 1);
+// The proxies in front of the backend whose X-Forwarded-* headers count: 1 is
+// the frontend's nginx; 2 when another proxy forwards to it (Tailscale, SWAG),
+// so req.ip is the visitor's address and the rate limits are per visitor. More
+// than the real number would let a client fake its address.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS) || 1);
 
 //Middleware
 app.use(compression({ filter: compressFilter }));
@@ -37,6 +43,8 @@ app.use(compression({ filter: compressFilter }));
 app.use(cors({ origin: corsOrigin, credentials: true }));
 
 app.use(helmet());
+// Docker's health check: before the rate limiter and the session
+app.use(healthRoute);
 app.use(rateLimiter);
 
 // JSON only: form posts (urlencoded, multipart) are what another site can send
@@ -127,6 +135,8 @@ async function startServer() {
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
   await startMcp(mcp);
+  // Not awaited: the server starts without waiting for GitHub
+  checkForUpdate().catch(console.error);
 
   app.listen(port, () => {
     console.log(`listening on port ${port}`);
