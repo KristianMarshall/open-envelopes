@@ -1,7 +1,6 @@
 # Nightly backups and automatic updates (with rollback)
 
-**Status: plan for review (27 Nov 2026).** Nothing is built yet. The open
-questions are at the end.
+**Status: agreed (27 Nov 2026), not started.** The decisions are at the end.
 
 ## Goal
 
@@ -202,12 +201,13 @@ backup and doesn't roll back.
 
 | Phase | What | Effort |
 | --- | --- | --- |
-| 1 | Backups: the service (also in prod), `backup.sh`, `restore.sh`, `BUDGET_DIR`, the entrypoint's `restore`, the status file and the line in Settings, README "Backups" and "Restore a backup" | about 1 day |
+| 1 | Backups: the service (also in prod, with its database user's privileges checked), `backup.sh`, `restore.sh`, `BUDGET_DIR`, the entrypoint's `restore`, the status file and the line in Settings, README "Backups" and "Restore a backup" | about 1 day |
 | 2 | Safe updates: `APP_VERSION`, the version label in the workflow, `update.sh` with backup, check and rollback, `start.sh` using it | about 0.75 day |
 | 3 | Automatic updates: the `updater` service and profile, the setup question, the shared settings, the switch and status in Settings, the notice's "installs tonight" | about 1 day |
 
-About 2.75 days in all, a little more than my earlier 1.5 to 2 days. The
-rollback, the host path and the status in Settings each add some. Each phase
+About 3 days in all (prod's backups add a little to phase 1), more than my
+earlier 1.5 to 2 days. The rollback, the host path and the status in
+Settings each add some. Each phase
 works on its own and can ship on its own.
 
 ## Later (not in this plan)
@@ -235,25 +235,20 @@ works on its own and can ship on its own.
   - a real update between two published versions;
   - a restore on your own install.
 
-## Open questions
+## Decisions (27 Nov 2026)
 
-1. **When do automatic updates install?**
-   - **Between 2 and 5 a.m. in your time zone (recommended).** It's quiet
-     then. A computer that's off at night doesn't update, and the dot still
-     shows.
-   - Any time once a day: about a minute of downtime, perhaps while you're
-     using it.
-2. **On or off by default?**
-   - **The setup asks, with yes as the default answer (recommended).** You
-     can change it later in Settings.
-   - Off until turned on in Settings.
-   - On, without asking.
-3. ~~Where do the backups go?~~ **Decided:** a visible `backups` folder in
-   the budget's folder, also so someone can take their data elsewhere.
-4. ~~How many are kept?~~ **Decided:** 7 daily, 4 weekly, 12 monthly.
-5. **The Git flow:**
-   - **Backups yes, automatic updates no (recommended).** You update with
-     `git pull`.
-   - Both. That would mean building on the machine at night.
-6. ~~The backup line in Settings > Display?~~ **Decided:** yes, with a
-   warning when the last backup failed; prod gets backups and the line too.
+1. **Automatic updates install at night,** between 2 and 5 a.m. in the time
+   zone of the browser that turned the switch on. A computer that's off at
+   night doesn't update; the dot still shows.
+2. **The setup asks,** "Install updates automatically at night? [Y/n]", with
+   yes as the default answer. The switch in Settings changes it later.
+3. **Backups go in a visible `backups` folder** in the budget's folder, also
+   so someone can take their data elsewhere.
+4. **Kept:** 7 daily, 4 weekly, 12 monthly, plus 90 days of before-update
+   dumps.
+5. **The Git flow gets backups, not automatic updates** (they update with
+   `git pull`), unless someone asks for it.
+6. **"Last backup" in Settings > Display,** with a warning when the last one
+   failed. Prod gets the backups and the line too; no automatic updates there.
+7. **The check after an update waits up to 10 minutes** for the app to
+   answer before rolling back.

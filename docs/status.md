@@ -9,7 +9,7 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Self-hosting: nightly backups and automatic updates with rollback** (plan written 2026-11-27, waiting for answers to its open questions). [plan](plans/backups-and-auto-updates.md)
+- **Self-hosting: nightly backups and automatic updates with rollback** (plan agreed 2026-11-27, not started; about 3 days in three phases). [plan](plans/backups-and-auto-updates.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
