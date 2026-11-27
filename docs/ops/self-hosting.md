@@ -9,7 +9,7 @@ Environment Variables) says where things are.
 ## Goal
 
 Someone with Docker clones the repo, runs one setup command and one
-`docker compose` command, opens `http://localhost:3000`, registers with a
+`docker compose` command, opens `http://localhost:3880`, registers with a
 passkey and has an empty budget, with no Node, no MySQL and no reading of
 AGENTS.md.
 
@@ -44,7 +44,7 @@ AGENTS.md.
   `eb-frontend/.env` during the frontend build (a stray license key would be
   baked in). Portainer builds from git, so prod is unaffected.
 - **Passkeys need a secure context:** `http://localhost` works, but
-  `http://192.168.x.x:3000` from another device does not, and the passkey is
+  `http://192.168.x.x:3880` from another device does not, and the passkey is
   tied to the host name in `CORS_ORIGIN` (the WebAuthn RP ID). Anyone who
   wants to use it from a phone needs HTTPS behind a reverse proxy. The README
   must say this up front, or the first "Register" fails with a browser error.
@@ -61,8 +61,10 @@ files, which don't change).
 
 - `mariadb:12.0.2`, with `MARIADB_ROOT_PASSWORD` from `.env` and the
   backend logging in as root (no separate `MYSQL_USER` to get wrong).
-- Defaults for everything but secrets: `VITE_APP_PORT` 3000, `BACKEND_PORT`
-  3003, `MYSQL_DATABASE` `envelopebudget`, `CORS_ORIGIN`
+- Defaults for everything but secrets: `VITE_APP_PORT` 3880 (3000 for an
+  `.env` made before v2.28.1, which has no line for it; setup asks for another
+  when a new install finds it taken), `BACKEND_PORT` 3003, `MYSQL_DATABASE`
+  `envelopebudget`, `CORS_ORIGIN`
   `http://localhost:${VITE_APP_PORT}`, `NODE_ENV` `production`.
 - Only the frontend's port is published; the backend and the database are
   reached inside the compose network.
@@ -104,7 +106,7 @@ files, which don't change).
 2. **Quick start:** requirements (Docker with Compose, a browser with
    passkeys), then `git clone`, `./scripts/setup.sh`,
    `docker compose -f docker-compose-localDb.yml up -d --build`, open
-   `http://localhost:3000`, register.
+   `http://localhost:3880`, register.
 3. Links: "How to use it" (the guide below) and "Development" (AGENTS.md).
 4. After that, the extra setup information: demo data
    (`docker compose ... exec backend node scripts/demoData.js` on a new
@@ -128,7 +130,7 @@ come from the e2e seed.
 
 A fresh `git clone` into a temporary folder with no `.env` and no
 `node_modules`, the README's commands only, then in the browser pane:
-register at `http://localhost:3000`, add an account and a transaction,
+register at `http://localhost:3880`, add an account and a transaction,
 restart the stack and sign in again. Then the demo data step on a second
 clone, which also gives the guide its screenshots. This is the acceptance test; anything I had to do that the README
 doesn't say is a bug in the README.
