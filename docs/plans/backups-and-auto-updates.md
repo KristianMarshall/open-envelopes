@@ -1,6 +1,6 @@
 # Nightly backups and automatic updates (with rollback)
 
-**Status: being built (27 Nov 2026).** The decisions are at the end.
+**Status: built (27 Nov 2026), waiting for your test on a real install.** What was tested and what only you can check is under "Tests". The decisions are at the end.
 
 ## Goal
 
@@ -265,9 +265,10 @@ missing. Strings are cut to 300 characters.
 
 - `docker-compose-localDb.yml`:
   - `image: ...:${APP_VERSION:-latest}`;
-  - `backup` service: `mariadb:12.0.2`, `scripts/backup.sh loop`, mounts
-    `${BUDGET_DIR:-.}/scripts` read-only, `${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}`
-    and `status`;
+  - `backup` service: the backup image (built: `mariadb:12.0.2` with
+    `scripts/backup.sh` inside, published like the others, so neither the
+    Docker-only install nor Portainer has to mount the script), mounting
+    `${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}` and `status`;
   - `updater` service: profile `autoupdate`, the setup image, the socket,
     `network_mode: none`, `status`;
   - the backend gets `STATUS_DIR=/status`, `AUTO_UPDATE` and `status`.
@@ -312,6 +313,26 @@ works on its own and can ship on its own.
   "Using it from other devices" stays until then. Also on the status board.
 
 ## Tests
+
+**Done here (27 Nov 2026),** against a real Docker with stand-in images
+(the app's images can't be built in this sandbox, and the published ones
+are private):
+
+- backups: a dump with views and procedures and without the sign-in rows,
+  named in the household's time zone; a year of daily files pruned to 26; a
+  failure reported in `backup-error.json`; restore end to end through
+  `restore.sh` (with its `before-restore` backup);
+- updates: nothing new (no restart); a broken release rolled back to the
+  old version with its data, recorded in `failed-versions` and
+  `update.json`; a good release installed, the old images removed;
+- the updater: turned on with the setup image's `autoupdate` step, then a
+  night-time update from start to finish through the one-off container
+  (the updater replaced itself); no update by day, when off, without a
+  time zone, with a bad time zone or version (nothing injected), for an
+  older version, or for one that failed before;
+- the app: unit and API tests, and the Settings and layout page tests.
+
+**Planned before the build:**
 
 - **Here:** unit tests for the backend's status and settings files; API
   tests for the new routes; a page test for the "Updates and backups"
