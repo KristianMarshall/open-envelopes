@@ -14,6 +14,7 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
+- **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
 - **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
 - **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.

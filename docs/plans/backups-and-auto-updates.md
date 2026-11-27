@@ -52,9 +52,12 @@ we already publish.
     of a backup could use them against a running budget. The backend
     recreates both tables when it starts. After a restore, everyone signs in
     again and MCP apps reconnect. Passkeys are kept.
-  - **Kept:** the last 30 daily dumps (`BACKUP_KEEP_DAYS`), plus the
+  - **Kept** (grandfather-father-son): every dump of the last 7 days, the
+    newest of each week for the 4 weeks before, and the newest of each month
+    for the 12 months before (about 23 files for a year), plus the
     before-update ones from the last 90 days. A budget's dump is a few MB
-    compressed.
+    compressed. The rule is a small function in `backup.sh`, tried here
+    against made-up file names.
   - **Status:** after each run it writes a small JSON file to the shared
     `status` volume (below): the time, the file, and success or the error.
 - **Where:** `${BACKUP_DIR:-./backups}`, a folder inside the budget's folder,
@@ -70,8 +73,19 @@ we already publish.
   the dump is older than the app. The Docker-only install runs it through the
   setup image (`... envelope-budget-setup restore backups/<file>`). The
   entrypoint gets a `restore` step. The README gets "Restore a backup".
+- **Prod** (`docker-compose-prod.yml`, decided 27 Nov 2026): the same
+  `backup` service, pointed at the existing database (`MYSQL_HOST`,
+  `MYSQL_USER`, `MYSQL_PASSWORD`), with `BACKUP_DIR` set in the Portainer
+  stack to a folder on the server (a relative path is awkward there). The
+  database user needs the dump's privileges (`SELECT`, `SHOW VIEW`,
+  `TRIGGER`, `LOCK TABLES`, and `SHOW CREATE ROUTINE` for the procedures);
+  the plan's build checks which ones are missing. Restoring prod is a
+  documented manual step in `docs/ops/`, not `restore.sh`. The dev stack
+  (`docker-compose.yml`) gets no backups. Prod gets no automatic updates
+  (Portainer deploys it).
 - **Settings > Display** gets a line under a new "Updates and backups"
-  heading: "Last backup: today, 3:02 a.m. (30 kept in the budget's `backups`
+  heading, wherever a backup service reports (the all-in-one stack and
+  prod): "Last backup: today, 3:02 a.m. (30 kept in the budget's `backups`
   folder)". If the last attempt failed, it shows an orange warning with the
   error instead. A backup that fails without anyone noticing is the usual
   way backups let people down.
@@ -188,13 +202,21 @@ backup and doesn't roll back.
 
 | Phase | What | Effort |
 | --- | --- | --- |
-| 1 | Backups: the service, `backup.sh`, `restore.sh`, `BUDGET_DIR`, the entrypoint's `restore`, the status file and the line in Settings, README "Backups" and "Restore a backup" | about 1 day |
+| 1 | Backups: the service (also in prod), `backup.sh`, `restore.sh`, `BUDGET_DIR`, the entrypoint's `restore`, the status file and the line in Settings, README "Backups" and "Restore a backup" | about 1 day |
 | 2 | Safe updates: `APP_VERSION`, the version label in the workflow, `update.sh` with backup, check and rollback, `start.sh` using it | about 0.75 day |
 | 3 | Automatic updates: the `updater` service and profile, the setup question, the shared settings, the switch and status in Settings, the notice's "installs tonight" | about 1 day |
 
 About 2.75 days in all, a little more than my earlier 1.5 to 2 days. The
 rollback, the host path and the status in Settings each add some. Each phase
 works on its own and can ship on its own.
+
+## Later (not in this plan)
+
+- **README: "Advanced: your own reverse proxy"**, for people who run SWAG,
+  Caddy or Traefik already: joining the proxy's Docker network instead of
+  publishing port 3000, a sample SWAG config (with the MCP paths), and
+  `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. The current short section in
+  "Using it from other devices" stays until then. Also on the status board.
 
 ## Tests
 
@@ -226,18 +248,12 @@ works on its own and can ship on its own.
      can change it later in Settings.
    - Off until turned on in Settings.
    - On, without asking.
-3. **Where do the backups go?**
-   - **A `backups` folder in the budget's folder (recommended).** Plain files
-     to copy, and `BACKUP_DIR` can point elsewhere.
-   - A Docker volume: hidden, harder to copy.
-4. **How many are kept?**
-   - **30 days of daily dumps, plus 90 days of before-update ones
-     (recommended).**
-   - 7 daily, 4 weekly and 12 monthly: longer reach, more code.
+3. ~~Where do the backups go?~~ **Decided:** a visible `backups` folder in
+   the budget's folder, also so someone can take their data elsewhere.
+4. ~~How many are kept?~~ **Decided:** 7 daily, 4 weekly, 12 monthly.
 5. **The Git flow:**
    - **Backups yes, automatic updates no (recommended).** You update with
      `git pull`.
    - Both. That would mean building on the machine at night.
-6. **The backup line in Settings > Display:**
-   - **Yes, with a warning when the last backup failed (recommended).**
-   - No, just the files.
+6. ~~The backup line in Settings > Display?~~ **Decided:** yes, with a
+   warning when the last backup failed; prod gets backups and the line too.
