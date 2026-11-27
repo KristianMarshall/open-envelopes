@@ -105,17 +105,16 @@ const calcTableWidth = (
   const visibleColumns = columns.filter(
     (column) => visibilityModel?.[column.field] !== false,
   );
-  // A flex column stretches to fill the grid, so there is no total width to
-  // cap the table at (a resized one has a width of its own)
-  if (
-    visibleColumns.some(
-      (column) => column.flex && resizedWidths[column.field] === undefined,
-    )
-  )
+  // A flex column stretches to fill the grid, so it counts at its maxWidth,
+  // and without one there is no total width to cap the table at (a resized
+  // one has a width of its own)
+  const widthOf = (column) =>
+    resizedWidths[column.field] ?? (column.flex ? column.maxWidth : column.width);
+  if (visibleColumns.some((column) => column.flex && widthOf(column) === undefined))
     return undefined;
   return (
     visibleColumns.reduce(
-      (sum, column) => (resizedWidths[column.field] ?? column.width) + sum + 2,
+      (sum, column) => widthOf(column) + sum + 2,
       // The selection checkbox column is added by the grid, not in `columns`
       (checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0) + getScrollbarWidth(),
     ) + "px"

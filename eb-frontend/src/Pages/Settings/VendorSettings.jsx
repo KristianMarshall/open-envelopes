@@ -104,8 +104,11 @@ export function VendorSettings() {
       field: "vendorName",
       headerName: "Vendor Name",
       type: "string",
-      // A name needs no more; stretching left a table across the page
-      width: 350,
+      // Shrinks on a small phone, but a name needs no more than 350px:
+      // stretching left a table across the page
+      flex: 1,
+      minWidth: 150,
+      maxWidth: 350,
       editable: true,
       sortable: false,
       preProcessEditCellProps: (params) => {
@@ -124,7 +127,9 @@ export function VendorSettings() {
     {
       field: "Actions",
       type: "actions",
-      width: 45,
+      // MUI draws an actions column at least 50px wide; a smaller width here
+      // would make the table's width (calcTableWidth) too small for it
+      width: 50,
       renderCell: (params) => (
         <GridActionsCell {...params}>
           <GridActionsCellItem

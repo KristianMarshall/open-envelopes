@@ -16,6 +16,12 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **Grids scroll a few pixels sideways inside themselves on narrow
+  screens.** On the cover screen and at 360px the Vendors grid's scroller is
+  3 to 5px wider than its box (`scrollWidth - clientWidth`), with the old
+  stretching column too; the page itself doesn't scroll. Not traced yet;
+  measured with a check in `responsive-layout.spec.js` that was taken out
+  again. Seen 2026-11-27.
 - **Transactions added by another session appear on the last page.** The
   Transactions grid's only sort is the hidden `newRow` column, so rows added by
   `useSSEvents` (and undo of a delete is fine, it restores the index) are
