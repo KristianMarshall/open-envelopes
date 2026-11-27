@@ -370,22 +370,20 @@ test.describe("top bar and toolbars", () => {
     });
   }
 
-  test("the vendors grid fills the width", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
+  test("the vendors grid is as narrow as its columns and doesn't scroll sideways", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-vendors"));
-    const { gridWidth, availableWidth, besideList } = await page.getByRole("grid").evaluate((element) => {
-      const main = document.querySelector("main");
-      const style = getComputedStyle(main);
-      // On a wide page Settings' list of sections sits beside it, 24px away
-      const list = document.querySelector('nav[aria-label="Settings"]');
-      const listBox = list?.parentElement.getBoundingClientRect();
+    const { gridWidth, listView, overflow } = await page.getByRole("grid").evaluate((element) => {
+      const scroller = element.querySelector(".MuiDataGrid-virtualScroller");
       return {
         gridWidth: element.getBoundingClientRect().width,
-        availableWidth: main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-        besideList: listBox && listBox.top < element.getBoundingClientRect().top + 1 ? listBox.width + 24 : 0,
+        // List view (phones) has no column headers and takes the width
+        listView: !element.querySelector('[role="columnheader"]'),
+        overflow: scroller.scrollWidth - scroller.clientWidth,
       };
     });
-    // The Vendor Name column stretches, so the table is as wide as the page
-    // less the list beside it (the content is capped at the xl breakpoint's 1536px)
-    expect(gridWidth).toBeGreaterThanOrEqual(Math.min(availableWidth, 1536) - besideList - 2);
+    // A 350px name column, its actions and a scrollbar's room: the grid's
+    // narrowest (30rem), not the page's width
+    if (!listView) expect(gridWidth).toBeLessThanOrEqual(482);
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 });

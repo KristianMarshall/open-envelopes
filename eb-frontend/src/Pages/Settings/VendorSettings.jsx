@@ -104,8 +104,8 @@ export function VendorSettings() {
       field: "vendorName",
       headerName: "Vendor Name",
       type: "string",
-      flex: 1,
-      minWidth: 150,
+      // A name needs no more; stretching left a table across the page
+      width: 350,
       editable: true,
       sortable: false,
       preProcessEditCellProps: (params) => {
