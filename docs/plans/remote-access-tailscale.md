@@ -166,7 +166,7 @@ scanners watch, so a stranger could register first and own the install.
 - The password reaches `mariadb-dump` through the `MYSQL_PWD` environment
   variable, not the command line, so `ps` doesn't show it.
 
-## What I can and can't check here
+## What I could and couldn't check (first version)
 
 - Lint, unit tests and the API tests: yes.
 - This container has the Docker client but no running daemon. I'll try to
@@ -182,6 +182,28 @@ this session rather than with subagents: the phases share `setup.sh`,
 `.env.example`, the compose files and the README, so separate worktrees
 would clash. Version bump: minor (2.28.0), since it's a new way to run the
 app.
+
+## Change after the first try (27 Nov 2026): two links instead of keys and JSON
+
+Pasting the `funnel` policy line was the scary part for a new user ("I had
+no idea what I was supposed to do"). Chosen over an API token (fully
+automatic, but an admin token and our own code editing their policy) and
+over keeping it manual:
+
+- `scripts/tailscale.sh` (run by `setup.sh` on yes) starts the stack and
+  prints Tailscale's sign-in link (no auth key; making the account happens
+  there too), pauses for an optional tailnet rename, then runs
+  `tailscale funnel --bg 80`, which prints Tailscale's own link to turn on
+  Funnel and HTTPS. It reads the address from the machine (no tailnet name
+  typed; `budget-1` handled) and writes it to `.env`.
+- Tailscale's proxy only forwards to `127.0.0.1` (its serve docs), so the
+  `http://frontend:80` of the first version would most likely not have
+  worked: the tailscale service now shares the frontend's network
+  (`network_mode: service:frontend`), and `tailscale/serve.json` is gone.
+- Left by hand: Disable key expiry (one menu item; screenshot in the guide).
+- Checked here with a fake `docker` (sign-in link replaced, rename pause,
+  address written, address change warned). The sandbox can't reach
+  Tailscale's servers, so the real links are the next test.
 
 ## Next for the MVP: a step-by-step guide with screenshots
 

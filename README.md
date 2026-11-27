@@ -85,43 +85,37 @@ computer running Docker has to stay on.
 Do this on a fresh install, before registering (passkeys belong to the
 address they were made on):
 
-1. Make a free account at <https://login.tailscale.com/start>.
-2. In the admin console:
-   - **DNS**: your tailnet's name is at the top (like `tail1234.ts.net`), and
-     it's part of your budget's address. For a friendlier one, choose
-     **Rename tailnet…** and pick one of the names it offers (like
-     `cat-crocodile.ts.net`). Do it now: renaming later changes the address,
-     and passkeys only work on the address they were made on.
-   - **DNS**, at the bottom: **HTTPS Certificates > Enable HTTPS…**, if it
-     isn't on yet.
-   - **Access controls**: Funnel must be allowed. If the policy has no
-     `nodeAttrs` entry with `"funnel"`, add this inside the outer `{ }` and
-     save:
+1. Run `./scripts/setup.sh` and answer **y** when it asks about a web
+   address. It starts the budget (the first build takes a few minutes), then
+   walks you through Tailscale:
+   - **A sign-in link.** Open it, and sign in to Tailscale or make a free
+     account there (Google, Microsoft, GitHub or Apple). That adds this
+     computer to your Tailscale as `budget`.
+   - **A pause to rename your tailnet** (optional, but nicer). Your address
+     is `https://budget.<your-tailnet>.ts.net`, and a new tailnet's name is
+     random, like `tail1a2b3c`. In the [admin console's DNS page](https://login.tailscale.com/admin/dns),
+     **Rename tailnet…** offers friendlier ones (like `cat-crocodile`). Do it
+     now: renaming later changes the address, and passkeys only work on the
+     address they were made on. Then press Enter.
+   - **A link to turn on Funnel**, if your tailnet doesn't have it yet. Open
+     it and approve: Tailscale turns on Funnel and HTTPS for you.
 
-     ```json
-     "nodeAttrs": [{ "target": ["autogroup:member"], "attr": ["funnel"] }],
-     ```
+   It ends by printing your budget's address and the setup code.
+2. Open the address and register with the setup code. The first visit can
+   take a minute while the certificate is made. Bookmark it on your phone or
+   add it to the home screen.
+3. In the [admin console's Machines page](https://login.tailscale.com/admin/machines),
+   open `budget`, and in its **…** menu choose **Disable key expiry**.
+   Otherwise the address stops working after 180 days.
 
-   - **Settings > Keys > Generate auth key**: the defaults are fine; copy it.
-3. Run `./scripts/setup.sh`, answer **y** to Tailscale, and paste the key and
-   the tailnet name. (Already have a `.env`? Move it away first, or add the
-   lines `setup.sh` would add: see the end of `.env.example`.)
-4. `docker compose -f docker-compose-localDb.yml up -d --build`
-5. Open the address `setup.sh` printed and register with the setup code. The
-   first visit can take a minute while the certificate is made.
-6. In the admin console's **Machines**, open `budget`, and in its menu choose
-   **Disable key expiry**. Otherwise the address stops working after 180
-   days.
+Already have a `.env`, or renamed the tailnet afterwards? Run
+`./scripts/tailscale.sh`: it does the same steps and updates the address.
 
 If the address doesn't open, look at the Tailscale container's log:
 
 ```bash
 docker compose -f docker-compose-localDb.yml logs tailscale
 ```
-
-If your tailnet already had a machine called `budget`, the new one is
-`budget-1`: set `CORS_ORIGIN` and `PUBLIC_URL` in `.env` to that address and
-run the `up -d` command again.
 
 ### The budget assistant
 
