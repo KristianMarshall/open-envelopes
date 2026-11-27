@@ -12,10 +12,22 @@ and make changes for you to approve.
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) (on Windows or a Mac,
-[Docker Desktop](https://www.docker.com/products/docker-desktop/), started),
-and a browser that supports passkeys (any current Chrome, Edge, Safari or
-Firefox). Nothing else.
+You need Docker and a browser that supports passkeys (any current Chrome,
+Edge, Safari or Firefox). Nothing else.
+
+**Installing Docker** (the links are Docker's own instructions):
+
+- **Windows and Mac:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  (on a Mac, pick Apple Silicon or Intel). On Windows it sets up WSL 2, which
+  Docker runs on, by itself and may ask you to restart; you never need to use
+  WSL yourself. Docker Desktop is free for personal use.
+- **Linux:** [Docker Engine](https://docs.docker.com/engine/install/) from
+  Docker's own packages (or its one-line script, `curl -fsSL https://get.docker.com | sh`),
+  then `sudo usermod -aG docker $USER` and sign out and in again. Avoid the
+  Ubuntu snap: it limits which folders Docker can use.
+
+Start Docker Desktop and wait until it shows **Engine running** before the
+next step.
 
 Open a terminal (Windows: **PowerShell**; Mac: **Terminal**), make a folder
 for the budget and run the setup in it:
@@ -217,6 +229,22 @@ docker compose -f docker-compose-localDb.yml exec mysql sh -c 'mariadb-dump -uro
 
 Restore it into a fresh install with
 `docker compose -f docker-compose-localDb.yml exec -T mysql sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" envelopebudget' < backup.sql`.
+
+### Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `docker` is not recognized, or command not found | Docker isn't installed, or the terminal was opened before it was: open a new one. |
+| `Cannot connect to the Docker daemon`, or `error during connect` (Windows) | Start Docker Desktop and wait for **Engine running**. |
+| `permission denied while trying to connect to the Docker daemon socket` (Linux) | Add yourself to the `docker` group (above), then sign out and in again. |
+| Docker Desktop says virtualization or WSL is missing (Windows) | Follow its prompt; Docker's [troubleshooting page](https://docs.docker.com/desktop/troubleshoot-and-support/troubleshoot/topics/) covers turning virtualization on. |
+| `port is already allocated` | Something else uses port 3000 (an older install?). Add `VITE_APP_PORT=3001` to `.env` and run the setup again. |
+| The QR code looks scrambled | The terminal can't draw it (the older blue PowerShell window): use the link printed above it, or Windows Terminal. |
+| The Tailscale address doesn't open yet | The first time, Tailscale's public address can take up to 10 minutes to work. Still not? Look at `docker compose -f docker-compose-localDb.yml logs tailscale` in the budget's folder. |
+| Registering fails with a passkey error on `http://192.168...` | Passkeys only work on `localhost` or HTTPS. Use the Tailscale address (or `localhost` on the computer itself). |
+| `Wrong setup code` | Use the link the setup printed, or the code in the folder's `.env` file (`SETUP_CODE`). |
+| It asks you to sign in, not to register, on a new install | Someone registered first. If it wasn't you, start over: `docker compose -f docker-compose-localDb.yml down -v` in the budget's folder (this deletes the budget), then run the setup again. |
+| The budget stopped opening after a while | The computer is asleep or off, Docker Desktop isn't running, or Tailscale's key expired (see step 3 of "Open it from anywhere"). |
 
 ## Development
 
