@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The setup image's entry (setup/Dockerfile): copies the compose file,
 # .env.example and the scripts into the install's folder (mounted at /budget),
-# then runs scripts/setup.sh there, as the Git flow does from a checkout, or
-# scripts/tailscale.sh when the command ends with "tailscale". With no
-# eb-backend folder, scripts/start.sh pulls the prebuilt images.
+# then runs scripts/setup.sh there, as the Git flow does from a checkout. The
+# command can end with a step instead: tailscale (scripts/tailscale.sh) or
+# restore [file] (scripts/restore.sh). With no eb-backend folder,
+# scripts/start.sh pulls the prebuilt images.
 set -euo pipefail
 
 if [ ! -S /var/run/docker.sock ]; then
@@ -13,6 +14,11 @@ if [ ! -S /var/run/docker.sock ]; then
 fi
 
 cd /budget
+# The folder's path on the host. Compose needs it for the backups folder:
+# here "." is /budget, which the host's Docker doesn't know. setup.sh saves
+# it in .env; Compose also reads it from here
+BUDGET_DIR=$(docker inspect "$HOSTNAME" --format '{{range .Mounts}}{{if eq .Destination "/budget"}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true)
+export BUDGET_DIR
 # The newest compose file and scripts each time, so running it again updates
 # them too; settings stay in .env, which setup.sh never overwrites
 cp /opt/envelope-budget/docker-compose-localDb.yml /opt/envelope-budget/.env.example .
@@ -22,10 +28,11 @@ cp /opt/envelope-budget/scripts/*.sh scripts/
 # Files made here belong to root; give them to the folder's owner (on Linux;
 # Windows and Mac folders don't keep owners)
 owner=$(stat -c %u:%g .)
-trap 'chown -R "$owner" docker-compose-localDb.yml .env.example .env scripts 2>/dev/null || true' EXIT
+trap 'chown -R "$owner" docker-compose-localDb.yml .env.example .env scripts 2>/dev/null || true; chown "$owner" backups 2>/dev/null || true' EXIT
 
 case "${1:-setup}" in
   setup) ./scripts/setup.sh ;;
   tailscale) ./scripts/tailscale.sh ;;
-  *) echo "Unknown step \"$1\": leave it out, or use tailscale." >&2; exit 1 ;;
+  restore) shift; ./scripts/restore.sh "$@" ;;
+  *) echo "Unknown step \"$1\": leave it out, or use tailscale or restore." >&2; exit 1 ;;
 esac

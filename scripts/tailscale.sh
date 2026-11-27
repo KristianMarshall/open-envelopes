@@ -14,15 +14,8 @@ cd "$(dirname "$0")/.."
 
 compose=(docker compose -f docker-compose-localDb.yml)
 
-# Sets NAME=value in .env, replacing the line if there is one
-# (-i.bak works with both GNU and macOS sed)
-set_env() {
-  if grep -q "^$1=" .env; then
-    sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak
-  else
-    printf '%s=%s\n' "$1" "$2" >> .env
-  fi
-}
+# set_env, env_value, add_profile
+source scripts/env.sh
 
 # The machine's state as JSON (one key per line), or nothing while it starts
 status_json() {
@@ -34,7 +27,7 @@ json_value() {
   sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" <<<"$1" | head -n 1
 }
 
-set_env COMPOSE_PROFILES tailscale
+add_profile tailscale
 # Tailscale's proxy, then the app's nginx
 set_env TRUST_PROXY_HOPS 2
 
@@ -110,7 +103,7 @@ echo "Funnel is on."
 dns_name=$(json_value "$(status_json)" DNSName)
 address="https://${dns_name%.}"
 machine=${dns_name%%.*}
-old_address=$(sed -n 's/^CORS_ORIGIN=//p' .env | tail -n 1)
+old_address=$(env_value CORS_ORIGIN)
 set_env CORS_ORIGIN "$address"
 set_env PUBLIC_URL "$address"
 # The backend takes the new address

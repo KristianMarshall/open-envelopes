@@ -3,7 +3,5 @@
 *
 !docker-compose-localDb.yml
 !.env.example
-!scripts/setup.sh
-!scripts/start.sh
-!scripts/tailscale.sh
+!scripts/*.sh
 !setup/entrypoint.sh

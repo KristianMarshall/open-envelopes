@@ -258,15 +258,45 @@ for everyone who uses this budget.
 
 ### Backups
 
-The data is in the `mysql_data` Docker volume. A dump you can restore
-anywhere:
+The budget backs itself up once a day, into the `backups` folder next to
+`.env`: one file per backup, such as `budget-2026-11-27-0302.sql.gz`. It
+keeps every backup of the last week, then one a week for a month and one a
+month for a year, plus the ones made before each update (for 90 days).
+**Settings > Display** shows when the last one was made, and warns you if it
+failed.
+
+The folder is on the same disk as the budget, so copy it somewhere else from
+time to time, or have it backed up with the rest of your files. To keep the
+backups in another folder, such as one OneDrive, Dropbox or iCloud syncs,
+add its full path to `.env` and run the setup command again:
 
 ```bash
-docker compose -f docker-compose-localDb.yml exec mysql sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --routines envelopebudget' > backup.sql
+BACKUP_DIR=/Users/you/Dropbox/budget-backups
 ```
 
-Restore it into a fresh install with
-`docker compose -f docker-compose-localDb.yml exec -T mysql sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" envelopebudget' < backup.sql`.
+(On Windows with the Docker-only install this needs Docker's own form of
+the path, which isn't worked out yet: keep the default folder and copy it.)
+
+Sync only the backups, not the budget's folder: `.env` holds its secrets. A
+backup holds your whole budget, so keep it as private as the budget itself.
+Sign-ins aren't in it, so after a restore everyone signs in again (passkeys
+keep working).
+
+#### Restore a backup
+
+This replaces everything in the budget with a backup (the budget as it is
+now is backed up first). In the budget's folder, add `restore` and the
+file's name to the Quick start's command:
+
+```bash
+docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/budget" ghcr.io/kristianmarshall/envelope-budget-setup restore budget-2026-11-27-0302.sql.gz
+```
+
+With `restore` alone it lists the backups. Built from the source:
+`./scripts/restore.sh budget-2026-11-27-0302.sql.gz`.
+
+A backup is an ordinary SQL file (compressed with gzip), so it also takes
+your data to any other MariaDB or MySQL database.
 
 ### Troubleshooting
 

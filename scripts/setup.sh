@@ -7,6 +7,8 @@
 # setup image (setup/) runs it for the Docker-only install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# set_env, env_value, add_profile
+source scripts/env.sh
 
 # 12 characters without look-alikes (no 0/O, 1/I/L), in groups of four:
 # about 60 bits, e.g. K7QM-3XPD-9TWA
@@ -28,18 +30,26 @@ else
       .env.example > .env
   chmod 600 .env
   echo "Created .env with new secrets."
-  if [ -t 0 ]; then
-    echo
-    echo "Your budget can have a free web address that works on your phone from"
-    echo "anywhere, through Tailscale (you sign in or make an account with a link)."
-    read -r -p "Set that up now? [y/N] " answer
-    [[ $answer =~ ^[Yy] ]] && exec ./scripts/tailscale.sh
-  fi
+  new_install=yes
+fi
+
+# The folder's path on the host, from the setup image (setup/entrypoint.sh),
+# for Compose commands typed on the host
+if [ -n "${BUDGET_DIR:-}" ]; then set_env BUDGET_DIR "$BUDGET_DIR"; fi
+# Made here, so it belongs to you, not to Docker (root)
+mkdir -p backups
+
+if [ -n "${new_install:-}" ] && [ -t 0 ]; then
+  echo
+  echo "Your budget can have a free web address that works on your phone from"
+  echo "anywhere, through Tailscale (you sign in or make an account with a link)."
+  read -r -p "Set that up now? [y/N] " answer
+  [[ $answer =~ ^[Yy] ]] && exec ./scripts/tailscale.sh
 fi
 
 # A Tailscale setup that stopped before it had the address (a failed
 # download, a closed terminal) carries on where it was
-if grep -q '^COMPOSE_PROFILES=tailscale' .env && ! grep -q '^CORS_ORIGIN=' .env; then
+if [[ ,$(env_value COMPOSE_PROFILES), == *,tailscale,* ]] && [ -z "$(env_value CORS_ORIGIN)" ]; then
   echo "Carrying on with the Tailscale setup."
   exec ./scripts/tailscale.sh
 fi
@@ -47,8 +57,8 @@ fi
 echo
 ./scripts/start.sh
 
-address=$(sed -n 's/^CORS_ORIGIN=//p' .env | tail -n 1)
-code=$(sed -n 's/^SETUP_CODE=//p' .env)
+address=$(env_value CORS_ORIGIN)
+code=$(env_value SETUP_CODE)
 echo
 echo "Your budget is at ${address:-http://localhost:3000}"
 echo "Register there with a passkey, unless you already have."

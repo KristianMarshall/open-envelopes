@@ -7,8 +7,9 @@
 services:
   backend:
     # Built from the source by the Git flow, pulled by the Docker-only install
-    # (scripts/start.sh); the images are published from master
-    image: ghcr.io/kristianmarshall/envelope-budget-backend:latest
+    # (scripts/start.sh); the images are published from master. APP_VERSION
+    # pins a version (scripts/update.sh sets it; unset is the newest)
+    image: ghcr.io/kristianmarshall/envelope-budget-backend:${APP_VERSION:-latest}
     build: ./eb-backend
     restart: unless-stopped
     depends_on:
@@ -34,6 +35,10 @@ services:
       SETUP_CODE: ${SETUP_CODE:-}
       # Proxies in front of the backend: 1 (nginx) by default, 2 behind another one
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
+      # Notes shared with the backup and updater services (the status volume)
+      STATUS_DIR: /status
+      # Automatic updates' default, the setup's answer ("1" is on)
+      AUTO_UPDATE: ${AUTO_UPDATE:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
       ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
@@ -51,12 +56,14 @@ services:
     # host.docker.internal, on Linux too
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - status:/status
     command: dumb-init yarn start
 
   # nginx serving the built app and passing /api/ (and the MCP paths) to
   # http://backend:${BACKEND_PORT}; the only port published on the host
   frontend:
-    image: ghcr.io/kristianmarshall/envelope-budget-frontend:latest
+    image: ghcr.io/kristianmarshall/envelope-budget-frontend:${APP_VERSION:-latest}
     build:
       context: ./eb-frontend
       args:
@@ -103,6 +110,31 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
 
+  # A backup of the database when the newest is a day old (scripts/backup.sh),
+  # into the backups folder as plain files; its result goes to the status
+  # volume for Settings > Display. BUDGET_DIR is the folder's path on the
+  # host, which the setup image saves in .env (inside it, "." isn't the
+  # host's folder); BACKUP_DIR puts the backups elsewhere (a synced folder)
+  backup:
+    image: ghcr.io/kristianmarshall/envelope-budget-backup:${APP_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: backup/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      # Read by mariadb-dump itself, so it isn't on a command line
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD:?Run scripts/setup.sh to create .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-envelopebudget}
+    volumes:
+      - ${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}:/backups
+      - status:/status
+
 volumes:
   mysql_data:
   tailscale_state:
+  status:

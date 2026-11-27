@@ -1,7 +1,8 @@
 # Publishes the prebuilt images for the Docker-only install (README.md,
 # docs/plans/prebuilt-images.md) to GitHub's container registry: the backend,
-# the frontend and the setup image, for Intel/AMD and ARM machines, tagged
-# latest and the app's version. Runs on GitHub's own runners (the registry
+# the frontend, the backup service and the setup image, for Intel/AMD and ARM
+# machines, tagged latest and the app's version, and labelled with the
+# version (scripts/update.sh reads it from a running container). Runs on GitHub's own runners (the registry
 # isn't behind the router's allowlist, unlike Portainer's webhook in
 # deploy.yml). Prod's Portainer stack still builds from the source.
 name: Publish images
@@ -16,6 +17,7 @@ on:
       - eb-backend/**
       - eb-frontend/**
       - setup/**
+      - backup/**
       - scripts/**
       - docker-compose-localDb.yml
       - .env.example
@@ -39,6 +41,9 @@ jobs:
           - image: frontend
             context: eb-frontend
             file: eb-frontend/Dockerfile
+          - image: backup
+            context: .
+            file: backup/Dockerfile
           - image: setup
             context: .
             file: setup/Dockerfile
@@ -52,6 +57,7 @@ jobs:
           version=$(node -p "require('./eb-frontend/package.json').version")
           name="ghcr.io/$owner/envelope-budget-${{ matrix.image }}"
           echo "tags=$name:latest,$name:$version" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -68,3 +74,4 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          labels: org.opencontainers.image.version=${{ steps.meta.outputs.version }}

@@ -7,7 +7,7 @@ FROM docker:29-cli
 RUN apk add --no-cache bash openssl
 
 COPY docker-compose-localDb.yml .env.example /opt/envelope-budget/
-COPY scripts/setup.sh scripts/start.sh scripts/tailscale.sh /opt/envelope-budget/scripts/
+COPY scripts/*.sh /opt/envelope-budget/scripts/
 COPY setup/entrypoint.sh /opt/envelope-budget/
 
 WORKDIR /budget

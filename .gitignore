@@ -55,3 +55,6 @@ dist-ssr
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Self-hosting: the backup service's files (scripts/backup.sh)
+/backups/
