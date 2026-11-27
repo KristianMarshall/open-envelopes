@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-27 (v2.28.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -11,7 +11,6 @@ Last updated 2026-11-27 (v2.28.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Settings: a list of sections instead of the tab row** (planned 2026-11-27, waiting for a go): grouped list beside the section on the desktop, a list then a page with a back arrow on the Fold, one entry per section. [plan](plans/settings-navigation.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
@@ -34,6 +33,7 @@ Last updated 2026-11-27 (v2.28.0). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.29.0       | Settings is a list of sections in groups: beside the open section on the desktop, a list then the section with a back arrow on the Fold; Budget Config moves to `/settings/budget` | [settings navigation](features/settings-navigation.md) |
 | 2.27.0       | The assistant knows the page you're on and how the chat sits on screen, reads the table on screen (`read_screen`) and the user guide (`read_user_guide`, with its "The idea" in every prompt), and asks before moving you to another page; the user guide filled out (Budget Config and formulas, how Got Paid divides pay, Transactions tools, Settings) | [plan](features/assistant/plan.md), [guide](user/guide.md) |
 | 2.26.0       | Household memory for the assistant; large screenshots cut into slices; Net Worth's change over a dragged span                                                                        | [household memory](features/assistant/household-memory.md), [slicing](features/assistant/image-slicing.md)           |
 | 2.25.0       | Portfolio stock splits (real prices, a hint for a split not entered)                                                                                                                 | [stock splits](features/portfolio-stock-splits.md)                                                                   |

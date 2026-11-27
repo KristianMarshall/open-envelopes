@@ -1,6 +1,6 @@
 # Settings navigation: a list of sections
 
-**Status: planned (27 Nov 2026), waiting for a go.** Option 1 of the four
+**Status: built (27 Nov 2026, v2.29.0).** Option 1 of the four
 mockups (a list of sections, a page per section), chosen 27 Nov 2026.
 
 ## Why

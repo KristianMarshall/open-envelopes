@@ -1,12 +1,7 @@
 - main:
-  - tablist "settings nav tabs":
-    - tab "Budget Config"
-    - tab "Accounts" [selected]
-    - tab "Vendors"
-    - tab "Users"
-    - tab "Assistant"
-    - tab "Connected apps"
-    - tab "Display"
+  - link "Back to Settings":
+    - /url: /settings
+  - heading "Accounts" [level=2]
   - toolbar:
     - button "Add Account"
   - grid:

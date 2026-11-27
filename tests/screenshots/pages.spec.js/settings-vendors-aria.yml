@@ -1,12 +1,7 @@
 - main:
-  - tablist "settings nav tabs":
-    - tab "Budget Config"
-    - tab "Accounts"
-    - tab "Vendors" [selected]
-    - tab "Users"
-    - tab "Assistant"
-    - tab "Connected apps"
-    - tab "Display"
+  - link "Back to Settings":
+    - /url: /settings
+  - heading "Vendors" [level=2]
   - toolbar:
     - button "Add Vendor"
     - button "Search"

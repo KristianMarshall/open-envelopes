@@ -1,13 +1,7 @@
 - main:
-  - tablist "settings nav tabs":
-    - tab "Budget Config"
-    - tab "Accounts"
-    - tab "Vendors"
-    - tab "Users" [selected]
-    - tab "Assistant"
-    - tab "Connected apps"
-    - tab "Display"
-  - heading "Users" [level=2]
+  - link "Back to Settings":
+    - /url: /settings
+  - heading "Users and passkeys" [level=2]
   - paragraph: Everyone here shares this one budget. Anyone signed in can invite people, make a reset link for someone who lost their passkey, or remove someone.
   - button "Invite someone"
   - list "Household":

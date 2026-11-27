@@ -1,4 +1,4 @@
-// Settings' frame (plan: docs/plans/settings-navigation.md). On a wide page
+// Settings' frame (plan: docs/features/settings-navigation.md). On a wide page
 // (1536px, by the page's width: room for the list, Budget Config's table and
 // its own panel) the list of sections sits beside the open one, and /settings
 // opens Budget Config. On a narrow one (the Fold) /settings is
