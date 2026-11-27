@@ -38,9 +38,14 @@ Edge, Safari or Firefox). Nothing else.
 Start Docker Desktop and wait until it shows **Engine running** before the
 next step.
 
-Open a terminal: in Docker Desktop, click **Terminal** at the bottom right
-(the first time, **Enable** it; on Windows it's PowerShell), or use your
-system's own terminal. Make a folder for the budget and run the setup in it:
+Open a terminal, either one:
+
+- **In Docker Desktop:** click **Terminal** at the bottom right (the first
+  time, click **Enable**).
+- **Your system's own:** on Windows, **PowerShell** (search for it in the
+  Start menu); on a Mac, **Terminal**.
+
+Make a folder for the budget and run the setup in it:
 
 ```bash
 mkdir envelope-budget
