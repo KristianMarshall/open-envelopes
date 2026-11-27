@@ -95,6 +95,14 @@ edit cell's plain format is intended.
   example renaming an investment account to a name in use.
 - **Security search takes one word.** `search` refuses a query with a space, so
   "S&P 500" finds nothing, on the page and through the assistant.
+- **Behind a second proxy (SWAG on prod) the backend probably sees neither
+  HTTPS nor the client's IP.** (From reading the code, to confirm on the dev
+  site.) `eb-frontend/nginx.conf` sets `X-Forwarded-Proto $scheme`, which is
+  `http` when SWAG forwards to nginx, so `secure: "auto"` never marks the
+  session cookie Secure. With `trust proxy` at 1, `req.ip` is SWAG's address,
+  so the per-IP rate limits (sign-in: 100 per 15 minutes) are shared by every
+  client. Fix in `docs/plans/remote-access-tailscale.md`, phase 2 (keep an
+  incoming `X-Forwarded-Proto`; `TRUST_PROXY_HOPS=2` in the stack).
 
 ## Display and accessibility
 

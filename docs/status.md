@@ -8,6 +8,8 @@ Nothing right now.
 
 ## Next (agreed or obvious, not started)
 
+- **Open the budget from anywhere with Tailscale Funnel, and daily backups** (planned 2026-11-27, waiting for a go): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies, a backup container and a restore script. [plan](plans/remote-access-tailscale.md)
+
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
