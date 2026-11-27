@@ -11,6 +11,7 @@ Last updated 2026-11-27 (v2.28.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Settings: a list of sections instead of the tab row** (planned 2026-11-27, waiting for a go): grouped list beside the section on the desktop, a list then a page with a back arrow on the Fold, one entry per section. [plan](plans/settings-navigation.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
