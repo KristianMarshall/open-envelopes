@@ -131,6 +131,9 @@ export const mainRoutes = [
         path: routes.settings,
         errorElement: <Error />,
         element: <SettingsLayout />,
+        // The page's full width (MainLayout), so the list of sections sits
+        // beside the app's sidebar instead of in a centered box
+        handle: { fullWidth: true },
         // One route per section of Pages/Settings/sections.jsx; /settings
         // itself is the list (or Budget Config on a wide page)
         children: SETTINGS_SECTIONS.map(({ path, lazy }) => ({

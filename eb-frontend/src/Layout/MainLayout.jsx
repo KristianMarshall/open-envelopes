@@ -1,4 +1,4 @@
-import { Outlet, useLoaderData, useRevalidator } from "react-router";
+import { Outlet, useLoaderData, useMatches, useRevalidator } from "react-router";
 import {
   Box,
   CssBaseline,
@@ -45,6 +45,9 @@ export default function MainLayout() {
   useEffect(() => observePageWidth(mainRef.current), []);
 
   const { userError, assistantEnabled } = useLoaderData();
+  // A route with `handle: { fullWidth: true }` (Settings, whose list of
+  // sections belongs beside the sidebar) isn't held to xl and centered
+  const fullWidth = useMatches().some((match) => match.handle?.fullWidth);
   const [snackbar, setSnackbar] = useState(null);
   const [loginOpen, setLoginOpen] = useState(userError ? true : false);
   const [density, setDensity] = useGridDensity();
@@ -168,7 +171,7 @@ export default function MainLayout() {
               ref={mainRef}
               sx={{ flexGrow: 1, px: { xs: 2, sm: 3 }, overflow: "auto" }}
             >
-              <Container maxWidth="xl" disableGutters>
+              <Container maxWidth={fullWidth ? false : "xl"} disableGutters>
                 <Toolbar />
                 {/* Room under the top bar and at the end of the page, so the
                     content doesn't touch either edge */}

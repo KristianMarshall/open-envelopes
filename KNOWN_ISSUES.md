@@ -16,6 +16,13 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **A grid sized to its columns scrolls sideways once its rows scroll.**
+  `calcTableWidth` in `StripedDataGrid` caps the grid at the sum of its column
+  widths, which leaves no room for a vertical scrollbar: with more rows than
+  fit (Budget Config with a real budget, on a desktop with classic
+  scrollbars) the scrollbar pushes the last column out and a horizontal
+  scrollbar appears. Fix: add the scrollbar's width to the cap while the rows
+  scroll. Seen 2026-11-27.
 - **Transactions added by another session appear on the last page.** The
   Transactions grid's only sort is the hidden `newRow` column, so rows added by
   `useSSEvents` (and undo of a delete is fine, it restores the index) are
