@@ -1,5 +1,5 @@
-# Helpers for .env, sourced by setup.sh, tailscale.sh and update.sh (run in
-# the install's folder).
+# Helpers for .env, sourced by setup.sh, start.sh, tailscale.sh and update.sh
+# (run in the install's folder).
 
 # Sets NAME=value in .env, replacing the line if there is one
 # (-i.bak works with both GNU and macOS sed)

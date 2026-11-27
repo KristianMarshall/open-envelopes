@@ -12,8 +12,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 compose=(docker compose -f docker-compose-localDb.yml)
+# env_value
+source scripts/env.sh
 didnt_start() {
-  echo "The budget didn't start. See what the backend says: ${compose[*]} logs backend" >&2
+  local port
+  port=$(env_value VITE_APP_PORT)
+  port=${port:-3000}
+  cat >&2 <<EOF
+The budget didn't start: see the error above.
+"port is already allocated": another program (an older install?) uses port $port.
+  Stop it, or add VITE_APP_PORT=$((port + 1)) to .env and run the setup again.
+Otherwise, see what the backend says: ${compose[*]} logs backend
+EOF
   exit 1
 }
 
