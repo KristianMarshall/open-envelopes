@@ -8283,6 +8283,8 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     expect((await turnedOn).request().postDataJSON()).toEqual({ autoUpdate: true, timeZone: "UTC" });
     await expect(automatic).toBeChecked();
     await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=1.0.0\n");
+    // To look at: the section with the updater and the backups reporting
+    await section.screenshot({ path: test.info().outputPath("updates-section.png") });
 
     // While the update check is off, the switch can't be changed
     const check = section.getByLabel("Check for updates");
@@ -8309,6 +8311,7 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     await expect(section.getByRole("alert").filter({ hasText: "went back" })).toHaveText(
       "The update to 1.1.0 didn't start, so the budget went back to 1.0.0. See update.log in the budget's folder.",
     );
+    await section.screenshot({ path: test.info().outputPath("updates-section-warnings.png") });
 
     const turnedOff = patched();
     await automatic.uncheck();
