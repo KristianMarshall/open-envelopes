@@ -1,14 +1,53 @@
 import {
+  Alert,
+  FormControlLabel,
   MenuItem,
   Stack,
+  Switch,
   TextField,
   Typography,
   useColorScheme,
 } from "@mui/material";
-import { use } from "react";
+import { use, useState } from "react";
+import { useRevalidator, useRouteLoaderData } from "react-router";
 import { StateContext } from "../../Context";
+import { routeIds } from "../../Routes/routes";
+import { fetchWrapper } from "../../utils/api";
 import { DENSITIES } from "../../Hooks/useGridDensity";
 import SavedLayoutsSection from "../../SavedLayouts/SavedLayoutsSection";
+
+// The install's daily update check (GET/PATCH /api/updates), shown here
+// with the other display choices although it is saved for everyone
+function UpdateCheckSwitch() {
+  const { updateCheck = true } = useRouteLoaderData(routeIds.main) ?? {};
+  const revalidator = useRevalidator();
+  const [error, setError] = useState(null);
+
+  async function change(enabled) {
+    try {
+      await fetchWrapper({ method: "PATCH", url: "updates", body: { enabled } });
+      setError(null);
+      await revalidator.revalidate();
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
+  return (
+    <Stack spacing={0.5}>
+      {error && <Alert severity="error">{error}</Alert>}
+      <FormControlLabel
+        label="Check for updates"
+        control={<Switch checked={updateCheck} onChange={(event) => change(event.target.checked)} />}
+      />
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+        Once a day the server asks GitHub whether a newer version is out, and the
+        version in the top bar gets a dot when one is. Nothing about your budget
+        is sent. Saved for everyone using this budget.
+      </Typography>
+    </Stack>
+  );
+}
 
 export function DisplaySettings() {
   const { density, setDensity } = use(StateContext);
@@ -43,6 +82,7 @@ export function DisplaySettings() {
           </MenuItem>
         ))}
       </TextField>
+      <UpdateCheckSwitch />
       <SavedLayoutsSection />
     </Stack>
   );

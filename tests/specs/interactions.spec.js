@@ -8231,3 +8231,15 @@ test.describe("funding envelope", { tag: "@portfolio" }, () => {
     });
   });
 });
+
+test("update checks are turned off and on in Settings > Display", { tag: "@settings" }, async ({ page }) => {
+  await page.goto("/settings/display");
+  const check = page.getByLabel("Check for updates");
+  await expect(check).toBeChecked();
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/updates") && response.request().method() === "PATCH");
+  await check.uncheck();
+  expect((await saved).ok()).toBe(true);
+  await expect(check).not.toBeChecked();
+  await check.check();
+  await expect(check).toBeChecked();
+});

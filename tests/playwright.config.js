@@ -190,6 +190,9 @@ module.exports = defineConfig({
         // The assistant answers from a scripted model; no key needed
         ASSISTANT_PROVIDER: "mock",
         PRICE_SOURCE: "mock",
+        // The update check answers 1.0.0 (older than the app: no dot) and
+        // never asks GitHub
+        UPDATE_SOURCE: "mock",
         ASSISTANT_RATE_LIMIT: "100000",
         // Lets the tests save a provider's key (32 bytes in base64; a test-only value)
         ASSISTANT_SECRET_KEY: "dGVzdC1hc3Npc3RhbnQtc2VjcmV0LWtleS0zMmJ5dGU=",

@@ -20,7 +20,7 @@ import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
-import packageInfo from "../../../package.json";
+import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
 function TopBar({ setSidebarOpen, sidebarOpen }) {
@@ -83,17 +83,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
                 <DeveloperMode sx={{ ml: isSmall ? 0.5 : 0 }} />
               </>
             )}
-            <Typography
-              variant="caption"
-              sx={{
-                textAlign: "center",
-                p: { xs: 0.5, sm: 1 },
-                opacity: 0.7,
-                mt: "auto",
-              }}
-            >
-              v{packageInfo.version}
-            </Typography>
+            <UpdateNotice />
           </Typography>
           <UndoTopBarButtons />
           <AssistantButton />

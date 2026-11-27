@@ -12,6 +12,7 @@ const { connectionInfo } = require("./db/db.js");
 
 const authRoute = require("./Routes/Auth.route.js");
 const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
+const { checkForUpdate } = require("./Services/updateCheck.service.js");
 
 const routes = require("./Routes/index.js");
 const compression = require("compression");
@@ -131,6 +132,8 @@ async function startServer() {
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
   await startMcp(mcp);
+  // Not awaited: the server starts without waiting for GitHub
+  checkForUpdate().catch(console.error);
 
   app.listen(port, () => {
     console.log(`listening on port ${port}`);

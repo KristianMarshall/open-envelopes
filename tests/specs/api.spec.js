@@ -289,6 +289,18 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
   expect(names).toEqual(["Yearly 1", "Monthly 12", "Semi-Monthly 24", "Bi-Weekly 26", "Weekly 52", "Daily 365"]);
 });
 
+test("the update check answers the newest version and can be turned off for everyone", { tag: "@settings" }, async ({ request }) => {
+  // The e2e backend's UPDATE_SOURCE=mock answers 1.0.0
+  expect(await getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0" });
+  expect((await send(request, "PATCH", "updates", { enabled: false })).status()).toBe(200);
+  expect(await getJson(request, "updates")).toEqual({ enabled: false, latest: null });
+  expect((await send(request, "PATCH", "updates", { enabled: "yes" })).status()).toBe(400);
+  expect((await send(request, "PATCH", "updates", {})).status()).toBe(400);
+  expect((await send(request, "PATCH", "updates", { enabled: true })).status()).toBe(200);
+  // Turned on again, it checks at once
+  await expect.poll(() => getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0" });
+});
+
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
   expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false });
 });
