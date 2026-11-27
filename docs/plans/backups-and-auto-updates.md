@@ -298,6 +298,13 @@ works on its own and can ship on its own.
 
 ## Later (not in this plan)
 
+- **Docker health checks** (noted 27 Nov 2026; to talk about first):
+  `healthcheck:` on the backend (and maybe the frontend and database), so
+  Docker knows when a container is up but not working, not only when it has
+  crashed. It could also replace part of `update.sh`'s own wait for the app
+  to answer, and Settings could show it. Note that Compose itself doesn't
+  restart an unhealthy container; `restart: unless-stopped` only covers a
+  crash, so acting on "unhealthy" needs the updater or another watcher.
 - **README: "Advanced: your own reverse proxy"**, for people who run SWAG,
   Caddy or Traefik already: joining the proxy's Docker network instead of
   publishing port 3000, a sample SWAG config (with the MCP paths), and
