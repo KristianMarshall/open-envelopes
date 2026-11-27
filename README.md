@@ -32,6 +32,9 @@ with a link from Settings > Users.
 
 Next: [first steps in the guide](docs/user/guide.md#first-steps).
 
+Want it on your phone, from anywhere, for free? Set it up with
+[Tailscale](#open-it-from-anywhere-free-with-tailscale) before registering.
+
 ---
 
 ## More setup
@@ -55,17 +58,65 @@ docker compose -f docker-compose-localDb.yml down -v
 ### Using it from other devices
 
 Passkeys only work on `http://localhost` or over HTTPS, so opening
-`http://192.168.x.x:3000` from your phone won't let you sign in. To use it
-from other devices, put it behind a reverse proxy with a certificate
-([Caddy](https://caddyserver.com/), SWAG, Traefik, ...) that forwards to
-port 3000, and set the address in `.env` **before you register** (a passkey
+`http://192.168.x.x:3000` from your phone won't let you sign in. The easiest
+way is the next section: a free HTTPS address from Tailscale. Or, if you run
+your own reverse proxy with a certificate
+([Caddy](https://caddyserver.com/), SWAG, Traefik, ...), forward it to
+port 3000 and set the address in `.env` **before you register** (a passkey
 belongs to the host name it was made on):
 
 ```bash
 CORS_ORIGIN=https://budget.example.com
+# The proxy forwards to the app's own nginx: two proxies in front of the app
+TRUST_PROXY_HOPS=2
 ```
 
 Then `docker compose -f docker-compose-localDb.yml up -d` again.
+
+### Open it from anywhere (free, with Tailscale)
+
+[Tailscale Funnel](https://tailscale.com/kb/1223/funnel) gives your budget a
+public HTTPS address, `https://budget.<your-tailnet>.ts.net`, that works on
+any phone or computer with nothing installed on them: bookmark it, or add it
+to your phone's home screen. Nothing changes on your router, and Tailscale
+only passes the encrypted traffic through, so it can't read your budget. The
+computer running Docker has to stay on.
+
+Do this on a fresh install, before registering (passkeys belong to the
+address they were made on):
+
+1. Make a free account at <https://login.tailscale.com/start>.
+2. In the admin console:
+   - **DNS**: note your tailnet's name (like `tail1234.ts.net`), and turn on
+     **HTTPS Certificates** if it's off.
+   - **Access controls**: Funnel must be allowed. If the policy has no
+     `nodeAttrs` entry with `"funnel"`, add this inside the outer `{ }` and
+     save:
+
+     ```json
+     "nodeAttrs": [{ "target": ["autogroup:member"], "attr": ["funnel"] }],
+     ```
+
+   - **Settings > Keys > Generate auth key**: the defaults are fine; copy it.
+3. Run `./scripts/setup.sh`, answer **y** to Tailscale, and paste the key and
+   the tailnet name. (Already have a `.env`? Move it away first, or add the
+   lines `setup.sh` would add: see the end of `.env.example`.)
+4. `docker compose -f docker-compose-localDb.yml up -d --build`
+5. Open the address `setup.sh` printed and register with the setup code. The
+   first visit can take a minute while the certificate is made.
+6. In the admin console's **Machines**, open `budget`, and in its menu choose
+   **Disable key expiry**. Otherwise the address stops working after 180
+   days.
+
+If the address doesn't open, look at the Tailscale container's log:
+
+```bash
+docker compose -f docker-compose-localDb.yml logs tailscale
+```
+
+If your tailnet already had a machine called `budget`, the new one is
+`budget-1`: set `CORS_ORIGIN` and `PUBLIC_URL` in `.env` to that address and
+run the `up -d` command again.
 
 ### The budget assistant
 

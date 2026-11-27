@@ -101,8 +101,9 @@ edit cell's plain format is intended.
   `http` when SWAG forwards to nginx, so `secure: "auto"` never marks the
   session cookie Secure. With `trust proxy` at 1, `req.ip` is SWAG's address,
   so the per-IP rate limits (sign-in: 100 per 15 minutes) are shared by every
-  client. Fix in `docs/plans/remote-access-tailscale.md`, phase 2 (keep an
-  incoming `X-Forwarded-Proto`; `TRUST_PROXY_HOPS=2` in the stack).
+  client. The nginx half is fixed (it keeps an incoming
+  `X-Forwarded-Proto`, 2026-11-27); prod still needs `TRUST_PROXY_HOPS=2` in
+  its Portainer stack, once confirmed that SWAG sends `X-Forwarded-For`.
 
 ## Display and accessibility
 

@@ -29,7 +29,11 @@ const corsOrigin = process.env.CORS_ORIGIN.split(",");
 const jsonParser = express.json();
 const assistantChatJsonParser = express.json({ limit: "5mb" });
 
-app.set("trust proxy", 1);
+// The proxies in front of the backend whose X-Forwarded-* headers count: 1 is
+// the frontend's nginx; 2 when another proxy forwards to it (Tailscale, SWAG),
+// so req.ip is the visitor's address and the rate limits are per visitor. More
+// than the real number would let a client fake its address.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS) || 1);
 
 //Middleware
 app.use(compression({ filter: compressFilter }));

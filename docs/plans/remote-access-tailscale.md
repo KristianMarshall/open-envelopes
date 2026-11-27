@@ -1,6 +1,6 @@
 # Remote access with Tailscale Funnel
 
-**Status: MVP in progress (27 Nov 2026): phases 1 and 2. Backups are a separate plan later.**
+**Status: MVP built (27 Nov 2026): phases 1 and 2, waiting for a test on a real tailnet. Backups are a separate plan later.**
 
 ## Goal
 
@@ -75,8 +75,9 @@ scanners watch, so a stranger could register first and own the install.
   (`K7QM-3XPD-9TWA`, about 60 bits). It's added to the `backend` environment
   of the three compose files as `SETUP_CODE: ${SETUP_CODE:-}`.
 - Backend (`Routes/Auth.route.js`): when `SETUP_CODE` is set,
-  `POST /api/register/passkey/options` and `/verify` need a matching
-  `setupCode` in the body, or they answer 401 "Wrong setup code". The check
+  `POST /api/register/passkey/options` needs a matching `setupCode` in the
+  body (verify needs the challenge only a passing options request saves, so
+  it isn't checked twice), or they answer 401 "Wrong setup code". The check
   ignores case, dashes and spaces and compares with `crypto.timingSafeEqual`
   (`utils/setupCode.js`, pure, unit-tested). It's checked after "registration
   is closed", so a closed install says only that. `authRateLimiter` already
@@ -204,3 +205,25 @@ app.
   to the old host name. A Settings > Users reset link, made before the switch
   and opened on the new address, adds a passkey there. That needs a short
   README section, and a check that it works.
+
+## What was built and checked (27 Nov 2026)
+
+- Phase 1 as planned. The e2e setup project registers through the page with a
+  wrong code, then the right one typed in lower case without dashes; the API
+  tests pass.
+- Phase 2 as planned, with `tailscale/tailscale:v1.104.7`. Checked here with
+  the real nginx image, the backend and MariaDB, sending what Tailscale's
+  proxy will send: the cookie is Secure with `X-Forwarded-Proto: https`, the
+  sign-in limit counts each `X-Forwarded-For` address on its own, and
+  `nginx -t` passes. `setup.sh` was run with yes, no and no terminal.
+- Funnel needs, per Tailscale's docs: HTTPS certificates on (DNS page), and a
+  `funnel` node attribute in the access policy, which a new tailnet doesn't
+  have until Funnel is enabled. The README gives the policy line to paste.
+- **Not checked (needs a real tailnet):** that Tailscale's proxy reaches
+  `http://frontend:80` by name in userspace mode (fallback: put the frontend
+  in the Tailscale container's network with `network_mode: service:tailscale`
+  and proxy to `http://127.0.0.1:80`), that it sends `X-Forwarded-For` and
+  `X-Forwarded-Proto`, that live updates stay open through Funnel, and the
+  whole README path on a phone. A full `docker compose up --build` couldn't
+  run here (the image builds can't reach Yarn's download host from this
+  sandbox); the Dockerfiles didn't change.

@@ -21,6 +21,8 @@ services:
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
       # Registering the first account needs it while set (scripts/setup.sh makes one)
       SETUP_CODE: ${SETUP_CODE:-}
+      # Proxies in front of the backend: 1 (nginx) by default, 2 behind another one
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
       ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}

@@ -28,6 +28,8 @@ services:
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
       # Registering the first account needs it while set (scripts/setup.sh makes one)
       SETUP_CODE: ${SETUP_CODE:-}
+      # Proxies in front of the backend: 1 (nginx) by default, 2 behind another one
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
       ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
@@ -65,6 +67,27 @@ services:
     depends_on:
       - backend
 
+  # Opens the app from anywhere at https://budget.<tailnet>.ts.net with
+  # Tailscale Funnel (README.md, "Open it from anywhere"). Only runs with the
+  # profile, which setup.sh turns on with COMPOSE_PROFILES=tailscale in .env.
+  # The auth key is used once; the saved state in its volume signs in after.
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [tailscale]
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: budget
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+      # HTTPS on 443 forwarded to the frontend, public through Funnel
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    depends_on:
+      - frontend
+
   # The same MariaDB version as dev, prod and the tests; the backend creates
   # the database and its tables on first start
   mysql:
@@ -77,3 +100,4 @@ services:
 
 volumes:
   mysql_data:
+  tailscale_state:
