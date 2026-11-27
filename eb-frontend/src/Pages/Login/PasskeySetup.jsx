@@ -1,7 +1,8 @@
 // A "make a passkey" screen with its steps spelled out: the first account's
 // registration (Login.jsx, with a name field) and the invite and reset links
-// (Pages/PasskeyLink, for a name the link already holds). `onCreate(name)`
-// runs the ceremony; its errors show here.
+// (Pages/PasskeyLink, for a name the link already holds). `onCreate(name, code)`
+// runs the ceremony; its errors show here. A fresh install with SETUP_CODE
+// set also asks for that code first (`askCode`).
 import { useState } from "react";
 import {
   Alert,
@@ -27,23 +28,26 @@ const PASSKEY_STEP = {
  * @param {Object} props
  * @param {string} props.title
  * @param {React.ReactNode} props.intro
- * @param {boolean} [props.askName] - Step 1 is a field for the email or username
+ * @param {boolean} [props.askCode] - Step 1 is a field for the setup code
+ * @param {boolean} [props.askName] - A step with a field for the email or username
  * @param {string} [props.lastStep] - What happens after the passkey is made
  * @param {React.ReactNode} [props.children] - Shown above the button (warnings)
- * @param {(name?: string) => Promise} props.onCreate
+ * @param {(name?: string, code?: string) => Promise} props.onCreate
  */
-export default function PasskeySetup({ title, intro, askName, lastStep, children, onCreate }) {
+export default function PasskeySetup({ title, intro, askCode, askName, lastStep, children, onCreate }) {
+  const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (askCode && !code.trim()) return setError("Enter the setup code.");
     if (askName && !name.trim()) return setError("Enter an email or username.");
     setError(null);
     setIsSubmitting(true);
     try {
-      await onCreate(askName ? name.trim() : undefined);
+      await onCreate(askName ? name.trim() : undefined, askCode ? code.trim() : undefined);
     } catch (createError) {
       setError(passkeyErrorText(createError));
     } finally {
@@ -51,8 +55,37 @@ export default function PasskeySetup({ title, intro, askName, lastStep, children
     }
   };
 
+  const codeField = (
+    <TextField
+      fullWidth
+      size="small"
+      label="Setup code"
+      name="setupCode"
+      autoComplete="off"
+      autoFocus
+      value={code}
+      onChange={(event) => setCode(event.target.value)}
+      helperText="Printed by setup.sh, and in the .env file as SETUP_CODE."
+      sx={{ mt: 1 }}
+    />
+  );
+  const nameField = (
+    <TextField
+      fullWidth
+      size="small"
+      label="Email or username"
+      name="username"
+      id="username"
+      autoComplete="username"
+      autoFocus={!askCode}
+      value={name}
+      onChange={(event) => setName(event.target.value)}
+      sx={{ mt: 1 }}
+    />
+  );
   const steps = [
-    ...(askName ? [{ title: "Choose an email or username", field: true }] : []),
+    ...(askCode ? [{ title: "Enter the setup code", field: codeField }] : []),
+    ...(askName ? [{ title: "Choose an email or username", field: nameField }] : []),
     PASSKEY_STEP,
     { title: "Start budgeting", text: lastStep },
   ];
@@ -81,24 +114,7 @@ export default function PasskeySetup({ title, intro, askName, lastStep, children
             <ListItemText
               sx={{ my: 0.25 }}
               primary={step.title}
-              secondary={
-                step.field ? (
-                  <TextField
-                    fullWidth
-                    size="small"
-                    label="Email or username"
-                    name="username"
-                    id="username"
-                    autoComplete="username"
-                    autoFocus
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    sx={{ mt: 1 }}
-                  />
-                ) : (
-                  step.text
-                )
-              }
+              secondary={step.field ?? step.text}
               slotProps={{ secondary: { component: "div" } }}
             />
           </ListItem>
@@ -112,7 +128,7 @@ export default function PasskeySetup({ title, intro, askName, lastStep, children
         size="large"
         startIcon={<Key />}
         disabled={isSubmitting}
-        autoFocus={!askName}
+        autoFocus={!askName && !askCode}
       >
         Create passkey
       </Button>

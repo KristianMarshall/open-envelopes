@@ -13,6 +13,7 @@ const {
   MYSQL_DATABASE,
   TEST_NOW,
   STORAGE_STATE,
+  TEST_SETUP_CODE,
 } = require("./support/config.cjs");
 const { DEVICES } = require("./support/devices.cjs");
 
@@ -198,6 +199,7 @@ module.exports = defineConfig({
         PUBLIC_URL: frontendUrl,
         CORS_ORIGIN: frontendUrl,
         SESSION_SECRET: "eb-test-session-secret",
+        SETUP_CODE: TEST_SETUP_CODE,
         MYSQL_HOST: "127.0.0.1",
         MYSQL_PORT: String(MYSQL_PORT),
         MYSQL_USER: "root",

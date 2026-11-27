@@ -122,6 +122,11 @@ edit cell's plain format is intended.
 
 ## Tests
 
+- **A frontend unit test depends on the machine's time zone.**
+  `activityDateTime.test.js` "a changed time is saved in the device's zone
+  with that date's offset" expects `-05:00` (Toronto) and fails on a UTC
+  machine (a cloud container, 2026-11-27). Fix: set `TZ` for Vitest
+  (`process.env.TZ` in its config, or `TZ=America/Toronto` in the script).
 - **The seeded accounts have no starting balance.** `tests/fixtures/seed.sql`
   inserts accounts without a `startTransactionID`, so Settings > Accounts
   shows a blank Starting Balance for each (not an app bug). Setting one would

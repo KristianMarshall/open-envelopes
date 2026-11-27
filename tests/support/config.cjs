@@ -31,6 +31,8 @@ module.exports = {
   TEST_NOW: "2022-12-20T12:00:00.000Z",
 
   TEST_USER_EMAIL: "tester@example.com",
+  // The e2e backend's SETUP_CODE: registering the first account needs it
+  TEST_SETUP_CODE: "K7QM-3XPD-9TWA",
   // The saved session and passkey of the test user (gitignored)
   AUTH_DIR: path.join(__dirname, "..", `.auth${SUFFIX}`),
   STORAGE_STATE: path.join(__dirname, "..", `.auth${SUFFIX}`, "user.json"),

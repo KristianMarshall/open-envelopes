@@ -33,12 +33,18 @@ export default function Login({ open = true, setOpen }) {
   // (also when asking fails). Asked each time the screen opens: MainLayout
   // keeps it mounted, and the answer changes once the first account exists.
   const [registration, setRegistration] = useState("unknown");
+  // Whether registering needs the setup code (SETUP_CODE on the server)
+  const [needsCode, setNeedsCode] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     let ignore = false;
     fetchWrapper({ url: "register/open" })
-      .then((answer) => !ignore && setRegistration(answer.open ? "open" : "closed"))
+      .then((answer) => {
+        if (ignore) return;
+        setNeedsCode(answer.needsCode === true);
+        setRegistration(answer.open ? "open" : "closed");
+      })
       .catch(() => !ignore && setRegistration("closed"));
     return () => {
       ignore = true;
@@ -53,8 +59,8 @@ export default function Login({ open = true, setOpen }) {
     setOpen(false);
   }, [setOpen, revalidator, navigate]);
 
-  const registerFirstAccount = async (email) => {
-    const answer = await createPasskey("register/passkey", { email });
+  const registerFirstAccount = async (email, setupCode) => {
+    const answer = await createPasskey("register/passkey", { email, setupCode });
     rememberSignInName(answer.userEmail);
     await loginSuccess();
   };
@@ -66,6 +72,7 @@ export default function Login({ open = true, setOpen }) {
           <PasskeySetup
             title="Set up Envelope Budget"
             intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users."
+            askCode={needsCode}
             askName
             lastStep="Your budget opens, empty and ready for your accounts and envelopes."
             onCreate={registerFirstAccount}

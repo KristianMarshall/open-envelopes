@@ -290,7 +290,7 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
 });
 
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
-  expect(await getJson(request, "register/open")).toEqual({ open: false });
+  expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false });
 });
 
 test.describe("passkey sign-in", { tag: "@login" }, () => {
