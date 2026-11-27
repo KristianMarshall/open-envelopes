@@ -81,7 +81,7 @@ export default function UpdateNotice() {
             How to update
           </Link>
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            Update checks can be turned off in Settings &gt; Display.
+            Update checks can be turned off in Settings &gt; Display and updates.
           </Typography>
         </Stack>
       </Popover>

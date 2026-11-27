@@ -26,15 +26,18 @@ const PAGES = {
   settings: { title: "Settings", section: "Settings" },
 };
 
-// Settings' tabs by the last part of the address; some have their own section
-const SETTINGS_TABS = {
-  "": { title: "Budget Config", section: "Budget Config" },
+// Settings' sections by the last part of the address (/settings itself is
+// their list); some have their own section of the guide. One per section of
+// eb-frontend/src/Pages/Settings/sections.jsx (test/assistantPage.test.js
+// checks)
+const SETTINGS_SECTIONS = {
+  budget: { title: "Budget Config", section: "Budget Config" },
   accounts: { title: "Accounts" },
   vendors: { title: "Vendors" },
-  users: { title: "Users", section: "Users and passkeys" },
-  assistant: { title: "Assistant", section: "The budget assistant" },
+  users: { title: "Users and passkeys", section: "Users and passkeys" },
   "connected-apps": { title: "Connected apps" },
-  display: { title: "Display" },
+  assistant: { title: "Assistant", section: "The budget assistant" },
+  display: { title: "Display and updates" },
 };
 
 const pageSchema = z.strictObject({
@@ -56,13 +59,13 @@ const checkPage = (page) => {
   return result.data;
 };
 
-// The page's title and guide section, with Settings' tab
+// The page's title and guide section, with Settings' section
 const pageInfo = ({ name, path }) => {
   const info = PAGES[name];
   if (name !== "settings") return info;
-  const tab = SETTINGS_TABS[new URL(path, "http://app").pathname.split("/")[2] ?? ""];
-  if (!tab) return info;
-  return { title: `Settings > ${tab.title}`, section: tab.section ?? info.section };
+  const settings = SETTINGS_SECTIONS[new URL(path, "http://app").pathname.split("/")[2]];
+  if (!settings) return info;
+  return { title: `Settings > ${settings.title}`, section: settings.section ?? info.section };
 };
 
 // What the address's query says, in words
@@ -115,4 +118,4 @@ const withPageLine = (messages, page) => {
   );
 };
 
-module.exports = { PAGES, PAGE_LINE_PREFIX, checkPage, pageLine, withPageLine };
+module.exports = { PAGES, PAGE_LINE_PREFIX, SETTINGS_SECTIONS, checkPage, pageLine, withPageLine };

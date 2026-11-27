@@ -6,6 +6,7 @@ import RightSidebarLayout, {
   loader as rightSidebarLoader,
 } from "../Layout/RightSidebarLayout";
 import SettingsLayout from "../Layout/SettingsLayout";
+import { SETTINGS_SECTIONS } from "../Pages/Settings/sections";
 // Pages
 import Error from "../Pages/Error/Error";
 import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
@@ -130,82 +131,13 @@ export const mainRoutes = [
         path: routes.settings,
         errorElement: <Error />,
         element: <SettingsLayout />,
-        children: [
-          {
-            index: true,
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return {
-                Component: module.BudgetSettings,
-                loader: module.loader,
-              };
-            },
-          },
-          {
-            path: "accounts",
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return {
-                Component: module.AccountSettings,
-                loader: module.accountLoader,
-              };
-            },
-          },
-          {
-            path: "vendors",
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return {
-                Component: module.VendorSettings,
-                loader: module.vendorLoader,
-              };
-            },
-          },
-          {
-            path: "users",
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return {
-                Component: module.UserSettings,
-                loader: module.usersLoader,
-              };
-            },
-          },
-          {
-            path: "assistant",
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return {
-                Component: module.AssistantSettings,
-                loader: module.assistantLoader,
-              };
-            },
-          },
-          {
-            path: "connected-apps",
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return {
-                Component: module.ConnectedApps,
-                loader: module.connectedAppsLoader,
-              };
-            },
-          },
-          {
-            path: "display",
-            errorElement: <Error />,
-            async lazy() {
-              const module = await import("../Pages/Settings");
-              return { Component: module.DisplaySettings };
-            },
-          },
-        ],
+        // One route per section of Pages/Settings/sections.jsx; /settings
+        // itself is the list (or Budget Config on a wide page)
+        children: SETTINGS_SECTIONS.map(({ path, lazy }) => ({
+          path,
+          lazy,
+          errorElement: <Error />,
+        })),
       },
       {
         // The consent screen of the MCP server's OAuth flow

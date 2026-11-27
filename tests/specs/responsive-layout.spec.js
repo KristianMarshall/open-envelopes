@@ -203,8 +203,8 @@ test("account reports toolbar lines up on a small screen", { tag: tagsFor("accou
 });
 
 test.describe("navigation", { tag: "@layout" }, () => {
-  // The sidebar's pages, in an order that always changes page. The settings
-  // page comes last because it has tabs of its own.
+  // The sidebar's pages, in an order that always changes page. Settings
+  // comes after them, since it has a list of sections of its own.
   const sidebarPages = [
     ["transactions", "Transactions"],
     ["envelope-transfer", "Envelope Transfer"],
@@ -212,16 +212,16 @@ test.describe("navigation", { tag: "@layout" }, () => {
     ["portfolio", "Portfolio"],
     ["account-reports", "Account Reports"],
     ["dashboard", "Dashboard"],
-    ["settings-budget", "Settings"],
   ];
-  const settingsTabs = [
+  const settingsSections = [
     ["settings-accounts", "Accounts"],
     ["settings-vendors", "Vendors"],
-    ["settings-display", "Display"],
+    ["settings-users", "Users and passkeys"],
+    ["settings-display", "Display and updates"],
     ["settings-budget", "Budget Config"],
   ];
 
-  test("every page is reachable from the sidebar and the settings tabs", async ({ page }, testInfo) => {
+  test("every page is reachable from the sidebar and the settings list", async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     const device = deviceOf(testInfo);
     expectKnownDefect("navigation", "pages", device);
@@ -236,24 +236,27 @@ test.describe("navigation", { tag: "@layout" }, () => {
       await pageNamed(pageName).ready(page);
     }
 
-    for (const [pageName, tabName] of settingsTabs) {
-      const tab = page.getByRole("tab", { name: tabName });
-      // The tabs scroll when they don't fit, so pressing one scrolls it into
-      // view; it must then lie inside the tab bar rather than past its edge
-      await press(tab, device);
+    // Settings opens on Budget Config beside the list of sections on a wide
+    // page, and on the list itself on a narrow one (the Fold)
+    const settings = page.getByRole("link", { name: "Settings", exact: true });
+    if (!(await settings.isVisible())) await openNavigation(page, device);
+    await press(settings, device);
+    // The app's own rule: the page's width (MainLayout's <main>) below 1536px
+    const narrow = await page.locator("main").evaluate((main) => main.getBoundingClientRect().width < 1536);
+    await expect.poll(() => new URL(page.url()).pathname).toBe(narrow ? "/settings" : "/settings/budget");
+    if (!narrow) await pageNamed("settings-budget").ready(page);
+    const list = page.getByRole("navigation", { name: "Settings" });
+
+    for (const [pageName, title] of settingsSections) {
+      // A row's name is its title, then its description on the narrow list
+      const link = list.getByRole("link", { name: new RegExp(`^${title}`) });
+      await press(link, device);
       await expect.poll(() => new URL(page.url()).pathname).toBe(pageNamed(pageName).path);
       await pageNamed(pageName).ready(page);
-      await expect
-        .poll(
-          () =>
-            tab.evaluate((element) => {
-              const tabBox = element.getBoundingClientRect();
-              const barBox = element.closest(".MuiTabs-scroller").getBoundingClientRect();
-              return tabBox.left >= barBox.left - 1 && tabBox.right <= barBox.right + 1;
-            }),
-          { message: `the "${tabName}" tab runs past the end of the tab bar` },
-        )
-        .toBe(true);
+      if (narrow) {
+        await press(page.getByRole("link", { name: "Back to Settings" }), device);
+        await expect(page.getByRole("heading", { name: "Settings", level: 2 })).toBeVisible();
+      } else await expect(link).toHaveAttribute("aria-current", "page");
     }
   });
 
@@ -327,7 +330,9 @@ test.describe("top bar and toolbars", () => {
 
     await press(page.getByRole("button", { name: "account of current user" }), device);
     await press(page.getByRole("menuitem", { name: "Settings" }), device);
-    await expect(page).toHaveURL(/\/settings$/);
+    // Settings' list on a narrow page, Budget Config beside it on a wide one
+    await expect(page.getByRole("navigation", { name: "Settings" })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings(\/budget)?$/);
     await expect(page.getByRole("menu")).toBeHidden();
   });
 
@@ -367,16 +372,20 @@ test.describe("top bar and toolbars", () => {
 
   test("the vendors grid fills the width", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-vendors"));
-    const { gridWidth, availableWidth } = await page.getByRole("grid").evaluate((element) => {
+    const { gridWidth, availableWidth, besideList } = await page.getByRole("grid").evaluate((element) => {
       const main = document.querySelector("main");
       const style = getComputedStyle(main);
+      // On a wide page Settings' list of sections sits beside it, 24px away
+      const list = document.querySelector('nav[aria-label="Settings"]');
+      const listBox = list?.parentElement.getBoundingClientRect();
       return {
         gridWidth: element.getBoundingClientRect().width,
         availableWidth: main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        besideList: listBox && listBox.top < element.getBoundingClientRect().top + 1 ? listBox.width + 24 : 0,
       };
     });
     // The Vendor Name column stretches, so the table is as wide as the page
-    // (the content is capped at the xl breakpoint's 1536px)
-    expect(gridWidth).toBeGreaterThanOrEqual(Math.min(availableWidth, 1536) - 2);
+    // less the list beside it (the content is capped at the xl breakpoint's 1536px)
+    expect(gridWidth).toBeGreaterThanOrEqual(Math.min(availableWidth, 1536) - besideList - 2);
   });
 });

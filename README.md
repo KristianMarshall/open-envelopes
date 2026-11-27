@@ -15,7 +15,7 @@ own computer through Ollama); the Portfolio looks up prices on Yahoo Finance
 by stock symbol; and Tailscale, if you use it for a web address, passes your
 encrypted connection along without being able to read it. Once a day it
 also asks GitHub whether a newer version is out. Nothing about you or your
-budget is sent, and you can turn the check off in Settings > Display.
+budget is sent, and you can turn the check off in Settings > Display and updates.
 
 ![The Dashboard: this month's envelopes, their budgets and balances](docs/user/images/dashboard.png)
 
@@ -64,7 +64,7 @@ there is no password) and asks for the setup code, so nobody else can
 register first if the address is public. The code is also in the folder's
 `.env` file as `SETUP_CODE`. An install holds one household's budget:
 registration closes after that, and you invite the others with a link from
-Settings > Users.
+Settings > Users and passkeys.
 
 To update it later, run the same `docker run` command in the same folder.
 
@@ -263,7 +263,7 @@ yes, a small `updater` container checks every 10 minutes, and when a newer
 version is out it installs it between 2 and 5 a.m. (in the time zone of
 your browser), the same way as above, backup and going back included. A
 version that had to be undone isn't tried again; the next one is.
-**Settings > Display** has the switch and says what the last update did. To
+**Settings > Display and updates** has the switch and says what the last update did. To
 turn them on after saying no, add `autoupdate` to the Quick start's command.
 They're for the Docker-only install; built from the source, you update
 with `git pull`.
@@ -275,7 +275,7 @@ images.
 
 To check for updates, the budget asks GitHub once a day which versions are
 published. Nothing about you or your budget is sent. You can turn this off
-in **Settings > Display**, under "Check for updates". The setting is saved
+in **Settings > Display and updates**, under "Check for updates". The setting is saved
 for everyone who uses this budget.
 
 ### Backups
@@ -284,7 +284,7 @@ The budget backs itself up once a day, into the `backups` folder next to
 `.env`: one file per backup, such as `budget-2026-11-27-0302.sql.gz`. It
 keeps every backup of the last week, then one a week for a month and one a
 month for a year, plus the ones made before each update (for 90 days).
-**Settings > Display** shows when the last one was made, and warns you if it
+**Settings > Display and updates** shows when the last one was made, and warns you if it
 failed.
 
 The folder is on the same disk as the budget, so copy it somewhere else from

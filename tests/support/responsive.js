@@ -16,7 +16,8 @@ const chartSvgs = (page) =>
 // Every page of the app. `ready` waits for content only that page has (the
 // previous page stays up while a client-side navigation loads), so
 // measurements are taken after the loader data has rendered.
-const settingsTab = (page, name) => page.getByRole("tab", { name, selected: true });
+// The open Settings section's title (Layout/SettingsLayout.jsx)
+const settingsTitle = (page, name) => page.getByRole("heading", { name, level: 2, exact: true });
 const PAGES = [
   {
     name: "dashboard",
@@ -65,9 +66,9 @@ const PAGES = [
   },
   {
     name: "settings-budget",
-    path: "/settings",
+    path: "/settings/budget",
     ready: async (page) => {
-      await expect(settingsTab(page, "Budget Config")).toBeVisible();
+      await expect(settingsTitle(page, "Budget Config")).toBeVisible();
       await expect(row(page, "Rent")).toContainText("$1,200.00");
     },
   },
@@ -75,7 +76,7 @@ const PAGES = [
     name: "settings-accounts",
     path: "/settings/accounts",
     ready: async (page) => {
-      await expect(settingsTab(page, "Accounts")).toBeVisible();
+      await expect(settingsTitle(page, "Accounts")).toBeVisible();
       await expect(row(page, "Old Credit Card")).toBeVisible();
     },
   },
@@ -83,7 +84,7 @@ const PAGES = [
     name: "settings-vendors",
     path: "/settings/vendors",
     ready: async (page) => {
-      await expect(settingsTab(page, "Vendors")).toBeVisible();
+      await expect(settingsTitle(page, "Vendors")).toBeVisible();
       await expect(row(page, "FreshMart")).toBeVisible();
     },
   },
@@ -91,7 +92,7 @@ const PAGES = [
     name: "settings-users",
     path: "/settings/users",
     ready: async (page) => {
-      await expect(settingsTab(page, "Users")).toBeVisible();
+      await expect(settingsTitle(page, "Users and passkeys")).toBeVisible();
       await expect(page.getByText("No open links.")).toBeVisible();
     },
   },
@@ -99,7 +100,7 @@ const PAGES = [
     name: "settings-display",
     path: "/settings/display",
     ready: async (page) => {
-      await expect(settingsTab(page, "Display")).toBeVisible();
+      await expect(settingsTitle(page, "Display and updates")).toBeVisible();
       await expect(page.getByRole("combobox", { name: "Row density" })).toBeVisible();
     },
   },
@@ -114,12 +115,7 @@ const PAGES = [
 // already showing it (a full load takes about 2s in the dev server). Moves like
 // following a link: the router handles a popstate event for the new location.
 async function openPage(page, pageDef) {
-  // Settings' tab strip scrolls only as far as the selected tab needs, so its
-  // position would depend on the tab this shared page was on before (and so
-  // on the order the tests ran in): those pages load fresh, and the strip
-  // gets a moment to finish scrolling
-  const isSettings = pageDef.path.startsWith("/settings");
-  if (/^https?:/.test(page.url()) && !isSettings) {
+  if (/^https?:/.test(page.url())) {
     // Close anything a previous check left open, like a drawer or menu, and
     // forget its pointer, focus and scroll, which would show in screenshots
     await page.keyboard.press("Escape");
@@ -132,14 +128,6 @@ async function openPage(page, pageDef) {
     }, pageDef.path);
   } else await page.goto(pageDef.path);
   await pageDef.ready(page);
-  if (isSettings) {
-    const tabs = page.locator(".MuiTabs-scroller");
-    await expect(async () => {
-      const before = await tabs.evaluate((element) => element.scrollLeft);
-      await page.waitForTimeout(200);
-      expect(await tabs.evaluate((element) => element.scrollLeft)).toBe(before);
-    }).toPass();
-  }
 }
 
 // Taps on touch devices and clicks otherwise. Both fail if something else

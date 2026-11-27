@@ -1,4 +1,4 @@
-import { MenuItem, Stack, TextField, Typography, useColorScheme } from "@mui/material";
+import { MenuItem, Stack, TextField, useColorScheme } from "@mui/material";
 import { use } from "react";
 import { StateContext } from "../../Context";
 import { DENSITIES } from "../../Hooks/useGridDensity";
@@ -11,9 +11,6 @@ export function DisplaySettings() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: "30rem" }}>
-      <Typography variant="h5" component="h2">
-        Display
-      </Typography>
       <TextField
         select
         label="Theme"

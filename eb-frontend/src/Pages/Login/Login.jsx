@@ -81,7 +81,7 @@ export default function Login({ open = true, setOpen }) {
         {registration === "open" ? (
           <PasskeySetup
             title="Set up Envelope Budget"
-            intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users."
+            intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users and passkeys."
             askCode={needsCode}
             initialCode={linkCode}
             askName

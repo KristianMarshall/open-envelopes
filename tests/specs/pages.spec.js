@@ -342,7 +342,7 @@ test("account reports chart a year of activity and balances", { tag: "@account-r
 
 test.describe("settings", { tag: "@settings" }, () => {
   test("budget config lists envelopes by group with paycheque summary", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/budget");
     await expect(row(page, "Rent")).toContainText("$1,200.00");
     await expect(row(page, "Old Hobby"), "hidden envelopes are still listed").toBeVisible();
     await expect(page.getByRole("combobox", { name: "Frequency" })).toHaveText("Bi-Weekly");

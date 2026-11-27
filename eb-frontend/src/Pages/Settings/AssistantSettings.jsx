@@ -52,9 +52,6 @@ export function AssistantSettings() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: "40rem" }}>
-      <Typography variant="h5" component="h2">
-        Assistant
-      </Typography>
       <Typography sx={{ color: "text.secondary" }}>
         The providers and models the budget assistant can use. Keys are stored
         encrypted and never shown again.

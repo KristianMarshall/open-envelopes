@@ -29,8 +29,11 @@ Sections in groups, each with a one-line description:
 Only Budget Config's path changes (it was `/settings` itself); "Users" and
 "Display" get the longer names, their paths stay.
 
-- **Wide page** (the page's width, `usePageMediaQuery("up", "md")`, 900px:
-  the desktop, also with the assistant's drawer open while there is room): a
+- **Wide page** (the page's width, `usePageMediaQuery("up", "xl")`, 1536px:
+  your desktop, whose page is about 1746px beside the app's sidebar; first
+  planned at 900px, but in a 1440px window Budget Config's table, beside the
+  list and its own panel (To Allocate, the pay), got about 620px and
+  scrolled sideways): a
   250px list on the left of the Settings page, sticky below the top bar, the
   section's title and page beside it. The open section is highlighted.
   `/settings` opens Budget Config (`<Navigate to="budget" replace />`), as it
@@ -143,7 +146,8 @@ Version: minor (2.29.0), a visible change on every screen.
 
 - The groups and names in the table above ("Users and passkeys", "Display
   and updates"; "This app" holds the Assistant).
-- The side list on a page 900px or wider (the desktop; the inner screen gets
+- The side list on a page 1536px or wider (your desktop; the inner screen,
+  a laptop-sized window and the desktop with the assistant's drawer open get
   the phone list).
 - Budget Config moves to `/settings/budget`; `/settings` opens it on a wide
   page.
