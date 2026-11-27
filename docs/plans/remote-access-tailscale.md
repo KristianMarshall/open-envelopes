@@ -1,14 +1,15 @@
-# Remote access with Tailscale Funnel, and automatic backups
+# Remote access with Tailscale Funnel
 
-**Status: plan, 27 Nov 2026. Waiting for a go.**
+**Status: MVP in progress (27 Nov 2026): phases 1 and 2. Backups are a separate plan later.**
 
 ## Goal
 
 A novice installs Docker, runs the setup, and gets a public HTTPS address
 (`https://budget.<their-tailnet>.ts.net`) that they bookmark on their phone.
 It works from anywhere, with no router changes, no domain to buy, no
-certificates and no reverse proxy, and it costs nothing. The budget is
-backed up every day without them doing anything.
+certificates and no reverse proxy, and it costs nothing.
+
+This is an MVP to test the idea; polish comes after.
 
 Builds on the self-hosting work (`docs/ops/self-hosting.md`): the same
 `docker-compose-localDb.yml`, `.env.example` and `scripts/setup.sh`.
@@ -21,7 +22,8 @@ Builds on the self-hosting work (`docs/ops/self-hosting.md`): the same
    without installing anything. Passkeys are the gate.
 3. **Images are built locally for now.** Prebuilt images on GHCR come once
    this works (see "Later").
-4. **Automatic daily backups** are part of this work.
+4. **Daily backups are not part of the MVP** (27 Nov 2026): they get their
+   own plan once the concept works. The design sketched below stays as a start.
 5. **The registration race is fixed before anything goes public** (a setup
    code, phase 1).
 
@@ -51,7 +53,6 @@ Phase 2 checks whether a newer Tailscale makes this unnecessary.
 phone ──HTTPS──▶ Tailscale Funnel relay ──(TLS passes through)──▶
   tailscale container (ends TLS, budget.<tailnet>.ts.net certificate)
     ──HTTP──▶ frontend (nginx :80) ──▶ backend :3003 ──▶ mariadb
-                                          backup container ──▶ ./backups
 ```
 
 - **Tailscale relays encrypted traffic.** TLS ends in the user's own
@@ -143,7 +144,7 @@ scanners watch, so a stranger could register first and own the install.
 - Tests: none in e2e (no Tailscale there), and `setup.sh` is bash, so I'll
   keep it short and run it by hand with both answers.
 
-### Phase 3: daily backups (about half a day)
+### Later: daily backups (own plan; not in the MVP)
 
 - **Compose**: a `backup` service, on for every install (not a profile),
   from the same `mariadb:12.0.2` image (it has `mariadb-dump`, so nothing new
@@ -160,8 +161,7 @@ scanners watch, so a stranger could register first and own the install.
   `.gitignore` and `.dockerignore`.
 - **Restore:** `scripts/restore.sh <file>` stops the backend, loads the dump
   into the database and starts it again. The README has a "Restore a backup"
-  section. I'll try a restore end to end in phase 3 if Docker runs here
-  (below). Otherwise you'll need to do it once.
+  section, and a restore is tried end to end once.
 - The password reaches `mariadb-dump` through the `MYSQL_PWD` environment
   variable, not the command line, so `ps` doesn't show it.
 
@@ -169,15 +169,14 @@ scanners watch, so a stranger could register first and own the install.
 
 - Lint, unit tests and the API tests: yes.
 - This container has the Docker client but no running daemon. I'll try to
-  start one for the full e2e suite and a real `docker compose up`, backup and
-  restore. If I can't, you'll need to run the suite and a local install, and I'll
+  start one for the full e2e suite and a real `docker compose up`. If I can't, you'll need to run the suite and a local install, and I'll
   say so in the report.
 - Tailscale itself (the account, Funnel, the certificate, the phone): only
   you. Allow about 30 minutes for the first run through the README.
 
 ## Effort
 
-About 1.5 to 2 days, in three commits, one per phase. I'd do it myself in
+About a day for the MVP (phases 1 and 2), one commit per phase. I'd do it myself in
 this session rather than with subagents: the phases share `setup.sh`,
 `.env.example`, the compose files and the README, so separate worktrees
 would clash. Version bump: minor (2.28.0), since it's a new way to run the
