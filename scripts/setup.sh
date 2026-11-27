@@ -10,6 +10,17 @@ cd "$(dirname "$0")/.."
 # set_env, env_value, add_profile
 source scripts/env.sh
 
+# Whether a port on this machine is taken: Docker publishes it for a moment
+# with the database's image (which the install downloads anyway), so it fails
+# as Compose would, whether Docker or another program has it. Another error
+# (no download) counts as free; the start then says what went wrong.
+port_taken() {
+  local image out
+  image=$(sed -n 's/^ *image: \(mariadb:.*\)$/\1/p' docker-compose-localDb.yml)
+  out=$(docker run --rm --quiet -p "$1:80" --entrypoint true "$image" 2>&1) && return 1
+  grep -qiE 'allocated|in use|not available' <<<"$out"
+}
+
 # 12 characters without look-alikes (no 0/O, 1/I/L), in groups of four:
 # about 60 bits, e.g. K7QM-3XPD-9TWA
 setup_code() {
@@ -31,6 +42,24 @@ else
   chmod 600 .env
   echo "Created .env with new secrets."
   new_install=yes
+
+  # Checked only here, never at a later start or update, so a clash can't
+  # quietly start a second install on another port
+  port=$(env_value VITE_APP_PORT)
+  echo "Checking that port $port is free..."
+  if port_taken "$port"; then
+    free=$((port + 1))
+    while [ "$free" -lt $((port + 20)) ] && port_taken "$free"; do free=$((free + 1)); done
+    echo "Port $port is in use by another program (another install?)."
+    answer=
+    while [ -t 0 ]; do
+      read -r -p "Port for the budget [$free]: " answer
+      answer=${answer:-$free}
+      [[ $answer =~ ^[0-9]+$ ]] && [ "$answer" -ge 1024 ] && [ "$answer" -le 65535 ] && break
+      echo "A number from 1024 to 65535, please."
+    done
+    set_env VITE_APP_PORT "${answer:-$free}"
+  fi
 fi
 
 # The folder's path on the host, from the setup image (setup/entrypoint.sh),

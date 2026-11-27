@@ -85,6 +85,8 @@ services:
     environment:
       BACKEND_PORT: ${BACKEND_PORT:-3003}
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
+    # 3000 for an .env made before v2.28.1, which has no VITE_APP_PORT; a new
+    # one has 3880 from .env.example
     ports:
       - "${VITE_APP_PORT:-3000}:80"
     # Starts once the backend works, so the address never shows an error page

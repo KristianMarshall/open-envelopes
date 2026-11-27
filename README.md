@@ -117,11 +117,12 @@ docker compose -f docker-compose-localDb.yml down -v
 ### Using it from other devices
 
 Passkeys only work on `http://localhost` or over HTTPS, so opening
-`http://192.168.x.x:3000` from your phone won't let you sign in. The easiest
+`http://192.168.x.x:3880` from your phone won't let you sign in. The easiest
 way is the next section: a free HTTPS address from Tailscale. Or, if you run
 your own reverse proxy with a certificate
 ([Caddy](https://caddyserver.com/), SWAG, Traefik, ...), forward it to
-port 3000 and set the address in `.env` **before you register** (a passkey
+the budget's port (`VITE_APP_PORT` in `.env`: 3880, or 3000 for an install
+made before v2.28.1) and set the address in `.env` **before you register** (a passkey
 belongs to the host name it was made on):
 
 ```bash
@@ -214,7 +215,7 @@ PUBLIC_URL=https://budget.example.com
 
 Then, in Claude Code: `claude mcp add --transport http budget https://budget.example.com/mcp`.
 Your reverse proxy must also forward `/mcp`, `/oauth` and
-`/.well-known/oauth-*` to port 3000 (the app's own nginx passes them on).
+`/.well-known/oauth-*` to that port (the app's own nginx passes them on).
 
 ### The watermark on tables and charts
 
@@ -327,7 +328,7 @@ your data to any other MariaDB or MySQL database.
 | `Cannot connect to the Docker daemon`, or `error during connect` (Windows) | Start Docker Desktop and wait for **Engine running**. |
 | `permission denied while trying to connect to the Docker daemon socket` (Linux) | Add yourself to the `docker` group (above), then sign out and in again. |
 | Docker Desktop says virtualization or WSL is missing (Windows) | Follow its prompt; Docker's [troubleshooting page](https://docs.docker.com/desktop/troubleshoot-and-support/troubleshoot/topics/) covers turning virtualization on. |
-| `port is already allocated` | Something else uses port 3000 (an older install?). Add `VITE_APP_PORT=3001` to `.env` and run the setup again. |
+| `port is already allocated` | Another program (an older install?) uses the budget's port. Stop it, or change `VITE_APP_PORT` in `.env` (the error message suggests a number) and run the setup again. A new install checks the port first and asks for another. |
 | The Tailscale address doesn't open yet | The first time, Tailscale's public address can take up to 10 minutes to work. Still not? Look at `docker compose -f docker-compose-localDb.yml logs tailscale` in the budget's folder. |
 | Registering fails with a passkey error on `http://192.168...` | Passkeys only work on `localhost` or HTTPS. Use the Tailscale address (or `localhost` on the computer itself). |
 | `Wrong setup code` | Use the link the setup printed, or the code in the folder's `.env` file (`SETUP_CODE`). |
