@@ -78,8 +78,24 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
 
 const CHECKBOX_COLUMN_WIDTH = 50;
 
+// The browser's scrollbar width, measured once: about 15px with classic
+// scrollbars (Windows), 0 with overlay ones (phones, macOS)
+let scrollbarWidth;
+const getScrollbarWidth = () => {
+  if (scrollbarWidth === undefined) {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll";
+    document.body.append(probe);
+    scrollbarWidth = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+  }
+  return scrollbarWidth;
+};
+
 // `resizedWidths` are the columns resized since the grid mounted (`columns`
-// already has the saved ones)
+// already has the saved ones). The cap leaves room for a vertical scrollbar,
+// or rows that scroll would push the last column out and scroll sideways
+// (an empty strip of that width when they don't)
 const calcTableWidth = (
   columns,
   resizedWidths,
@@ -101,7 +117,7 @@ const calcTableWidth = (
     visibleColumns.reduce(
       (sum, column) => (resizedWidths[column.field] ?? column.width) + sum + 2,
       // The selection checkbox column is added by the grid, not in `columns`
-      checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0,
+      (checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0) + getScrollbarWidth(),
     ) + "px"
   );
 };
