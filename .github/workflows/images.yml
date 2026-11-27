@@ -9,9 +9,7 @@ name: Publish images
 
 on:
   push:
-    # TEMPORARY: the session branch, to try the first publish before master;
-    # remove it before merging (docs/plans/prebuilt-images.md)
-    branches: [master, claude/wizardly-shannon-c9mxjj]
+    branches: [master]
     # Only when something in an image changed (a docs commit builds nothing)
     paths:
       - eb-backend/**
