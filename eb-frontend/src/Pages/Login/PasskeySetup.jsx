@@ -29,13 +29,23 @@ const PASSKEY_STEP = {
  * @param {string} props.title
  * @param {React.ReactNode} props.intro
  * @param {boolean} [props.askCode] - Step 1 is a field for the setup code
+ * @param {string} [props.initialCode] - The code from the setup link, filled in
  * @param {boolean} [props.askName] - A step with a field for the email or username
  * @param {string} [props.lastStep] - What happens after the passkey is made
  * @param {React.ReactNode} [props.children] - Shown above the button (warnings)
  * @param {(name?: string, code?: string) => Promise} props.onCreate
  */
-export default function PasskeySetup({ title, intro, askCode, askName, lastStep, children, onCreate }) {
-  const [code, setCode] = useState("");
+export default function PasskeySetup({
+  title,
+  intro,
+  askCode,
+  initialCode = "",
+  askName,
+  lastStep,
+  children,
+  onCreate,
+}) {
+  const [code, setCode] = useState(initialCode);
   const [name, setName] = useState("");
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,10 +72,10 @@ export default function PasskeySetup({ title, intro, askCode, askName, lastStep,
       label="Setup code"
       name="setupCode"
       autoComplete="off"
-      autoFocus
+      autoFocus={!initialCode}
       value={code}
       onChange={(event) => setCode(event.target.value)}
-      helperText="Printed by setup.sh, and in the .env file as SETUP_CODE."
+      helperText="Printed by the setup, and in the .env file as SETUP_CODE."
       sx={{ mt: 1 }}
     />
   );
@@ -77,7 +87,7 @@ export default function PasskeySetup({ title, intro, askCode, askName, lastStep,
       name="username"
       id="username"
       autoComplete="username"
-      autoFocus={!askCode}
+      autoFocus={!askCode || Boolean(initialCode)}
       value={name}
       onChange={(event) => setName(event.target.value)}
       sx={{ mt: 1 }}

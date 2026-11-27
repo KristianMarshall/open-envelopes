@@ -4,7 +4,8 @@
 # from the repository's root by .github/workflows/images.yml.
 FROM docker:29-cli
 
-RUN apk add --no-cache bash openssl
+# qrencode prints the registration link as a QR code (scripts/tailscale.sh)
+RUN apk add --no-cache bash openssl libqrencode-tools
 
 COPY docker-compose-localDb.yml .env.example /opt/envelope-budget/
 COPY scripts/setup.sh scripts/start.sh scripts/tailscale.sh /opt/envelope-budget/scripts/

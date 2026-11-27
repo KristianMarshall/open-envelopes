@@ -99,7 +99,22 @@ echo
 echo "Your budget is at $address"
 echo "Bookmark it on your phone, or add it to the home screen. The first visit"
 echo "can take a minute while the certificate is made."
-[ -n "$code" ] && echo "Registering asks for the setup code: $code (it's in .env as SETUP_CODE)."
+if [ -n "$code" ]; then
+  # The page fills the code in from after "#", which never reaches a server
+  link="$address/#setup=$code"
+  echo
+  echo "To register (once), open this on this computer or your phone; the setup"
+  echo "code ($code, also in .env as SETUP_CODE) is filled in for you:"
+  echo
+  echo "  $link"
+  # In the setup image; on your own machine only if qrencode is installed
+  if command -v qrencode >/dev/null; then
+    echo
+    echo "Or scan this with your phone's camera:"
+    echo
+    qrencode -t ANSIUTF8 -m 2 "$link"
+  fi
+fi
 if [ -n "$old_address" ] && [ "$old_address" != "$address" ]; then
   echo
   echo "The address changed from $old_address. Passkeys made there don't work here."

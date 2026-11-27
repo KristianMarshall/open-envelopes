@@ -130,10 +130,12 @@ address they were made on):
    - **A link to turn on Funnel**, if your tailnet doesn't have it yet. Open
      it and approve: Tailscale turns on Funnel and HTTPS for you.
 
-   It ends by printing your budget's address and the setup code.
-2. Open the address and register with the setup code. The first visit can
-   take a minute while the certificate is made. Bookmark it on your phone or
-   add it to the home screen.
+   It ends by printing your budget's address, and a link and a QR code that
+   open the registration with the setup code filled in, on the computer or
+   your phone.
+2. Open that link, or scan the QR code with your phone's camera, and
+   register. The first visit can take a minute while the certificate is
+   made. Bookmark it on your phone or add it to the home screen.
 3. In the [admin console's Machines page](https://login.tailscale.com/admin/machines),
    open `budget`, and in its **…** menu choose **Disable key expiry**.
    Otherwise the address stops working after 180 days.

@@ -115,11 +115,16 @@ async function signInWithButton(page, authenticator, open, { email } = {}) {
   await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor({ state: "detached" });
 }
 
-// The first account, on the screen a fresh install shows. A wrong setup code
-// is refused first; the right one is typed as a person might (lower case, no
-// dashes).
+// The first account, on the screen a fresh install shows, opened from the
+// link the setup prints: its #setup= code fills the field and leaves the
+// address. A wrong code is then refused; the right one is typed as a person
+// might (lower case, no dashes).
 async function registerFirstUser(page, email) {
+  await page.goto(`/#setup=${TEST_SETUP_CODE}`);
   await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor();
+  if ((await page.getByLabel("Setup code").inputValue()) !== TEST_SETUP_CODE)
+    throw new Error("The link's setup code didn't fill the field");
+  await page.waitForURL((url) => url.hash === "");
   await page.getByLabel("Email or username").fill(email);
   await page.getByLabel("Setup code").fill("WRONG-CODE-0000");
   await page.getByRole("button", { name: "Create passkey" }).click();
