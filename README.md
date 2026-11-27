@@ -249,7 +249,28 @@ git pull
 ```
 
 An update can change how the budget stores its data, and those changes are
-made when it starts. Make a backup first (see "Backups").
+made when it starts. So the update first makes a backup, and if the new
+version doesn't start within 10 minutes, it goes back to the version you
+had and its data by itself (`update.log` in the budget's folder says what
+happened). Built from the source, it makes the backup but doesn't go back:
+use `git checkout` and "Restore a backup".
+
+#### Automatic updates
+
+The setup asks whether new versions should install themselves. If you say
+yes, a small `updater` container checks every 10 minutes, and when a newer
+version is out it installs it between 2 and 5 a.m. (in the time zone of
+your browser), the same way as above, backup and going back included. A
+version that had to be undone isn't tried again; the next one is.
+**Settings > Display** has the switch and says what the last update did. To
+turn them on after saying no, add `autoupdate` to the Quick start's command.
+They're for the Docker-only install; built from the source, you update
+with `git pull`.
+
+The updater can restart the budget's containers, so it has Docker's
+control socket, which is the same as full control of the computer. It has
+no network and no port, and it only runs this budget's own published
+images.
 
 To check for updates, the budget asks GitHub once a day which versions are
 published. Nothing about you or your budget is sent. You can turn this off

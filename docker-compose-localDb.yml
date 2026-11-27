@@ -134,6 +134,23 @@ services:
       - ${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}:/backups
       - status:/status
 
+  # Installs updates at night (scripts/updater.sh), only with the profile,
+  # which the setup adds when you answer yes. It has Docker's socket, which
+  # is the same as full control of the computer, so it has no network (Docker
+  # itself downloads the images) and no port; the app's notes reach it
+  # through the status volume
+  updater:
+    image: ghcr.io/kristianmarshall/envelope-budget-setup:${APP_VERSION:-latest}
+    profiles: [autoupdate]
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["/opt/envelope-budget/scripts/updater.sh"]
+    environment:
+      BUDGET_DIR: ${BUDGET_DIR:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - status:/status
+
 volumes:
   mysql_data:
   tailscale_state:

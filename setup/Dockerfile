@@ -4,7 +4,8 @@
 # from the repository's root by .github/workflows/images.yml.
 FROM docker:29-cli
 
-RUN apk add --no-cache bash openssl
+# tzdata: the updater's night hours are in the household's time zone
+RUN apk add --no-cache bash openssl tzdata
 
 COPY docker-compose-localDb.yml .env.example /opt/envelope-budget/
 COPY scripts/*.sh /opt/envelope-budget/scripts/

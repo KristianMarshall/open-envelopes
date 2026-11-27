@@ -113,6 +113,9 @@ done
 if [ -z "$changed" ]; then
   echo "Already up to date (${from:-$target})."
   set_env APP_VERSION "$target"
+  # Settings changed in .env (a service turned on) still apply; Compose only
+  # restarts what changed
+  "${compose[@]}" up -d --no-build
   exit 0
 fi
 echo "Updating from ${from:-the installed version} to $target."

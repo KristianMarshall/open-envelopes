@@ -2,9 +2,11 @@
 # The setup image's entry (setup/Dockerfile): copies the compose file,
 # .env.example and the scripts into the install's folder (mounted at /budget),
 # then runs scripts/setup.sh there, as the Git flow does from a checkout. The
-# command can end with a step instead: tailscale (scripts/tailscale.sh) or
-# restore [file] (scripts/restore.sh). With no eb-backend folder,
-# scripts/start.sh pulls the prebuilt images.
+# command can end with a step instead: tailscale (scripts/tailscale.sh),
+# restore [file] (scripts/restore.sh), autoupdate (turns automatic updates
+# on), or update <version> (scripts/update.sh; the updater service runs it
+# in a one-off container). With no eb-backend folder, scripts/start.sh pulls
+# the prebuilt images.
 set -euo pipefail
 
 if [ ! -S /var/run/docker.sock ]; then
@@ -34,5 +36,7 @@ case "${1:-setup}" in
   setup) ./scripts/setup.sh ;;
   tailscale) ./scripts/tailscale.sh ;;
   restore) shift; ./scripts/restore.sh "$@" ;;
-  *) echo "Unknown step \"$1\": leave it out, or use tailscale or restore." >&2; exit 1 ;;
+  autoupdate) AUTO_UPDATE_ANSWER=yes ./scripts/setup.sh ;;
+  update) shift; ./scripts/update.sh "$@" ;;
+  *) echo "Unknown step \"$1\": leave it out, or use tailscale, restore or autoupdate." >&2; exit 1 ;;
 esac

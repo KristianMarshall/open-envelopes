@@ -39,6 +39,26 @@ if [ -n "${BUDGET_DIR:-}" ]; then set_env BUDGET_DIR "$BUDGET_DIR"; fi
 # Made here, so it belongs to you, not to Docker (root)
 mkdir -p backups
 
+# Automatic updates, asked once in a Docker-only install (a Git checkout
+# updates with git pull). AUTO_UPDATE_ANSWER=yes is the setup image's
+# autoupdate step, which also turns them on after a no
+if [ ! -d eb-backend ] && { [ -z "$(env_value AUTO_UPDATE)" ] || [ "${AUTO_UPDATE_ANSWER:-}" = yes ]; }; then
+  answer=${AUTO_UPDATE_ANSWER:-}
+  if [ -z "$answer" ] && [ -t 0 ]; then
+    echo
+    echo "New versions can install themselves at night (2 to 5 a.m.), with a backup"
+    echo "first, going back by themselves if one doesn't start. You can change this"
+    echo "later in Settings > Display."
+    read -r -p "Install updates automatically? [Y/n] " answer
+  fi
+  if [[ $answer =~ ^[Nn] ]]; then
+    set_env AUTO_UPDATE 0
+  else
+    set_env AUTO_UPDATE 1
+    add_profile autoupdate
+  fi
+fi
+
 if [ -n "${new_install:-}" ] && [ -t 0 ]; then
   echo
   echo "Your budget can have a free web address that works on your phone from"
@@ -60,7 +80,8 @@ echo
 address=$(env_value CORS_ORIGIN)
 code=$(env_value SETUP_CODE)
 echo
-echo "Your budget is at ${address:-http://localhost:3000}"
+port=$(env_value VITE_APP_PORT)
+echo "Your budget is at ${address:-http://localhost:${port:-3000}}"
 echo "Register there with a passkey, unless you already have."
 [ -n "$code" ] && echo "Registering asks for the setup code: $code (it's in .env as SETUP_CODE)."
 true
