@@ -15,6 +15,11 @@ and make changes for you to approve.
 You need [Docker](https://docs.docker.com/get-docker/) with Compose, and a
 browser that supports passkeys (any current Chrome, Edge, Safari or Firefox).
 
+**On Windows:** install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
+and [Git for Windows](https://git-scm.com/downloads/win), start Docker
+Desktop, then open **Git Bash** (from the Start menu) and type the commands
+below there, not in PowerShell or the Command Prompt.
+
 ```bash
 git clone https://github.com/KristianMarshall/ReactEnvelopeBudget.git envelope-budget
 cd envelope-budget
@@ -34,6 +39,14 @@ Next: [first steps in the guide](docs/user/guide.md#first-steps).
 
 Want it on your phone, from anywhere, for free? Set it up with
 [Tailscale](#open-it-from-anywhere-free-with-tailscale) before registering.
+
+**Keep it running.** The budget is only there while this computer is on and
+awake, with Docker running. In Docker Desktop's settings, turn on **Start
+Docker Desktop when you sign in to your computer**; the budget then starts
+with it. On a laptop or desktop that sleeps, set it to stay awake while
+plugged in (Windows: Settings > System > Power > **Make my device sleep
+after**: Never; Mac: System Settings > Energy > **Prevent automatic sleeping
+when the display is off**).
 
 ---
 

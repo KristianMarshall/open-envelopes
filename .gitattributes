@@ -2,3 +2,9 @@
 /.yarn/releases/*    binary
 /.yarn/plugins/**/*  binary
 /.pnp.*              binary linguist-generated
+
+# Shell scripts and the .env template keep Unix line endings on every
+# system: Git for Windows would otherwise check them out with CRLF, and bash
+# fails on the first line ($'\r': command not found)
+*.sh          text eol=lf
+.env.example  text eol=lf

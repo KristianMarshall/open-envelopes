@@ -82,11 +82,8 @@ echo
 echo "Turning on Funnel. If Tailscale shows a link, open it and approve; it turns"
 echo "on Funnel and HTTPS for your tailnet."
 echo
-if [ -t 0 ]; then
-  "${compose[@]}" exec tailscale tailscale funnel --bg 80
-else
-  "${compose[@]}" exec -T tailscale tailscale funnel --bg 80
-fi
+# -T: it only prints (a terminal for it fails in Git Bash on Windows)
+"${compose[@]}" exec -T tailscale tailscale funnel --bg 80
 
 dns_name=$(json_value "$(status_json)" DNSName)
 address="https://${dns_name%.}"
