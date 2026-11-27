@@ -66,10 +66,11 @@ done
 }
 echo "Connected."
 
-tailnet=$(json_value "$(status_json)" MagicDNSSuffix)
+# The name Tailscale gave it: budget-1 when another machine is "budget"
+dns_name=$(json_value "$(status_json)" DNSName)
 if [ -t 0 ]; then
   echo
-  echo "Your budget's address will be https://budget.$tailnet"
+  echo "Your budget's address will be https://${dns_name%.}"
   echo "For a friendlier one, rename your tailnet now: in Tailscale's admin console"
   echo "(https://login.tailscale.com/admin/dns), choose Rename tailnet... and pick"
   echo "a name. Later it would change the address, and passkeys only work on the"
@@ -86,6 +87,7 @@ echo
 
 dns_name=$(json_value "$(status_json)" DNSName)
 address="https://${dns_name%.}"
+machine=${dns_name%%.*}
 old_address=$(sed -n 's/^CORS_ORIGIN=//p' .env | tail -n 1)
 set_env CORS_ORIGIN "$address"
 set_env PUBLIC_URL "$address"
@@ -102,7 +104,15 @@ if [ -n "$old_address" ] && [ "$old_address" != "$address" ]; then
   echo
   echo "The address changed from $old_address. Passkeys made there don't work here."
 fi
+if [ "$machine" != "budget" ]; then
+  echo
+  echo "Tailscale named it \"$machine\" because another machine is called \"budget\"."
+  echo "For the plain name, remove the old one in the admin console's Machines page,"
+  echo "rename this one to budget (Edit machine name), then run the setup command again"
+  echo "with tailscale at the end (./scripts/tailscale.sh from a Git checkout). Do it"
+  echo "before registering: passkeys belong to the address."
+fi
 echo
 echo "Last step: in Tailscale's admin console (https://login.tailscale.com/admin/machines),"
-echo "open \"budget\", and in its menu choose Disable key expiry. Otherwise the"
+echo "open \"$machine\", and in its menu choose Disable key expiry. Otherwise the"
 echo "address stops working after 180 days."
