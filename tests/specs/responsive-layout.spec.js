@@ -381,9 +381,11 @@ test.describe("top bar and toolbars", () => {
         overflow: scroller.scrollWidth - scroller.clientWidth,
       };
     });
+    // List view's cards take the width (the page's own sideways check covers it)
+    test.skip(listView, "list view");
     // A 350px name column, its actions and a scrollbar's room: the grid's
     // narrowest (30rem), not the page's width
-    if (!listView) expect(gridWidth).toBeLessThanOrEqual(482);
+    expect(gridWidth).toBeLessThanOrEqual(482);
     expect(overflow).toBeLessThanOrEqual(1);
   });
 });
