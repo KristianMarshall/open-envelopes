@@ -9,9 +9,11 @@ const {
   savePasskey,
   signIn,
 } = require("../support/passkey");
+const fs = require("fs");
 const http = require("http");
+const path = require("path");
 const zlib = require("zlib");
-const { BACKEND_PORT, FRONTEND_PORT, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, FRONTEND_PORT, STATUS_DIR, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 test.describe.configure({ mode: "serial" });
 
@@ -614,7 +616,7 @@ test("exporting CSV downloads the transactions", { tag: "@transactions" }, async
   const download = await downloadEvent;
 
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
-  const csv = require("fs").readFileSync(await download.path(), "utf8");
+  const csv = fs.readFileSync(await download.path(), "utf8");
   expect(csv.split("\n")[0]).toContain("Date");
   expect(csv).toContain("Coffee");
   expect(csv).toContain("Pending card charge");
@@ -8241,11 +8243,83 @@ test("update checks are turned off and on in Settings > Display", { tag: "@setti
   const turnedOff = patched();
   await check.uncheck();
   expect((await turnedOff).ok()).toBe(true);
-  expect(await getJson(page, "updates")).toEqual({ enabled: false, latest: null });
+  expect(await getJson(page, "updates")).toMatchObject({ enabled: false, latest: null });
   await expect(check).not.toBeChecked();
   // Back on for the tests that follow
   const turnedOn = patched();
   await check.check();
   expect((await turnedOn).ok()).toBe(true);
   await expect(check).toBeChecked();
+});
+
+test("Updates and backups in Settings > Display show what the updater and the backups reported", { tag: "@settings" }, async ({ page }) => {
+  // The files the updater and backup containers would write in the status folder
+  const files = ["updater.json", "update.json", "backup.json", "backup-error.json"];
+  const write = (name, data) => fs.writeFileSync(path.join(STATUS_DIR, name), JSON.stringify(data));
+  const settingsFile = () => fs.readFileSync(path.join(STATUS_DIR, "update-settings"), "utf8");
+  const patched = () =>
+    page.waitForResponse((response) => response.url().endsWith("/api/updates") && response.request().method() === "PATCH");
+  // The heartbeat must be from the last 30 minutes of the backend's real
+  // clock (only Luxon and the database are pinned there)
+  write("updater.json", { time: new Date().toISOString(), running: "1.0.0" });
+  write("update.json", { time: "2022-12-19T08:05:00Z", from: "0.9.0", to: "1.0.0", result: "updated", message: "" });
+  write("backup.json", { time: "2022-12-20T08:02:00Z", file: "budget-2022-12-20-0802.sql.gz", kept: 23 });
+  try {
+    // The install has no time zone yet, so the page reports the browser's once
+    const timeZoneSaved = patched();
+    await page.goto("/settings/display");
+    expect((await timeZoneSaved).request().postDataJSON()).toEqual({ timeZone: "UTC" });
+
+    const section = page.getByRole("region", { name: "Updates and backups" });
+    await expect(section.getByText("Updated to 1.0.0 yesterday")).toBeVisible();
+    await expect(section.getByText("Last backup: today, 8:02 a.m. (23 kept in the budget's backups folder)")).toBeVisible();
+
+    // AUTO_UPDATE is unset in the e2e backend: off until turned on, which
+    // also sends the time zone, and update-settings tells the updater
+    const automatic = section.getByLabel("Install updates automatically at night");
+    await expect(automatic).not.toBeChecked();
+    const turnedOn = patched();
+    await automatic.check();
+    expect((await turnedOn).request().postDataJSON()).toEqual({ autoUpdate: true, timeZone: "UTC" });
+    await expect(automatic).toBeChecked();
+    await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=1.0.0\n");
+
+    // While the update check is off, the switch can't be changed
+    const check = section.getByLabel("Check for updates");
+    const checkOff = patched();
+    await check.uncheck();
+    expect((await checkOff).ok()).toBe(true);
+    await expect(automatic).toBeDisabled();
+    await expect(section.getByText(/^Turn on Check for updates first/)).toBeVisible();
+    await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=\n");
+    const checkOn = patched();
+    await check.check();
+    expect((await checkOn).ok()).toBe(true);
+    await expect(automatic).toBeEnabled();
+
+    // A failed backup newer than the last one shows a warning instead
+    write("backup-error.json", { time: "2022-12-20T09:00:00Z", error: "mariadb-dump: Got error: 2002" });
+    await page.reload();
+    await expect(section.getByRole("alert")).toHaveText("The backup today, 9:00 a.m. failed: mariadb-dump: Got error: 2002");
+    await expect(section.getByText(/^Last backup/)).toHaveCount(0);
+
+    // An update that didn't start says the budget went back
+    write("update.json", { time: "2022-12-20T08:05:00Z", from: "1.0.0", to: "1.1.0", result: "rolled-back", message: "" });
+    await page.reload();
+    await expect(section.getByRole("alert").filter({ hasText: "went back" })).toHaveText(
+      "The update to 1.1.0 didn't start, so the budget went back to 1.0.0. See update.log in the budget's folder.",
+    );
+
+    const turnedOff = patched();
+    await automatic.uncheck();
+    expect((await turnedOff).request().postDataJSON()).toEqual({ autoUpdate: false });
+    await expect(automatic).not.toBeChecked();
+  } finally {
+    for (const name of files) fs.rmSync(path.join(STATUS_DIR, name), { force: true });
+  }
+  // Without the updater and backups the section has only the update check
+  await page.reload();
+  await expect(page.getByLabel("Check for updates")).toBeChecked();
+  await expect(page.getByLabel("Install updates automatically at night")).toHaveCount(0);
+  await expect(page.getByText(/^Last backup/)).toHaveCount(0);
 });

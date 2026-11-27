@@ -290,15 +290,29 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
 });
 
 test("the update check answers the newest version and can be turned off for everyone", { tag: "@settings" }, async ({ request }) => {
-  // The e2e backend's UPDATE_SOURCE=mock answers 1.0.0
-  expect(await getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0" });
+  // The e2e backend's UPDATE_SOURCE=mock answers 1.0.0. Its status folder is
+  // empty (no updater, no backups) and no page has reported a time zone.
+  const nothingReported = { timeZone: null, autoUpdate: null, backup: null };
+  expect(await getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0", ...nothingReported });
   expect((await send(request, "PATCH", "updates", { enabled: false })).status()).toBe(200);
-  expect(await getJson(request, "updates")).toEqual({ enabled: false, latest: null });
-  expect((await send(request, "PATCH", "updates", { enabled: "yes" })).status()).toBe(400);
-  expect((await send(request, "PATCH", "updates", {})).status()).toBe(400);
+  expect(await getJson(request, "updates")).toEqual({ enabled: false, latest: null, ...nothingReported });
   expect((await send(request, "PATCH", "updates", { enabled: true })).status()).toBe(200);
   // Turned on again, it checks at once
-  await expect.poll(() => getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0" });
+  await expect.poll(() => getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0", ...nothingReported });
+});
+
+test("the update settings refuse an empty body, a value that isn't true or false and a bad time zone", { tag: "@settings" }, async ({ request }) => {
+  const patch = (body) => send(request, "PATCH", "updates", body);
+  await expectRefused(await patch({}), /Send enabled, autoUpdate or timeZone/, "empty body");
+  await expectRefused(await patch({ memo: "x" }), /Send enabled, autoUpdate or timeZone/, "only unknown keys");
+  await expectRefused(await patch({ enabled: "yes" }), /enabled must be true or false/, "enabled");
+  await expectRefused(await patch({ autoUpdate: "yes" }), /autoUpdate must be true or false/, "autoUpdate");
+  await expectRefused(await patch({ autoUpdate: null }), /autoUpdate must be true or false/, "autoUpdate null");
+  for (const timeZone of ["Mars/Olympus", "America/Toronto\nlatest=9.9.9", "../../etc/passwd", "", 5, null, "A".repeat(65)])
+    await expectRefused(await patch({ timeZone }), /timeZone must be a time zone/, `timeZone ${JSON.stringify(timeZone)}`);
+  // A refused body saves nothing, the valid part either
+  await expectRefused(await patch({ autoUpdate: true, timeZone: "Nowhere" }), /timeZone/, "mixed");
+  expect((await getJson(request, "updates")).timeZone).toBeNull();
 });
 
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
