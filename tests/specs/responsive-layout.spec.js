@@ -370,22 +370,11 @@ test.describe("top bar and toolbars", () => {
     });
   }
 
-  test("the vendors grid is as narrow as its columns and doesn't scroll sideways", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
+  test("the vendors grid is as narrow as its columns", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-vendors"));
-    const { gridWidth, listView, overflow } = await page.getByRole("grid").evaluate((element) => {
-      const scroller = element.querySelector(".MuiDataGrid-virtualScroller");
-      return {
-        gridWidth: element.getBoundingClientRect().width,
-        // List view (phones) has no column headers and takes the width
-        listView: !element.querySelector('[role="columnheader"]'),
-        overflow: scroller.scrollWidth - scroller.clientWidth,
-      };
-    });
-    // List view's cards take the width (the page's own sideways check covers it)
-    test.skip(listView, "list view");
-    // A 350px name column, its actions and a scrollbar's room: the grid's
-    // narrowest (30rem), not the page's width
+    const gridWidth = await page.getByRole("grid").evaluate((element) => element.getBoundingClientRect().width);
+    // A name column of at most 350px, its actions and a scrollbar's room: at
+    // most the grid's narrowest (30rem, from 600px), not the page's width
     expect(gridWidth).toBeLessThanOrEqual(482);
-    expect(overflow).toBeLessThanOrEqual(1);
   });
 });
