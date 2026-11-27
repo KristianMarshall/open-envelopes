@@ -45,6 +45,7 @@ export function lastUpdateText(last, now = DateTime.now()) {
   }
   if (last.result === "rolled-back")
     return `The update to ${to} didn't start, so the budget went back to ${from}. ${UPDATE_LOG}`;
-  const message = last.message ? ` ${last.message}` : "";
-  return `The update to ${to} didn't start, and going back to ${from} failed too.${message} ${UPDATE_LOG}`;
+  // needs-help: the updater's own message says what went wrong (the backup
+  // before the update failed, or going back failed too)
+  return `${last.message || `The update to ${to} needs your help.`} ${UPDATE_LOG}`;
 }

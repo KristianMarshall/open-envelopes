@@ -51,9 +51,15 @@ test("the last automatic update: done, rolled back or needing help", () => {
     "The update to 2.29.0 didn't start, so the budget went back to 2.28.0. See update.log in the budget's folder.",
   );
   expect(
-    lastUpdateText({ ...update, result: "needs-help", message: "Restore with: ./scripts/restore.sh backups/a.sql.gz" }, now()),
+    lastUpdateText(
+      { ...update, result: "needs-help", message: "The update to 2.29.0 was skipped: the backup before it failed, so nothing changed." },
+      now(),
+    ),
   ).toBe(
-    "The update to 2.29.0 didn't start, and going back to 2.28.0 failed too. Restore with: ./scripts/restore.sh backups/a.sql.gz See update.log in the budget's folder.",
+    "The update to 2.29.0 was skipped: the backup before it failed, so nothing changed. See update.log in the budget's folder.",
+  );
+  expect(lastUpdateText({ ...update, result: "needs-help", message: null }, now())).toBe(
+    "The update to 2.29.0 needs your help. See update.log in the budget's folder.",
   );
   expect(lastUpdateText({ ...update, from: "", to: "", result: "rolled-back" }, now())).toBe(
     "The update to a new version didn't start, so the budget went back to the version before. See update.log in the budget's folder.",

@@ -128,7 +128,7 @@ if ! backup=$("${compose[@]}" exec -T backup backup.sh now "before-$target" 2>&1
   echo "$backup"
   echo "The backup failed, so the budget stays on ${from:-the installed version}."
   "${compose[@]}" start backend
-  record needs-help "The backup before the update failed, so nothing changed. Check Last backup below."
+  record needs-help "The update to $target was skipped: the backup before it failed, so nothing changed."
   exit 1
 fi
 echo "$backup"
@@ -165,9 +165,9 @@ set_env APP_VERSION "$back"
 printf '%s\n' "$target" | "${compose[@]}" exec -T backup sh -c 'cat >> /status/failed-versions' || true
 if "${compose[@]}" exec -T backup backup.sh restore "$backup_file" && "${compose[@]}" up -d --no-build && app_answers; then
   echo "The budget is back on ${from:-the previous version}, with its data from before the update."
-  record rolled-back "Version $target didn't start, so the budget went back to ${from:-the previous version}. See update.log in the budget's folder."
+  record rolled-back "Version $target didn't start, so the budget went back to ${from:-the previous version}."
   exit 1
 fi
 echo "Going back didn't work either. Restore the backup by hand: restore $backup_file"
-record needs-help "Version $target didn't start, and going back didn't work. Restore the backup $backup_file (README, Restore a backup)."
+record needs-help "Version $target didn't start, and going back didn't work either. Restore the backup $backup_file (README, Restore a backup)."
 exit 1
