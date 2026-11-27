@@ -68,7 +68,9 @@ echo "Connected."
 
 # The name Tailscale gave it: budget-1 when another machine is "budget"
 dns_name=$(json_value "$(status_json)" DNSName)
-if [ -t 0 ]; then
+# Only on the first sign-in (a sign-in link was shown): on a rerun the
+# address may already have passkeys, which a rename would break
+if [ -t 0 ] && [ -n "$shown_url" ]; then
   echo
   echo "Your budget's address will be https://${dns_name%.}"
   echo "For a friendlier one, rename your tailnet now: in Tailscale's admin console"
