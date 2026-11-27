@@ -8236,10 +8236,16 @@ test("update checks are turned off and on in Settings > Display", { tag: "@setti
   await page.goto("/settings/display");
   const check = page.getByLabel("Check for updates");
   await expect(check).toBeChecked();
-  const saved = page.waitForResponse((response) => response.url().endsWith("/api/updates") && response.request().method() === "PATCH");
+  const patched = () =>
+    page.waitForResponse((response) => response.url().endsWith("/api/updates") && response.request().method() === "PATCH");
+  const turnedOff = patched();
   await check.uncheck();
-  expect((await saved).ok()).toBe(true);
+  expect((await turnedOff).ok()).toBe(true);
+  expect(await getJson(page, "updates")).toEqual({ enabled: false, latest: null });
   await expect(check).not.toBeChecked();
+  // Back on for the tests that follow
+  const turnedOn = patched();
   await check.check();
+  expect((await turnedOn).ok()).toBe(true);
   await expect(check).toBeChecked();
 });

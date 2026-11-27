@@ -81,19 +81,27 @@ Also in AGENTS.md:
 - In "Environment Variables", backend: add "optional `UPDATE_SOURCE`
   (`mock` only, for the e2e backend)".
 
-## 4. Screenshots that change
+## 4. Tests and screenshots
 
-The tagged run (`@layout|@settings`) here: the new page test (the dot and
-the box) passes. 27 screenshot checks fail:
+What ran here (`@layout|@settings`, then `@settings` again):
 
-- **4 are the real change:** Settings > Display is taller because of the
-  switch (pages, and the cover, inner and desktop screens). This is the new
-  desktop page:
+- **Pass:** the page test (the dot and the box); the API test; the
+  switch's interaction test. The switch test found a real problem: the
+  switch only moved once the server had answered and the page had reloaded
+  its data, so a click looked as if nothing happened. It now moves at once
+  and goes back if the save fails. Its description is now a paragraph of
+  its own for screen readers.
+- **The Display ARIA snapshot** is updated and committed: the switch and
+  its description. ARIA snapshots don't depend on fonts.
+- **The screenshots, not re-recorded here.** 4 change for real: Settings >
+  Display is taller because of the switch (the pages test, and the cover,
+  inner and desktop screens). The new desktop page:
   `/tmp/claude-0/-home-user-ReactEnvelopeBudget/35ca51e3-741c-5268-939a-8c9f0d00ffb6/scratchpad/settings-display-with-switch.png`
-- **23 are this sandbox's fonts:** a few hundred pixels at the edges of
-  letters, with no change in layout (the same as in earlier runs here).
-
-The baselines should be re-recorded on your machine, not here: baselines
-recorded here would carry this sandbox's fonts and fail on yours. Run
-`TEST_TAGS='@settings' yarn test:update` in `tests` and look at the four
-Display images before you commit them.
+  23 more fail only because of this sandbox's fonts (a few hundred pixels at
+  the edges of letters, no change in layout). Baselines recorded here would
+  carry those fonts and fail on your machine, so please re-record on yours:
+  `TEST_TAGS='@settings' yarn test:update` in `tests`. Look at the four
+  Display images before you commit them.
+- **Not caused by this change:** a Budget Config undo test reads the
+  transfers before the undo's second request has finished. It's now in
+  KNOWN_ISSUES.md ("Tests").

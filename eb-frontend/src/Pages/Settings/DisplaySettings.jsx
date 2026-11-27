@@ -22,14 +22,20 @@ function UpdateCheckSwitch() {
   const { updateCheck = true } = useRouteLoaderData(routeIds.main) ?? {};
   const revalidator = useRevalidator();
   const [error, setError] = useState(null);
+  // The value being saved, so the switch moves at once; null when idle (a
+  // failed save then shows the saved value again)
+  const [pending, setPending] = useState(null);
 
   async function change(enabled) {
+    setPending(enabled);
     try {
       await fetchWrapper({ method: "PATCH", url: "updates", body: { enabled } });
       setError(null);
       await revalidator.revalidate();
     } catch (requestError) {
       setError(requestError.message);
+    } finally {
+      setPending(null);
     }
   }
 
@@ -38,9 +44,9 @@ function UpdateCheckSwitch() {
       {error && <Alert severity="error">{error}</Alert>}
       <FormControlLabel
         label="Check for updates"
-        control={<Switch checked={updateCheck} onChange={(event) => change(event.target.checked)} />}
+        control={<Switch checked={pending ?? updateCheck} onChange={(event) => change(event.target.checked)} />}
       />
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+      <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
         Once a day the server asks GitHub whether a newer version is out, and the
         version in the top bar gets a dot when one is. Nothing about your budget
         is sent. Saved for everyone using this budget.
