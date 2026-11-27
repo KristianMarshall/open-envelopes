@@ -205,6 +205,17 @@ over keeping it manual:
   address written, address change warned). The sandbox can't reach
   Tailscale's servers, so the real links are the next test.
 
+## First real run (27 Nov 2026): it worked
+
+The user ran `./scripts/setup.sh` from a fresh clone on a new tailnet and
+answered y. The build, Tailscale's sign-in link, the rename pause, Tailscale's
+"Funnel is not enabled on your tailnet. To enable, visit: ..." link (one
+approval turned on Funnel and HTTPS) and the address read from the machine
+all went as the script expects; it ended with
+`https://budget.<tailnet>.ts.net/ |-- proxy http://127.0.0.1:80`. So the
+sidecar on the frontend's network works, and nobody had to open the policy
+file or make an auth key.
+
 ## Next for the MVP: a step-by-step guide with screenshots
 
 The user (27 Nov 2026): the instructions must be very clear, with screenshots
