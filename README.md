@@ -13,7 +13,9 @@ assistant sends your questions, and the parts of the budget it needs to
 answer them, to the AI provider you choose (or to none, with a model on your
 own computer through Ollama); the Portfolio looks up prices on Yahoo Finance
 by stock symbol; and Tailscale, if you use it for a web address, passes your
-encrypted connection along without being able to read it.
+encrypted connection along without being able to read it. Once a day it
+also asks GitHub whether a newer version is out. Nothing about you or your
+budget is sent, and you can turn the check off in Settings > Display.
 
 ![The Dashboard: this month's envelopes, their budgets and balances](docs/user/images/dashboard.png)
 
@@ -231,15 +233,28 @@ the app.
 
 ### Updating
 
-Run the Quick start's `docker run` command again in the same folder. Built
-from the source:
+When a newer version is out, the version number in the top bar (for
+example **v2.28.0**) gets an orange dot. Click it to see which version is
+new.
+
+To update, run the Quick start's `docker run` command again, in the same
+folder. It downloads the new version and restarts the budget. Your data and
+your settings (the `.env` file) stay as they are.
+
+If you built it from the source:
 
 ```bash
 git pull
 ./scripts/setup.sh
 ```
 
-Database changes are applied when the backend starts. Back up first.
+An update can change how the budget stores its data, and those changes are
+made when it starts. Make a backup first (see "Backups").
+
+To check for updates, the budget asks GitHub once a day which versions are
+published. Nothing about you or your budget is sent. You can turn this off
+in **Settings > Display**, under "Check for updates". The setting is saved
+for everyone who uses this budget.
 
 ### Backups
 
