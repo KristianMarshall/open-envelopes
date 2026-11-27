@@ -38,8 +38,7 @@ set_env COMPOSE_PROFILES tailscale
 # Tailscale's proxy, then the app's nginx
 set_env TRUST_PROXY_HOPS 2
 
-echo "Starting the budget (the first build takes a few minutes)..."
-"${compose[@]}" up -d --build
+./scripts/start.sh
 
 echo
 echo "Connecting to Tailscale..."
@@ -91,7 +90,7 @@ old_address=$(sed -n 's/^CORS_ORIGIN=//p' .env | tail -n 1)
 set_env CORS_ORIGIN "$address"
 set_env PUBLIC_URL "$address"
 # The backend takes the new address
-"${compose[@]}" up -d
+"${compose[@]}" up -d --no-build
 
 code=$(sed -n 's/^SETUP_CODE=//p' .env)
 echo

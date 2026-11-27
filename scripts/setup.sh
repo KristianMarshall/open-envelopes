@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Creates .env for docker-compose-localDb.yml from .env.example, with random
-# secrets (README.md, "Quick start"), and on request hands over to
-# scripts/tailscale.sh to open it from anywhere with Tailscale Funnel
-# (README.md, "Open it from anywhere"). Never overwrites an existing .env.
+# Installs or updates the budget (README.md, "Quick start"): creates .env for
+# docker-compose-localDb.yml from .env.example with random secrets, then starts
+# the budget (scripts/start.sh). On a new install it offers Tailscale and hands
+# over to scripts/tailscale.sh (README.md, "Open it from anywhere"). Never
+# overwrites an existing .env, so running it again updates the install. The
+# setup image (setup/) runs it for the Docker-only install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,11 +37,13 @@ else
   fi
 fi
 
+echo
+./scripts/start.sh
+
 address=$(sed -n 's/^CORS_ORIGIN=//p' .env | tail -n 1)
 code=$(sed -n 's/^SETUP_CODE=//p' .env)
 echo
-echo "Next:"
-echo "  docker compose -f docker-compose-localDb.yml up -d --build"
-echo "then open ${address:-http://localhost:3000} and register with a passkey."
+echo "Your budget is at ${address:-http://localhost:3000}"
+echo "Register there with a passkey, unless you already have."
 [ -n "$code" ] && echo "Registering asks for the setup code: $code (it's in .env as SETUP_CODE)."
 true

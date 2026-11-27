@@ -5,6 +5,7 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 ## In progress
 
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
+- **Prebuilt images and a Docker-only install** (started 2026-11-27): images on GHCR from `master`, a setup image that runs the same scripts with one `docker run`. Next: a setup page in the browser. [plan](plans/prebuilt-images.md)
 
 ## Next (agreed or obvious, not started)
 
@@ -17,7 +18,6 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Net Worth's settings in Settings,** with a link from the Net Worth page, like the other pages' settings.
 - **Self-hosting: daily backups** (a backup container and a restore script; needs its own plan, sketched in [remote access](plans/remote-access-tailscale.md)).
-- **Self-hosting: prebuilt images on a registry** (GHCR), if more people self-host. [self-hosting](ops/self-hosting.md)
 - **Portfolio: tax reports,** only if a user asks. Realized gains per year are worked out already.
 
 ## Parked

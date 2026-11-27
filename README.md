@@ -12,33 +12,34 @@ and make changes for you to approve.
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose, and a
-browser that supports passkeys (any current Chrome, Edge, Safari or Firefox).
+You need [Docker](https://docs.docker.com/get-docker/) (on Windows or a Mac,
+[Docker Desktop](https://www.docker.com/products/docker-desktop/), started),
+and a browser that supports passkeys (any current Chrome, Edge, Safari or
+Firefox). Nothing else.
 
-**On Windows:** install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
-and [Git for Windows](https://git-scm.com/downloads/win), start Docker
-Desktop, then open **Git Bash** (from the Start menu) and type the commands
-below there, not in PowerShell or the Command Prompt.
+Open a terminal (Windows: **PowerShell**; Mac: **Terminal**), make a folder
+for the budget and run the setup in it:
 
 ```bash
-git clone https://github.com/KristianMarshall/ReactEnvelopeBudget.git envelope-budget
+mkdir envelope-budget
 cd envelope-budget
-./scripts/setup.sh
-docker compose -f docker-compose-localDb.yml up -d --build
+docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/budget" ghcr.io/kristianmarshall/envelope-budget-setup
 ```
 
-The first build takes a few minutes. Then open <http://localhost:3000> and
-register: the first visit creates your account with a passkey (your
-fingerprint, face or device PIN; there is no password). It asks for the
-setup code `setup.sh` printed (also in `.env` as `SETUP_CODE`), so nobody
-else can register first if the address is public. An install holds one
-household's budget: registration closes after that, and you invite the others
-with a link from Settings > Users.
+It downloads the budget, asks whether you'd like a free web address that
+works on your phone from anywhere (Tailscale, see
+[below](#open-it-from-anywhere-free-with-tailscale)), starts it, and prints
+its address and a setup code. Open the address and register: the first visit
+creates your account with a passkey (your fingerprint, face or device PIN;
+there is no password) and asks for the setup code, so nobody else can
+register first if the address is public. The code is also in the folder's
+`.env` file as `SETUP_CODE`. An install holds one household's budget:
+registration closes after that, and you invite the others with a link from
+Settings > Users.
+
+To update it later, run the same `docker run` command in the same folder.
 
 Next: [first steps in the guide](docs/user/guide.md#first-steps).
-
-Want it on your phone, from anywhere, for free? Set it up with
-[Tailscale](#open-it-from-anywhere-free-with-tailscale) before registering.
 
 **Keep it running.** The budget is only there while this computer is on and
 awake, with Docker running. In Docker Desktop's settings, turn on **Start
@@ -47,6 +48,22 @@ with it. On a laptop or desktop that sleeps, set it to stay awake while
 plugged in (Windows: Settings > System > Power > **Make my device sleep
 after**: Never; Mac: System Settings > Energy > **Prevent automatic sleeping
 when the display is off**).
+
+### Or build it from the source
+
+The prebuilt images show MUI's watermark on the tables and charts. If you
+have an [MUI X license key](#the-watermark-on-tables-and-charts), or want to change the code,
+build it yourself (on Windows, type these in **Git Bash**, which comes with
+[Git for Windows](https://git-scm.com/downloads/win)):
+
+```bash
+git clone https://github.com/KristianMarshall/ReactEnvelopeBudget.git envelope-budget
+cd envelope-budget
+./scripts/setup.sh
+```
+
+The first build takes a few minutes. To update: `git pull`, then
+`./scripts/setup.sh` again.
 
 ---
 
@@ -98,9 +115,9 @@ computer running Docker has to stay on.
 Do this on a fresh install, before registering (passkeys belong to the
 address they were made on):
 
-1. Run `./scripts/setup.sh` and answer **y** when it asks about a web
-   address. It starts the budget (the first build takes a few minutes), then
-   walks you through Tailscale:
+1. Run the setup ([Quick start](#quick-start)) and answer **y** when it asks
+   about a web address. It starts the budget, then walks you through
+   Tailscale:
    - **A sign-in link.** Open it, and sign in to Tailscale or make a free
      account there (Google, Microsoft, GitHub or Apple). That adds this
      computer to your Tailscale as `budget`.
@@ -121,8 +138,10 @@ address they were made on):
    open `budget`, and in its **…** menu choose **Disable key expiry**.
    Otherwise the address stops working after 180 days.
 
-Already have a `.env`, or renamed the tailnet afterwards? Run
-`./scripts/tailscale.sh`: it does the same steps and updates the address.
+Already set up without Tailscale, or renamed the tailnet afterwards? Run
+the Tailscale steps on their own: the Quick start's `docker run` command
+with ` tailscale` added at the end, or `./scripts/tailscale.sh` in a Git
+checkout. They update the address.
 
 If the address doesn't open, look at the Tailscale container's log:
 
@@ -161,8 +180,10 @@ Your reverse proxy must also forward `/mcp`, `/oauth` and
 ### The watermark on tables and charts
 
 The tables, date pickers and charts are [MUI X Premium](https://mui.com/x/),
-which shows a watermark without a license key. With a key of your own, add
-it to `.env` and rebuild (`up -d --build`):
+which shows a watermark without a license key. With a key of your own, use
+the [build from the source](#or-build-it-from-the-source) (the prebuilt
+images can't hold your key), add it to `.env` and run `./scripts/setup.sh`
+again:
 
 ```bash
 VITE_MUI_LICENSE_KEY=...
@@ -173,9 +194,12 @@ the app.
 
 ### Updating
 
+Run the Quick start's `docker run` command again in the same folder. Built
+from the source:
+
 ```bash
 git pull
-docker compose -f docker-compose-localDb.yml up -d --build
+./scripts/setup.sh
 ```
 
 Database changes are applied when the backend starts. Back up first.

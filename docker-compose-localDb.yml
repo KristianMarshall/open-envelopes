@@ -1,10 +1,14 @@
 # The whole app with its own database: what a self-hosted install runs
-# (README.md). Settings come from .env (made by scripts/setup.sh from
+# (README.md), built from the source or pulled as prebuilt images
+# (scripts/start.sh). Settings come from .env (made by scripts/setup.sh from
 # .env.example); everything but the two secrets has a default.
 # The dev and prod stacks use docker-compose.yml and docker-compose-prod.yml,
 # which connect to an existing database instead.
 services:
   backend:
+    # Built from the source by the Git flow, pulled by the Docker-only install
+    # (scripts/start.sh); the images are published from master
+    image: ghcr.io/kristianmarshall/envelope-budget-backend:latest
     build: ./eb-backend
     restart: unless-stopped
     depends_on:
@@ -52,6 +56,7 @@ services:
   # nginx serving the built app and passing /api/ (and the MCP paths) to
   # http://backend:${BACKEND_PORT}; the only port published on the host
   frontend:
+    image: ghcr.io/kristianmarshall/envelope-budget-frontend:latest
     build:
       context: ./eb-frontend
       args:
