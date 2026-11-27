@@ -299,7 +299,7 @@ works on its own and can ship on its own.
 
 ## Later (not in this plan)
 
-- **Docker health checks** (noted 27 Nov 2026; to talk about first):
+- **Docker health checks** (noted 27 Nov 2026; now its own plan, [health-checks.md](health-checks.md)):
   `healthcheck:` on the backend (and maybe the frontend and database), so
   Docker knows when a container is up but not working, not only when it has
   crashed. It could also replace part of `update.sh`'s own wait for the app

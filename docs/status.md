@@ -10,6 +10,7 @@ Last updated 2026-11-25 (v2.27.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Self-hosting: Docker health checks** (plan written 2026-11-27, waiting for answers): a health route, checks and start order in the compose files, `--wait` in the update and restore scripts; acting on "unhealthy" later. [plan](plans/health-checks.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
