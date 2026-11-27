@@ -12,6 +12,18 @@ const mainTheme = {
     },
   },
   components: {
+    // Panels docked beside the page (the sidebar, the Accounts panel, the
+    // assistant's drawer) are a shade lighter than the page in the dark
+    // scheme (#121212), as Material UI's raised surfaces are, so they don't
+    // blend into it; the light scheme keeps its white with the border
+    MuiDrawer: {
+      styleOverrides: {
+        docked: ({ theme }) =>
+          theme.applyStyles("dark", {
+            "& .MuiDrawer-paper": { backgroundColor: "#1e1e1e" },
+          }),
+      },
+    },
     MuiCssBaseline: {
       styleOverrides: {
         // The charts and pivot panels' section headings (Fields, Rows, ...)

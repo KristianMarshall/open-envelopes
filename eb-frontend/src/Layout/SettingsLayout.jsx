@@ -38,7 +38,20 @@ export default function SettingsLayout() {
   if (wide) {
     return (
       <Box sx={{ display: "flex", gap: 3, alignItems: "flex-start" }}>
-        <Box sx={{ width: 250, flex: "none", position: "sticky", top: 80 }}>
+        {/* The page's height (less the top bar and MainLayout's padding),
+            with a divider, so the list reads as a sidebar */}
+        <Box
+          sx={{
+            width: 250,
+            flex: "none",
+            position: "sticky",
+            top: 80,
+            minHeight: "calc(100dvh - 104px)",
+            borderRight: 1,
+            borderColor: "divider",
+            pr: 1,
+          }}
+        >
           <SettingsNav groups={groups} current={section.path} />
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
