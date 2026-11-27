@@ -1,6 +1,6 @@
 # Nightly backups and automatic updates (with rollback)
 
-**Status: agreed (27 Nov 2026), not started.** The decisions are at the end.
+**Status: being built (27 Nov 2026).** The decisions are at the end.
 
 ## Goal
 
@@ -196,6 +196,92 @@ backup and doesn't roll back.
 - The backups hold the whole budget unencrypted, like the database's own
   files. The README says where they are and to keep them private. Session
   cookies and tokens are left out (above).
+
+## Build details (27 Nov 2026)
+
+What both halves of the build follow: the scripts and compose files
+(orchestrator) and the app (subagent).
+
+### The `status` folder
+
+A named volume, `status`, mounted at `/status` in the backend, `backup`,
+`updater` and the one-off update container. The backend finds it through
+`STATUS_DIR` (unset: no file is read or written, and the API reports
+`null` for both sections, as in dev and the e2e default). Every writer
+writes a temporary file in the same folder and renames it, so a reader
+never sees half a file.
+
+| File | Written by | Content |
+| --- | --- | --- |
+| `update-settings` | backend | `key=value` lines (shell-friendly): `autoUpdate=1` or `0`, `timeZone=America/Toronto` (empty if unknown), `latest=2.29.0` (empty if unknown or the check is off). Written when the server starts, after each update check, and after a PATCH. |
+| `backup.json` | `backup.sh` | after a backup succeeded: `{"time":"2026-11-27T08:02:11Z","file":"budget-2026-11-27-0302.sql.gz","kept":23}` (time in UTC) |
+| `backup-error.json` | `backup.sh` | after one failed: `{"time":"...","error":"..."}` (one line, at most 300 characters); deleted by the next success |
+| `updater.json` | `updater` | each loop (every 10 minutes): `{"time":"...","running":"2.28.0"}` (`running` may be `""` when unknown) |
+| `update.json` | update container | after each update: `{"time":"...","from":"2.28.0","to":"2.29.0","result":"updated" \| "rolled-back" \| "needs-help","message":"..."}` |
+| `failed-versions` | update container | one version per line; only the updater reads it |
+
+The backend reads the JSON files leniently: a missing or broken file, or a
+value that isn't a string or number of the expected shape, counts as
+missing. Strings are cut to 300 characters.
+
+### The app (subagent)
+
+- **Migration 028:** `appSettings.autoUpdate` (`BOOLEAN NULL`: null means
+  the default) and `appSettings.timeZone` (`VARCHAR(64) NULL`), in
+  `setupDatabase.sql` too. The default for `autoUpdate` is the setup's
+  answer, `AUTO_UPDATE` (`"1"` is on; a new backend variable in the three
+  compose files).
+- **`GET /api/updates`:** `{ enabled, latest, timeZone, autoUpdate, backup }`.
+  - `autoUpdate`: `null` unless `updater.json` is from the last 30 minutes;
+    else `{ enabled, running, last }`, where `last` is `update.json` or
+    `null`.
+  - `backup`: `null` unless `backup.json` or `backup-error.json` exists;
+    else `{ last, error }`.
+- **`PATCH /api/updates`:** `{ enabled?, autoUpdate?, timeZone? }`, at
+  least one. `timeZone` must be a time zone `Intl` knows, matching
+  `^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$`, at most 64 characters. It saves,
+  rewrites `update-settings`, and runs the check again when `enabled`
+  changed (as now).
+- **The time zone** is the household's. Whenever `GET` says `timeZone` is
+  `null` and either section is non-null, the app sends the browser's
+  (`Intl.DateTimeFormat().resolvedOptions().timeZone`) once. Turning
+  automatic updates on sends it again.
+- **Settings > Display:** an "Updates and backups" heading over:
+  - "Check for updates" (as now);
+  - "Install updates automatically at night" (only when `autoUpdate` isn't
+    null; disabled, with a note, while the check is off);
+  - the last update ("Updated to 2.29.0 on Nov 26", or what failed and that
+    it went back, pointing to `update.log` in the budget's folder);
+  - the last backup ("Last backup: today, 3:02 a.m. (23 kept in the
+    budget's backups folder)", or an orange warning with the error when
+    `error` is newer than `last`).
+- **The notice's box:** with automatic updates on, "It installs
+  automatically tonight, between 2 and 5 a.m." instead of the steps.
+- **Tests:** unit tests for the status readers and the `update-settings`
+  writer; API tests for the PATCH refusals; page tests with fake files (the
+  e2e backend gets `STATUS_DIR` pointing at a folder the test fills).
+
+### The containers (orchestrator)
+
+- `docker-compose-localDb.yml`:
+  - `image: ...:${APP_VERSION:-latest}`;
+  - `backup` service: `mariadb:12.0.2`, `scripts/backup.sh loop`, mounts
+    `${BUDGET_DIR:-.}/scripts` read-only, `${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}`
+    and `status`;
+  - `updater` service: profile `autoupdate`, the setup image, the socket,
+    `network_mode: none`, `status`;
+  - the backend gets `STATUS_DIR=/status`, `AUTO_UPDATE` and `status`.
+- `docker-compose-prod.yml`: the `backup` service against the existing
+  database (`BACKUP_DIR` required there), and `status` with `STATUS_DIR`
+  for the backend.
+- Scripts: `backup.sh` (`loop`, `now [label]`), `restore.sh <file>`,
+  `update.sh <version>`, `updater.sh` (the loop).
+- The setup image adds `tzdata` and the new scripts. The entrypoint learns
+  `restore`, `update` and `autoupdate`, and saves `BUDGET_DIR`.
+- `setup.sh` asks the automatic-updates question in Docker-only installs
+  (a new `.env`, or an existing one without `AUTO_UPDATE`), sets
+  `AUTO_UPDATE`, and adds `autoupdate` to `COMPOSE_PROFILES`.
+- The workflow labels the images with their version.
 
 ## Phases and effort
 
