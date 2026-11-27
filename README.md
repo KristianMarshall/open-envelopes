@@ -87,8 +87,13 @@ address they were made on):
 
 1. Make a free account at <https://login.tailscale.com/start>.
 2. In the admin console:
-   - **DNS**: note your tailnet's name (like `tail1234.ts.net`), and turn on
-     **HTTPS Certificates** if it's off.
+   - **DNS**: your tailnet's name is at the top (like `tail1234.ts.net`), and
+     it's part of your budget's address. For a friendlier one, choose
+     **Rename tailnet…** and pick one of the names it offers (like
+     `cat-crocodile.ts.net`). Do it now: renaming later changes the address,
+     and passkeys only work on the address they were made on.
+   - **DNS**, at the bottom: **HTTPS Certificates > Enable HTTPS…**, if it
+     isn't on yet.
    - **Access controls**: Funnel must be allowed. If the policy has no
      `nodeAttrs` entry with `"funnel"`, add this inside the outer `{ }` and
      save:

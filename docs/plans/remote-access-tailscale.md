@@ -183,6 +183,17 @@ this session rather than with subagents: the phases share `setup.sh`,
 would clash. Version bump: minor (2.28.0), since it's a new way to run the
 app.
 
+## Next for the MVP: a step-by-step guide with screenshots
+
+The user (27 Nov 2026): the instructions must be very clear, with screenshots
+wherever the next click isn't obvious. As the first run on a real tailnet
+goes, collect a screenshot per step (DNS: tailnet name, Rename tailnet,
+Enable HTTPS; Access controls; Keys; Machines: Disable key expiry; the app
+on a phone), crop each to the part that matters, remove the email and
+tailnet name, and write a guide (`docs/user/`) linked from the README.
+Already in the README: rename the tailnet before setup (a friendlier address
+than `tail1234`; renaming later breaks the passkeys).
+
 ## Later
 
 - **Prebuilt images (GHCR)**, so installing needs no `git`, no build and no
