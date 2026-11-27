@@ -11,6 +11,15 @@ on:
     # TEMPORARY: the session branch, to try the first publish before master;
     # remove it before merging (docs/plans/prebuilt-images.md)
     branches: [master, claude/wizardly-shannon-c9mxjj]
+    # Only when something in an image changed (a docs commit builds nothing)
+    paths:
+      - eb-backend/**
+      - eb-frontend/**
+      - setup/**
+      - scripts/**
+      - docker-compose-localDb.yml
+      - .env.example
+      - .github/workflows/images.yml
   workflow_dispatch: # "Run workflow" button, e.g. to try a branch
 
 permissions:

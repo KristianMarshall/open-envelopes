@@ -6,6 +6,15 @@ one, so you always know what's left to spend. It also tracks your net worth
 and has an optional AI assistant that can answer questions about your budget
 and make changes for you to approve.
 
+**Your data stays yours.** It runs on your own computer, and your budget
+lives there: no account with us, no ads, no tracking, nothing to sell to
+anyone. It only talks to others for the extras you turn on: the AI
+assistant sends your questions, and the parts of the budget it needs to
+answer them, to the AI provider you choose (or to none, with a model on your
+own computer through Ollama); the Portfolio looks up prices on Yahoo Finance
+by stock symbol; and Tailscale, if you use it for a web address, passes your
+encrypted connection along without being able to read it.
+
 ![The Dashboard: this month's envelopes, their budgets and balances](docs/user/images/dashboard.png)
 
 **[How to use it →](docs/user/guide.md)**
