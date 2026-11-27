@@ -79,11 +79,31 @@ if [ -t 0 ]; then
 fi
 
 echo
-echo "Turning on Funnel. If Tailscale shows a link, open it and approve; it turns"
-echo "on Funnel and HTTPS for your tailnet."
-echo
-# -T: it only prints (a terminal for it fails in Git Bash on Windows)
-"${compose[@]}" exec -T tailscale tailscale funnel --bg 80
+echo "Turning on Funnel..."
+# -T: it only prints (a terminal for it fails in Git Bash on Windows). Its own
+# output is technical, so only its approve link is shown (the whole of it on
+# a failure). It waits there until the link is approved.
+funnel_log=$(mktemp)
+show_approve_link() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      *https://login.tailscale.com/*)
+        echo "Tailscale needs your OK to make it public. Open this link and approve:"
+        echo
+        echo "  $(echo "$line" | tr -d '[:space:]')"
+        echo
+        ;;
+    esac
+  done
+}
+if ! "${compose[@]}" exec -T tailscale tailscale funnel --bg 80 2>&1 | tee "$funnel_log" | show_approve_link; then
+  cat "$funnel_log" >&2
+  rm -f "$funnel_log"
+  exit 1
+fi
+rm -f "$funnel_log"
+echo "Funnel is on."
 
 dns_name=$(json_value "$(status_json)" DNSName)
 address="https://${dns_name%.}"
@@ -94,40 +114,60 @@ set_env PUBLIC_URL "$address"
 # The backend takes the new address
 "${compose[@]}" up -d --no-build
 
-code=$(sed -n 's/^SETUP_CODE=//p' .env)
-echo
-echo "Your budget is at $address"
-echo "Bookmark it on your phone, or add it to the home screen. The first visit"
-echo "can take a minute while the certificate is made."
-if [ -n "$code" ]; then
-  # The page fills the code in from after "#", which never reaches a server
-  link="$address/#setup=$code"
+if [ "$machine" != "budget" ]; then
   echo
-  echo "To register (once), open this on this computer or your phone; the setup"
-  echo "code ($code, also in .env as SETUP_CODE) is filled in for you:"
-  echo
-  echo "  $link"
-  # In the setup image; on your own machine only if qrencode is installed
-  if command -v qrencode >/dev/null; then
-    echo
-    echo "Or scan this with your phone's camera:"
-    echo
-    qrencode -t ANSIUTF8 -m 2 "$link"
-  fi
+  echo "Named \"$machine\" because \"budget\" is taken; to change it, see \"Open it from"
+  echo "anywhere\" in the README (before you register)."
 fi
 if [ -n "$old_address" ] && [ "$old_address" != "$address" ]; then
   echo
   echo "The address changed from $old_address. Passkeys made there don't work here."
 fi
-if [ "$machine" != "budget" ]; then
+
+# Tailscale's status has a KeyExpiry for the machine until expiry is turned
+# off, so the script can wait for it (or the user skips with Enter)
+key_expires() { grep -q '"KeyExpiry"' <<<"$(status_json)"; }
+if key_expires; then
   echo
-  echo "Tailscale named it \"$machine\" because another machine is called \"budget\"."
-  echo "For the plain name, remove the old one in the admin console's Machines page,"
-  echo "rename this one to budget (Edit machine name), then run the setup command again"
-  echo "with tailscale at the end (./scripts/tailscale.sh from a Git checkout). Do it"
-  echo "before registering: passkeys belong to the address."
+  echo "One more step on Tailscale's side, so the address keeps working: in the"
+  echo "Machines page (https://login.tailscale.com/admin/machines), open \"$machine\","
+  echo "and in its ... menu choose Disable key expiry. Otherwise Tailscale signs"
+  echo "this computer out after 180 days."
+  if [ -t 0 ]; then
+    echo
+    echo "Waiting for you to do that (press Enter to skip)..."
+    while key_expires; do
+      if read -r -t 3 _; then break; fi
+    done
+  fi
+  if key_expires; then
+    echo
+    echo "Key expiry is still on: your address stops working in 180 days unless"
+    echo "you turn it off."
+  else
+    echo "Key expiry is off. Thanks!"
+  fi
 fi
+
+# Whether anyone has registered yet, asked through the app's own nginx (the
+# backend may still be starting after the restart above: then "unknown")
+registration="unknown"
+for _ in $(seq 1 15); do
+  answer=$("${compose[@]}" exec -T frontend wget -qO- http://127.0.0.1/api/register/open 2>/dev/null || true)
+  case "$answer" in
+    *'"open":true'*) registration="open"; break ;;
+    *'"open":false'*) registration="closed"; break ;;
+  esac
+  sleep 2
+done
+
+code=$(sed -n 's/^SETUP_CODE=//p' .env)
 echo
-echo "Last step: in Tailscale's admin console (https://login.tailscale.com/admin/machines),"
-echo "open \"$machine\", and in its menu choose Disable key expiry. Otherwise the"
-echo "address stops working after 180 days."
+if [ "$registration" = "closed" ] || [ -z "$code" ]; then
+  echo "Your budget: $address"
+else
+  # The page fills the code in from after "#", which never reaches a server
+  echo "Open this to create your account; it fills in the setup code for you:"
+  echo
+  echo "  $address/#setup=$code"
+fi

@@ -156,16 +156,24 @@ address they were made on):
      address they were made on. Then press Enter.
    - **A link to turn on Funnel**, if your tailnet doesn't have it yet. Open
      it and approve: Tailscale turns on Funnel and HTTPS for you.
+   - **Disable key expiry.** Tailscale signs a computer out after 180 days
+     unless you turn that off, and the address then stops working. In the
+     [admin console's Machines page](https://login.tailscale.com/admin/machines),
+     open `budget`, and in its **…** menu choose **Disable key expiry**. The
+     setup waits until it sees you've done it (Enter skips).
 
-   It ends by printing your budget's address, and a link and a QR code that
-   open the registration with the setup code filled in, on the computer or
-   your phone.
-2. Open that link, or scan the QR code with your phone's camera, and
-   register. The first visit can take a minute while the certificate is
-   made. Bookmark it on your phone or add it to the home screen.
-3. In the [admin console's Machines page](https://login.tailscale.com/admin/machines),
-   open `budget`, and in its **…** menu choose **Disable key expiry**.
-   Otherwise the address stops working after 180 days.
+   It ends with a link that opens the registration with the setup code
+   filled in.
+2. Open that link and register. The first visit can take a minute while the
+   certificate is made. Bookmark it on your phone, or add it to the home
+   screen.
+
+**Named `budget-1` (or `-2`)?** Tailscale adds a number when your tailnet
+already has a machine called `budget`, from an earlier install, say. For the
+plain name, before you register: in the Machines page, remove the old
+machine, then open the new one and choose **Edit machine name** (turn off
+the automatic name) and call it `budget`. Then run the Tailscale steps again
+(below) to update the address.
 
 Already set up without Tailscale, or renamed the tailnet afterwards? Run
 the Tailscale steps on their own: the Quick start's `docker run` command
@@ -254,12 +262,11 @@ Restore it into a fresh install with
 | `permission denied while trying to connect to the Docker daemon socket` (Linux) | Add yourself to the `docker` group (above), then sign out and in again. |
 | Docker Desktop says virtualization or WSL is missing (Windows) | Follow its prompt; Docker's [troubleshooting page](https://docs.docker.com/desktop/troubleshoot-and-support/troubleshoot/topics/) covers turning virtualization on. |
 | `port is already allocated` | Something else uses port 3000 (an older install?). Add `VITE_APP_PORT=3001` to `.env` and run the setup again. |
-| The QR code looks scrambled | The terminal can't draw it (the older blue PowerShell window): use the link printed above it, or Windows Terminal. |
 | The Tailscale address doesn't open yet | The first time, Tailscale's public address can take up to 10 minutes to work. Still not? Look at `docker compose -f docker-compose-localDb.yml logs tailscale` in the budget's folder. |
 | Registering fails with a passkey error on `http://192.168...` | Passkeys only work on `localhost` or HTTPS. Use the Tailscale address (or `localhost` on the computer itself). |
 | `Wrong setup code` | Use the link the setup printed, or the code in the folder's `.env` file (`SETUP_CODE`). |
 | It asks you to sign in, not to register, on a new install | Someone registered first. If it wasn't you, start over: `docker compose -f docker-compose-localDb.yml down -v` in the budget's folder (this deletes the budget), then run the setup again. |
-| The budget stopped opening after a while | The computer is asleep or off, Docker Desktop isn't running, or Tailscale's key expired (see step 3 of "Open it from anywhere"). |
+| The budget stopped opening after a while | The computer is asleep or off, Docker Desktop isn't running, or Tailscale signed it out because key expiry is on (see "Disable key expiry" in "Open it from anywhere"). |
 
 ## Development
 
