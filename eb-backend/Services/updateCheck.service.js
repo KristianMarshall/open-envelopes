@@ -5,9 +5,11 @@
 // (an hour after a failure), and keeps the highest version in memory, so a
 // page never waits for it. Nothing about the budget is sent. Only a public
 // image answers. UPDATE_SOURCE=mock (the e2e backend) answers 1.0.0 without
-// asking anyone.
+// asking anyone. After each check it rewrites the status folder's
+// update-settings file, which tells the updater container the newest version.
 const { settings } = require("../db/queries");
 const { highestVersion } = require("../utils/version");
+const { writeUpdateSettings } = require("./statusFolder.service");
 
 const IMAGE = "kristianmarshall/envelope-budget-frontend";
 const DAY = 24 * 60 * 60 * 1000;
@@ -39,6 +41,7 @@ async function checkForUpdate() {
   timer = null;
   if (!(await settings.getAppSettings()).updateCheck) {
     latest = null;
+    await saveUpdateSettings();
     return;
   }
   let next = DAY;
@@ -50,6 +53,13 @@ async function checkForUpdate() {
   }
   timer = setTimeout(() => checkForUpdate().catch(console.error), next);
   timer.unref();
+  await saveUpdateSettings();
+}
+
+/** Writes the settings and the newest version to the status folder's update-settings */
+async function saveUpdateSettings() {
+  const { updateCheck, autoUpdate, timeZone } = await settings.getAppSettings();
+  await writeUpdateSettings({ autoUpdate, timeZone, latest: updateCheck ? latest : null });
 }
 
 /** The newest published version, or null when unknown or the check is off */
@@ -57,4 +67,4 @@ function latestVersion() {
   return latest;
 }
 
-module.exports = { checkForUpdate, latestVersion };
+module.exports = { checkForUpdate, latestVersion, saveUpdateSettings };

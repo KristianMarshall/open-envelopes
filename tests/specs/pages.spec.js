@@ -172,6 +172,23 @@ test("the version gets an orange dot when a newer one is out, and says how to up
   await expect(page.getByRole("link", { name: "How to update" })).toHaveAttribute("href", /#updating$/);
 });
 
+test("with automatic updates on, the notice says the new version installs tonight", { tag: "@layout" }, async ({ page }) => {
+  // A time zone is set, so the page reports none (this project only reads)
+  const updates = {
+    enabled: true,
+    latest: "99.0.0",
+    timeZone: "UTC",
+    autoUpdate: { enabled: true, running: "1.0.0", last: null },
+    backup: null,
+  };
+  await page.route("**/api/updates", (route) => route.fulfill({ json: updates }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /update available/ }).click();
+  await expect(page.getByText("It installs automatically tonight, between 2 and 5 a.m.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/run the setup command again/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "How to update" })).toBeVisible();
+});
+
 test("the sidebar shows Portfolio only once there is an investment account", { tag: ["@portfolio", "@layout"] }, async ({ page }) => {
   const portfolioLink = page.getByRole("link", { name: "Portfolio" });
   await page.goto("/");
