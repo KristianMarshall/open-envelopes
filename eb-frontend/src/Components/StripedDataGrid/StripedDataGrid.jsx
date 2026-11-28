@@ -156,7 +156,9 @@ const StripedDataGrid = ({ height, layoutId, ...props }) => {
         // below the page), unless the page gives its own
         height: props.autoHeight
           ? undefined
-          : (height ?? "calc(100dvh - 104px)"),
+          : // less what a page puts above its grid: --page-header, which
+            // Settings sets for its section title (Layout/SettingsLayout.jsx)
+            (height ?? "calc(100dvh - 104px - var(--page-header, 0px))"),
         // A list of cards has no columns to size it by: it takes the width
         // (and, beside other content, a line of its own)
         ...(props.listView

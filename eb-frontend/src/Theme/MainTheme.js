@@ -1,6 +1,9 @@
 import { createTheme, darken, getContrastRatio, lighten } from "@mui/material/styles";
 import { blue, deepOrange, green, grey, pink, purple, teal } from "@mui/material/colors";
 
+// The top bar's height from 600px wide, where panels dock beside the page
+const DOCKED_TOP = 64;
+
 const mainTheme = {
   breakpoints: {
     values: {
@@ -14,12 +17,16 @@ const mainTheme = {
   },
   components: {
     // Panels docked beside the page (the sidebar, the Accounts panel, the
-    // assistant's drawer) take the palette's background.sidebar (below)
+    // assistant's drawer) take the palette's background.sidebar (below), and
+    // start below the top bar (64px: they dock from 600px wide) rather than
+    // behind it, where its see-through colour showed their edge
     MuiDrawer: {
       styleOverrides: {
         docked: ({ theme }) => ({
           "& .MuiDrawer-paper": {
             backgroundColor: (theme.vars || theme).palette.background.sidebar,
+            top: DOCKED_TOP,
+            height: `calc(100% - ${DOCKED_TOP}px)`,
           },
         }),
       },

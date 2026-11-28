@@ -12,6 +12,12 @@ import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import SettingsNav from "../Pages/Settings/SettingsNav";
 import { SETTINGS_SECTIONS, visibleGroups } from "../Pages/Settings/sections";
 
+// A section's title takes a fixed height, which the frame gives its page as
+// --page-header: a table sized to the window (StripedDataGrid) takes it off,
+// so the page doesn't scroll by the title's height
+const WIDE_HEADER = 48; // 32px title, 16px below it
+const NARROW_HEADER = 56; // 40px back arrow and title, 16px below
+
 const Title = ({ children }) => (
   <Typography variant="h5" component="h2">
     {children}
@@ -38,15 +44,21 @@ export default function SettingsLayout() {
   if (wide) {
     return (
       <Box sx={{ display: "flex", gap: 3, alignItems: "flex-start" }}>
-        {/* The page's height (less the top bar and MainLayout's padding),
-            with a divider, so the list reads as a sidebar */}
+        {/* From the top bar to the window's bottom, with a divider, so the
+            list reads as a sidebar: its margins reach over MainLayout's
+            padding above and below the page (16px and 24px, wide) */}
         <Box
           sx={{
             width: 250,
             flex: "none",
             position: "sticky",
-            top: 80,
-            minHeight: "calc(100dvh - 104px)",
+            top: 64,
+            mt: -2,
+            mb: -3,
+            pt: 2,
+            boxSizing: "border-box",
+            height: "calc(100dvh - 64px)",
+            overflowY: "auto",
             borderRight: 1,
             borderColor: "divider",
             pr: 1,
@@ -54,8 +66,8 @@ export default function SettingsLayout() {
         >
           <SettingsNav groups={groups} current={section.path} />
         </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box sx={{ mb: 2 }}>
+        <Box sx={{ flex: 1, minWidth: 0, "--page-header": `${WIDE_HEADER}px` }}>
+          <Box sx={{ height: WIDE_HEADER - 16, mb: 2, display: "flex", alignItems: "center" }}>
             <Title>{section.title}</Title>
           </Box>
           <Outlet />
@@ -65,14 +77,18 @@ export default function SettingsLayout() {
   }
 
   return (
-    <>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 2, ml: -1 }}>
+    <Box sx={{ "--page-header": `${NARROW_HEADER}px` }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", height: NARROW_HEADER - 16, mb: 2, ml: -1 }}
+      >
         <IconButton component={Link} nativeButton={false} to="/settings" aria-label="Back to Settings">
           <ArrowBack />
         </IconButton>
         <Title>{section.title}</Title>
       </Stack>
       <Outlet />
-    </>
+    </Box>
   );
 }

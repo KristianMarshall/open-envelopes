@@ -377,4 +377,31 @@ test.describe("top bar and toolbars", () => {
     // most the grid's narrowest (30rem, from 600px), not the page's width
     expect(gridWidth).toBeLessThanOrEqual(482);
   });
+
+  // A Settings table is the window's height less the top bar, MainLayout's
+  // padding and the section's title (--page-header), so the page doesn't
+  // scroll down. The table's height doesn't depend on its rows (more scroll
+  // inside it), so the seeded rows check the long case too. Phones show cards
+  // as tall as their rows, and Budget Config with its pay panel above the
+  // table (a narrower page) scrolls by design.
+  for (const pageName of ["settings-budget", "settings-accounts", "settings-vendors"]) {
+    test(`${pageName} fits the window without the page scrolling down`, { tag: tagsFor(pageName) }, async ({ page }, testInfo) => {
+      test.skip(deviceOf(testInfo).width < 600, "cards on a phone");
+      await openPage(page, PAGES.find((pageDef) => pageDef.name === pageName));
+      const grid = await page.getByRole("grid").boundingBox();
+      if (pageName === "settings-budget") {
+        // The page holds a copy for each layout; the one shown
+        const panel = await page.getByRole("heading", { name: "To Allocate in Budget" }).filter({ visible: true }).boundingBox();
+        test.skip(panel.x < grid.x + grid.width, "the pay panel sits above the table");
+      }
+      const overflow = await page.evaluate(() => {
+        const main = document.querySelector("main");
+        return Math.max(
+          document.documentElement.scrollHeight - window.innerHeight,
+          main.scrollHeight - main.clientHeight,
+        );
+      });
+      expect(overflow).toBeLessThanOrEqual(1);
+    });
+  }
 });

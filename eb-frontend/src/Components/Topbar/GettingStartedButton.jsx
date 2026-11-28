@@ -39,6 +39,18 @@ import {
   showsGettingStarted,
 } from "../GettingStarted/gettingStartedSteps";
 
+// The checklist and its bar hang from the top bar: an outline, and in the
+// dark scheme a lighter surface (Paper's own is close to the grey top bar's),
+// so they stand out from it
+const surface = (theme) => ({
+  border: 1,
+  borderColor: "divider",
+  ...theme.applyStyles("dark", {
+    backgroundColor: theme.palette.grey[800],
+    backgroundImage: "none",
+  }),
+});
+
 // The bar lights up when it appears and when a step ticks off
 const flash = keyframes`
   from { background-color: rgba(46, 125, 50, 0.35); }
@@ -110,11 +122,14 @@ export default function GettingStartedButton() {
             // A new key on each tick replays the flash
             key={doneCount}
             elevation={8}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              animation: `${flash} 1.5s ease-out`,
-            }}
+            sx={[
+              surface,
+              {
+                display: "flex",
+                alignItems: "center",
+                animation: `${flash} 1.5s ease-out`,
+              },
+            ]}
           >
             <ButtonBase
               sx={{
@@ -144,12 +159,15 @@ export default function GettingStartedButton() {
         ) : (
           <Paper
             elevation={8}
-            sx={{
-              width: 360,
-              maxWidth: "calc(100vw - 32px)",
-              maxHeight: "calc(100dvh - 80px)",
-              overflowY: "auto",
-            }}
+            sx={[
+              surface,
+              {
+                width: 360,
+                maxWidth: "calc(100vw - 32px)",
+                maxHeight: "calc(100dvh - 80px)",
+                overflowY: "auto",
+              },
+            ]}
             onKeyDown={(event) => {
               if (event.key === "Escape") setView("closed");
             }}
