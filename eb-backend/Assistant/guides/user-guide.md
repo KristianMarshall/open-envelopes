@@ -28,8 +28,10 @@ same total; the envelopes only say what the money is *for*.
    the top bar, with a dot while steps are left. It lists the steps below,
    ticks each one off by itself once it's done, and opens the next one with
    its buttons. Under each step, where it's done (Settings › Accounts, ...)
-   is a link that takes you there. It stays open while you move between pages (on a phone it
-   closes when you follow one of its links; the **?** opens it again). It
+   is a link that takes you there. When you move to another page it shrinks to a
+   small "Getting started · 1 of 4" bar under the **?**, out of the way of
+   what you're filling in; click the bar to open it again (on a phone it
+   closes instead; the **?** opens it again). It
    opens by itself the first time on each device; **Hide this** puts it away
    on this device, and once every step is done the **?** goes away.
 

@@ -290,6 +290,17 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await expect(checklist.getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
+
+  // Its link to Budget Config shrinks it to a bar clear of the pay fields
+  // (on a phone it closes instead)
+  await checklist.getByRole("link", { name: "Settings › Budget Config" }).first().click();
+  await expect(page).toHaveURL(/\/settings\/budget$/);
+  await expect(checklist).toBeHidden();
+  if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) {
+    await expect(page.getByRole("button", { name: /^Open getting started/ })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, "getting-started-bar");
+  }
 });
 
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {

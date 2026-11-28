@@ -89,6 +89,12 @@ Under every step's title, done or not, a grey link says where it is done and
 goes there: Settings › Accounts, Settings › Budget Config (pay and envelopes)
 and Envelope Transfer (added after the first try, 28 Nov 2026).
 
+After the first try (28 Nov 2026) the checklist covered Budget Config's pay
+fields on the desktop, so moving to another page, by its links or the menu,
+now shrinks an open checklist to a one-line bar under the "?" ("Getting
+started · 1 of 4"); a click on the bar opens it again, and the bar flashes
+when a step ticks off. On a phone it closes instead.
+
 When the fourth is ticked the checklist says "You're set up" with a Done
 button, and the "?" goes away for good (it hides whenever every step is done).
 A "Hide this" link at the bottom does the same for someone who set things up
