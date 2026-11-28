@@ -1,6 +1,6 @@
 # A new version on the next refresh, and Update now
 
-**Status: planned, waiting for a go**
+**Status: building (v2.32.0)**
 
 Two problems, seen with v2.31.0's automatic update:
 
@@ -11,9 +11,12 @@ Two problems, seen with v2.31.0's automatic update:
 
 Decisions (the user, 2026-11-28):
 
-- New version in the browser: **reload when safe**. The app reloads by itself
-  right after it opens or is refreshed, and when you come back to it, as long
-  as nothing is being edited. Otherwise the top bar shows "Reload to update".
+- New version in the browser: **a snackbar, never a reload by itself**.
+  "A new version of the app is ready. Reload" stays until you tap Reload
+  or close it, so the app never changes under you without a reason. (Plan
+  first said "reload when safe"; the user preferred being told.) The one
+  exception is Update now, below: you asked for the update, so the app
+  reloads when it's done.
 - **Update now** goes in the top bar's update box and in Settings > Display
   and updates. Both ask first, then show "Updating…" until the new version is
   back.
@@ -24,13 +27,14 @@ Decisions (the user, 2026-11-28):
 
 `vite.config.js` uses `registerType: "autoUpdate"` and never imports
 `virtual:pwa-register`, so the plugin injects `/registerSW.js`, which only
-calls `navigator.serviceWorker.register("/sw.js")`. Nothing reloads the page.
+calls `navigator.serviceWorker.register("/sw.js")`. Nothing reloads the page
+or says anything.
 
 - A regular refresh is answered by the **old** service worker from its
   precache (the old `index.html` and old assets). The browser fetches `sw.js`
   during that navigation, finds the new one and installs it, and with
   `skipWaiting` it takes over at once. But the page on screen is already the
-  old one: it takes a second refresh.
+  old one: it takes a second refresh, and nothing says so.
 - A hard refresh bypasses the service worker, so it got the new files.
 - The installed PWA on the Fold has no refresh at all. It looks for a new
   `sw.js` only on a navigation (or once a day), so it can stay on the old
@@ -39,34 +43,23 @@ calls `navigator.serviceWorker.register("/sw.js")`. Nothing reloads the page.
 ### The change
 
 - `vite.config.js`: set `registerType: "prompt"` and `injectRegister: false`.
-  The new service worker then **waits**, and the app decides when it takes over
-  (`updateServiceWorker(true)`: skip waiting, then reload).
-- New `Components/Topbar/ReloadNotice.jsx`, mounted in the top bar beside
-  `UpdateNotice`. It uses `useRegisterSW` from `virtual:pwa-register/react`
-  (part of `vite-plugin-pwa`, so no new dependency). When a new version is
-  waiting (`needRefresh`):
-  - **Just opened** (within 10 seconds of the page loading): reload at once.
-    A regular refresh then shows the new version a moment later, which fixes
-    the reported problem.
-  - **Coming back** to the app (`visibilitychange` to visible): reload if
-    nothing is being edited, else show the button.
-  - **Otherwise**: a "Reload to update" button in the top bar (an outlined
-    chip-sized button, the one place it shows). Clicking it reloads.
-- **"Nothing is being edited"** is `pageIsIdle(document)` in a small pure
-  module, `Components/Topbar/pageIsIdle.js`, with unit tests. It is false when
-  any of these is true:
-  - a dialog is open (`[role="dialog"]`, which covers our edit dialogs and the
-    assistant on a phone);
-  - a grid row or cell is being edited (`.MuiDataGrid-row--editing`,
-    `.MuiDataGrid-cell--editing`);
-  - a text field or `[contenteditable]` has the focus;
-  - the assistant is answering.
-
-  The check reads the page, not React state, so no page has to report
-  anything. Anything it misses still gets the button, never a reload.
+  The new service worker then **waits**, and takes over only when the app
+  says so.
+- New `src/serviceWorker.js`: registers the service worker with `registerSW`
+  from `virtual:pwa-register` (part of `vite-plugin-pwa`, so no new
+  dependency) and keeps one small store: whether a new version is waiting
+  (read with `useSyncExternalStore`), `reloadToUpdate()` (the waiting worker
+  takes over, then the page reloads; a plain reload when none is waiting) and
+  `checkForNewVersion()`. A module rather than the plugin's React hook,
+  because both the snackbar and the Update now dialog need it.
+- New `Components/AppUpdateSnackbar.jsx`, mounted once in `MainLayout`, with
+  its own `Snackbar` (so an "Undid…" message doesn't push it away): "A new
+  version of the app is ready." with **Reload** and a close button. No auto
+  hide. Closing it hides it until the next page load, when it shows again
+  while the new version still waits.
 - **Looking for a new version:**
-  - every hour (`registration.update()` in `onRegisteredSW`);
-  - whenever the app comes back to the foreground;
+  - every hour;
+  - whenever the app comes back to the foreground (`visibilitychange`);
   - once `GET /api/updates` (the main loader) reports a running version newer
     than this page's.
 - **nginx** (`eb-frontend/nginx.conf`): `Cache-Control: no-cache` on
@@ -74,21 +67,18 @@ calls `navigator.serviceWorker.register("/sw.js")`. Nothing reloads the page.
   browser's heuristics today, which can serve a stale `index.html` to a
   browser that has no service worker yet. `/assets/` stays immutable.
 - The dev server keeps the service worker (`devOptions.enabled`), so the e2e
-  tests run with it. In dev, `needRefresh` only fires when `sw.js` changes,
-  which doesn't happen during a run.
+  tests run with it. A new version only waits when `sw.js` changes, which
+  doesn't happen during a run.
 
 ### Tests
 
-- Unit tests for `pageIsIdle` and for the decision: reload now, show the
-  button, or nothing, given the time since load, visibility and idleness.
 - **By hand, here:** build, serve with `vite preview`, open the page in
-  Playwright, bump the version and rebuild, then do **one** regular reload and
-  check the new version shows. Also: a waiting version with an open dialog
-  shows the button instead.
-- **You, on the Fold:** the installed app picks up the next version when you
-  switch back to it.
+  Playwright, bump the version and rebuild, then do one regular reload: the
+  snackbar shows, and Reload shows the new version.
+- **You, on the Fold:** the installed app shows the snackbar for the next
+  version when you switch back to it.
 
-Effort: about half a day.
+Effort: a couple of hours.
 
 ## 2. Update now
 
@@ -156,7 +146,7 @@ acts on it.
     usual. update.log in the budget's folder says what happened." The dialog
     gets a Close button.
 - Other open tabs and devices see the connection drop, as with a nightly
-  update. Once the backend is back, part 1 picks up the new version.
+  update. Once the backend is back, they show the new-version snackbar.
 
 ### Tests
 
@@ -185,7 +175,7 @@ Effort: about a day.
 ## Docs and version
 
 - AGENTS.md ("Updates and backups"): the request, the 30-second pass and
-  the reload rules. The user guide's updates paragraph, copied to
+  the snackbar. The user guide's updates paragraph, copied to
   `eb-backend/Assistant/guides/user-guide.md`.
 - The README's "Updating" heading stays, so the box's link still works. Its
   text mentions the button.

@@ -26,6 +26,7 @@ import { fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
 import AssistantHost from "../Assistant/AssistantHost";
+import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 
@@ -233,6 +234,7 @@ export default function MainLayout() {
               />
             </Snackbar>
           )}
+          <AppUpdateSnackbar />
           <Login open={loginOpen} setOpen={setLoginOpen} />
         </StateContext>
       </ThemeProvider>

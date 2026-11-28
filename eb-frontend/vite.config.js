@@ -12,7 +12,11 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: "autoUpdate",
+        // A new version waits until the app says so (src/serviceWorker.js:
+        // a snackbar offers the reload), and the app registers the worker
+        // itself rather than through an injected script
+        registerType: "prompt",
+        injectRegister: false,
         devOptions: {
           enabled: command === "serve",
         },
