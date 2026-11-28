@@ -11,6 +11,7 @@ Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **User theming: an accent colour and panel shade of your own** (planned 2026-11-28, open questions to answer). [plan](plans/user-theming.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
