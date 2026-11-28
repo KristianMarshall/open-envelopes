@@ -12,4 +12,12 @@ router.route("/").get(
   })
 );
 
+// The signed-in user's colours (Settings > Display and updates)
+router.route("/theme").patch(
+  asyncHandler(async (req, res) => {
+    const row = userTable.themeFromBody(req.body);
+    res.send(await userTable.setUserTheme(req.user.userID, row));
+  })
+);
+
 module.exports = router;
