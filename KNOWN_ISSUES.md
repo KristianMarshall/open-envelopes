@@ -19,9 +19,24 @@ edit cell's plain format is intended.
 - **Grids scroll a few pixels sideways inside themselves on narrow
   screens.** On the cover screen and at 360px the Vendors grid's scroller is
   3 to 5px wider than its box (`scrollWidth - clientWidth`), with the old
-  stretching column too; the page itself doesn't scroll. Not traced yet;
-  measured with a check in `responsive-layout.spec.js` that was taken out
-  again. Seen 2026-11-27.
+  stretching column too; the page itself doesn't scroll. Measured with a
+  check in `responsive-layout.spec.js` that was taken out again. Seen
+  2026-11-27. Cause (traced the same day): MUI draws the last column's
+  separator 5px past its edge (`columnSeparatorOffset = -5` in its
+  `GridRootStyles`), which a classic scrollbar's room hides on the desktop but
+  nothing covers on a phone's overlay scrollbar. `overflow: hidden` on
+  `.MuiDataGrid-columnHeader--last` in `StripedDataGrid` (what MUI does once a
+  grid scrolls sideways) fixed it in a trial; on the local branch
+  `backup/vendors-clip`.
+- **An undo of a delete puts the row second to last, not last, in an open
+  grid when its entry's index is -1** (the assistant's `stepFromChange`, the
+  Dashboard's "Move money here"): MUI's `setRowIndex` does
+  `splice(-1, 0, row)`. The getting-started steps use `AT_END`
+  (`undoResources.js`) instead. Found 2026-11-27.
+- **`Routes/Categories.route.js` mounts its router on itself**
+  (`router.use("/category", router)`), so its routes also answer without the
+  prefix (`/api/group`, `/api/starter`, ...). Harmless so far. Found
+  2026-11-27.
 - **Transactions added by another session appear on the last page.** The
   Transactions grid's only sort is the hidden `newRow` column, so rows added by
   `useSSEvents` (and undo of a delete is fine, it restores the index) are

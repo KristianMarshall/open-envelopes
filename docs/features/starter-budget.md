@@ -1,6 +1,6 @@
 # Starter budget and getting started
 
-**Status: being built (started 27 Nov 2026) on `feature/starter-budget`.**
+**Status: shipped in v2.31.0 (27 Nov 2026).** A click on a truly empty install is still to check by hand.
 
 ## The problem
 

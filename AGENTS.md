@@ -287,7 +287,7 @@ Plan and reasoning: `docs/features/got-paid-rework.md`. Logic in `eb-backend/db/
 
 ### Getting started
 
-Plan and reasons: `docs/plans/starter-budget.md`. A checklist for a budget that isn't set up yet, and two starter sets.
+Plan and reasons: `docs/features/starter-budget.md`. A checklist for a budget that isn't set up yet, and two starter sets.
 
 - **Progress:** `GET /api/setup-progress` (`db/queries/SetupProgress.queries.js`) answers `{ hasAccount, hasEnvelopes, hasPay, hasGotPaid }`: a budget account that isn't ended, an envelope of the budget's own (`hasOwnEnvelopes`), a budget on Available to Budget, a transfer with `catTranAutoTran` set. The main layout loader reads it as `setupProgress` (null when it fails), so the steps tick off after every save and SSE burst.
 - **Starter sets** (`eb-backend/utils/starterBudget.js`, pure; names start with an emoji, groups are plain): `POST /api/category/starter` (`createStarterEnvelopes`: locks Available to Budget's row, refuses with 400 when `hasOwnEnvelopes`, then each group and each envelope through `categoryGroupFromBody`/`categoryFromBody` and `tableInsert` in one `transactionWrapper`; answers `{ groups, envelopes }`) and `POST /api/account/starter` with `{ today }` (`localToday`; `createStarterAccounts`: refuses with 400 when a budget account exists, then three `$0` accounts through `validateAccountPost` and `insertAccount`, the insert `createAccount` uses, in one transaction; at $0 no start transaction is made, as for `POST /api/account`; answers the rows). Unit tests: `test/starterBudget.test.js` (a fake `db/db.js`).

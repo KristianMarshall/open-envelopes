@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-27 (v2.31.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -9,15 +9,13 @@ Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
 - **Prebuilt images and a Docker-only install** (started 2026-11-27): images on GHCR from `master`, a setup image that runs the same scripts with one `docker run`. Next: a setup page in the browser. [plan](plans/prebuilt-images.md)
 
-- **Getting started: a checklist behind a "?" in the top bar, with starter accounts and envelopes** (started 2026-11-27, on `feature/starter-budget`). [plan](plans/starter-budget.md)
-
 ## Next (agreed or obvious, not started)
 
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
 
-- **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started "?" could then stay as a help menu. Noted in [starter budget](plans/starter-budget.md).
+- **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started "?" could then stay as a help menu. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
 - **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
 - **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
@@ -36,6 +34,7 @@ Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.31.0       | Getting started: a "?" in the top bar opens a checklist (accounts, pay, envelopes, Got Paid) that ticks itself off, with starter accounts and $0 starter envelopes, each one undo step | [starter budget](features/starter-budget.md) |
 | 2.30.0       | Your own colours: an accent (six swatches or a custom colour), tinted side panels and the accent top bar in dark mode, saved to your account | [user theming](features/user-theming.md) |
 | 2.29.0       | Settings is a list of sections in groups: beside the open section on the desktop, a list then the section with a back arrow on the Fold; Budget Config moves to `/settings/budget` | [settings navigation](features/settings-navigation.md) |
 | 2.27.0       | The assistant knows the page you're on and how the chat sits on screen, reads the table on screen (`read_screen`) and the user guide (`read_user_guide`, with its "The idea" in every prompt), and asks before moving you to another page; the user guide filled out (Budget Config and formulas, how Got Paid divides pay, Transactions tools, Settings) | [plan](features/assistant/plan.md), [guide](user/guide.md) |

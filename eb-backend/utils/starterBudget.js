@@ -1,5 +1,5 @@
 // The starter accounts and envelopes the getting-started checklist offers
-// (docs/plans/starter-budget.md), and the request bodies they become. Pure:
+// (docs/features/starter-budget.md), and the request bodies they become. Pure:
 // `POST /api/account/starter` and `POST /api/category/starter` insert them
 // (Account.queries.js, Category.queries.js). Every name starts with an emoji,
 // plain text the user can remove; groups keep plain names.
