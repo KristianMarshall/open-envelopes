@@ -1,4 +1,4 @@
--- Each user's colours (docs/plans/user-theming.md): the accent (a swatch's
+-- Each user's colours (docs/features/user-theming.md): the accent (a swatch's
 -- name or a custom #rrggbb), the side panels (neutral or tinted) and the top
 -- bar in the dark scheme (grey or accent). Null is the default for each.
 -- Set with PATCH /api/user/theme (User.queries.js: themeFromBody).

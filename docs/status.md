@@ -9,7 +9,6 @@ Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
 - **Prebuilt images and a Docker-only install** (started 2026-11-27): images on GHCR from `master`, a setup image that runs the same scripts with one `docker run`. Next: a setup page in the browser. [plan](plans/prebuilt-images.md)
 
-- **User theming: an accent colour and panel shade of your own** (started 2026-11-28, on `feature/user-theming`): swatches or a custom colour, tinted panels, the accent top bar in dark mode, saved per user. [plan](plans/user-theming.md)
 - **Getting started: a checklist behind a "?" in the top bar, with starter accounts and envelopes** (started 2026-11-27, on `feature/starter-budget`). [plan](plans/starter-budget.md)
 
 ## Next (agreed or obvious, not started)
@@ -37,6 +36,7 @@ Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.30.0       | Your own colours: an accent (six swatches or a custom colour), tinted side panels and the accent top bar in dark mode, saved to your account | [user theming](features/user-theming.md) |
 | 2.29.0       | Settings is a list of sections in groups: beside the open section on the desktop, a list then the section with a back arrow on the Fold; Budget Config moves to `/settings/budget` | [settings navigation](features/settings-navigation.md) |
 | 2.27.0       | The assistant knows the page you're on and how the chat sits on screen, reads the table on screen (`read_screen`) and the user guide (`read_user_guide`, with its "The idea" in every prompt), and asks before moving you to another page; the user guide filled out (Budget Config and formulas, how Got Paid divides pay, Transactions tools, Settings) | [plan](features/assistant/plan.md), [guide](user/guide.md) |
 | 2.26.0       | Household memory for the assistant; large screenshots cut into slices; Net Worth's change over a dragged span                                                                        | [household memory](features/assistant/household-memory.md), [slicing](features/assistant/image-slicing.md)           |

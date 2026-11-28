@@ -66,7 +66,7 @@ const mainTheme = {
 };
 
 // The colours a user can choose (Settings > Display and updates, saved per
-// user; plan: docs/plans/user-theming.md). Money, chart, error and warning
+// user; plan: docs/features/user-theming.md). Money, chart, error and warning
 // colours are never among them: they carry meaning.
 //
 // An accent is a Material UI colour set and the shade used on white (light

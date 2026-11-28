@@ -1,5 +1,5 @@
 // Settings > Display and updates: the user's colours (plan:
-// docs/plans/user-theming.md). An accent swatch or a custom colour, the side
+// docs/features/user-theming.md). An accent swatch or a custom colour, the side
 // panels and the dark scheme's top bar, saved to the user's account through
 // MainLayout's saveThemeChoices; the app changes at once, so it is its own
 // preview.

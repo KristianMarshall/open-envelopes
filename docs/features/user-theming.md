@@ -1,7 +1,7 @@
 # User theming: an accent colour and panel shade of your own
 
-**Status: being built (28 Nov 2026) on `feature/user-theming`.** See
-"Changes while building" at the end for where the build differs from this plan.
+**Status: built (v2.30.0).** See "Changes while building" at the end for where
+the build differs from this plan.
 
 ## Why
 
