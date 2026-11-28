@@ -596,3 +596,152 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
     page.getByRole("heading", { name: "Page not found" }),
   ).toBeHidden();
 });
+
+// The getting-started checklist (the top bar's "?"). The seed is a set-up
+// budget, so it never shows by itself: these answer GET /api/setup-progress
+// as an unfinished budget's would, and the starter POSTs with made-up rows
+// (their real inserts are the backend's unit tests). Nothing is saved, so
+// Undo is only read, never clicked: its step names IDs that aren't real.
+test.describe("getting started", { tag: "@getting-started" }, () => {
+  const NEW_BUDGET = { hasAccount: false, hasEnvelopes: false, hasPay: false, hasGotPaid: false };
+  const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
+  const helpButton = (page) => page.getByRole("button", { name: "Getting started" });
+  // Answers the progress from `state.progress`, which a test may change
+  const answerProgress = async (page, progress) => {
+    const state = { progress };
+    await page.route("**/api/setup-progress", (route) => route.fulfill({ json: state.progress }));
+    return state;
+  };
+  const undoTooltip = async (page) => {
+    await page.getByRole("button", { name: "Undo" }).hover();
+    return page.getByRole("tooltip");
+  };
+
+  test("opens by itself once, stays open from page to page, and the ? opens it again", async ({ page }) => {
+    await answerProgress(page, NEW_BUDGET);
+    await page.goto("/");
+    await expect(checklist(page)).toBeVisible();
+    await expect(checklist(page)).toContainText("0 of 4 done");
+    await expect(checklist(page).getByRole("button", { name: "Add starter accounts" })).toBeVisible();
+    // Only the open step shows its buttons
+    await expect(checklist(page).getByRole("button", { name: "Add starter envelopes" })).toHaveCount(0);
+
+    await checklist(page).getByRole("link", { name: "Add my own" }).click();
+    await expect(page).toHaveURL(/\/settings\/accounts$/);
+    await expect(checklist(page)).toBeVisible();
+
+    await checklist(page).getByRole("button", { name: "Close getting started" }).click();
+    await expect(checklist(page)).toBeHidden();
+    // Once per device: after a reload only the "?" shows
+    await page.reload();
+    await expect(helpButton(page)).toBeVisible();
+    await expect(checklist(page)).toBeHidden();
+    await helpButton(page).click();
+    await expect(checklist(page)).toBeVisible();
+    await helpButton(page).click();
+    await expect(checklist(page)).toBeHidden();
+  });
+
+  test("Add starter accounts adds them as one undo step and opens Settings > Accounts", async ({ page }) => {
+    const state = await answerProgress(page, NEW_BUDGET);
+    let sent;
+    await page.route("**/api/account/starter", (route) => {
+      sent = route.request().postDataJSON();
+      state.progress = { ...NEW_BUDGET, hasAccount: true };
+      const account = (accountID, accountName) => ({
+        accountID,
+        accountName,
+        accountHidden: 0,
+        accountInNetWorth: 1,
+        startTransactionID: null,
+        endTransactionID: null,
+      });
+      return route.fulfill({
+        json: [account(901, "💳 Spending"), account(902, "💰 Savings"), account(903, "📈 Investing")],
+      });
+    });
+    await page.goto("/");
+    await checklist(page).getByRole("button", { name: "Add starter accounts" }).click();
+
+    await expect(page).toHaveURL(/\/settings\/accounts$/);
+    expect(sent).toEqual({ today: "2022-12-20" });
+    // The step ticks off from the progress, and the next one opens
+    await expect(checklist(page)).toContainText("1 of 4 done");
+    await expect(checklist(page).getByText(/balance today in Starting Balance/)).toBeVisible();
+    await expect(checklist(page).getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
+    await expect(await undoTooltip(page)).toHaveText("Undo add 3 accounts");
+  });
+
+  test("Add starter envelopes adds them as one undo step and opens Budget Config", async ({ page }) => {
+    const state = await answerProgress(page, { ...NEW_BUDGET, hasAccount: true });
+    await page.route("**/api/category/starter", (route) => {
+      state.progress = { ...NEW_BUDGET, hasAccount: true, hasEnvelopes: true };
+      return route.fulfill({
+        json: {
+          groups: [{ catGroupID: 901, catGroupName: "Housing" }],
+          envelopes: [
+            {
+              categoryID: 901,
+              categoryName: "🏠 Rent or Mortgage",
+              catGroupID: 901,
+              categoryBudget: 0,
+              categoryBudgetFormula: null,
+              categoryHidden: false,
+              timeOpID: 2,
+            },
+          ],
+        },
+      });
+    });
+    await page.goto("/");
+    await checklist(page).getByRole("button", { name: "Add starter envelopes" }).click();
+
+    await expect(page).toHaveURL(/\/settings\/budget$/);
+    await expect(checklist(page)).toContainText("2 of 4 done");
+    await expect(checklist(page).getByText(/give each one its amount in Budget/)).toBeVisible();
+    await expect(checklist(page).getByRole("link", { name: "Open Budget Config" })).toBeVisible();
+    await expect(await undoTooltip(page)).toHaveText("Undo add starter envelopes");
+  });
+
+  test("Set up with the assistant opens the panel, which offers Set up my budget", async ({ page }) => {
+    await answerProgress(page, { ...NEW_BUDGET, hasAccount: true });
+    // A budget with no envelopes of its own, as GET /api/assistant reports it
+    await page.route("**/api/assistant", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), budgetEmpty: true } });
+    });
+    await page.goto("/");
+    await checklist(page).getByRole("button", { name: "Set up with the assistant" }).click();
+    const panel = page.getByRole("complementary", { name: "Assistant" });
+    await expect(panel).toBeVisible();
+    // The checklist would cover the panel's top, so it closes
+    await expect(checklist(page)).toBeHidden();
+    await expect(panel.getByRole("button", { name: "Set up my budget" })).toBeVisible();
+  });
+
+  test("Hide this hides the ? on this device", async ({ page }) => {
+    await answerProgress(page, NEW_BUDGET);
+    await page.goto("/");
+    await checklist(page).getByRole("button", { name: "Hide this" }).click();
+    await expect(checklist(page)).toBeHidden();
+    await expect(helpButton(page)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(helpButton(page)).toHaveCount(0);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 480, height: 1120 } });
+
+    test("following a link closes the checklist; the ? opens it again", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, hasAccount: true, hasEnvelopes: true });
+      await page.goto("/");
+      await expect(checklist(page)).toContainText("2 of 4 done");
+      await checklist(page).getByRole("link", { name: "Open Budget Config" }).click();
+      await expect(page).toHaveURL(/\/settings\/budget$/);
+      await expect(checklist(page)).toBeHidden();
+      await helpButton(page).click();
+      await expect(checklist(page)).toBeVisible();
+    });
+  });
+});

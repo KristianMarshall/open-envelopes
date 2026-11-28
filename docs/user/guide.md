@@ -24,15 +24,29 @@ same total; the envelopes only say what the money is *for*.
 
    ![Registering on a new install](images/register.png)
 
+   Your budget then opens with a **Getting started** checklist: the **?** in
+   the top bar, with a dot while steps are left. It lists the steps below,
+   ticks each one off by itself once it's done, and opens the next one with
+   its buttons. It stays open while you move between pages (on a phone it
+   closes when you follow one of its links; the **?** opens it again). It
+   opens by itself the first time on each device; **Hide this** puts it away
+   on this device, and once every step is done the **?** goes away.
+
 2. **Add your accounts** in Settings > Accounts, each with its balance today
-   as the starting balance. That money goes to Available to Budget.
+   as the starting balance. That money goes to Available to Budget. The
+   checklist's **Add starter accounts** adds three to start from, 💳 Spending,
+   💰 Savings and 📈 Investing, at $0: type each one's balance today in
+   Starting Balance, and rename or delete them.
 
    ![Settings > Accounts](images/accounts.png)
 
 3. **Make your envelopes** in Settings > Budget Config: groups (Housing,
    Everyday...) and envelopes in them, each with a budget and how often it's
    due (a $600 yearly insurance is $50 a month; the Monthly column shows that).
-   Tick Hidden on an envelope you no longer use. On the right, set
+   Tick Hidden on an envelope you no longer use. The checklist's **Add starter
+   envelopes** adds a set most households use, from 🏠 Rent or Mortgage to
+   ✈️ Vacation, at $0, to rename, hide, delete and give amounts (the emoji is
+   part of the name; delete it if you'd rather not have it). On the right, set
    your average paycheque and how often you're paid: the app shows your
    monthly income and how much of it is still not budgeted ("To Allocate in
    Budget"). More in "Budget Config" below.
@@ -42,6 +56,8 @@ same total; the envelopes only say what the money is *for*.
 4. **Fill the envelopes** with what's in Available to Budget: the
    **Got Paid** button on Envelope Transfer (below) does it for every envelope
    at once.
+
+Each starter set is one step of Undo in the top bar.
 
 With an AI model connected (Settings > Assistant), you can skip steps 2 to 4:
 open the assistant and choose **Set up my budget**. It asks for your accounts

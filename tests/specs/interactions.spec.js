@@ -8326,3 +8326,29 @@ test("Updates and backups in Settings > Display show what the updater and the ba
   await expect(page.getByLabel("Install updates automatically at night")).toHaveCount(0);
   await expect(page.getByText(/^Last backup/)).toHaveCount(0);
 });
+
+// The starter accounts and envelopes start with an emoji, which needs the
+// tables' utf8mb4 (four-byte characters, and a variation selector in 🍽️).
+// An envelope and an account get one, are read back from the API and shown
+// by their pages, then get their names back.
+test("names with an emoji are saved and shown as typed", { tag: "@getting-started" }, async ({ page }) => {
+  const rename = (url, body) => page.request.patch(`/api/${url}`, { data: body });
+  const envelope = (await getJson(page, "category")).find((row) => row.categoryID === 5);
+  const account = (await getJson(page, "account")).find((row) => row.accountID === 3);
+  const envelopeName = `🍽️ ${envelope.categoryName}`;
+  const accountName = `💳 ${account.accountName}`;
+  try {
+    expect((await rename("category", { categoryID: 5, categoryName: envelopeName })).ok()).toBe(true);
+    expect((await rename("account", { accountID: 3, accountName })).ok()).toBe(true);
+    expect((await getJson(page, "category")).find((row) => row.categoryID === 5).categoryName).toBe(envelopeName);
+    expect((await getJson(page, "account")).find((row) => row.accountID === 3).accountName).toBe(accountName);
+
+    await page.goto("/settings/budget");
+    await expect(page.getByRole("gridcell", { name: envelopeName, exact: true })).toBeVisible();
+    await page.goto("/settings/accounts");
+    await expect(page.getByRole("gridcell", { name: accountName, exact: true })).toBeVisible();
+  } finally {
+    await rename("category", { categoryID: 5, categoryName: envelope.categoryName });
+    await rename("account", { accountID: 3, accountName: account.accountName });
+  }
+});
