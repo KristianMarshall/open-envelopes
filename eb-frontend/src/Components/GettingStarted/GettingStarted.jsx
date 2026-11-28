@@ -1,8 +1,9 @@
 // The getting-started checklist, shown in the top bar's "?" popper
 // (Components/Topbar/GettingStartedButton.jsx): four steps that tick
 // themselves off from the data (gettingStartedSteps.js), the first one not
-// done open with its text and buttons. The accounts and envelopes steps can
-// add a starter set (starterSets.js); the others open the page to do it on.
+// done open with its text and buttons. Under every step's title, where it is
+// done ("Settings › Accounts") links there. The accounts and envelopes steps
+// can add a starter set (starterSets.js).
 import { Close } from "@mui/icons-material";
 import {
   Alert,
@@ -26,21 +27,27 @@ import { addStarterAccounts, addStarterEnvelopes } from "./starterSets";
 const ACCOUNTS_PATH = "/settings/accounts";
 const BUDGET_PATH = "/settings/budget";
 
+// Each step's title, its line of text and where it is done: `place` shows
+// under the title of every step as a link there
 const STEP_TEXT = {
   accounts: {
     title: "Add your accounts",
+    place: { label: "Settings › Accounts", path: ACCOUNTS_PATH },
     text: "Add each bank account and card with today's balance.",
   },
   pay: {
     title: "Set your pay",
+    place: { label: "Settings › Budget Config", path: BUDGET_PATH },
     text: "Your average paycheque and how often it comes, in Budget Config's sidebar: what you have to budget each month.",
   },
   envelopes: {
     title: "Set up your envelopes",
+    place: { label: "Settings › Budget Config", path: BUDGET_PATH },
     text: "Envelopes are where your money goes; To Allocate in Budget shows what's left to give them. Start from a list to edit, or build your own.",
   },
   gotPaid: {
     title: "Fill your envelopes",
+    place: { label: "Envelope Transfer", path: routes.catTran },
     text: "Got Paid on Envelope Transfer moves your pay into every envelope.",
   },
 };
@@ -133,8 +140,8 @@ export default function GettingStarted({ progress, note, onAdded, onFollow, onCl
         {linkButton(BUDGET_PATH, "Start from scratch")}
       </>
     ),
-    pay: linkButton(BUDGET_PATH, "Open Budget Config", "contained"),
-    gotPaid: linkButton(routes.catTran, "Open Envelope Transfer", "contained"),
+    // The pay and Got Paid have nothing to add here: their place's link
+    // under the title opens the page
   };
 
   return (
@@ -156,14 +163,31 @@ export default function GettingStarted({ progress, note, onAdded, onFollow, onCl
       <Stepper orientation="vertical" nonLinear activeStep={steps.findIndex((step) => step.id === openStep)}>
         {steps.map((step) => (
           <Step key={step.id} completed={step.done}>
-            <StepLabel>{STEP_TEXT[step.id].title}</StepLabel>
+            <StepLabel
+              optional={
+                <Link
+                  component={RouterLink}
+                  to={STEP_TEXT[step.id].place.path}
+                  variant="caption"
+                  underline="hover"
+                  sx={{ color: "text.secondary" }}
+                  onClick={onFollow}
+                >
+                  {STEP_TEXT[step.id].place.label}
+                </Link>
+              }
+            >
+              {STEP_TEXT[step.id].title}
+            </StepLabel>
             <StepContent>
-              <Typography variant="body2" sx={{ mb: 1 }}>
+              <Typography variant="body2" sx={{ mb: actions[step.id] ? 1 : 0 }}>
                 {STEP_TEXT[step.id].text}
               </Typography>
-              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                {actions[step.id]}
-              </Stack>
+              {actions[step.id] && (
+                <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                  {actions[step.id]}
+                </Stack>
+              )}
             </StepContent>
           </Step>
         ))}

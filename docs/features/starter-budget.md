@@ -67,7 +67,7 @@ with its line of text and its button:
 
    Done when a budget account exists.
 2. **Set your pay.** "Your average paycheque and how often it comes, in
-   Budget Config's sidebar." Button: Open Budget Config. Done when Available
+   Budget Config's sidebar." No button: the link under the title opens it. Done when Available
    to Budget has a budget.
 
 3. **Set up your envelopes.** "Envelopes are where your money goes. Start
@@ -82,8 +82,12 @@ with its line of text and its button:
    Done when an envelope of your own exists.
 
 4. **Fill your envelopes.** "Got Paid on Envelope Transfer moves your pay into
-   every envelope." Button: Open Envelope Transfer. Done when a Got Paid
+   every envelope." No button: the link under the title opens it. Done when a Got Paid
    transfer exists (`catTranAutoTran`).
+
+Under every step's title, done or not, a grey link says where it is done and
+goes there: Settings › Accounts, Settings › Budget Config (pay and envelopes)
+and Envelope Transfer (added after the first try, 28 Nov 2026).
 
 When the fourth is ticked the checklist says "You're set up" with a Done
 button, and the "?" goes away for good (it hides whenever every step is done).

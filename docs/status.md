@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-27 (v2.31.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-28 (v2.31.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -34,6 +34,7 @@ Last updated 2026-11-27 (v2.31.0). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.31.1       | Getting started: each step links to where it's done (Settings › Accounts, ...) |  [starter budget](features/starter-budget.md) |
 | 2.31.0       | Getting started: a "?" in the top bar opens a checklist (accounts, pay, envelopes, Got Paid) that ticks itself off, with starter accounts and $0 starter envelopes, each one undo step | [starter budget](features/starter-budget.md) |
 | 2.30.0       | Your own colours: an accent (six swatches or a custom colour), tinted side panels and the accent top bar in dark mode, saved to your account | [user theming](features/user-theming.md) |
 | 2.29.0       | Settings is a list of sections in groups: beside the open section on the desktop, a list then the section with a back arrow on the Fold; Budget Config moves to `/settings/budget` | [settings navigation](features/settings-navigation.md) |

@@ -669,7 +669,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     // The step ticks off from the progress, and the next one (the pay) opens
     await expect(checklist(page)).toContainText("1 of 4 done");
     await expect(checklist(page).getByText(/balance today in Starting Balance/)).toBeVisible();
-    await expect(checklist(page).getByRole("link", { name: "Open Budget Config" })).toBeVisible();
+    await expect(checklist(page).getByText(/what you have to budget each month/)).toBeVisible();
     await expect(await undoTooltip(page)).toHaveText("Undo add 3 accounts");
   });
 
@@ -700,7 +700,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(page).toHaveURL(/\/settings\/budget$/);
     await expect(checklist(page)).toContainText("3 of 4 done");
     await expect(checklist(page).getByText(/give each one its amount in Budget/)).toBeVisible();
-    await expect(checklist(page).getByRole("link", { name: "Open Envelope Transfer" })).toBeVisible();
+    await expect(checklist(page).getByText(/Got Paid on Envelope Transfer moves/)).toBeVisible();
     await expect(await undoTooltip(page)).toHaveText("Undo add starter envelopes");
   });
 
@@ -738,8 +738,11 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await answerProgress(page, { ...NEW_BUDGET, hasAccount: true, hasEnvelopes: true });
       await page.goto("/");
       await expect(checklist(page)).toContainText("2 of 4 done");
-      await checklist(page).getByRole("link", { name: "Open Budget Config" }).click();
-      await expect(page).toHaveURL(/\/settings\/budget$/);
+      // Every step, done or not, links to where it is done
+      await expect(checklist(page).getByRole("link", { name: "Settings › Budget Config" })).toHaveCount(2);
+      await expect(checklist(page).getByRole("link", { name: "Envelope Transfer" })).toBeVisible();
+      await checklist(page).getByRole("link", { name: "Settings › Accounts" }).click();
+      await expect(page).toHaveURL(/\/settings\/accounts$/);
       await expect(checklist(page)).toBeHidden();
       await helpButton(page).click();
       await expect(checklist(page)).toBeVisible();
