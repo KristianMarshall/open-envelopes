@@ -55,6 +55,10 @@ CREATE TABLE user
 	userEmail		    VARCHAR(255)	NOT NULL    UNIQUE,
 	userAssistantApproval	VARCHAR(5)	NOT NULL	DEFAULT 'ask',
 	userAssistantMemory		BOOLEAN		NOT NULL	DEFAULT 1,
+	-- Colours (migration 029; null is the default)
+	userThemeAccent		VARCHAR(7)	NULL,
+	userThemePanels		VARCHAR(7)	NULL,
+	userThemeTopBar		VARCHAR(6)	NULL,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 

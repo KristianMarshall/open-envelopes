@@ -1114,6 +1114,27 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
   });
 });
 
+// Refusals only: a successful PATCH would change the user that every page
+// test renders with (the page test is in interactions.spec.js)
+test.describe("user colours", { tag: "@settings" }, () => {
+  test("PATCH /api/user/theme refuses an unknown accent, a colour that isn't #rrggbb and unknown choices", async ({ request }) => {
+    const patch = (data) => send(request, "PATCH", "user/theme", data);
+    await expectRefused(await patch({}), /Send userThemeAccent/, "nothing to set");
+    await expectRefused(await patch({ userThemeAccent: "magenta" }), /swatch's name/, "accent name");
+    await expectRefused(await patch({ userThemeAccent: "#fff" }), /#rrggbb/, "short colour");
+    await expectRefused(await patch({ userThemeAccent: "teal", userThemePanels: "loud" }), /neutral, tinted/, "panels");
+    await expectRefused(await patch({ userThemeTopBar: "black" }), /grey, accent/, "top bar");
+    const [user] = await getJson(request, "user");
+    expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });
+  });
+
+  test("colours need the session", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.patch("/api/user/theme", { data: { userThemeAccent: "teal" } })).status()).toBe(401);
+    await anonymous.dispose();
+  });
+});
+
 test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
   // A GET (an <img> on another site) must not sign the user out
   expect((await request.get("/api/logout")).status()).toBe(404);

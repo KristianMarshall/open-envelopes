@@ -9,11 +9,11 @@ Last updated 2026-11-27 (v2.29.0). One place for what is open; the history is in
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
 - **Prebuilt images and a Docker-only install** (started 2026-11-27): images on GHCR from `master`, a setup image that runs the same scripts with one `docker run`. Next: a setup page in the browser. [plan](plans/prebuilt-images.md)
 
+- **User theming: an accent colour and panel shade of your own** (started 2026-11-28, on `feature/user-theming`): swatches or a custom colour, tinted panels, the accent top bar in dark mode, saved per user. [plan](plans/user-theming.md)
 - **Getting started: a checklist behind a "?" in the top bar, with starter accounts and envelopes** (started 2026-11-27, on `feature/starter-budget`). [plan](plans/starter-budget.md)
 
 ## Next (agreed or obvious, not started)
 
-- **User theming: an accent colour and panel shade of your own** (planned 2026-11-28, questions answered, waiting for a go; about a day and a half). [plan](plans/user-theming.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)

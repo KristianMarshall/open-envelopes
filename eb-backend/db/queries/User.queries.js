@@ -1,7 +1,51 @@
 const ApiError = require("../../utils/ApiError");
 const { querySql, transactionWrapper } = require("../db");
+const { pickColumns, nullable } = require("../../utils/pickColumns");
 
 const approvalModes = ["ask", "allow"];
+
+// The accent swatches' names (eb-frontend/src/Theme/MainTheme.js: ACCENTS)
+const ACCENT_NAMES = ["blue", "teal", "purple", "green", "orange", "pink"];
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+const oneOf = (values) => (value, name) => {
+  if (!values.includes(value))
+    throw new ApiError(400, `${name} must be one of: ${values.join(", ")}.`);
+  return value;
+};
+
+const accent = (value, name) => {
+  if (typeof value !== "string" || !(ACCENT_NAMES.includes(value) || HEX_COLOUR.test(value)))
+    throw new ApiError(400, `${name} must be a swatch's name or a colour as #rrggbb.`);
+  return value;
+};
+
+// A user's colours; null puts one back to the default. Whether a custom
+// accent is dark enough to read is the page's check: the app falls back to
+// the default for one that isn't, so a bad one can't make it unreadable.
+const THEME_COLUMNS = {
+  userThemeAccent: nullable(accent),
+  userThemePanels: nullable(oneOf(["neutral", "tinted"])),
+  userThemeTopBar: nullable(oneOf(["grey", "accent"])),
+};
+
+/** The colour columns of a PATCH /api/user/theme body (at least one) */
+function themeFromBody(body) {
+  const row = pickColumns(body, THEME_COLUMNS);
+  if (Object.keys(row).length === 0)
+    throw new ApiError(400, "Send userThemeAccent, userThemePanels or userThemeTopBar.");
+  return row;
+}
+
+/** Saves a user's colours (themeFromBody's row) and answers all three */
+async function setUserTheme(userID, row) {
+  await querySql("UPDATE user SET ? WHERE userID = ?;", [row, userID]);
+  const [saved] = await querySql(
+    "SELECT userThemeAccent, userThemePanels, userThemeTopBar FROM user WHERE userID = ?;",
+    [userID],
+  );
+  return saved;
+}
 
 function getUser(id, connection) {
   const query = `SELECT * FROM user WHERE userID = ?;`;
@@ -159,4 +203,6 @@ module.exports = {
   endPasskeySessions,
   getAssistantApproval,
   setAssistantApproval,
+  themeFromBody,
+  setUserTheme,
 };

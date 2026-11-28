@@ -11,10 +11,16 @@ import {
 import { AdapterLuxon, LocalizationProvider } from "#mui-x/datePickers";
 import TopBar from "../Components/Topbar/Topbar";
 import Sidebar from "../Components/Sidebar/Sidebar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Container } from "@mui/system";
 import { StateContext } from "../Context";
-import appTheme from "../Theme/MainTheme";
+import appTheme, { makeAppTheme } from "../Theme/MainTheme";
+import {
+  choicesFromUser,
+  choicesToBody,
+  readChoicesCopy,
+  saveChoicesCopy,
+} from "../Theme/themeChoices";
 import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { tabId } from "../utils/tabId";
@@ -44,7 +50,7 @@ export default function MainLayout() {
   const mainRef = useRef(null);
   useEffect(() => observePageWidth(mainRef.current), []);
 
-  const { userError, assistantEnabled } = useLoaderData();
+  const { user, userError, assistantEnabled } = useLoaderData();
   // A route with `handle: { fullWidth: true }` (Settings, whose list of
   // sections belongs beside the sidebar) isn't held to xl and centered
   const fullWidth = useMatches().some((match) => match.handle?.fullWidth);
@@ -63,6 +69,31 @@ export default function MainLayout() {
     setPrevIsLarger(isLarger);
     setSidebarOpen(isLarger);
   }
+
+  // The user's colours (Theme/themeChoices.js): this browser's copy until the
+  // loader's user row says otherwise, then the row's whenever it changes (a
+  // save, another device, another user signing in). A save shows at once.
+  const storedChoices = user?.[0] ? choicesFromUser(user[0]) : null;
+  const storedKey = JSON.stringify(storedChoices);
+  const [themeChoices, setThemeChoices] = useState(() => storedChoices ?? readChoicesCopy());
+  const [prevStoredKey, setPrevStoredKey] = useState(storedKey);
+  if (prevStoredKey !== storedKey) {
+    setPrevStoredKey(storedKey);
+    if (storedChoices) setThemeChoices(storedChoices);
+  }
+  useEffect(() => saveChoicesCopy(themeChoices), [themeChoices]);
+  const theme = useMemo(() => makeAppTheme(themeChoices), [themeChoices]);
+
+  const saveThemeChoices = async (choices) => {
+    const previous = themeChoices;
+    setThemeChoices(choices);
+    try {
+      await fetchWrapper({ method: "PATCH", url: "user/theme", body: choicesToBody(choices) });
+    } catch (error) {
+      setThemeChoices(previous);
+      setSnackbar({ children: `Your colours weren't saved: ${error.message}`, severity: "error" });
+    }
+  };
 
   // Any 401 from the API (fetchWrapper, so loaders too) means the session
   // expired: show the sign-in dialog, which also closes the stream. Signing in
@@ -141,7 +172,7 @@ export default function MainLayout() {
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
-      <ThemeProvider theme={appTheme} noSsr disableTransitionOnChange>
+      <ThemeProvider theme={theme} noSsr disableTransitionOnChange>
         <StateContext
           value={{
             rightSidebarOpen,
@@ -153,6 +184,8 @@ export default function MainLayout() {
             setAssistantOpen,
             density,
             setDensity,
+            themeChoices,
+            saveThemeChoices,
             eventCallbacks: eventCallbacksRef,
           }}
         >
