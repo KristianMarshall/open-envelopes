@@ -13,16 +13,13 @@ const mainTheme = {
   },
   components: {
     // Panels docked beside the page (the sidebar, the Accounts panel, the
-    // assistant's drawer) are a shade off the page's colour, so they don't
-    // blend into it: a light cool grey on white, and a step lighter than the
-    // dark page (#121212), as Material UI's raised surfaces are
+    // assistant's drawer) take the palette's background.sidebar (below)
     MuiDrawer: {
       styleOverrides: {
         docked: ({ theme }) => ({
-          "& .MuiDrawer-paper": { backgroundColor: "#f5f6f8" },
-          ...theme.applyStyles("dark", {
-            "& .MuiDrawer-paper": { backgroundColor: "#1e1e1e" },
-          }),
+          "& .MuiDrawer-paper": {
+            backgroundColor: (theme.vars || theme).palette.background.sidebar,
+          },
         }),
       },
     },
@@ -70,8 +67,17 @@ const mainTheme = {
 // Light and dark schemes: Material UI follows the device's setting until the
 // user picks one (Settings > Display or the account menu), and keeps that
 // choice in localStorage. Wrap with `<ThemeProvider theme={appTheme} noSsr>`.
+//
+// `background.sidebar` is our own palette colour, for the panels docked beside
+// the page: a shade off the page's colour, so they don't blend into it (a
+// light cool grey on white; a step lighter than the dark page's #121212, as
+// Material UI's raised surfaces are). Colours a user might change one day
+// belong in the palette like this (docs/plans/user-theming.md).
 const appTheme = createTheme({
-  colorSchemes: { light: true, dark: true },
+  colorSchemes: {
+    light: { palette: { background: { sidebar: "#f5f6f8" } } },
+    dark: { palette: { background: { sidebar: "#1e1e1e" } } },
+  },
   ...mainTheme,
 });
 
