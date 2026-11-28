@@ -19,7 +19,15 @@ export async function loader() {
   // notice), the update check's and automatic updates' switches and the last
   // update and backup (Settings > Display)
   let updates = { enabled: true, latest: null, timeZone: null, autoUpdate: null, backup: null };
+  // GET /api/setup-progress: the getting-started checklist's steps (the top
+  // bar's "?"); read again after every save and SSE burst, so they tick off
+  let setupProgress = null;
   if (!userError) {
+    try {
+      setupProgress = await fetchWrapper({ url: "setup-progress" });
+    } catch (error) {
+      console.error(error);
+    }
     try {
       const assistant = await fetchWrapper({ url: "assistant" });
       assistantEnabled = assistant.enabled;
@@ -39,5 +47,5 @@ export async function loader() {
       console.error(error);
     }
   }
-  return { user, userError, assistantEnabled, mcpEnabled, hasInvestments, updates };
+  return { user, userError, assistantEnabled, mcpEnabled, hasInvestments, updates, setupProgress };
 }

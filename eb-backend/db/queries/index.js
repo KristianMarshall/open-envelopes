@@ -16,6 +16,7 @@ const assistantAttachmentTable = require("./AssistantAttachment.queries.js");
 const userTable = require("./User.queries.js");
 const passkeyTable = require("./Passkey.queries.js");
 const passkeyLinkTable = require("./PasskeyLink.queries.js");
+const setupProgress = require("./SetupProgress.queries.js");
 
 module.exports = {
   transactionTable,
@@ -36,4 +37,5 @@ module.exports = {
   dashboard,
   reports,
   settings,
+  setupProgress,
 };

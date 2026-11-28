@@ -284,6 +284,39 @@ test("an account's startingDate must be a real date that isn't in the future", {
   expect(await getJson(request, "account/settings")).toEqual(before);
 });
 
+test.describe("getting started", { tag: "@getting-started" }, () => {
+  test("the seed is a set-up budget: every step is done", async ({ request }) => {
+    expect(await getJson(request, "setup-progress")).toEqual({
+      hasAccount: true,
+      hasEnvelopes: true,
+      hasPay: true,
+      hasGotPaid: true,
+    });
+  });
+
+  // The seed has envelopes and accounts, so both are refused before any
+  // insert; the inserts themselves are the backend's unit tests
+  test("the starter envelopes are refused once the budget has envelopes", async ({ request }) => {
+    const before = await getJson(request, "category");
+    await expectRefused(await send(request, "POST", "category/starter", {}), /already has envelopes/);
+    expect(await getJson(request, "category")).toEqual(before);
+  });
+
+  test("the starter accounts need today's date and are refused once the budget has accounts", async ({ request }) => {
+    const before = await getJson(request, "account");
+    await expectRefused(await send(request, "POST", "account/starter", {}), /today's local date/);
+    await expectRefused(
+      await send(request, "POST", "account/starter", { today: "2099-01-01" }),
+      /today's local date/,
+    );
+    await expectRefused(
+      await send(request, "POST", "account/starter", { today: "2022-12-20" }),
+      /already has accounts/,
+    );
+    expect(await getJson(request, "account")).toEqual(before);
+  });
+});
+
 test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { tag: "@settings" }, async ({ request }) => {
   const names = (await getJson(request, "settings/timeOptions")).map((option) => `${option.timeOpName} ${option.timeOpLength}`);
   expect(names).toEqual(["Yearly 1", "Monthly 12", "Semi-Monthly 24", "Bi-Weekly 26", "Weekly 52", "Daily 365"]);

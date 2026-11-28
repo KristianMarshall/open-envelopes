@@ -10,6 +10,10 @@ const {
 } = require("../db");
 const { createCatTransfer } = require("./CategoryTransfer.queries");
 const {
+  STARTER_GROUPS,
+  starterEnvelopeBodies,
+} = require("../../utils/starterBudget");
+const {
   pickColumns,
   id,
   amount,
@@ -104,12 +108,19 @@ function getEnvelopes() {
                    ORDER BY c.catGroupID, c.categoryID;`);
 }
 
-/** Whether the budget has envelopes of its own (any besides the two built-in ones) */
-async function hasOwnEnvelopes() {
-  const [row] = await querySql(`SELECT EXISTS (
-                                  SELECT 1 FROM category
-                                  WHERE categoryDeleted = 0 AND categoryID NOT IN (1, 2)
-                                ) AS found;`);
+/**
+ * Whether the budget has envelopes of its own (any besides the two built-in
+ * ones). `connection` is a transactionWrapper's, for a check inside one.
+ */
+async function hasOwnEnvelopes(connection) {
+  const [row] = await querySql(
+    `SELECT EXISTS (
+       SELECT 1 FROM category
+       WHERE categoryDeleted = 0 AND categoryID NOT IN (1, 2)
+     ) AS found;`,
+    [],
+    connection
+  );
   return Boolean(row.found);
 }
 
@@ -310,6 +321,57 @@ async function deleteCategoryGroup(catGroupID, triggeringSessionID) {
   return result;
 }
 
+/**
+ * Adds the starter groups and envelopes (utils/starterBudget.js) in one
+ * transaction, each envelope read as a POST body is; their SSE events go out
+ * after the commit. Only into a budget with no envelopes of its own.
+ *
+ * @returns {Promise<{ groups: object[], envelopes: object[] }>} the rows as
+ *   saved, with their IDs (the page's undo step)
+ * @throws {ApiError} 400 when the budget already has envelopes
+ */
+async function createStarterEnvelopes(triggeringSessionID) {
+  const groups = [];
+  const envelopes = [];
+  await transactionWrapper(async (connection) => {
+    // Available to Budget's row as a lock, so two clicks can't both add the set
+    await querySql(
+      `SELECT categoryID FROM ${categoryTableName} WHERE categoryID = 1 FOR UPDATE;`,
+      [],
+      connection
+    );
+    if (await hasOwnEnvelopes(connection))
+      throw new ApiError(400, "The budget already has envelopes.");
+    const [frequencyIDs] = await querySql(
+      `SELECT (SELECT timeOpID FROM timeOptions WHERE timeOpLength = 12 LIMIT 1) AS monthly,
+              (SELECT timeOpID FROM timeOptions WHERE timeOpLength = 1 LIMIT 1) AS yearly;`,
+      [],
+      connection
+    );
+    for (const group of STARTER_GROUPS) {
+      const catGroup = categoryGroupFromBody({ catGroupName: group.name }, true);
+      const { insertId: catGroupID } = await tableInsert(
+        categoryGroupTableName,
+        catGroup,
+        triggeringSessionID,
+        connection
+      );
+      groups.push({ ...catGroup, catGroupID });
+      for (const body of starterEnvelopeBodies(group, catGroupID, frequencyIDs)) {
+        const category = categoryFromBody(body, true);
+        const { insertId: categoryID } = await tableInsert(
+          categoryTableName,
+          category,
+          triggeringSessionID,
+          connection
+        );
+        envelopes.push({ ...category, categoryID });
+      }
+    }
+  });
+  return { groups, envelopes };
+}
+
 module.exports = {
   categoryFromBody,
   categoryGroupFromBody,
@@ -324,4 +386,5 @@ module.exports = {
   updateCategoryGroup,
   createCategoryGroup,
   deleteCategoryGroup,
+  createStarterEnvelopes,
 };

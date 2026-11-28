@@ -139,6 +139,20 @@ export async function restoreRows(resource, entries) {
     await views.get(resource.name)?.insert(entry.row, entry.index);
 }
 
+// An entry's index for a row that goes after every other row of an open grid
+export const AT_END = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Shows rows that were saved without the open grid of `name` (the
+ * getting-started checklist's starter sets) in that grid, if one is open, at
+ * their entries' indexes, in order. The grid keeps its own rows, so a page
+ * already open wouldn't show them otherwise (its tab gets no SSE event).
+ */
+export async function showAddedRows(name, entries) {
+  for (const entry of entries)
+    await views.get(name)?.insert(entry.row, entry.index);
+}
+
 export const editRows = (resource, entries, side, otherSide) =>
   eachOrRevert(
     entries,
