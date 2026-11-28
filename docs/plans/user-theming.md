@@ -1,7 +1,6 @@
 # User theming: an accent colour and panel shade of your own
 
-**Status: plan (28 Nov 2026), waiting for answers to the open questions and a
-go.** Nothing is built yet beyond the groundwork: the docked panels' shade is
+**Status: plan (28 Nov 2026), questions answered, waiting for a go.** Nothing is built yet beyond the groundwork: the docked panels' shade is
 already a palette colour, `background.sidebar` (v2.29.4).
 
 ## Why
@@ -105,6 +104,13 @@ Two options (see Open questions):
    `localStorage` start-up copy, API test.
 
 About a day and a half in all; minor version bump (2.30.0).
+
+## Decisions (28 Nov 2026)
+
+The user took every recommendation: saved **per user** (phase 3 is in),
+**swatches plus a custom colour** checked for contrast, and **Tinted panels and
+the accent top bar in dark mode** in the first version. No household default
+for now (question 4, left at its recommendation).
 
 ## Open questions
 
