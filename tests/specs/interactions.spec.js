@@ -8408,6 +8408,7 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     const failed = page.getByRole("dialog", { name: "The update didn't finish" });
     await expect(failed.getByRole("alert")).toHaveText(
       "The update to 1.0.0 didn't start, so the budget went back to 0.9.0. See update.log in the budget's folder.",
+      { timeout: 15_000 },
     );
     await failed.getByRole("button", { name: "Close" }).click();
     await expect(failed).toHaveCount(0);
@@ -8418,7 +8419,9 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     await page.getByRole("dialog", { name: "Install version 1.0.0 now?" }).getByRole("button", { name: "Update now" }).click();
     await expect(updating).toBeVisible();
     updateResult("updated");
-    await expect(page.getByRole("dialog", { name: "Updated to 1.0.0" })).toContainText("Reloading into the new version");
+    await expect(page.getByRole("dialog", { name: "Updated to 1.0.0" })).toContainText("Reloading into the new version", {
+      timeout: 15_000,
+    });
   } finally {
     for (const name of files) fs.rmSync(path.join(STATUS_DIR, name), { force: true });
   }

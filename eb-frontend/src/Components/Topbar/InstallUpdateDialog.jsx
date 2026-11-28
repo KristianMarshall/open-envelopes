@@ -108,8 +108,8 @@ export default function InstallUpdateDialog({ version, installing, onClose }) {
   return (
     <Dialog
       open
+      // No onClose while the update runs: Escape and a click outside do nothing
       onClose={canClose ? close : undefined}
-      disableEscapeKeyDown={!canClose}
       aria-labelledby="install-update-title"
     >
       <DialogTitle id="install-update-title">
