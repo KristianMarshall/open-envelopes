@@ -38,8 +38,10 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
       <AppBar
         sx={(theme) => ({
           zIndex: theme.zIndex.drawer + 5,
-          backgroundColor:
-            theme.palette.mode === "dark" ? theme.palette.grey[900] : undefined,
+          // The palette's topBar colour (Theme/MainTheme.js): the accent, or
+          // grey in the dark scheme unless the user chose the accent there too
+          backgroundColor: theme.palette.topBar.main,
+          color: theme.palette.topBar.contrastText,
           opacity: 0.9,
           //backdropFilter: "blur(10px)", // TODO can get this to work because of stacking context?
         })}
