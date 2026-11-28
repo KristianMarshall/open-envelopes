@@ -13,15 +13,17 @@ const mainTheme = {
   },
   components: {
     // Panels docked beside the page (the sidebar, the Accounts panel, the
-    // assistant's drawer) are a shade lighter than the page in the dark
-    // scheme (#121212), as Material UI's raised surfaces are, so they don't
-    // blend into it; the light scheme keeps its white with the border
+    // assistant's drawer) are a shade off the page's colour, so they don't
+    // blend into it: a light cool grey on white, and a step lighter than the
+    // dark page (#121212), as Material UI's raised surfaces are
     MuiDrawer: {
       styleOverrides: {
-        docked: ({ theme }) =>
-          theme.applyStyles("dark", {
+        docked: ({ theme }) => ({
+          "& .MuiDrawer-paper": { backgroundColor: "#f5f6f8" },
+          ...theme.applyStyles("dark", {
             "& .MuiDrawer-paper": { backgroundColor: "#1e1e1e" },
           }),
+        }),
       },
     },
     MuiCssBaseline: {
