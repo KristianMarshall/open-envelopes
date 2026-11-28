@@ -95,6 +95,13 @@ now shrinks an open checklist to a one-line bar under the "?" ("Getting
 started · 1 of 4"); a click on the bar opens it again, and the bar flashes
 when a step ticks off. On a phone it closes instead.
 
+Also from that try: the starter sets ticked their steps off at $0, so the
+accounts step is now done once an account has money in it (`hasBalance`) and
+the envelopes step once an envelope has an amount (`hasBudgets`); until then
+the step says what's left in place of the info note above the steps, which
+is gone. "Hide this" asks first and says Settings › Display and updates has
+"Show it again".
+
 When the fourth is ticked the checklist says "You're set up" with a Done
 button, and the "?" goes away for good (it hides whenever every step is done).
 A "Hide this" link at the bottom does the same for someone who set things up

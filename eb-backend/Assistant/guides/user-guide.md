@@ -33,13 +33,15 @@ same total; the envelopes only say what the money is *for*.
    what you're filling in; click the bar to open it again (on a phone it
    closes instead; the **?** opens it again). It
    opens by itself the first time on each device; **Hide this** puts it away
-   on this device, and once every step is done the **?** goes away.
+   on this device after asking (Settings › Display and updates has **Show it
+   again**), and once every step is done the **?** goes away.
 
 2. **Add your accounts** in Settings > Accounts, each with its balance today
    as the starting balance. That money goes to Available to Budget. The
    checklist's **Add starter accounts** adds three to start from, 💳 Spending,
    💰 Savings and 📈 Investing, at $0: type each one's balance today in
-   Starting Balance, and rename or delete them.
+   Starting Balance, and rename or delete them. The step ticks off once an
+   account has money in it.
 
    ![Settings > Accounts](images/accounts.png)
 
@@ -55,7 +57,8 @@ same total; the envelopes only say what the money is *for*.
    envelope you no longer use. The checklist's **Add starter envelopes** adds
    a set most households use, from 🏠 Rent or Mortgage to ✈️ Vacation, at $0,
    to rename, hide, delete and give amounts (the emoji is part of the name;
-   delete it if you'd rather not have it). More in "Budget Config" below.
+   delete it if you'd rather not have it). The step ticks off once an
+   envelope has an amount. More in "Budget Config" below.
 
    ![Settings > Budget Config](images/budget-config.png)
 

@@ -7,7 +7,8 @@
 // (Budget Config's pay sits right under it); a click on the bar opens it
 // again. On a phone even the bar is too much, so it closes there. It opens by
 // itself the first time it shows on this device, and "Hide this" hides it on
-// this device (both in localStorage).
+// this device (both in localStorage, gettingStartedFlags.js; Settings >
+// Display brings it back).
 import { Close, ExpandMore, HelpOutlineOutlined } from "@mui/icons-material";
 import {
   Badge,
@@ -27,6 +28,12 @@ import { StateContext } from "../../Context";
 import { routeIds } from "../../Routes/routes";
 import GettingStarted from "../GettingStarted/GettingStarted";
 import {
+  markOpenedHere,
+  openedBeforeHere,
+  setHiddenHere,
+  useHiddenHere,
+} from "../GettingStarted/gettingStartedFlags";
+import {
   gettingStartedSteps,
   opensByItself,
   showsGettingStarted,
@@ -36,26 +43,6 @@ import {
 const flash = keyframes`
   from { background-color: rgba(46, 125, 50, 0.35); }
 `;
-
-const OPENED_KEY = "gettingStarted:opened";
-const HIDDEN_KEY = "gettingStarted:hidden";
-
-// Storage can be missing or blocked (a private window); the flags are only a
-// convenience, so the checklist then works as on a new device
-const readFlag = (key) => {
-  try {
-    return localStorage.getItem(key) === "true";
-  } catch {
-    return false;
-  }
-};
-const writeFlag = (key) => {
-  try {
-    localStorage.setItem(key, "true");
-  } catch {
-    // see readFlag
-  }
-};
 
 export default function GettingStartedButton() {
   const { setupProgress } = useRouteLoaderData(routeIds.main) ?? {};
@@ -67,10 +54,8 @@ export default function GettingStartedButton() {
   // "closed", "open" (the checklist) or "bar" (shrunk to one line)
   const [view, setView] = useState("closed");
   const [shownPath, setShownPath] = useState(pathname);
-  const [hidden, setHidden] = useState(() => readFlag(HIDDEN_KEY));
-  const [openedBefore, setOpenedBefore] = useState(() => readFlag(OPENED_KEY));
-  // What to do with a starter set just added, kept while the checklist closes
-  const [note, setNote] = useState(null);
+  const hidden = useHiddenHere();
+  const [openedBefore, setOpenedBefore] = useState(openedBeforeHere);
 
   // The first time it shows (progress arrives with the first load, or after
   // registering), it opens by itself
@@ -84,7 +69,7 @@ export default function GettingStartedButton() {
     if (view === "open") setView(isPhone ? "closed" : "bar");
   }
   useEffect(() => {
-    if (openedBefore) writeFlag(OPENED_KEY);
+    if (openedBefore) markOpenedHere();
   }, [openedBefore]);
 
   const open = view !== "closed";
@@ -115,7 +100,8 @@ export default function GettingStartedButton() {
         placement="bottom-end"
         // Popper's own role is "tooltip"; the checklist inside is a dialog
         role="presentation"
-        modifiers={[{ name: "offset", options: { offset: [0, 8] } }]}
+        // The bar tucks up against the top bar, clear of the page's headings
+        modifiers={[{ name: "offset", options: { offset: [0, view === "bar" ? 0 : 8] } }]}
         // Above the top bar and the assistant's drawer, below dialogs
         sx={{ zIndex: theme.zIndex.drawer + 6 }}
       >
@@ -170,19 +156,16 @@ export default function GettingStartedButton() {
           >
             <GettingStarted
               progress={setupProgress}
-              note={note}
-              onAdded={(text) => {
-                setNote(text);
-                // The checklist shrinks to its bar on the page it opens, so
-                // the note is also said there
-                setSnackbar({ severity: "success", children: text });
-              }}
+              // The checklist shrinks to its bar on the page a starter set
+              // opens, so what to do next is said there too
+              onAdded={(text) =>
+                setSnackbar({ severity: "success", children: text })
+              }
               // Also for a link to the page already open, which moves nowhere
               onFollow={() => setView(isPhone ? "closed" : "bar")}
               onClose={() => setView("closed")}
               onHide={() => {
-                writeFlag(HIDDEN_KEY);
-                setHidden(true);
+                setHiddenHere(true);
                 setView("closed");
               }}
             />

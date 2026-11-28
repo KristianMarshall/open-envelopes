@@ -283,7 +283,14 @@ test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
 // with accounts and its pay and nothing else: the envelopes step, with its
 // three buttons)
 test("getting started checklist", { tag: "@getting-started" }, async ({ page }, testInfo) => {
-  const progress = { hasAccount: true, hasPay: true, hasEnvelopes: false, hasGotPaid: false };
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: true,
+    hasEnvelopes: false,
+    hasBudgets: false,
+    hasGotPaid: false,
+  };
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await openPage(page, pageDef("dashboard"));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
