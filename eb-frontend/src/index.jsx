@@ -8,6 +8,8 @@ import { RouterProvider } from "react-router/dom";
 import { mainRoutes } from "./Routes";
 // Registers the undo resources, which must exist before a step runs
 import "./Undo/resources";
+// Registers the service worker, on every page (the sign-in link's too)
+import "./serviceWorker";
 
 const router = createBrowserRouter(mainRoutes);
 

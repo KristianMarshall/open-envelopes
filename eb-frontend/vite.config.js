@@ -12,7 +12,11 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: "autoUpdate",
+        // A new version waits until the app says so (src/serviceWorker.js:
+        // a snackbar offers the reload), and the app registers the worker
+        // itself rather than through an injected script
+        registerType: "prompt",
+        injectRegister: false,
         devOptions: {
           enabled: command === "serve",
         },
@@ -30,6 +34,12 @@ export default defineConfig(({ command, mode }) => {
         },
       }),
     ],
+    // virtual:pwa-register (src/serviceWorker.js) imports workbox-window
+    // lazily, which the dev server would otherwise find only on first use
+    // and re-bundle, failing that page's request for it
+    optimizeDeps: {
+      include: ["workbox-window"],
+    },
     resolve: {
       alias: {
         // The app imports MUI X through "#mui-x/..." (src/MuiX/)

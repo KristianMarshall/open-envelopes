@@ -259,11 +259,16 @@ use `git checkout` and "Restore a backup".
 #### Automatic updates
 
 The setup asks whether new versions should install themselves. If you say
-yes, a small `updater` container checks every 10 minutes, and when a newer
+yes, a small `updater` container checks every 30 seconds, and when a newer
 version is out it installs it between 2 and 5 a.m. (in the time zone of
 your browser), the same way as above, backup and going back included. A
 version that had to be undone isn't tried again; the next one is.
-**Settings > Display and updates** has the switch and says what the last update did. To
+**Settings > Display and updates** has the switch and says what the last update did. With
+the updater running, **Update now** there (or in the box the version in the
+top bar opens) installs a new version at once instead, even with the
+nightly installs off; the budget is unavailable for a few minutes. After an
+update, the app shows "A new version of the app is ready" until you choose
+**Reload**. To
 turn them on after saying no, add `autoupdate` to the Quick start's command.
 They're for the Docker-only install; built from the source, you update
 with `git pull`.
