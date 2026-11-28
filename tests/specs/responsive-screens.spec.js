@@ -180,6 +180,26 @@ sharedPageTest("settings-list", { tag: "@settings" }, async ({ page }, testInfo)
   await expectScreenshot(page, testInfo, "settings-list", { fullPage: true });
 });
 
+// Dark mode in a user's colours (teal, tinted panels, the accent top bar),
+// the only dark baseline. The user row is faked, so nothing is saved for the
+// other read-only tests; the inner screen adds nothing the cover doesn't show.
+test.describe("dark mode in a user's colours", () => {
+  test.use({ colorScheme: "dark" });
+  test("dashboard", { tag: "@settings" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name === "inner", "covered by the cover and desktop screens");
+    await page.route(/\/api\/user$/, async (route) => {
+      const response = await route.fetch();
+      const [user] = await response.json();
+      await route.fulfill({
+        response,
+        json: [{ ...user, userThemeAccent: "teal", userThemePanels: "tinted", userThemeTopBar: "accent" }],
+      });
+    });
+    await openPage(page, pageDef("dashboard"));
+    await expectScreenshot(page, testInfo, "dashboard-dark-colours", { fullPage: true });
+  });
+});
+
 sharedPageTest("error-404", { tag: "@layout" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("error-404"));
   await expectScreenshot(page, testInfo, "error-404", { fullPage: true });

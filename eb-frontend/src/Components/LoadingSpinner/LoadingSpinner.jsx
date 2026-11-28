@@ -4,16 +4,20 @@ import {
   CssBaseline,
   ThemeProvider,
 } from "@mui/material";
-import appTheme from "../../Theme/MainTheme";
+import { useState } from "react";
+import { makeAppTheme } from "../../Theme/MainTheme";
+import { readChoicesCopy } from "../../Theme/themeChoices";
 
 /**
  * The first load's spinner (the routes' HydrateFallback). It shows before
- * MainLayout, so it has its own ThemeProvider with the app's theme, which
- * reads the saved light or dark choice too.
+ * MainLayout, so it has its own ThemeProvider with the app's theme in the
+ * colours this browser last showed, which reads the saved light or dark
+ * choice too.
  */
 const LoadingSpinner = () => {
+  const [theme] = useState(() => makeAppTheme(readChoicesCopy()));
   return (
-    <ThemeProvider theme={appTheme} noSsr>
+    <ThemeProvider theme={theme} noSsr>
       <CssBaseline />
       <Box
         sx={{

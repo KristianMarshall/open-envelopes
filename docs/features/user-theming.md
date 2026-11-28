@@ -1,7 +1,7 @@
 # User theming: an accent colour and panel shade of your own
 
-**Status: plan (28 Nov 2026), questions answered, waiting for a go.** Nothing is built yet beyond the groundwork: the docked panels' shade is
-already a palette colour, `background.sidebar` (v2.29.4).
+**Status: built (v2.30.0).** See "Changes while building" at the end for where
+the build differs from this plan.
 
 ## Why
 
@@ -122,3 +122,32 @@ for now (question 4, left at its recommendation).
    version?** Recommended: in (both are one palette value each).
 4. **Should the household have a default** (an admin choice for everyone),
    with each person's choice on top? Recommended: not now; nobody needs it yet.
+
+## Changes while building (28 Nov 2026)
+
+- **No CSS variables.** About fifteen places read `theme.palette` in
+  JavaScript, not three: the Net Worth and Portfolio chart overlays
+  (`NetWorthBrush.jsx`, `PortfolioCharts.jsx`), the grids' stripes and money
+  colours (`StripedDataGrid.jsx`), `CurrencyEditCell.jsx`, `AccountBalance.jsx`,
+  the reports' reference lines, ... With `cssVariables: true`, `theme.palette`
+  stays the light scheme's, so all of them would draw light colours in dark
+  mode. CSS variables aren't needed for theming (a new theme object re-renders
+  the app, as switching light and dark already does), so they stay off and the
+  three `palette.mode` checks stay. The top bar's now reads a palette colour
+  of our own, `topBar`, instead.
+- **Three columns, not one JSON column:** `userThemeAccent`,
+  `userThemePanels`, `userThemeTopBar` (migration 029, null for the default),
+  so `themeFromBody` is an ordinary `pickColumns` map. MariaDB's JSON is text,
+  which would have needed its own parsing and checks.
+- **No separate preview.** The app changes as soon as a choice is made, so
+  the app itself is the preview; only the dark top bar can't be seen from light
+  mode, and its help text says so.
+- **Swatch shades:** each accent is the shade of its colour set that reads at
+  4.5:1 on white: blue, teal, purple and pink 700, green 800 (700 is 4.1),
+  and Orange is deep orange 900 (no plain orange shade passes). The dark
+  scheme takes each set's 200 shade, as Material UI's blue does; a custom
+  colour is lightened half way to white there.
+- **Tinted panels:** the accent lightened by 94% (light) and darkened by 82%
+  (dark), so the dark one stays a little lighter than the page.
+- The colour input applies a custom colour when its picker closes (the
+  native `change` event; React's `onChange` fires on every move).
