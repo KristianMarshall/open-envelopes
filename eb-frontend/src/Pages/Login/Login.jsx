@@ -85,7 +85,7 @@ export default function Login({ open = true, setOpen }) {
             askCode={needsCode}
             initialCode={linkCode}
             askName
-            lastStep="Your budget opens, empty and ready for your accounts and envelopes."
+            lastStep="Your budget opens with a short checklist to get you started."
             onCreate={registerFirstAccount}
           />
         ) : (

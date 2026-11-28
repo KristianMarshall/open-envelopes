@@ -1,10 +1,12 @@
 // The envelope API calls the undo history uses, and its resource (the table is
 // `category`, the name its SSE events carry). Registered when the app starts
-// (see `index.js`). Added groups are not recorded (see BudgetSettings).
+// (see `index.js`). Added groups are not recorded (see BudgetSettings), except
+// the getting-started checklist's starter set, one `starter` step.
 import { fetchWrapper } from "../../utils/api";
 import {
   defineUndoResource,
   editRows,
+  getResource,
   removeRows,
   restoreRows,
 } from "../undoResources";
@@ -57,6 +59,36 @@ export const removeCategory = async (row) => {
 
 // Available to Budget: its budget is the pay, its frequency how often
 const PAY_CATEGORY_ID = 1;
+
+/**
+ * The starter set's entries (the `starter` step's data, `{ groups, entries }`)
+ * in Budget Config's order: each group's heading, then its envelopes, as
+ * `[resource name, entry]`. Rows are restored and shown in this order, so
+ * each envelope lands under its own heading.
+ */
+export const starterOrder = ({ groups, entries }) =>
+  groups.flatMap((group) => [
+    ["catGroup", group],
+    ...entries
+      .filter((entry) => entry.row.catGroupID === group.row.catGroupID)
+      .map((entry) => ["category", entry]),
+  ]);
+
+// Redo of the starter set: the groups come back before their envelopes (an
+// envelope needs its group); a failure part-way takes back what was restored
+async function restoreStarter(data) {
+  const done = [];
+  try {
+    for (const [name, entry] of starterOrder(data)) {
+      await restoreRows(getResource(name), [entry]);
+      done.push([name, entry]);
+    }
+  } catch (error) {
+    for (const [name, entry] of done.reverse())
+      await removeRows(getResource(name), [entry]).catch(() => {}); // best effort
+    throw error;
+  }
+}
 
 async function changePay(resource, { pay, entries }, side, otherSide) {
   await resource.save({ categoryID: PAY_CATEGORY_ID, ...pay[side] });
@@ -123,6 +155,35 @@ defineUndoResource("category", {
       touches: ({ entry, transferID }) => [
         { table: "category", id: entry.row.categoryID },
         { table: "categoryTransfer", id: transferID },
+      ],
+    },
+    // The getting-started checklist's starter envelopes with their groups
+    // (POST category/starter): `{ groups, entries }`, entries as in the row
+    // kinds, `groups` the `catGroup` resource's. Undo deletes the envelopes,
+    // then the groups (which must be empty); redo restores both under their
+    // old IDs.
+    starter: {
+      verb: "add starter envelopes",
+      describe: () => "add starter envelopes",
+      undo: async (resource, { groups, entries }) => {
+        await removeRows(resource, entries);
+        await removeRows(getResource("catGroup"), groups).catch(
+          async (error) => {
+            await restoreRows(resource, entries);
+            throw error;
+          },
+        );
+      },
+      redo: (_resource, data) => restoreStarter(data),
+      touches: ({ groups, entries }) => [
+        ...entries.map((entry) => ({
+          table: "category",
+          id: entry.row.categoryID,
+        })),
+        ...groups.map((group) => ({
+          table: "catGroup",
+          id: group.row.catGroupID,
+        })),
       ],
     },
   },
