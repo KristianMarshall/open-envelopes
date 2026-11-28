@@ -31,13 +31,13 @@ const STEP_TEXT = {
     title: "Add your accounts",
     text: "Add each bank account and card with today's balance.",
   },
-  envelopes: {
-    title: "Set up your envelopes",
-    text: "Envelopes are where your money goes. Start from a list to edit, or build your own.",
-  },
   pay: {
     title: "Set your pay",
-    text: "Your average paycheque and how often it comes, in Budget Config's sidebar.",
+    text: "Your average paycheque and how often it comes, in Budget Config's sidebar: what you have to budget each month.",
+  },
+  envelopes: {
+    title: "Set up your envelopes",
+    text: "Envelopes are where your money goes; To Allocate in Budget shows what's left to give them. Start from a list to edit, or build your own.",
   },
   gotPaid: {
     title: "Fill your envelopes",

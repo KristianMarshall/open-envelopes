@@ -666,17 +666,17 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     await expect(page).toHaveURL(/\/settings\/accounts$/);
     expect(sent).toEqual({ today: "2022-12-20" });
-    // The step ticks off from the progress, and the next one opens
+    // The step ticks off from the progress, and the next one (the pay) opens
     await expect(checklist(page)).toContainText("1 of 4 done");
     await expect(checklist(page).getByText(/balance today in Starting Balance/)).toBeVisible();
-    await expect(checklist(page).getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
+    await expect(checklist(page).getByRole("link", { name: "Open Budget Config" })).toBeVisible();
     await expect(await undoTooltip(page)).toHaveText("Undo add 3 accounts");
   });
 
   test("Add starter envelopes adds them as one undo step and opens Budget Config", async ({ page }) => {
-    const state = await answerProgress(page, { ...NEW_BUDGET, hasAccount: true });
+    const state = await answerProgress(page, { ...NEW_BUDGET, hasAccount: true, hasPay: true });
     await page.route("**/api/category/starter", (route) => {
-      state.progress = { ...NEW_BUDGET, hasAccount: true, hasEnvelopes: true };
+      state.progress = { ...NEW_BUDGET, hasAccount: true, hasPay: true, hasEnvelopes: true };
       return route.fulfill({
         json: {
           groups: [{ catGroupID: 901, catGroupName: "Housing" }],
@@ -698,14 +698,14 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await checklist(page).getByRole("button", { name: "Add starter envelopes" }).click();
 
     await expect(page).toHaveURL(/\/settings\/budget$/);
-    await expect(checklist(page)).toContainText("2 of 4 done");
+    await expect(checklist(page)).toContainText("3 of 4 done");
     await expect(checklist(page).getByText(/give each one its amount in Budget/)).toBeVisible();
-    await expect(checklist(page).getByRole("link", { name: "Open Budget Config" })).toBeVisible();
+    await expect(checklist(page).getByRole("link", { name: "Open Envelope Transfer" })).toBeVisible();
     await expect(await undoTooltip(page)).toHaveText("Undo add starter envelopes");
   });
 
   test("Set up with the assistant opens the panel, which offers Set up my budget", async ({ page }) => {
-    await answerProgress(page, { ...NEW_BUDGET, hasAccount: true });
+    await answerProgress(page, { ...NEW_BUDGET, hasAccount: true, hasPay: true });
     // A budget with no envelopes of its own, as GET /api/assistant reports it
     await page.route("**/api/assistant", async (route) => {
       const response = await route.fetch();

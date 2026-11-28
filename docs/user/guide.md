@@ -40,26 +40,29 @@ same total; the envelopes only say what the money is *for*.
 
    ![Settings > Accounts](images/accounts.png)
 
-3. **Make your envelopes** in Settings > Budget Config: groups (Housing,
+3. **Set your pay** in Settings > Budget Config, on the right: your average
+   paycheque and how often you're paid. The app then shows your monthly
+   income and how much of it is still not budgeted ("To Allocate in Budget"),
+   which is what you have to give your envelopes next.
+
+4. **Make your envelopes** in Settings > Budget Config: groups (Housing,
    Everyday...) and envelopes in them, each with a budget and how often it's
    due (a $600 yearly insurance is $50 a month; the Monthly column shows that).
-   Tick Hidden on an envelope you no longer use. The checklist's **Add starter
-   envelopes** adds a set most households use, from 🏠 Rent or Mortgage to
-   ✈️ Vacation, at $0, to rename, hide, delete and give amounts (the emoji is
-   part of the name; delete it if you'd rather not have it). On the right, set
-   your average paycheque and how often you're paid: the app shows your
-   monthly income and how much of it is still not budgeted ("To Allocate in
-   Budget"). More in "Budget Config" below.
+   Each amount you give counts "To Allocate in Budget" down. Tick Hidden on an
+   envelope you no longer use. The checklist's **Add starter envelopes** adds
+   a set most households use, from 🏠 Rent or Mortgage to ✈️ Vacation, at $0,
+   to rename, hide, delete and give amounts (the emoji is part of the name;
+   delete it if you'd rather not have it). More in "Budget Config" below.
 
    ![Settings > Budget Config](images/budget-config.png)
 
-4. **Fill the envelopes** with what's in Available to Budget: the
+5. **Fill the envelopes** with what's in Available to Budget: the
    **Got Paid** button on Envelope Transfer (below) does it for every envelope
    at once.
 
 Each starter set is one step of Undo in the top bar.
 
-With an AI model connected (Settings > Assistant), you can skip steps 2 to 4:
+With an AI model connected (Settings > Assistant), you can skip steps 2 to 5:
 open the assistant and choose **Set up my budget**. It asks for your accounts
 and statements (photos or CSV files), proposes envelopes from your spending
 and, once you agree, adds them and the transactions. Have ready the statements

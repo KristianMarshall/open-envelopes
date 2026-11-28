@@ -19,8 +19,8 @@ describe("gettingStartedSteps", () => {
     expect(gettingStartedSteps(progress())).toEqual({
       steps: [
         { id: "accounts", done: false },
-        { id: "envelopes", done: false },
         { id: "pay", done: false },
+        { id: "envelopes", done: false },
         { id: "gotPaid", done: false },
       ],
       doneCount: 0,
@@ -30,8 +30,8 @@ describe("gettingStartedSteps", () => {
   });
 
   test("the open step is the first one not done, even when a later one is", () => {
-    const state = gettingStartedSteps(progress({ hasAccount: true, hasPay: true }));
-    expect(state.openStep).toBe("envelopes");
+    const state = gettingStartedSteps(progress({ hasAccount: true, hasEnvelopes: true }));
+    expect(state.openStep).toBe("pay");
     expect(state.doneCount).toBe(2);
   });
 

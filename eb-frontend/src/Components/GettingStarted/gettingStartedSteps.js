@@ -3,11 +3,13 @@
 // the main layout loader's `setupProgress` (GET /api/setup-progress, null
 // when it couldn't be read).
 
-// In the checklist's order, each with the progress field that ticks it
+// In the checklist's order, each with the progress field that ticks it. The
+// pay comes before the envelopes: it sets what there is to budget ("To
+// Allocate in Budget"), which the envelopes' amounts then count down
 export const STEPS = [
   { id: "accounts", doneWhen: "hasAccount" },
-  { id: "envelopes", doneWhen: "hasEnvelopes" },
   { id: "pay", doneWhen: "hasPay" },
+  { id: "envelopes", doneWhen: "hasEnvelopes" },
   { id: "gotPaid", doneWhen: "hasGotPaid" },
 ];
 

@@ -28,6 +28,9 @@ opens, empty and ready for your accounts and envelopes."
   in-app user guide is its own later task (not everyone sets up the
   assistant, so the checklist can't lean on it).
 - **Checklist:** its steps tick themselves off from the data.
+- **Order** (changed with the user the same day): accounts, pay, envelopes,
+  Got Paid. The pay sets what there is to budget ("To Allocate in Budget"),
+  which the envelopes' amounts then count down.
 
 ## What the user sees
 
@@ -63,7 +66,11 @@ with its line of text and its button:
    - **Add my own**: opens Settings > Accounts.
 
    Done when a budget account exists.
-2. **Set up your envelopes.** "Envelopes are where your money goes. Start
+2. **Set your pay.** "Your average paycheque and how often it comes, in
+   Budget Config's sidebar." Button: Open Budget Config. Done when Available
+   to Budget has a budget.
+
+3. **Set up your envelopes.** "Envelopes are where your money goes. Start
    from a list to edit, or build your own." Buttons:
    - **Add starter envelopes** (the main one): adds the set below in one go,
      then opens Budget Config to rename, hide, delete and give them amounts.
@@ -73,9 +80,7 @@ with its line of text and its button:
    - **Start from scratch**: opens Budget Config.
 
    Done when an envelope of your own exists.
-3. **Set your pay.** "Your average paycheque and how often it comes, in
-   Budget Config's sidebar." Button: Open Budget Config. Done when Available
-   to Budget has a budget.
+
 4. **Fill your envelopes.** "Got Paid on Envelope Transfer moves your pay into
    every envelope." Button: Open Envelope Transfer. Done when a Got Paid
    transfer exists (`catTranAutoTran`).
