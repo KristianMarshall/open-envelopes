@@ -11,6 +11,7 @@ const {
   parseBackupError,
   parseUpdater,
   parseUpdate,
+  parseFailedVersions,
   updateSettingsText,
 } = require("../utils/statusFiles");
 
@@ -30,21 +31,24 @@ async function readText(name) {
 
 /**
  * What the containers reported, each null when missing or broken:
- * { updater, update, backup, backupError }; all null without STATUS_DIR.
+ * { updater, update, backup, backupError }, and failedVersions (the versions
+ * an update went back from, [] when none); all empty without STATUS_DIR.
  */
 async function readStatus() {
-  if (!process.env.STATUS_DIR) return { updater: null, update: null, backup: null, backupError: null };
-  const [updater, update, backup, backupError] = await Promise.all([
+  if (!process.env.STATUS_DIR)
+    return { updater: null, update: null, backup: null, backupError: null, failedVersions: [] };
+  const [updater, update, backup, backupError, failedVersions] = await Promise.all([
     readText("updater.json").then(parseUpdater),
     readText("update.json").then(parseUpdate),
     readText("backup.json").then(parseBackup),
     readText("backup-error.json").then(parseBackupError),
+    readText("failed-versions").then(parseFailedVersions),
   ]);
-  return { updater, update, backup, backupError };
+  return { updater, update, backup, backupError, failedVersions };
 }
 
 /**
- * Writes update-settings ({ autoUpdate, timeZone, latest }) through a
+ * Writes update-settings ({ autoUpdate, timeZone, latest, installNow }) through a
  * temporary file in the same folder and a rename, so the updater never reads
  * half of it. A failure is logged, never thrown.
  */

@@ -7,6 +7,12 @@
 // image answers. UPDATE_SOURCE=mock (the e2e backend) answers 1.0.0 without
 // asking anyone. After each check it rewrites the status folder's
 // update-settings file, which tells the updater container the newest version.
+//
+// It also holds an Update now request (POST /api/updates/install; plan:
+// docs/features/update-now-and-reload.md) in memory, never in the database: the
+// update stops this backend, and the new one starts without it, so a request
+// can't be acted on twice. It ends when the updater reports a result newer
+// than the request, or after an hour (an update that never started).
 const { settings } = require("../db/queries");
 const { highestVersion } = require("../utils/version");
 const { writeUpdateSettings } = require("./statusFolder.service");
@@ -17,6 +23,8 @@ const HOUR = 60 * 60 * 1000;
 
 let latest = null;
 let timer = null;
+// { version, since }: the Update now request, since an ISO time
+let installRequest = null;
 
 /** The highest version tag of the published image */
 async function fetchLatest() {
@@ -56,10 +64,37 @@ async function checkForUpdate() {
   await saveUpdateSettings();
 }
 
-/** Writes the settings and the newest version to the status folder's update-settings */
+/** Writes the settings, the newest version and an Update now request to the status folder's update-settings */
 async function saveUpdateSettings() {
   const { updateCheck, autoUpdate, timeZone } = await settings.getAppSettings();
-  await writeUpdateSettings({ autoUpdate, timeZone, latest: updateCheck ? latest : null });
+  await writeUpdateSettings({
+    autoUpdate,
+    timeZone,
+    latest: updateCheck ? latest : null,
+    installNow: installRequest?.version ?? null,
+  });
+}
+
+/** Asks the updater to install `version` now */
+async function requestInstall(version) {
+  installRequest = { version, since: new Date().toISOString() };
+  await saveUpdateSettings();
+}
+
+/**
+ * The Update now request still under way, or null; `lastUpdate` is
+ * update.json (the updater's last result). A finished or abandoned one is
+ * cleared from update-settings.
+ */
+async function installing(lastUpdate, now = Date.now()) {
+  if (!installRequest) return null;
+  const since = Date.parse(installRequest.since);
+  const finished = lastUpdate && Date.parse(lastUpdate.time) > since;
+  if (finished || now - since > HOUR) {
+    installRequest = null;
+    await saveUpdateSettings();
+  }
+  return installRequest;
 }
 
 /** The newest published version, or null when unknown or the check is off */
@@ -67,4 +102,4 @@ function latestVersion() {
   return latest;
 }
 
-module.exports = { checkForUpdate, latestVersion, saveUpdateSettings };
+module.exports = { checkForUpdate, latestVersion, saveUpdateSettings, requestInstall, installing };

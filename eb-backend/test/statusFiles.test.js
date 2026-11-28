@@ -5,9 +5,11 @@ const {
   parseBackupError,
   parseUpdater,
   parseUpdate,
+  parseFailedVersions,
   statusSections,
   isTimeZone,
   updateSettingsText,
+  installProblem,
 } = require("../utils/statusFiles");
 
 const TIME = "2026-11-27T08:02:11Z";
@@ -88,15 +90,48 @@ test("time zones must match the updater's pattern and be known to Intl", () => {
     assert.equal(isTimeZone(zone), false, String(zone));
 });
 
-test("update-settings has the three lines, empty for what is unknown", () => {
+test("update-settings has its four lines, empty for what is unknown", () => {
   assert.equal(
     updateSettingsText({ autoUpdate: true, timeZone: "America/Toronto", latest: "2.29.0" }),
-    "autoUpdate=1\ntimeZone=America/Toronto\nlatest=2.29.0\n",
+    "autoUpdate=1\ntimeZone=America/Toronto\nlatest=2.29.0\ninstallNow=\n",
   );
-  assert.equal(updateSettingsText({ autoUpdate: false, timeZone: null, latest: null }), "autoUpdate=0\ntimeZone=\nlatest=\n");
+  assert.equal(
+    updateSettingsText({ autoUpdate: false, timeZone: null, latest: null }),
+    "autoUpdate=0\ntimeZone=\nlatest=\ninstallNow=\n",
+  );
+  assert.equal(
+    updateSettingsText({ autoUpdate: false, timeZone: null, latest: "2.32.0", installNow: "2.32.0" }),
+    "autoUpdate=0\ntimeZone=\nlatest=2.32.0\ninstallNow=2.32.0\n",
+  );
   // Nothing that isn't a time zone or a version reaches the file
   assert.equal(
-    updateSettingsText({ autoUpdate: false, timeZone: "x\nautoUpdate=1", latest: "1.0.0\nautoUpdate=1" }),
-    "autoUpdate=0\ntimeZone=\nlatest=\n",
+    updateSettingsText({
+      autoUpdate: false,
+      timeZone: "x\nautoUpdate=1",
+      latest: "1.0.0\nautoUpdate=1",
+      installNow: "1.0.0\nautoUpdate=1",
+    }),
+    "autoUpdate=0\ntimeZone=\nlatest=\ninstallNow=\n",
+  );
+});
+
+test("failed-versions keeps only the lines that are versions", () => {
+  assert.deepEqual(parseFailedVersions("2.30.0\n\n  2.31.1 \nlatest\n"), ["2.30.0", "2.31.1"]);
+  assert.deepEqual(parseFailedVersions(null), []);
+});
+
+test("Update now needs the updater, a newer version that hasn't failed, and no update under way", () => {
+  const autoUpdate = { enabled: false, running: "2.31.0", last: null };
+  const ok = { autoUpdate, latest: "2.32.0", failedVersions: [], installing: null };
+  assert.equal(installProblem(ok), null);
+  // An unlabelled install counts as older than any version
+  assert.equal(installProblem({ ...ok, autoUpdate: { ...autoUpdate, running: "" } }), null);
+  assert.match(installProblem({ ...ok, autoUpdate: null }), /aren't set up/);
+  assert.match(installProblem({ ...ok, latest: null }), /no newer version/);
+  assert.match(installProblem({ ...ok, latest: "2.31.0" }), /no newer version/);
+  assert.match(installProblem({ ...ok, failedVersions: ["2.32.0"] }), /didn't start last time/);
+  assert.match(
+    installProblem({ ...ok, installing: { version: "2.32.0", since: "2026-11-28T05:00:00.000Z" } }),
+    /already being installed/,
   );
 });

@@ -325,7 +325,7 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
 test("the update check answers the newest version and can be turned off for everyone", { tag: "@settings" }, async ({ request }) => {
   // The e2e backend's UPDATE_SOURCE=mock answers 1.0.0. Its status folder is
   // empty (no updater, no backups) and no page has reported a time zone.
-  const nothingReported = { timeZone: null, autoUpdate: null, backup: null };
+  const nothingReported = { timeZone: null, autoUpdate: null, backup: null, installing: null };
   expect(await getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0", ...nothingReported });
   expect((await send(request, "PATCH", "updates", { enabled: false })).status()).toBe(200);
   expect(await getJson(request, "updates")).toEqual({ enabled: false, latest: null, ...nothingReported });
@@ -346,6 +346,15 @@ test("the update settings refuse an empty body, a value that isn't true or false
   // A refused body saves nothing, the valid part either
   await expectRefused(await patch({ autoUpdate: true, timeZone: "Nowhere" }), /timeZone/, "mixed");
   expect((await getJson(request, "updates")).timeZone).toBeNull();
+});
+
+test("Update now is refused without an updater, and without a session", { tag: "@settings" }, async ({ request, playwright }) => {
+  // The e2e status folder has no updater.json
+  await expectRefused(await send(request, "POST", "updates/install", {}), /Automatic updates aren't set up/, "no updater");
+  expect((await getJson(request, "updates")).installing).toBeNull();
+  const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+  expect((await anonymous.post("/api/updates/install")).status()).toBe(401);
+  await anonymous.dispose();
 });
 
 test("the health check answers without a session and makes none", { tag: "@layout" }, async ({ playwright }) => {

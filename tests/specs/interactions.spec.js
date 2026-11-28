@@ -8347,7 +8347,7 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     await automatic.check();
     expect((await turnedOn).request().postDataJSON()).toEqual({ autoUpdate: true, timeZone: "UTC" });
     await expect(automatic).toBeChecked();
-    await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=1.0.0\n");
+    await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=1.0.0\ninstallNow=\n");
     // To look at: the section with the updater and the backups reporting
     await section.screenshot({ path: test.info().outputPath("updates-section.png") });
 
@@ -8358,7 +8358,7 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     expect((await checkOff).ok()).toBe(true);
     await expect(automatic).toBeDisabled();
     await expect(section.getByText(/^Turn on Check for updates first/)).toBeVisible();
-    await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=\n");
+    await expect.poll(settingsFile).toBe("autoUpdate=1\ntimeZone=UTC\nlatest=\ninstallNow=\n");
     const checkOn = patched();
     await check.check();
     expect((await checkOn).ok()).toBe(true);
@@ -8382,6 +8382,46 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     await automatic.uncheck();
     expect((await turnedOff).request().postDataJSON()).toEqual({ autoUpdate: false });
     await expect(automatic).not.toBeChecked();
+
+    // Update now, with nightly installs off: the updater says 0.9.0 runs and
+    // the mock's newest is 1.0.0. The request reaches update-settings, and
+    // the dialog waits for the updater's result (it polls every 5 seconds).
+    const updateResult = (result) =>
+      write("update.json", { time: new Date().toISOString(), from: "0.9.0", to: "1.0.0", result, message: "" });
+    write("updater.json", { time: new Date().toISOString(), running: "0.9.0" });
+    await page.reload();
+    await expect(section.getByText("Version 1.0.0 is available.")).toBeVisible();
+    await section.getByRole("button", { name: "Update now" }).click();
+    const dialog = page.getByRole("dialog", { name: "Install version 1.0.0 now?" });
+    await expect(dialog).toContainText("A backup is made first");
+    await dialog.getByRole("button", { name: "Update now" }).click();
+    const updating = page.getByRole("dialog", { name: "Updating to 1.0.0…" });
+    await expect(updating).toBeVisible();
+    await expect.poll(settingsFile).toBe("autoUpdate=0\ntimeZone=UTC\nlatest=1.0.0\ninstallNow=1.0.0\n");
+    // It can't be closed while the update runs
+    await page.keyboard.press("Escape");
+    await expect(updating).toBeVisible();
+    await expect(updating.getByRole("button", { name: "Close" })).toHaveCount(0);
+    await updating.screenshot({ path: test.info().outputPath("update-now-updating.png") });
+    // The version went back: its message, and the request ends
+    updateResult("rolled-back");
+    const failed = page.getByRole("dialog", { name: "The update didn't finish" });
+    await expect(failed.getByRole("alert")).toHaveText(
+      "The update to 1.0.0 didn't start, so the budget went back to 0.9.0. See update.log in the budget's folder.",
+      { timeout: 15_000 },
+    );
+    await failed.getByRole("button", { name: "Close" }).click();
+    await expect(failed).toHaveCount(0);
+    await expect.poll(settingsFile).toBe("autoUpdate=0\ntimeZone=UTC\nlatest=1.0.0\ninstallNow=\n");
+    // Updated: the dialog says so and reloads into the new version (the
+    // reload itself is checked by hand: the dev server has no new one)
+    await section.getByRole("button", { name: "Update now" }).click();
+    await page.getByRole("dialog", { name: "Install version 1.0.0 now?" }).getByRole("button", { name: "Update now" }).click();
+    await expect(updating).toBeVisible();
+    updateResult("updated");
+    await expect(page.getByRole("dialog", { name: "Updated to 1.0.0" })).toContainText("Reloading into the new version", {
+      timeout: 15_000,
+    });
   } finally {
     for (const name of files) fs.rmSync(path.join(STATUS_DIR, name), { force: true });
   }

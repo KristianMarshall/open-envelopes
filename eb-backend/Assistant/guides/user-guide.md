@@ -343,7 +343,13 @@ Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
 selected**. **Updates and backups** turns the check for new versions on or
 off and, on an install that has them, automatic updates at night and when
-the last backup was made.
+the last backup was made. There, or in the box the version in the top bar
+opens when a new one is out, **Update now** installs it at once: the budget
+is unavailable for a few minutes, a backup is made first, and the page
+reloads by itself when it's done. After any update, a message at the bottom
+says "A new version of the app is ready"; choose **Reload** to use it. Until
+then the app keeps the version it opened with, so nothing changes while
+you're working.
 
 **Connected apps** (shown when the server has it turned on) lets other AI
 tools use your budget over MCP. To connect Claude Code, run this once in a

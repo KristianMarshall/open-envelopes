@@ -4,9 +4,12 @@
 // and the newest published version (null when unknown or the check is off;
 // Services/updateCheck.service.js), the household's time zone, and what the
 // updater and backup containers reported in the status folder
-// (Services/statusFolder.service.js; each null when not running). PATCH
-// { enabled?, autoUpdate?, timeZone? } saves the install's settings for
-// everyone and rewrites the status folder's update-settings.
+// (Services/statusFolder.service.js; each null when not running), and
+// `installing` ({ version, since } while an Update now runs, else null).
+// PATCH { enabled?, autoUpdate?, timeZone? } saves the install's settings for
+// everyone and rewrites the status folder's update-settings. POST /install
+// (Update now; docs/features/update-now-and-reload.md) asks the updater
+// container to install the newest version at once.
 const express = require("express");
 const router = express.Router();
 const { settings } = require("../db/queries");
@@ -14,8 +17,14 @@ const { asyncHandler } = require("../Middleware");
 const ApiError = require("../utils/ApiError");
 const { pickColumns, flag } = require("../utils/pickColumns");
 const { toBoolean } = require("../utils/common");
-const { isTimeZone, statusSections } = require("../utils/statusFiles");
-const { checkForUpdate, latestVersion, saveUpdateSettings } = require("../Services/updateCheck.service");
+const { isTimeZone, statusSections, installProblem } = require("../utils/statusFiles");
+const {
+  checkForUpdate,
+  latestVersion,
+  saveUpdateSettings,
+  requestInstall,
+  installing,
+} = require("../Services/updateCheck.service");
 const { readStatus } = require("../Services/statusFolder.service");
 
 const timeZone = (value, name) => {
@@ -23,10 +32,17 @@ const timeZone = (value, name) => {
   return value;
 };
 
-async function updatesAnswer() {
+async function updatesAnswer(status) {
+  status ??= await readStatus();
   const { updateCheck, autoUpdate, timeZone } = await settings.getAppSettings();
-  const sections = statusSections(await readStatus(), { autoUpdate, now: Date.now() });
-  return { enabled: updateCheck, latest: updateCheck ? latestVersion() : null, timeZone, ...sections };
+  const sections = statusSections(status, { autoUpdate, now: Date.now() });
+  return {
+    enabled: updateCheck,
+    latest: updateCheck ? latestVersion() : null,
+    timeZone,
+    ...sections,
+    installing: await installing(status.update),
+  };
 }
 
 router
@@ -55,5 +71,17 @@ router
       res.json(await updatesAnswer());
     }),
   );
+
+router.post(
+  "/updates/install",
+  asyncHandler(async (req, res) => {
+    const status = await readStatus();
+    const answer = await updatesAnswer(status);
+    const problem = installProblem({ ...answer, failedVersions: status.failedVersions });
+    if (problem) throw new ApiError(400, problem);
+    await requestInstall(answer.latest);
+    res.json(await updatesAnswer(status));
+  }),
+);
 
 module.exports = router;
