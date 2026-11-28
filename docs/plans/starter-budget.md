@@ -33,7 +33,7 @@ opens, empty and ready for your accounts and envelopes."
 
 ### The "?" button
 
-A "?" icon button (`HelpOutline`, "Getting started") in the top bar, beside
+A "?" icon button (`HelpOutlineOutlined`, "Getting started") in the top bar, beside
 the assistant's button, while the budget isn't set up. A small dot on it
 (like the update notice's) says steps are left. A click opens or closes the
 checklist.

@@ -605,7 +605,8 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
 test.describe("getting started", { tag: "@getting-started" }, () => {
   const NEW_BUDGET = { hasAccount: false, hasEnvelopes: false, hasPay: false, hasGotPaid: false };
   const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
-  const helpButton = (page) => page.getByRole("button", { name: "Getting started" });
+  // Exact: the checklist's "Close getting started" matches too otherwise
+  const helpButton = (page) => page.getByRole("button", { name: "Getting started", exact: true });
   // Answers the progress from `state.progress`, which a test may change
   const answerProgress = async (page, progress) => {
     const state = { progress };

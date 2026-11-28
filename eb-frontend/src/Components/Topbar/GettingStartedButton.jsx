@@ -6,7 +6,7 @@
 // would cover the page, so following one of its links closes it there. It
 // opens by itself the first time it shows on this device, and "Hide this"
 // hides it on this device (both in localStorage).
-import { HelpOutline } from "@mui/icons-material";
+import { HelpOutlineOutlined } from "@mui/icons-material";
 import { Badge, IconButton, Paper, Popper, Tooltip, useMediaQuery, useTheme } from "@mui/material";
 import { use, useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
@@ -73,7 +73,7 @@ export default function GettingStartedButton() {
           onClick={() => setOpen(!open)}
         >
           <Badge color="warning" variant="dot" invisible={allDone}>
-            <HelpOutline />
+            <HelpOutlineOutlined />
           </Badge>
         </IconButton>
       </Tooltip>
@@ -82,6 +82,8 @@ export default function GettingStartedButton() {
         open={open && Boolean(anchorEl)}
         anchorEl={anchorEl}
         placement="bottom-end"
+        // Popper's own role is "tooltip"; the checklist inside is a dialog
+        role="presentation"
         modifiers={[{ name: "offset", options: { offset: [0, 8] } }]}
         // Above the top bar and the assistant's drawer, below dialogs
         sx={{ zIndex: theme.zIndex.drawer + 6 }}
