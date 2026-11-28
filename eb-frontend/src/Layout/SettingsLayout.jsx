@@ -46,7 +46,8 @@ export default function SettingsLayout() {
       <Box sx={{ display: "flex", gap: 3, alignItems: "flex-start" }}>
         {/* From the top bar to the window's bottom, with a divider, so the
             list reads as a sidebar: its margins reach over MainLayout's
-            padding above and below the page (16px and 24px, wide) */}
+            padding above and below the page (16px and 24px, wide), and most of
+            the padding on its left, so it sits by the menu */}
         <Box
           sx={{
             width: 250,
@@ -55,6 +56,7 @@ export default function SettingsLayout() {
             top: 64,
             mt: -2,
             mb: -3,
+            ml: -2,
             pt: 2,
             boxSizing: "border-box",
             height: "calc(100dvh - 64px)",

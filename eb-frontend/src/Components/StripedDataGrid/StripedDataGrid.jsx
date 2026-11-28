@@ -123,8 +123,11 @@ const calcTableWidth = (
 
 // `height` (optional) replaces the box's height, for a page that puts
 // something above the grid (the Transactions chart). `layoutId` (an entry of
-// SavedLayouts/registry.js) makes the table remember its columns on this device
-const StripedDataGrid = ({ height, layoutId, ...props }) => {
+// SavedLayouts/registry.js) makes the table remember its columns on this device.
+// `width` (optional) gives the table a width of its own, for tables that line
+// up across pages (Settings: settingsTableWidth.js), which a narrower page
+// shrinks; without it the table is as wide as its columns
+const StripedDataGrid = ({ height, layoutId, width, ...props }) => {
   const isSmall = usePageMediaQuery("down", "sm");
   const { setSnackbar, density } = use(StateContext);
 
@@ -163,7 +166,9 @@ const StripedDataGrid = ({ height, layoutId, ...props }) => {
         // (and, beside other content, a line of its own)
         ...(props.listView
           ? { width: "100%" }
-          : { maxWidth: tableWidth, minWidth: !isSmall && "30rem" }),
+          : width
+            ? { width, maxWidth: "100%" }
+            : { maxWidth: tableWidth, minWidth: !isSmall && "30rem" }),
       }}
     >
       <StripedDataGridTheme

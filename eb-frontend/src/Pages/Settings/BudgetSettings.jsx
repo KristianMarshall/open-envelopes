@@ -24,6 +24,7 @@ import {
 import { currencyColumn } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -31,7 +32,6 @@ import {
   DialogContentText,
   DialogTitle,
   Drawer,
-  Toolbar as MaterialToolbar,
 } from "@mui/material";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
@@ -58,6 +58,7 @@ import {
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
 import { rejectPastedValue } from "../../utils/pasteRejections";
+import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -780,8 +781,12 @@ export function BudgetSettings() {
     <>
       <Grid container spacing={2} direction={"row-reverse"}>
         <Grid size={{ xs: 12, lg: 3 }}>
+          {/* In the page (a narrower page: above the table, or beside it
+              from a 1200px window): the docked panel's background, as a card */}
           {!isLarger && (
-            <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+            <Box sx={{ bgcolor: "background.sidebar", borderRadius: 1 }}>
+              <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+            </Box>
           )}
         </Grid>
 
@@ -796,6 +801,7 @@ export function BudgetSettings() {
         >
           <StripedDataGrid
             layoutId="budgetConfig"
+            width={SETTINGS_TABLE_WIDTH}
             apiRef={apiRef}
             rows={tableData}
             columns={columns}
@@ -842,9 +848,12 @@ export function BudgetSettings() {
         </Grid>
       </Grid>
 
+      {/* Docked, it starts below the top bar (Theme/MainTheme.js); the extra
+          room on top keeps the getting-started bar off its heading */}
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
-        <MaterialToolbar />
-        <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+        <Box sx={{ pt: 2 }}>
+          <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+        </Box>
       </Drawer>
 
       {envelopeDialogRow !== undefined && (

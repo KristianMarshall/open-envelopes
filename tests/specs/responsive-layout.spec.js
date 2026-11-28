@@ -370,12 +370,17 @@ test.describe("top bar and toolbars", () => {
     });
   }
 
-  test("the vendors grid is as narrow as its columns", { tag: tagsFor("settings-vendors") }, async ({ page }) => {
-    await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-vendors"));
-    const gridWidth = await page.getByRole("grid").evaluate((element) => element.getBoundingClientRect().width);
-    // A name column of at most 350px, its actions and a scrollbar's room: at
-    // most the grid's narrowest (30rem, from 600px), not the page's width
-    expect(gridWidth).toBeLessThanOrEqual(482);
+  // Settings' three tables share one width (settingsTableWidth.js), so they
+  // line up from section to section; a narrower page shrinks them
+  test("Settings' tables have the same width", { tag: "@settings" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).width < 1536, "the tables shrink with a narrower page");
+    const widths = [];
+    for (const name of ["settings-budget", "settings-accounts", "settings-vendors"]) {
+      await openPage(page, PAGES.find((pageDef) => pageDef.name === name));
+      widths.push(Math.round((await page.getByRole("grid").boundingBox()).width));
+    }
+    // 830px less the table's 1px border on each side
+    expect(widths).toEqual([828, 828, 828]);
   });
 
   // A Settings table is the window's height less the top bar, MainLayout's
