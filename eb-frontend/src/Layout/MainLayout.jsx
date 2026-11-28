@@ -29,6 +29,7 @@ import AssistantHost from "../Assistant/AssistantHost";
 import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
+import { checkForNewVersion } from "../serviceWorker";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
@@ -130,10 +131,15 @@ export default function MainLayout() {
     // per row, and each revalidation re-runs every loader of the page
     let revalidateTimer;
     // Events may have been missed while the stream was down, so the undo
-    // history can no longer be trusted after a reconnect
+    // history can no longer be trusted after a reconnect. A reconnect is also
+    // how an update shows (the server restarts), so look for a new version of
+    // the app then: the snackbar offers it within seconds
     let hasOpened = false;
     eventSource.onopen = () => {
-      if (hasOpened) clearUndo();
+      if (hasOpened) {
+        clearUndo();
+        checkForNewVersion();
+      }
       hasOpened = true;
     };
     eventSource.onmessage = (event) => {

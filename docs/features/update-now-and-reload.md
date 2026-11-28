@@ -60,6 +60,10 @@ or says anything.
 - **Looking for a new version:**
   - every hour;
   - whenever the app comes back to the foreground (`visibilitychange`);
+  - when the event stream reconnects (`MainLayout`'s `onopen`): an update
+    restarts the server, so the snackbar shows within seconds of it
+    finishing, even on a page left open in front of you (added after the
+    user asked whether a refresh was needed);
   - once `GET /api/updates` (the main loader) reports a running version newer
     than this page's.
 - **nginx** (`eb-frontend/nginx.conf`): `Cache-Control: no-cache` on
