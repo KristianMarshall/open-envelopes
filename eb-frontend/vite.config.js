@@ -34,6 +34,12 @@ export default defineConfig(({ command, mode }) => {
         },
       }),
     ],
+    // virtual:pwa-register (src/serviceWorker.js) imports workbox-window
+    // lazily, which the dev server would otherwise find only on first use
+    // and re-bundle, failing that page's request for it
+    optimizeDeps: {
+      include: ["workbox-window"],
+    },
     resolve: {
       alias: {
         // The app imports MUI X through "#mui-x/..." (src/MuiX/)

@@ -1,4 +1,4 @@
-// "A new version of the app is ready" (plan: docs/plans/update-now-and-reload.md):
+// "A new version of the app is ready" (plan: docs/features/update-now-and-reload.md):
 // shown while a new service worker waits (serviceWorker.js), until Reload or
 // the close button. The app never reloads by itself, so it doesn't change
 // under the user. Closing hides it for this page load. Mounted once in

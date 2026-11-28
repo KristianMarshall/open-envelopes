@@ -1,5 +1,5 @@
 // The app's service worker (vite-plugin-pwa, registerType "prompt"; plan:
-// docs/plans/update-now-and-reload.md). A new version of the app installs in
+// docs/features/update-now-and-reload.md). A new version of the app installs in
 // the background and then waits: nothing reloads by itself. The snackbar
 // (Components/AppUpdateSnackbar.jsx) says one is ready and reloads when asked;
 // the Update now dialog (Components/Topbar/InstallUpdateDialog.jsx) does it

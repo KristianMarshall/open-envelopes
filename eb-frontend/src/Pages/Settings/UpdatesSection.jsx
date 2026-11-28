@@ -1,13 +1,18 @@
 // The "Updates and backups" section of Settings > Display, saved for the
 // whole install (GET/PATCH /api/updates, read by the main loader): the daily
 // update check, automatic updates at night (only while the updater container
-// reports), what the last update did and when the last backup ran (only
-// where a backup service reports). The lines' text is in updatesText.js.
-import { Alert, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
+// reports), Update now (InstallUpdateDialog.jsx, while the updater reports
+// and a newer version is out), what the last update did and when the last
+// backup ran (only where a backup service reports). The lines' text is in
+// updatesText.js.
+import { Alert, Box, Button, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
 import { useState } from "react";
 import { useRevalidator, useRouteLoaderData } from "react-router";
+import packageInfo from "../../../package.json";
+import InstallUpdateDialog from "../../Components/Topbar/InstallUpdateDialog";
 import { routeIds } from "../../Routes/routes";
 import { fetchWrapper } from "../../utils/api";
+import { isNewerVersion } from "../../utils/version";
 import { backupFailureText, backupText, lastUpdateText } from "./updatesText";
 
 const captionSx = { color: "text.secondary" };
@@ -55,6 +60,30 @@ function LastUpdate({ last }) {
   return <Alert severity={last.result === "rolled-back" ? "warning" : "error"}>{text}</Alert>;
 }
 
+// Shown while the newest version is newer than the one the updater says runs
+// (as the backend checks; this page's own when the install has no label)
+function InstallNow({ updates }) {
+  const [open, setOpen] = useState(false);
+  if (!isNewerVersion(updates.latest, updates.autoUpdate.running || packageInfo.version)) return null;
+  return (
+    <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+      <Typography variant="body2">Version {updates.latest} is available.</Typography>
+      <Box>
+        <Button variant="outlined" size="small" onClick={() => setOpen(true)}>
+          {updates.installing ? "Updating…" : "Update now"}
+        </Button>
+      </Box>
+      {open && (
+        <InstallUpdateDialog
+          version={updates.latest}
+          installing={updates.installing}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </Stack>
+  );
+}
+
 function LastBackup({ backup }) {
   const failure = backupFailureText(backup);
   if (failure) return <Alert severity="warning">{failure}</Alert>;
@@ -91,6 +120,7 @@ export default function UpdatesSection() {
             : "Turn on Check for updates first: that's how the server learns of a new version."}
         </SettingSwitch>
       )}
+      {autoUpdate && <InstallNow updates={updates} />}
       {autoUpdate && <LastUpdate last={autoUpdate.last} />}
       {backup && <LastBackup backup={backup} />}
     </Stack>

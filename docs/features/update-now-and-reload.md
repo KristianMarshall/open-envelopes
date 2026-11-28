@@ -1,6 +1,6 @@
 # A new version on the next refresh, and Update now
 
-**Status: building (v2.32.0)**
+**Status: built (v2.32.0)**
 
 Two problems, seen with v2.31.0's automatic update:
 

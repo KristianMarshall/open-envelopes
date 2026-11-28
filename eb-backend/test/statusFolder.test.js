@@ -25,7 +25,13 @@ test("without STATUS_DIR nothing is read or written", async (t) => {
   t.after(() => {
     if (previous !== undefined) process.env.STATUS_DIR = previous;
   });
-  assert.deepEqual(await readStatus(), { updater: null, update: null, backup: null, backupError: null });
+  assert.deepEqual(await readStatus(), {
+    updater: null,
+    update: null,
+    backup: null,
+    backupError: null,
+    failedVersions: [],
+  });
   await writeUpdateSettings({ autoUpdate: true, timeZone: "UTC", latest: "1.0.0" });
 });
 
@@ -33,11 +39,13 @@ test("reads the files the containers wrote, and a broken one counts as missing",
   const dir = withStatusDir(t);
   fs.writeFileSync(path.join(dir, "backup.json"), JSON.stringify({ time: TIME, file: "a.sql.gz", kept: 2 }));
   fs.writeFileSync(path.join(dir, "updater.json"), "{ not json");
+  fs.writeFileSync(path.join(dir, "failed-versions"), "2.30.0\nnot a version\n2.31.1\n");
   assert.deepEqual(await readStatus(), {
     updater: null,
     update: null,
     backup: { time: TIME, file: "a.sql.gz", kept: 2 },
     backupError: null,
+    failedVersions: ["2.30.0", "2.31.1"],
   });
 });
 
@@ -45,7 +53,7 @@ test("writes update-settings whole, leaving no temporary file", async (t) => {
   const dir = withStatusDir(t);
   await writeUpdateSettings({ autoUpdate: true, timeZone: "America/Toronto", latest: "2.29.0" });
   await writeUpdateSettings({ autoUpdate: false, timeZone: "America/Toronto", latest: null });
-  assert.equal(fs.readFileSync(path.join(dir, "update-settings"), "utf8"), "autoUpdate=0\ntimeZone=America/Toronto\nlatest=\n");
+  assert.equal(fs.readFileSync(path.join(dir, "update-settings"), "utf8"), "autoUpdate=0\ntimeZone=America/Toronto\nlatest=\ninstallNow=\n");
   assert.deepEqual(fs.readdirSync(dir), ["update-settings"]);
 });
 
