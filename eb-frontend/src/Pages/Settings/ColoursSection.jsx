@@ -101,7 +101,6 @@ export default function ColoursSection() {
         error={Boolean(problem)}
         helperText={problem ?? (swatch ? CUSTOM_HELP : `In use. ${CUSTOM_HELP}`)}
         inputRef={customRef}
-        sx={{ maxWidth: "12rem" }}
       />
       <TextField
         select
