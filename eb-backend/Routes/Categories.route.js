@@ -81,6 +81,14 @@ router
     })
   );
 
+// The getting-started checklist's starter envelopes, into a budget with none
+router.post(
+  "/starter",
+  asyncHandler(async (req, res) => {
+    res.send(await categoryTable.createStarterEnvelopes(req.eventSourceID));
+  })
+);
+
 router.get(
   "/balance",
   asyncHandler(async (req, res) => {

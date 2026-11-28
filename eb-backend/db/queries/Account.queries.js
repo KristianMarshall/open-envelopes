@@ -9,6 +9,7 @@ const {
   transactionWrapper,
 } = require("../db");
 const { DateTime } = require("luxon");
+const { starterAccountBodies } = require("../../utils/starterBudget");
 
 const accountTableName = "account";
 
@@ -204,16 +205,47 @@ async function reactivateAccount(
   return { ...result, insertId: accountID };
 }
 
+// Inserts a new account (from validateAccountPost) on a transactionWrapper's
+// connection, with its start transaction when it has a starting balance
+async function insertAccount(validated, triggeringSessionID, connection) {
+  const { startingBalance: balance, startingDate, ...account } = validated;
+  await assertNameFree(account.accountName, undefined, connection);
+  const insertResult = await tableInsert(
+    accountTableName,
+    account,
+    triggeringSessionID,
+    connection
+  ).catch((error) => {
+    throw nameTaken(error, account.accountName);
+  });
+  let startTransactionID = null;
+
+  if (balance) {
+    const startTransactionResult = await createStartTransaction(
+      balance,
+      insertResult.insertId,
+      startingDate,
+      triggeringSessionID,
+      connection
+    );
+    startTransactionID = startTransactionResult.insertId;
+    await tableUpdate(
+      accountTableName,
+      { accountID: insertResult.insertId, startTransactionID },
+      "accountID",
+      triggeringSessionID,
+      connection
+    );
+  }
+  return { ...insertResult, startTransactionID };
+}
+
 /**
  * Creates an account. A given accountID re-creates a deleted account under its
  * old ID (undoing a delete), so transactions that reference it stay valid.
  */
 async function createAccount(body, triggeringSessionID) {
   const account = validateAccountPost(body);
-  const balance = account.startingBalance;
-  const startingDate = account.startingDate;
-  delete account.startingBalance;
-  delete account.startingDate;
 
   let result;
   await transactionWrapper(async (connection) => {
@@ -237,37 +269,48 @@ async function createAccount(body, triggeringSessionID) {
         return;
       }
     }
-    await assertNameFree(account.accountName, undefined, connection);
-    const insertResult = await tableInsert(
-      accountTableName,
-      account,
-      triggeringSessionID,
-      connection
-    ).catch((error) => {
-      throw nameTaken(error, account.accountName);
-    });
-    let startTransactionID = null;
-
-    if (balance) {
-      const startTransactionResult = await createStartTransaction(
-        balance,
-        insertResult.insertId,
-        startingDate,
-        triggeringSessionID,
-        connection
-      );
-      startTransactionID = startTransactionResult.insertId;
-      await tableUpdate(
-        accountTableName,
-        { accountID: insertResult.insertId, startTransactionID },
-        "accountID",
-        triggeringSessionID,
-        connection
-      );
-    }
-    result = { ...insertResult, startTransactionID };
+    result = await insertAccount(account, triggeringSessionID, connection);
   });
   return result;
+}
+
+/**
+ * Adds the starter accounts (utils/starterBudget.js) as `POST /api/account`
+ * would, all in one transaction. Only into a budget with no account (an
+ * ended one doesn't count).
+ *
+ * @param {string} today - the user's local date (`localToday`), their start
+ * @returns {Promise<object[]>} the accounts as saved
+ * @throws {ApiError} 400 when the budget already has an account
+ */
+async function createStarterAccounts(today, triggeringSessionID) {
+  const accounts = starterAccountBodies(today).map(validateAccountPost);
+  let saved;
+  await transactionWrapper(async (connection) => {
+    const [{ found }] = await querySql(
+      `SELECT EXISTS (
+         SELECT 1 FROM ${accountTableName} WHERE endTransactionID IS NULL
+       ) AS found;`,
+      [],
+      connection
+    );
+    if (found) throw new ApiError(400, "The budget already has accounts.");
+    const ids = [];
+    for (const account of accounts) {
+      const { insertId } = await insertAccount(
+        account,
+        triggeringSessionID,
+        connection
+      );
+      ids.push(insertId);
+    }
+    saved = await querySql(
+      `SELECT * FROM ${accountTableName} WHERE accountID IN (?) ORDER BY accountID;`,
+      [ids],
+      connection
+    );
+  });
+  return saved;
 }
 
 // What the PATCH route calls: only whitelisted, validated fields get through
@@ -460,6 +503,7 @@ module.exports = {
   getAccountBalance,
   getSettings,
   createAccount,
+  createStarterAccounts,
   updateAccount,
   deleteAccount,
 };
