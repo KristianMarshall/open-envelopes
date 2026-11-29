@@ -779,21 +779,19 @@ export function BudgetSettings() {
 
   return (
     <>
+      {/* A narrower page has the pay above the table, in a box as wide as
+          it, outside the table's Grid so its To Allocate strip can stick
+          while the whole page scrolls; a wider one has it docked on the right
+          (the Drawer below), and the table leaves it room. Both go by the
+          page's width, not the window's */}
+      {!isLarger && (
+        <BudgetSettingsSidebar
+          tableData={sidebarRows}
+          savePay={savePay}
+          inline
+        />
+      )}
       <Grid container spacing={2}>
-        {/* A narrower page has the pay above the table, in a box as wide
-            as it; a wider one has it docked on the right (the Drawer below),
-            and the table leaves it room. Both go by the page's width, not
-            the window's */}
-        {!isLarger && (
-          <Grid size={12}>
-            <BudgetSettingsSidebar
-              tableData={sidebarRows}
-              savePay={savePay}
-              inline
-            />
-          </Grid>
-        )}
-
         <Grid
           size={isLarger ? 9 : 12}
           onMouseDownCapture={(event) =>

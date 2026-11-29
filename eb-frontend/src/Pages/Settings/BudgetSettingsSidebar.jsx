@@ -56,82 +56,128 @@ function PaySettings({ tableData, savePay, inline }) {
   );
   const toAllocate = monthlyIncome - totalBudgeted;
 
-  // Docked: one column. Above the table (inline): a bordered box as wide as
-  // the table, with the totals on the left and the fields on the right from
-  // 600px (one column on a phone)
+  const toAllocateAmount = (
+    <Typography
+      variant="h6"
+      sx={{
+        color: getCurrencyColour(toAllocate),
+        fontWeight: "bold",
+      }}
+    >
+      {currencyFormatter.format(toAllocate)}
+    </Typography>
+  );
+
+  // Docked: one column. Above the table (inline): To Allocate in a strip that
+  // sticks under the top bar while the page scrolls (ToAllocateBar), then a
+  // bordered box as wide as the table, with Monthly Income on the left and
+  // the fields on the right from 600px (one column on a phone)
   const Panel = inline ? InlinePanel : DockedPanel;
 
   return (
-    <Panel>
-      <Box>
-        <Typography variant="h5">To Allocate in Budget</Typography>
-        <Typography
-          variant="h6"
-          sx={{
-            color: getCurrencyColour(toAllocate),
-            fontWeight: "bold",
-          }}
-        >
-          {currencyFormatter.format(toAllocate)}
-        </Typography>
-      </Box>
-      <div>
-        <Typography variant="h5">Monthly Income</Typography>
-        <Typography
-          variant="h6"
-          onMouseDown={insertOnMouseDown("INCOME()")}
-          sx={{
-            color: getCurrencyColour(monthlyIncome),
-            fontWeight: "bold",
-          }}
-        >
-          {currencyFormatter.format(monthlyIncome)}
-        </Typography>
-      </div>
+    <>
+      {inline && <ToAllocateBar>{toAllocateAmount}</ToAllocateBar>}
+      <Panel>
+        {!inline && (
+          <Box>
+            <Typography variant="h5">To Allocate in Budget</Typography>
+            {toAllocateAmount}
+          </Box>
+        )}
+        <Box sx={{ gridRow: { sm: "span 2" } }}>
+          <Typography variant="h5">Monthly Income</Typography>
+          <Typography
+            variant="h6"
+            onMouseDown={insertOnMouseDown("INCOME()")}
+            sx={{
+              color: getCurrencyColour(monthlyIncome),
+              fontWeight: "bold",
+            }}
+          >
+            {currencyFormatter.format(monthlyIncome)}
+          </Typography>
+        </Box>
 
-      <TextField
-        id="pay-amount"
-        label="Avg Paycheque"
-        variant="filled"
-        onMouseDown={insertOnMouseDown("PAYCHECK()")}
-        fullWidth
-        value={paychequeInput}
-        onChange={(e) => setPaychequeInput(e.target.value)}
-        onBlur={(e) => savePay({ categoryBudget: e.target.value })}
-        slotProps={{
-          input: {
-            startAdornment: <InputAdornment position="start">$</InputAdornment>,
-          },
-          htmlInput: {
-            type: "number",
-            inputMode: "numeric",
-          },
-        }}
-      />
-      <FormControl variant="filled" fullWidth>
-        <InputLabel id="frequency-select-label">Frequency</InputLabel>
-        <Select
-          labelId="frequency-select-label"
-          id="frequency-select"
-          value={frequencyInput}
+        <TextField
+          id="pay-amount"
+          label="Avg Paycheque"
+          variant="filled"
+          onMouseDown={insertOnMouseDown("PAYCHECK()")}
           fullWidth
-          onChange={(e) => {
-            setFrequencyInput(e.target.value);
-            savePay({
-              timeOpID: timeOptions.find(
-                (option) => option.timeOpLength === e.target.value,
-              ).timeOpID,
-            });
+          value={paychequeInput}
+          onChange={(e) => setPaychequeInput(e.target.value)}
+          onBlur={(e) => savePay({ categoryBudget: e.target.value })}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">$</InputAdornment>
+              ),
+            },
+            htmlInput: {
+              type: "number",
+              inputMode: "numeric",
+            },
           }}
-        >
-          {timeOptions.map((option) => (
-            <MenuItem key={option.timeOpID} value={option.timeOpLength}>
-              {option.timeOpName}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-    </Panel>
+        />
+        <FormControl variant="filled" fullWidth>
+          <InputLabel id="frequency-select-label">Frequency</InputLabel>
+          <Select
+            labelId="frequency-select-label"
+            id="frequency-select"
+            value={frequencyInput}
+            fullWidth
+            onChange={(e) => {
+              setFrequencyInput(e.target.value);
+              savePay({
+                timeOpID: timeOptions.find(
+                  (option) => option.timeOpLength === e.target.value,
+                ).timeOpID,
+              });
+            }}
+          >
+            {timeOptions.map((option) => (
+              <MenuItem key={option.timeOpID} value={option.timeOpLength}>
+                {option.timeOpName}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      </Panel>
+    </>
+  );
+}
+
+// What's left to budget, above the pay box, sticking just under the top bar
+// (56px on a phone, 64px from 600px) as the page scrolls, so it stays in
+// view while the envelopes' budgets are filled in. It's a sibling of the
+// box and the table (BudgetSettings renders the pay outside the table's
+// Grid), since a sticky element only sticks within its parent.
+function ToAllocateBar({ children }) {
+  return (
+    <Box
+      sx={{
+        position: "sticky",
+        top: { xs: 56, sm: 64 },
+        // Over the table's rows as they scroll under it
+        zIndex: 3,
+        width: SETTINGS_TABLE_WIDTH,
+        maxWidth: "100%",
+        display: "flex",
+        alignItems: "baseline",
+        justifyContent: "space-between",
+        gap: 2,
+        py: 1,
+        mb: 1,
+        bgcolor: "background.default",
+        borderBottom: 1,
+        borderColor: "divider",
+      }}
+    >
+      <Typography variant="subtitle1" component="h3">
+        To Allocate in Budget
+      </Typography>
+      {children}
+    </Box>
   );
 }
 
@@ -151,6 +197,7 @@ function InlinePanel({ children }) {
         width: SETTINGS_TABLE_WIDTH,
         maxWidth: "100%",
         p: 2,
+        mb: 2,
         display: "grid",
         gap: 2,
         alignItems: "center",

@@ -172,8 +172,8 @@ function measureLayout() {
   return {
     viewportWidth,
     documentWidth: doc.scrollWidth,
-    // <main> scrolls on its own (overflow: auto), so content wider than the
-    // screen could hide in there without the document ever scrolling
+    // <main> clips what is wider than it (overflow-x: clip), so content wider
+    // than the screen could hide in there without the document ever scrolling
     mainWidth: main?.clientWidth ?? 0,
     mainScrollWidth: main?.scrollWidth ?? 0,
     offenders: offenders.slice(0, 6),

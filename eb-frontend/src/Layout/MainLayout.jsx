@@ -210,7 +210,11 @@ export default function MainLayout() {
             <Box
               component="main"
               ref={mainRef}
-              sx={{ flexGrow: 1, px: { xs: 2, sm: 3 }, overflow: "auto" }}
+              // Clips what is wider than the page rather than scrolling it
+              // (overflow: auto made <main> a scroll container that never
+              // scrolled, as the document does, so nothing in a page could be
+              // sticky); minWidth lets it shrink below its widest content
+              sx={{ flexGrow: 1, minWidth: 0, px: { xs: 2, sm: 3 }, overflowX: "clip" }}
             >
               <Container maxWidth={fullWidth ? false : "xl"} disableGutters>
                 <Toolbar />

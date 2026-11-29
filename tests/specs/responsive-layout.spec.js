@@ -91,8 +91,8 @@ for (const pageDef of PAGES) {
       layout.documentWidth,
       `the page is wider than the ${layout.viewportWidth}px screen (${wideElements})`,
     ).toBeLessThanOrEqual(layout.viewportWidth);
-    // <main> scrolls on its own (overflow: auto), so content wider than the
-    // screen could hide in there without the document ever scrolling.
+    // <main> clips what is wider than it (overflow-x: clip), so content wider
+    // than the screen could hide in there without the document ever scrolling.
     // Allow a pixel for fractional widths.
     expect(
       layout.mainScrollWidth,
@@ -381,6 +381,27 @@ test.describe("top bar and toolbars", () => {
     }
     // 830px less the table's 1px border on each side
     expect(widths).toEqual([828, 828, 828]);
+  });
+
+  // With the pay above the table, To Allocate sticks under the top bar, so it
+  // stays in view while the envelopes are filled in further down
+  test("Budget Config's To Allocate stays in view as the page scrolls", { tag: tagsFor("settings-budget") }, async ({ page }) => {
+    // Shorter than the screen, so the seed's few envelopes make the page scroll
+    await page.setViewportSize({ width: page.viewportSize().width, height: 600 });
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "settings-budget"));
+    const toAllocate = page.getByRole("heading", { name: "To Allocate in Budget" }).filter({ visible: true });
+    const grid = await page.getByRole("grid").boundingBox();
+    test.skip((await toAllocate.boundingBox()).x >= grid.x + grid.width, "the pay panel is docked beside the table");
+    await page.evaluate(() => {
+      for (const element of [document.scrollingElement, document.querySelector("main")])
+        element.scrollTop = element.scrollHeight;
+    });
+    const topBar = await page.getByRole("banner").boundingBox();
+    await expect(async () => {
+      const heading = await toAllocate.boundingBox();
+      expect(heading.y).toBeGreaterThanOrEqual(topBar.y + topBar.height);
+      expect(heading.y).toBeLessThan(topBar.y + topBar.height + 40);
+    }).toPass();
   });
 
   // A Settings table is the window's height less the top bar, MainLayout's
