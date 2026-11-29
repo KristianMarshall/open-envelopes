@@ -1,5 +1,5 @@
-// The getting-started checklist, shown in the top bar's "?" popper
-// (Components/Topbar/GettingStartedButton.jsx): four steps that tick
+// The getting-started checklist, opened from the button in the bottom-right
+// corner (GettingStartedFab.jsx): four steps that tick
 // themselves off from the data (gettingStartedSteps.js), the first one not
 // done open with its text and buttons. Under every step's title, where it is
 // done ("Settings › Accounts") links there. The accounts and envelopes steps
@@ -137,8 +137,8 @@ export default function GettingStarted({ progress, onAdded, onFollow, onClose, o
             variant="outlined"
             size="small"
             onClick={() => {
-              // The panel's empty chat offers "Set up my budget" first. The
-              // checklist would sit over the panel's top, so it closes
+              // The panel's empty chat offers "Set up my budget" first; the
+              // checklist closes, so the chat has the user's attention
               onClose();
               setAssistantOpen(true);
             }}

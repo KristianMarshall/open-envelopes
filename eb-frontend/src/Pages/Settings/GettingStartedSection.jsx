@@ -21,7 +21,7 @@ export default function GettingStartedSection() {
         Getting started checklist
       </Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        Hidden on this device. It comes back as the ? in the top bar while
+        Hidden on this device. It comes back in the bottom-right corner while
         steps of your setup are left.
       </Typography>
       <Button variant="outlined" onClick={() => setHiddenHere(false)}>

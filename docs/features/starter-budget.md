@@ -95,6 +95,17 @@ now shrinks an open checklist to a one-line bar under the "?" ("Getting
 started · 1 of 4"); a click on the bar opens it again, and the bar flashes
 when a step ticks off. On a phone it closes instead.
 
+The bar still jumped and flashed on every page change, so from v2.32.3 (29
+Nov 2026) the "?" and the bar are gone: the checklist opens from a button in
+the bottom-right corner ("Getting started · 1 of 4"; round with the steps
+left as a badge on a phone), growing out of it. In the corner it covers
+little, so it stays open while moving between pages and the user closes it;
+on a phone following a link or changing page still closes it. The button
+pulses when a step ticks off, sits left of the assistant's drawer, and adds
+room at the end of the page so a grid's paging scrolls clear of it. Budget
+Config's docked pay panel went back to the top. The rest of this doc says
+"?" where the button is meant now.
+
 Also from that try: the starter sets ticked their steps off at $0, so the
 accounts step is now done once an account has money in it (`hasBalance`) and
 the envelopes step once an envelope has an amount (`hasBudgets`); until then

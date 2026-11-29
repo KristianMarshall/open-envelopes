@@ -24,17 +24,17 @@ same total; the envelopes only say what the money is *for*.
 
    ![Registering on a new install](images/register.png)
 
-   Your budget then opens with a **Getting started** checklist: the **?** in
-   the top bar, with a dot while steps are left. It lists the steps below,
-   ticks each one off by itself once it's done, and opens the next one with
+   Your budget then opens with a **Getting started** checklist above a
+   button in the bottom-right corner ("Getting started · 1 of 4"; round, with
+   the steps left, on a phone). It lists the steps below, ticks each one off
+   by itself once it's done (the button pulses), and opens the next one with
    its buttons. Under each step, where it's done (Settings › Accounts, ...)
-   is a link that takes you there. When you move to another page it shrinks to a
-   small "Getting started · 1 of 4" bar under the **?**, out of the way of
-   what you're filling in; click the bar to open it again (on a phone it
-   closes instead; the **?** opens it again). It
-   opens by itself the first time on each device; **Hide this** puts it away
-   on this device after asking (Settings › Display and updates has **Show it
-   again**), and once every step is done the **?** goes away.
+   is a link that takes you there. The checklist stays open while you move
+   between pages; close it with its **×** or the button, which opens it
+   again (on a phone it closes when you follow a link). It opens by itself
+   the first time on each device; **Hide this** puts it away on this device
+   after asking (Settings › Display and updates has **Show it again**), and
+   once every step is done the button goes away.
 
 2. **Add your accounts** in Settings > Accounts, each with its balance today
    as the starting balance. That money goes to Available to Budget. The

@@ -852,10 +852,9 @@ export function BudgetSettings() {
         </Grid>
       </Grid>
 
-      {/* Docked, it starts below the top bar (Theme/MainTheme.js); the extra
-          room on top keeps the getting-started bar off its heading */}
+      {/* Docked, it starts below the top bar (Theme/MainTheme.js) */}
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
-        <Box sx={{ p: 2, pt: 4 }}>
+        <Box sx={{ p: 2 }}>
           <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
         </Box>
       </Drawer>

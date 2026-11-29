@@ -1,5 +1,5 @@
-// Which getting-started steps are done, which one is open and whether the top
-// bar's "?" shows. Pure: GettingStartedButton and GettingStarted read it with
+// Which getting-started steps are done, which one is open and whether the
+// getting-started button shows. Pure: GettingStartedFab and GettingStarted read it with
 // the main layout loader's `setupProgress` (GET /api/setup-progress, null
 // when it couldn't be read).
 
@@ -38,7 +38,7 @@ export function gettingStartedSteps(progress) {
 }
 
 /**
- * Whether the "?" shows: while a step is left, unless the user hid the
+ * Whether the button shows: while a step is left, unless the user hid the
  * checklist on this device. While the checklist is open it stays, so the
  * last step's "You're set up" can be read and closed.
  */

@@ -27,6 +27,7 @@ import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
 import AssistantHost from "../Assistant/AssistantHost";
 import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
+import GettingStartedFab from "../Components/GettingStarted/GettingStartedFab";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 import { checkForNewVersion } from "../serviceWorker";
@@ -218,6 +219,8 @@ export default function MainLayout() {
                 <Box sx={{ pt: { xs: 1, sm: 2 }, pb: { xs: 2, sm: 3 } }}>
                   <Outlet />
                 </Box>
+                {/* After the page, so it sits over its docked panels */}
+                <GettingStartedFab />
               </Container>
             </Box>
             {assistantEnabled && <AssistantHost />}

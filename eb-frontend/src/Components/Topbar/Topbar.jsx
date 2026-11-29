@@ -21,7 +21,6 @@ import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
 import UpdateNotice from "./UpdateNotice";
-import GettingStartedButton from "./GettingStartedButton";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
 function TopBar({ setSidebarOpen, sidebarOpen }) {
@@ -89,7 +88,6 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             <UpdateNotice />
           </Typography>
           <UndoTopBarButtons />
-          <GettingStartedButton />
           <AssistantButton />
           <IconButton
             color="inherit"

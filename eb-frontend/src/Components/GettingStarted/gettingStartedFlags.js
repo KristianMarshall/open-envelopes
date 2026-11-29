@@ -1,10 +1,10 @@
 // The getting-started checklist's two per-device flags: whether it has opened
 // by itself here once, and whether "Hide this" hid it here. Kept in
 // localStorage; a module value stands in when storage is missing or blocked
-// (a private window), so the flags still work until a reload. The top bar's
-// "?" (Components/Topbar/GettingStartedButton.jsx) and Settings > Display
+// (a private window), so the flags still work until a reload. The
+// getting-started button (GettingStartedFab.jsx) and Settings > Display
 // ("Show it again", GettingStartedSection.jsx) read the hidden flag through
-// `useHiddenHere`, so bringing it back shows the "?" at once.
+// `useHiddenHere`, so bringing it back shows the button at once.
 import { useSyncExternalStore } from "react";
 
 const OPENED_KEY = "gettingStarted:opened";

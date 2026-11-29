@@ -597,7 +597,7 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
   ).toBeHidden();
 });
 
-// The getting-started checklist (the top bar's "?"). The seed is a set-up
+// The getting-started checklist (the button in the bottom-right corner). The seed is a set-up
 // budget, so it never shows by itself: these answer GET /api/setup-progress
 // as an unfinished budget's would, and the starter POSTs with made-up rows
 // (their real inserts are the backend's unit tests). Nothing is saved, so
@@ -615,22 +615,20 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   const WITH_ACCOUNTS = { hasAccount: true, hasBalance: true };
   const WITH_ENVELOPES = { hasEnvelopes: true, hasBudgets: true };
   const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
-  // Exact: the checklist's "Close getting started" matches too otherwise
-  const helpButton = (page) => page.getByRole("button", { name: "Getting started", exact: true });
+  // The button in the bottom-right corner that opens and closes it
+  const fab = (page) => page.getByRole("button", { name: /^Getting started, \d of 4 done$/ });
   // Answers the progress from `state.progress`, which a test may change
   const answerProgress = async (page, progress) => {
     const state = { progress };
     await page.route("**/api/setup-progress", (route) => route.fulfill({ json: state.progress }));
     return state;
   };
-  // The checklist shrunk to one line under the "?" on another page
-  const bar = (page) => page.getByRole("button", { name: /^Open getting started, \d of 4 done$/ });
   const undoTooltip = async (page) => {
     await page.getByRole("button", { name: "Undo" }).hover();
     return page.getByRole("tooltip");
   };
 
-  test("opens by itself once, shrinks to a bar on another page, and the ? opens it again", async ({ page }) => {
+  test("opens by itself once, stays open on other pages, and the button opens and closes it", async ({ page }) => {
     await answerProgress(page, NEW_BUDGET);
     await page.goto("/");
     await expect(checklist(page)).toBeVisible();
@@ -638,30 +636,28 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(checklist(page).getByRole("button", { name: "Add starter accounts" })).toBeVisible();
     // Only the open step shows its buttons
     await expect(checklist(page).getByRole("button", { name: "Add starter envelopes" })).toHaveCount(0);
+    await expect(fab(page)).toHaveAccessibleName("Getting started, 0 of 4 done");
+    await expect(fab(page)).toHaveAttribute("aria-expanded", "true");
 
-    // Its own link shrinks it to a bar out of the page's way; a click opens it
+    // It sits in a corner, so it stays open on the page its link opens, and
+    // on the pages the menu opens
     await checklist(page).getByRole("link", { name: "Add my own" }).click();
     await expect(page).toHaveURL(/\/settings\/accounts$/);
-    await expect(checklist(page)).toBeHidden();
-    await expect(bar(page)).toHaveAccessibleName("Open getting started, 0 of 4 done");
-    await bar(page).click();
     await expect(checklist(page)).toBeVisible();
-    // So does moving through the menu
     await page.getByRole("link", { name: "Transactions" }).first().click();
     await expect(page).toHaveURL(/\/transactions$/);
-    await expect(checklist(page)).toBeHidden();
-    await expect(bar(page)).toBeVisible();
-    await bar(page).click();
+    await expect(checklist(page)).toBeVisible();
 
     await checklist(page).getByRole("button", { name: "Close getting started" }).click();
     await expect(checklist(page)).toBeHidden();
-    // Once per device: after a reload only the "?" shows
+    await expect(fab(page)).toHaveAttribute("aria-expanded", "false");
+    // Once per device: after a reload only the button shows
     await page.reload();
-    await expect(helpButton(page)).toBeVisible();
+    await expect(fab(page)).toBeVisible();
     await expect(checklist(page)).toBeHidden();
-    await helpButton(page).click();
+    await fab(page).click();
     await expect(checklist(page)).toBeVisible();
-    await helpButton(page).click();
+    await fab(page).click();
     await expect(checklist(page)).toBeHidden();
   });
 
@@ -688,16 +684,11 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     await expect(page).toHaveURL(/\/settings\/accounts$/);
     expect(sent).toEqual({ today: "2022-12-20" });
-    // The checklist shrinks to its bar there, so the snackbar says what next;
-    // the step ticks off from the progress, and the next one (the pay) opens
-    // $0 accounts start the step but don't finish it: it now says what's left,
-    // without the starter buttons
+    // The snackbar says what next. $0 accounts start the step but don't
+    // finish it: it now says what's left, without the starter buttons
     await expect(page.getByRole("alert").filter({ hasText: /Added 3 accounts at \$0/ })).toBeVisible();
-    // The address changes before the page is drawn; a click on the bar in
-    // between would be undone by the page change
     await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
-    await expect(bar(page)).toHaveAccessibleName("Open getting started, 0 of 4 done");
-    await bar(page).click();
+    await expect(fab(page)).toHaveAccessibleName("Getting started, 0 of 4 done");
     await expect(checklist(page).getByText(/balance today in Starting Balance/)).toBeVisible();
     await expect(checklist(page).getByRole("button", { name: "Add starter accounts" })).toHaveCount(0);
     await expect(await undoTooltip(page)).toHaveText("Undo add 3 accounts");
@@ -731,8 +722,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     // $0 envelopes start the step; it's done once one has an amount
     await expect(page.getByRole("alert").filter({ hasText: /Added the starter envelopes at \$0/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Budget Config" })).toBeVisible();
-    await expect(bar(page)).toHaveAccessibleName("Open getting started, 2 of 4 done");
-    await bar(page).click();
+    await expect(fab(page)).toHaveAccessibleName("Getting started, 2 of 4 done");
     await expect(checklist(page).getByText(/Give each envelope its amount in the Budget column/)).toBeVisible();
     await expect(checklist(page).getByRole("button", { name: "Add starter envelopes" })).toHaveCount(0);
     await expect(await undoTooltip(page)).toHaveText("Undo add starter envelopes");
@@ -749,12 +739,17 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await checklist(page).getByRole("button", { name: "Set up with the assistant" }).click();
     const panel = page.getByRole("complementary", { name: "Assistant" });
     await expect(panel).toBeVisible();
-    // The checklist would cover the panel's top, so it closes
+    // The checklist closes, and its button moves left of the drawer
     await expect(checklist(page)).toBeHidden();
     await expect(panel.getByRole("button", { name: "Set up my budget" })).toBeVisible();
+    await expect(async () => {
+      const button = await fab(page).boundingBox();
+      const drawer = await panel.boundingBox();
+      expect(button.x + button.width).toBeLessThanOrEqual(drawer.x);
+    }).toPass();
   });
 
-  test("Hide this asks first, hides the ? on this device, and Settings brings it back", async ({ page }) => {
+  test("Hide this asks first, hides the button on this device, and Settings brings it back", async ({ page }) => {
     await answerProgress(page, NEW_BUDGET);
     await page.goto("/");
     await checklist(page).getByRole("button", { name: "Hide this" }).click();
@@ -764,22 +759,22 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await checklist(page).getByRole("button", { name: "Hide this" }).click();
     await checklist(page).getByRole("button", { name: "Hide it" }).click();
     await expect(checklist(page)).toBeHidden();
-    await expect(helpButton(page)).toHaveCount(0);
+    await expect(fab(page)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-    await expect(helpButton(page)).toHaveCount(0);
+    await expect(fab(page)).toHaveCount(0);
 
     await page.goto("/settings/display");
     const section = page.getByRole("region", { name: "Getting started checklist" });
     await section.getByRole("button", { name: "Show it again" }).click();
     await expect(section).toHaveCount(0);
-    await expect(helpButton(page)).toBeVisible();
+    await expect(fab(page)).toBeVisible();
   });
 
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 480, height: 1120 } });
 
-    test("following a link closes the checklist; the ? opens it again", async ({ page }) => {
+    test("following a link closes the checklist; the button opens it again", async ({ page }) => {
       await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, ...WITH_ENVELOPES });
       await page.goto("/");
       await expect(checklist(page)).toContainText("2 of 4 done");
@@ -789,7 +784,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await checklist(page).getByRole("link", { name: "Settings › Accounts" }).click();
       await expect(page).toHaveURL(/\/settings\/accounts$/);
       await expect(checklist(page)).toBeHidden();
-      await helpButton(page).click();
+      await fab(page).click();
       await expect(checklist(page)).toBeVisible();
     });
   });

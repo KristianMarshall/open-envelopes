@@ -200,8 +200,8 @@ test.describe("dark mode in a user's colours", () => {
   });
 });
 
-// The getting-started checklist in the dark scheme's grey top bar, which its
-// surface must stand out from (desktop only: the same popper everywhere)
+// The getting-started checklist and its button in the dark scheme (desktop
+// only: the same checklist everywhere)
 test.describe("dark mode, default colours", () => {
   test.use({ colorScheme: "dark" });
   test("getting started checklist", { tag: "@getting-started" }, async ({ page }, testInfo) => {
@@ -320,16 +320,22 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
 
-  // Its link to Budget Config shrinks it to a bar clear of the pay fields
-  // (on a phone it closes instead)
+  // Its link to Budget Config: it stays open in its corner, clear of the
+  // pay fields; on a phone it closes, leaving its round button
   await checklist.getByRole("link", { name: "Settings › Budget Config" }).first().click();
   await expect(page).toHaveURL(/\/settings\/budget$/);
-  await expect(checklist).toBeHidden();
-  if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) {
-    await expect(page.getByRole("button", { name: /^Open getting started/ })).toBeVisible();
-    await page.mouse.move(0, 0);
-    await expectScreenshot(page, testInfo, "getting-started-bar");
+  await expect(page.getByRole("heading", { name: "Budget Config" })).toBeVisible();
+  if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) await expect(checklist).toBeVisible();
+  else {
+    await expect(checklist).toBeHidden();
+    // Scrolled to the end, the page's paging clears the button
+    await page.evaluate(() => {
+      for (const element of [document.scrollingElement, document.querySelector("main")])
+        element.scrollTop = element.scrollHeight;
+    });
   }
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-budget-config");
 });
 
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
