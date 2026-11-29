@@ -6,11 +6,13 @@
 // closes it again. It stays open while the user moves between pages; on a
 // phone, where it covers the page, following a link or moving to another
 // page closes it. The button pulses when a step ticks off. It sits left of
-// the assistant's drawer, and adds room at the end of the page (it's mounted
-// after the page, in MainLayout's <main>), so a page scrolled to its end, a
-// grid's paging included, clears it. It opens by itself the first time it shows on this
-// device, and "Hide this" hides it on this device (both in localStorage,
-// gettingStartedFlags.js; Settings > Display brings it back).
+// the assistant's drawer. On a phone, where pages scroll, it adds room at the
+// end of the page (it's mounted after the page, in MainLayout's <main>), so a
+// page scrolled to its end, a grid's paging included, clears it; wider pages
+// whose table fills the window would scroll for it. It opens by itself the
+// first time it shows on this device, and "Hide this" hides it on this device
+// (both in localStorage, gettingStartedFlags.js; Settings > Display brings it
+// back).
 import { Checklist } from "@mui/icons-material";
 import {
   Badge,
@@ -89,16 +91,17 @@ export default function GettingStartedFab() {
   if (!showsGettingStarted(setupProgress, { hidden, open })) return null;
   const progressText = `${doneCount} of ${steps.length}`;
   const stepsLeft = steps.length - doneCount;
-  const gap = { xs: 2, sm: 3 };
 
   return (
     <>
-      {/* The button's height and gap, less the page's own bottom padding */}
-      <Box sx={{ height: { xs: 56, sm: 48 } }} />
+      {/* On a phone: the button's height and gap, less the page's own
+          bottom padding */}
+      <Box sx={{ height: 56, display: { sm: "none" } }} />
       <Box
         sx={{
           position: "fixed",
-          bottom: gap,
+          // In pixels: positions don't take spacing units
+          bottom: { xs: 16, sm: 24 },
           // Left of the assistant's drawer, which is at the window's edge
           right: { xs: 16, sm: 24 + assistantWidth },
           // Over the page and the panels docked beside it; the drawers that

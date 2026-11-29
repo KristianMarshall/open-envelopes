@@ -334,6 +334,16 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
         element.scrollTop = element.scrollHeight;
     });
   }
+  // The button adds no room at the end of a wider page, so Budget Config,
+  // whose table fills the window beside the docked pay, doesn't scroll
+  if (deviceOf(testInfo).name === "desktop") {
+    const scrolls = await page.evaluate(() =>
+      [document.scrollingElement, document.querySelector("main")].some(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    );
+    expect(scrolls).toBe(false);
+  }
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started-budget-config");
 });

@@ -101,8 +101,8 @@ the bottom-right corner ("Getting started · 1 of 4"; round with the steps
 left as a badge on a phone), growing out of it. In the corner it covers
 little, so it stays open while moving between pages and the user closes it;
 on a phone following a link or changing page still closes it. The button
-pulses when a step ticks off, sits left of the assistant's drawer, and adds
-room at the end of the page so a grid's paging scrolls clear of it. Budget
+pulses when a step ticks off, sits left of the assistant's drawer, and on a phone
+adds room at the end of the page so a grid's paging scrolls clear of it. Budget
 Config's docked pay panel went back to the top. The rest of this doc says
 "?" where the button is meant now.
 
