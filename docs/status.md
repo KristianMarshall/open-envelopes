@@ -11,11 +11,12 @@ Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Getting started: "You're set up" and optional next steps** (transactions, net worth, investments, each skippable; about a day, open questions in the plan). [plan](plans/getting-started-next-steps.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
 
-- **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started "?" could then stay as a help menu. Noted in [starter budget](features/starter-budget.md).
+- **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
 - **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
 - **Predicted envelope balance at end of month based on spending/saving.** The system will use the user's spending and saving patterns to predict their envelope balance at the end of the month. or potentially future months, with a chart showing the prediction and the actual balance.
