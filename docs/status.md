@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-29 (v2.32.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -34,6 +34,7 @@ Last updated 2026-11-29 (v2.32.1). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.32.2       | Getting started polish: each step links to where it's done, the checklist shrinks to a bar on another page, steps count as done only with money and budgets, Hide this asks and Settings > Display can show it again; Settings' tables one width, Budget Config's pay above the table or docked; docked panels start below the top bar | [starter budget](features/starter-budget.md) |
 | 2.32.1       | Reload on the new-version snackbar works on a page opened with a hard refresh | [update now and reload](features/update-now-and-reload.md) |
 | 2.32.0       | A new version of the app shows as a snackbar ("A new version of the app is ready", Reload) instead of needing a second refresh; Update now installs a new version at once from the top bar or Settings (the updater checks every 30 seconds) | [update now and reload](features/update-now-and-reload.md) |
 | 2.31.0       | Getting started: a "?" in the top bar opens a checklist (accounts, pay, envelopes, Got Paid) that ticks itself off, with starter accounts and $0 starter envelopes, each one undo step | [starter budget](features/starter-budget.md) |
