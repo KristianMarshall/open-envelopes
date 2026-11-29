@@ -55,7 +55,7 @@ function PaySettings({ tableData, savePay }) {
   const toAllocate = monthlyIncome - totalBudgeted;
 
   return (
-    <Stack spacing={2} sx={{ p: 2, maxWidth: "25rem" }}>
+    <Stack spacing={2} sx={{ maxWidth: "25rem" }}>
       <Box>
         <Typography variant="h5">To Allocate in Budget</Typography>
         <Typography

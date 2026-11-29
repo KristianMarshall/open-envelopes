@@ -779,19 +779,18 @@ export function BudgetSettings() {
 
   return (
     <>
-      <Grid container spacing={2} direction={"row-reverse"}>
-        <Grid size={{ xs: 12, lg: 3 }}>
-          {/* In the page (a narrower page: above the table, or beside it
-              from a 1200px window): the docked panel's background, as a card */}
-          {!isLarger && (
-            <Box sx={{ bgcolor: "background.sidebar", borderRadius: 1 }}>
-              <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
-            </Box>
-          )}
-        </Grid>
+      <Grid container spacing={2}>
+        {/* A narrower page has the pay above the table, plain; a wider one
+            has it docked on the right (the Drawer below), and the table
+            leaves it room. Both go by the page's width, not the window's */}
+        {!isLarger && (
+          <Grid size={12}>
+            <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+          </Grid>
+        )}
 
         <Grid
-          size={{ xs: 12, lg: 9 }}
+          size={isLarger ? 9 : 12}
           onMouseDownCapture={(event) =>
             insertCellReference(event, apiRef, {
               budgetField: BUDGET_FIELD,
@@ -851,7 +850,7 @@ export function BudgetSettings() {
       {/* Docked, it starts below the top bar (Theme/MainTheme.js); the extra
           room on top keeps the getting-started bar off its heading */}
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
-        <Box sx={{ pt: 2 }}>
+        <Box sx={{ p: 2, pt: 4 }}>
           <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
         </Box>
       </Drawer>
