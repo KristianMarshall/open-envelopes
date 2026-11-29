@@ -70,7 +70,9 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       // onMouseEnter={() => onMouseOverSidebar(true)}
       // onMouseLeave={() => onMouseOverSidebar(false)}
     >
-      <Toolbar />
+      {/* Room for the top bar in the drawer a phone opens over it; docked,
+          the drawer starts below the top bar (Theme/MainTheme.js) */}
+      {isSmall && <Toolbar />}
       {/* Links at the top of the sidebar */}
       <List>
         {sidebarRoutes

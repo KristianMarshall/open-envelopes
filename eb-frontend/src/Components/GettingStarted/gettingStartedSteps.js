@@ -3,26 +3,31 @@
 // the main layout loader's `setupProgress` (GET /api/setup-progress, null
 // when it couldn't be read).
 
-// In the checklist's order, each with the progress field that ticks it. The
-// pay comes before the envelopes: it sets what there is to budget ("To
-// Allocate in Budget"), which the envelopes' amounts then count down
+// In the checklist's order, each with the progress field that ticks it and,
+// for the steps a starter set can begin, the one that says it has begun (the
+// starter accounts and envelopes are $0: the step is done once there is
+// money or an amount in them). The pay comes before the envelopes: it sets
+// what there is to budget ("To Allocate in Budget"), which the envelopes'
+// amounts then count down
 export const STEPS = [
-  { id: "accounts", doneWhen: "hasAccount" },
+  { id: "accounts", doneWhen: "hasBalance", startedWhen: "hasAccount" },
   { id: "pay", doneWhen: "hasPay" },
-  { id: "envelopes", doneWhen: "hasEnvelopes" },
+  { id: "envelopes", doneWhen: "hasBudgets", startedWhen: "hasEnvelopes" },
   { id: "gotPaid", doneWhen: "hasGotPaid" },
 ];
 
 /**
- * @returns {{ steps: { id: string, done: boolean }[], doneCount: number,
- *   openStep: string | null, allDone: boolean }} `openStep` is the first step
- *   not done yet, null once every one is
+ * @returns {{ steps: { id: string, done: boolean, started: boolean }[],
+ *   doneCount: number, openStep: string | null, allDone: boolean }}
+ *   `started`: its accounts or envelopes exist but it isn't done (the
+ *   checklist then says what's left instead of offering a starter set);
+ *   `openStep` is the first step not done yet, null once every one is
  */
 export function gettingStartedSteps(progress) {
-  const steps = STEPS.map(({ id, doneWhen }) => ({
-    id,
-    done: Boolean(progress?.[doneWhen]),
-  }));
+  const steps = STEPS.map(({ id, doneWhen, startedWhen }) => {
+    const done = Boolean(progress?.[doneWhen]);
+    return { id, done, started: !done && Boolean(startedWhen && progress?.[startedWhen]) };
+  });
   const openStep = steps.find((step) => !step.done)?.id ?? null;
   return {
     steps,

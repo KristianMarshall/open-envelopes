@@ -5,6 +5,7 @@ import { DENSITIES } from "../../Hooks/useGridDensity";
 import SavedLayoutsSection from "../../SavedLayouts/SavedLayoutsSection";
 import UpdatesSection from "./UpdatesSection";
 import ColoursSection from "./ColoursSection";
+import GettingStartedSection from "./GettingStartedSection";
 
 export function DisplaySettings() {
   const { density, setDensity } = use(StateContext);
@@ -36,6 +37,7 @@ export function DisplaySettings() {
           </MenuItem>
         ))}
       </TextField>
+      <GettingStartedSection />
       <ColoursSection />
       <UpdatesSection />
       <SavedLayoutsSection />

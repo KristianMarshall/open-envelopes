@@ -200,6 +200,28 @@ test.describe("dark mode in a user's colours", () => {
   });
 });
 
+// The getting-started checklist in the dark scheme's grey top bar, which its
+// surface must stand out from (desktop only: the same popper everywhere)
+test.describe("dark mode, default colours", () => {
+  test.use({ colorScheme: "dark" });
+  test("getting started checklist", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name !== "desktop", "the same checklist on every screen");
+    const progress = {
+      hasAccount: true,
+      hasBalance: true,
+      hasPay: false,
+      hasEnvelopes: false,
+      hasBudgets: false,
+      hasGotPaid: false,
+    };
+    await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+    await openPage(page, pageDef("dashboard"));
+    await expect(page.getByRole("dialog", { name: "Getting started" })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, "getting-started-dark");
+  });
+});
+
 sharedPageTest("error-404", { tag: "@layout" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("error-404"));
   await expectScreenshot(page, testInfo, "error-404", { fullPage: true });
@@ -283,13 +305,31 @@ test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
 // with accounts and its pay and nothing else: the envelopes step, with its
 // three buttons)
 test("getting started checklist", { tag: "@getting-started" }, async ({ page }, testInfo) => {
-  const progress = { hasAccount: true, hasPay: true, hasEnvelopes: false, hasGotPaid: false };
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: true,
+    hasEnvelopes: false,
+    hasBudgets: false,
+    hasGotPaid: false,
+  };
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await openPage(page, pageDef("dashboard"));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
   await expect(checklist.getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
+
+  // Its link to Budget Config shrinks it to a bar clear of the pay fields
+  // (on a phone it closes instead)
+  await checklist.getByRole("link", { name: "Settings › Budget Config" }).first().click();
+  await expect(page).toHaveURL(/\/settings\/budget$/);
+  await expect(checklist).toBeHidden();
+  if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) {
+    await expect(page.getByRole("button", { name: /^Open getting started/ })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, "getting-started-bar");
+  }
 });
 
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {

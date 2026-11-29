@@ -38,7 +38,6 @@ import {
   Menu,
   MenuItem,
   Stack,
-  Toolbar,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -641,7 +640,8 @@ export default function AssistantPanel({ open, onClose }) {
     );
   }
   // Persistent: the page beside it stays usable. The drawer's own box takes
-  // the width in the layout; its paper is fixed, below the top bar.
+  // the width in the layout; its paper is fixed, below the top bar (a docked
+  // drawer's paper starts there, Theme/MainTheme.js).
   return (
     <Drawer
       variant="persistent"
@@ -662,7 +662,6 @@ export default function AssistantPanel({ open, onClose }) {
         },
       }}
     >
-      <Toolbar />
       <Box sx={{ display: "flex", flexGrow: 1, minHeight: 0, minWidth: 0 }}>
         <DrawerResizeHandle width={drawerWidth} onResize={setDrawerWidth} />
         {content}

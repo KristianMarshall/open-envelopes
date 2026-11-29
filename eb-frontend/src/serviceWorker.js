@@ -21,9 +21,19 @@ const setWaiting = () => {
   listeners.forEach((listener) => listener());
 };
 
-const updateServiceWorker = registerSW({
+// One reload, whichever of the two ways below notices the new version first
+let reloading = false;
+const reloadOnce = () => {
+  if (reloading) return;
+  reloading = true;
+  window.location.reload();
+};
+
+registerSW({
   immediate: true,
   onNeedRefresh: setWaiting,
+  // The plugin's own reload when the new version takes over a page it runs
+  onNeedReload: reloadOnce,
   onRegisteredSW(_url, swRegistration) {
     registration = swRegistration ?? null;
     if (!registration) return;
@@ -47,10 +57,22 @@ export function subscribe(listener) {
 }
 export const isNewVersionWaiting = () => waiting;
 
-/** Shows the new version: the waiting one takes over and the page reloads (a plain reload when none waits) */
+/**
+ * Shows the new version: the waiting one takes over, then the page reloads
+ * into it (a plain reload when none waits). The page reloads itself once the
+ * new version is active, rather than waiting for the plugin's "controlling"
+ * event: a page the service worker doesn't run (opened with a hard refresh,
+ * or the first visit) never gets that event, so Reload did nothing there.
+ * After 3 seconds it reloads anyway.
+ */
 export function reloadToUpdate() {
-  if (waiting) updateServiceWorker(true);
-  else window.location.reload();
+  const next = registration?.waiting;
+  if (!next) return reloadOnce();
+  next.addEventListener("statechange", () => {
+    if (next.state === "activated") reloadOnce();
+  });
+  setTimeout(reloadOnce, 3000);
+  next.postMessage({ type: "SKIP_WAITING" });
 }
 
 /**

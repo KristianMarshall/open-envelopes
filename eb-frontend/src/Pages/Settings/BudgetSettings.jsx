@@ -24,6 +24,7 @@ import {
 import { currencyColumn } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -31,7 +32,6 @@ import {
   DialogContentText,
   DialogTitle,
   Drawer,
-  Toolbar as MaterialToolbar,
 } from "@mui/material";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
@@ -58,6 +58,7 @@ import {
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
 import { rejectPastedValue } from "../../utils/pasteRejections";
+import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
 function TableToolbar({ addCategory, addHeader, isListView }) {
   return (
@@ -778,15 +779,23 @@ export function BudgetSettings() {
 
   return (
     <>
-      <Grid container spacing={2} direction={"row-reverse"}>
-        <Grid size={{ xs: 12, lg: 3 }}>
-          {!isLarger && (
-            <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
-          )}
-        </Grid>
+      <Grid container spacing={2}>
+        {/* A narrower page has the pay above the table, in a box as wide
+            as it; a wider one has it docked on the right (the Drawer below),
+            and the table leaves it room. Both go by the page's width, not
+            the window's */}
+        {!isLarger && (
+          <Grid size={12}>
+            <BudgetSettingsSidebar
+              tableData={sidebarRows}
+              savePay={savePay}
+              inline
+            />
+          </Grid>
+        )}
 
         <Grid
-          size={{ xs: 12, lg: 9 }}
+          size={isLarger ? 9 : 12}
           onMouseDownCapture={(event) =>
             insertCellReference(event, apiRef, {
               budgetField: BUDGET_FIELD,
@@ -796,6 +805,7 @@ export function BudgetSettings() {
         >
           <StripedDataGrid
             layoutId="budgetConfig"
+            width={SETTINGS_TABLE_WIDTH}
             apiRef={apiRef}
             rows={tableData}
             columns={columns}
@@ -842,9 +852,12 @@ export function BudgetSettings() {
         </Grid>
       </Grid>
 
+      {/* Docked, it starts below the top bar (Theme/MainTheme.js); the extra
+          room on top keeps the getting-started bar off its heading */}
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
-        <MaterialToolbar />
-        <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+        <Box sx={{ p: 2, pt: 4 }}>
+          <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+        </Box>
       </Drawer>
 
       {envelopeDialogRow !== undefined && (

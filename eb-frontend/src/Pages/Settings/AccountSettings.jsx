@@ -52,6 +52,7 @@ import {
   toGridAccount,
   toGridInvestment,
 } from "./accountRows";
+import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
 const getRowId = (row) => row.gridRowID;
 const isNewRow = (row) => Boolean(row.newRow);
@@ -306,7 +307,10 @@ export function AccountSettings() {
       field: "accountName",
       headerName: "Account Name",
       type: "string",
-      width: 150,
+      // Fills the table, which has Settings' shared width
+      // (settingsTableWidth.js)
+      flex: 1,
+      minWidth: 150,
       editable: true,
       sortable: false,
       preProcessEditCellProps: (params) => {
@@ -410,6 +414,7 @@ export function AccountSettings() {
     <>
       <StripedDataGrid
         layoutId="accounts"
+        width={SETTINGS_TABLE_WIDTH}
         isCellEditable={isCellEditable}
         apiRef={apiRef}
         rows={rows}

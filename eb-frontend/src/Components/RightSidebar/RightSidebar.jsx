@@ -59,7 +59,9 @@ export default function RightSidebar() {
         },
       }}
     >
-      <Toolbar />
+      {/* Room for the top bar when it opens over the page; docked, it starts
+          below the top bar (Theme/MainTheme.js) */}
+      {!isBig && <Toolbar />}
       <List dense>
         {isBig && <AccountBalance />}
         {location.pathname !== "/" && <CategoryBalance />}

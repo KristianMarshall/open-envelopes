@@ -14,6 +14,7 @@ import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { removeVendor } from "../../Undo/resources/vendor";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import useSSEvents from "../../Hooks/useSSEvents";
+import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
 // Another session's undo brought a deleted vendor back: the full row comes
 // from the server
@@ -104,11 +105,10 @@ export function VendorSettings() {
       field: "vendorName",
       headerName: "Vendor Name",
       type: "string",
-      // Shrinks on a small phone, but a name needs no more than 350px:
-      // stretching left a table across the page
+      // Fills the table, which has Settings' shared width
+      // (settingsTableWidth.js), and shrinks on a small phone
       flex: 1,
       minWidth: 150,
-      maxWidth: 350,
       editable: true,
       sortable: false,
       preProcessEditCellProps: (params) => {
@@ -147,6 +147,7 @@ export function VendorSettings() {
   return (
     <StripedDataGrid
       layoutId="vendors"
+      width={SETTINGS_TABLE_WIDTH}
       apiRef={apiRef}
       rows={vendors}
       columns={columns}

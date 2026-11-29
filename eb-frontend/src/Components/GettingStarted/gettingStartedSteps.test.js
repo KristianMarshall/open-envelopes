@@ -7,21 +7,30 @@ import {
 
 const progress = (done = {}) => ({
   hasAccount: false,
+  hasBalance: false,
   hasEnvelopes: false,
+  hasBudgets: false,
   hasPay: false,
   hasGotPaid: false,
   ...done,
 });
-const SET_UP = progress({ hasAccount: true, hasEnvelopes: true, hasPay: true, hasGotPaid: true });
+const SET_UP = progress({
+  hasAccount: true,
+  hasBalance: true,
+  hasEnvelopes: true,
+  hasBudgets: true,
+  hasPay: true,
+  hasGotPaid: true,
+});
 
 describe("gettingStartedSteps", () => {
   test("a new budget opens on the accounts step with none done", () => {
     expect(gettingStartedSteps(progress())).toEqual({
       steps: [
-        { id: "accounts", done: false },
-        { id: "pay", done: false },
-        { id: "envelopes", done: false },
-        { id: "gotPaid", done: false },
+        { id: "accounts", done: false, started: false },
+        { id: "pay", done: false, started: false },
+        { id: "envelopes", done: false, started: false },
+        { id: "gotPaid", done: false, started: false },
       ],
       doneCount: 0,
       openStep: "accounts",
@@ -30,8 +39,23 @@ describe("gettingStartedSteps", () => {
   });
 
   test("the open step is the first one not done, even when a later one is", () => {
-    const state = gettingStartedSteps(progress({ hasAccount: true, hasEnvelopes: true }));
+    const state = gettingStartedSteps(progress({ hasAccount: true, hasBalance: true, hasBudgets: true }));
     expect(state.openStep).toBe("pay");
+    expect(state.doneCount).toBe(2);
+  });
+
+  test("$0 starter accounts and envelopes start their steps but don't finish them", () => {
+    const state = gettingStartedSteps(progress({ hasAccount: true, hasEnvelopes: true }));
+    expect(state.steps.find((step) => step.id === "accounts")).toEqual({ id: "accounts", done: false, started: true });
+    expect(state.steps.find((step) => step.id === "envelopes")).toEqual({ id: "envelopes", done: false, started: true });
+    expect(state).toMatchObject({ doneCount: 0, openStep: "accounts" });
+  });
+
+  test("a step with money or amounts in it is done, not started", () => {
+    const state = gettingStartedSteps(
+      progress({ hasAccount: true, hasBalance: true, hasEnvelopes: true, hasBudgets: true }),
+    );
+    expect(state.steps.filter((step) => step.started)).toEqual([]);
     expect(state.doneCount).toBe(2);
   });
 
