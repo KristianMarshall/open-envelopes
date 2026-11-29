@@ -1,7 +1,6 @@
 import { Outlet, useLoaderData, useMatches, useRevalidator } from "react-router";
 import {
   Box,
-  CssBaseline,
   ThemeProvider,
   Toolbar,
   useMediaQuery,
@@ -31,6 +30,7 @@ import GettingStartedFab from "../Components/GettingStarted/GettingStartedFab";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 import { checkForNewVersion } from "../serviceWorker";
+import AppCssBaseline from "../Theme/AppCssBaseline";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 const port = import.meta.env.VITE_APP_BACKEND_PORT;
@@ -197,7 +197,7 @@ export default function MainLayout() {
             eventCallbacks: eventCallbacksRef,
           }}
         >
-          <CssBaseline />
+          <AppCssBaseline />
           <Box sx={{ display: "flex", width: "100%" }}>
             <TopBar
               sidebarOpen={sidebarOpen}

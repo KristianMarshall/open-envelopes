@@ -597,6 +597,26 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
   ).toBeHidden();
 });
 
+// The page's CSS color-scheme follows the mode shown in the app, not only the
+// system's, so the browser's own scroll bars match it (Theme/AppCssBaseline.jsx)
+test.describe("the scroll bars follow the app's light or dark mode", { tag: "@layout" }, () => {
+  test.use({ colorScheme: "dark" });
+  const pageScheme = (page) =>
+    page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+
+  test("dark on a dark system, light once light is chosen in the app", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(await pageScheme(page)).toBe("dark");
+    // Material UI keeps the chosen mode here (Settings > Display sets it)
+    await page.evaluate(() => localStorage.setItem("mui-mode", "light"));
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect.poll(() => pageScheme(page)).toBe("light");
+    await page.evaluate(() => localStorage.removeItem("mui-mode"));
+  });
+});
+
 // The getting-started checklist (the button in the bottom-right corner). The seed is a set-up
 // budget, so it never shows by itself: these answer GET /api/setup-progress
 // as an unfinished budget's would, and the starter POSTs with made-up rows

@@ -9,7 +9,6 @@ import {
   Alert,
   Box,
   CircularProgress,
-  CssBaseline,
   Link,
   Paper,
   ThemeProvider,
@@ -20,6 +19,7 @@ import { fetchWrapper } from "../../utils/api";
 import PasskeySetup from "../Login/PasskeySetup";
 import { createPasskey } from "../Login/passkeyCeremonies";
 import { rememberSignInName } from "../Login/lastSignInName";
+import AppCssBaseline from "../../Theme/AppCssBaseline";
 
 const PROBLEMS = {
   linkUsed: "This link was already used.",
@@ -102,7 +102,7 @@ export default function PasskeyLink() {
 
   return (
     <ThemeProvider theme={appTheme} noSsr>
-      <CssBaseline />
+      <AppCssBaseline />
       <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}>
         <Paper
           elevation={6}

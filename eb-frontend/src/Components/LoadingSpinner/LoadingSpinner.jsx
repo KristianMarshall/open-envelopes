@@ -1,12 +1,12 @@
 import {
   Box,
   CircularProgress,
-  CssBaseline,
   ThemeProvider,
 } from "@mui/material";
 import { useState } from "react";
 import { makeAppTheme } from "../../Theme/MainTheme";
 import { readChoicesCopy } from "../../Theme/themeChoices";
+import AppCssBaseline from "../../Theme/AppCssBaseline";
 
 /**
  * The first load's spinner (the routes' HydrateFallback). It shows before
@@ -18,7 +18,7 @@ const LoadingSpinner = () => {
   const [theme] = useState(() => makeAppTheme(readChoicesCopy()));
   return (
     <ThemeProvider theme={theme} noSsr>
-      <CssBaseline />
+      <AppCssBaseline />
       <Box
         sx={{
           display: "flex",
