@@ -74,6 +74,13 @@ or says anything.
   tests run with it. A new version only waits when `sw.js` changes, which
   doesn't happen during a run.
 
+- **Reload after a hard refresh** (v2.32.1): a page opened with a hard
+  refresh, or on a first visit, isn't run by the service worker, so it never
+  got the plugin's "controlling" event, and Reload did nothing (the new
+  version took over in the background; the user saw it on their own build).
+  `reloadToUpdate` now tells the waiting version to take over and reloads
+  the page itself once it is active, or after 3 seconds.
+
 ### Tests
 
 - **By hand, here:** build, serve with `vite preview`, open the page in
