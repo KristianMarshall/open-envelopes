@@ -780,12 +780,17 @@ export function BudgetSettings() {
   return (
     <>
       <Grid container spacing={2}>
-        {/* A narrower page has the pay above the table, plain; a wider one
-            has it docked on the right (the Drawer below), and the table
-            leaves it room. Both go by the page's width, not the window's */}
+        {/* A narrower page has the pay above the table, in a box as wide
+            as it; a wider one has it docked on the right (the Drawer below),
+            and the table leaves it room. Both go by the page's width, not
+            the window's */}
         {!isLarger && (
           <Grid size={12}>
-            <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
+            <BudgetSettingsSidebar
+              tableData={sidebarRows}
+              savePay={savePay}
+              inline
+            />
           </Grid>
         )}
 

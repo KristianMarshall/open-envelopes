@@ -3,6 +3,7 @@ import {
   InputAdornment,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   TextField,
   Typography,
@@ -11,6 +12,7 @@ import { Box, Stack } from "@mui/system";
 import { useState } from "react";
 import { useLoaderData } from "react-router";
 import { insertOnMouseDown } from "./formulaPointMode";
+import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 import {
   currencyFormatter,
   getCurrencyColour,
@@ -30,7 +32,7 @@ export default function BudgetSettingsSidebar(props) {
   );
 }
 
-function PaySettings({ tableData, savePay }) {
+function PaySettings({ tableData, savePay, inline }) {
   const { timeOptions, paycheque } = useLoaderData();
 
   const [frequencyInput, setFrequencyInput] = useState(
@@ -54,8 +56,13 @@ function PaySettings({ tableData, savePay }) {
   );
   const toAllocate = monthlyIncome - totalBudgeted;
 
+  // Docked: one column. Above the table (inline): a bordered box as wide as
+  // the table, with the totals on the left and the fields on the right from
+  // 600px (one column on a phone)
+  const Panel = inline ? InlinePanel : DockedPanel;
+
   return (
-    <Stack spacing={2} sx={{ maxWidth: "25rem" }}>
+    <Panel>
       <Box>
         <Typography variant="h5">To Allocate in Budget</Typography>
         <Typography
@@ -124,6 +131,35 @@ function PaySettings({ tableData, savePay }) {
           ))}
         </Select>
       </FormControl>
+    </Panel>
+  );
+}
+
+function DockedPanel({ children }) {
+  return (
+    <Stack spacing={2} sx={{ maxWidth: "25rem" }}>
+      {children}
     </Stack>
+  );
+}
+
+function InlinePanel({ children }) {
+  return (
+    <Paper
+      variant="outlined"
+      sx={{
+        width: SETTINGS_TABLE_WIDTH,
+        maxWidth: "100%",
+        p: 2,
+        display: "grid",
+        gap: 2,
+        alignItems: "center",
+        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+        gridTemplateRows: { sm: "auto auto" },
+        gridAutoFlow: { sm: "column" },
+      }}
+    >
+      {children}
+    </Paper>
   );
 }
