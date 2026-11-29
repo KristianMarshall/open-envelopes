@@ -11,7 +11,7 @@ Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Getting started: "You're set up" and optional next steps** (transactions, net worth, investments, each skippable; about a day, open questions in the plan). [plan](plans/getting-started-next-steps.md)
+- **Getting started: "You're set up" and optional next steps** (transactions, net worth, investments, invite, install, automatic updates; skipped steps saved for the household; about a day and a half, questions answered). [plan](plans/getting-started-next-steps.md)
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)
