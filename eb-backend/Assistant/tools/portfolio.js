@@ -223,11 +223,11 @@ module.exports = [
     name: "search_securities",
     description:
       "Searches Yahoo Finance for stocks, ETFs and mutual funds quoted in CAD " +
-      "or USD. query is one word without spaces: a ticker (VFV.TO, AAPL) or " +
-      "part of a name (vanguard). Canadian listings end in .TO. Returns " +
+      "or USD. query is a ticker (VFV.TO, AAPL) or part of a name " +
+      "(vanguard, s&p 500). Canadian listings end in .TO. Returns " +
       "securitySymbol, securityName, securityCurrency and securityType, which " +
       "add_security takes.",
-    input: z.object({ query: z.string().min(1).max(20) }),
+    input: z.object({ query: z.string().min(1).max(50) }),
     readOnly: true,
     run: async ({ query }) => {
       try {

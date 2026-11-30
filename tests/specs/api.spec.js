@@ -351,6 +351,14 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   });
 });
 
+test("a page of transactions or transfers refuses a negative page or a take of 0", { tag: ["@transactions", "@envelope-transfer"] }, async ({ request }) => {
+  for (const route of ["transaction", "envelope-transfer"]) {
+    await expectRefused(await send(request, "GET", `${route}?page=-1&take=10`), /Invalid page or take/, `${route} page -1`);
+    await expectRefused(await send(request, "GET", `${route}?page=0&take=0`), /Invalid page or take/, `${route} take 0`);
+    expect(await getJson(request, `${route}?page=0&take=1`)).toHaveLength(1);
+  }
+});
+
 test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { tag: "@settings" }, async ({ request }) => {
   const names = (await getJson(request, "settings/timeOptions")).map((option) => `${option.timeOpName} ${option.timeOpLength}`);
   expect(names).toEqual(["Yearly 1", "Monthly 12", "Semi-Monthly 24", "Bi-Weekly 26", "Weekly 52", "Daily 365"]);
@@ -1103,7 +1111,9 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     const saved = await (await send(request, "POST", "portfolio/securities", { ...security, securityCurrency: "USD" })).json();
     expect(saved).toMatchObject({ securityID: 2, securitySymbol: "AAPL" });
 
-    await expectRefused(await send(request, "GET", "portfolio/search?q=a%20b"), /ticker symbol to search/, "search");
+    await expectRefused(await send(request, "GET", "portfolio/search?q=a%3Bb"), /ticker symbol or a name/, "search");
+    // A name with a space is searched (the mock finds nothing for a name)
+    expect(await getJson(request, "portfolio/search?q=s%26p%20500")).toEqual([]);
     expect(await getJson(request, "portfolio/search?q=vfv.to")).toEqual([
       { securitySymbol: "VFV.TO", securityName: "Test VFV.TO", securityCurrency: "CAD", securityType: "EQUITY" },
     ]);

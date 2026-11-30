@@ -26,6 +26,7 @@ import TransferEditDialog from "../CatTransfer/TransferEditDialog";
 import { moveMoneyDefaults } from "./moveMoney";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { push } from "../../Undo/undoStack";
+import { AT_END } from "../../Undo/undoResources";
 import {
   apiCallUpdateCategory,
   removeCategory,
@@ -83,7 +84,11 @@ const NO_ROWS = [];
 
 export default function Dashboard() {
   const apiRef = useGridApiRef();
-  const { /* dates, */ dashboard = NO_ROWS, categoryGroups = [] } = useLoaderData();
+  const {
+    /* dates, */ dashboard = NO_ROWS,
+    categoryGroups = [],
+    categoryGroupMap,
+  } = useLoaderData();
 
   const revalidator = useRevalidator();
   const [rowModesModel, setRowModesModel] = useState({});
@@ -156,7 +161,7 @@ export default function Dashboard() {
     push({
       resource: "categoryTransfer",
       kind: "create",
-      data: { entries: [{ id: saved.catTranID, index: -1, row: saved }] },
+      data: { entries: [{ id: saved.catTranID, index: AT_END, row: saved }] },
     });
     return saved;
   }
@@ -321,7 +326,7 @@ export default function Dashboard() {
       editable: false,
       valueFormatter: (value) => {
         if (!value) return value;
-        return categoryGroups[value - 1].catGroupName;
+        return categoryGroupMap[value]?.catGroupName ?? value;
       },
     },
     {

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { changeOfPart, finishedChangeIds, stepFromChange } from "./assistantUndoStep";
+import { AT_END } from "../Undo/undoResources";
 
 const vendor = { vendorID: 7, vendorName: "Costco" };
 
@@ -9,7 +10,7 @@ test("a create becomes a create step with the made row", () => {
   ).toEqual({
     resource: "vendor",
     kind: "create",
-    data: { entries: [{ id: 7, index: -1, row: vendor }] },
+    data: { entries: [{ id: 7, index: AT_END, row: vendor }] },
   });
 });
 
@@ -36,7 +37,7 @@ test("a delete holds the row before; with a moved balance it is a deleteMoved st
   expect(stepFromChange({ table: "category", kind: "delete", rows: [envelope], transferID: 91 })).toEqual({
     resource: "category",
     kind: "deleteMoved",
-    data: { entry: { id: 3, index: -1, row: envelope.before }, transferID: 91 },
+    data: { entry: { id: 3, index: AT_END, row: envelope.before }, transferID: 91 },
   });
 });
 
@@ -59,7 +60,7 @@ test("an investment account's step uses the rows of Settings > Accounts", () => 
     changes: { accountName: { from: "TFSA", to: "Margin" } },
   });
   const removed = stepFromChange({ table: "portfolioAccount", kind: "delete", rows: [{ id: 3, before }] });
-  expect(removed.data.entries[0]).toMatchObject({ id: "investment-3", index: -1, row: { accountName: "TFSA" } });
+  expect(removed.data.entries[0]).toMatchObject({ id: "investment-3", index: AT_END, row: { accountName: "TFSA" } });
 });
 
 test("the finished changes of loaded messages are listed, a pending call is not", () => {

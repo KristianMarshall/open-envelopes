@@ -112,6 +112,8 @@ export default function NetWorthEditDialog({
       onSave={handleSave}
       onDelete={isNew ? undefined : () => deleteRow(row)}
       deleteLabel="Delete entry"
+      apiRef={apiRef}
+      gridRow={row}
     >
       <DatePicker
         label="Date"

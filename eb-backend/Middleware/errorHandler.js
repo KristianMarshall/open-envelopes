@@ -20,11 +20,18 @@ const databaseErrors = {
   ER_ROW_IS_REFERENCED_2: "This is still in use, so it can't be deleted.",
 };
 
+/**
+ * The plain message for a database error a request can cause (a duplicate
+ * name, a missing envelope), else undefined. The assistant's tools and MCP use
+ * it too, so they say what the page would.
+ */
+const databaseErrorMessage = (err) => databaseErrors[err?.code];
+
 function errorHandler(err, _req, res, _next) {
   console.error(err);
 
-  if (databaseErrors[err?.code]) {
-    res.status(400).send({ error: databaseErrors[err.code] });
+  if (databaseErrorMessage(err)) {
+    res.status(400).send({ error: databaseErrorMessage(err) });
     return;
   }
 
@@ -39,4 +46,4 @@ function errorHandler(err, _req, res, _next) {
   res.status(status).send({ error: message, errorCode: err?.errorCode });
 }
 
-module.exports = { asyncHandler, errorHandler };
+module.exports = { asyncHandler, errorHandler, databaseErrorMessage };

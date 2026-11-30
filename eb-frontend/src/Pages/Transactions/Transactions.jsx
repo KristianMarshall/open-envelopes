@@ -89,6 +89,27 @@ const HIDDEN_COLUMNS = ["newRow", "month", "spent"];
 
 const isNewTransaction = (row) => Boolean(row.newRow);
 
+const toISODate = (date) =>
+  DateTime.isDateTime(date) ? date.toISODate() : date;
+
+// The hidden "New Row" column is the grid's only sort (descending). Its
+// comparator orders rows like the server does (date, then ID, newest first),
+// with rows added in the grid on top, as Envelope Transfer's does: rows
+// another session adds arrive through SSE and are appended to the grid's rows,
+// and this puts them where they belong instead of on the last page. MUI
+// inverts a descending comparator, so this one is written for ascending order.
+const compareTransactions = (_a, _b, paramsA, paramsB) => {
+  const a = paramsA.api.getRow(paramsA.id);
+  const b = paramsB.api.getRow(paramsB.id);
+  return (
+    Number(Boolean(a.newRow)) - Number(Boolean(b.newRow)) ||
+    String(toISODate(a.transactionDate)).localeCompare(
+      String(toISODate(b.transactionDate)),
+    ) ||
+    a.transactionID - b.transactionID
+  );
+};
+
 async function deleteTransactionRow(row, apiRef, revalidator, history) {
   if (!row.newRow) await deleteTransaction(row);
   history.recordDelete(row);
@@ -454,6 +475,7 @@ function TransactionsGrid() {
       type: "boolean",
       width: 50,
       editable: false,
+      sortComparator: compareTransactions,
     },
     {
       field: "Actions",

@@ -6,6 +6,7 @@
 // Tools the backend doesn't record (budget accounts) never
 // reach it, since the existing resources can't undo them.
 import { toGridInvestment } from "../Pages/Settings/accountRows";
+import { AT_END } from "../Undo/undoResources";
 
 // An envelope group's resource saves the name as `categoryName` (it shares
 // the grid rows of Budget Config), and an investment account's resource uses
@@ -48,7 +49,7 @@ export function stepFromChange({ table, kind, rows, transferID }) {
   // No open grid knows where such a row sits, so its index is "at the end"
   const entries = rows.map(({ id, before, after }) => {
     const row = asRow(table, kind === "create" ? after : before);
-    return { id: entryID(id, row), index: -1, row };
+    return { id: entryID(id, row), index: AT_END, row };
   });
   if (entries.length === 0) return undefined;
   // An envelope deleted with its balance moved to Available to Budget

@@ -29,6 +29,11 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   // the cell being edited right after "add row"; there is nothing to fill yet
   [`& .${gridClasses["cell--editing"]}.${gridClasses["cell--withFillHandle"]}::after`]:
     { display: "none" },
+  // MUI draws the last column's separator 5px past its edge; a classic
+  // scrollbar's room hides it on the desktop, but on a phone's overlay
+  // scrollbar it made the grid scroll a few pixels sideways inside itself.
+  // MUI clips it the same way once a grid scrolls sideways.
+  [`& .${gridClasses["columnHeader--last"]}`]: { overflow: "hidden" },
   "& .positive": { color: theme.palette.success.light },
   "& .negative": { color: theme.palette.error.light },
   [`& .${gridClasses.row}.even`]: {

@@ -22,6 +22,7 @@ const { jwtVerify, createLocalJWKSet } = require("jose");
 const { userTable } = require("../db/queries");
 const { DateTime } = require("luxon");
 const ApiError = require("../utils/ApiError");
+const { databaseErrorMessage } = require("../Middleware/errorHandler");
 const tools = require("./tools");
 const { setupGuide } = require("./tools/guides");
 const { SCOPES } = require("./oauth");
@@ -64,18 +65,14 @@ const registerMcpTools = (server, toolList) => {
           const result = await tool.run(args, ctx);
           return { content: [{ type: "text", text: JSON.stringify(result) }] };
         } catch (error) {
-          // An ApiError's message is for the caller; anything else may hold SQL
+          // An ApiError's message is for the caller, and so is a database
+          // error's plain message; anything else may hold SQL
           if (!(error instanceof ApiError)) console.error(error);
-          return {
-            isError: true,
-            content: [
-              {
-                type: "text",
-                text:
-                  error instanceof ApiError ? error.message : "The tool failed.",
-              },
-            ],
-          };
+          const text =
+            error instanceof ApiError
+              ? error.message
+              : (databaseErrorMessage(error) ?? "The tool failed.");
+          return { isError: true, content: [{ type: "text", text }] };
         }
       },
     );

@@ -5,19 +5,20 @@
 import { useEffect, useState } from "react";
 import { fetchWrapper } from "../../utils/api";
 
-const SYMBOL_PATTERN = /^[A-Z0-9.^=-]{1,20}$/;
+// The API's rule: a symbol or part of a name ("S&P 500")
+const SEARCH_PATTERN = /^[A-Z0-9 .^=&'-]{1,50}$/;
 const PAUSE_MS = 250;
 
 /**
  * The search results for `text` (shown for the text they were found for),
  * whether the search is running, and whether it failed. Text that isn't a
- * symbol isn't searched.
+ * symbol or a name isn't searched.
  *
  * @returns {{ matches: object[], loading: boolean, failed: boolean }}
  */
 export function useSecuritySearch(text) {
-  const query = text.trim().toUpperCase();
-  const canSearch = SYMBOL_PATTERN.test(query);
+  const query = text.trim().replace(/\s+/g, " ").toUpperCase();
+  const canSearch = SEARCH_PATTERN.test(query);
   const [result, setResult] = useState(null);
 
   useEffect(() => {

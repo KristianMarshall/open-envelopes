@@ -180,6 +180,8 @@ export default function TransferEditDialog({
       onSave={handleSave}
       onDelete={isNew ? undefined : () => deleteRow(row)}
       deleteLabel="Delete transfer"
+      apiRef={apiRef}
+      gridRow={row}
     >
       <DatePicker
         label="Date"

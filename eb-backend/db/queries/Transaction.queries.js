@@ -51,7 +51,10 @@ function getTransactions(page, take) {
   let values;
   let limit = "";
   if (page !== undefined || take !== undefined) {
-    if (!isNaN(page) && !isNaN(take)) {
+    // page counts from 0; a negative one made a bad LIMIT (a 500)
+    const valid =
+      Number.isInteger(page) && page >= 0 && Number.isInteger(take) && take > 0;
+    if (valid) {
       limit = "LIMIT ?, ?";
       values = [page * take, take];
     } else {

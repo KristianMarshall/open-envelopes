@@ -27,6 +27,9 @@ import { Delete } from "@mui/icons-material";
  *   below the fields.
  * - While either runs the buttons are disabled (`busy`).
  * - `error` is an extra message to show at the top, e.g. a validation summary.
+ * - `apiRef` and `gridRow` (optional, a saved row being edited): when another
+ *   session deletes the row (`useSSEvents` takes it out of the grid), the
+ *   dialog says so and offers only Close, instead of a Save the API refuses.
  * - The browser's (a phone's) back button closes the dialog and stays on the
  *   page: the dialog adds a history entry while it is open.
  *
@@ -41,10 +44,13 @@ export default function RowEditDialog({
   deleteLabel = "Delete",
   saveLabel = "Save",
   error,
+  apiRef,
+  gridRow,
 }) {
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
+  const removed = useRowRemoved(apiRef, gridRow);
 
   // Back closes the dialog instead of leaving the page. While open, the dialog
   // has its own history entry: a copy of the current one (so React Router
@@ -120,7 +126,7 @@ export default function RowEditDialog({
           "aria-busy": busy,
           onSubmit: (event) => {
             event.preventDefault();
-            if (!busy) run(onSave);
+            if (!busy && !removed) run(onSave);
           },
         },
       }}
@@ -148,9 +154,14 @@ export default function RowEditDialog({
       </AppBar>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-          {message && <Alert severity="error">{message}</Alert>}
+          {removed && (
+            <Alert severity="warning">
+              This was deleted in another session, so it can&apos;t be saved.
+            </Alert>
+          )}
+          {message && !removed && <Alert severity="error">{message}</Alert>}
           {children}
-          {onDelete && (
+          {onDelete && !removed && (
             <Button
               type="button"
               color="error"
@@ -177,17 +188,19 @@ export default function RowEditDialog({
           onClick={onClose}
           sx={{ flex: 1 }}
         >
-          Cancel
+          {removed ? "Close" : "Cancel"}
         </Button>
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={busy}
-          startIcon={busy ? <CircularProgress size={16} /> : undefined}
-          sx={{ flex: 1 }}
-        >
-          {saveLabel}
-        </Button>
+        {!removed && (
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={busy}
+            startIcon={busy ? <CircularProgress size={16} /> : undefined}
+            sx={{ flex: 1 }}
+          >
+            {saveLabel}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );
@@ -218,4 +231,21 @@ function useVisualViewport() {
     };
   }, []);
   return viewport;
+}
+
+/**
+ * Whether `row` (a saved row of the grid behind `apiRef`) has left the grid
+ * since the dialog opened: another session deleted it. Without both, false.
+ */
+function useRowRemoved(apiRef, row) {
+  const [removed, setRemoved] = useState(false);
+  useEffect(() => {
+    const grid = apiRef?.current;
+    if (!grid || !row) return undefined;
+    const rowId = grid.getRowId(row);
+    return grid.subscribeEvent("rowsSet", () => {
+      if (!grid.getRow(rowId)) setRemoved(true);
+    });
+  }, [apiRef, row]);
+  return removed;
 }

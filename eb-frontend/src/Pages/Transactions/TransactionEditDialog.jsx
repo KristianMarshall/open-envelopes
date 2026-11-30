@@ -167,6 +167,8 @@ export default function TransactionEditDialog({
       onSave={handleSave}
       onDelete={isNew ? undefined : handleDelete}
       deleteLabel="Delete transaction"
+      apiRef={apiRef}
+      gridRow={row}
     >
       <DatePicker
         label="Date"

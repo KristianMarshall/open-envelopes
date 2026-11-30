@@ -28,6 +28,8 @@ const MOCK_SPLIT = {
 
 const isMock = () => process.env.PRICE_SOURCE === "mock";
 const isSupported = (symbol) => SYMBOL_PATTERN.test(symbol);
+// What a search takes: a symbol or part of a name, spaces included ("S&P 500")
+const SEARCH_PATTERN = /^[A-Z0-9 .^=&'-]{1,50}$/;
 
 /** `fetch` that gives up after TIMEOUT_MS, as well as on the caller's signal. */
 function fetchWithTimeout(input, options) {
@@ -46,27 +48,33 @@ function yahoo() {
   return client;
 }
 
-/** The mock's one match for a search. */
-const mockSearch = (query) => [
-  {
-    securitySymbol: query,
-    securityName: `Test ${query}`,
-    securityCurrency: query.endsWith(".TO") ? "CAD" : "USD",
-    securityType: "EQUITY",
-  },
-];
+/** The mock's search: one made-up match for a symbol, none for a name. */
+const mockSearch = (query) =>
+  isSupported(query)
+    ? [
+        {
+          securitySymbol: query,
+          securityName: `Test ${query}`,
+          securityCurrency: query.endsWith(".TO") ? "CAD" : "USD",
+          securityType: "EQUITY",
+        },
+      ]
+    : [];
 
 /**
- * Securities matching a symbol: stocks, ETFs and mutual funds quoted in CAD
+ * Securities matching a symbol or part of a name: stocks, ETFs and mutual funds quoted in CAD
  * or USD, as `{ securitySymbol, securityName, securityCurrency,
  * securityType }`.
  *
- * @throws {ApiError} 400 when the text isn't a symbol.
+ * @throws {ApiError} 400 when the text isn't a symbol or a name.
  */
 async function search(text) {
-  const query = typeof text === "string" ? text.trim().toUpperCase() : "";
-  if (!isSupported(query))
-    throw new ApiError(400, "Enter a ticker symbol to search.");
+  const query =
+    typeof text === "string"
+      ? text.trim().replace(/\s+/g, " ").toUpperCase()
+      : "";
+  if (!SEARCH_PATTERN.test(query))
+    throw new ApiError(400, "Enter a ticker symbol or a name to search.");
   if (isMock()) return mockSearch(query);
 
   const result = await yahoo().search(query, { quotesCount: 8, newsCount: 0 });
@@ -74,7 +82,7 @@ async function search(text) {
     (row) =>
       row.isYahooFinance &&
       isSupported(row.symbol) &&
-      QUOTE_TYPES.includes(row.quoteType)
+      QUOTE_TYPES.includes(row.quoteType),
   );
   if (!candidates.length) return [];
 
@@ -104,7 +112,10 @@ function realCloses(quotes, splits) {
   return quotes.map(([day, close]) => {
     const ratio = splits
       .filter((split) => split.date > day)
-      .reduce((product, split) => product * (split.splitNew / split.splitOld), 1);
+      .reduce(
+        (product, split) => product * (split.splitNew / split.splitOld),
+        1,
+      );
     return [day, ratio === 1 ? close : Math.round(close * ratio * 1e4) / 1e4];
   });
 }
@@ -125,7 +136,10 @@ function mockHistory(symbol, start, end) {
     if (day.weekday <= 5) quotes.push([day.toISODate(), close]);
   const inRange = MOCK_SPLIT.date >= start && MOCK_SPLIT.date <= end;
   const { date, splitNew, splitOld } = MOCK_SPLIT;
-  return { quotes, splits: isSplit && inRange ? [{ date, splitNew, splitOld }] : [] };
+  return {
+    quotes,
+    splits: isSplit && inRange ? [{ date, splitNew, splitOld }] : [],
+  };
 }
 
 /** Yahoo's daily closes and splits from `start` to `end`, as Yahoo adjusts them. */
