@@ -19,11 +19,15 @@ const captionSx = { color: "text.secondary" };
 
 // A switch that PATCHes /api/updates with bodyFor(checked) and shows the
 // value being saved at once (pending; null when idle, so a failed save shows
-// the saved value again)
+// the saved value again). After a save it stays until the loader's value
+// matches: the router applies revalidated data in a transition, after this
+// component's own state, so clearing it when the save ends showed the old
+// value for a moment (a click then could turn it back)
 function SettingSwitch({ label, saved, disabled, bodyFor, children }) {
   const revalidator = useRevalidator();
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(null);
+  if (pending !== null && pending === saved) setPending(null);
 
   async function change(checked) {
     setPending(checked);
@@ -33,7 +37,6 @@ function SettingSwitch({ label, saved, disabled, bodyFor, children }) {
       await revalidator.revalidate();
     } catch (requestError) {
       setError(requestError.message);
-    } finally {
       setPending(null);
     }
   }
