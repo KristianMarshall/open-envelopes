@@ -1,6 +1,6 @@
 # Formulas in Budget Config
 
-**Status: first slice built** (2026-11-21, branch `claude/budget-formulas-8ea0d1`): storage, the grid, evaluation and the editor. What is left is at the end of "First slice". The prototype (`docs/plans/budget-config-formulas-prototype.md`, branch `prototype/formulas`) is reference only.
+**Status: first slice shipped** (v2.22); the rest is parked (`docs/status.md`). What is left is at the end of "First slice". The prototype findings are in `docs/archive/prototypes/budget-config-formulas-prototype.md` (branch `prototype/formulas`), reference only.
 
 Goal: a budget can be a formula, kept so it can be changed later. E.g.
 `=12.99 * 1.13` (price plus tax): to raise it to $2.00 before tax, click the

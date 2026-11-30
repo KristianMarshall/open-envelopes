@@ -1,8 +1,7 @@
 # Docker health checks
 
-**Status: phase 1 built (27 Nov 2026, v2.28.0), waiting for a
-test on a real install; phase 2 decided later.** Noted first in
-[backups and auto-updates](backups-and-auto-updates.md) ("Later"). How it
+**Status: phase 1 shipped (v2.28.0), tested on a real install; phase 2 (acting on "unhealthy") not planned yet.** Noted first in
+[backups and auto-updates](../plans/backups-and-auto-updates.md) ("Later"). How it
 works now: AGENTS.md, "Health checks"; what changed while building:
 "Built" below.
 

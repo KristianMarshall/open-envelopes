@@ -1,7 +1,6 @@
 # Charts from the Transactions grid
 
-**Status: merged into `dev`** (2026-11-22, not pushed yet). What is left
-is under "Left to do"; paused until the Portfolio ships.
+**Status: shipped** (v2.22). The one thing left, the charts panel being cramped on the inner screen, is on the board (`docs/status.md`, Next); "Left to do" has the rest.
 
 Goal: chart what the Transactions grid shows (spending by envelope, by
 month, by vendor) with Data Grid Premium's charts integration, both from a

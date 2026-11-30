@@ -23,19 +23,22 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Budget to Portfolio transfers](features/budget-portfolio-transfers.md)
 - [Stock splits in the Portfolio](features/portfolio-stock-splits.md)
 - [Portfolio tracker](features/portfolio-tracker.md)
+- [Formulas in Budget Config](features/budget-config-formulas.md) (first slice; the rest is parked)
+- [Charts from the Transactions grid](features/grid-charts.md)
+- [Settings navigation](features/settings-navigation.md)
+- [User colours](features/user-theming.md)
+- [Starter budget and getting started](features/starter-budget.md), [optional next steps](features/getting-started-next-steps.md)
+- Self-hosting: [remote access with Tailscale Funnel](features/remote-access-tailscale.md), [prebuilt images and a Docker-only install](features/prebuilt-images.md), [Docker health checks](features/health-checks.md), [a new version on refresh and Update now](features/update-now-and-reload.md)
 
 ## Plans
 
-These are built and on `master`, with work left; each plan's last section says what.
-
-- [Formulas in Budget Config](plans/budget-config-formulas.md) and its [prototype findings](plans/budget-config-formulas-prototype.md)
-- [Charts from the Transactions grid](plans/grid-charts.md)
+- [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 
 ## Archive
 
 - [Code review, Nov 2026](archive/code-review-2026-11.md)
 - QA passes: [15 Nov](archive/qa/qa-dev-2026-11-15.md), [16 Nov](archive/qa/qa-dev-2026-11-16.md)
-- [Fill handle prototype](archive/prototypes/fill-handle.md)
+- Prototypes: [fill handle](archive/prototypes/fill-handle.md), [budget formulas](archive/prototypes/budget-config-formulas-prototype.md)
 
 ## Conventions
 

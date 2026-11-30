@@ -48,7 +48,7 @@ echo "Backing up the budget as it is now..."
 
 "${compose[@]}" stop backend
 "${compose[@]}" exec -T backup backup.sh restore "$name"
-# Back once its health check passes (docs/plans/health-checks.md)
+# Back once its health check passes (docs/features/health-checks.md)
 echo "Starting the budget again..."
 "${compose[@]}" up -d --no-build --wait --wait-timeout 600 backend frontend \
   || { echo "$name is restored, but the budget didn't start. See: ${compose[*]} logs backend" >&2; exit 1; }

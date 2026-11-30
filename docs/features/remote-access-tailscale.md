@@ -1,6 +1,6 @@
 # Remote access with Tailscale Funnel
 
-**Status: MVP built (27 Nov 2026): phases 1 and 2, waiting for a test on a real tailnet. Backups are a separate plan later.**
+**Status: MVP shipped (v2.28.0), tested on a real tailnet.**
 
 ## Goal
 

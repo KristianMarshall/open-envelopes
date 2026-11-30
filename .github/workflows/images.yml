@@ -1,5 +1,5 @@
 # Publishes the prebuilt images for the Docker-only install (README.md,
-# docs/plans/prebuilt-images.md) to GitHub's container registry: the backend,
+# docs/features/prebuilt-images.md) to GitHub's container registry: the backend,
 # the frontend, the backup service and the setup image, for Intel/AMD and ARM
 # machines, tagged latest and the app's version, and labelled with the
 # version (scripts/update.sh reads it from a running container). Runs on GitHub's own runners (the registry

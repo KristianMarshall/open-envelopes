@@ -12,7 +12,7 @@
 #    update.
 # 3. Sets APP_VERSION in .env and starts the new version; the backend
 #    updates the data as it starts.
-# 4. Waits for the app's health checks (docs/plans/health-checks.md): the
+# 4. Waits for the app's health checks (docs/features/health-checks.md): the
 #    backend's may take up to 10 minutes while it updates the data.
 # 5. If it doesn't: puts the previous images and the backup back, records
 #    the version in failed-versions (the updater skips it), and checks again.

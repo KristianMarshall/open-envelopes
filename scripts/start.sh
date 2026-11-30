@@ -6,7 +6,7 @@
 # running one updates through scripts/update.sh (a backup first, and back to
 # the old version if the new one doesn't start). Run by setup.sh and
 # tailscale.sh. Compose starts the frontend only once the backend's health
-# check passes (docs/plans/health-checks.md), so the address works once this
+# check passes (docs/features/health-checks.md), so the address works once this
 # finishes.
 set -euo pipefail
 cd "$(dirname "$0")/.."

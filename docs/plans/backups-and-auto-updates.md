@@ -1,6 +1,6 @@
 # Nightly backups and automatic updates (with rollback)
 
-**Status: built (27 Nov 2026), waiting for your test on a real install.** What was tested and what only you can check is under "Tests". The decisions are at the end.
+**Status: shipped (v2.28.0, on prod since v2.33.1); backups, Update now and the nightly updater tested on a real install, a rollback not yet.** Once a rollback has been seen to work, move this to `features/`. What was tested and what only you can check is under "Tests". The decisions are at the end.
 
 ## Goal
 
@@ -299,7 +299,7 @@ works on its own and can ship on its own.
 
 ## Later (not in this plan)
 
-- **Docker health checks** (noted 27 Nov 2026; now its own plan, [health-checks.md](health-checks.md), phase 1 built):
+- **Docker health checks** (noted 27 Nov 2026; now its own plan, [health-checks.md](../features/health-checks.md), phase 1 built):
   `healthcheck:` on the backend (and maybe the frontend and database), so
   Docker knows when a container is up but not working, not only when it has
   crashed. It could also replace part of `update.sh`'s own wait for the app

@@ -1,6 +1,6 @@
 # Prebuilt images and a Docker-only install
 
-**Status: in progress (27 Nov 2026). Next after it: a setup page in the browser (own plan).**
+**Status: shipped** (published from `master` since v2.28.0, tested with a Docker-only install). A setup page in the browser would be its own plan (`docs/status.md`, Ideas).
 
 ## Goal
 

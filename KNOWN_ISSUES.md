@@ -33,10 +33,6 @@ edit cell's plain format is intended.
   Dashboard's "Move money here"): MUI's `setRowIndex` does
   `splice(-1, 0, row)`. The getting-started steps use `AT_END`
   (`undoResources.js`) instead. Found 2026-11-27.
-- **`Routes/Categories.route.js` mounts its router on itself**
-  (`router.use("/category", router)`), so its routes also answer without the
-  prefix (`/api/group`, `/api/starter`, ...). Harmless so far. Found
-  2026-11-27.
 - **Transactions added by another session appear on the last page.** The
   Transactions grid's only sort is the hidden `newRow` column, so rows added by
   `useSSEvents` (and undo of a delete is fine, it restores the index) are
@@ -135,12 +131,6 @@ edit cell's plain format is intended.
   in Chromium's touch emulation at 875×971: frame captures showed the panel
   entering and leaving on the right. One lead: `RightSidebar` sets a width and
   a width transition on the temporary drawer's root as well as its paper.
-- **A long sign-in error widens the sign-in box.** The error `Alert` in
-  `Pages/Login/Login.jsx` grows the box to fit the message on one line instead
-  of wrapping it. The box (`style` at the top of the file) is absolutely
-  positioned and only has a `minWidth: 300`, so it sizes to its content. Give
-  it a fixed width that still fits a phone (e.g. `width: "min(400px, calc(100vw
-  - 32px))"`), so the alert wraps.
 
 ## Tests
 

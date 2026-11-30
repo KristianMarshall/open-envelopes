@@ -1,6 +1,6 @@
 // GET /api/health: whether the backend works, for Docker's health check
 // (docker-compose-localDb.yml and docker-compose-prod.yml; plan:
-// docs/plans/health-checks.md). 200 once the database answers, 503 when it
+// docs/features/health-checks.md). 200 once the database answers, 503 when it
 // doesn't within 3 seconds. index.js mounts it before the session and the rate
 // limiter, so a check every few seconds never makes a session or counts
 // against anyone's limit. Public, and it says nothing about the budget.
