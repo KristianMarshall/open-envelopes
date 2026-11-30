@@ -60,12 +60,7 @@ const chartField = (page, name) =>
 const shopRow = (page) => page.locator('[role="row"][data-id="25"]');
 
 async function startEditingShopRow(page) {
-  const memoCell = shopRow(page).getByRole("gridcell").nth(6);
-  // Focus it first: beside the docked Accounts panel the grid scrolls
-  // sideways, and MUI scrolls a focused cell fully into view, which could move
-  // the second click of a double-click onto the next cell
-  await memoCell.click();
-  await memoCell.dblclick();
+  await shopRow(page).getByRole("gridcell").nth(6).dblclick();
 }
 
 async function chooseOption(page, scope, field, option) {

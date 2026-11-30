@@ -152,7 +152,10 @@ module.exports = defineConfig({
         // would revalidate pages still open elsewhere), and it and "login" both
         // sign in with the saved passkey, whose signature counter must keep increasing.
         dependencies: [...readOnlyProjects, "api"],
-        use: { storageState: STORAGE_STATE },
+        // The user's desktop size (no baselines here): at 1440 the docked
+        // Accounts panel leaves the Transactions grid too little room, and it
+        // scrolls sideways, which the cell clicks of these tests aren't made for
+        use: { storageState: STORAGE_STATE, viewport: { width: 1920, height: 1080 } },
       },
       {
         name: "login",
