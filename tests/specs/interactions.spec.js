@@ -2152,6 +2152,9 @@ test("double-tapping a net worth legend item solos its series", { tag: ["@net-wo
 
   try {
     const touchPage = await context.newPage();
+    // A context of its own has no pinned clock, and the page asks for the
+    // browser's month
+    await touchPage.clock.setFixedTime(new Date(TEST_NOW));
     await touchPage.goto("/networth?legend=true");
     const legendButton = touchPage
       .getByRole("main")
