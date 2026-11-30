@@ -73,3 +73,17 @@ test("a long chat goes to the model as its newest messages, starting with a ques
   assert.deepEqual(newest.at(-1), user("last"));
   assert.deepEqual(newest, messages.slice(-newest.length));
 });
+
+test("past web searches are left out, the answer after them stays", () => {
+  const search = {
+    type: "tool-web_search",
+    toolCallId: "s1",
+    state: "output-available",
+    input: { query: "xeqt holdings" },
+    output: [{ url: "https://example.com", title: "Example", pageAge: null }],
+    providerExecuted: true,
+  };
+  const answer = { type: "text", text: "XEQT holds about 9,000 stocks." };
+  const reply = { id: "a", role: "assistant", parts: [{ type: "step-start" }, search, answer] };
+  assert.deepEqual(historyForModel([user("q"), reply])[1].parts, [{ type: "step-start" }, answer]);
+});

@@ -5,7 +5,8 @@
 // a `summary` argument (a sentence for the user): it is the card's whole
 // title, so the approval card says what will happen. A memory note (remember)
 // has no summary: its text follows the label instead, and "(household)" when
-// it is shared. A failed call shows
+// it is shared. A web search (the provider's own) says what it searched for.
+// Its sources (`source-url` parts) MUI renders as links. A failed call shows
 // the first line of its error (cut at 120 characters); the whole error goes
 // into the collapsed Input section, after the arguments.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
@@ -22,6 +23,9 @@ import { toolLabel } from "./toolLabels";
 const toolTitle = (toolName, input) => {
   if (toolName === "remember" && typeof input?.text === "string") {
     return `${toolLabel(toolName)}: ${input.text}${input.shared === true ? " (household)" : ""}`;
+  }
+  if (toolName === "web_search" && typeof input?.query === "string") {
+    return `${toolLabel(toolName)}: ${input.query}`;
   }
   if (typeof input?.summary !== "string") return toolLabel(toolName);
   // The import's card also shows totals worked out from its rows

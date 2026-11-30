@@ -720,6 +720,12 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     expect((await getJson(request, "assistant")).approval).toBe("ask");
   });
 
+  test("the web search switch is true or false", async ({ request }) => {
+    for (const enabled of [undefined, null, "yes", 1])
+      await expectRefused(await send(request, "PATCH", "assistant/web-search", { enabled }), /enabled/, `enabled ${enabled}`);
+    expect((await getJson(request, "assistant")).webSearch).toBe(true);
+  });
+
   test("a bad date, bad messages or an oversized body are refused", async ({ request }) => {
     const good = question("hello");
     for (const today of [undefined, "", "2022-02-30", "2022-12-20T10:00:00Z", "tomorrow"])

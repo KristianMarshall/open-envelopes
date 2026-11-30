@@ -6,7 +6,8 @@
 // docs/features/assistant/plan.md. A user message may hold images or CSV files (file parts that name an
 // upload, see AssistantAttachments.route.js and Assistant/modelImages.js).
 // The request also says which page the user is on and where the chat sits
-// (`page`, Assistant/pageContext.js).
+// (`page`, Assistant/pageContext.js). While the household's switch is on, a
+// model whose provider has a web search gets it (Assistant/webSearch.js).
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const {
@@ -40,6 +41,7 @@ const {
   assistantConversationTable,
   assistantMemoryTable,
   assistantAttachmentTable,
+  settings,
 } = require("../db/queries");
 const { summarizeConversation } = require("../Assistant/summary");
 const { historyForModel, newestMessages } = require("../Assistant/modelHistory");
@@ -51,6 +53,7 @@ const {
   withModelImages,
 } = require("../Assistant/modelImages");
 const { mcpEnabled } = require("../Assistant/mount");
+const { WEB_SEARCH, webSearchTool, slimSearchResults } = require("../Assistant/webSearch");
 
 // The whole chat comes in each request; the model gets its newest messages
 // (newestMessages), so this only bounds the request
@@ -88,7 +91,21 @@ router.get(
       mcp: mcpEnabled(),
       // The panel offers "Set up my budget" only while there is nothing to set up
       budgetEmpty: !(await categoryTable.hasOwnEnvelopes()),
+      // The household's "Search the web" switch (Settings > Assistant)
+      webSearch: (await settings.getAppSettings()).assistantWebSearch,
     });
+  }),
+);
+
+// { enabled }: whether the assistant may search the web, for the whole household
+router.patch(
+  "/assistant/web-search",
+  asyncHandler(async (req, res) => {
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== "boolean")
+      throw new ApiError(400, "enabled must be true or false.");
+    await settings.updateAppSettings({ assistantWebSearch: enabled });
+    res.send({ enabled });
   }),
 );
 
@@ -172,12 +189,18 @@ router.post(
       ? allTools
       : allTools.filter((tool) => !memoryToolNames.includes(tool.name));
     const notes = memoryOn ? await assistantMemoryTable.listMemory(userID) : undefined;
-    const aiTools = toAiSdkTools(tools, {
-      sourceID: sseSourceID(req),
-      today: date,
-      userID,
-      conversationID,
-    });
+    const search = (await settings.getAppSettings()).assistantWebSearch
+      ? webSearchTool(model)
+      : undefined;
+    const aiTools = {
+      ...toAiSdkTools(tools, {
+        sourceID: sseSourceID(req),
+        today: date,
+        userID,
+        conversationID,
+      }),
+      ...(search ? { [WEB_SEARCH]: search } : {}),
+    };
     // Stop the model call when the browser goes away (stop button, closed tab)
     const abort = new AbortController();
     res.on("close", () => abort.abort());
@@ -232,8 +255,10 @@ router.post(
     await pipeUIMessageStreamToResponse({
       response: res,
       stream: toUIMessageStream({
-        stream: result.stream,
+        stream: result.stream.pipeThrough(slimSearchResults()),
         tools: aiTools,
+        // The pages a web search's answer cites, shown as links under it
+        sendSources: true,
         originalMessages: validated.data,
         // Without it a new reply has the ID "" in the saved conversation,
         // and the panel drops a message with no ID when it is reopened

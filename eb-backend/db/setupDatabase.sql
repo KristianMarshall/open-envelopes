@@ -200,6 +200,7 @@ CREATE TABLE appSettings (
 	timeZone		VARCHAR(64)	NULL,
 	setupSkipped	VARCHAR(200)	NULL,
 	appInstalledAt	DATETIME	NULL,
+	assistantWebSearch	BOOLEAN	NOT NULL	DEFAULT 1,
 	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
 );
 

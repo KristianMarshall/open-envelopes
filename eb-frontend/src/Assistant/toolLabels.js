@@ -28,6 +28,7 @@ const LABELS = {
   update_memory: "Updated a note",
   forget: "Forgot a note",
   open_page: "Opened a page",
+  web_search: "Searched the web",
   set_grid_view: "Set up the table",
   show_chart: "Drew a chart",
   read_screen: "Read the screen",

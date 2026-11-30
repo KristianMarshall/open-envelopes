@@ -283,3 +283,30 @@ test("a short error shows as it is, and a broken call's raw input is kept", () =
   const noInput = failedCard(undefined, "Bad input.\nMore detail.");
   expect(noInput.input).toBe("Bad input.\nMore detail.");
 });
+
+test("a web search's card says what it searched for, and its sources pass through", () => {
+  const source = { type: "source-url", sourceId: "s1", url: "https://example.com", title: "Example" };
+  const [reply] = toMuiMessages(
+    [
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-web_search",
+            toolCallId: "w1",
+            state: "output-available",
+            input: { query: "xeqt holdings" },
+            output: [{ url: "https://example.com", title: "Example", pageAge: null }],
+            providerExecuted: true,
+          },
+          source,
+          { type: "text", text: "Here's what I found." },
+        ],
+      },
+    ],
+    false,
+  );
+  expect(reply.parts[0].toolInvocation.toolName).toBe("Searched the web: xeqt holdings");
+  expect(reply.parts[1]).toEqual(source);
+});

@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import {
   conversationTotals,
+  countSearches,
+  SEARCH_PRICE,
   formatCost,
   formatTokens,
   usageCost,
@@ -60,4 +62,18 @@ test("a cost is rounded to cents, and tiny ones say so", () => {
   expect(formatCost(0.0312)).toBe("≈ $0.03");
   expect(formatCost(0.001)).toBe("< $0.01");
   expect(formatCost(12.345)).toBe("≈ $12.35");
+});
+
+const search = (state = "output-available") => ({ type: "tool-web_search", state });
+
+test("web searches are counted in the usage line and cost a cent each", () => {
+  expect(formatTokens({ input: 10, output: 5, searches: 1 })).toBe("10 in · 5 out · 1 search");
+  expect(formatTokens({ input: 10, output: 5, searches: 3 })).toBe("10 in · 5 out · 3 searches");
+  // One still running isn't counted yet
+  expect(countSearches([search(), search(), search("input-available"), { type: "text" }])).toBe(2);
+  const searched = { ...reply("1", 1000, 100), parts: [search(), search()] };
+  const totals = conversationTotals([searched], models);
+  expect(totals.searches).toBe(2);
+  // 1000 * 2 / 1M + 100 * 10 / 1M = 0.003, plus 2 searches
+  expect(totals.cost).toBeCloseTo(0.003 + 2 * SEARCH_PRICE);
 });

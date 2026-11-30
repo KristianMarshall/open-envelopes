@@ -1,6 +1,6 @@
 # Web search for the budget assistant
 
-**Status: planned** (2026-11-30), waiting for a go.
+**Status: shipped** in v2.34.0 (2026-11-30). How it works now: `AGENTS.md`, "Budget assistant", "Web search".
 
 ## Why
 
@@ -33,11 +33,10 @@ sources. The same search would serve the news alerts idea later.
   adds it to the tools when the household switch is on, with `maxUses`
   (5 per reply) on Anthropic's. No user location is sent. The search runs on
   the provider's side: our server never fetches a page.
-- **Setting:** `appSettings.assistantWebSearch` (a migration, null meaning
-  on), read and written through `GET`/`PATCH /api/assistant/settings` beside
-  `approval` (household-wide, so in `appSettings`, like `updateCheck`).
-  `GET /api/assistant` says `webSearch: true` when the switch is on and the
-  default model supports it, so the panel can say so.
+- **Setting:** `appSettings.assistantWebSearch` (migration 032, on by
+  default), household-wide like `updateCheck`. `GET /api/assistant` returns it
+  as `webSearch`, and `PATCH /api/assistant/web-search { enabled }` sets it
+  (built as its own route rather than beside the per-user `approval`).
 - **Prompt:** one rule in `systemPrompt.js` (fixed text, so the prompt cache
   holds): search when the user asks about something outside the budget that
   may have changed (a company, a fund, news, rates), cite the sources, never
@@ -95,10 +94,22 @@ usage (1 hour), tests and guide (2 hours).
 - **News alerts** for the Portfolio's holdings: a scheduled job asking the
   model, with search on, for news about each security, shown in the app.
 
-## Open questions
+## As built
 
-- Anthropic's newest web search tool version (`webSearch_20260318` is in the
-  installed SDK) versus the first: which one the household's models accept.
-- Whether Azure's deployments allow web search (it depends on the
-  resource's region and settings); if not, Azure models are treated like
-  Ollama until the fallback.
+- **Tool versions:** Anthropic's first web search tool (`webSearch_20250305`),
+  which every current Claude model accepts; the SDK's newer versions add
+  filtering through code execution, which not every model has. OpenAI's
+  `webSearch` on Azure models (the user has used web search on Azure).
+- **Results are slimmed as they stream** (`slimSearchResults`, before
+  `toUIMessageStream`), so the panel and the saved conversation keep only each
+  page's address, title and age, never Anthropic's encrypted page text, which
+  would go back and forth in every chat request. Within one reply the SDK's
+  own steps still send the provider the full results.
+- **Past searches are left out of the model's history** (`historyForModel`):
+  the answer after a search stays, and a later model of another provider, or
+  one without search, never gets a provider's search call it can't read.
+- **Sources** are MUI X Chat's own `source-url` links (`sendSources: true`);
+  no renderer of ours.
+- **Cost:** both providers list $10 per 1,000 searches (checked 2026-11-30),
+  so `SEARCH_PRICE` is $0.01, added only where the model's token prices are
+  known.

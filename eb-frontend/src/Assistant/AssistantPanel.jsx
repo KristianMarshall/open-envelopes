@@ -93,6 +93,7 @@ import { IMAGE_TYPES, shrinkImages } from "./shrinkImage";
 import { CSV_TYPES, uploadAttachment } from "./uploadAttachment";
 import {
   conversationTotals,
+  countSearches,
   formatCost,
   formatTokens,
 } from "./usage";
@@ -354,7 +355,10 @@ export default function AssistantPanel({ open, onClose }) {
       Object.fromEntries(
         chat.messages
           .filter((message) => message.metadata?.usage)
-          .map((message) => [message.id, message.metadata.usage]),
+          .map((message) => [
+            message.id,
+            { ...message.metadata.usage, searches: countSearches(message.parts) },
+          ]),
       ),
     [chat.messages],
   );

@@ -432,6 +432,16 @@ notes are about how you like help, and only yours knows them. Each note says
 which it is and who added it, and you can edit, share, delete or turn off
 memory there. Your chats stay your own.
 
+With a Claude model, or an OpenAI model on Azure, the assistant can also
+**search the web** when you ask about something outside your budget ("What
+does XEQT hold?", "Why did Apple drop today?"), instead of answering from
+memory. A card shows what it searched for, and the pages it used are listed
+as links under its answer. Other models (Ollama, for one) can't search and
+say so. The assistant is told never to put amounts or names from your
+budget in a search. The provider charges for each search (about a cent),
+which the cost in the panel's header includes. **Search the web** in
+Settings > Assistant turns it off for everyone in the household.
+
 ## On a phone
 
 The same app, with one card per row. Tap a card to edit it in a full-screen

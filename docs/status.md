@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-30 (v2.33.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-30 (v2.34.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -9,13 +9,13 @@ Last updated 2026-11-30 (v2.33.4). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Assistant: web search** (planned, waiting for a go): the model provider's own search (Anthropic, Azure), on by default with a switch, sources linked; a fallback for other models later. [plan](plans/assistant-web-search.md)
 - **Self-hosting: backups copied to other devices** (to plan next): the nightly backups only live on the server today, so a lost disk loses them too.
 - **Prod: check `TRUST_PROXY_HOPS=2` works** (set in the prod Portainer stack on 2026-11-30): sign-in still works and the rate limit is per visitor, which needs SWAG to send `X-Forwarded-For` (KNOWN_ISSUES, "Behind a second proxy").
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 
 ## Ideas (not planned)
 
+- **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
 - **Suggested transactions based on history.** The system will analyze the user's transaction history and suggest potential transactions. shows up like pending but with a sparkle icon, and the user can accept or reject them.
@@ -37,6 +37,7 @@ Last updated 2026-11-30 (v2.33.4). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.34.0       | Assistant: web search through the model provider (Claude, and OpenAI on Azure), with the sources linked under the answer and the searches counted in the cost; on by default, a household switch in Settings > Assistant | [web search](features/assistant-web-search.md) |
 | 2.33.4       | Self-hosting: the update check asks GitHub every hour instead of once a day, so a release shows within the hour and the nightly updater installs it that night; Settings' update switches no longer flick back to the old value for a moment after a save (a quick second click could undo it) | [backups and auto-updates](plans/backups-and-auto-updates.md) |
 | 2.33.3       | Grid rows: hover shows on pending rows in either position and keeps their orange; row colours are a tint (pending, new, heading) under a shade (stripe, hover, selected), set per page with `getRowTint`; a selected striped row now looks selected | [row highlighting](features/row-highlighting.md) |
 | 2.33.2       | Known-issues batch: dates from the browser instead of the server's UTC clock (moved balances, account start and delete, Dashboard and reports); deleting an envelope with its balance moved is all or nothing; Budget Config puts envelopes under their group (moved, added by another session, Add Envelope) and shows other sessions' group changes; Transactions added elsewhere land by date; Dashboard group names by ID; phone edit dialogs say when another session deleted the row; the assistant and MCP pass on "That name is already in use"; security search takes names ("S&P 500"); a page beside the docked Accounts panel shrinks instead of running under it | [KNOWN_ISSUES](../KNOWN_ISSUES.md) |

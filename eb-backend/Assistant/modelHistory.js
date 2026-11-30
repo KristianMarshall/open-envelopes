@@ -4,7 +4,12 @@
 // refuse a history with a reasoning item that has no following item, so every
 // later message in that conversation would fail. The chat route passes the
 // messages through `historyForModel` before `convertToModelMessages`; the
-// saved conversation keeps them as they were.
+// saved conversation keeps them as they were. It also leaves out past web
+// searches (webSearch.js): their results are only the links the panel shows
+// (the page text is dropped as it streams), the answer after them is what
+// counts, and a model of another provider, or one without search, can't take
+// a provider's own search call.
+const { WEB_SEARCH } = require("./webSearch");
 
 // Parts that answer within a step: text and tool calls
 const isOutput = (part) =>
@@ -24,14 +29,20 @@ const keepFinishedReasoning = (parts) =>
 
 /**
  * @param {Array} messages - the chat's UI messages (validated)
- * @returns {Array} the same messages without unanswered reasoning, and without
- *   assistant messages that have no answer or tool call left
+ * @returns {Array} the same messages without unanswered reasoning or past web
+ *   searches, and without assistant messages that have no answer or tool call
+ *   left
  */
 const historyForModel = (messages) =>
   messages
     .map((message) =>
       message.role === "assistant"
-        ? { ...message, parts: keepFinishedReasoning(message.parts) }
+        ? {
+            ...message,
+            parts: keepFinishedReasoning(
+              message.parts.filter((part) => part.type !== `tool-${WEB_SEARCH}`),
+            ),
+          }
         : message,
     )
     .filter((message) => message.role !== "assistant" || message.parts.some(isOutput));

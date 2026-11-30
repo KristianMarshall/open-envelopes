@@ -7738,6 +7738,54 @@ test("the assistant reads the user guide to say how a feature works", { tag: "@a
   await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
 });
 
+// Web search is the model provider's own (Assistant/webSearch.js): the mock
+// streams a search the provider ran, with its sources, as Anthropic's does.
+// The household switch in Settings > Assistant takes the tool away.
+test("the assistant searches the web, links its sources, and can be told not to", { tag: "@assistant" }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const ask = async (text) => {
+    await panel.getByRole("textbox").fill(text);
+    await panel.getByRole("textbox").press("Enter");
+  };
+  await page.goto("/portfolio");
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await ask("search the web for xeqt holdings");
+
+  // A card naming the search, no Approve step, the sources as links
+  await expect(panel.getByText("Searched the web: xeqt holdings")).toBeVisible();
+  await expect(panel.getByText("Here's what I found.")).toBeVisible();
+  await expect(panel.getByRole("link", { name: /XEQT fund facts/ })).toHaveAttribute("href", "https://example.com/xeqt");
+  await expect(panel.getByRole("link", { name: /Market news/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(panel.getByText(/5 in · 5 out · 1 search$/)).toBeVisible();
+  // The chat goes on after a search (its call isn't sent to the model again)
+  await ask("my accounts");
+  await expect(panel.getByText(/The lookup returned \d+ item\(s\)\./)).toBeVisible();
+
+  // Off for the household: the model gets no search tool and says so
+  await page.goto("/settings/assistant");
+  const webSearch = page.getByRole("region", { name: "Web search" });
+  const toggle = webSearch.getByRole("switch", { name: "Search the web" });
+  await expect(toggle).toBeChecked();
+  let saved = waitForApi(page, "PATCH", "assistant/web-search");
+  await toggle.click();
+  await saved;
+  await expect(toggle).not.toBeChecked();
+  expect((await getJson(page, "assistant")).webSearch).toBe(false);
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+  await ask("search the web for xeqt holdings");
+  await expect(panel.getByText("This model can't search the web.")).toBeVisible();
+  await expect(panel.getByText(/Searched the web/)).toHaveCount(0);
+
+  // On again, as the tests after this one expect
+  saved = waitForApi(page, "PATCH", "assistant/web-search");
+  await toggle.click();
+  await saved;
+  await expect(toggle).toBeChecked();
+});
+
 // List view (phones) has no room for a chart above the table: set_grid_view
 // refuses one and tells the model to use show_chart
 test.describe("the assistant on a phone", { tag: "@assistant" }, () => {

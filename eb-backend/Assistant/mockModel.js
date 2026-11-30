@@ -15,6 +15,10 @@
 //                               ("You're on transactions, beside the page.")
 //   "what's on screen"       -> calls read_screen, then says how many rows came back
 //   "how does got paid work" -> calls read_user_guide, then "The user guide explains it: ..."
+//   "search the web for <text>" -> with the web_search tool: a search the
+//                               provider runs (call and result in the same
+//                               step), two sources and "Here's what I found.";
+//                               without it, "This model can't search the web."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
 //   "split xeqt <n> for <m>" -> calls create_portfolio_activities with one
@@ -82,7 +86,44 @@ const toolChunks = (toolName, input = {}) => callChunks([[toolName, input]]);
 
 const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
 
-const script = (prompt) => {
+// A web search as Anthropic's streams it: the provider runs it, so its call,
+// result (the page text encrypted) and the sources come in one step
+const MOCK_PAGES = [
+  { url: "https://example.com/xeqt", title: "XEQT fund facts" },
+  { url: "https://example.org/news", title: "Market news" },
+];
+const searchChunks = (query) => {
+  const toolCallId = `srvtoolu_mock_${Date.now()}`;
+  return [
+    {
+      type: "tool-call",
+      toolCallId,
+      toolName: "web_search",
+      input: JSON.stringify({ query }),
+      providerExecuted: true,
+    },
+    {
+      type: "tool-result",
+      toolCallId,
+      toolName: "web_search",
+      result: MOCK_PAGES.map((page) => ({
+        type: "web_search_result",
+        ...page,
+        pageAge: null,
+        encryptedContent: "mock-encrypted-page-text",
+      })),
+    },
+    ...MOCK_PAGES.map((page, index) => ({
+      type: "source",
+      sourceType: "url",
+      id: `mock-source-${index}`,
+      ...page,
+    })),
+    ...textChunks("Here's what I found."),
+  ];
+};
+
+const script = (prompt, tools = []) => {
   const last = prompt[prompt.length - 1];
   if (last.role === "tool") {
     const results = last.content.filter((part) => part.type === "tool-result");
@@ -143,6 +184,11 @@ const script = (prompt) => {
   if (/what'?s on (my |the )?screen/i.test(text)) return toolChunks("read_screen");
   if (/where am i/i.test(text)) return textChunks(whereFrom(pageText));
   if (/how does got paid work/i.test(text)) return toolChunks("read_user_guide");
+  const search = /search the web for (.+)/i.exec(text);
+  if (search)
+    return tools.some((tool) => tool.name === "web_search")
+      ? searchChunks(search[1])
+      : textChunks("This model can't search the web.");
   const household = /^remember for the household (.+)/i.exec(text);
   if (household)
     return toolChunks("remember", { kind: "fact", text: household[1], shared: true });
@@ -312,8 +358,8 @@ const createMockModel = () =>
       usage,
       warnings: [],
     }),
-    doStream: async ({ prompt }) => ({
-      stream: simulateReadableStream({ chunks: script(prompt), chunkDelayInMs: null }),
+    doStream: async ({ prompt, tools }) => ({
+      stream: simulateReadableStream({ chunks: script(prompt, tools), chunkDelayInMs: null }),
     }),
   });
 
