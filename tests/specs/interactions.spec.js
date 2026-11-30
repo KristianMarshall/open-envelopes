@@ -164,11 +164,11 @@ test("undo and redo cover every field of an edited transaction", { tag: "@transa
   const saved = waitForApi(page, "PATCH", "transaction");
   await saveRowByClickingAway(page);
   await saved;
-  const edited = await shop.textContent();
-  expect(edited).toContain("-$50.00");
-  expect(edited).toContain("Dining Out");
-  expect(edited).toContain("Cash");
-  expect(edited).toContain("Lakeside Bistro");
+  // The row leaves edit mode a moment after the save answers
+  await expect(shop).toContainText("-$50.00");
+  await expect(shop).toContainText("Dining Out");
+  await expect(shop).toContainText("Cash");
+  await expect(shop).toContainText("Lakeside Bistro");
 
   await undoRedo(page, "Undo");
   await expect(shop).toHaveText(original);
