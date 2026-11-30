@@ -4,6 +4,7 @@ Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in
 
 ## In progress
 
+- **Getting started: "You're set up" and optional next steps** (started 2026-11-30): transactions, net worth, investments, invite, install, automatic updates; skipped steps saved for the household. [plan](plans/getting-started-next-steps.md)
 - **Self-hosting: nightly backups and automatic updates with rollback** (built 2026-11-27, on dev in v2.28.0, waiting for a test on a real install). [plan](plans/backups-and-auto-updates.md)
 - **Self-hosting: Docker health checks, phase 1** (built 2026-11-27, on dev in v2.28.0, waiting for a test on a real install): `/api/health`, checks and start order in the all-in-one and prod compose files, `up --wait` in the update and restore scripts. Phase 2 (acting on "unhealthy") decided later. [plan](plans/health-checks.md)
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
@@ -11,7 +12,7 @@ Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Getting started: "You're set up" and optional next steps** (transactions, net worth, investments, invite, install, automatic updates; skipped steps saved for the household; about a day and a half, questions answered). [plan](plans/getting-started-next-steps.md)
+- **Self-hosting: backups copied to other devices** (to plan next): the nightly backups only live on the server today, so a lost disk loses them too.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [plan](plans/grid-charts.md)
 
 ## Ideas (not planned)

@@ -1,6 +1,6 @@
 # Getting started: "You're set up" and optional next steps
 
-**Status: plan, not built (29 Nov 2026).** The open questions were answered the same day (below). It follows the getting-started button in the corner ([starter budget](../features/starter-budget.md), v2.32.3).
+**Status: being built (started 30 Nov 2026).** The open questions were answered the same day (below). It follows the getting-started button in the corner ([starter budget](../features/starter-budget.md), v2.32.3).
 
 ## The problem
 
