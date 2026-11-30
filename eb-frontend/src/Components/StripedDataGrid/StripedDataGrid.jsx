@@ -179,6 +179,11 @@ const StripedDataGrid = ({ height, layoutId, width, ...props }) => {
       <StripedDataGridTheme
         // Pro and Premium grids only paginate with it
         pagination
+        // Every column stays rendered while a grid narrower than its columns
+        // scrolls sideways (beside the docked Accounts panel): with about ten
+        // columns, leaving some out saves nothing, and it moved a row's cells
+        // (the tests find them by position). Rows are still virtualized.
+        disableColumnVirtualization
         {...props}
         apiRef={apiRef}
         columns={columns}
