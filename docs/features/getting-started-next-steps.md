@@ -32,24 +32,26 @@ just appears with the optional steps. The checklist shows:
 - **The four setup steps**, folded into one line, "Setup · 4 of 4 done", that
   opens to show them.
 - **Optional steps** in the same `Stepper` style. The first one not done or
-  skipped is open, with its text and buttons.
+  skipped is open, with its text and buttons. They can be done in any order,
+  so a click on any step's title opens it (added after the first build, at
+  the user's request, with Install the app moved up to second).
 - **Done for now**, a button that closes it. The button in the corner stays
   while a next step is left.
 
 ### 2. The next steps
 
 Each step ticks itself off from the data and has **Skip**. A skipped step
-greys out, reads "Skipped", and has **Undo**. Skipping or undoing changes it
+greys out and reads "Skipped"; opened, it has **Undo skip**. Skipping or undoing changes it
 for the whole household at once (other open tabs follow through the event
 stream).
 
 | Step | Text | Buttons | Done when | Shown |
 | --- | --- | --- | --- | --- |
 | **Add your transactions** | "Record what you spend, by hand or from a statement, so each envelope shows what's left." | **Open Transactions**; **Import with the assistant** (assistant on: opens the panel) | a transaction that isn't an account's starting balance | always |
+| **Install the app** | "Add it to your phone's home screen and desktop, so it opens like an app." On a browser that offers it, an **Install** button (`beforeinstallprompt`); otherwise a line on where the browser keeps it ("Install app" or "Add to Home screen" in its menu). | **Install** (when offered) | the app has run installed on any device (below) | always |
 | **Track your net worth** | "Add what you own and owe each month, and see it over time." | **Open Net Worth** | a Net Worth entry (manual or generated) | always |
 | **Track your investments** | "Add an investment account and its trades; the Portfolio values them from daily prices." | **Add an investment account** (Settings › Accounts) | an investment account that isn't deleted, with an activity | always |
 | **Invite someone** | "Share the budget with someone in your household; they get their own passkey." | **Open Users** (Settings › Users and passkeys) | more than one user | always |
-| **Install the app** | "Add it to your phone's home screen and desktop, so it opens like an app." On a browser that offers it, an **Install** button (`beforeinstallprompt`); otherwise a line on where the browser keeps it ("Install app" or "Add to Home screen" in its menu). | **Install** (when offered) | the app has run installed on any device (below) | always |
 | **Turn on automatic updates** | "New versions install overnight, after a backup, and roll back if they don't start." | **Open Display and updates** | `autoUpdate.enabled` | only while the updater reports (`updates.autoUpdate` isn't null) |
 
 ### 3. The button

@@ -36,6 +36,12 @@ export const NEXT_STEPS = [
     link: { label: "Open Transactions", path: "/transactions" },
   },
   {
+    id: "install",
+    isDone: (progress) => progress?.appInstalled,
+    title: "Install the app",
+    text: "Add it to your phone's home screen and desktop, so it opens like an app.",
+  },
+  {
     id: "netWorth",
     isDone: (progress) => progress?.hasNetWorth,
     title: "Track your net worth",
@@ -55,12 +61,6 @@ export const NEXT_STEPS = [
     title: "Invite someone",
     text: "Share the budget with someone in your household; they get their own passkey.",
     link: { label: "Open Users", path: "/settings/users" },
-  },
-  {
-    id: "install",
-    isDone: (progress) => progress?.appInstalled,
-    title: "Install the app",
-    text: "Add it to your phone's home screen and desktop, so it opens like an app.",
   },
   {
     id: "updates",

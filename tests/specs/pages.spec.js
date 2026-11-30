@@ -648,7 +648,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     appInstalled: false,
     skipped: [],
   };
-  const NEXT_STEP_IDS = ["transactions", "netWorth", "portfolio", "invite", "install"];
+  const NEXT_STEP_IDS = ["transactions", "install", "netWorth", "portfolio", "invite"];
   const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
   // The checklist once set up, and its button then
   const setUpChecklist = (page) => page.getByRole("dialog", { name: /^You're set up/ });
@@ -863,11 +863,15 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     const list = setUpChecklist(page);
 
     await list.getByRole("button", { name: "Skip", exact: true }).click();
-    await expect(list.getByRole("button", { name: "Undo skipping Add your transactions" })).toBeVisible();
     await expect(list.getByText("Skipped", { exact: true })).toHaveCount(1);
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
     // The next one opens
-    await expect(list.getByRole("link", { name: "Open Net Worth" })).toBeVisible();
+    await expect(list.getByRole("tab", { name: "Install the app" })).toHaveAttribute("aria-expanded", "true");
+    // Any step opens by its title (MUI makes them tabs), in any order; a
+    // skipped one has Undo
+    await list.getByRole("tab", { name: "Track your investments" }).click();
+    await expect(list.getByRole("link", { name: "Add an investment account" })).toBeVisible();
+    await list.getByRole("tab", { name: /^Add your transactions/ }).click();
     await list.getByRole("button", { name: "Undo skipping Add your transactions" }).click();
     await expect(list.getByText("Skipped", { exact: true })).toHaveCount(0);
     await expect(list.getByRole("link", { name: "Open Transactions" })).toBeVisible();

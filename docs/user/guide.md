@@ -37,11 +37,13 @@ same total; the envelopes only say what the money is *for*.
 
    Once the last step is done it opens to say **You're set up**, folds the
    four steps into one line and lists **optional steps** that people usually
-   take next: add your transactions, track your net worth, track your
-   investments, invite someone, install the app, and, on an install that
-   updates itself, turn on automatic updates. The button then reads
-   "Optional steps · 1 of 5". Each step ticks itself off, opens its page from
-   its button, or can be skipped with **Skip** (**Undo** brings it back).
+   take next: add your transactions, install the app, track your net worth,
+   track your investments, invite someone, and, on an install that updates
+   itself, turn on automatic updates. The button then reads
+   "Optional steps · 1 of 5". Do them in any order: click a step's title to
+   open it. Each step ticks itself off, opens its page from its button, or can
+   be skipped with **Skip** (open a skipped step and **Undo skip** brings it
+   back).
    Skipping is for the whole household: it's skipped on every device and for
    everyone. Once every optional step is done or skipped the button goes
    away; **Show it again** in Settings › Display and updates brings the

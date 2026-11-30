@@ -5,8 +5,9 @@
 // done ("Settings › Accounts") links there, and the accounts and envelopes
 // steps can add a starter set (starterSets.js). Once they are done it says
 // "You're set up", folds them into one line and lists the optional next
-// steps, each with a button to its page and Skip (PATCH /api/setup-progress,
-// the household's); a skipped step greys out and has Undo. The install
+// steps, in any order (a click on a title opens it), each with a button to
+// its page and Skip (PATCH /api/setup-progress, the household's); a skipped
+// step greys out and, opened, has Undo. The install
 // step's button is the browser's own prompt (installPrompt.js).
 import { Close, ExpandLess, ExpandMore } from "@mui/icons-material";
 import {
@@ -16,6 +17,7 @@ import {
   Link,
   Stack,
   Step,
+  StepButton,
   StepContent,
   StepLabel,
   Stepper,
@@ -102,6 +104,10 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
     progress,
     updates,
   );
+  // The optional step the user opened by its title (null: they closed it);
+  // until then the first one neither done nor skipped is open
+  const [chosenStep, setChosenStep] = useState();
+  const shownNextStep = chosenStep === undefined ? openNextStep : chosenStep;
 
   // Adds a starter set, then opens the page to edit it on; the loaders run
   // again, which ticks the step off
@@ -243,40 +249,34 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
     </Stepper>
   );
 
-  // Only the first step neither done nor skipped is open, so Skip is the
-  // only one in the checklist; a skipped step's Undo is in its label
+  // The optional steps can be done in any order: a click on a title opens
+  // that step (and on the open one closes it). One step is open at a time,
+  // so its Skip or Undo is the only one in the checklist
   const nextStepper = (
     <Stepper
       orientation="vertical"
       nonLinear
-      activeStep={nextSteps.findIndex((step) => step.id === openNextStep)}
+      activeStep={nextSteps.findIndex((step) => step.id === shownNextStep)}
     >
       {nextSteps.map((step) => {
         const { title, text, link } = NEXT_STEPS.find((next) => next.id === step.id);
         return (
-          <Step key={step.id} completed={step.done} disabled={step.skipped}>
-            <StepLabel
+          <Step key={step.id} completed={step.done}>
+            <StepButton
+              aria-expanded={step.id === shownNextStep}
+              onClick={() => setChosenStep(step.id === shownNextStep ? null : step.id)}
               optional={
                 step.skipped && (
-                  <Stack direction="row" sx={{ alignItems: "baseline", gap: 1 }}>
-                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                      Skipped
-                    </Typography>
-                    <Link
-                      component="button"
-                      variant="caption"
-                      aria-label={`Undo skipping ${title}`}
-                      disabled={busy}
-                      onClick={() => setSkipped(step.id, false)}
-                    >
-                      Undo
-                    </Link>
-                  </Stack>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    Skipped
+                  </Typography>
                 )
               }
+              // A skipped step greys out, but can still be opened
+              sx={step.skipped ? { "& .MuiStepLabel-label": { color: "text.disabled" } } : undefined}
             >
               {title}
-            </StepLabel>
+            </StepButton>
             <StepContent>
               <Typography variant="body2" sx={{ mb: 1 }}>
                 {text}
@@ -285,9 +285,30 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
                 {link && linkButton(link.path, link.label, "contained")}
                 {nextActions[step.id]}
-                <Button size="small" disabled={busy} onClick={() => setSkipped(step.id, true)}>
-                  Skip
-                </Button>
+                {step.skipped ? (
+                  <Button
+                    size="small"
+                    aria-label={`Undo skipping ${title}`}
+                    disabled={busy}
+                    onClick={() => setSkipped(step.id, false)}
+                  >
+                    Undo skip
+                  </Button>
+                ) : (
+                  !step.done && (
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      onClick={async () => {
+                        await setSkipped(step.id, true);
+                        // On to the next step left
+                        setChosenStep(undefined);
+                      }}
+                    >
+                      Skip
+                    </Button>
+                  )
+                )}
               </Stack>
             </StepContent>
           </Step>

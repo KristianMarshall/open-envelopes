@@ -86,7 +86,8 @@ describe("the next steps", () => {
   test("open once setup is done, five of them while the updater doesn't report", () => {
     const state = gettingStartedSteps(setUp(), NOT_REPORTING);
     expect(state.phase).toBe("next");
-    expect(ids(state.nextSteps)).toEqual(["transactions", "netWorth", "portfolio", "invite", "install"]);
+    // Installing comes right after the transactions
+    expect(ids(state.nextSteps)).toEqual(["transactions", "install", "netWorth", "portfolio", "invite"]);
     expect(state.openNextStep).toBe("transactions");
     expect(state.button).toEqual({ label: "Optional steps", done: 0, total: 5 });
   });
@@ -101,14 +102,14 @@ describe("the next steps", () => {
 
   test("a skipped step counts for the button and isn't open; a done one is never skipped", () => {
     const state = gettingStartedSteps(
-      setUp({ hasTransactions: true, skipped: ["transactions", "netWorth"] }),
+      setUp({ hasTransactions: true, skipped: ["transactions", "install"] }),
       NOT_REPORTING,
     );
     expect(state.nextSteps.slice(0, 2)).toEqual([
       { id: "transactions", done: true, skipped: false },
-      { id: "netWorth", done: false, skipped: true },
+      { id: "install", done: false, skipped: true },
     ]);
-    expect(state.openNextStep).toBe("portfolio");
+    expect(state.openNextStep).toBe("netWorth");
     expect(state.nextDoneCount).toBe(1);
     expect(state.button).toEqual({ label: "Optional steps", done: 2, total: 5 });
   });
