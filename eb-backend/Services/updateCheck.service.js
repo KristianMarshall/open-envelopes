@@ -1,8 +1,9 @@
 // Whether a newer version of the app has been published, for the top bar's
 // update notice (Routes/Updates.route.js). While the install's update check
 // is on (appSettings), it asks GitHub's container registry for the tags of
-// the published frontend image when the server starts and then once a day
-// (an hour after a failure), and keeps the highest version in memory, so a
+// the published frontend image when the server starts and then every hour
+// (two small requests), so a release shows within the hour and the nightly
+// updater installs it that night, and keeps the highest version in memory, so a
 // page never waits for it. Nothing about the budget is sent. Only a public
 // image answers. UPDATE_SOURCE=mock (the e2e backend) answers 1.0.0 without
 // asking anyone. After each check it rewrites the status folder's
@@ -18,7 +19,6 @@ const { highestVersion } = require("../utils/version");
 const { writeUpdateSettings } = require("./statusFolder.service");
 
 const IMAGE = "kristianmarshall/envelope-budget-frontend";
-const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
 let latest = null;
@@ -52,14 +52,12 @@ async function checkForUpdate() {
     await saveUpdateSettings();
     return;
   }
-  let next = DAY;
   try {
     latest = await fetchLatest();
   } catch (error) {
     console.warn(`Update check failed: ${error.message}`);
-    next = HOUR;
   }
-  timer = setTimeout(() => checkForUpdate().catch(console.error), next);
+  timer = setTimeout(() => checkForUpdate().catch(console.error), HOUR);
   timer.unref();
   await saveUpdateSettings();
 }

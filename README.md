@@ -278,7 +278,7 @@ control socket, which is the same as full control of the computer. It has
 no network and no port, and it only runs this budget's own published
 images.
 
-To check for updates, the budget asks GitHub once a day which versions are
+To check for updates, the budget asks GitHub every hour which versions are
 published. Nothing about you or your budget is sent. You can turn this off
 in **Settings > Display and updates**, under "Check for updates". The setting is saved
 for everyone who uses this budget.

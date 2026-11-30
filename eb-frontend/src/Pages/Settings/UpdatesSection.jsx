@@ -1,5 +1,5 @@
 // The "Updates and backups" section of Settings > Display, saved for the
-// whole install (GET/PATCH /api/updates, read by the main loader): the daily
+// whole install (GET/PATCH /api/updates, read by the main loader): the hourly
 // update check, automatic updates at night (only while the updater container
 // reports), Update now (InstallUpdateDialog.jsx, while the updater reports
 // and a newer version is out), what the last update did and when the last
@@ -100,7 +100,7 @@ export default function UpdatesSection() {
         Updates and backups
       </Typography>
       <SettingSwitch label="Check for updates" saved={enabled} bodyFor={(checked) => ({ enabled: checked })}>
-        Once a day the server asks GitHub whether a newer version is out, and the version in the top bar gets a
+        Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a
         dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
       </SettingSwitch>
       {autoUpdate && (
