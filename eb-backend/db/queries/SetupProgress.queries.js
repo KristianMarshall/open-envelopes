@@ -1,17 +1,66 @@
 // How far the budget is set up: the four steps of the getting-started
 // checklist (GET /api/setup-progress, read by the main layout loader), each
 // done when the data says so.
-const { querySql } = require("../db");
+const { querySql, tableUpdate, transactionWrapper } = require("../db");
+const ApiError = require("../../utils/ApiError");
 const { hasOwnEnvelopes } = require("./Category.queries");
+
+// The steps after the four above (the next-steps list), in the order their
+// skipped IDs are stored
+const STEP_IDS = [
+  "transactions",
+  "netWorth",
+  "portfolio",
+  "invite",
+  "install",
+  "updates",
+];
+
+/** @returns {string[]} the known step IDs in `text` (a comma list, or null), in STEP_IDS order */
+function parseSkipped(text) {
+  const found = new Set((text ?? "").split(","));
+  return STEP_IDS.filter((id) => found.has(id));
+}
+
+/** @returns {string|null} the comma list for the column, in STEP_IDS order; null for none */
+function skippedText(list) {
+  const ids = STEP_IDS.filter((id) => list.includes(id));
+  return ids.length ? ids.join(",") : null;
+}
+
+/**
+ * Reads the body of PATCH /api/setup-progress: `{ step, skipped }` (a step
+ * ID and a boolean) or `{ skipped: [] }` (clear them all).
+ * @returns {{ step: string, skipped: boolean } | { clear: true }}
+ */
+function setupSkippedFromBody(body) {
+  const keys = Object.keys(body ?? {});
+  if (Array.isArray(body?.skipped)) {
+    if (keys.length !== 1 || body.skipped.length !== 0)
+      throw new ApiError(400, "Send { step, skipped } or { skipped: [] }.");
+    return { clear: true };
+  }
+  if (keys.length !== 2 || body.step === undefined || body.skipped === undefined)
+    throw new ApiError(400, "Send { step, skipped } or { skipped: [] }.");
+  if (!STEP_IDS.includes(body.step)) throw new ApiError(400, "Unknown step.");
+  if (typeof body.skipped !== "boolean")
+    throw new ApiError(400, "skipped must be true or false.");
+  return { step: body.step, skipped: body.skipped };
+}
 
 /**
  * @returns {Promise<{ hasAccount: boolean, hasBalance: boolean,
  *   hasEnvelopes: boolean, hasBudgets: boolean, hasPay: boolean,
- *   hasGotPaid: boolean }>} a budget account that isn't ended, and one with
+ *   hasGotPaid: boolean, hasTransactions: boolean, hasNetWorth: boolean,
+ *   hasPortfolio: boolean, hasHousehold: boolean, appInstalled: boolean,
+ *   skipped: string[] }>} a budget account that isn't ended, and one with
  *   money in it (a starting balance or any transaction: the starter accounts
  *   are $0); an envelope of the budget's own, and one with an amount (the
  *   starter envelopes are $0); a budget on Available to Budget (the pay); a
- *   Got Paid transfer
+ *   Got Paid transfer;
+ *   then a transaction that isn't an account's starting balance, a Net Worth
+ *   entry, an investment account with an activity, a second user, whether the
+ *   app has run installed, and the next steps the household skipped
  */
 async function getSetupProgress() {
   const [[row], hasEnvelopes] = await Promise.all([
@@ -23,7 +72,15 @@ async function getSetupProgress() {
                       WHERE categoryDeleted = 0 AND categoryID NOT IN (1, 2) AND categoryBudget > 0) AS hasBudgets,
               EXISTS (SELECT 1 FROM category WHERE categoryID = 1 AND categoryBudget > 0) AS hasPay,
               -- Got Paid numbers its transfers by the month's paycheque
-              EXISTS (SELECT 1 FROM categoryTransfer WHERE catTranAutoTran IS NOT NULL) AS hasGotPaid;`
+              EXISTS (SELECT 1 FROM categoryTransfer WHERE catTranAutoTran IS NOT NULL) AS hasGotPaid,
+              EXISTS (SELECT 1 FROM transaction t
+                      WHERE NOT EXISTS (SELECT 1 FROM account a WHERE a.startTransactionID = t.transactionID)) AS hasTransactions,
+              EXISTS (SELECT 1 FROM netWorth) AS hasNetWorth,
+              EXISTS (SELECT 1 FROM portfolioAccount p JOIN portfolioActivity pa ON pa.portfolioAccountID = p.portfolioAccountID
+                      WHERE p.portfolioAccountDeleted = 0) AS hasPortfolio,
+              (SELECT COUNT(*) FROM user) > 1 AS hasHousehold,
+              (SELECT appInstalledAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS appInstalled,
+              (SELECT setupSkipped FROM appSettings WHERE appSettingsID = 1) AS setupSkipped;`
     ),
     hasOwnEnvelopes(),
   ]);
@@ -34,7 +91,56 @@ async function getSetupProgress() {
     hasBudgets: Boolean(row.hasBudgets),
     hasPay: Boolean(row.hasPay),
     hasGotPaid: Boolean(row.hasGotPaid),
+    hasTransactions: Boolean(row.hasTransactions),
+    hasNetWorth: Boolean(row.hasNetWorth),
+    hasPortfolio: Boolean(row.hasPortfolio),
+    hasHousehold: Boolean(row.hasHousehold),
+    appInstalled: Boolean(row.appInstalled),
+    skipped: parseSkipped(row.setupSkipped),
   };
 }
 
-module.exports = { getSetupProgress };
+/**
+ * Skips or unskips one next step, or clears them all. Read and written in one
+ * transaction with the row locked, so two members changing different steps at
+ * once keep both.
+ * @returns {Promise<string[]>} the skipped step IDs now
+ */
+async function updateSkipped(change, eventSourceID) {
+  let skipped = [];
+  await transactionWrapper(async (connection) => {
+    const [row] = await querySql(
+      `SELECT setupSkipped FROM appSettings WHERE appSettingsID = 1 FOR UPDATE;`,
+      [],
+      connection
+    );
+    const current = parseSkipped(row?.setupSkipped);
+    if (change.clear) skipped = [];
+    else if (change.skipped) skipped = [...current, change.step];
+    else skipped = current.filter((id) => id !== change.step);
+    await tableUpdate(
+      "appSettings",
+      { appSettingsID: 1, setupSkipped: skippedText(skipped) },
+      "appSettingsID",
+      eventSourceID,
+      connection
+    );
+  });
+  return parseSkipped(skippedText(skipped));
+}
+
+/** Notes that the app has run installed (the first time only). No SSE event: tableUpdate can't be conditional. */
+async function markInstalled() {
+  await querySql(
+    `UPDATE appSettings SET appInstalledAt = NOW() WHERE appSettingsID = 1 AND appInstalledAt IS NULL;`
+  );
+}
+
+module.exports = {
+  getSetupProgress,
+  parseSkipped,
+  skippedText,
+  setupSkippedFromBody,
+  updateSkipped,
+  markInstalled,
+};
