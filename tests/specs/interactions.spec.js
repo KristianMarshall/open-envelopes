@@ -7758,7 +7758,9 @@ test("the assistant searches the web, links its sources, and can be told not to"
   await expect(panel.getByRole("link", { name: /XEQT fund facts/ })).toHaveAttribute("href", "https://example.com/xeqt");
   await expect(panel.getByRole("link", { name: /Market news/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
-  await expect(panel.getByText(/5 in · 5 out · 1 search$/)).toBeVisible();
+  // Under the reply, and in the conversation's total in the header
+  await expect(panel.getByRole("log", { name: "Message log" }).getByText("5 in · 5 out · 1 search")).toBeVisible();
+  await expect(panel.getByLabel("Conversation usage")).toHaveText("5 in · 5 out · 1 search");
   // The chat goes on after a search (its call isn't sent to the model again)
   await ask("my accounts");
   await expect(panel.getByText(/The lookup returned \d+ item\(s\)\./)).toBeVisible();
