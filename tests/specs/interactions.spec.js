@@ -506,7 +506,9 @@ test("an edit stays undoable while the API is slow", { tag: "@transactions" }, a
     await route.continue();
   });
 
-  await openTransactions(page, 34);
+  // Each of the page's requests waits a second, some one after another
+  await page.goto("/transactions");
+  await expect(page.getByText(/of 34$/)).toBeVisible({ timeout: 20_000 });
   const transaction = row(page, "Sat, Nov 19, 2022");
   const memo = (text) => transaction.getByRole("gridcell", { name: text, exact: true });
   const edit = async (text) => {
