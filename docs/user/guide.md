@@ -33,8 +33,19 @@ same total; the envelopes only say what the money is *for*.
    between pages; close it with its **×** or the button, which opens it
    again (on a phone it closes when you follow a link). It opens by itself
    the first time on each device; **Hide this** puts it away on this device
-   after asking (Settings › Display and updates has **Show it again**), and
-   once every step is done the button goes away.
+   after asking (Settings › Display and updates has **Show it again**).
+
+   Once the last step is done it opens to say **You're set up**, folds the
+   four steps into one line and lists **optional steps** that people usually
+   take next: add your transactions, track your net worth, track your
+   investments, invite someone, install the app, and, on an install that
+   updates itself, turn on automatic updates. The button then reads
+   "Optional steps · 1 of 5". Each step ticks itself off, opens its page from
+   its button, or can be skipped with **Skip** (**Undo** brings it back).
+   Skipping is for the whole household: it's skipped on every device and for
+   everyone. Once every optional step is done or skipped the button goes
+   away; **Show it again** in Settings › Display and updates brings the
+   skipped ones back, for everyone.
 
 2. **Add your accounts** in Settings > Accounts, each with its balance today
    as the starting balance. That money goes to Available to Budget. The

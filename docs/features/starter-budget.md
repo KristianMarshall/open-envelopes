@@ -2,6 +2,13 @@
 
 **Status: shipped in v2.31.0 (27 Nov 2026).** A click on a truly empty install is still to check by hand.
 
+**Since then:** once the four steps are done the checklist no longer just
+goes away. It opens to say "You're set up", folds the setup steps into one
+line and lists optional next steps (transactions, net worth, investments,
+inviting someone, installing the app, automatic updates), each of which the
+household can skip; the button stays while one is left. See
+[Getting started: "You're set up" and optional next steps](../plans/getting-started-next-steps.md).
+
 ## The problem
 
 A new install opens on an empty Dashboard: only Available to Budget and

@@ -25,7 +25,7 @@ const SET_UP = progress({
 
 describe("gettingStartedSteps", () => {
   test("a new budget opens on the accounts step with none done", () => {
-    expect(gettingStartedSteps(progress())).toEqual({
+    expect(gettingStartedSteps(progress())).toMatchObject({
       steps: [
         { id: "accounts", done: false, started: false },
         { id: "pay", done: false, started: false },
@@ -35,6 +35,8 @@ describe("gettingStartedSteps", () => {
       doneCount: 0,
       openStep: "accounts",
       allDone: false,
+      phase: "setup",
+      button: { label: "Getting started", done: 0, total: 4 },
     });
   });
 
@@ -64,15 +66,94 @@ describe("gettingStartedSteps", () => {
   });
 });
 
+// The setup is done; `next` sets the next steps' fields
+const setUp = (next = {}) => ({
+  ...SET_UP,
+  hasTransactions: false,
+  hasNetWorth: false,
+  hasPortfolio: false,
+  hasHousehold: false,
+  appInstalled: false,
+  skipped: [],
+  ...next,
+});
+// GET /api/updates while the updater reports, and while it doesn't
+const REPORTING = { autoUpdate: { enabled: false, running: "2.33.0", last: null } };
+const NOT_REPORTING = { autoUpdate: null };
+const ids = (steps) => steps.map((step) => step.id);
+
+describe("the next steps", () => {
+  test("open once setup is done, five of them while the updater doesn't report", () => {
+    const state = gettingStartedSteps(setUp(), NOT_REPORTING);
+    expect(state.phase).toBe("next");
+    expect(ids(state.nextSteps)).toEqual(["transactions", "netWorth", "portfolio", "invite", "install"]);
+    expect(state.openNextStep).toBe("transactions");
+    expect(state.button).toEqual({ label: "Optional steps", done: 0, total: 5 });
+  });
+
+  test("the updates step shows only while the updater reports, and is done once updates are on", () => {
+    expect(ids(gettingStartedSteps(setUp(), REPORTING).nextSteps)).toContain("updates");
+    expect(ids(gettingStartedSteps(setUp(), undefined).nextSteps)).not.toContain("updates");
+    const on = { autoUpdate: { ...REPORTING.autoUpdate, enabled: true } };
+    expect(gettingStartedSteps(setUp(), on).nextSteps.at(-1)).toEqual({ id: "updates", done: true, skipped: false });
+    expect(gettingStartedSteps(setUp(), on).button).toEqual({ label: "Optional steps", done: 1, total: 6 });
+  });
+
+  test("a skipped step counts for the button and isn't open; a done one is never skipped", () => {
+    const state = gettingStartedSteps(
+      setUp({ hasTransactions: true, skipped: ["transactions", "netWorth"] }),
+      NOT_REPORTING,
+    );
+    expect(state.nextSteps.slice(0, 2)).toEqual([
+      { id: "transactions", done: true, skipped: false },
+      { id: "netWorth", done: false, skipped: true },
+    ]);
+    expect(state.openNextStep).toBe("portfolio");
+    expect(state.nextDoneCount).toBe(1);
+    expect(state.button).toEqual({ label: "Optional steps", done: 2, total: 5 });
+  });
+
+  test("finished once every step shown is done or skipped; a skipped step that isn't shown doesn't count", () => {
+    const allSkipped = setUp({ skipped: ["transactions", "netWorth", "portfolio", "invite", "install"] });
+    expect(gettingStartedSteps(allSkipped, NOT_REPORTING)).toMatchObject({ phase: "finished", openNextStep: null });
+    // The updates step shows again: one is left
+    expect(gettingStartedSteps(allSkipped, REPORTING).phase).toBe("next");
+    expect(
+      gettingStartedSteps(
+        setUp({ hasTransactions: true, hasNetWorth: true, hasPortfolio: true, hasHousehold: true, appInstalled: true }),
+        NOT_REPORTING,
+      ).phase,
+    ).toBe("finished");
+  });
+
+  test("during setup the next steps don't count, done or skipped", () => {
+    const state = gettingStartedSteps(progress({ hasTransactions: true, skipped: ["invite"] }), REPORTING);
+    expect(state.phase).toBe("setup");
+    expect(state.button).toEqual({ label: "Getting started", done: 0, total: 4 });
+  });
+
+  test("an older backend's answer, without the new fields: every next step is left", () => {
+    const state = gettingStartedSteps(SET_UP, NOT_REPORTING);
+    expect(state.phase).toBe("next");
+    expect(state.nextSteps.every((step) => !step.done && !step.skipped)).toBe(true);
+    expect(gettingStartedSteps({ ...SET_UP, skipped: null }, NOT_REPORTING).nextSteps[0].skipped).toBe(false);
+  });
+});
+
 describe("showsGettingStarted", () => {
-  test("shows while a step is left, not once set up or hidden", () => {
+  const FINISHED = setUp({ skipped: ["transactions", "netWorth", "portfolio", "invite", "install"] });
+
+  test("shows while a setup step or a next step is left, not once finished or hidden", () => {
     expect(showsGettingStarted(progress(), { hidden: false, open: false })).toBe(true);
-    expect(showsGettingStarted(SET_UP, { hidden: false, open: false })).toBe(false);
+    expect(showsGettingStarted(setUp(), { hidden: false, open: false, updates: NOT_REPORTING })).toBe(true);
+    expect(showsGettingStarted(FINISHED, { hidden: false, open: false, updates: NOT_REPORTING })).toBe(false);
+    expect(showsGettingStarted(FINISHED, { hidden: false, open: false, updates: REPORTING })).toBe(true);
     expect(showsGettingStarted(progress(), { hidden: true, open: false })).toBe(false);
+    expect(showsGettingStarted(setUp(), { hidden: true, open: false })).toBe(false);
   });
 
   test("stays while open, so the last step's message can be read", () => {
-    expect(showsGettingStarted(SET_UP, { hidden: false, open: true })).toBe(true);
+    expect(showsGettingStarted(FINISHED, { hidden: false, open: true })).toBe(true);
   });
 
   test("never shows without progress (the request failed, or signed out)", () => {
@@ -86,5 +167,9 @@ describe("opensByItself", () => {
     expect(opensByItself(progress(), { hidden: false, openedBefore: true })).toBe(false);
     expect(opensByItself(SET_UP, { hidden: false, openedBefore: false })).toBe(false);
     expect(opensByItself(progress(), { hidden: true, openedBefore: false })).toBe(false);
+  });
+
+  test("never for a budget already set up, even with next steps left", () => {
+    expect(opensByItself(setUp(), { hidden: false, openedBefore: false })).toBe(false);
   });
 });

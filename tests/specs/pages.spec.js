@@ -634,13 +634,44 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   // Accounts with money in them, and envelopes with amounts: those steps done
   const WITH_ACCOUNTS = { hasAccount: true, hasBalance: true };
   const WITH_ENVELOPES = { hasEnvelopes: true, hasBudgets: true };
+  // Set up, with every optional step left (the e2e updater doesn't report,
+  // so there are five: no updates step)
+  const SET_UP = {
+    ...WITH_ACCOUNTS,
+    ...WITH_ENVELOPES,
+    hasPay: true,
+    hasGotPaid: true,
+    hasTransactions: false,
+    hasNetWorth: false,
+    hasPortfolio: false,
+    hasHousehold: false,
+    appInstalled: false,
+    skipped: [],
+  };
+  const NEXT_STEP_IDS = ["transactions", "netWorth", "portfolio", "invite", "install"];
   const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
+  // The checklist once set up, and its button then
+  const setUpChecklist = (page) => page.getByRole("dialog", { name: /^You're set up/ });
+  const optionalFab = (page) => page.getByRole("button", { name: /^Optional steps, \d of \d done$/ });
   // The button in the bottom-right corner that opens and closes it
   const fab = (page) => page.getByRole("button", { name: /^Getting started, \d of 4 done$/ });
-  // Answers the progress from `state.progress`, which a test may change
+  // Answers the progress from `state.progress`, which a test may change, and
+  // a skip (PATCH, recorded in `state.patches`) as the backend would
   const answerProgress = async (page, progress) => {
-    const state = { progress };
-    await page.route("**/api/setup-progress", (route) => route.fulfill({ json: state.progress }));
+    const state = { progress, patches: [] };
+    await page.route("**/api/setup-progress", (route) => {
+      if (route.request().method() !== "PATCH") return route.fulfill({ json: state.progress });
+      const body = route.request().postDataJSON();
+      state.patches.push(body);
+      const before = state.progress.skipped ?? [];
+      const skipped = !("step" in body)
+        ? []
+        : body.skipped
+          ? [...before.filter((id) => id !== body.step), body.step]
+          : before.filter((id) => id !== body.step);
+      state.progress = { ...state.progress, skipped };
+      return route.fulfill({ json: { skipped } });
+    });
     return state;
   };
   const undoTooltip = async (page) => {
@@ -789,6 +820,132 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await section.getByRole("button", { name: "Show it again" }).click();
     await expect(section).toHaveCount(0);
     await expect(fab(page)).toBeVisible();
+  });
+
+  test("finishing the last setup step opens You're set up, with the optional steps", async ({ page }) => {
+    const state = await answerProgress(page, { ...SET_UP, hasGotPaid: false });
+    await page.goto("/");
+    await expect(checklist(page)).toContainText("3 of 4 done");
+    await checklist(page).getByRole("button", { name: "Close getting started" }).click();
+    await expect(checklist(page)).toBeHidden();
+
+    // Got Paid made elsewhere: a link to the open page reads the loaders
+    // again, as the page does after a save
+    state.progress = SET_UP;
+    await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
+    await expect(setUpChecklist(page)).toBeVisible();
+    await expect(setUpChecklist(page)).toContainText("Your envelopes are filled.");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+    await expect(optionalFab(page)).toContainText("Optional steps · 0 of 5");
+    // The setup steps fold into one line that opens them
+    const setupLine = setUpChecklist(page).getByRole("button", { name: "Setup · 4 of 4 done" });
+    await expect(setupLine).toHaveAttribute("aria-expanded", "false");
+    await expect(setUpChecklist(page).getByText("Add your accounts")).toHaveCount(0);
+    await setupLine.click();
+    await expect(setUpChecklist(page).getByText("Add your accounts")).toBeVisible();
+    // The first optional step is open, with its button and Skip
+    await expect(setUpChecklist(page).getByRole("link", { name: "Open Transactions" })).toBeVisible();
+    await expect(setUpChecklist(page).getByRole("button", { name: "Skip", exact: true })).toHaveCount(1);
+    await setUpChecklist(page).getByRole("button", { name: "Done for now" }).click();
+    await expect(setUpChecklist(page)).toBeHidden();
+    await expect(optionalFab(page)).toBeVisible();
+  });
+
+  test("a set-up budget only gets the button; Skip and Undo are saved, and skipping every step removes it", async ({
+    page,
+  }) => {
+    const state = await answerProgress(page, SET_UP);
+    await page.goto("/");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+    // Already set up when the page loaded: no pop-up, even on a new device
+    await expect(setUpChecklist(page)).toBeHidden();
+    await optionalFab(page).click();
+    const list = setUpChecklist(page);
+
+    await list.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(list.getByRole("button", { name: "Undo skipping Add your transactions" })).toBeVisible();
+    await expect(list.getByText("Skipped", { exact: true })).toHaveCount(1);
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+    // The next one opens
+    await expect(list.getByRole("link", { name: "Open Net Worth" })).toBeVisible();
+    await list.getByRole("button", { name: "Undo skipping Add your transactions" }).click();
+    await expect(list.getByText("Skipped", { exact: true })).toHaveCount(0);
+    await expect(list.getByRole("link", { name: "Open Transactions" })).toBeVisible();
+    expect(state.patches).toEqual([
+      { step: "transactions", skipped: true },
+      { step: "transactions", skipped: false },
+    ]);
+
+    for (let count = 1; count <= NEXT_STEP_IDS.length; count++) {
+      await list.getByRole("button", { name: "Skip", exact: true }).click();
+      await expect(list.getByText("Skipped", { exact: true })).toHaveCount(count);
+    }
+    expect(state.patches.slice(2)).toEqual(NEXT_STEP_IDS.map((step) => ({ step, skipped: true })));
+    // Open, it stays until closed; then the button goes
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 5 of 5 done");
+    await expect(list.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+    await list.getByRole("button", { name: "Done for now" }).click();
+    await expect(list).toBeHidden();
+    await expect(optionalFab(page)).toHaveCount(0);
+  });
+
+  test("Show it again in Settings brings the skipped steps back for the household", async ({ page }) => {
+    const state = await answerProgress(page, { ...SET_UP, skipped: NEXT_STEP_IDS });
+    await page.goto("/settings/display");
+    await expect(page.getByRole("heading", { name: "Display and updates" })).toBeVisible();
+    await expect(optionalFab(page)).toHaveCount(0);
+    const section = page.getByRole("region", { name: "Getting started checklist" });
+    await expect(section).toContainText("Every optional step is done or skipped.");
+    await section.getByRole("button", { name: "Show it again" }).click();
+    // It asks first: the skips are the household's
+    await expect(section).toContainText("Skipped steps come back for everyone in the household.");
+    await section.getByRole("button", { name: "Cancel" }).click();
+    expect(state.patches).toEqual([]);
+    await section.getByRole("button", { name: "Show it again" }).click();
+    await section.getByRole("button", { name: "Bring them back" }).click();
+    await expect(section).toHaveCount(0);
+    expect(state.patches).toEqual([{ skipped: [] }]);
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+  });
+
+  test("the install step offers Install only when the browser offers its prompt", async ({ page }) => {
+    const state = await answerProgress(page, {
+      ...SET_UP,
+      hasTransactions: true,
+      hasNetWorth: true,
+      hasPortfolio: true,
+      hasHousehold: true,
+    });
+    let installed = false;
+    await page.route("**/api/setup-progress/installed", (route) => {
+      installed = true;
+      state.progress = { ...state.progress, appInstalled: true };
+      return route.fulfill({ json: { appInstalled: true } });
+    });
+    await page.goto("/");
+    await optionalFab(page).click();
+    const list = setUpChecklist(page);
+    await expect(list).toContainText('Look for "Install app" or "Add to Home screen" in your browser\'s menu.');
+    await expect(list.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
+
+    // What Chromium sends when the app can be installed (installPrompt.js keeps it)
+    await page.evaluate(() => {
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      event.prompt = async () => {
+        window.installPrompted = true;
+      };
+      event.userChoice = Promise.resolve({ outcome: "accepted", platform: "web" });
+      window.dispatchEvent(event);
+    });
+    await expect(list.getByRole("button", { name: "Install", exact: true })).toBeVisible();
+    await expect(list).not.toContainText("Look for");
+    await list.getByRole("button", { name: "Install", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.installPrompted)).toBe(true);
+    await expect.poll(() => installed).toBe(true);
+    // Every step done: the checklist stays open until closed, without Skip
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 5 of 5 done");
+    await expect(list.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
+    await expect(list.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
   });
 
   test.describe("on a phone", () => {
