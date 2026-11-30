@@ -316,6 +316,18 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     expect(await getJson(request, "setup-progress")).toEqual(before);
   });
 
+  test("the checklist's per-user flags refuse what isn't true or false", async ({ request }) => {
+    for (const [body, message] of [
+      [{ userGettingStartedHidden: "yes" }, /true or false/],
+      [{ userGettingStartedOpened: null }, /true or false/],
+      [{}, /Send userGettingStartedOpened or userGettingStartedHidden/],
+    ]) {
+      await expectRefused(await send(request, "PATCH", "user/getting-started", body), message, JSON.stringify(body));
+    }
+    const [user] = await getJson(request, "user");
+    expect(user).toMatchObject({ userGettingStartedOpened: 0, userGettingStartedHidden: 0 });
+  });
+
   // The seed has envelopes and accounts, so both are refused before any
   // insert; the inserts themselves are the backend's unit tests
   test("the starter envelopes are refused once the budget has envelopes", async ({ request }) => {

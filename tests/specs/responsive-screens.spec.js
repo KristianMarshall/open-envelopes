@@ -16,6 +16,7 @@
 // each load it afresh.
 const { test, sharedPageTest, expect } = require("../support/test");
 const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
+const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
@@ -215,6 +216,7 @@ test.describe("dark mode, default colours", () => {
       hasGotPaid: false,
     };
     await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+    await fakeGettingStartedUser(page);
     await openPage(page, pageDef("dashboard"));
     await expect(page.getByRole("dialog", { name: "Getting started" })).toBeVisible();
     await page.mouse.move(0, 0);
@@ -314,6 +316,7 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
     hasGotPaid: false,
   };
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
   await openPage(page, pageDef("dashboard"));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
   await expect(checklist.getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
@@ -367,6 +370,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
     skipped: ["invite"],
   };
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
   await openPage(page, pageDef("dashboard"));
   await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });

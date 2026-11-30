@@ -15,7 +15,7 @@ people usually do next.
   - transactions, net worth and investments;
   - invite someone, install the app, and automatic updates, the last only on an install whose updater reports.
 - **Every budget sees them:** any budget with a next step left gets the button, including budgets set up before this change and the user's own.
-- **Skipped steps are the household's:** they're saved in the database, so skipping on the phone also skips on the desktop and for every member. Hide this stays per device, as today.
+- **Skipped steps are the household's:** they're saved in the database, so skipping on the phone also skips on the desktop and for every member. Hide this stays per device, as today (made per user in v2.33.1, below).
 - **"You're set up" opens by itself on every screen,** the phone included, at the moment setup finishes.
 
 ## What changes
@@ -62,7 +62,7 @@ stream).
 
 ### 4. Hiding and bringing back
 
-- **Hide this** (per device, as today) hides the button and the checklist on this device.
+- **Hide this** (per device, as today; per user since v2.33.1, below) hides the button and the checklist on this device.
 - **Show it again** in Settings › Display and updates now shows while the checklist is hidden here, or while a next step is skipped and none is left. It:
   - un-hides the checklist on this device;
   - clears the household's skipped steps, after saying so ("Skipped steps come back for everyone in the household").
@@ -149,3 +149,14 @@ About a day and a half:
 
 - **Telling who skipped a step:** a skip is the household's, with no name on it.
 - **Detecting an installed app from the server:** only a device that opens the installed app after this change records it. Someone who installed it earlier but uses the browser on this device still sees the step until they open the installed app once, or skip it.
+
+## Hide this per user (v2.33.1)
+
+At first "Hide this" and the checklist's opening by itself once were per
+device, in the browser's storage, so hiding it on the phone left it on the
+desktop. Both moved to the user row (migration 031,
+`userGettingStartedOpened` and `userGettingStartedHidden`, `PATCH
+/api/user/getting-started`): per user rather than per household, since
+hiding the checklist is a personal choice while a skipped step is about the
+budget. A device that still had the old flags hands them over to the user the
+first time it loads.

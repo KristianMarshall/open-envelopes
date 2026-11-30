@@ -85,8 +85,8 @@ const INSTALL_ELSEWHERE = ' Look for "Install app" or "Add to Home screen" in yo
  *   what to do next
  * @param {() => void} props.onFollow - a link or the assistant is being opened
  * @param {() => void} props.onClose
- * @param {() => void} props.onHide - "Hide this", once confirmed: not on this
- *   device again (Settings > Display brings it back)
+ * @param {() => void} props.onHide - "Hide this", once confirmed: hidden for
+ *   the user, on every device (Settings > Display brings it back)
  */
 export default function GettingStarted({ progress, updates, onAdded, onFollow, onClose, onHide }) {
   const titleId = useId();
@@ -320,7 +320,7 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
   const hideThis = confirmingHide ? (
     <Stack spacing={1}>
       <Typography variant="body2">
-        Hide the checklist on this device? You can bring it back in Settings › Display and updates.
+        Hide the checklist on all your devices? You can bring it back in Settings › Display and updates.
       </Typography>
       <Stack direction="row" sx={{ gap: 1 }}>
         <Button variant="contained" size="small" onClick={onHide}>

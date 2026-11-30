@@ -59,6 +59,9 @@ CREATE TABLE user
 	userThemeAccent		VARCHAR(7)	NULL,
 	userThemePanels		VARCHAR(7)	NULL,
 	userThemeTopBar		VARCHAR(6)	NULL,
+	-- The getting-started checklist opened by itself once, and hidden (migration 031)
+	userGettingStartedOpened	BOOLEAN	NOT NULL	DEFAULT 0,
+	userGettingStartedHidden	BOOLEAN	NOT NULL	DEFAULT 0,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 

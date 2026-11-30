@@ -4,6 +4,7 @@
 // - a full-page screenshot (layout and styling)
 // Refresh both after an intentional UI change with `yarn test:update`.
 const { test, expect } = require("../support/test");
+const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 
 // Rows of grids with selection checkboxes start with the checkbox's label
 // Budget Config numbers its rows (A1 notation), so a name may follow a number
@@ -658,7 +659,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   // Answers the progress from `state.progress`, which a test may change, and
   // a skip (PATCH, recorded in `state.patches`) as the backend would
   const answerProgress = async (page, progress) => {
-    const state = { progress, patches: [] };
+    const state = { progress, patches: [], user: await fakeGettingStartedUser(page) };
     await page.route("**/api/setup-progress", (route) => {
       if (route.request().method() !== "PATCH") return route.fulfill({ json: state.progress });
       const body = route.request().postDataJSON();
@@ -680,7 +681,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   };
 
   test("opens by itself once, stays open on other pages, and the button opens and closes it", async ({ page }) => {
-    await answerProgress(page, NEW_BUDGET);
+    const state = await answerProgress(page, NEW_BUDGET);
     await page.goto("/");
     await expect(checklist(page)).toBeVisible();
     await expect(checklist(page)).toContainText("0 of 4 done");
@@ -702,7 +703,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await checklist(page).getByRole("button", { name: "Close getting started" }).click();
     await expect(checklist(page)).toBeHidden();
     await expect(fab(page)).toHaveAttribute("aria-expanded", "false");
-    // Once per device: after a reload only the button shows
+    // Once per user, saved on their row: after a reload only the button shows
+    await expect.poll(() => state.user.flags.userGettingStartedOpened).toBe(true);
     await page.reload();
     await expect(fab(page)).toBeVisible();
     await expect(checklist(page)).toBeHidden();
@@ -800,8 +802,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     }).toPass();
   });
 
-  test("Hide this asks first, hides the button on this device, and Settings brings it back", async ({ page }) => {
-    await answerProgress(page, NEW_BUDGET);
+  test("Hide this asks first, hides the button for the user, and Settings brings it back", async ({ page }) => {
+    const state = await answerProgress(page, NEW_BUDGET);
     await page.goto("/");
     await checklist(page).getByRole("button", { name: "Hide this" }).click();
     await expect(checklist(page)).toContainText("You can bring it back in Settings › Display and updates");
@@ -811,15 +813,42 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await checklist(page).getByRole("button", { name: "Hide it" }).click();
     await expect(checklist(page)).toBeHidden();
     await expect(fab(page)).toHaveCount(0);
+    expect(state.user.patches.at(-1)).toEqual({ userGettingStartedHidden: true });
     await page.reload();
     await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
     await expect(fab(page)).toHaveCount(0);
 
     await page.goto("/settings/display");
     const section = page.getByRole("region", { name: "Getting started checklist" });
+    await expect(section).toContainText("Hidden for you, on every device.");
     await section.getByRole("button", { name: "Show it again" }).click();
     await expect(section).toHaveCount(0);
     await expect(fab(page)).toBeVisible();
+    expect(state.user.patches.at(-1)).toEqual({ userGettingStartedHidden: false });
+  });
+
+  test("a device that hid it before v2.33.1 hides it for the user", async ({ page }) => {
+    const state = await answerProgress(page, NEW_BUDGET);
+    await page.goto("/");
+    await expect(checklist(page)).toBeVisible();
+    await page.evaluate(() => {
+      localStorage.setItem("gettingStarted:opened", "true");
+      localStorage.setItem("gettingStarted:hidden", "true");
+    });
+    state.user.patches.length = 0;
+    state.user.flags.userGettingStartedOpened = false;
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    // Hidden at once, then saved for the user and gone from the device
+    await expect(fab(page)).toHaveCount(0);
+    await expect.poll(() => state.user.patches).toContainEqual({
+      userGettingStartedOpened: true,
+      userGettingStartedHidden: true,
+    });
+    expect(await page.evaluate(() => localStorage.getItem("gettingStarted:hidden"))).toBeNull();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(fab(page)).toHaveCount(0);
   });
 
   test("finishing the last setup step opens You're set up, with the optional steps", async ({ page }) => {

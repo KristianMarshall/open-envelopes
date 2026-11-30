@@ -32,8 +32,9 @@ same total; the envelopes only say what the money is *for*.
    is a link that takes you there. The checklist stays open while you move
    between pages; close it with its **×** or the button, which opens it
    again (on a phone it closes when you follow a link). It opens by itself
-   the first time on each device; **Hide this** puts it away on this device
-   after asking (Settings › Display and updates has **Show it again**).
+   the first time you sign in; **Hide this** puts it away for you, on every
+   device, after asking (Settings › Display and updates has **Show it
+   again**). Each person in the household hides it for themselves.
 
    Once the last step is done it opens to say **You're set up**, folds the
    four steps into one line and lists **optional steps** that people usually

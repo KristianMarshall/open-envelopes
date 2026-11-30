@@ -20,4 +20,12 @@ router.route("/theme").patch(
   })
 );
 
+// The signed-in user's getting-started flags: opened once, and hidden
+router.route("/getting-started").patch(
+  asyncHandler(async (req, res) => {
+    const row = userTable.gettingStartedFromBody(req.body);
+    res.send(await userTable.setGettingStarted(req.user.userID, row));
+  })
+);
+
 module.exports = router;

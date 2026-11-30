@@ -1,24 +1,22 @@
 // Settings > Display and updates: brings back the getting-started checklist.
-// Shown while "Hide this" hid it on this device, or while an optional step
-// is skipped and none is left (the button is gone). Show it again un-hides it
-// here and, when steps are skipped, clears the household's skips after
-// asking (PATCH /api/setup-progress { skipped: [] }), then reads the progress
-// again: this tab gets no event for its own change.
+// Shown while "Hide this" hid it for this user, or while an optional step is
+// skipped and none is left (the button is gone). Show it again un-hides it
+// for the user (PATCH /api/user/getting-started) and, when steps are skipped,
+// clears the household's skips after asking (PATCH /api/setup-progress
+// { skipped: [] }), then reads the user and the progress again: this tab
+// gets no event for its own change.
 import { Button, Stack, Typography } from "@mui/material";
 import { use, useState } from "react";
 import { useRevalidator, useRouteLoaderData } from "react-router";
 import { StateContext } from "../../Context";
-import {
-  setHiddenHere,
-  useHiddenHere,
-} from "../../Components/GettingStarted/gettingStartedFlags";
+import { isHidden, saveFlags } from "../../Components/GettingStarted/gettingStartedFlags";
 import { gettingStartedSteps } from "../../Components/GettingStarted/gettingStartedSteps";
 import { routeIds } from "../../Routes/routes";
 import { fetchWrapper } from "../../utils/api";
 
 export default function GettingStartedSection() {
-  const hidden = useHiddenHere();
-  const { setupProgress, updates } = useRouteLoaderData(routeIds.main) ?? {};
+  const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
+  const hidden = isHidden(user);
   const { setSnackbar } = use(StateContext);
   const { revalidate } = useRevalidator();
   const [confirming, setConfirming] = useState(false);
@@ -31,11 +29,11 @@ export default function GettingStartedSection() {
   if (!hidden && !skippedAndNoneLeft) return null;
 
   async function showAgain() {
-    setHiddenHere(false);
-    if (!hasSkipped) return;
     setBusy(true);
     try {
-      await fetchWrapper({ method: "PATCH", url: "setup-progress", body: { skipped: [] } });
+      if (hidden) await saveFlags({ userGettingStartedHidden: false });
+      if (hasSkipped)
+        await fetchWrapper({ method: "PATCH", url: "setup-progress", body: { skipped: [] } });
       await revalidate();
       setConfirming(false);
     } catch (error) {
@@ -57,7 +55,7 @@ export default function GettingStartedSection() {
       </Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {hidden
-          ? "Hidden on this device. It comes back in the bottom-right corner while steps are left."
+          ? "Hidden for you, on every device. It comes back in the bottom-right corner while steps are left."
           : "Every optional step is done or skipped."}
       </Typography>
       {confirming ? (
@@ -77,6 +75,7 @@ export default function GettingStartedSection() {
       ) : (
         <Button
           variant="outlined"
+          disabled={busy}
           // With nothing skipped there is nothing to ask about
           onClick={() => (hasSkipped ? setConfirming(true) : showAgain())}
         >

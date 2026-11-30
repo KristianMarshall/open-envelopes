@@ -1,6 +1,6 @@
 const ApiError = require("../../utils/ApiError");
 const { querySql, transactionWrapper } = require("../db");
-const { pickColumns, nullable } = require("../../utils/pickColumns");
+const { pickColumns, nullable, flag } = require("../../utils/pickColumns");
 
 const approvalModes = ["ask", "allow"];
 
@@ -45,6 +45,34 @@ async function setUserTheme(userID, row) {
     [userID],
   );
   return saved;
+}
+
+// The getting-started checklist's flags: it opened by itself once, and
+// "Hide this" hid it (Show it again in Settings brings it back)
+const GETTING_STARTED_COLUMNS = {
+  userGettingStartedOpened: flag,
+  userGettingStartedHidden: flag,
+};
+
+/** The flag columns of a PATCH /api/user/getting-started body (at least one) */
+function gettingStartedFromBody(body) {
+  const row = pickColumns(body, GETTING_STARTED_COLUMNS);
+  if (Object.keys(row).length === 0)
+    throw new ApiError(400, "Send userGettingStartedOpened or userGettingStartedHidden.");
+  return row;
+}
+
+/** Saves a user's getting-started flags and answers both, as booleans */
+async function setGettingStarted(userID, row) {
+  await querySql("UPDATE user SET ? WHERE userID = ?;", [row, userID]);
+  const [saved] = await querySql(
+    "SELECT userGettingStartedOpened, userGettingStartedHidden FROM user WHERE userID = ?;",
+    [userID],
+  );
+  return {
+    userGettingStartedOpened: Boolean(saved.userGettingStartedOpened),
+    userGettingStartedHidden: Boolean(saved.userGettingStartedHidden),
+  };
 }
 
 function getUser(id, connection) {
@@ -204,5 +232,7 @@ module.exports = {
   getAssistantApproval,
   setAssistantApproval,
   themeFromBody,
+  gettingStartedFromBody,
+  setGettingStarted,
   setUserTheme,
 };
