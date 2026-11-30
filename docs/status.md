@@ -15,6 +15,7 @@ Last updated 2026-11-30 (v2.34.1). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
+- **Privacy mode** (like brokerage apps): one switch that hides amounts everywhere (balances, transactions, the Portfolio, charts' axes), for using the app in public or sharing the screen. Needs a plan first: what is hidden and what stays (envelope names? percentages? the assistant's answers?), whether it is per device or per user, how it is turned on and off quickly (top bar, a gesture on the phone), whether hidden amounts can be peeked at one by one, and what screenshots and exports do while it is on.
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
