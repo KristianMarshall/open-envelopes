@@ -25,13 +25,13 @@ people usually do next.
 When the last of the four setup steps ticks off while the app is open, the
 checklist opens by itself, on a phone too: the user has just finished Got
 Paid. A budget that was already set up never gets this pop-up. Its button
-just appears with the next steps. The checklist shows:
+just appears with the optional steps. The checklist shows:
 
 - **"You're set up 🎉"** with one line: "Your envelopes are filled. Here's what
   people usually do next."
 - **The four setup steps**, folded into one line, "Setup · 4 of 4 done", that
   opens to show them.
-- **Next steps** in the same `Stepper` style. The first one not done or
+- **Optional steps** in the same `Stepper` style. The first one not done or
   skipped is open, with its text and buttons.
 - **Done for now**, a button that closes it. The button in the corner stays
   while a next step is left.
@@ -55,7 +55,7 @@ stream).
 ### 3. The button
 
 - While a setup step is left it reads as today: "Getting started · 2 of 4".
-- Once setup is done it reads **"Next steps · 1 of 5"**: the steps done or skipped, of the steps shown. On a phone it stays round, with a badge for the steps left.
+- Once setup is done it reads **"Optional steps · 1 of 5"** (the user's wording: they are optional, unlike setup): the steps done or skipped, of the steps shown. On a phone it stays round, with a badge for the steps left.
 - It goes away once every shown next step is done or skipped.
 
 ### 4. Hiding and bringing back
@@ -96,7 +96,7 @@ stream).
   - the next steps with Skip and Undo;
   - the Install button, which keeps the `beforeinstallprompt` event in a small module, `installPrompt.js`, since the event fires once, early, before the checklist exists.
 - **`GettingStartedFab.jsx`:**
-  - the "Next steps" label and badge;
+  - the "Optional steps" label and badge;
   - opening by itself when the phase changes from `setup` to `next` during this page's life;
   - the `installed` POST.
 - **Settings › Display and updates' `GettingStartedSection.jsx`:** the broader "Show it again".
@@ -124,7 +124,7 @@ stream).
   These tests don't change the data (the API tests mustn't), so skipping is tested on the page.
 - **Page (`specs/pages.spec.js` and `interactions.spec.js`, `@getting-started`):**
   - finishing the last setup step opens "You're set up" (progress answered with `page.route`);
-  - the button reads "Next steps · 0 of 5";
+  - the button reads "Optional steps · 0 of 5";
   - Skip and Undo, saved and seen by a second tab;
   - skipping every step removes the button;
   - Show it again brings them back;
