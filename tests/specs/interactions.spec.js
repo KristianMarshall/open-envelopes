@@ -4955,6 +4955,15 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
   const envelope = async (page, id) => (await getJson(page, "category")).find((category) => category.categoryID === id);
   const undoEnvelope = (page, how, method) => undoRedo(page, how, method, "category");
 
+  // The row sits below its group's heading and above the next heading
+  async function expectUnderGroup(page, id, groupID, nextGroupID) {
+    const top = async (rowID) => (await byId(page, rowID).boundingBox()).y;
+    await expect(byId(page, id)).toBeVisible();
+    const y = await top(id);
+    expect(y).toBeGreaterThan(await top(`group-${groupID}`));
+    expect(y).toBeLessThan(await top(`group-${nextGroupID}`));
+  }
+
   async function openBudgetConfig(page) {
     await page.goto("/settings/budget");
     await expect(row(page, "Internet")).toBeVisible();
@@ -5009,9 +5018,12 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     await saveByClickingAway(page);
     const edited = await envelope(page, 4);
     expect(edited).toMatchObject({ categoryName: "Internet Plus", categoryBudget: 95, timeOpID: 1, catGroupID: 4, categoryHidden: 1 });
+    // The new group shows at once, not after a reload
+    await expectUnderGroup(page, 4, 4, 5);
 
     await undoEnvelope(page, "Undo", "PATCH");
     expect(await envelope(page, 4)).toEqual(before);
+    await expectUnderGroup(page, 4, 3, 4);
     await expect(field(page, 4, "categoryName")).toHaveText("Internet");
     await expect(field(page, 4, "categoryBudgetFormula")).toHaveText("$80.00");
     await expect(field(page, 4, "monthlyBudget")).toHaveText("$80.00");
@@ -5059,6 +5071,16 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     await undoEnvelope(page, "Undo", "DELETE");
     expect(await envelope(page, insertId)).toBeUndefined();
     expect((await getJson(page, "category")).length).toBe(envelopes);
+  });
+
+  test("the toolbar's Add Envelope adds to the first group", async ({ page }) => {
+    await openBudgetConfig(page);
+    await page.getByRole("button", { name: "Add Envelope" }).click();
+    await expect(byId(page, -1).getByRole("textbox").first()).toBeFocused();
+    await expectUnderGroup(page, -1, 3, 4);
+    // An unsaved new row goes away with Escape
+    await page.keyboard.press("Escape");
+    await expect(byId(page, -1)).toHaveCount(0);
   });
 
   test("a renamed group is undone and redone, from its row in Budget Config", async ({ page }) => {

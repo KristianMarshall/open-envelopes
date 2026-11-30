@@ -57,10 +57,11 @@ import {
 } from "./budgetFormula";
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
+import { misplacedIndex, targetIndex } from "./budgetRowOrder";
 import { rejectPastedValue } from "../../utils/pasteRejections";
 import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
-function TableToolbar({ addCategory, addHeader, isListView }) {
+function TableToolbar({ addCategoryToFirstGroup, addHeader, isListView }) {
   return (
     <DataGridToolbar
       sx={{
@@ -79,7 +80,7 @@ function TableToolbar({ addCategory, addHeader, isListView }) {
       <ToolbarActionButton
         label="Add Envelope"
         Icon={Add}
-        onClick={() => addCategory(2)}
+        onClick={addCategoryToFirstGroup}
       />
     </DataGridToolbar>
   );
@@ -240,6 +241,39 @@ export function BudgetSettings() {
     isRemoved: (data) => Boolean(data.categoryDeleted),
     fetchRow: fetchCategoryRow,
   });
+  // Another session's group rename, new group or deleted group (a delete
+  // removes the first row with the ID, the heading)
+  useSSEvents(apiRef, "catGroup", "catGroupID", {
+    toRow: (data) => ({
+      gridRowID: `group-${data.catGroupID}`,
+      catGroupID: data.catGroupID,
+      categoryName: data.catGroupName,
+      header: true,
+    }),
+  });
+  // Whatever changes the rows (a group chosen in a cell or the dialog, an
+  // undo, another session's new or restored envelope) can leave an envelope
+  // away from its group's heading: it is moved under it (budgetRowOrder.js).
+  // setRowIndex publishes rowsSet itself, hence the guard.
+  useEffect(() => {
+    const api = apiRef.current;
+    let moving = false;
+    return api.subscribeEvent("rowsSet", () => {
+      if (moving) return;
+      moving = true;
+      try {
+        const count = api.getAllRowIds().length;
+        for (let pass = 0; pass < count; pass += 1) {
+          const rows = api.getAllRowIds().map((id) => api.getRow(id));
+          const from = misplacedIndex(rows);
+          if (from < 0) break;
+          api.setRowIndex(getBudgetRowId(rows[from]), targetIndex(rows, from));
+        }
+      } finally {
+        moving = false;
+      }
+    });
+  }, [apiRef]);
   // Undo and redo (the top bar): edits, added envelopes, deleted envelopes
   // (also with the balance moved), and added, renamed and deleted groups
   const history = useUndoGrid("category", apiRef, {
@@ -260,6 +294,19 @@ export function BudgetSettings() {
     apiRef.current.updateRows([newRow]);
     if (index >= 0)
       await apiRef.current.setRowIndex(getBudgetRowId(newRow), index);
+  }
+
+  // The toolbar's Add Envelope: the first saved group shown in the grid
+  function addCategoryToFirstGroup() {
+    const heading = apiRef.current
+      .getAllRowIds()
+      .map((id) => apiRef.current.getRow(id))
+      .find((row) => row.header && !row.newRow && row.catGroupID != null);
+    if (!heading) {
+      setSnackbar({ children: "Add a group first.", severity: "info" });
+      return;
+    }
+    addCategory(heading.catGroupID);
   }
 
   async function addCategory(catGroupID) {
@@ -487,7 +534,6 @@ export function BudgetSettings() {
       updatedRow.categoryID = response.insertId;
     }
 
-    //TODO if catGroupID changed find new location to insert in the array
     return updatedRow;
   }
 
@@ -824,11 +870,11 @@ export function BudgetSettings() {
             slotProps={{
               toolbar: isListView
                 ? {
-                    addCategory: () => setEnvelopeDialogRow(null),
+                    addCategoryToFirstGroup: () => setEnvelopeDialogRow(null),
                     addHeader: () => setGroupDialogRow(null),
                     isListView,
                   }
-                : { addCategory, addHeader },
+                : { addCategoryToFirstGroup, addHeader },
             }}
             isCellEditable={(params) =>
               !params.row.header || params.field === "categoryName"
