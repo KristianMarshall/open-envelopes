@@ -371,7 +371,7 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
           // A line of the checklist rather than an action: as written
           sx={{ alignSelf: "flex-start", textTransform: "none" }}
         >
-          Setup ·{doneCount} of {steps.length} done
+          Setup · {doneCount} of {steps.length} done
         </Button>
         <Collapse in={setupOpen} unmountOnExit>
           {setupStepper}

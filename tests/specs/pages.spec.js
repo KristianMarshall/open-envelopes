@@ -877,6 +877,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     ]);
 
     for (let count = 1; count <= NEXT_STEP_IDS.length; count++) {
+      // The step before is still folding away for a moment, its Skip with it
+      await expect(list.getByRole("button", { name: "Skip", exact: true })).toHaveCount(1);
       await list.getByRole("button", { name: "Skip", exact: true }).click();
       await expect(list.getByText("Skipped", { exact: true })).toHaveCount(count);
     }
