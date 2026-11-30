@@ -10,7 +10,7 @@ Last updated 2026-11-30 (v2.33.1). One place for what is open; the history is in
 ## Next (agreed or obvious, not started)
 
 - **Self-hosting: backups copied to other devices** (to plan next): the nightly backups only live on the server today, so a lost disk loses them too.
-- **Prod: confirm SWAG sends `X-Forwarded-For`, then set `TRUST_PROXY_HOPS=2`** in the prod Portainer stack, so the sign-in rate limit is per visitor (KNOWN_ISSUES, "Behind a second proxy").
+- **Prod: check `TRUST_PROXY_HOPS=2` works** (set in the prod Portainer stack on 2026-11-30): sign-in still works and the rate limit is per visitor, which needs SWAG to send `X-Forwarded-For` (KNOWN_ISSUES, "Behind a second proxy").
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 
 ## Ideas (not planned)

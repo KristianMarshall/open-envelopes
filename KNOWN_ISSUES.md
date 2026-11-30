@@ -16,102 +16,31 @@ edit cell's plain format is intended.
 
 ## Functional
 
-- **Grids scroll a few pixels sideways inside themselves on narrow
-  screens.** On the cover screen and at 360px the Vendors grid's scroller is
-  3 to 5px wider than its box (`scrollWidth - clientWidth`), with the old
-  stretching column too; the page itself doesn't scroll. Measured with a
-  check in `responsive-layout.spec.js` that was taken out again. Seen
-  2026-11-27. Cause (traced the same day): MUI draws the last column's
-  separator 5px past its edge (`columnSeparatorOffset = -5` in its
-  `GridRootStyles`), which a classic scrollbar's room hides on the desktop but
-  nothing covers on a phone's overlay scrollbar. `overflow: hidden` on
-  `.MuiDataGrid-columnHeader--last` in `StripedDataGrid` (what MUI does once a
-  grid scrolls sideways) fixed it in a trial; on the local branch
-  `backup/vendors-clip`.
-- **An undo of a delete puts the row second to last, not last, in an open
-  grid when its entry's index is -1** (the assistant's `stepFromChange`, the
-  Dashboard's "Move money here"): MUI's `setRowIndex` does
-  `splice(-1, 0, row)`. The getting-started steps use `AT_END`
-  (`undoResources.js`) instead. Found 2026-11-27.
-- **Transactions added by another session appear on the last page.** The
-  Transactions grid's only sort is the hidden `newRow` column, so rows added by
-  `useSSEvents` (and undo of a delete is fine, it restores the index) are
-  appended to the end of the rows and land on the last page until a reload.
-  Envelope Transfer fixed this with a `sortComparator` on its `newRow` column
-  (date, then ID, newest first); Transactions needs the same.
-- **Budget Config's toolbar "Add Envelope" uses a fixed group.** It calls
-  `addCategory(2)` in `Pages/Settings/BudgetSettings.jsx`, so the new
-  envelope goes to group 2 whether or not it exists (the test seed has groups
-  3 to 5, so saving it would fail on the foreign key). The group heading's own
-  "Envelope" button works. Fix: ask for the group, as the Dashboard's phone
-  dialog does, or add to the first group.
 - **Deleting a group leaves its deleted envelopes with no group.**
   `deleteCategoryGroup` sets `catGroupID = NULL` on the envelopes in it that
   were only marked deleted. Since every envelope now needs a group (an
   envelope without one broke the envelope pickers on prod, 2026-11-25), undoing
   the delete of such an envelope is refused with a 400. Fix: move them to
   group 2 instead, or bring the group back on undo.
-- **Dashboard group headings are named by position.** `Pages/Dashboard/index.js`
-  names a heading `categoryGroups[catGroupID - 1]`, which is the right group
-  only while the group IDs have no gaps; after a group is deleted the
-  headings below it show the wrong names, and the grid's group column
-  (`Dashboard.jsx`, `categoryGroups[value - 1].catGroupName`, no `?.`) can
-  throw. Fix: look the name up with `categoryGroupMap`.
-- **Budget Config shows other sessions' new envelopes at the end.** Since the
-  grid keeps its own rows (for undo), an envelope another session adds or
-  restores is appended at the bottom instead of under its group, and another
-  session's group rename shows after a reload.
-- **Moving an envelope to another group doesn't show until a refresh.** In
-  Settings > Budget Config, choosing a new Category Group saves, but the row
-  stays under its old group until the page is reloaded.
-- **Deleting an envelope with "move balance" isn't atomic.** `deleteCategory`
-  in `db/queries/Category.queries.js` creates the balance transfer before the
-  delete, outside a `transactionWrapper`, so a failed delete leaves the
-  transfer.
+- **Budget Config: a group another session restores shows at the end.** An
+  undo in another tab brings a deleted group back under its old ID, and this
+  tab's grid appends its heading after the last group until a reload (envelopes
+  moved under their group's heading since 2026-11-30, headings aren't).
 - **An open event stream doesn't notice an expired session.** A tab left open
   keeps its stream after the session expires; the app signs out on the next
   401 (an API call, or the stream reconnecting).
 - **A loader racing a sign-in can reopen the sign-in dialog.** A loader that
   started before signing in and gets its 401 after it calls the signed-out
   handler again. Narrow; not seen in practice.
-- **Other dates come from the server's clock, which is UTC.** Got Paid now takes
-  the user's local date from the browser, but `DateTime.now()` on the backend
-  still dates the transfer made when an envelope is deleted with its balance
-  moved (`Category.queries.js`), the transaction made when an account is deleted
-  or its starting balance set (`Account.queries.js`), and is the default end
-  date of the dashboard and reports (`Dashboard.queries.js`,
-  `Reports.queries.js`). After about 7 pm Eastern these are dated tomorrow, and
-  on a month's last evening they land in the next month. Fix like Got Paid: send
-  the browser's date.
 - **Envelopes with a frequency from before Budget Config showed one.** Budget
   Config had no Frequency column until the Got Paid rework, but every envelope
   has a `timeOpID`. An envelope whose `timeOpID` isn't monthly (or empty) now has
   its budget read as that period's amount. Check Budget Config's Frequency
   column after upgrading.
-- **Pages of 0 or less are accepted.** `getTransactions` and the category
-  transfer query check `isNaN(page)` only.
-- **Small backend oddities.** `Routes/Categories.route.js` mounts the router
-  on itself (`router.use("/category", router)`), and `updateMigrationTable`
-  puts the migration file name into the SQL string instead of a placeholder
-  (only local file names reach it).
-
-- **The phone edit dialog stays open when another session deletes its row.**
-  Saving it then fails with the API's 400 (an update of a missing ID is
-  refused since the request validation change), shown as an error in the
-  dialog. The dialog should close, or say the transaction was deleted, when
-  an SSE delete removes its row. (Found by the list view agent, 2026-11-10.)
-
 - **The Portfolio's activity list may include deleted accounts' rows.** (From
   reading the code, not reproduced.) `snapshot()` reads every account's
   activities, so with "All accounts" the Activity tab can show a soft-deleted
   account's rows. The assistant's `list_portfolio_activity` leaves them out.
-- **The assistant reports a duplicate name as "The change failed."** (From
-  reading the code, not reproduced.) `aiSdkTools.js` passes on only an
-  `ApiError`'s message, while the API's `errorHandler` also turns duplicate-key
-  and foreign-key errors into a plain message. It affects every write tool, for
-  example renaming an investment account to a name in use.
-- **Security search takes one word.** `search` refuses a query with a space, so
-  "S&P 500" finds nothing, on the page and through the assistant.
 - **Behind a second proxy (SWAG on prod) the backend probably sees neither
   HTTPS nor the client's IP.** (From reading the code, to confirm on the dev
   site.) `eb-frontend/nginx.conf` sets `X-Forwarded-Proto $scheme`, which is
@@ -119,8 +48,9 @@ edit cell's plain format is intended.
   session cookie Secure. With `trust proxy` at 1, `req.ip` is SWAG's address,
   so the per-IP rate limits (sign-in: 100 per 15 minutes) are shared by every
   client. The nginx half is fixed (it keeps an incoming
-  `X-Forwarded-Proto`, 2026-11-27); prod still needs `TRUST_PROXY_HOPS=2` in
-  its Portainer stack, once confirmed that SWAG sends `X-Forwarded-For`.
+  `X-Forwarded-Proto`, 2026-11-27); `TRUST_PROXY_HOPS=2` was set in prod's
+  Portainer stack on 2026-11-30; still to confirm that SWAG sends
+  `X-Forwarded-For` (sign-in still works, and `req.ip` is the visitor's).
 
 ## Display and accessibility
 
