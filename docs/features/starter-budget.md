@@ -7,7 +7,7 @@ goes away. It opens to say "You're set up", folds the setup steps into one
 line and lists optional next steps (transactions, net worth, investments,
 inviting someone, installing the app, automatic updates), each of which the
 household can skip; the button stays while one is left. See
-[Getting started: "You're set up" and optional next steps](../plans/getting-started-next-steps.md).
+[Getting started: "You're set up" and optional next steps](getting-started-next-steps.md).
 
 ## The problem
 

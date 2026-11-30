@@ -1,10 +1,9 @@
 # Status
 
-Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-30 (v2.33.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **Getting started: "You're set up" and optional next steps** (started 2026-11-30): transactions, net worth, investments, invite, install, automatic updates; skipped steps saved for the household. [plan](plans/getting-started-next-steps.md)
 - **Self-hosting: nightly backups and automatic updates with rollback** (built 2026-11-27, on dev in v2.28.0, waiting for a test on a real install). [plan](plans/backups-and-auto-updates.md)
 - **Self-hosting: Docker health checks, phase 1** (built 2026-11-27, on dev in v2.28.0, waiting for a test on a real install): `/api/health`, checks and start order in the all-in-one and prod compose files, `up --wait` in the update and restore scripts. Phase 2 (acting on "unhealthy") decided later. [plan](plans/health-checks.md)
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
@@ -36,6 +35,7 @@ Last updated 2026-11-29 (v2.32.2). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.33.0       | Getting started: "You're set up" opens when setup finishes, then optional steps (transactions, net worth, investments, invite someone, install the app, automatic updates) that tick themselves off or can be skipped for the whole household; the button reads "Optional steps · 1 of 5" until each is done or skipped, and Settings > Display brings skipped ones back | [optional next steps](features/getting-started-next-steps.md) |
 | 2.32.3       | Getting started: the checklist opens from a button in the bottom-right corner instead of the top bar's "?", grows out of it and stays open between pages (on a phone a link closes it); Budget Config's pay panel back at the top, and with the pay above the table To Allocate sticks under the top bar; scroll bars follow light or dark mode instead of always dark | [starter budget](features/starter-budget.md) |
 | 2.32.2       | Getting started polish: each step links to where it's done, the checklist shrinks to a bar on another page, steps count as done only with money and budgets, Hide this asks and Settings > Display can show it again; Settings' tables one width, Budget Config's pay above the table or docked; docked panels start below the top bar | [starter budget](features/starter-budget.md) |
 | 2.32.1       | Reload on the new-version snackbar works on a page opened with a hard refresh | [update now and reload](features/update-now-and-reload.md) |
