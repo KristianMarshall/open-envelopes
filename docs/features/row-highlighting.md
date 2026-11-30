@@ -101,6 +101,12 @@ subagent (one file plus small page changes).
   background declarations (also on hover and selected, to beat MUI's opaque
   colours there) set no variables, so a more specific MUI selector can't
   reset a tint.
+- Plain rows are shaded in the accent colour, tinted rows in black (white in
+  dark mode) at lower opacities (`ACCENT_SHADES`, `NEUTRAL_SHADES`): the
+  first try shaded every row in the accent, and blue over the pending
+  orange came out grey. Each kind of row sets its four shades
+  (`--shade-stripe`, `-hover`, `-selected`, `-selectedHover`, the `tinted`
+  class) and the states pick one, so the two never fight over specificity.
 - Two small changes on plain rows: hover is the same blue shade on every row
   (the 2nd, 4th, ... rows had MUI's faint grey), and a selected row shows as
   selected on striped rows too (the stripe used to hide it). Touch screens
