@@ -1,12 +1,17 @@
 // The getting-started checklist, opened from the button in the bottom-right
-// corner (GettingStartedFab.jsx): four steps that tick
-// themselves off from the data (gettingStartedSteps.js), the first one not
-// done open with its text and buttons. Under every step's title, where it is
-// done ("Settings › Accounts") links there. The accounts and envelopes steps
-// can add a starter set (starterSets.js).
-import { Close } from "@mui/icons-material";
+// corner (GettingStartedFab.jsx). Its steps tick themselves off from the data
+// (gettingStartedSteps.js), the first one not done open with its text and
+// buttons. First the four setup steps: under every step's title, where it is
+// done ("Settings › Accounts") links there, and the accounts and envelopes
+// steps can add a starter set (starterSets.js). Once they are done it says
+// "You're set up", folds them into one line and lists the optional next
+// steps, each with a button to its page and Skip (PATCH /api/setup-progress,
+// the household's); a skipped step greys out and has Undo. The install
+// step's button is the browser's own prompt (installPrompt.js).
+import { Close, ExpandLess, ExpandMore } from "@mui/icons-material";
 import {
   Button,
+  Collapse,
   IconButton,
   Link,
   Stack,
@@ -20,7 +25,9 @@ import { use, useId, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate, useRevalidator } from "react-router";
 import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
-import { gettingStartedSteps } from "./gettingStartedSteps";
+import { fetchWrapper } from "../../utils/api";
+import { gettingStartedSteps, NEXT_STEPS } from "./gettingStartedSteps";
+import { promptInstall, useInstallPrompt } from "./installPrompt";
 import { addStarterAccounts, addStarterEnvelopes } from "./starterSets";
 
 const ACCOUNTS_PATH = "/settings/accounts";
@@ -64,9 +71,14 @@ const ACCOUNTS_NOTE =
 const ENVELOPES_NOTE =
   "Added the starter envelopes at $0. Give each one its amount in the Budget column.";
 
+// The install step's line when the browser didn't offer its prompt
+const INSTALL_ELSEWHERE = ' Look for "Install app" or "Add to Home screen" in your browser\'s menu.';
+
 /**
  * @param {object} props
  * @param {object} props.progress - GET /api/setup-progress's answer
+ * @param {object} props.updates - GET /api/updates's answer (the updates
+ *   step shows while the updater reports)
  * @param {(note: string) => void} props.onAdded - a starter set went in, with
  *   what to do next
  * @param {() => void} props.onFollow - a link or the assistant is being opened
@@ -74,7 +86,7 @@ const ENVELOPES_NOTE =
  * @param {() => void} props.onHide - "Hide this", once confirmed: not on this
  *   device again (Settings > Display brings it back)
  */
-export default function GettingStarted({ progress, onAdded, onFollow, onClose, onHide }) {
+export default function GettingStarted({ progress, updates, onAdded, onFollow, onClose, onHide }) {
   const titleId = useId();
   const navigate = useNavigate();
   const location = useLocation();
@@ -83,7 +95,13 @@ export default function GettingStarted({ progress, onAdded, onFollow, onClose, o
   const [busy, setBusy] = useState(false);
   // "Hide this" asks first, saying where to bring it back
   const [confirmingHide, setConfirmingHide] = useState(false);
-  const { steps, doneCount, openStep, allDone } = gettingStartedSteps(progress);
+  // Once set up, the setup steps fold into one line that opens them
+  const [setupOpen, setSetupOpen] = useState(false);
+  const canInstall = useInstallPrompt();
+  const { steps, doneCount, openStep, phase, nextSteps, openNextStep } = gettingStartedSteps(
+    progress,
+    updates,
+  );
 
   // Adds a starter set, then opens the page to edit it on; the loaders run
   // again, which ticks the step off
@@ -101,6 +119,36 @@ export default function GettingStarted({ progress, onAdded, onFollow, onClose, o
       setBusy(false);
     }
   }
+
+  // Skips a next step for the household, or brings it back; this tab gets no
+  // event for its own change, so it reads the progress again itself
+  async function setSkipped(step, skipped) {
+    setBusy(true);
+    try {
+      await fetchWrapper({ method: "PATCH", url: "setup-progress", body: { step, skipped } });
+      await revalidator.revalidate();
+    } catch (error) {
+      setSnackbar({ severity: "error", children: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The browser's own prompt; accepted, the step ticks off
+  async function install() {
+    try {
+      await promptInstall();
+      revalidator.revalidate();
+    } catch (error) {
+      setSnackbar({ severity: "error", children: error.message });
+    }
+  }
+
+  // The panel opens and the checklist closes, so the chat has the user's attention
+  const openAssistant = () => {
+    onClose();
+    setAssistantOpen(true);
+  };
 
   const linkButton = (path, label, variant = "outlined") => (
     <Button component={RouterLink} to={path} nativeButton={false} variant={variant} size="small" onClick={onFollow}>
@@ -132,17 +180,9 @@ export default function GettingStarted({ progress, onAdded, onFollow, onClose, o
         >
           Add starter envelopes
         </Button>
+        {/* The panel's empty chat offers "Set up my budget" first */}
         {assistantEnabled && (
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={() => {
-              // The panel's empty chat offers "Set up my budget" first; the
-              // checklist closes, so the chat has the user's attention
-              onClose();
-              setAssistantOpen(true);
-            }}
-          >
+          <Button variant="outlined" size="small" onClick={openAssistant}>
             Set up with the assistant
           </Button>
         )}
@@ -153,86 +193,203 @@ export default function GettingStarted({ progress, onAdded, onFollow, onClose, o
     // under the title opens the page
   };
 
+  // The next steps' own buttons, after the one that opens their page
+  const nextActions = {
+    transactions: assistantEnabled && (
+      <Button variant="outlined" size="small" onClick={openAssistant}>
+        Import with the assistant
+      </Button>
+    ),
+    install: canInstall && (
+      <Button variant="contained" size="small" onClick={install}>
+        Install
+      </Button>
+    ),
+  };
+
+  const setupStepper = (
+    <Stepper orientation="vertical" nonLinear activeStep={steps.findIndex((step) => step.id === openStep)}>
+      {steps.map((step) => (
+        <Step key={step.id} completed={step.done}>
+          <StepLabel
+            optional={
+              <Link
+                component={RouterLink}
+                to={STEP_TEXT[step.id].place.path}
+                variant="caption"
+                underline="hover"
+                sx={{ color: "text.secondary" }}
+                onClick={onFollow}
+              >
+                {STEP_TEXT[step.id].place.label}
+              </Link>
+            }
+          >
+            {STEP_TEXT[step.id].title}
+          </StepLabel>
+          <StepContent>
+            <Typography variant="body2" sx={{ mb: actions[step.id] && !step.started ? 1 : 0 }}>
+              {step.started ? STEP_TEXT[step.id].startedText : STEP_TEXT[step.id].text}
+            </Typography>
+            {/* A started step needs the page, not a starter set */}
+            {actions[step.id] && !step.started && (
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                {actions[step.id]}
+              </Stack>
+            )}
+          </StepContent>
+        </Step>
+      ))}
+    </Stepper>
+  );
+
+  // Only the first step neither done nor skipped is open, so Skip is the
+  // only one in the checklist; a skipped step's Undo is in its label
+  const nextStepper = (
+    <Stepper
+      orientation="vertical"
+      nonLinear
+      activeStep={nextSteps.findIndex((step) => step.id === openNextStep)}
+    >
+      {nextSteps.map((step) => {
+        const { title, text, link } = NEXT_STEPS.find((next) => next.id === step.id);
+        return (
+          <Step key={step.id} completed={step.done} disabled={step.skipped}>
+            <StepLabel
+              optional={
+                step.skipped && (
+                  <Stack direction="row" sx={{ alignItems: "baseline", gap: 1 }}>
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                      Skipped
+                    </Typography>
+                    <Link
+                      component="button"
+                      variant="caption"
+                      aria-label={`Undo skipping ${title}`}
+                      disabled={busy}
+                      onClick={() => setSkipped(step.id, false)}
+                    >
+                      Undo
+                    </Link>
+                  </Stack>
+                )
+              }
+            >
+              {title}
+            </StepLabel>
+            <StepContent>
+              <Typography variant="body2" sx={{ mb: 1 }}>
+                {text}
+                {step.id === "install" && !canInstall && INSTALL_ELSEWHERE}
+              </Typography>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                {link && linkButton(link.path, link.label, "contained")}
+                {nextActions[step.id]}
+                <Button size="small" disabled={busy} onClick={() => setSkipped(step.id, true)}>
+                  Skip
+                </Button>
+              </Stack>
+            </StepContent>
+          </Step>
+        );
+      })}
+    </Stepper>
+  );
+
+  const hideThis = confirmingHide ? (
+    <Stack spacing={1}>
+      <Typography variant="body2">
+        Hide the checklist on this device? You can bring it back in Settings › Display and updates.
+      </Typography>
+      <Stack direction="row" sx={{ gap: 1 }}>
+        <Button variant="contained" size="small" onClick={onHide}>
+          Hide it
+        </Button>
+        <Button size="small" onClick={() => setConfirmingHide(false)}>
+          Keep it
+        </Button>
+      </Stack>
+    </Stack>
+  ) : (
+    <Link
+      component="button"
+      variant="body2"
+      onClick={() => setConfirmingHide(true)}
+      sx={{ alignSelf: "flex-start" }}
+    >
+      Hide this
+    </Link>
+  );
+
+  const closeButton = (
+    <IconButton aria-label="Close getting started" size="small" edge="end" onClick={onClose}>
+      <Close fontSize="small" />
+    </IconButton>
+  );
+
+  if (phase === "setup")
+    return (
+      <Stack role="dialog" aria-labelledby={titleId} spacing={1.5} sx={{ p: 2 }}>
+        <Stack direction="row" sx={{ alignItems: "flex-start" }}>
+          <Stack sx={{ flexGrow: 1 }}>
+            <Typography id={titleId} variant="subtitle1" component="h2">
+              Getting started
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {doneCount} of {steps.length} done
+            </Typography>
+          </Stack>
+          {closeButton}
+        </Stack>
+        {setupStepper}
+        {hideThis}
+      </Stack>
+    );
+
+  // Set up: the optional steps (also once each is done or skipped, while the
+  // checklist stays open)
   return (
     <Stack role="dialog" aria-labelledby={titleId} spacing={1.5} sx={{ p: 2 }}>
       <Stack direction="row" sx={{ alignItems: "flex-start" }}>
         <Stack sx={{ flexGrow: 1 }}>
           <Typography id={titleId} variant="subtitle1" component="h2">
-            Getting started
+            You&apos;re set up 🎉
           </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {doneCount} of {steps.length} done
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            Your envelopes are filled. Here&apos;s what people usually do next.
           </Typography>
         </Stack>
-        <IconButton aria-label="Close getting started" size="small" edge="end" onClick={onClose}>
-          <Close fontSize="small" />
-        </IconButton>
+        {closeButton}
       </Stack>
-      <Stepper orientation="vertical" nonLinear activeStep={steps.findIndex((step) => step.id === openStep)}>
-        {steps.map((step) => (
-          <Step key={step.id} completed={step.done}>
-            <StepLabel
-              optional={
-                <Link
-                  component={RouterLink}
-                  to={STEP_TEXT[step.id].place.path}
-                  variant="caption"
-                  underline="hover"
-                  sx={{ color: "text.secondary" }}
-                  onClick={onFollow}
-                >
-                  {STEP_TEXT[step.id].place.label}
-                </Link>
-              }
-            >
-              {STEP_TEXT[step.id].title}
-            </StepLabel>
-            <StepContent>
-              <Typography variant="body2" sx={{ mb: actions[step.id] && !step.started ? 1 : 0 }}>
-                {step.started ? STEP_TEXT[step.id].startedText : STEP_TEXT[step.id].text}
-              </Typography>
-              {/* A started step needs the page, not a starter set */}
-              {actions[step.id] && !step.started && (
-                <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                  {actions[step.id]}
-                </Stack>
-              )}
-            </StepContent>
-          </Step>
-        ))}
-      </Stepper>
-      {allDone ? (
+      <Stack>
+        <Button
+          size="small"
+          color="inherit"
+          aria-expanded={setupOpen}
+          endIcon={setupOpen ? <ExpandLess /> : <ExpandMore />}
+          onClick={() => setSetupOpen(!setupOpen)}
+          // A line of the checklist rather than an action: as written
+          sx={{ alignSelf: "flex-start", textTransform: "none" }}
+        >
+          Setup ·{doneCount} of {steps.length} done
+        </Button>
+        <Collapse in={setupOpen} unmountOnExit>
+          {setupStepper}
+        </Collapse>
+      </Stack>
+      <Typography variant="subtitle2" component="h3">
+        Optional steps
+      </Typography>
+      {nextStepper}
+      {confirmingHide ? (
+        hideThis
+      ) : (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-          <Typography variant="body2" sx={{ flexGrow: 1 }}>
-            You&apos;re set up.
-          </Typography>
+          <Stack sx={{ flexGrow: 1 }}>{hideThis}</Stack>
           <Button variant="contained" size="small" onClick={onClose}>
-            Done
+            Done for now
           </Button>
         </Stack>
-      ) : confirmingHide ? (
-        <Stack spacing={1}>
-          <Typography variant="body2">
-            Hide the checklist on this device? You can bring it back in Settings › Display and updates.
-          </Typography>
-          <Stack direction="row" sx={{ gap: 1 }}>
-            <Button variant="contained" size="small" onClick={onHide}>
-              Hide it
-            </Button>
-            <Button size="small" onClick={() => setConfirmingHide(false)}>
-              Keep it
-            </Button>
-          </Stack>
-        </Stack>
-      ) : (
-        <Link
-          component="button"
-          variant="body2"
-          onClick={() => setConfirmingHide(true)}
-          sx={{ alignSelf: "flex-start" }}
-        >
-          Hide this
-        </Link>
       )}
     </Stack>
   );

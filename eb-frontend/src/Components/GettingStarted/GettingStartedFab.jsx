@@ -1,18 +1,23 @@
 // The getting-started button in the bottom-right corner (mounted once in
-// MainLayout): shown while a step of the budget's setup is left (the main
-// layout loader's setupProgress). From sm it reads "Getting started · 1 of 4";
-// on a phone it's round, with the steps left as a badge. A click opens the
-// checklist (GettingStarted.jsx) above it, growing out of the button, and
-// closes it again. It stays open while the user moves between pages; on a
-// phone, where it covers the page, following a link or moving to another
-// page closes it. The button pulses when a step ticks off. It sits left of
-// the assistant's drawer. On a phone, where pages scroll, it adds room at the
-// end of the page (it's mounted after the page, in MainLayout's <main>), so a
-// page scrolled to its end, a grid's paging included, clears it; wider pages
-// whose table fills the window would scroll for it. It opens by itself the
-// first time it shows on this device, and "Hide this" hides it on this device
-// (both in localStorage, gettingStartedFlags.js; Settings > Display brings it
-// back).
+// MainLayout): shown while a step of the budget's setup is left, then while
+// an optional next step is neither done nor skipped (the main layout loader's
+// setupProgress and updates, gettingStartedSteps.js). From sm it reads
+// "Getting started · 1 of 4", then "Optional steps · 1 of 5"; on a phone it's
+// round, with the steps left as a badge. A click opens the checklist
+// (GettingStarted.jsx) above it, growing out of the button, and closes it
+// again. It stays open while the user moves between pages; on a phone, where
+// it covers the page, following a link or moving to another page closes it.
+// The button pulses when a step ticks off. It sits left of the assistant's
+// drawer. On a phone, where pages scroll, it adds room at the end of the page
+// (it's mounted after the page, in MainLayout's <main>), so a page scrolled
+// to its end, a grid's paging included, clears it; wider pages whose table
+// fills the window would scroll for it. It opens by itself the first time it
+// shows on this device during setup, and when setup finishes while the page
+// is open ("You're set up"); a budget already set up when the page loads
+// only gets the button. "Hide this" hides it on this device (both flags in
+// localStorage, gettingStartedFlags.js; Settings > Display brings it back).
+// While the page runs as the installed app it records that once
+// (installPrompt.js), which ticks off the install step.
 import { Checklist } from "@mui/icons-material";
 import {
   Badge,
@@ -25,7 +30,7 @@ import {
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import { use, useEffect, useState, useSyncExternalStore } from "react";
-import { useLocation, useRouteLoaderData } from "react-router";
+import { useLocation, useRevalidator, useRouteLoaderData } from "react-router";
 import {
   getAssistantDrawerWidth,
   subscribeAssistantDrawerWidth,
@@ -33,6 +38,7 @@ import {
 import { StateContext } from "../../Context";
 import { routeIds } from "../../Routes/routes";
 import GettingStarted from "./GettingStarted";
+import { recordInstalled } from "./installPrompt";
 import {
   markOpenedHere,
   openedBeforeHere,
@@ -55,8 +61,9 @@ const pulseA = keyframes(pulseFrames);
 const pulseB = keyframes(pulseFrames);
 
 export default function GettingStartedFab() {
-  const { setupProgress } = useRouteLoaderData(routeIds.main) ?? {};
+  const { setupProgress, updates } = useRouteLoaderData(routeIds.main) ?? {};
   const { setSnackbar } = use(StateContext);
+  const { revalidate } = useRevalidator();
   const theme = useTheme();
   // Window width: it's chrome, like the top bar
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
@@ -69,15 +76,31 @@ export default function GettingStartedFab() {
     subscribeAssistantDrawerWidth,
     getAssistantDrawerWidth,
   );
-  const { allDone, doneCount, steps } = gettingStartedSteps(setupProgress);
-  // The count when the page loaded: a tick after it pulses the button
-  const [startCount] = useState(doneCount);
+  const { doneCount, nextDoneCount, phase, button } = gettingStartedSteps(
+    setupProgress,
+    updates,
+  );
+  // The steps done when the page loaded: a tick after it pulses the button
+  const tickCount = doneCount + nextDoneCount;
+  const [startCount] = useState(tickCount);
+  // The phase last seen (none while the progress couldn't be read), so the
+  // moment setup finishes on this page opens "You're set up"
+  const knownPhase = setupProgress ? phase : null;
+  const [seenPhase, setSeenPhase] = useState(knownPhase);
+  const appInstalled = setupProgress ? Boolean(setupProgress.appInstalled) : null;
 
-  // The first time it shows (progress arrives with the first load, or after
-  // registering), it opens by itself
+  // The first time it shows during setup (progress arrives with the first
+  // load, or after registering), it opens by itself
   if (opensByItself(setupProgress, { hidden, openedBefore })) {
     setOpenedBefore(true);
     setOpen(true);
+  }
+  // Setup has just finished here: it opens to say so, on a phone too. A
+  // budget already set up when the page loaded only shows the button
+  if (knownPhase !== seenPhase) {
+    setSeenPhase(knownPhase);
+    if (seenPhase === "setup" && knownPhase !== "setup" && knownPhase !== null && !hidden)
+      setOpen(true);
   }
   // Another page: on a phone the checklist covers it, so it closes
   if (pathname !== shownPath) {
@@ -87,10 +110,17 @@ export default function GettingStartedFab() {
   useEffect(() => {
     if (openedBefore) markOpenedHere();
   }, [openedBefore]);
+  // Running as the installed app ticks off the install step, for the whole
+  // household; recordInstalled sends it once per page load
+  useEffect(() => {
+    if (appInstalled !== false) return;
+    if (!window.matchMedia("(display-mode: standalone)").matches) return;
+    recordInstalled().then(() => revalidate());
+  }, [appInstalled, revalidate]);
 
-  if (!showsGettingStarted(setupProgress, { hidden, open })) return null;
-  const progressText = `${doneCount} of ${steps.length}`;
-  const stepsLeft = steps.length - doneCount;
+  if (!showsGettingStarted(setupProgress, { hidden, open, updates })) return null;
+  const progressText = `${button.done} of ${button.total}`;
+  const stepsLeft = button.total - button.done;
 
   return (
     <>
@@ -142,6 +172,7 @@ export default function GettingStartedFab() {
           >
             <GettingStarted
               progress={setupProgress}
+              updates={updates}
               // The page a starter set opens says what to do next too
               onAdded={(text) =>
                 setSnackbar({ severity: "success", children: text })
@@ -161,28 +192,28 @@ export default function GettingStartedFab() {
         <Fab
           color="primary"
           variant={isPhone ? "circular" : "extended"}
-          aria-label={`Getting started, ${progressText} done`}
+          aria-label={`${button.label}, ${progressText} done`}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           sx={{
             flexShrink: 0,
             gap: 1,
             animation:
-              doneCount !== startCount
-                ? `${doneCount % 2 ? pulseA : pulseB} 1.2s ease-out 2`
+              tickCount !== startCount
+                ? `${tickCount % 2 ? pulseA : pulseB} 1.2s ease-out 2`
                 : "none",
           }}
         >
           <Badge
             color="warning"
             badgeContent={stepsLeft}
-            invisible={!isPhone || allDone}
+            invisible={!isPhone || stepsLeft === 0}
             // The badge says the count; the button's name says it already
             slotProps={{ badge: { "aria-hidden": true } }}
           >
             <Checklist />
           </Badge>
-          {!isPhone && `Getting started · ${progressText}`}
+          {!isPhone && `${button.label} · ${progressText}`}
         </Fab>
       </Box>
     </>

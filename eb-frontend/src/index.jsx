@@ -10,6 +10,9 @@ import { mainRoutes } from "./Routes";
 import "./Undo/resources";
 // Registers the service worker, on every page (the sign-in link's too)
 import "./serviceWorker";
+// Keeps the browser's install prompt, which comes once and early, for the
+// getting-started checklist's Install button
+import "./Components/GettingStarted/installPrompt";
 
 const router = createBrowserRouter(mainRoutes);
 
