@@ -348,6 +348,34 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await expectScreenshot(page, testInfo, "getting-started-budget-config");
 });
 
+// The checklist once set up, opened from its button (the seed's set-up
+// budget has every optional step done or skipped, so the progress is
+// answered: Net Worth done, the invite skipped, the transactions step open)
+test("getting started: you're set up", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: true,
+    hasEnvelopes: true,
+    hasBudgets: true,
+    hasGotPaid: true,
+    hasTransactions: false,
+    hasNetWorth: true,
+    hasPortfolio: false,
+    hasHousehold: false,
+    appInstalled: false,
+    skipped: ["invite"],
+  };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await openPage(page, pageDef("dashboard"));
+  await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
+  const checklist = page.getByRole("dialog", { name: /^You're set up/ });
+  await expect(checklist.getByRole("link", { name: "Open Transactions" })).toBeVisible();
+  await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-set-up");
+});
+
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("transactions"));
