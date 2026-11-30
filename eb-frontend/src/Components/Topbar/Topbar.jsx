@@ -10,6 +10,7 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  alpha,
   useMediaQuery,
 } from "@mui/material";
 import { useLocation } from "react-router";
@@ -39,11 +40,12 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
         sx={(theme) => ({
           zIndex: theme.zIndex.drawer + 5,
           // The palette's topBar colour (Theme/MainTheme.js): the accent, or
-          // grey in the dark scheme unless the user chose the accent there too
-          backgroundColor: theme.palette.topBar.main,
+          // grey in the dark scheme unless the user chose the accent there too.
+          // Only the background is see-through, with the page blurred behind it
+          // (an opacity on the bar would fade its icons and the blur as well)
+          backgroundColor: alpha(theme.palette.topBar.main, 0.75),
           color: theme.palette.topBar.contrastText,
-          opacity: 0.9,
-          //backdropFilter: "blur(10px)", // TODO can get this to work because of stacking context?
+          backdropFilter: "blur(12px) saturate(1.5)",
         })}
         position="fixed"
       >
