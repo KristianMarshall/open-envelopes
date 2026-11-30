@@ -284,7 +284,7 @@ test("a short error shows as it is, and a broken call's raw input is kept", () =
   expect(noInput.input).toBe("Bad input.\nMore detail.");
 });
 
-test("a web search's card says what it searched for, and its sources pass through", () => {
+test("a web search's card says what it searched for", () => {
   const source = { type: "source-url", sourceId: "s1", url: "https://example.com", title: "Example" };
   const [reply] = toMuiMessages(
     [
@@ -308,5 +308,53 @@ test("a web search's card says what it searched for, and its sources pass throug
     false,
   );
   expect(reply.parts[0].toolInvocation.toolName).toBe("Searched the web: xeqt holdings");
-  expect(reply.parts[1]).toEqual(source);
+  expect(reply.parts[1]).toEqual({ type: "data-sources", id: "sources", data: { sources: [{ url: source.url, title: source.title }] } });
+});
+
+test("a reply's sources become one part, each address once, where the first was", () => {
+  const source = (url, title) => ({ type: "source-url", sourceId: url, url, title });
+  const [reply] = toMuiMessages(
+    [
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          { type: "text", text: "Found it." },
+          source("https://a.ca", "A"),
+          source("https://b.ca", undefined),
+          { type: "text", text: "More." },
+          source("https://a.ca", "A"),
+        ],
+      },
+    ],
+    false,
+  );
+  expect(reply.parts.map((part) => part.type)).toEqual(["text", "data-sources", "text"]);
+  expect(reply.parts[1].data.sources).toEqual([
+    { url: "https://a.ca", title: "A" },
+    { url: "https://b.ca", title: undefined },
+  ]);
+});
+
+test("OpenAI's search names its query, or the page it opened, from its result", () => {
+  const card = (output) =>
+    toMuiMessages(
+      [
+        {
+          id: "a",
+          role: "assistant",
+          parts: [{ type: "tool-web_search", toolCallId: "w", state: "output-available", input: {}, output }],
+        },
+      ],
+      false,
+    )[0].parts[0].toolInvocation.toolName;
+  expect(card({ action: { type: "search", query: "nasdaq hours" } })).toBe("Searched the web: nasdaq hours");
+  expect(card({ action: { type: "search", queries: ["a", "b"] } })).toBe("Searched the web: a, b");
+  expect(card({ action: { type: "openPage", url: "https://www.thecix.ca/news" } })).toBe(
+    "Opened a page: thecix.ca",
+  );
+  expect(card({ action: { type: "findInPage", url: "https://x.org/p", pattern: "23" } })).toBe(
+    "Searched a page: x.org",
+  );
+  expect(card({})).toBe("Searched the web");
 });

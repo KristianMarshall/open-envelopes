@@ -5,8 +5,12 @@
 // a `summary` argument (a sentence for the user): it is the card's whole
 // title, so the approval card says what will happen. A memory note (remember)
 // has no summary: its text follows the label instead, and "(household)" when
-// it is shared. A web search (the provider's own) says what it searched for.
-// Its sources (`source-url` parts) MUI renders as links. A failed call shows
+// it is shared. A web search (the provider's own) says what it searched for:
+// Anthropic's call has the query in its input, OpenAI's in its result's
+// `action` (or the page it opened). A message's sources (`source-url` parts,
+// one per cited page) become one `data-sources` part, each address once,
+// where the first one was (SourcesPartRenderer folds them into a line). A
+// failed call shows
 // the first line of its error (cut at 120 characters); the whole error goes
 // into the collapsed Input section, after the arguments.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
@@ -19,14 +23,37 @@ import { apiUrl } from "../utils/api";
 import { importTitle } from "./importTitle";
 import { toolLabel } from "./toolLabels";
 
+const siteOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return undefined;
+  }
+};
+
+// A web search's card title: what it looked for, or the page it opened or
+// looked in. Anthropic's call has `query` in its input; OpenAI's has `action`
+// in its result.
+const searchTitle = (input, output) => {
+  const action = output?.action;
+  const query =
+    typeof input?.query === "string"
+      ? input.query
+      : action?.type === "search"
+        ? (action.query ?? action.queries?.join(", "))
+        : undefined;
+  if (query) return `${toolLabel("web_search")}: ${query}`;
+  const site = typeof action?.url === "string" ? siteOf(action.url) : undefined;
+  if (site) return `${action.type === "findInPage" ? "Searched a page" : "Opened a page"}: ${site}`;
+  return toolLabel("web_search");
+};
+
 // A change's summary already says what will happen, so it is the whole title
-const toolTitle = (toolName, input) => {
+const toolTitle = (toolName, input, output) => {
   if (toolName === "remember" && typeof input?.text === "string") {
     return `${toolLabel(toolName)}: ${input.text}${input.shared === true ? " (household)" : ""}`;
   }
-  if (toolName === "web_search" && typeof input?.query === "string") {
-    return `${toolLabel(toolName)}: ${input.query}`;
-  }
+  if (toolName === "web_search") return searchTitle(input, output);
   if (typeof input?.summary !== "string") return toolLabel(toolName);
   // The import's card also shows totals worked out from its rows
   if (toolName === "create_transactions" && input.transactions?.length > 0) {
@@ -88,7 +115,7 @@ const toMuiPart = (part) => {
       type: "tool",
       toolInvocation: {
         toolCallId,
-        toolName: toolTitle(toolName, input),
+        toolName: toolTitle(toolName, input, output),
         state,
         ...shortenedError(state, input, errorText),
         output,
@@ -115,6 +142,24 @@ const mergeReasoning = (parts) => {
   });
 };
 
+// A web search's answer can cite dozens of pages: one part lists them all
+const mergeSources = (parts) => {
+  const sources = [
+    ...new Map(
+      parts
+        .filter((part) => part.type === "source-url")
+        .map(({ url, title }) => [url, { url, title }]),
+    ).values(),
+  ];
+  let placed = false;
+  return parts.flatMap((part) => {
+    if (part.type !== "source-url") return [part];
+    if (placed) return [];
+    placed = true;
+    return [{ type: "data-sources", id: "sources", data: { sources } }];
+  });
+};
+
 /**
  * @param {Array} messages - useChat's messages
  * @param {boolean} isStreaming - whether the last one is still arriving
@@ -124,7 +169,7 @@ export const toMuiMessages = (messages, isStreaming) =>
     .map(({ id, role, parts, metadata }, index) => ({
       id,
       role,
-      parts: mergeReasoning(parts).map(toMuiPart).filter(Boolean),
+      parts: mergeSources(mergeReasoning(parts)).map(toMuiPart).filter(Boolean),
       metadata,
       status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
     }))

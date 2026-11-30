@@ -7752,12 +7752,20 @@ test("the assistant searches the web, links its sources, and can be told not to"
   await panel.getByRole("button", { name: "New chat" }).click();
   await ask("search the web for xeqt holdings");
 
-  // A card naming the search, no Approve step, the sources as links
+  // A closed card naming the search (its call and result only behind a
+  // click on its title), no Approve step, and the sources folded into a line
   await expect(panel.getByText("Searched the web: xeqt holdings")).toBeVisible();
   await expect(panel.getByText("Here's what I found.")).toBeVisible();
-  await expect(panel.getByRole("link", { name: /XEQT fund facts/ })).toHaveAttribute("href", "https://example.com/xeqt");
-  await expect(panel.getByRole("link", { name: /Market news/ })).toBeVisible();
+  await expect(panel.getByText("Tool called")).toBeHidden();
+  await panel.getByText("Searched the web: xeqt holdings").click();
+  await expect(panel.getByText("Tool called")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  const factsLink = panel.getByRole("link", { name: "XEQT fund facts" });
+  await expect(factsLink).toBeHidden();
+  await panel.getByText("2 sources").click();
+  await expect(factsLink).toHaveAttribute("href", "https://example.com/xeqt");
+  await expect(factsLink).toHaveAttribute("target", "_blank");
+  await expect(panel.getByRole("link", { name: "Market news" })).toBeVisible();
   // Under the reply, and in the conversation's total in the header
   await expect(panel.getByRole("log", { name: "Message log" }).getByText("5 in · 5 out · 1 search")).toBeVisible();
   await expect(panel.getByLabel("Conversation usage")).toHaveText("5 in · 5 out · 1 search");

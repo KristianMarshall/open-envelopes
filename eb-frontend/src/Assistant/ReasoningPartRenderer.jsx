@@ -4,33 +4,8 @@
 // merges a message's reasoning parts into one `data-reasoning` part (its data
 // is `{ texts }`) and AssistantPanel passes this as that part's renderer.
 import { Box } from "@mui/material";
+import { summarySx } from "./detailsSummary";
 import { reasoningTitle } from "./reasoningTitle";
-
-// A one-line summary with a chevron that turns when its <details> opens
-const summarySx = {
-  display: "flex",
-  alignItems: "center",
-  gap: 0.625,
-  py: 0.25,
-  color: "text.secondary",
-  cursor: "pointer",
-  userSelect: "none",
-  listStyleType: "none",
-  "&::-webkit-details-marker, &::marker": { display: "none" },
-  "&::after": {
-    content: '""',
-    flexShrink: 0,
-    width: 5,
-    height: 5,
-    borderRight: "1.25px solid currentColor",
-    borderBottom: "1.25px solid currentColor",
-    transform: "rotate(-45deg)",
-    transition: "transform 150ms ease",
-    opacity: 0.7,
-  },
-  "details[open] > &::after": { transform: "rotate(45deg)" },
-  "&:hover::after": { opacity: 1 },
-};
 
 const Title = ({ text }) => (
   <Box

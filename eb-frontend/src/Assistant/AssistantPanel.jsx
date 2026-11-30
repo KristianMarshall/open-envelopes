@@ -89,6 +89,7 @@ import {
 import DrawerResizeHandle from "./DrawerResizeHandle";
 import ImagePartRenderer from "./ImagePartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
+import SourcesPartRenderer from "./SourcesPartRenderer";
 import { IMAGE_TYPES, shrinkImages } from "./shrinkImage";
 import { CSV_TYPES, uploadAttachment } from "./uploadAttachment";
 import {
@@ -98,14 +99,18 @@ import {
   formatTokens,
 } from "./usage";
 
-// A tool card keeps the arguments and the result collapsed (its title says
-// what happened; MUI would open the result of a call that just finished) and
-// lets a long title wrap
+// A tool card stays closed until its title is clicked (MUI would open it
+// while the call arrives and leave it open), except while it waits for
+// Approve (its buttons) and when the call failed (its error line); its
+// arguments and result stay collapsed in it (MUI would open the result of a
+// call that just finished). A long title wraps.
+const OPEN_TOOL_STATES = ["approval-requested", "output-error"];
 const messageContent = {
   partProps: {
     tool: {
       defaultExpanded: {
-        "*": (ownerState) => (ownerState.section ? false : undefined),
+        "*": (ownerState) =>
+          ownerState.section ? false : OPEN_TOOL_STATES.includes(ownerState.state),
       },
       slotProps: { title: { sx: { whiteSpace: "normal" } } },
     },
@@ -115,6 +120,7 @@ const messageContent = {
 const partRenderers = {
   "data-reasoning": ReasoningPartRenderer,
   "data-chart": ChartPartRenderer,
+  "data-sources": SourcesPartRenderer,
   file: ImagePartRenderer,
 };
 

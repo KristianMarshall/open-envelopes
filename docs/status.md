@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-30 (v2.34.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-11-30 (v2.34.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -37,6 +37,7 @@ Last updated 2026-11-30 (v2.34.0). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.34.1       | Assistant: a reply's sources fold into one "24 sources" line; tool cards stay closed until clicked (except one waiting for Approve or a failed one); OpenAI's searches (Azure) name their query or the page they opened | [web search](features/assistant-web-search.md) |
 | 2.34.0       | Assistant: web search through the model provider (Claude, and OpenAI on Azure), with the sources linked under the answer and the searches counted in the cost; on by default, a household switch in Settings > Assistant | [web search](features/assistant-web-search.md) |
 | 2.33.4       | Self-hosting: the update check asks GitHub every hour instead of once a day, so a release shows within the hour and the nightly updater installs it that night; Settings' update switches no longer flick back to the old value for a moment after a save (a quick second click could undo it) | [backups and auto-updates](plans/backups-and-auto-updates.md) |
 | 2.33.3       | Grid rows: hover shows on pending rows in either position and keeps their orange; row colours are a tint (pending, new, heading) under a shade (stripe, hover, selected), set per page with `getRowTint`; a selected striped row now looks selected | [row highlighting](features/row-highlighting.md) |
