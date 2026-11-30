@@ -293,7 +293,27 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasBudgets: true,
       hasPay: true,
       hasGotPaid: true,
+      hasTransactions: true,
+      hasNetWorth: true,
+      hasPortfolio: true,
+      hasHousehold: false,
+      appInstalled: false,
+      skipped: ["invite", "install", "updates"],
     });
+  });
+
+  // Only refusals: a PATCH that works would change the seed's data
+  test("skipping a next step refuses what it can't read", async ({ request }) => {
+    const before = await getJson(request, "setup-progress");
+    for (const [body, message] of [
+      [{ step: "bogus", skipped: true }, /Unknown step/],
+      [{ step: "invite", skipped: "yes" }, /true or false/],
+      [{ skipped: ["invite"] }, /step, skipped/],
+      [{}, /step, skipped/],
+    ]) {
+      await expectRefused(await send(request, "PATCH", "setup-progress", body), message, JSON.stringify(body));
+    }
+    expect(await getJson(request, "setup-progress")).toEqual(before);
   });
 
   // The seed has envelopes and accounts, so both are refused before any
