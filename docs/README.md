@@ -33,6 +33,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 ## Plans
 
+- [Web search for the budget assistant](plans/assistant-web-search.md): planned.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 
 ## Archive

@@ -9,6 +9,7 @@ Last updated 2026-11-30 (v2.33.4). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **Assistant: web search** (planned, waiting for a go): the model provider's own search (Anthropic, Azure), on by default with a switch, sources linked; a fallback for other models later. [plan](plans/assistant-web-search.md)
 - **Self-hosting: backups copied to other devices** (to plan next): the nightly backups only live on the server today, so a lost disk loses them too.
 - **Prod: check `TRUST_PROXY_HOPS=2` works** (set in the prod Portainer stack on 2026-11-30): sign-in still works and the rate limit is per visitor, which needs SWAG to send `X-Forwarded-For` (KNOWN_ISSUES, "Behind a second proxy").
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
