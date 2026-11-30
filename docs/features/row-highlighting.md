@@ -1,6 +1,6 @@
 # Row highlighting in the grids
 
-**Status: planned** (2026-11-30), waiting for a go.
+**Status: shipped** in v2.33.3 (2026-11-30). How it works now: `AGENTS.md`, DataGrid, `StripedDataGrid`.
 
 ## The bug
 
@@ -57,7 +57,7 @@ In `StripedDataGrid`:
 ```
 
 Row kinds move to the pages: `StripedDataGrid` takes `getRowTint(row)`,
-returning a palette name (`"success"`, `"warning"`, `"neutral"`) or nothing.
+returning a tint's name (`"success"`, `"warning"`, `"heading"`) or nothing.
 It keeps `newRow` itself (every grid that adds rows uses it), Transactions
 passes pending, and the Dashboard and Budget Config pass their headings
 (which also keep their bold text). The tints and the shades live in one small
@@ -89,3 +89,19 @@ About 2 to 3 hours: the styles, `getRowTint` on four pages, the unit and
 e2e tests, and a check of every grid (striped, selected, editing, list view,
 dark mode) through the e2e screenshots. I'd do it myself rather than with a
 subagent (one file plus small page changes).
+
+## As built
+
+- The tints are `success`, `warning` and `heading` (grey, and the one that
+  also sets bold text), keys of `ROW_TINTS` in `rowColours.js`.
+- The rules are scoped to the rows of the grid's body
+  (`.MuiDataGrid-virtualScrollerRenderZone`), so the Portfolio's pinned
+  total row keeps MUI's opaque background (rows scroll behind it).
+- The variables' defaults sit on the least specific rule, and the
+  background declarations (also on hover and selected, to beat MUI's opaque
+  colours there) set no variables, so a more specific MUI selector can't
+  reset a tint.
+- Two small changes on plain rows: hover is the same blue shade on every row
+  (the 2nd, 4th, ... rows had MUI's faint grey), and a selected row shows as
+  selected on striped rows too (the stripe used to hide it). Touch screens
+  get no hover shade, so a tapped row keeps its stripe (it used to lose it).

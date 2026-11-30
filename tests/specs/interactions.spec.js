@@ -240,7 +240,44 @@ test("Escape on a new row that was never saved removes it", { tag: "@transaction
   await expect(editing).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(editing).toHaveCount(0);
-  await expect(page.locator(".MuiDataGrid-row.newRow")).toHaveCount(0);
+  await expect(page.locator(".MuiDataGrid-row.tint-success")).toHaveCount(0);
+});
+
+// A row's colour is two layers (StripedDataGrid's rowColours.js): a tint for
+// what it is (pending, new) and a shade on top (stripe, hover). Hover used to
+// replace a pending row's orange on the 1st, 3rd, ... rows and not show at all
+// on the others.
+test("hovering a pending row shades it and keeps its orange, in either position", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const pending = row(page, "Mon, Dec 19, 2022");
+  const layers = (locator) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { tint: style.backgroundColor, shade: style.backgroundImage };
+    });
+  const expectHoverShades = async () => {
+    await page.mouse.move(0, 0);
+    const before = await layers(pending);
+    expect(before.tint).toBe("rgba(237, 108, 2, 0.2)");
+    await pending.hover();
+    await expect.poll(async () => (await layers(pending)).shade).not.toBe(before.shade);
+    expect((await layers(pending)).tint).toBe(before.tint);
+  };
+
+  // The newest row, so the first, striped
+  await expect(pending).toHaveClass(/\bstripe\b/);
+  await expectHoverShades();
+
+  // A new row goes on top (green), which makes the pending row the second
+  await page.getByRole("button", { name: "add row" }).click();
+  const added = page.locator(".MuiDataGrid-row--editing");
+  await expect(added).toHaveClass(/\btint-success\b/);
+  expect((await layers(added)).tint).toBe("rgba(46, 125, 50, 0.2)");
+  await expect(pending).not.toHaveClass(/\bstripe\b/);
+  await expectHoverShades();
+
+  await page.keyboard.press("Escape");
+  await expect(added).toHaveCount(0);
 });
 
 test("undo and redo cover a changed date", { tag: "@transactions" }, async ({ page }) => {

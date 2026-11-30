@@ -44,6 +44,8 @@ const GROUP_HEADING_HEIGHT = 36;
 // In list view a group's heading is slimmer than an envelope's card
 const listViewRowHeight = ({ model }) =>
   model.header ? GROUP_HEADING_HEIGHT : null;
+// A group's heading row is grey and bold (StripedDataGrid's row tints)
+const headingTint = (row) => (row.header ? "heading" : undefined);
 
 const LIST_VIEW_SLOTS = { toolbar: ListViewToolbar };
 
@@ -365,6 +367,7 @@ export default function Dashboard() {
       <MonthSelector />
       <StripedDataGrid
         layoutId="dashboard"
+        getRowTint={headingTint}
         apiRef={apiRef}
         rows={tableData}
         columns={columns}

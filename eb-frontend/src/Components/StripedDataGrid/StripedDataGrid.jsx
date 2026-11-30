@@ -1,13 +1,11 @@
-import { Box, alpha, styled } from "@mui/material";
+import { Box, styled } from "@mui/material";
 import { DataGrid, gridClasses, useGridApiRef } from "#mui-x/dataGrid";
 import { use, useState } from "react";
 import { StateContext } from "../../Context";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import useSavedGridLayout from "../../SavedLayouts/useSavedGridLayout";
+import { rowClassName, rowColourStyles } from "./rowColours";
 
-const ODD_OPACITY = 0.2;
-
-//TODO: use lighten and darken from mui to fix the highlight colors
 const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   "& .MuiDataGrid-actionsCell": {
     opacity: 0,
@@ -36,49 +34,7 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
   [`& .${gridClasses["columnHeader--last"]}`]: { overflow: "hidden" },
   "& .positive": { color: theme.palette.success.light },
   "& .negative": { color: theme.palette.error.light },
-  [`& .${gridClasses.row}.even`]: {
-    backgroundColor: alpha(theme.palette.primary.main, 0.1),
-    "&:hover, &.Mui-hovered": {
-      backgroundColor: alpha(theme.palette.primary.main, ODD_OPACITY),
-      "@media (hover: none)": {
-        backgroundColor: "transparent",
-      },
-    },
-    "&.MuiDataGrid-row--editing .MuiDataGrid-cell": {
-      backgroundColor: alpha(theme.palette.primary.main, ODD_OPACITY - 0.1),
-      "&:hover, &.Mui-hovered": {
-        backgroundColor: alpha(
-          theme.palette.primary.main,
-          ODD_OPACITY + theme.palette.action.hoverOpacity,
-        ),
-        // Reset on touch devices, it doesn't add specificity
-        "@media (hover: none)": {
-          backgroundColor: alpha(
-            theme.palette.primary.main,
-            ODD_OPACITY + theme.palette.action.selectedOpacity,
-          ),
-        },
-      },
-    },
-  },
-  [`& .${gridClasses.row}.odd`]: {
-    "&.MuiDataGrid-row--editing .MuiDataGrid-cell": {
-      backgroundColor: "inherit",
-    },
-  },
-  [`& .${gridClasses.row}.newRow`]: {
-    backgroundColor: alpha(theme.palette.success.main, ODD_OPACITY),
-  },
-  [`& .${gridClasses.row}.pending`]: {
-    backgroundColor: alpha(theme.palette.warning.main, ODD_OPACITY),
-  },
-  [`& .${gridClasses.row}.header`]: {
-    fontWeight: theme.typography.fontWeightBold,
-    fontSize: theme.typography.htmlFontSize,
-
-    backgroundColor:
-      theme.palette.grey[theme.palette.mode === "dark" ? 900 : 100],
-  },
+  ...rowColourStyles(theme),
 }));
 
 const CHECKBOX_COLUMN_WIDTH = 50;
@@ -131,8 +87,9 @@ const calcTableWidth = (
 // SavedLayouts/registry.js) makes the table remember its columns on this device.
 // `width` (optional) gives the table a width of its own, for tables that line
 // up across pages (Settings: settingsTableWidth.js), which a narrower page
-// shrinks; without it the table is as wide as its columns
-const StripedDataGrid = ({ height, layoutId, width, ...props }) => {
+// shrinks; without it the table is as wide as its columns. `getRowTint(row)`
+// (optional) says what a row is, as a key of ROW_TINTS in rowColours.js
+const StripedDataGrid = ({ height, layoutId, width, getRowTint, ...props }) => {
   const isSmall = usePageMediaQuery("down", "sm");
   const { setSnackbar, density } = use(StateContext);
 
@@ -220,17 +177,15 @@ const StripedDataGrid = ({ height, layoutId, width, ...props }) => {
           setVisibilityModel(newModel);
           props.onColumnVisibilityModelChange?.(newModel, details);
         }}
-        getRowClassName={(params) => {
-          let classes = [];
-          classes.push(
-            params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd",
-          );
-          //TODO: move these into their actual files. maybe as that might break the ordering
-          if (params.row.header) classes.push("header");
-          if (params.row.newRow !== undefined) classes.push("newRow");
-          if (params.row.transactionPending === 1) classes.push("pending");
-          return classes.join(" ");
-        }}
+        // The row's tint (rowColours.js): the page's, else green for a row
+        // added since the page loaded (`newRow` is set on every such row)
+        getRowClassName={(params) =>
+          rowClassName(
+            params.indexRelativeToCurrentPage,
+            getRowTint?.(params.row) ??
+              (params.row.newRow !== undefined ? "success" : undefined),
+          )
+        }
       />
     </Box>
   );

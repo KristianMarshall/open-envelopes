@@ -110,6 +110,10 @@ const compareTransactions = (_a, _b, paramsA, paramsB) => {
   );
 };
 
+// A pending transaction is orange (StripedDataGrid's row tints)
+const pendingTint = (row) =>
+  row.transactionPending === 1 ? "warning" : undefined;
+
 async function deleteTransactionRow(row, apiRef, revalidator, history) {
   if (!row.newRow) await deleteTransaction(row);
   history.recordDelete(row);
@@ -538,6 +542,7 @@ function TransactionsGrid() {
       >
         <StripedDataGrid
           layoutId="transactions"
+          getRowTint={pendingTint}
           apiRef={apiRef}
           height={chartOpen ? "100%" : undefined}
           chartsIntegration

@@ -27,6 +27,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Charts from the Transactions grid](features/grid-charts.md)
 - [Settings navigation](features/settings-navigation.md)
 - [User colours](features/user-theming.md)
+- [Row highlighting in the grids](features/row-highlighting.md)
 - [Starter budget and getting started](features/starter-budget.md), [optional next steps](features/getting-started-next-steps.md)
 - Self-hosting: [remote access with Tailscale Funnel](features/remote-access-tailscale.md), [prebuilt images and a Docker-only install](features/prebuilt-images.md), [Docker health checks](features/health-checks.md), [a new version on refresh and Update now](features/update-now-and-reload.md)
 

@@ -1,0 +1,86 @@
+// The row colours of StripedDataGrid, as two layers so any combination looks
+// right without a rule per pair:
+// - a tint, what the row is (new, pending, a group heading): the row's
+//   `background-color`, from `--row-tint`;
+// - a shade on top, the stripe, hover or a selected row: a see-through
+//   `background-image` from `--row-shade`, so hover darkens whatever tint is
+//   under it.
+// A page says what its rows are with `getRowTint(row)` on StripedDataGrid,
+// returning a key of ROW_TINTS (Transactions: pending; the Dashboard and
+// Budget Config: their headings). A new kind of row is a line in ROW_TINTS.
+import { alpha } from "@mui/material";
+import { gridClasses } from "#mui-x/dataGrid";
+
+const TINT_OPACITY = 0.2;
+
+// Each tint's background, and any text style that goes with it
+export const ROW_TINTS = {
+  success: (theme) => ({
+    "--row-tint": alpha(theme.palette.success.main, TINT_OPACITY),
+  }),
+  warning: (theme) => ({
+    "--row-tint": alpha(theme.palette.warning.main, TINT_OPACITY),
+  }),
+  heading: (theme) => ({
+    "--row-tint": theme.palette.grey[theme.palette.mode === "dark" ? 900 : 100],
+    fontWeight: theme.typography.fontWeightBold,
+    fontSize: theme.typography.htmlFontSize,
+  }),
+};
+
+// The shades, in the primary colour: a stripe on every other row, then
+// hover and selected, which replace the stripe
+const SHADES = { stripe: 0.1, hover: 0.2, selected: 0.25, selectedHover: 0.32 };
+
+// The classes of a row: `index` is its place on the page (from 0; the 1st,
+// 3rd, ... rows are striped) and `tint` a key of ROW_TINTS or nothing
+export const rowClassName = (index, tint) => {
+  const classes = [];
+  if (index % 2 === 0) classes.push("stripe");
+  if (tint && ROW_TINTS[tint]) classes.push(`tint-${tint}`);
+  return classes.join(" ");
+};
+
+// The styles for the grid's root. Only the rows of the grid's body: the
+// pinned rows (the Portfolio's total) keep MUI's own opaque background, since
+// rows scroll behind them. Rows being edited keep MUI's edit background on
+// their cells, with the tint and shade around them.
+export const rowColourStyles = (theme) => {
+  const row = `& .${gridClasses.virtualScrollerRenderZone} .${gridClasses.row}`;
+  const shade = (opacity) => alpha(theme.palette.primary.main, opacity);
+  const tints = Object.fromEntries(
+    Object.entries(ROW_TINTS).map(([name, tint]) => [
+      `${row}.tint-${name}`,
+      tint(theme),
+    ]),
+  );
+  return {
+    // The defaults only here, the least specific rule, so every rule below
+    // overrides them
+    [row]: { "--row-tint": "transparent", "--row-shade": "transparent" },
+    // The layers, also on hover and selected, where MUI sets an opaque colour
+    // of its own; no variables here, as these selectors are more specific
+    [[
+      row,
+      `${row}:hover`,
+      `${row}.Mui-hovered`,
+      `${row}.Mui-selected`,
+      `${row}.Mui-selected:hover`,
+    ].join(", ")]: {
+      backgroundColor: "var(--row-tint)",
+      backgroundImage: "linear-gradient(var(--row-shade), var(--row-shade))",
+    },
+    [`${row}.stripe`]: { "--row-shade": shade(SHADES.stripe) },
+    [`${row}.Mui-selected`]: { "--row-shade": shade(SHADES.selected) },
+    // Touch screens have no hover; a tap would leave the row shaded
+    "@media (hover: hover)": {
+      [`${row}:hover, ${row}.Mui-hovered`]: {
+        "--row-shade": shade(SHADES.hover),
+      },
+      [`${row}.Mui-selected:hover`]: {
+        "--row-shade": shade(SHADES.selectedHover),
+      },
+    },
+    ...tints,
+  };
+};
