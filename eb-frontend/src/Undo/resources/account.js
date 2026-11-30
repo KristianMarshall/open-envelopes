@@ -1,8 +1,8 @@
-import { DateTime } from "luxon";
 // The account API calls the undo history uses, and its resource (the table is
 // `account`, the name its SSE events carry). Registered when the app starts
 // (see `index.js`). Deleting an account that transactions use only ends it,
 // and restoring one brings it back under its old ID.
+import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import { defineUndoResource } from "../undoResources";
 
