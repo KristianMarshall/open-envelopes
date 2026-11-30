@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import { buildMap } from "../../utils/common";
 
@@ -5,7 +6,8 @@ export { default } from "./NetWorth";
 
 export async function loader({ request }) {
   const url = new URL(request.url);
-  const endDate = url.searchParams.get("endDate");
+  const endDate =
+    url.searchParams.get("endDate") ?? DateTime.now().toISODate(); // the browser's date, the server's clock is UTC
   const [netWorthEntries, netWorthCategories, accounts, netWorthReport, portfolioAccounts] =
     await Promise.all([
       fetchWrapper({ url: "networth" }),

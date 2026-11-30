@@ -65,7 +65,7 @@ module.exports = [
     }),
     readOnly: false,
     run: async (account, ctx) => {
-      await accountTable.updateAccount(account, ctx.sourceID);
+      await accountTable.updateAccount({ today: ctx.today, ...account }, ctx.sourceID);
       return { accountID: account.accountID };
     },
   },
@@ -79,7 +79,7 @@ module.exports = [
     readOnly: false,
     destructive: true,
     run: async ({ accountID }, ctx) => {
-      await accountTable.deleteAccount(accountID, ctx.sourceID);
+      await accountTable.deleteAccount(accountID, ctx.today, ctx.sourceID);
       return { deleted: true };
     },
   },

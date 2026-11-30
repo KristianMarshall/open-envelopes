@@ -3,8 +3,6 @@ const router = express.Router();
 const { categoryTable } = require("../db/queries");
 const { asyncHandler } = require("../Middleware");
 
-router.use("/category", router);
-
 router
   .route("/")
   .get(
@@ -98,4 +96,8 @@ router.get(
   })
 );
 
-module.exports = router;
+// Only /category/... answers (the router is mounted at /api by Routes/index.js)
+const categoryRoutes = express.Router();
+categoryRoutes.use("/category", router);
+
+module.exports = categoryRoutes;

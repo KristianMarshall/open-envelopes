@@ -284,6 +284,21 @@ test("an account's startingDate must be a real date that isn't in the future", {
   expect(await getJson(request, "account/settings")).toEqual(before);
 });
 
+test("deleting an envelope with its balance moved, or an account with transactions, needs the user's local date", { tag: "@settings" }, async ({ request }) => {
+  // The server's clock is UTC, so the transfer and the "Account deleted" transaction get the browser's date
+  const categories = await getJson(request, "category");
+  const accounts = await getJson(request, "account");
+  const categoryBefore = await getJson(request, "category/balance");
+  const accountBefore = await getJson(request, "account/settings");
+  const categoryID = categories.find((category) => category.categoryID > 2).categoryID;
+  for (const today of [undefined, "tomorrow", "2000-01-01"]) {
+    await expectRefused(await send(request, "DELETE", "category", { id: categoryID, moveBalance: true, today }), /local date/, `category ${today}`);
+    await expectRefused(await send(request, "DELETE", "account", { id: accounts[0].accountID, today }), /local date/, `account ${today}`);
+  }
+  expect(await getJson(request, "category/balance")).toEqual(categoryBefore);
+  expect(await getJson(request, "account/settings")).toEqual(accountBefore);
+});
+
 test.describe("getting started", { tag: "@getting-started" }, () => {
   test("the seed is a set-up budget: every step is done", async ({ request }) => {
     expect(await getJson(request, "setup-progress")).toEqual({

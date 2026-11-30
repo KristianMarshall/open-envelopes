@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 // The account API calls the undo history uses, and its resource (the table is
 // `account`, the name its SSE events carry). Registered when the app starts
 // (see `index.js`). Deleting an account that transactions use only ends it,
@@ -19,6 +20,8 @@ export function accountBody(row) {
     newRow: undefined,
     gridRowID: undefined,
     investment: undefined,
+    // The date of a starting balance saved now (the server's clock is UTC)
+    today: DateTime.now().toISODate(),
   };
 }
 
@@ -48,7 +51,7 @@ export const removeAccount = (row) =>
   fetchWrapper({
     method: "DELETE",
     url: "account",
-    body: { id: row.accountID },
+    body: { id: row.accountID, today: DateTime.now().toISODate() },
   });
 
 defineUndoResource("account", {

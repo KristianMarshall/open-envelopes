@@ -4256,7 +4256,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
 
     // Remove it for the tests that follow
     expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
-    expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: accountID, today: TEST_NOW.slice(0, 10) } })).ok()).toBe(true);
     await openAccounts(page, 6);
   });
 
@@ -4284,7 +4284,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
 
     // Remove it for the tests that follow
     expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
-    expect((await page.request.delete("/api/account", { data: { id: accountID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: accountID, today: TEST_NOW.slice(0, 10) } })).ok()).toBe(true);
     await openAccounts(page, 6);
   });
 
@@ -4475,7 +4475,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
       startTransactionID: null,
       accountHidden: 1,
     });
-    expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: insertId, today: TEST_NOW.slice(0, 10) } })).ok()).toBe(true);
   });
 
   test("a deleted account's name can be used again, and undoing the delete needs the name to be free", async ({ page }) => {
@@ -4500,7 +4500,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     expect((await getJson(page, "account")).find((account) => account.accountID === 3).endTransactionID).not.toBeNull();
 
     // Once the name is free again, the delete is undone under the old name
-    expect((await page.request.delete("/api/account", { data: { id: newID } })).ok()).toBe(true);
+    expect((await page.request.delete("/api/account", { data: { id: newID, today: TEST_NOW.slice(0, 10) } })).ok()).toBe(true);
     const restored = await page.request.post("/api/account", { data: { accountID: 3, accountName: "Cash" } });
     expect(restored.ok()).toBe(true);
     expect((await getJson(page, "account")).find((account) => account.accountID === 3)).toMatchObject({
@@ -4522,7 +4522,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
       });
       expect(transaction.ok()).toBe(true);
       created.push({ insertId, transactionID: (await transaction.json()).insertId });
-      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+      expect((await page.request.delete("/api/account", { data: { id: insertId, today: TEST_NOW.slice(0, 10) } })).ok()).toBe(true);
       names.push((await getJson(page, "account")).find((account) => account.accountID === insertId).accountName);
     }
     expect(names).toEqual(["Twin (deleted)", "Twin (deleted 2)"]);
@@ -4532,7 +4532,7 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
       const restored = await page.request.post("/api/account", { data: { accountID: insertId, accountName: `Twin ${insertId}` } });
       expect(restored.ok()).toBe(true);
       expect((await page.request.delete("/api/transaction", { data: { id: transactionID } })).ok()).toBe(true);
-      expect((await page.request.delete("/api/account", { data: { id: insertId } })).ok()).toBe(true);
+      expect((await page.request.delete("/api/account", { data: { id: insertId, today: TEST_NOW.slice(0, 10) } })).ok()).toBe(true);
     }
     await openAccounts(page, 6);
   });

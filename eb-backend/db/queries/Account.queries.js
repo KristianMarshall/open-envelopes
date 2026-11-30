@@ -1,6 +1,6 @@
 const transactionTable = require("./Transaction.queries");
 const ApiError = require("../../utils/ApiError");
-const { toBoolean, parseISODate } = require("../../utils/common");
+const { toBoolean, parseISODate, localToday } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
@@ -66,6 +66,9 @@ function validateAccountPatch(body) {
       throw new ApiError(400, "startingDate can't be in the future.");
     account.startingDate = startingDate;
   }
+  // The user's local date, the default date of a start transaction made now
+  // (the server's clock is UTC); only read when one is made
+  if (body.today !== undefined) account.today = localToday(body.today);
   return account;
 }
 
@@ -163,9 +166,14 @@ function createStartTransaction(
   triggeringSessionID,
   connection
 ) {
+  if (!startingDate)
+    throw new ApiError(
+      400,
+      "Send startingDate or today (the local date) with a starting balance."
+    );
   return transactionTable.createTransaction(
     {
-      transactionDate: startingDate ?? DateTime.now().toISODate(),
+      transactionDate: startingDate,
       transactionAmt: balance,
       transactionMemo: `Starting balance`,
       accountID,
@@ -208,7 +216,12 @@ async function reactivateAccount(
 // Inserts a new account (from validateAccountPost) on a transactionWrapper's
 // connection, with its start transaction when it has a starting balance
 async function insertAccount(validated, triggeringSessionID, connection) {
-  const { startingBalance: balance, startingDate, ...account } = validated;
+  const {
+    startingBalance: balance,
+    startingDate,
+    today,
+    ...account
+  } = validated;
   await assertNameFree(account.accountName, undefined, connection);
   const insertResult = await tableInsert(
     accountTableName,
@@ -224,7 +237,7 @@ async function insertAccount(validated, triggeringSessionID, connection) {
     const startTransactionResult = await createStartTransaction(
       balance,
       insertResult.insertId,
-      startingDate,
+      startingDate ?? today,
       triggeringSessionID,
       connection
     );
@@ -318,8 +331,10 @@ async function updateAccount(body, triggeringSessionID) {
   const account = validateAccountPatch(body);
   const balance = account.startingBalance;
   const startingDate = account.startingDate;
+  const today = account.today;
   delete account.startingBalance;
   delete account.startingDate;
+  delete account.today;
   let removeStartTransactionID;
   let startTransactionID;
 
@@ -369,7 +384,7 @@ async function updateAccount(body, triggeringSessionID) {
         const startTransaction = await createStartTransaction(
           balance,
           account.accountID,
-          startingDate,
+          startingDate ?? today,
           triggeringSessionID,
           connection
         );
@@ -411,8 +426,11 @@ async function updateAccount(body, triggeringSessionID) {
  * an "Account deleted" transaction takes its balance out of the budget and
  * the account's endTransactionID points to it. An ended account is renamed
  * "<name> (deleted)" so its name can be used again.
+ *
+ * @param {string} today - the user's local date, the date of the "Account
+ * deleted" transaction; checked with `localToday` (400) only when one is made
  */
-async function deleteAccount(id, triggeringSessionID) {
+async function deleteAccount(id, today, triggeringSessionID) {
   if (!Number.isInteger(id) || id <= 0)
     throw new ApiError(400, "Invalid account ID.");
 
@@ -460,6 +478,7 @@ async function deleteAccount(id, triggeringSessionID) {
         connection
       );
     } else {
+      const endDate = localToday(today);
       const [{ balance }] = await querySql(
         `SELECT balance FROM AccountPendingBalance WHERE accountID = ?;`,
         [id],
@@ -468,7 +487,7 @@ async function deleteAccount(id, triggeringSessionID) {
       const endTransaction = await tableInsert(
         "transaction",
         {
-          transactionDate: DateTime.now().toISODate(),
+          transactionDate: endDate,
           transactionAmt: -1 * balance,
           transactionMemo: `Account deleted`,
           accountID: id,

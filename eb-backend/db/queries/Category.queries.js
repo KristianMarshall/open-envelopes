@@ -1,6 +1,5 @@
-const { DateTime } = require("luxon");
 const ApiError = require("../../utils/ApiError");
-const { parseId } = require("../../utils/common");
+const { parseId, localToday } = require("../../utils/common");
 const {
   querySql,
   tableInsert,
@@ -178,7 +177,7 @@ async function assertNotFunding(categoryID) {
     );
 }
 
-async function updateCategory(category, triggeringSessionID) {
+async function updateCategory(category, triggeringSessionID, connection) {
   parseId(category?.categoryID, "Invalid category ID provided.");
   // A PATCH can set the flag too, which would skip deleteCategory's check
   if (category.categoryDeleted) await assertNotFunding(category.categoryID);
@@ -186,7 +185,8 @@ async function updateCategory(category, triggeringSessionID) {
     categoryTableName,
     category,
     "categoryID",
-    triggeringSessionID
+    triggeringSessionID,
+    connection
   );
 }
 
@@ -200,6 +200,8 @@ async function deleteCategory(body, triggeringSessionID) {
   // link would cause) turns into a soft delete
   await assertNotFunding(categoryID);
   const moveBalance = body.moveBalance;
+  // The transfer's date: the user's local day, the server's clock is UTC
+  const today = moveBalance ? localToday(body.today) : undefined;
 
   //Check category balance
   let category = await querySql(
@@ -208,21 +210,6 @@ async function deleteCategory(body, triggeringSessionID) {
   );
   if (!category[0]) throw new ApiError(404, "Category not found");
 
-  let transferID; // the balance transfer's ID, for the response
-  if (moveBalance) {
-    const transfer = await createCatTransfer(
-      {
-        catTranDate: DateTime.now().toISODate(),
-        catTranAmt: category[0].Balance,
-        catTranMemo: `Balance moved to delete envelope`,
-        fromCategoryID: category[0].categoryID,
-        toCategoryID: 1, //Available to Budget
-      },
-      triggeringSessionID
-    );
-    transferID = transfer.insertId;
-  }
-
   if (
     category[0]?.Balance !== 0 &&
     category[0]?.Balance !== null &&
@@ -230,26 +217,49 @@ async function deleteCategory(body, triggeringSessionID) {
   )
     throw new ApiError(400, "Cannot delete category with non-zero balance", 10);
 
+  let transferID; // the balance transfer's ID, for the response
   let result;
-  try {
-    result = await tableDelete(
-      categoryTableName,
-      "categoryID",
-      categoryID,
-      triggeringSessionID
-    );
-  } catch (error) {
-    // if the category is referenced by a transaction, set the category as deleted
-    if (error.code === "ER_ROW_IS_REFERENCED_2")
-      result = await updateCategory(
+  // The transfer and the delete (or the soft delete) succeed together
+  await transactionWrapper(async (connection) => {
+    if (moveBalance) {
+      const transfer = await createCatTransfer(
         {
-          categoryID,
-          categoryDeleted: true,
+          catTranDate: today,
+          catTranAmt: category[0].Balance,
+          catTranMemo: `Balance moved to delete envelope`,
+          fromCategoryID: category[0].categoryID,
+          toCategoryID: 1, //Available to Budget
         },
-        triggeringSessionID
+        triggeringSessionID,
+        connection
       );
-    else throw error;
-  }
+      transferID = transfer.insertId;
+    }
+
+    try {
+      result = await tableDelete(
+        categoryTableName,
+        "categoryID",
+        categoryID,
+        triggeringSessionID,
+        connection
+      );
+    } catch (error) {
+      // A refused statement leaves the InnoDB transaction open (only that
+      // statement is rolled back), so the transfer stays and we go on.
+      // if the category is referenced by a transaction, set the category as deleted
+      if (error.code === "ER_ROW_IS_REFERENCED_2")
+        result = await updateCategory(
+          {
+            categoryID,
+            categoryDeleted: true,
+          },
+          triggeringSessionID,
+          connection
+        );
+      else throw error;
+    }
+  });
   return { ...result, transferID };
 }
 
