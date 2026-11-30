@@ -234,8 +234,8 @@ function useVisualViewport() {
 }
 
 /**
- * Whether `row` (a saved row of the grid behind `apiRef`) has left the grid
- * since the dialog opened: another session deleted it. Without both, false.
+ * Whether `row` (a row of the grid behind `apiRef` when the dialog opened)
+ * has left the grid since: another session deleted it. Without both, false.
  */
 function useRowRemoved(apiRef, row) {
   const [removed, setRemoved] = useState(false);
@@ -243,6 +243,9 @@ function useRowRemoved(apiRef, row) {
     const grid = apiRef?.current;
     if (!grid || !row) return undefined;
     const rowId = grid.getRowId(row);
+    // A row handed in filled in but not added yet (the Portfolio's split) has
+    // nothing to watch
+    if (!grid.getRow(rowId)) return undefined;
     return grid.subscribeEvent("rowsSet", () => {
       if (!grid.getRow(rowId)) setRemoved(true);
     });

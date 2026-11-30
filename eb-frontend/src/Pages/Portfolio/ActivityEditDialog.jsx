@@ -86,6 +86,7 @@ function tradeAmountHelp(fields, currency) {
  */
 export default function ActivityEditDialog({
   row,
+  apiRef,
   accountID,
   accounts,
   securities,
@@ -147,6 +148,8 @@ export default function ActivityEditDialog({
         onSave={save}
         onDelete={onDelete}
         deleteLabel="Delete activity"
+        apiRef={apiRef}
+        gridRow={row}
       >
         <Stack spacing={2}>
           {isTrade(type) ? (
@@ -242,7 +245,8 @@ export default function ActivityEditDialog({
                   isUsd ? "Broker fill amount (USD)" : "Broker fill amount",
                   "Replaces shares × price.",
                 )}
-              {usesSecurity(type) && text("activityConversionMemo", "Conversion memo")}
+              {usesSecurity(type) &&
+                text("activityConversionMemo", "Conversion memo")}
             </>
           ) : (
             <Button

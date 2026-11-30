@@ -26,6 +26,7 @@ import { budgetFromField, isFormula } from "./budgetFormula";
  */
 export default function BudgetEnvelopeDialog({
   row,
+  apiRef,
   groups,
   timeOptions,
   monthlyTimeOpID,
@@ -117,6 +118,8 @@ export default function BudgetEnvelopeDialog({
       onSave={handleSave}
       onDelete={isNew ? undefined : () => onDelete(row)}
       deleteLabel="Delete envelope"
+      apiRef={apiRef}
+      gridRow={row}
     >
       <TextField
         label="Name"

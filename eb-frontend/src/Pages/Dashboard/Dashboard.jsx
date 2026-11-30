@@ -398,6 +398,7 @@ export default function Dashboard() {
       />
       {dialogRow !== undefined && (
         <EnvelopeEditDialog
+          apiRef={apiRef}
           row={dialogRow}
           groups={categoryGroups.filter(
             (group) => group.catGroupID !== AVAILABLE_TO_BUDGET,

@@ -398,6 +398,7 @@ export default function ActivityGrid({
       />
       {editedRow !== undefined && (
         <ActivityEditDialog
+          apiRef={apiRef}
           row={editedRow}
           accountID={accountID}
           accounts={accounts}

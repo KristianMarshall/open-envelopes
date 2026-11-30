@@ -25,7 +25,15 @@ const blankBalance = (row) => (row?.startingBalance == null ? undefined : null);
  * Worth link and `onFunding(row)` the funding envelope of a saved investment
  * account.
  */
-export default function AccountEditDialog({ row, onSave, onDelete, onLink, onFunding, onClose }) {
+export default function AccountEditDialog({
+  row,
+  apiRef,
+  onSave,
+  onDelete,
+  onLink,
+  onFunding,
+  onClose,
+}) {
   const isNew = row === null;
   const [name, setName] = useState(row?.accountName ?? "");
   const [investment, setInvestment] = useState(Boolean(row?.investment));
@@ -66,6 +74,8 @@ export default function AccountEditDialog({ row, onSave, onDelete, onLink, onFun
       onSave={handleSave}
       onDelete={isNew ? undefined : () => onDelete(row)}
       deleteLabel="Delete account"
+      apiRef={apiRef}
+      gridRow={row}
     >
       <TextField
         label="Name"
@@ -94,7 +104,9 @@ export default function AccountEditDialog({ row, onSave, onDelete, onLink, onFun
       {showBalance && (
         <AmountField
           label={
-            investment ? "Starting balance (deposited today)" : "Starting balance"
+            investment
+              ? "Starting balance (deposited today)"
+              : "Starting balance"
           }
           value={balance}
           onChange={setBalance}

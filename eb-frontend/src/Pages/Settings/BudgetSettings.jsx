@@ -910,6 +910,7 @@ export function BudgetSettings() {
 
       {envelopeDialogRow !== undefined && (
         <BudgetEnvelopeDialog
+          apiRef={apiRef}
           row={envelopeDialogRow}
           groups={categoryGroups}
           timeOptions={timeOptions}

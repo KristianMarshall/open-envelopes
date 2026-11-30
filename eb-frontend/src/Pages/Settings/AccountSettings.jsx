@@ -435,6 +435,7 @@ export function AccountSettings() {
       />
       {dialogRow !== undefined && (
         <AccountEditDialog
+          apiRef={apiRef}
           row={dialogRow}
           onSave={saveFromDialog}
           onDelete={(row) => deleteAccount(row)}

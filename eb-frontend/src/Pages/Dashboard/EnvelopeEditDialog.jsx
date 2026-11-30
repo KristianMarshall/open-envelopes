@@ -32,6 +32,7 @@ function Stat({ label, value }) {
  */
 export default function EnvelopeEditDialog({
   row,
+  apiRef,
   groups,
   onSave,
   onDelete,
@@ -91,6 +92,8 @@ export default function EnvelopeEditDialog({
       onSave={handleSave}
       onDelete={!isNew && !row.Balance ? () => onDelete(row) : undefined}
       deleteLabel="Delete envelope"
+      apiRef={apiRef}
+      gridRow={row}
     >
       <TextField
         label="Name"
