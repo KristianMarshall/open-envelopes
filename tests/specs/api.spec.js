@@ -613,6 +613,8 @@ test.describe("assistant", { tag: "@assistant" }, () => {
       mcp: true,
       // The test budget has envelopes of its own
       budgetEmpty: false,
+      // The household's switch, on by default
+      webSearch: true,
     });
   });
 
