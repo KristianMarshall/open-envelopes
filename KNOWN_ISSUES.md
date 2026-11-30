@@ -82,6 +82,15 @@ edit cell's plain format is intended.
   inserts accounts without a `startTransactionID`, so Settings > Accounts
   shows a blank Starting Balance for each (not an app bug). Setting one would
   change the snapshots.
+- **"update checks are turned off and on in Settings > Display" failed once**
+  (cloud container, `@settings` run, 2026-11-30: "Clicking the checkbox did
+  not change its state"). Likely an app race, from reading the code:
+  `SettingSwitch` in `UpdatesSection.jsx` shows the value being saved
+  (`pending`) until its save's revalidation ends, then clears it; a second
+  toggle started before that ends has its `pending` cleared by the first one's
+  `finally`, so the switch shows the old saved value until its own save
+  revalidates. Only a quick double toggle shows it (a flicker; what is saved is
+  right). Fix: clear `pending` only if it is still that change's value.
 - **"double-tapping a net worth legend item solos its series" failed once.**
   It found no hidden legend items on one `TEST_QUICK` run (2026-11-07) and
   passed on the rerun. Watch for it under load.
