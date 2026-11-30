@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import { buildMap } from "../../utils/common";
 import { withGroupBalances } from "./envelopeCardText";
@@ -5,7 +6,9 @@ import { withGroupBalances } from "./envelopeCardText";
 const ACCOUNT_TRANSFER = 2;
 
 export async function loader({ request }) {
-  const endDate = new URL(request.url).searchParams.get("endDate");
+  const endDate =
+    new URL(request.url).searchParams.get("endDate") ??
+    DateTime.now().toISODate(); // the browser's date, the server's clock is UTC
 
   const [[dates, dashboard, categoryGroups], allCategories] = await Promise.all([
     fetchWrapper({ url: "dashboard", searchParams: { endDate } }),

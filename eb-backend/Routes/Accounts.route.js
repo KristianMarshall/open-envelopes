@@ -38,6 +38,7 @@ router
     asyncHandler(async (req, res) => {
       const deletedAccount = await accountTable.deleteAccount(
         req.body?.id,
+        req.body?.today,
         req.eventSourceID
       );
       res.send(deletedAccount);

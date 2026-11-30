@@ -114,9 +114,8 @@ async function main() {
 
   const account = {};
   for (const [name, balance, inNetWorth] of [["Chequing", 2350, 1], ["Savings", 6800, 1], ["Cash", 120, 0]]) {
-    const result = await createAccount({ accountName: name, startingBalance: balance, accountInNetWorth: inNetWorth }, "demoData");
+    const result = await createAccount({ accountName: name, startingBalance: balance, accountInNetWorth: inNetWorth, startingDate: START.toISODate() }, "demoData");
     account[name] = result.insertId;
-    await querySql("UPDATE transaction SET transactionDate = ? WHERE transactionID = ?;", [START.toISODate(), result.startTransactionID]);
   }
 
   // Everything for one day, then Got Paid if it's a payday

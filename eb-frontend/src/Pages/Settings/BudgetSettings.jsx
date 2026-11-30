@@ -8,6 +8,7 @@ import {
   Toolbar as DataGridToolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
+import { DateTime } from "luxon";
 import Grid from "@mui/material/Grid";
 import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
@@ -563,7 +564,11 @@ export function BudgetSettings() {
         : await fetchWrapper({
             method: "DELETE",
             url: "category",
-            body: { id: row.categoryID, moveBalance: row.moveBalance },
+            body: {
+              id: row.categoryID,
+              moveBalance: row.moveBalance,
+              today: DateTime.now().toISODate(),
+            },
           });
       if (!row.moveBalance) history.recordDelete(row);
       else if (response?.transferID)

@@ -120,8 +120,8 @@ async function findCatTransfers({ from, to, categoryID, limit = 50 } = {}) {
   };
 }
 
-function createCatTransfer(catTransfer, triggeringSessionID) {
-  return tableInsert(tableName, catTransfer, triggeringSessionID);
+function createCatTransfer(catTransfer, triggeringSessionID, connection) {
+  return tableInsert(tableName, catTransfer, triggeringSessionID, connection);
 }
 
 function updateCatTransfer(catTransfer, triggeringSessionID) {

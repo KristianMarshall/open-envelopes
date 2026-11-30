@@ -209,7 +209,7 @@ module.exports = [
       (args) => args.categoryID,
       async ({ categoryID, moveBalance }, ctx) => {
         const { transferID } = await categoryTable.deleteCategory(
-          { id: categoryID, moveBalance },
+          { id: categoryID, moveBalance, today: ctx.today },
           ctx.sourceID
         );
         return { deleted: true, transferID };

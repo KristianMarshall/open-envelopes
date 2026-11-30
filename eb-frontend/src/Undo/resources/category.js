@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 // The envelope API calls the undo history uses, and its resource (the table is
 // `category`, the name its SSE events carry). Registered when the app starts
 // (see `index.js`). Added groups are not recorded (see BudgetSettings), except
@@ -52,7 +53,11 @@ export const removeCategory = async (row) => {
   const response = await fetchWrapper({
     method: "DELETE",
     url: "category",
-    body: { id: row.categoryID, moveBalance: row.moveBalance },
+    body: {
+      id: row.categoryID,
+      moveBalance: row.moveBalance,
+      today: DateTime.now().toISODate(), // the transfer's date
+    },
   });
   if (row.moveBalance) row.transferID = response.transferID;
 };

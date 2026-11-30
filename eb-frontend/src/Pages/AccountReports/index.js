@@ -8,7 +8,8 @@ import {
 
 export async function loader({ request }) {
   const url = new URL(request.url);
-  const endDate = url.searchParams.get("endDate");
+  const endDate =
+    url.searchParams.get("endDate") ?? DateTime.now().toISODate(); // the browser's date, the server's clock is UTC
   const urlFilterCategories = url.searchParams
     .get("filterCategories")
     ?.split(",")
