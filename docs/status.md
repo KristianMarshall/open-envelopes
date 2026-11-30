@@ -4,6 +4,7 @@ Last updated 2026-11-30 (v2.33.0). One place for what is open; the history is in
 
 ## In progress
 
+- **Re-run the full e2e suite and re-record screenshots for v2.32.3 and v2.33.0** (on the user's machine): pushed to dev without a full `yarn test` run; the getting-started, Settings and layout tests passed in the cloud session, but its screenshots were recorded with other fonts. Re-record `getting-started*`, `settings-budget` and `settings-display` (and look at every diff) with `yarn test:update`, then run `yarn test`.
 - **Self-hosting: nightly backups and automatic updates with rollback** (built 2026-11-27, on dev in v2.28.0, waiting for a test on a real install). [plan](plans/backups-and-auto-updates.md)
 - **Self-hosting: Docker health checks, phase 1** (built 2026-11-27, on dev in v2.28.0, waiting for a test on a real install): `/api/health`, checks and start order in the all-in-one and prod compose files, `up --wait` in the update and restore scripts. Phase 2 (acting on "unhealthy") decided later. [plan](plans/health-checks.md)
 - **Open the budget from anywhere with Tailscale Funnel (MVP)** (started 2026-11-27): a setup code for the first account, a Tailscale sidecar in the self-hosting compose, the real client IP behind two proxies. [plan](plans/remote-access-tailscale.md)
