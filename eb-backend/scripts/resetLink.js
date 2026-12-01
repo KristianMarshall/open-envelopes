@@ -41,4 +41,5 @@ main()
     console.error(error.message);
     process.exitCode = 1;
   })
-  .finally(() => db.closeDatabase());
+  // The connection pool would keep the process running
+  .finally(() => process.exit());
