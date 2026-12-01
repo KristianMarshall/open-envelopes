@@ -45,7 +45,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
           // (an opacity on the bar would fade its icons and the blur as well)
           backgroundColor: alpha(theme.palette.topBar.main, 0.75),
           color: theme.palette.topBar.contrastText,
-          backdropFilter: "blur(12px) saturate(1.5)",
+          backdropFilter: "blur(4px) saturate(1.5)",
         })}
         position="fixed"
       >
