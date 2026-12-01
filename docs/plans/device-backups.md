@@ -1,0 +1,232 @@
+# Backups on the household's devices, and restore in the app
+
+**Status: plan, not started (2026-12-01).** Follows
+[backups and auto-updates](backups-and-auto-updates.md), which made the
+nightly backups. Waiting for the open questions at the end.
+
+## The problem
+
+The nightly backups live in the backups folder on the server. A dead disk,
+a stolen server or a bad `rm` takes the budget and every backup with it.
+Copying the folder somewhere else is left to the person running the server,
+and most won't do it.
+
+## The idea
+
+Every phone and computer that opens the installed app keeps a copy of the
+newest backup in its own storage, without asking. When the server is lost,
+any of them can put the budget back on a new install, from the app.
+
+1. **A copy on each device, automatically** (phase 2): the app checks for a
+   newer backup when it opens and saves it in the browser's private file
+   storage for the site (the [origin private file system][opfs], OPFS). No
+   prompt, on the Fold and the desktop alike.
+2. **Download now** (phase 1): Settings lists the server's backups with a
+   Download button, for a copy you keep yourself.
+3. **Restore from a file, in the app** (phase 3): on a fresh install's first
+   screen and in Settings.
+4. **In the background, while the app is closed** (phase 4, a spike first):
+   [periodic background sync][pbs] wakes the installed app now and then.
+5. **Into a real folder** (phase 5, a spike first): the
+   [File System Access API][fsa] writes each copy into a folder you picked
+   once (OneDrive, Dropbox, Downloads). Last, because Chrome may ask again
+   on later visits, which would annoy people; a test on the Fold decides.
+
+Every copy that leaves the server is **encrypted with the household's
+passphrase**, so a lost phone gives away nothing.
+
+## Encryption
+
+- **The passphrase** is set in Settings (below) by any member, at least 12
+  characters, and written down: losing it makes the device copies useless.
+  The server's own backups folder stays as it is (plain files), so the
+  server can always be restored from there without it.
+- **The key:** PBKDF2-SHA256 (600,000 rounds, a random 16-byte salt) turns
+  the passphrase into a 256-bit key. PBKDF2 rather than scrypt because both
+  Node's `crypto` and the browser's Web Crypto have it, so the browser can
+  check a passphrase and a small script can decrypt a file by hand. The
+  server keeps the salt and the key (not the passphrase) in `appSettings`
+  (migration 033: `backupKeySalt`, `backupKey`, `backupKeySetAt`). Anyone who
+  can read the database can read the budget already, so the key there adds
+  no exposure, and a restored database keeps it, so devices keep working.
+- **The file:** `budget-2026-12-01-0302.sql.gz.enc`: a header (`EBBACKUP1`,
+  the salt, a 12-byte IV) then the `.sql.gz` encrypted with AES-256-GCM and
+  its tag. A few MB, done in memory. A wrong passphrase or a damaged file
+  fails the tag check, so restore says "Wrong passphrase or damaged file"
+  before it touches anything.
+- **Changing the passphrase** makes a new salt and key. Copies made before
+  still need the old one (the header's salt tells them apart; restore says
+  "made with an earlier passphrase"). Devices replace their copies with new
+  ones on their next check.
+- `eb-backend/utils/backupCrypto.js` (pure, unit-tested) does both ways;
+  `scripts/decrypt-backup.js <file>` (Node, no dependencies) decrypts one by
+  hand, for the README.
+
+## Phase 1: the server side, the passphrase and Download (about 1 day)
+
+- **The backend reads the backups:** the compose files mount the backups
+  folder into the backend read-only (`...:/backups:ro`) and set
+  `BACKUPS_DIR: /backups`; unset, the feature is off and Settings says
+  why. Read-only, so a compromised backend can't delete them. Prod: the
+  `prod_backups` volume or `BACKUP_DIR`, the same as `prod-backup`'s.
+- **Routes** (`Routes/Backups.route.js`, behind the sign-in gate):
+  - `GET /api/backups` answers `{ available, passphraseSet, backups: [{ file,
+    time, size }] }`, newest first, only names matching `backup.sh`'s
+    pattern.
+  - `GET /api/backups/:file` sends that backup encrypted, as an attachment
+    (`.enc`). 400 without a passphrase, 404 for a name not in the list (no
+    paths: the name must match the pattern exactly).
+  - `PUT /api/backups/passphrase { passphrase }` sets or changes it.
+- **Settings > Backups** (a new section under "This app",
+  `Pages/Settings/BackupSettings.jsx`): the passphrase (set or change, with
+  "write it down" and a confirm field), the last backup (moved here from
+  Display and updates, which keeps a link), the server's backups with
+  Download. Plus the user guide and the assistant's `SETTINGS_SECTIONS`.
+- **Tests:** unit tests for the crypto and the name check; API refusals
+  (no passphrase, a path in the name, a short passphrase); the e2e backend
+  gets a `tests/.backups` folder with one made-up backup.
+
+## Phase 2: a copy on every device (about 1 day)
+
+- `src/Backups/deviceCopies.js`: once per page load, after sign-in and when
+  the page is idle, and at most every 6 hours (a time in `localStorage`),
+  it asks `GET /api/backups`; when the newest isn't on the device it
+  downloads it and writes it into OPFS (`backups/`, through a temporary
+  name, then a rename, so a cut-off download never counts), then deletes
+  the ones it no longer keeps. It asks for
+  [`navigator.storage.persist()`][persist] once, so the browser doesn't
+  clear the storage when space runs low (Chrome grants it to installed
+  apps).
+- **Kept on a device:** the newest, the newest at least a week older, and
+  the newest at least a month older (3 files, a few MB each). The week and
+  month copies come from the server's list (it keeps weeks and months).
+- **What the household sees:** each device reports what it holds
+  (`POST /api/backups/devices { deviceID, label, files }`; the ID is random,
+  kept in OPFS beside the copies; the label is the browser and system,
+  "Chrome on Android", and the user's name). Table `backupDevice` (migration
+  033 too). Settings > Backups lists them: "Chrome on Android (Kristian):
+  newest from today, 3:02 a.m." and warns when no device has one from the
+  last week. A device unseen for 60 days drops off the list.
+- **On this device:** "Keep copies on this device" (on by default once a
+  passphrase is set; off deletes them), its copies with "Save to a file"
+  (a normal download of the `.enc`).
+- **Tests:** the keeping rule as a pure function with unit tests; a page
+  test that a copy is written and reported (Playwright's Chromium has
+  OPFS) and that turning it off deletes it.
+
+## Phase 3: restore in the app (about 1.5 days)
+
+The backend can't restore the database itself (no MariaDB client, and it is
+the thing using the database). The backup container can: it already has the
+client, the database and the status volume.
+
+- **The request:** `POST /api/backups/restore` takes the raw file
+  (`express.raw`, at most 100 MB, as the assistant's attachments do) and
+  the passphrase in a header. The backend decrypts and checks it (the tag,
+  then `gunzip` and the start of a `mariadb-dump`), writes the plain
+  `.sql.gz` to `/status/restore/incoming.sql.gz` and `restore-request`
+  (`{ time, file, by }`), answers 202, and from then answers every other
+  request 503 "Restoring a backup".
+- **The backup container** (`backup.sh loop`) checks for a request every 10
+  seconds (backups stay hourly): it makes a `before-restore` backup first,
+  restores, deletes the incoming file and writes `restore.json` (`restored`
+  or the error, and the old database is put back from the `before-restore`
+  backup on a failure).
+- **The backend** sees `restore.json`, exits, and Docker starts it again,
+  so the migrations run on the restored data (a backup from an older
+  version is brought up to date). Prod's backend needs
+  `restart: unless-stopped` for that (it has no policy today).
+- **The page** (`RestoreDialog.jsx`) asks for the file and the passphrase,
+  checks the passphrase in the browser first (Web Crypto, the header's
+  salt), says what will happen ("replaces everything; a backup of the
+  current budget is made first"; type `restore`), then shows "Restoring…"
+  and waits for `/api/health` to answer again, then reloads. Everyone signs
+  in again (sessions aren't in backups).
+- **On a fresh install:** the first screen (`PasskeySetup.jsx`) gets
+  "Restore from a backup" beside creating an account, while registration
+  is open, behind the setup code like registration. After it, the restored
+  users sign in with their passkeys.
+- **Another address:** passkeys are tied to the address. Restored onto a
+  new one, nobody can sign in, and registration is closed. So
+  `scripts/reset-link.js <name>` (run with `docker compose exec backend`)
+  prints a one-time reset link through the same `passkeyLink` code as
+  Settings > Users; the restore screen warns when the address differs from
+  the one in the backup (`appSettings` keeps the address the app last ran
+  at).
+- **Tests:** the backend's part in e2e (the upload, the checks, the files
+  it writes, the 503) with the e2e status folder; `backup.sh`'s part
+  against a real Docker as before (a restore that works, one that fails
+  and is put back); the whole flow by hand on the dev site.
+
+## Phase 4: in the background (spike, about half a day)
+
+- The service worker is Workbox's generated one (`vite.config.js`); add our
+  own code with `workbox.importScripts` (or move to `injectManifest` if
+  that isn't enough). A `periodicsync` event (tag `backup-copy`, minimum 12
+  hours) runs the same check as phase 2. Whether a service worker can write
+  OPFS files in Chrome is the first thing to check.
+- Chrome decides how often, from how much the app is used, and only for an
+  installed app; Android runs it in its maintenance windows. So it is a
+  bonus: phase 2's check on opening stays.
+- **Spike on the Fold:** register it, leave the phone, see when copies
+  arrive (the device list shows it).
+
+## Phase 5: into a folder (spike, about half a day, then decide)
+
+- "Also save to a folder" on a device: `showDirectoryPicker()`, the handle
+  kept in IndexedDB, each new copy written there too.
+- **Spike on the Fold and the desktop first:** how often Chrome asks again
+  (it keeps the permission for installed apps on the desktop, "Allow on
+  every visit"; Android support is newer and has reported bugs). If it
+  asks every time the app opens, drop it: phases 2 and 4 cover the need.
+
+## Security
+
+- Device copies and downloads are encrypted; the server's own folder stays
+  plain (as before; the README says to keep it private).
+- Any member can download, keep copies and restore: each can read the
+  whole budget already. Restore needs the passphrase and typing `restore`,
+  and makes a backup first.
+- The download route takes only names from the list (no paths). The
+  backend's backups mount is read-only.
+- The restore upload is checked (tag, gzip, dump header) before anything
+  is written for the backup container, which restores only the one fixed
+  file name and reads nothing else from the request.
+- On a fresh install, restore is behind the setup code, like registering
+  the first account.
+
+## Effort
+
+| Phase | What | Effort |
+| ----- | ---- | ------ |
+| 1 | Passphrase, encryption, Download, Settings > Backups | 1 day |
+| 2 | A copy on every device, the device list | 1 day |
+| 3 | Restore in the app and on a fresh install | 1.5 days |
+| 4 | Background copies (spike, then build) | 0.5 day |
+| 5 | Into a folder (spike, then decide) | 0.5 day |
+
+About 4.5 days; phases 1 to 3 are the complete backup-and-recovery loop,
+4 and 5 can wait.
+
+## Open questions (recommended answer first)
+
+1. **Downloads from Settings encrypted too?** Yes: one format to restore
+   from, and a downloaded file sits in a Downloads folder. Or plain, for a
+   file you can open without the app.
+2. **Copies kept per device:** 3 (newest, a week older, a month older). Or
+   only the newest (less storage, no way back past a bad day).
+3. **Device copies on by default** once the passphrase is set, with a switch
+   per device to turn them off. Or off until turned on per device.
+4. **Who can restore:** any member, with the passphrase. Or only the person
+   who set the passphrase.
+5. **Restoring onto another address:** the reset-link script. Or also keep
+   the person restoring signed in by letting them add a passkey to a
+   restored user during the restore (more work, and a way around
+   passkeys).
+6. **Prod:** add `restart: unless-stopped` to `prod-backend` so a restore
+   can restart it (Portainer may already restart it; worth checking).
+
+[opfs]: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
+[pbs]: https://developer.chrome.com/docs/capabilities/periodic-background-sync
+[fsa]: https://developer.chrome.com/docs/capabilities/web-apis/file-system-access
+[persist]: https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist

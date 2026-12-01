@@ -1,15 +1,15 @@
 # Status
 
-Last updated 2026-11-30 (v2.34.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-01 (v2.34.3). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
+- **Backups on the household's devices, and restore in the app** (plan written, waiting for its open questions): each device that opens the app keeps an encrypted copy of the newest backup, Download in Settings, and restore from a file on a fresh install or in Settings. [plan](plans/device-backups.md)
 - **Re-run the full e2e suite and re-record screenshots for v2.32.3 to v2.33.3** (on the user's machine): pushed without a full `yarn test` run; the getting-started, Settings and layout tests passed in the cloud session, but its screenshots were recorded with other fonts. Re-record `getting-started*`, `settings-budget` and `settings-display`, and (v2.33.3) every screenshot with a striped grid (the row colours changed slightly), and (v2.33.2) the `pages` screenshots of tables wider than the room beside the docked Accounts panel at 1440px (Transactions at least: the table now fits and scrolls inside itself), looking at every diff, with `yarn test:update`, then run `yarn test`. The `interactions` tests now run at 1920×1080.
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 
 ## Next (agreed or obvious, not started)
 
-- **Self-hosting: backups copied to other devices** (to plan next): the nightly backups only live on the server today, so a lost disk loses them too.
 - **Prod: check `TRUST_PROXY_HOPS=2` works** (set in the prod Portainer stack on 2026-11-30): sign-in still works and the rate limit is per visitor, which needs SWAG to send `X-Forwarded-For` (KNOWN_ISSUES, "Behind a second proxy").
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 
