@@ -221,6 +221,58 @@ test("portfolio value chart: lines or stacked, and dragging shows the change", {
   await expect(change).toHaveCount(0);
 });
 
+test("a holding's view: its figures over both accounts, its chart and its activities", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/portfolio");
+  await row(page, "XEQT.TO iShares Core Equity ETF Portfolio RRSP").getByRole("link", { name: "XEQT.TO" }).click();
+  await expect(page).toHaveURL(/\/portfolio\?holding=1$/);
+  await expect(page.getByRole("heading", { name: "XEQT.TO" })).toBeVisible();
+
+  // The TFSA's 150 and the RRSP's 100 (see the test above): cost 3615 and
+  // 2354.95, the TFSA's dividend of $21.75
+  await expect(figure(page, "Value")).toContainText("$6,056.30");
+  await expect(figure(page, "Shares")).toContainText("250");
+  await expect(figure(page, "Average cost")).toContainText("$23.8798");
+  await expect(figure(page, "Gain")).toContainText("+$86.35");
+  await expect(figure(page, "Realized gain")).toContainText("$0.00");
+  await expect(figure(page, "Dividends")).toContainText("$21.75");
+  await expect(figure(page, "Total return")).toContainText("+$108.10");
+  await expect(figure(page, "Held since")).toContainText(/Sep\.? 7, 2022/);
+  await expect(page.locator(".MuiChartsSurface-root")).toBeVisible();
+
+  // Its activities only: the two buys and the dividend
+  await expect(page.getByRole("row", { name: /XEQT\.TO/ })).toHaveCount(3);
+  await expect(page.getByRole("row", { name: /AAPL/ })).toHaveCount(0);
+
+  // One account: the RRSP's alone
+  await page.getByRole("combobox", { name: "Account" }).click();
+  await page.getByRole("option", { name: "RRSP" }).click();
+  await expect(page).toHaveURL(/account=2/);
+  await expect(figure(page, "Value")).toContainText("$2,422.52");
+  await expect(page.getByRole("row", { name: /XEQT\.TO/ })).toHaveCount(1);
+
+  await page.getByRole("link", { name: "All holdings" }).click();
+  await expect(page).toHaveURL(/\/portfolio\?account=2$/);
+  await expect(figure(page, "Total value")).toContainText("$3,067.57");
+});
+
+test("the value chart by holding, whose legend opens a holding", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/portfolio");
+  // The allocation's list opens a holding too
+  await page.getByRole("link", { name: "AAPL" }).first().click();
+  await expect(page.getByRole("heading", { name: "AAPL" })).toBeVisible();
+  await expect(figure(page, "Realized gain")).toContainText("-$35.00");
+  await page.goBack();
+
+  await page.getByRole("button", { name: "By holding" }).click();
+  await expect(page.getByRole("button", { name: "By holding" })).toHaveAttribute("aria-pressed", "true");
+  for (const name of ["XEQT.TO", "AAPL", "Cash"])
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "XEQT.TO", exact: true }).click();
+  await expect(page).toHaveURL(/holding=1/);
+  await page.goBack();
+  await page.getByRole("button", { name: "By account" }).click();
+});
+
 test("portfolio shows one account from the Accounts panel's link", { tag: "@portfolio" }, async ({ page }) => {
   await page.goto("/");
   const investments = page.getByRole("listitem").filter({ hasText: "Investments" });

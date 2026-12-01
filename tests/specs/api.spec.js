@@ -1117,6 +1117,32 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     await expectRefused(await send(request, "GET", "portfolio?date=2022-13-01"), /valid portfolio date/, "bad date");
   });
 
+  test("each holding's history adds up the accounts, or is one account's", async ({ request }) => {
+    const { accounts, holdings, soldHoldings } = await getJson(request, "portfolio?date=2022-12-20");
+    // The holdings carry their realized gain and dividends (all time)
+    expect(holdings.find((row) => row.portfolioAccountID === 1 && row.securityID === 2)).toMatchObject({ realized: -35, dividends: 0, since: "2022-09-08" });
+    expect(holdings.find((row) => row.portfolioAccountID === 1 && row.securityID === 1)).toMatchObject({ realized: 0, dividends: 21.75 });
+    expect(soldHoldings).toEqual([]);
+
+    const all = await getJson(request, "portfolio/holding-history?date=2022-12-20");
+    expect(all[0]).toEqual({ date: "2022-09-06", cash: 6000 });
+    // XEQT.TO (1) in the TFSA and the RRSP added up, AAPL (2) in the TFSA
+    const last = all.at(-1);
+    expect(last).toMatchObject({ date: "2022-12-20", value1: 6056.3, cost1: 5969.95, value2: 1096.81, cost2: 1227 });
+    // The holdings and the cash (pending included) make the accounts' value
+    const total = accounts.reduce((sum, account) => sum + account.value, 0);
+    expect(Math.round((last.value1 + last.value2 + last.cash) * 100) / 100).toBe(Math.round(total * 100) / 100);
+
+    const rrsp = await getJson(request, "portfolio/holding-history?date=2022-12-20&account=2");
+    expect(rrsp[0]).toEqual({ date: "2022-10-03", cash: 3000 });
+    expect(rrsp.at(-1)).toEqual({ date: "2022-12-20", cash: 645.05, value1: 2422.52, cost1: 2354.95 });
+
+    await expectRefused(await send(request, "GET", "portfolio/holding-history?date=2022-13-01"), /valid portfolio date/, "bad date");
+    await expectRefused(await send(request, "GET", "portfolio/holding-history?account=abc"), /Invalid account ID/, "bad account");
+    const unknown = await send(request, "GET", "portfolio/holding-history?account=999");
+    expect(unknown.status()).toBe(404);
+  });
+
   test("activity writes need today's local date", async ({ request }) => {
     for (const method of ["POST", "PATCH", "DELETE"]) {
       for (const value of [undefined, "2022-12-25", "tomorrow"]) {

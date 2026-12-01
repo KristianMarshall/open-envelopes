@@ -8,6 +8,7 @@ const {
   portfolioAt,
   marketOn,
   valueHistory,
+  holdingHistory,
   splitHints,
   signedAmount,
   tradeAmount,
@@ -534,6 +535,124 @@ test("the one-pass value history matches valuing each day on its own", () => {
   assert.equal(history[0].values.get(1), 0, "before any activity");
   assert.equal(history[2].values.get(1), null, "no price yet on Mar 3");
   assert.equal(history[9].values.get(1), null, "an unconverted sale on Mar 10");
+});
+
+test("each holding's value and cost, added up over accounts, plus cash make the accounts' value", () => {
+  const second = { portfolioAccountID: 2 };
+  const activities = [
+    deposit("2026-03-02", 3000),
+    deposit("2026-03-02", 1000, second),
+    cadBuy("2026-03-03", 10, 100),
+    cadBuy("2026-03-04", 5, 102, second),
+    split("2026-03-05", 2, 1),
+    split("2026-03-05", 2, 1, second),
+    activity({
+      ...USD,
+      activityDate: "2026-03-06",
+      activityType: "buy",
+      activityQuantity: 2,
+      activityPrice: 100,
+      activityAmount: -280,
+    }),
+    cadSell("2026-03-09", 8, 52),
+    activity({ ...USD, activityDate: "2026-03-10", activityType: "sell", activityQuantity: 2, activityPrice: 110, activityAmount: 300 }),
+  ];
+  const market = {
+    prices: [
+      { securityID: CAD.securityID, priceDate: "2026-03-03", priceClose: 100 },
+      { securityID: CAD.securityID, priceDate: "2026-03-04", priceClose: 102 },
+      { securityID: USD.securityID, priceDate: "2026-03-06", priceClose: 101 },
+      { securityID: CAD.securityID, priceDate: "2026-03-06", priceClose: 50 },
+      { securityID: CAD.securityID, priceDate: "2026-03-09", priceClose: 52 },
+    ],
+    rates: [{ rateDate: "2026-03-05", rateToCad: 1.4 }],
+  };
+  const dates = [];
+  for (let day = 1; day <= 11; day++)
+    dates.push(`2026-03-${String(day).padStart(2, "0")}`);
+
+  const values = valueHistory(activities, [1, 2], dates, market);
+  const holdings = holdingHistory(activities, [1, 2], dates, market);
+  holdings.forEach((point, index) => {
+    const parts = [...point.holdings.values()].map((holding) => holding.value);
+    const total = [...values[index].values.values()];
+    const expected = total.includes(null)
+      ? null
+      : total.reduce((sum, value) => sum + value, 0);
+    const actual = parts.includes(null)
+      ? null
+      : Math.round((point.cash + parts.reduce((sum, value) => sum + value, 0)) * 100) / 100;
+    assert.equal(actual, expected, point.date);
+  });
+
+  const byDay = Object.fromEntries(holdings.map((point) => [point.date, point]));
+  assert.equal(byDay["2026-03-02"].holdings.size, 0, "nothing held yet");
+  assert.deepEqual(byDay["2026-03-04"].holdings.get(CAD.securityID), {
+    value: 15 * 102,
+    cost: 1000 + 510,
+    shares: 15,
+  });
+  // The split doubles the shares and halves Mar 4's close; value and cost stay
+  assert.deepEqual(byDay["2026-03-05"].holdings.get(CAD.securityID), {
+    value: 15 * 102,
+    cost: 1510,
+    shares: 30,
+  });
+  // 8 of account 1's 20 shares sold at its average cost of 50
+  assert.deepEqual(byDay["2026-03-09"].holdings.get(CAD.securityID), {
+    value: 22 * 52,
+    cost: 1510 - 400,
+    shares: 22,
+  });
+  assert.equal(byDay["2026-03-06"].holdings.get(USD.securityID).value, 282.8);
+  assert.equal(byDay["2026-03-10"].holdings.has(USD.securityID), false, "sold out");
+  assert.equal(byDay["2026-03-11"].cash, 3000 + 1000 - 1000 - 510 - 280 + 416 + 300);
+});
+
+test("a holding's cash is unknown while an activity has no CAD amount", () => {
+  const activities = [
+    deposit("2026-03-02", 500),
+    cadBuy("2026-03-03", 1, 100, { activityAmount: null }),
+  ];
+  const market = {
+    prices: [{ securityID: CAD.securityID, priceDate: "2026-03-03", priceClose: 100 }],
+    rates: [],
+  };
+  const [before, after] = holdingHistory(activities, [1], ["2026-03-02", "2026-03-03"], market);
+  assert.equal(before.cash, 500);
+  assert.equal(after.cash, null);
+  assert.deepEqual(after.holdings.get(CAD.securityID), { value: 100, cost: null, shares: 1 });
+});
+
+test("each security's realized gain, dividends and last sale are kept, held or not", () => {
+  const rows = [
+    deposit("2026-01-02", 3000),
+    cadBuy("2026-01-05", 10, 100),
+    activity({ ...CAD, activityDate: "2026-02-01", activityType: "dividend", activityAmount: 12.5 }),
+    cadSell("2026-03-02", 4, 110),
+    cadSell("2026-04-01", 6, 90),
+    activity({
+      ...USD,
+      activityDate: "2026-04-02",
+      activityType: "buy",
+      activityQuantity: 1,
+      activityPrice: 100,
+      activityAmount: -140,
+    }),
+    cadBuy("2026-05-04", 2, 95),
+  ];
+  const april = portfolioAt(rows, "2026-04-02", new Map());
+  assert.deepEqual(april.securities, [
+    { securityID: CAD.securityID, realized: 40 - 60, dividends: 12.5, soldOn: "2026-04-01" },
+    { securityID: USD.securityID, realized: 0, dividends: 0, soldOn: null },
+  ]);
+  assert.equal(april.holdings.length, 1, "the CAD security is sold out");
+
+  // Bought again: held since the new buy, with its old realized gain
+  const may = portfolioAt(rows, "2026-05-04", closes([[CAD.securityID, 95]]));
+  const cad = may.holdings.find((holding) => holding.securityID === CAD.securityID);
+  assert.equal(cad.since, "2026-05-04");
+  assert.equal(may.securities[0].realized, -20);
 });
 
 const yahooSplit = {

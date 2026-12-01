@@ -136,7 +136,11 @@ export function HoldingCard({ row, onSetPrice }) {
           <IconButton
             size="small"
             aria-label={`Set a closing price for ${row.symbol}`}
-            onClick={() => onSetPrice(row.securityID)}
+            onClick={(event) => {
+              // The card itself opens the holding
+              event.stopPropagation();
+              onSetPrice(row.securityID);
+            }}
             sx={{ my: -0.5 }}
           >
             <PriceChange fontSize="small" />

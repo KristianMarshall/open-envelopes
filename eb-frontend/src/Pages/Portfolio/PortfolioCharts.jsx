@@ -1,9 +1,18 @@
-// The Portfolio page's charts: value over time (stacked by account, or a
-// line per account) and the allocation donut (by holding, plus cash).
-// Dragging across the value chart shows the change over that span (MUI's
-// brush).
+// The Portfolio page's charts: value over time (stacked, or a line per
+// series: by account, or by holding) and the allocation donut (by holding,
+// plus cash), and the time range buttons. Dragging across a value chart
+// shows the change over that span (MUI's brush; `BrushChange`, which the
+// holding view's chart uses too). A holding's slice, legend item or name
+// opens its view.
 import { DateTime } from "luxon";
-import { Box, Stack, Typography, useTheme } from "@mui/material";
+import {
+  Box,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+  useTheme,
+} from "@mui/material";
 import {
   ChartsBrushOverlay,
   LineChart,
@@ -17,20 +26,10 @@ import {
   currencyFormatter,
   currencyFormatterNoCents,
 } from "../../utils/common";
+import { CASH_COLOUR, RANGES, holdingColour } from "./chartOptions";
+import HoldingLink from "./HoldingLink";
 import { spanChange } from "./portfolioData";
 import { formatPercent, formatSignedCad } from "./portfolioFormat";
-
-const ACCOUNT_COLOURS = ["#4292c6", "#41ab5d", "#ef8a3c", "#9e6ad3"];
-const SLICE_COLOURS = [
-  "#4292c6",
-  "#41ab5d",
-  "#ef8a3c",
-  "#9e6ad3",
-  "#e05d8a",
-  "#d4b13f",
-  "#5bc0be",
-];
-const CASH_COLOUR = "#8c8c8c";
 
 const monthLabel = (date) =>
   date.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
@@ -81,12 +80,31 @@ function BrushLabel({ x, y, date, value }) {
   );
 }
 
+/** The value charts' time range: 6M, 1Y or All (`RANGES`) */
+export function RangeButtons({ range, onChange }) {
+  return (
+    <ToggleButtonGroup
+      size="small"
+      exclusive
+      value={range}
+      onChange={(_event, value) => value && onChange(value)}
+      aria-label="Time range"
+    >
+      {RANGES.map((option) => (
+        <ToggleButton key={option.value} value={option.value}>
+          {option.value}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+}
+
 /**
  * While the chart is being dragged across (MUI's brush): a dashed line at
- * each end of the span with its date and total, and the change between them
- * at the bottom, like MUI's brush demo.
+ * each end of the span with its date and total (the sum of the history's
+ * `keys`), and the change between them at the bottom, like MUI's brush demo.
  */
-function BrushChange({ accounts, history }) {
+export function BrushChange({ keys, history }) {
   const brush = useBrush();
   const xScale = useXScale();
   const { left, top, width, height } = useDrawingArea();
@@ -95,7 +113,7 @@ function BrushChange({ accounts, history }) {
   const isoAt = (x) => DateTime.fromJSDate(xScale.invert(x)).toISODate();
   const span = spanChange(
     history,
-    accounts,
+    keys,
     isoAt(brush.start.x),
     isoAt(brush.current.x),
   );
@@ -186,12 +204,20 @@ function BrushChange({ accounts, history }) {
 }
 
 /**
- * The accounts' values, one point a day: stacked areas (the total), or a
- * line per account when not `stacked`. `history` is the API's:
- * `{ date, account<ID>: value or null }`; a day with no value (incomplete)
- * is left out of the account's area.
+ * Values over time, one point a day: stacked areas (the total), or a line
+ * per series when not `stacked`. `series` are `{ key, label, colour,
+ * securityID }`, `key` a field of the `history` points (`{ date, <key>:
+ * value or null }`); a day with no value (incomplete) is left out of the
+ * series' area. Clicking a series with a `securityID` in the legend calls
+ * `onOpenHolding(securityID)`.
  */
-export function ValueChart({ accounts, history, height, stacked }) {
+export function ValueChart({
+  series,
+  history,
+  height,
+  stacked,
+  onOpenHolding,
+}) {
   const dataset = history.map((point) => ({
     ...point,
     date: new Date(`${point.date}T00:00:00`),
@@ -210,11 +236,11 @@ export function ValueChart({ accounts, history, height, stacked }) {
         },
       ]}
       yAxis={[{ valueFormatter: compactCurrencyFormatter, width: 56 }]}
-      series={accounts.map((account) => ({
-        dataKey: `account${account.portfolioAccountID}`,
-        label: account.portfolioAccountName,
-        color:
-          ACCOUNT_COLOURS[account.portfolioAccountID % ACCOUNT_COLOURS.length],
+      series={series.map((item) => ({
+        id: item.key,
+        dataKey: item.key,
+        label: item.label,
+        color: item.colour,
         area: stacked,
         stack: stacked ? "total" : undefined,
         showMark: false,
@@ -222,24 +248,36 @@ export function ValueChart({ accounts, history, height, stacked }) {
         valueFormatter: (value) =>
           value == null ? "Incomplete" : currencyFormatter.format(value),
       }))}
-      hideLegend={accounts.length < 2}
-      slotProps={{ legend: { direction: "horizontal" } }}
+      hideLegend={series.length < 2}
+      slotProps={{
+        legend: {
+          direction: "horizontal",
+          onItemClick: (_event, item) => {
+            const securityID = series.find(
+              (entry) => entry.key === item.seriesId,
+            )?.securityID;
+            if (securityID != null) onOpenHolding(securityID);
+          },
+        },
+      }}
       brushConfig={{ enabled: true }}
     >
       <ChartsBrushOverlay />
-      <BrushChange accounts={accounts} history={history} />
+      <BrushChange keys={series.map((item) => item.key)} history={history} />
     </LineChart>
   );
 }
 
 /**
  * What the money is in: the donut with its total in the middle and a list
- * beside it. `slices` are `{ id, label, value }` (see `allocationSlices`).
+ * beside it. `slices` are `{ id, label, value, securityID }` (see
+ * `allocationSlices`); a holding's slice calls `onOpenHolding(securityID)`
+ * and its name in the list is a link to its view.
  * Cash below zero has no slice, so without a cash slice the middle says
  * "Invested" rather than "Total": it is the holdings alone, which can differ
  * from the Total value above.
  */
-export function AllocationChart({ slices, size }) {
+export function AllocationChart({ slices, size, onOpenHolding }) {
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const hasCash = slices.some((slice) => slice.id === "cash");
   const coloured = slices.map((slice, index) => ({
@@ -247,7 +285,7 @@ export function AllocationChart({ slices, size }) {
     color:
       slice.id === "cash"
         ? CASH_COLOUR
-        : SLICE_COLOURS[index % SLICE_COLOURS.length],
+        : holdingColour(index),
   }));
   const percent = (value) => `${((value / total) * 100).toFixed(1)}%`;
 
@@ -262,6 +300,11 @@ export function AllocationChart({ slices, size }) {
           height={size}
           hideLegend
           margin={0}
+          sx={{ "& .MuiPieChart-arc": { cursor: "pointer" } }}
+          onItemClick={(_event, { dataIndex }) => {
+            const { securityID } = coloured[dataIndex];
+            if (securityID != null) onOpenHolding(securityID);
+          }}
           series={[
             {
               data: coloured,
@@ -320,7 +363,13 @@ export function AllocationChart({ slices, size }) {
               }}
             />
             <Typography variant="body2" sx={{ flex: 1 }}>
-              {slice.label}
+              {slice.securityID == null ? (
+                slice.label
+              ) : (
+                <HoldingLink securityID={slice.securityID}>
+                  {slice.label}
+                </HoldingLink>
+              )}
             </Typography>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {percent(slice.value)}

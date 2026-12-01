@@ -15,6 +15,7 @@ const LABELS = {
   list_net_worth_items: "Looked up net worth items",
   list_net_worth_entries: "Looked up net worth entries",
   get_portfolio: "Checked the portfolio",
+  get_holding: "Checked a holding",
   list_portfolio_activity: "Looked up portfolio activity",
   portfolio_value_history: "Checked the portfolio's value over time",
   list_securities: "Looked up securities",

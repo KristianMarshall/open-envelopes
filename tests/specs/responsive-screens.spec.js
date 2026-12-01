@@ -258,6 +258,23 @@ test("envelope balances sidebar", { tag: "@layout" }, async ({ page }, testInfo)
 const LIST_VIEW_BELOW = 600;
 
 // What linking an envelope would do; nothing is saved
+sharedPageTest("portfolio holding", { tag: "@portfolio" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  await openPage(page, pageDef("portfolio"));
+  // A phone's card opens it (list view); wider grids have the symbol as a link
+  const holdings = page.getByRole("grid").first();
+  const card = holdings.getByText("XEQT.TO · RRSP");
+  const opener = (await card.count())
+    ? card
+    : holdings.getByRole("link", { name: "XEQT.TO" }).first();
+  await press(opener, device);
+  await expect(page.getByRole("heading", { name: "XEQT.TO" })).toBeVisible();
+  await expect(page.locator(".MuiChartsSurface-root")).toBeVisible();
+  await expectScreenshot(page, testInfo, "portfolio-holding");
+  await press(page.getByRole("link", { name: "All holdings" }), device);
+  await expect(page.getByRole("heading", { name: "XEQT.TO" })).toHaveCount(0);
+});
+
 test("funding envelope dialog", { tag: "@portfolio" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("settings-accounts"));

@@ -289,7 +289,19 @@ for you to check and save.
 
 **The value chart** shows stacked accounts or a line per account, over 6
 months, a year or everything. Drag across it to see the change over that
-span, which counts money you put in or took out.
+span, which counts money you put in or took out. **By holding** shows each
+holding instead (the six largest, the rest as Other, and cash), in its colour
+from the allocation chart.
+
+**One holding**: click its name in the holdings (on a phone, tap its card),
+its slice of the allocation chart or its name in the chart's legend. It shows
+the holding in all your accounts added up, or in the one you pick: its value,
+gain, average cost, realized gain, dividends and total return (the three
+together), a chart of its value against what you put into it (green while
+it's up, red while it's down, with a mark on each buy and sale; hover one to
+see the trade), and its activities. The back arrow returns to all holdings.
+Holdings you've sold all of are listed under **Sold**, with their realized
+gain and dividends.
 
 **Fund it from an envelope** if you pay into the account from your budget.
 Choose **Funding envelope** on the account's row in Settings > Accounts (on a

@@ -3,7 +3,9 @@
 // price, a CAD amount not booked yet) is null, and a total over it is null
 // too: the page shows a dash and says the figures are incomplete, never $0.
 // It also words the note about a split Yahoo lists that has no Split
-// activity (the snapshot's `splitHints`) and fills in the Split it offers.
+// activity (the snapshot's `splitHints`) and fills in the Split it offers,
+// adds up one holding over the accounts in view (the holding view), and
+// builds the value chart's series by holding.
 import { shortDate } from "../../utils/common";
 
 const toCents = (value) => Math.round(value * 100);
@@ -48,17 +50,33 @@ export const splitRowOf = (hint) => ({
   activitySplitOld: hint.splitOld,
 });
 
-/** Whether two URLs of the page differ in nothing but the `tab` parameter */
-export function onlyTabChanged(currentUrl, nextUrl) {
-  const withoutTab = (url) => {
+/**
+ * Whether two URLs of the page differ in nothing but what is shown: the
+ * `tab` and `holding` parameters (the snapshot is the same)
+ */
+export function onlyViewChanged(currentUrl, nextUrl) {
+  const withoutView = (url) => {
     const params = new URLSearchParams(url.search);
     params.delete("tab");
+    params.delete("holding");
     return `${url.pathname}?${params}`;
   };
   return (
     currentUrl.search !== nextUrl.search &&
-    withoutTab(currentUrl) === withoutTab(nextUrl)
+    withoutView(currentUrl) === withoutView(nextUrl)
   );
+}
+
+/**
+ * The page's search parameters with a holding's view open (`securityID`), or
+ * closed (null); the account stays, the tab goes
+ */
+export function holdingSearch(params, securityID) {
+  const next = new URLSearchParams(params);
+  next.delete("tab");
+  if (securityID == null) next.delete("holding");
+  else next.set("holding", securityID);
+  return `?${next}`;
 }
 
 /** The sum of `field` over `rows`, or null when any row's value is null */
@@ -115,39 +133,42 @@ export const totalRowOf = (rows) => ({
 
 /**
  * What the money is in, for the allocation chart: a slice per security (all
- * accounts together, largest first) and one for cash. Null when a holding has
- * no value yet, since the slices wouldn't add up to the total.
+ * accounts together, largest first; `id` its symbol) and one for cash. Null
+ * when a holding has no value yet, since the slices wouldn't add up to the
+ * total.
  */
 export function allocationSlices(rows) {
   if (rows.some((row) => row.value == null)) return null;
-  const bySymbol = new Map();
+  const bySecurity = new Map();
   let cash = 0;
   for (const row of rows) {
     if (row.isCash) cash += toCents(row.value);
-    else
-      bySymbol.set(
-        row.symbol,
-        (bySymbol.get(row.symbol) ?? 0) + toCents(row.value),
-      );
+    else {
+      const slice = bySecurity.get(row.securityID) ?? {
+        id: row.symbol,
+        label: row.symbol,
+        securityID: row.securityID,
+        cents: 0,
+      };
+      slice.cents += toCents(row.value);
+      bySecurity.set(row.securityID, slice);
+    }
   }
-  const slices = [...bySymbol]
-    .map(([symbol, cents]) => ({
-      id: symbol,
-      label: symbol,
-      value: cents / 100,
-    }))
+  const slices = [...bySecurity.values()]
+    .map(({ cents, ...slice }) => ({ ...slice, value: cents / 100 }))
     .sort((a, b) => b.value - a.value);
   if (cash > 0) slices.push({ id: "cash", label: "Cash", value: cash / 100 });
   return slices.filter((slice) => slice.value > 0);
 }
 
 /**
- * The change in the accounts' total value between two dates of the value
- * chart's history (the brush): the nearest points at or inside the span.
- * Null when the span holds fewer than two points or a total isn't known.
- * Deposits and withdrawals in the span count as change.
+ * The change in a chart's total between two dates of its history (the
+ * brush): the nearest points at or inside the span. The total is the sum of
+ * the points' `keys` (the series shown). Null when the span holds fewer than
+ * two points or a total isn't known. Deposits and withdrawals in the span
+ * (or a holding's buys and sales) count as change.
  */
-export function spanChange(history, accounts, fromDate, toDate) {
+export function spanChange(history, keys, fromDate, toDate) {
   const [first, last] =
     fromDate <= toDate ? [fromDate, toDate] : [toDate, fromDate];
   const points = history.filter(
@@ -156,9 +177,7 @@ export function spanChange(history, accounts, fromDate, toDate) {
   if (points.length < 2) return null;
   const total = (point) =>
     sumOrNull(
-      accounts.map((account) => ({
-        value: point[`account${account.portfolioAccountID}`],
-      })),
+      keys.map((key) => ({ value: point[key] })),
       "value",
     );
   const start = total(points[0]);
@@ -172,4 +191,133 @@ export function spanChange(history, accounts, fromDate, toDate) {
     change: Math.round((end - start) * 100) / 100,
     percent: start ? (end - start) / start : null, // a fraction
   };
+}
+
+/**
+ * One security over the accounts in view, for the holding view: `holdings`
+ * are its rows (one per account holding it, the snapshot's `holdings`) and
+ * `sold` the accounts that sold it all (`soldHoldings`). Null when there are
+ * neither. A figure is null when a part of it is; average cost and price are
+ * in the security's currency.
+ */
+export function holdingSummary(holdings, sold) {
+  const first = holdings[0] ?? sold[0];
+  if (!first) return null;
+  const shares = holdings.reduce((total, row) => total + row.shares, 0);
+  const value = sumOrNull(holdings, "value");
+  const cost = sumOrNull(holdings, "cost");
+  const gain =
+    value == null || cost == null
+      ? null
+      : (toCents(value) - toCents(cost)) / 100;
+  const all = [...holdings, ...sold];
+  const realized = sumOrNull(all, "realized");
+  const dividends = sumOrNull(all, "dividends");
+  const today = sumOrNull(holdings, "today");
+  return {
+    securityID: first.securityID,
+    symbol: first.symbol,
+    name: first.name,
+    currency: first.currency,
+    isSold: holdings.length === 0,
+    shares,
+    value,
+    cost,
+    gain,
+    gainPct: gain != null && cost ? gain / cost : null,
+    today,
+    todayPct:
+      today != null && value != null && value !== today
+        ? today / (value - today)
+        : null,
+    // The average over the accounts, weighted by their shares
+    avgCost: shares
+      ? holdings.reduce((total, row) => total + row.avgCost * row.shares, 0) /
+        shares
+      : null,
+    price: holdings[0]?.price ?? null,
+    realized,
+    dividends,
+    // Unrealized (none once sold), realized and dividends
+    totalReturn: sumOrNull(
+      [
+        { value: holdings.length ? gain : 0 },
+        { value: realized },
+        { value: dividends },
+      ],
+      "value",
+    ),
+    since: holdings.map((row) => row.since).sort()[0] ?? null,
+    soldOn: sold.map((row) => row.soldOn).sort().at(-1) ?? null,
+  };
+}
+
+// The holdings drawn on their own in the value chart by holding; the rest
+// are one series, "Other"
+export const CHART_HOLDINGS = 6;
+
+/**
+ * The value chart by holding: a series per security, largest value today
+ * first (then ones no longer held), at most CHART_HOLDINGS of them and
+ * "Other" for the rest (unless that is only one more), then cash. `history`
+ * is `GET /api/portfolio/holding-history`'s answer and `holdingRows` the
+ * holdings in view (`holdingRowsOf`). Returns `{ series: [{ key, label,
+ * securityID, rank }], rows }`: `rows` hold each series' value per day (0
+ * while a holding isn't held; Other added up, null when a part is), and
+ * `rank` is the series' place among the holdings (the allocation donut's
+ * colour), null for Other and cash.
+ */
+export function holdingSeries(history, holdingRows) {
+  const valueOf = new Map();
+  const symbolOf = new Map();
+  for (const row of holdingRows) {
+    if (row.isCash) continue;
+    valueOf.set(
+      row.securityID,
+      (valueOf.get(row.securityID) ?? 0) + (row.value ?? 0),
+    );
+    symbolOf.set(row.securityID, row.symbol);
+  }
+  const inHistory = new Set();
+  for (const point of history)
+    for (const key of Object.keys(point))
+      if (key.startsWith("value")) inHistory.add(Number(key.slice(5)));
+  const held = [...valueOf.keys()].sort(
+    (a, b) => valueOf.get(b) - valueOf.get(a),
+  );
+  const notHeld = [...inHistory]
+    .filter((id) => !valueOf.has(id))
+    .sort((a, b) => a - b);
+  const ordered = [...held, ...notHeld];
+  const shown =
+    ordered.length > CHART_HOLDINGS + 1
+      ? ordered.slice(0, CHART_HOLDINGS)
+      : ordered;
+  const rest = ordered.slice(shown.length);
+
+  const series = shown.map((securityID, rank) => ({
+    key: `value${securityID}`,
+    label: symbolOf.get(securityID) ?? null,
+    securityID,
+    rank,
+  }));
+  if (rest.length)
+    series.push({ key: "other", label: "Other", securityID: null, rank: null });
+  series.push({ key: "cash", label: "Cash", securityID: null, rank: null });
+
+  // A holding not held on a day is worth 0 then (null is unknown)
+  const valueOn = (point, securityID) =>
+    `value${securityID}` in point ? point[`value${securityID}`] : 0;
+  const rows = history.map((point) => {
+    const row = { date: point.date, cash: point.cash };
+    for (const securityID of shown)
+      row[`value${securityID}`] = valueOn(point, securityID);
+    if (rest.length)
+      row.other = sumOrNull(
+        rest.map((securityID) => ({ value: valueOn(point, securityID) })),
+        "value",
+      );
+    return row;
+  });
+  return { series, rows };
 }

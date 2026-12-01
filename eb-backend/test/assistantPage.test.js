@@ -84,6 +84,8 @@ test("the page line says the page, its address, the layout and the guide's secti
   assert.match(portfolio, /account=2: investment account 2 \(portfolioAccountID\)\)/);
   assert.match(portfolio, /covers the whole screen \(a phone\)/);
   assert.match(portfolio, /section for it is "Portfolio"/);
+  const holding = pageLine(page({ name: "portfolio", path: "/portfolio?holding=3" }));
+  assert.match(holding, /the holding of security 3 \(securityID; get_holding has its figures\)/);
   const dashboard = pageLine(page({ name: "dashboard", path: "/?endDate=2022-11", layout: "beside-cards" }));
   assert.match(dashboard, /the Dashboard .*: month 2022-11\)/);
   assert.match(dashboard, /tables show as cards/);

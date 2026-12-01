@@ -75,6 +75,8 @@ const addressDetails = (path) => {
   return [
     query.get("endDate") && `month ${query.get("endDate")}`,
     query.get("account") && `investment account ${query.get("account")} (portfolioAccountID)`,
+    query.get("holding") &&
+      `the holding of security ${query.get("holding")} (securityID; get_holding has its figures)`,
     query.get("date") && `as of ${query.get("date")}`,
   ].filter(Boolean);
 };

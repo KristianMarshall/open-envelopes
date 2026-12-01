@@ -21,7 +21,7 @@ import {
 } from "#mui-x/dataGrid";
 import { routes } from "../Routes/routes";
 import { applyGridResponse, openGrid, waitForGrid } from "./assistantGrids";
-import { describeColumns, pageFilterOf, toPromptResponse } from "./gridView";
+import { describeColumns, pageFiltersOf, toPromptResponse } from "./gridView";
 import { describeScreen } from "./screenView";
 
 const absolute = (path) => (path.startsWith("/") ? path : `/${path}`);
@@ -95,10 +95,10 @@ const setGridView = async (input, gridWaitMs) => {
   const chartId = input.chart
     ? await waitForChartId(apiRef)
     : hasCharts && apiRef.current.state.chartsIntegration.activeChartId;
-  const pageFilter = pageFilterOf(gridFilterModelSelector(apiRef), input);
+  const pageFilters = pageFiltersOf(gridFilterModelSelector(apiRef), input);
   const columns = apiRef.current.getAllColumns();
   await applyGridResponse(apiRef, toPromptResponse(input, columns));
-  if (pageFilter) apiRef.current.upsertFilterItem(pageFilter);
+  if (pageFilters.length) apiRef.current.upsertFilterItems(pageFilters);
   if (chartId) {
     // The grid has the categories and series now; the type draws the chart.
     // A call without a chart clears the one shown (the call is the whole view).

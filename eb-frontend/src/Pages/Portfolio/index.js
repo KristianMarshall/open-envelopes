@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { onlyTabChanged } from "./portfolioData";
+import { onlyViewChanged } from "./portfolioData";
 
 export { default } from "./Portfolio";
 export { default as PortfolioLoading } from "./PortfolioLoading";
@@ -15,9 +15,10 @@ export function loader({ request }) {
   return fetchWrapper({ url: "portfolio", searchParams: { date } });
 }
 
-// Another tab shows the same snapshot, so it fetches nothing
+// Another tab or a holding's view shows the same snapshot, so it fetches
+// nothing
 export const shouldRevalidate = ({
   currentUrl,
   nextUrl,
   defaultShouldRevalidate,
-}) => !onlyTabChanged(currentUrl, nextUrl) && defaultShouldRevalidate;
+}) => !onlyViewChanged(currentUrl, nextUrl) && defaultShouldRevalidate;

@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import {
   describeColumns,
+  HOLDING_FILTER_ID,
   PAGE_FILTER_ID,
-  pageFilterOf,
+  pageFiltersOf,
   toPromptResponse,
 } from "./gridView";
 
@@ -260,12 +261,13 @@ test("a chart the grid can't draw is an error the model can read", () => {
   );
 });
 
-test("the page's own filter is found, and can't be combined with or", () => {
+test("the page's own filters are found, and can't be combined with or", () => {
   const item = { id: PAGE_FILTER_ID, field: "portfolioAccountID", operator: "is", value: 2 };
-  const model = { items: [{ id: 0, field: "activityType" }, item] };
-  expect(pageFilterOf(model, {})).toBe(item);
-  expect(pageFilterOf(model, { filterOperator: "and" })).toBe(item);
-  expect(() => pageFilterOf(model, { filterOperator: "or" })).toThrow(/one account/);
+  const holding = { id: HOLDING_FILTER_ID, field: "securityID", operator: "is", value: 5 };
+  const model = { items: [{ id: 0, field: "activityType" }, item, holding] };
+  expect(pageFiltersOf(model, {})).toEqual([item, holding]);
+  expect(pageFiltersOf(model, { filterOperator: "and" })).toEqual([item, holding]);
+  expect(() => pageFiltersOf(model, { filterOperator: "or" })).toThrow(/one account or holding/);
   // Without one, "or" is fine
-  expect(pageFilterOf({ items: [{ id: 0 }] }, { filterOperator: "or" })).toBeUndefined();
+  expect(pageFiltersOf({ items: [{ id: 0 }] }, { filterOperator: "or" })).toEqual([]);
 });

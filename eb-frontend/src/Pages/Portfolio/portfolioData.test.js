@@ -2,8 +2,11 @@ import { expect, test } from "vitest";
 import {
   allocationSlices,
   holdingRowsOf,
+  holdingSearch,
+  holdingSeries,
+  holdingSummary,
   incompleteReasons,
-  onlyTabChanged,
+  onlyViewChanged,
   spanChange,
   splitHintText,
   splitRowOf,
@@ -99,6 +102,7 @@ test("the total row has no value while a holding has none", () => {
 test("allocation has a slice per symbol and one for cash", () => {
   const slices = allocationSlices(holdingRowsOf(accounts, holdings));
   expect(slices.map((slice) => slice.id)).toEqual(["B", "A", "cash"]);
+  expect(slices[0].securityID).toBe(holdings.find((row) => row.symbol === "B").securityID);
 });
 
 test("allocation is unavailable while a holding has no value", () => {
@@ -107,7 +111,7 @@ test("allocation is unavailable while a holding has no value", () => {
 });
 
 test("spanChange: the total's change between the span's first and last points", () => {
-  const twoAccounts = [{ portfolioAccountID: 1 }, { portfolioAccountID: 2 }];
+  const twoAccounts = ["account1", "account2"];
   const history = [
     { date: "2022-10-01", account1: 100, account2: 0 },
     { date: "2022-10-02", account1: 110, account2: 5.1 },
@@ -133,11 +137,86 @@ test("spanChange: the total's change between the span's first and last points", 
   ).toBeNull();
 });
 
-test("only a change of the tab parameter counts as a tab change", () => {
+test("only a change of the tab or holding parameter counts as a view change", () => {
   const url = (search) => new URL(`http://app/portfolio${search}`);
-  expect(onlyTabChanged(url(""), url("?tab=activity"))).toBe(true);
-  expect(onlyTabChanged(url("?account=2"), url("?account=2&tab=activity"))).toBe(true);
-  expect(onlyTabChanged(url("?tab=activity"), url("?account=2&tab=activity"))).toBe(false);
-  // A revalidation of the same URL is not a tab change
-  expect(onlyTabChanged(url("?tab=activity"), url("?tab=activity"))).toBe(false);
+  expect(onlyViewChanged(url(""), url("?tab=activity"))).toBe(true);
+  expect(onlyViewChanged(url("?account=2"), url("?account=2&tab=activity"))).toBe(true);
+  expect(onlyViewChanged(url("?account=2"), url("?account=2&holding=5"))).toBe(true);
+  expect(onlyViewChanged(url("?tab=activity"), url("?account=2&tab=activity"))).toBe(false);
+  // A revalidation of the same URL is not a view change
+  expect(onlyViewChanged(url("?tab=activity"), url("?tab=activity"))).toBe(false);
+});
+
+test("a holding's view keeps the account and leaves the tab", () => {
+  const params = new URLSearchParams("account=2&tab=activity");
+  expect(holdingSearch(params, 5)).toBe("?account=2&holding=5");
+  expect(holdingSearch(new URLSearchParams("holding=5&account=2"), null)).toBe("?account=2");
+});
+
+const xeqt = (fields) => ({
+  securityID: 5,
+  symbol: "XEQT.TO",
+  name: "iShares Core Equity",
+  currency: "CAD",
+  realized: 0,
+  dividends: 0,
+  ...fields,
+});
+
+test("a holding in two accounts is added up", () => {
+  const summary = holdingSummary(
+    [
+      xeqt({ portfolioAccountID: 1, shares: 10, value: 300, cost: 250, avgCost: 25, price: 30, today: 2, realized: 5, dividends: 1.5, since: "2022-09-01" }),
+      xeqt({ portfolioAccountID: 2, shares: 30, value: 900, cost: 870, avgCost: 29, price: 30, today: 6, since: "2022-08-30" }),
+    ],
+    [],
+  );
+  expect(summary).toMatchObject({
+    symbol: "XEQT.TO",
+    isSold: false,
+    shares: 40,
+    value: 1200,
+    cost: 1120,
+    gain: 80,
+    today: 8,
+    avgCost: 28, // (25 x 10 + 29 x 30) / 40
+    price: 30,
+    realized: 5,
+    dividends: 1.5,
+    totalReturn: 86.5,
+    since: "2022-08-30",
+  });
+  expect(summary.gainPct).toBeCloseTo(80 / 1120);
+  expect(summary.todayPct).toBeCloseTo(8 / 1192);
+});
+
+test("a sold holding has its realized gain and dividends, and an unknown value is null", () => {
+  const sold = holdingSummary([], [xeqt({ realized: -20, dividends: 3, soldOn: "2022-11-01" }), xeqt({ realized: 10, soldOn: "2022-12-01" })]);
+  expect(sold).toMatchObject({ isSold: true, shares: 0, totalReturn: -7, soldOn: "2022-12-01", avgCost: null });
+  const unpriced = holdingSummary([xeqt({ shares: 1, value: null, cost: 10, avgCost: 10, today: null })], []);
+  expect(unpriced).toMatchObject({ value: null, gain: null, totalReturn: null });
+  expect(holdingSummary([], [])).toBeNull();
+});
+
+test("the chart by holding: the largest first, the rest as Other, then cash", () => {
+  const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((securityID) => ({
+    securityID,
+    symbol: `S${securityID}`,
+    value: securityID * 10,
+  }));
+  const history = [
+    { date: "2022-12-19", cash: 5, value8: 70, value7: 60, value1: null, value9: 4 },
+    { date: "2022-12-20", cash: 5, value8: 80, value7: 70, value2: 20, value1: 10 },
+  ];
+  const { series, rows: points } = holdingSeries(history, [...rows, { isCash: true, value: 5 }]);
+  expect(series.map((item) => item.key)).toEqual([
+    "value8", "value7", "value6", "value5", "value4", "value3", "other", "cash",
+  ]);
+  expect(series[0]).toMatchObject({ label: "S8", securityID: 8, rank: 0 });
+  expect(series.at(-2)).toMatchObject({ label: "Other", rank: null });
+  // Not held is 0; the sold S9 is in Other, and S1's unknown value makes it unknown
+  expect(points[0]).toMatchObject({ value6: 0, other: null, cash: 5 });
+  expect(points[1]).toMatchObject({ value8: 80, other: 30 });
+  // Seven holdings fit without an Other
+  expect(holdingSeries([], rows.slice(0, 7)).series.map((item) => item.key)).toContain("value1");
 });

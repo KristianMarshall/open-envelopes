@@ -5,8 +5,12 @@
 // `?account=` search parameter, as the Accounts panel links to it, and the
 // tab is `?tab=activity`, which the assistant's open_page opens. A note
 // points out each split Yahoo lists that an account has no Split for, with
-// an Add split that fills one in on the Activity tab.
-import { useState } from "react";
+// an Add split that fills one in on the Activity tab. `?holding=<securityID>`
+// shows one holding instead of the charts and tabs (`HoldingView.jsx`): its
+// figures, its chart and its activities. The value chart is by account or by
+// holding; each holding's history is fetched only when shown
+// (`useHoldingHistory`).
+import { useEffect, useState } from "react";
 import {
   Link,
   useLoaderData,
@@ -29,6 +33,8 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  AccountBalance,
+  PieChartOutline,
   Refresh,
   Settings,
   ShowChart,
@@ -40,40 +46,55 @@ import useSavedSetting from "../../SavedLayouts/useSavedSetting";
 import { routes } from "../../Routes/routes";
 import { shortDate } from "../../utils/common";
 import ActivityGrid from "./ActivityGrid";
+import {
+  CASH_COLOUR,
+  DEFAULT_RANGE,
+  OTHER_COLOUR,
+  RANGES,
+  accountColour,
+  holdingColour,
+  inRange,
+} from "./chartOptions";
+import { HoldingChartSection, HoldingStats, HoldingTitle } from "./HoldingView";
 import HoldingsGrid from "./HoldingsGrid";
-import { AllocationChart, ValueChart } from "./PortfolioCharts";
+import {
+  AllocationChart,
+  RangeButtons,
+  ValueChart,
+} from "./PortfolioCharts";
 import PortfolioStats from "./PortfolioStats";
 import {
   allocationSlices,
   holdingRowsOf,
+  holdingSearch,
+  holdingSeries,
+  holdingSummary,
   incompleteReasons,
   splitHintText,
   splitRowOf,
   sumOrNull,
 } from "./portfolioData";
+import SoldHoldings from "./SoldHoldings";
+import useHoldingHistory from "./useHoldingHistory";
 import usePriceRefresh from "./usePriceRefresh";
 
 const ACCOUNT_SETTINGS = `/${routes.settings}/accounts`;
-const RANGES = [
-  { value: "6M", months: 6 },
-  { value: "1Y", months: 12 },
-  { value: "All", months: null },
-];
-const DEFAULT_RANGE = "1Y";
 // Saved prices older than this many days (before the page's date) are stale
 const STALE_DAYS = 3;
 
 export default function Portfolio() {
+  const snapshot = useLoaderData();
   const {
     accounts,
     securities,
     activities,
     holdings,
+    soldHoldings,
     history,
     date,
     pricesAt,
     splitHints,
-  } = useLoaderData();
+  } = snapshot;
   const { revalidate } = useRevalidator();
   // A Split to start adding from the split note's Add split, until the
   // activity grid has shown it
@@ -97,6 +118,12 @@ export default function Portfolio() {
     "stacked",
     true,
   );
+  // The value chart's series: the accounts, or the holdings and cash
+  const [byHolding, setByHolding] = useSavedSetting(
+    "portfolioChart",
+    "byHolding",
+    false,
+  );
 
   const hasSecurities = activities.some((row) => row.securityID);
   const { refreshing, failed, error, refresh } = usePriceRefresh(
@@ -115,6 +142,33 @@ export default function Portfolio() {
   const shownAccounts = accounts.filter(inView);
   const shownActivities = activities.filter(inView);
   const holdingRows = holdingRowsOf(shownAccounts, holdings.filter(inView));
+  const shownSold = soldHoldings.filter(inView);
+
+  // The holding whose view is open: the search parameter's, if it is a
+  // saved security; its figures over the accounts in view (null when none
+  // holds or sold it)
+  const holdingID = Number(params.get("holding"));
+  const holding = securities.find(
+    (security) => security.securityID === holdingID,
+  );
+  const ofHolding = (row) => row.securityID === holdingID;
+  const summary =
+    holding &&
+    holdingSummary(
+      holdingRows.filter(ofHolding),
+      shownSold.filter(ofHolding),
+    );
+  const { history: holdingHistory, error: holdingHistoryError } =
+    useHoldingHistory(
+      Boolean(summary) || byHolding,
+      date,
+      accountID,
+      snapshot,
+    );
+  // A holding's view starts at the top of the page, as a page would
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [holdingID]);
 
   const totals = {
     value: sumOrNull(shownAccounts, "value"),
@@ -129,18 +183,38 @@ export default function Portfolio() {
     pricesAt &&
     pricesAt < DateTime.fromISO(date).minus({ days: STALE_DAYS }).toISODate();
 
-  const months = RANGES.find((option) => option.value === range).months;
-  const rangeStart =
-    months && DateTime.fromISO(date).minus({ months }).toISODate();
-  const shownHistory = history.filter(
-    (point) => !rangeStart || point.date >= rangeStart,
-  );
+  // The value chart: a series per account, or per holding plus cash
+  const byHoldingChart =
+    byHolding && holdingHistory && holdingSeries(holdingHistory, holdingRows);
+  const chart = byHolding
+    ? byHoldingChart && {
+        series: byHoldingChart.series.map((item) => ({
+          ...item,
+          colour:
+            item.rank != null
+              ? holdingColour(item.rank)
+              : item.key === "cash"
+                ? CASH_COLOUR
+                : OTHER_COLOUR,
+        })),
+        history: byHoldingChart.rows,
+      }
+    : {
+        series: shownAccounts.map((account) => ({
+          key: `account${account.portfolioAccountID}`,
+          label: account.portfolioAccountName,
+          colour: accountColour(account.portfolioAccountID),
+        })),
+        history,
+      };
+  const shownHistory = chart ? inRange(chart.history, range, date) : [];
   const hasHistory = shownHistory.some((point) =>
-    shownAccounts.some(
-      (account) => point[`account${account.portfolioAccountID}`] != null,
-    ),
+    chart.series.some((item) => point[item.key] != null),
   );
   const slices = isIncomplete ? null : allocationSlices(holdingRows);
+
+  const openHolding = (securityID) =>
+    setParams(holdingSearch(params, securityID), { preventScrollReset: true });
 
   const changeAccount = (event) => {
     const next = new URLSearchParams(params);
@@ -151,6 +225,7 @@ export default function Portfolio() {
 
   const changeTab = (_event, value) => {
     const next = new URLSearchParams(params);
+    next.delete("holding");
     if (value === "activity") next.set("tab", value);
     else next.delete("tab");
     setParams(next, { replace: true, preventScrollReset: true });
@@ -161,8 +236,8 @@ export default function Portfolio() {
     setNewSplit(splitRowOf(hint));
     changeTab(null, "activity");
   };
-  const accountName = (accountIDOfHint) =>
-    accounts.find((account) => account.portfolioAccountID === accountIDOfHint)
+  const accountName = (id) =>
+    accounts.find((account) => account.portfolioAccountID === id)
       ?.portfolioAccountName;
 
   // After an activity was saved or deleted: update the figures, and fetch the
@@ -188,6 +263,12 @@ export default function Portfolio() {
 
   return (
     <Stack sx={{ gap: 2, maxWidth: 1500, minWidth: 0 }}>
+      {holding && (
+        <HoldingTitle
+          symbol={holding.securitySymbol}
+          name={holding.securityName}
+        />
+      )}
       {/* Figures, then the account filter and the prices' actions */}
       <Box
         sx={{
@@ -207,7 +288,11 @@ export default function Portfolio() {
             width: { xs: "100%", sm: "auto" },
           }}
         >
-          <PortfolioStats totals={totals} />
+          {holding ? (
+            summary && <HoldingStats summary={summary} />
+          ) : (
+            <PortfolioStats totals={totals} />
+          )}
         </Box>
         <Stack
           direction="row"
@@ -301,125 +386,208 @@ export default function Portfolio() {
         </Alert>
       ))}
 
-      {/* Value over time beside the allocation (stacked on narrow pages) */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: isWide ? "minmax(0, 2fr) minmax(0, 1fr)" : "1fr",
-          gap: 3,
-          alignItems: "start",
-        }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+      {holding && !summary && (
+        <Alert severity="info">
+          {accountID
+            ? `${accountName(accountID)} doesn't hold ${holding.securitySymbol}.`
+            : `No account holds ${holding.securitySymbol}.`}
+        </Alert>
+      )}
+      {summary && (
+        <>
+          <HoldingChartSection
+            summary={summary}
+            history={holdingHistory}
+            error={holdingHistoryError}
+            range={range}
+            onRangeChange={setRange}
+            date={date}
+            activities={shownActivities}
+            accountName={accountName}
+          />
+          <Box sx={{ minWidth: 0 }}>
             <Typography
               variant="subtitle1"
-              sx={{ fontWeight: "bold", mr: "auto" }}
+              component="h3"
+              sx={{ fontWeight: "bold", mb: 1 }}
             >
-              Value
+              Activity
             </Typography>
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={stacked}
-              onChange={(_event, value) => value !== null && setStacked(value)}
-              aria-label="Chart style"
-            >
-              <Tooltip title="Stacked (the total)">
-                <ToggleButton value aria-label="Stacked">
-                  <StackedLineChart fontSize="small" />
-                </ToggleButton>
-              </Tooltip>
-              <Tooltip title="A line per account">
-                <ToggleButton value={false} aria-label="Lines">
-                  <ShowChart fontSize="small" />
-                </ToggleButton>
-              </Tooltip>
-            </ToggleButtonGroup>
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={range}
-              onChange={(_event, value) => value && setRange(value)}
-              aria-label="Time range"
-            >
-              {RANGES.map((option) => (
-                <ToggleButton key={option.value} value={option.value}>
-                  {option.value}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          </Stack>
-          {hasHistory ? (
-            <ValueChart
-              accounts={shownAccounts}
-              history={shownHistory}
-              height={isSmall ? 220 : 300}
-              stacked={stacked}
-            />
-          ) : (
-            <Typography variant="body2" sx={{ color: "text.secondary", mt: 2 }}>
-              No complete values in this range.
-            </Typography>
-          )}
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: "bold", mb: 1 }}>
-            Allocation
-          </Typography>
-          {slices?.length > 0 ? (
-            <AllocationChart slices={slices} size={isSmall ? 160 : 200} />
-          ) : (
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {isIncomplete
-                ? "Shown once every value is known."
-                : "Nothing invested yet."}
-            </Typography>
-          )}
-        </Box>
-      </Box>
-
-      <Box sx={{ minWidth: 0 }}>
-        <Tabs
-          value={tab}
-          onChange={changeTab}
-          aria-label="Portfolio details"
-          sx={{ mb: 1 }}
-        >
-          <Tab
-            value="holdings"
-            label={`Holdings (${holdingRows.filter((row) => !row.isCash).length})`}
-          />
-          <Tab
-            value="activity"
-            label={`Activity (${shownActivities.length})`}
-          />
-        </Tabs>
-        {tab === "holdings" ? (
-          <>
-            <HoldingsGrid
-              rows={holdingRows}
+            <ActivityGrid
+              activities={activities}
               accounts={accounts}
               securities={securities}
-              showAccount={!accountID}
+              accountID={accountID}
+              securityID={holdingID}
+              onChange={activityChanged}
             />
-            <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
-              Values and gains are in CAD. A price or average cost is in the
-              security's currency.
-            </Typography>
-          </>
-        ) : (
-          <ActivityGrid
-            activities={activities}
-            accounts={accounts}
-            securities={securities}
-            accountID={accountID}
-            onChange={activityChanged}
-            newActivity={newSplit}
-            onNewActivityShown={() => setNewSplit(null)}
-          />
-        )}
-      </Box>
+          </Box>
+        </>
+      )}
+      {!holding && (
+        <>
+          {/* Value over time beside the allocation (stacked on narrow pages) */}
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: isWide
+                ? "minmax(0, 2fr) minmax(0, 1fr)"
+                : "1fr",
+              gap: 3,
+              alignItems: "start",
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <Typography
+                  variant="subtitle1"
+                  sx={{ fontWeight: "bold", mr: "auto" }}
+                >
+                  Value
+                </Typography>
+                <ToggleButtonGroup
+                  size="small"
+                  exclusive
+                  value={byHolding}
+                  onChange={(_event, value) =>
+                    value !== null && setByHolding(value)
+                  }
+                  aria-label="Chart series"
+                >
+                  <Tooltip title="By account">
+                    <ToggleButton value={false} aria-label="By account">
+                      <AccountBalance fontSize="small" />
+                    </ToggleButton>
+                  </Tooltip>
+                  <Tooltip title="By holding">
+                    <ToggleButton value aria-label="By holding">
+                      <PieChartOutline fontSize="small" />
+                    </ToggleButton>
+                  </Tooltip>
+                </ToggleButtonGroup>
+                <ToggleButtonGroup
+                  size="small"
+                  exclusive
+                  value={stacked}
+                  onChange={(_event, value) =>
+                    value !== null && setStacked(value)
+                  }
+                  aria-label="Chart style"
+                >
+                  <Tooltip title="Stacked (the total)">
+                    <ToggleButton value aria-label="Stacked">
+                      <StackedLineChart fontSize="small" />
+                    </ToggleButton>
+                  </Tooltip>
+                  <Tooltip
+                    title={byHolding ? "A line per holding" : "A line per account"}
+                  >
+                    <ToggleButton value={false} aria-label="Lines">
+                      <ShowChart fontSize="small" />
+                    </ToggleButton>
+                  </Tooltip>
+                </ToggleButtonGroup>
+                <RangeButtons range={range} onChange={setRange} />
+              </Stack>
+              {byHolding && holdingHistoryError ? (
+                <Alert severity="error" sx={{ mt: 1 }}>
+                  The holdings' history couldn't be loaded:{" "}
+                  {holdingHistoryError.message}
+                </Alert>
+              ) : !chart ? (
+                // The holdings' history is on its way
+                <Box sx={{ height: isSmall ? 220 : 300 }} />
+              ) : hasHistory ? (
+                <ValueChart
+                  series={chart.series}
+                  history={shownHistory}
+                  height={isSmall ? 220 : 300}
+                  stacked={stacked}
+                  onOpenHolding={openHolding}
+                />
+              ) : (
+                <Typography
+                  variant="body2"
+                  sx={{ color: "text.secondary", mt: 2 }}
+                >
+                  No complete values in this range.
+                </Typography>
+              )}
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: "bold", mb: 1 }}>
+                Allocation
+              </Typography>
+              {slices?.length > 0 ? (
+                <AllocationChart
+                  slices={slices}
+                  size={isSmall ? 160 : 200}
+                  onOpenHolding={openHolding}
+                />
+              ) : (
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {isIncomplete
+                    ? "Shown once every value is known."
+                    : "Nothing invested yet."}
+                </Typography>
+              )}
+            </Box>
+          </Box>
+
+          <Box sx={{ minWidth: 0 }}>
+            <Tabs
+              value={tab}
+              onChange={changeTab}
+              aria-label="Portfolio details"
+              sx={{ mb: 1 }}
+            >
+              <Tab
+                value="holdings"
+                label={`Holdings (${
+                  holdingRows.filter((row) => !row.isCash).length
+                })`}
+              />
+              <Tab
+                value="activity"
+                label={`Activity (${shownActivities.length})`}
+              />
+            </Tabs>
+            {tab === "holdings" ? (
+              <>
+                <HoldingsGrid
+                  rows={holdingRows}
+                  accounts={accounts}
+                  securities={securities}
+                  showAccount={!accountID}
+                  onOpenHolding={openHolding}
+                />
+                <Typography
+                  variant="body2"
+                  sx={{ color: "text.secondary", mt: 1 }}
+                >
+                  Values and gains are in CAD. A price or average cost is in
+                  the security's currency. A holding's name opens its chart.
+                </Typography>
+                <SoldHoldings
+                  rows={shownSold}
+                  accountName={accountName}
+                  showAccount={!accountID}
+                />
+              </>
+            ) : (
+              <ActivityGrid
+                activities={activities}
+                accounts={accounts}
+                securities={securities}
+                accountID={accountID}
+                onChange={activityChanged}
+                newActivity={newSplit}
+                onNewActivityShown={() => setNewSplit(null)}
+              />
+            )}
+          </Box>
+        </>
+      )}
     </Stack>
   );
 }

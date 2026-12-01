@@ -157,23 +157,28 @@ const chartFields = (columns, { type, dimensions, values }) => {
   return { dimensions: dimensionFields, values: valueFields };
 };
 
-// The ID of a filter item the page itself keeps on its grid (the Portfolio's
-// account). The grid's AI Assistant replaces the whole filter model, so
-// browserTools.js puts this one back after a view.
+// The IDs of the filter items the page itself keeps on its grid (the
+// Portfolio's account, and the security of its holding view). The grid's AI
+// Assistant replaces the whole filter model, so browserTools.js puts these
+// back after a view.
 export const PAGE_FILTER_ID = "pageFilter";
+export const HOLDING_FILTER_ID = "pageFilter:holding";
 
 /**
- * The page's own filter item in the grid's filter model, if it has one.
+ * The page's own filter items in the grid's filter model.
  *
- * @throws {Error} for "or", which would let rows of other accounts through
+ * @throws {Error} for "or", which would let rows of other accounts or
+ *   securities through
  */
-export const pageFilterOf = (filterModel, { filterOperator }) => {
-  const item = filterModel.items.find(({ id }) => id === PAGE_FILTER_ID);
-  if (item && filterOperator === "or")
+export const pageFiltersOf = (filterModel, { filterOperator }) => {
+  const items = filterModel.items.filter(({ id }) =>
+    String(id).startsWith(PAGE_FILTER_ID),
+  );
+  if (items.length && filterOperator === "or")
     throw new Error(
-      'The page shows one account, so filters can\'t combine with "or". Use "and".',
+      'The page shows one account or holding, so filters can\'t combine with "or". Use "and".',
     );
-  return item;
+  return items;
 };
 
 /**

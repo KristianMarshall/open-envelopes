@@ -1,4 +1,5 @@
-// The Portfolio API (/api/portfolio/*): the page's snapshot and the Accounts
+// The Portfolio API (/api/portfolio/*): the page's snapshot, each holding's
+// history and the Accounts
 // panel's balances, investment accounts, securities, activities, price
 // search, refresh and manual prices, the Net Worth link and the funding
 // envelope. Writes that change a value (activities, prices, the funding
@@ -53,6 +54,18 @@ router.get(
   "/portfolio",
   asyncHandler(async (req, res) => {
     res.json(await portfolio.snapshot(asOf(req)));
+  })
+);
+
+// Each security's daily value and cost, for one account (`account`) or all
+router.get(
+  "/portfolio/holding-history",
+  asyncHandler(async (req, res) => {
+    const accountID =
+      req.query.account === undefined
+        ? null
+        : parseId(req.query.account, "Invalid account ID.");
+    res.json(await portfolio.holdingHistory(asOf(req), accountID));
   })
 );
 

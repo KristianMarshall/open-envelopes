@@ -51,6 +51,7 @@ test("inputs accept valid examples", () => {
     net_worth: {},
     account_reports: { endDate: "2022-12-31", months: 6 },
     get_portfolio: { date: "2022-12-20", portfolioAccountID: 1 },
+    get_holding: { securityID: 2, portfolioAccountID: 1, date: "2022-12-20" },
     list_portfolio_activity: {
       portfolioAccountID: 1,
       securityID: 2,

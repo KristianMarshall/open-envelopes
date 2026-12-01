@@ -21,6 +21,7 @@ const {
   portfolioAt,
   marketOn,
   valueHistory,
+  holdingHistory: holdingHistoryOf,
   splitHints,
   signedAmount,
   tradeAmount,
@@ -852,8 +853,11 @@ function contributionsOn(activities, date) {
   return cents / 100;
 }
 
-/** A holding's row for the page: the account's position plus its gains. */
-function holdingRow(holding, account, security, priorHolding) {
+/**
+ * A holding's row for the page: the account's position plus its gains,
+ * realized gain and dividends (all time, from the security's `totals`).
+ */
+function holdingRow(holding, account, security, priorHolding, totals) {
   const { cost, value } = holding;
   const known = cost != null && value != null;
   return {
@@ -861,6 +865,8 @@ function holdingRow(holding, account, security, priorHolding) {
     portfolioAccountID: account.portfolioAccountID,
     symbol: security.securitySymbol,
     name: security.securityName,
+    realized: totals?.realized ?? 0,
+    dividends: totals?.dividends ?? 0,
     gain: known ? value - cost : null,
     gainPct: known && cost !== 0 ? (value - cost) / cost : null,
     today:
@@ -882,8 +888,9 @@ function totalGain(current) {
 }
 
 /**
- * One account on `date` and the day before: its totals for the summary and
- * its holdings' rows.
+ * One account on `date` and the day before: its totals for the summary, its
+ * holdings' rows, and the securities it no longer holds (sold, or only paid
+ * a dividend) with their realized gain and dividends.
  */
 function accountSummary(account, activities, date, market, securities) {
   const previous = DateTime.fromISO(date).minus({ days: 1 }).toISODate();
@@ -892,14 +899,31 @@ function accountSummary(account, activities, date, market, securities) {
   const current = portfolioAt(activities, date, now.prices, now.usdToCad);
   const prior = portfolioAt(activities, previous, before.prices, before.usdToCad);
 
+  const totalsOf = new Map(
+    current.securities.map((totals) => [totals.securityID, totals])
+  );
   const holdings = current.holdings.map((holding) =>
     holdingRow(
       holding,
       account,
       securities.get(holding.securityID),
-      prior.holdings.find((old) => old.securityID === holding.securityID)
+      prior.holdings.find((old) => old.securityID === holding.securityID),
+      totalsOf.get(holding.securityID)
     )
   );
+  const held = new Set(holdings.map((holding) => holding.securityID));
+  const sold = current.securities
+    .filter((totals) => !held.has(totals.securityID))
+    .map((totals) => {
+      const security = securities.get(totals.securityID);
+      return {
+        ...totals,
+        portfolioAccountID: account.portfolioAccountID,
+        symbol: security.securitySymbol,
+        name: security.securityName,
+        currency: security.securityCurrency,
+      };
+    });
   const today =
     current.value == null || prior.value == null
       ? null
@@ -915,14 +939,14 @@ function accountSummary(account, activities, date, market, securities) {
     realizedThisYear: current.realized[date.slice(0, 4)] ?? 0,
     dividendsThisYear: current.dividends[date.slice(0, 4)] ?? 0,
   };
-  return { totals, holdings };
+  return { totals, holdings, sold };
 }
 
 /**
- * Daily values per account from the first activity (at most five years back)
- * to `date`: `{ date, account<ID>: value or null }`.
+ * Every day from the first of `activities` (in date order; at most five
+ * years back) to `date`, as yyyy-MM-dd.
  */
-function historyRows(accounts, activities, date, market) {
+function historyDays(activities, date) {
   const first = activities[0]?.activityDate;
   if (!first || first > date) return [];
 
@@ -934,7 +958,15 @@ function historyRows(accounts, activities, date, market) {
   const days = [];
   for (let day = start; day <= end; day = day.plus({ days: 1 }))
     days.push(day.toISODate());
+  return days;
+}
 
+/**
+ * Daily values per account from the first activity (at most five years back)
+ * to `date`: `{ date, account<ID>: value or null }`.
+ */
+function historyRows(accounts, activities, date, market) {
+  const days = historyDays(activities, date);
   const accountIDs = accounts.map((account) => account.portfolioAccountID);
   return valueHistory(activities, accountIDs, days, market).map((point) => ({
     date: point.date,
@@ -949,8 +981,10 @@ function historyRows(accounts, activities, date, market) {
 
 /**
  * Everything the Portfolio page shows on `date`, from saved prices only:
- * `{ date, accounts, securities, activities, holdings, history, pricesAt,
- * splitHints }`. `pricesAt` is the newest saved price's date; `splitHints`
+ * `{ date, accounts, securities, activities, holdings, soldHoldings,
+ * history, pricesAt, splitHints }`. `soldHoldings` are the securities an
+ * account no longer holds, with their realized gain, dividends and the last
+ * sale's date (`soldOn`). `pricesAt` is the newest saved price's date; `splitHints`
  * are the splits Yahoo listed up to `date` that an account held shares for
  * and has no Split activity for (see splitHints in utils/portfolio.js).
  */
@@ -988,10 +1022,50 @@ async function snapshot(date) {
     securities,
     activities,
     holdings: summaries.flatMap((summary) => summary.holdings),
+    soldHoldings: summaries.flatMap((summary) => summary.sold),
     history: historyRows(accounts, activities, date, market),
     pricesAt: market.prices.at(-1)?.priceDate ?? null,
     splitHints: splitHints(splits, accountActivities),
   };
+}
+
+/**
+ * Each security's daily value and CAD cost (what was invested in it), added
+ * up over the accounts that aren't deleted, or one account's, from the
+ * first of their activities (at most five years back) to `date`, and their
+ * cash: `[{ date, cash, value<securityID>, cost<securityID> }]`. A security
+ * not held on a day has no keys that day; a null is incomplete (see
+ * holdingHistory in utils/portfolio.js).
+ *
+ * @throws {ApiError} 404 for an account that doesn't exist or is deleted.
+ */
+async function holdingHistory(date, accountID) {
+  const accounts = await readAccounts();
+  if (
+    accountID != null &&
+    !accounts.some((account) => account.portfolioAccountID === accountID)
+  )
+    throw new ApiError(404, "Investment account not found.");
+  const accountIDs =
+    accountID == null
+      ? accounts.map((account) => account.portfolioAccountID)
+      : [accountID];
+  const [activities, market] = await Promise.all([
+    readActivities(accountID),
+    loadMarketData(date),
+  ]);
+  const shown = activities.filter((activity) =>
+    accountIDs.includes(activity.portfolioAccountID)
+  );
+  const days = historyDays(shown, date);
+  return holdingHistoryOf(shown, accountIDs, days, market).map((point) => {
+    const row = { date: point.date, cash: point.cash };
+    for (const [securityID, holding] of point.holdings) {
+      row[`value${securityID}`] = holding.value;
+      row[`cost${securityID}`] = holding.cost;
+    }
+    return row;
+  });
 }
 
 /**
@@ -1033,5 +1107,6 @@ module.exports = {
   createActivities,
   deleteActivities,
   snapshot,
+  holdingHistory,
   balances,
 };

@@ -1,6 +1,6 @@
 # How each holding is doing
 
-**Status: plan, waiting for the open questions (2026-12-01).**
+**Status: built in v2.38.0 (2026-12-01).** How it works now is in AGENTS.md ("Portfolio", "Holdings"); this is the plan with the decisions and what changed while building it.
 
 The Portfolio page shows each account over time, but not each holding: you
 can see that the TFSA is up, not whether that's XEQT or AAPL. This adds a
@@ -18,6 +18,27 @@ for the page's Value chart.
 - **Several accounts:** a security held in more than one account is one
   holding while the page shows All accounts (the accounts added together),
   and only that account's when one is picked, like the rest of the page.
+- **The open questions (answered):** holdings sold to zero are listed under
+  the holdings as "Sold"; `get_holding` is built now; "by holding" shows the
+  six largest and "Other" (the user wasn't sure what was meant; the
+  recommended answer was taken, and it is one constant, `CHART_HOLDINGS`).
+
+## As built
+
+- The snapshot lists sold holdings in their own `soldHoldings` (not in
+  `holdings` with 0 shares), so the grid, the donut, the totals and
+  `get_portfolio` are unchanged.
+- `holding-history` also answers each day's `cash` (booked and pending), the
+  "by holding" chart's last series.
+- The trade marks are SVG triangles drawn with the chart's scales, each with
+  a MUI `Tooltip`, rather than a scatter series: a scatter needs the item
+  tooltip while the lines use the axis tooltip.
+- A holding's "Today" and the figures are the snapshot's rows added up in
+  the browser (`holdingSummary`); only the chart needs the new endpoint.
+- `read_screen` doesn't read the holding's figures; the page line names the
+  holding and the model calls `get_holding`.
+- The phone's new-activity dialog in a holding view doesn't start with the
+  security (the inline grid's new row does).
 
 ## What the ledger can already tell
 
@@ -116,7 +137,7 @@ and a dividend both carry their `securityID`).
 
 About 3 days.
 
-## Open questions (recommended answer first)
+## Open questions (answered above)
 
 1. **Holdings sold to zero:** listed under the holdings as "Sold" (their
    realized gain and dividends, a view with their chart up to the sale), or

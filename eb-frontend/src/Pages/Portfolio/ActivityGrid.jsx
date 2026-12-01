@@ -25,7 +25,7 @@ import useListView, {
 } from "../../Hooks/useListView";
 import useSSEvents from "../../Hooks/useSSEvents";
 import { useAssistantGrid } from "../../Assistant/assistantGrids";
-import { PAGE_FILTER_ID } from "../../Assistant/gridView";
+import { HOLDING_FILTER_ID, PAGE_FILTER_ID } from "../../Assistant/gridView";
 import {
   deletePortfolioActivities,
   deletePortfolioActivity,
@@ -105,8 +105,10 @@ const isRowSelectable = ({ row }) => !isBudgetRow(row);
 /**
  * `activities` are the page's current activities (the grid keeps its own rows
  * from the first of them), `accountID` the account the page shows (or null
- * for all), and `onChange(row)` runs after a save or delete so the page can
- * update its figures (and fetch prices for the row's security).
+ * for all), `securityID` the holding it shows (or null for every security;
+ * a new row starts with it), and `onChange(row)` runs after a save or
+ * delete so the page can update its figures (and fetch prices for the row's
+ * security).
  * `newActivity`, when set, is a new activity's fields to start editing (the
  * page's Add split); `onNewActivityShown()` runs once it is.
  */
@@ -115,6 +117,7 @@ export default function ActivityGrid({
   accounts,
   securities,
   accountID,
+  securityID = null,
   onChange,
   newActivity,
   onNewActivityShown,
@@ -196,6 +199,19 @@ export default function ActivityGrid({
     setAutoColumnVisibility(apiRef, "portfolioAccountID", !accountID);
   }, [apiRef, accountID]);
 
+  // The holding view's filter: only that security's rows
+  useEffect(() => {
+    const api = apiRef.current;
+    if (securityID)
+      api.upsertFilterItem({
+        id: HOLDING_FILTER_ID,
+        field: "securityID",
+        operator: "is",
+        value: securityID,
+      });
+    else api.deleteFilterItem({ id: HOLDING_FILTER_ID });
+  }, [apiRef, securityID]);
+
   // Optional columns show while a row in view has a value, unless the user
   // chose otherwise in the Columns panel
   const usedFields = OPTIONAL_FIELDS.filter((field) =>
@@ -226,6 +242,7 @@ export default function ActivityGrid({
         activityDate: DateTime.now().startOf("day"),
         portfolioAccountID: accountID ?? account?.portfolioAccountID,
         activityType: "buy",
+        ...(securityID && { securityID }),
         ...fields,
         newRow: true,
       },

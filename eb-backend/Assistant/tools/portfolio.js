@@ -1,6 +1,7 @@
 // Assistant tools that read the Portfolio (investment accounts valued from a
-// log of activities, in CAD): the accounts and holdings, the activity log,
-// value over time, securities, and what a funding or Net Worth link would do.
+// log of activities, in CAD): the accounts and holdings, one holding's
+// figures and history, the activity log, value over time, securities, and
+// what a funding or Net Worth link would do.
 // The tools that change it are in portfolioChanges.js.
 const ApiError = require("../../utils/ApiError");
 const { localToday } = require("../../utils/common");
@@ -84,6 +85,38 @@ const valuePoint = (accounts) => (point) => {
   };
 };
 
+/** Dollar amounts added up in cents, or null when any is null. */
+const sumOrNull = (values) =>
+  values.includes(null)
+    ? null
+    : values.reduce((cents, value) => cents + Math.round(value * 100), 0) / 100;
+
+/**
+ * One security's figures over the accounts in view: its holdings' rows (one
+ * per account that holds it) and sold rows (accounts that no longer do).
+ */
+function holdingTotals(held, sold) {
+  const value = sumOrNull(held.map((row) => row.value));
+  const cost = sumOrNull(held.map((row) => row.cost));
+  const gain = value == null || cost == null ? null : sumOrNull([value, -cost]);
+  const all = [...held, ...sold];
+  const realized = sumOrNull(all.map((row) => row.realized));
+  const dividends = sumOrNull(all.map((row) => row.dividends));
+  return {
+    shares: held.reduce((shares, row) => shares + row.shares, 0),
+    value,
+    cost,
+    gain,
+    gainPct: gain == null || !cost ? null : gain / cost,
+    today: sumOrNull(held.map((row) => row.today)),
+    realized,
+    dividends,
+    totalReturn: sumOrNull([gain ?? (held.length ? null : 0), realized, dividends]),
+    heldSince: held.map((row) => row.since).sort()[0] ?? null,
+    soldOn: held.length ? null : sold.map((row) => row.soldOn).sort().at(-1) ?? null,
+  };
+}
+
 module.exports = [
   {
     name: "get_portfolio",
@@ -117,6 +150,75 @@ module.exports = [
         accounts,
         holdings: ofAccount(snapshot.holdings, portfolioAccountID),
         splitHints: ofAccount(snapshot.splitHints, portfolioAccountID),
+      };
+    },
+  },
+  {
+    name: "get_holding",
+    description:
+      "One security in the Portfolio, held or sold, in all investment " +
+      "accounts added together or in one (portfolioAccountID), on a date " +
+      "(default today), in CAD: total (shares, value, cost (what was " +
+      "invested in what is held), gain and gainPct (unrealized, a fraction), " +
+      "today (the day's change), realized and dividends (all time), " +
+      "totalReturn (the three together), heldSince, and soldOn when no " +
+      "account holds it any more), byAccount (each account's holding, with " +
+      "price and avgCost in the security's own currency), sold (accounts " +
+      "that sold it all) and history (value and cost at each month end; the " +
+      "last point is the date). " +
+      INCOMPLETE +
+      "Pair it with web search for news about the security.",
+    input: z.object({
+      securityID: rowID("securityID").describe("From get_portfolio or list_securities."),
+      portfolioAccountID: rowID("portfolioAccountID").optional(),
+      date: isoDate("date").optional(),
+    }),
+    readOnly: true,
+    run: async ({ securityID, portfolioAccountID, date }, ctx) => {
+      const snapshot = await portfolio.snapshot(date ?? ctx.today);
+      const security = snapshot.securities.find(
+        (row) => row.securityID === securityID
+      );
+      if (!security) throw new ApiError(404, "Security not found.");
+      const accounts = ofAccount(snapshot.accounts, portfolioAccountID);
+      if (portfolioAccountID != null && !accounts.length)
+        throw accountNotFound();
+      const names = new Map(
+        accounts.map((account) => [
+          account.portfolioAccountID,
+          account.portfolioAccountName,
+        ])
+      );
+      const ofSecurity = (rows) =>
+        ofAccount(rows, portfolioAccountID)
+          .filter((row) => row.securityID === securityID && names.has(row.portfolioAccountID))
+          .map((row) => ({ ...row, account: names.get(row.portfolioAccountID) }));
+      const held = ofSecurity(snapshot.holdings);
+      const sold = ofSecurity(snapshot.soldHoldings);
+      const history = await portfolio.holdingHistory(
+        snapshot.date,
+        portfolioAccountID ?? null
+      );
+      return {
+        date: snapshot.date,
+        pricesAt: snapshot.pricesAt,
+        security: {
+          securityID,
+          symbol: security.securitySymbol,
+          name: security.securityName,
+          currency: security.securityCurrency,
+        },
+        total: held.length || sold.length ? holdingTotals(held, sold) : null,
+        byAccount: held,
+        sold,
+        // The last day of each month it was held
+        history: monthEnds(
+          history.filter((point) => `value${securityID}` in point)
+        ).map((point) => ({
+            date: point.date,
+            value: point[`value${securityID}`],
+            cost: point[`cost${securityID}`],
+          })),
       };
     },
   },

@@ -2,7 +2,8 @@
 // account (with its pending cash), and a total row. Read-only: holdings come
 // from the activity log, except a security row's "Set a closing price"
 // action. Phones get cards (list view). A value that isn't known yet is a
-// dash.
+// dash. A security's symbol (a tapped card on a phone) opens its holding
+// view.
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { GridActionsCell, GridActionsCellItem } from "#mui-x/dataGrid";
@@ -13,6 +14,7 @@ import useListView from "../../Hooks/useListView";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import { currencyFormatter } from "../../utils/common";
 import { totalRowOf } from "./portfolioData";
+import HoldingLink from "./HoldingLink";
 import { holdingListViewColumnFor } from "./portfolioListViewColumns";
 import { ManualPriceDialog } from "./SecurityDialogs";
 import {
@@ -39,9 +41,15 @@ function HoldingCell({ row }) {
   // One line, so it fits every row density: the symbol, then the name
   return (
     <Typography variant="body2" noWrap title={row.name}>
-      <Box component="span" sx={{ fontWeight: "bold" }}>
-        {row.symbol}
-      </Box>{" "}
+      {row.isCash ? (
+        <Box component="span" sx={{ fontWeight: "bold" }}>
+          {row.symbol}
+        </Box>
+      ) : (
+        <HoldingLink securityID={row.securityID} sx={{ fontWeight: "bold" }}>
+          {row.symbol}
+        </HoldingLink>
+      )}{" "}
       <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
         {row.isCash && row.pendingCash
           ? `${currencyFormatter.format(row.pendingCash)} pending`
@@ -158,13 +166,15 @@ const columnsFor = (accounts, setPriceFor) => [
 /**
  * `rows` are `holdingRowsOf`'s; the Account column shows when `showAccount`
  * (the page shows every account). `securities` are the saved ones, for the
- * closing price dialog a row's action opens.
+ * closing price dialog a row's action opens. A tapped card calls
+ * `onOpenHolding(securityID)`.
  */
 export default function HoldingsGrid({
   rows,
   accounts,
   securities,
   showAccount,
+  onOpenHolding,
 }) {
   const { revalidate } = useRevalidator();
   // The security whose closing price is being set, or null
@@ -173,7 +183,15 @@ export default function HoldingsGrid({
     () => holdingListViewColumnFor(setPriceFor),
     [],
   );
-  const { isListView, gridProps } = useListView(listViewColumn);
+  const openRow = (row) => {
+    if (!row.isCash) onOpenHolding(row.securityID);
+  };
+  const { isListView, gridProps } = useListView(listViewColumn, {
+    onRowClick: ({ row }) => openRow(row),
+    onCellKeyDown: ({ row }, event) => {
+      if (event.key === "Enter") openRow(row);
+    },
+  });
   // On the inner screen the detail columns give way, so the value and the
   // gain stay in view without scrolling sideways
   const isNarrow = usePageMediaQuery("down", "lg");

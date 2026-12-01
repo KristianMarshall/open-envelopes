@@ -6,9 +6,10 @@ import { formatCad, formatPercent, formatSignedCad } from "./portfolioFormat";
 
 /**
  * A figure with its label. `signed` figures are changes (with a sign and a
- * colour), and `percent` is the change as a fraction.
+ * colour), and `percent` is the change as a fraction. `text` shows instead
+ * of a CAD amount (shares, a price in USD, a date).
  */
-function Stat({ label, value, signed, percent }) {
+export function Stat({ label, value, signed, percent, text }) {
   const known = value != null;
   return (
     <Box role="group" aria-label={label} sx={{ minWidth: 0 }}>
@@ -25,7 +26,7 @@ function Stat({ label, value, signed, percent }) {
           color: signed && known ? getCurrencyColour(value) : undefined,
         }}
       >
-        {signed ? formatSignedCad(value) : formatCad(value)}
+        {text ?? (signed ? formatSignedCad(value) : formatCad(value))}
       </Typography>
       {percent != null && (
         <Typography

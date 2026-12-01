@@ -117,8 +117,12 @@ function emptyLedger() {
   return {
     // securityID -> { currency, shares (millionths), cadCost (cents, null
     // while a buy's CAD amount is missing), nativeCost (in the security's
-    // currency), splits ({ date, ratio } applied to it) }
+    // currency), splits ({ date, ratio } applied to it), since (the date
+    // of the buy that opened it) }
     positions: new Map(),
+    // securityID -> { realized, dividends (cents, all time), soldOn (the
+    // last sale's date) }, for every security bought or paid a dividend
+    bySecurity: new Map(),
     knownCents: 0, // every known CAD amount, booked or pending
     laterBookings: [], // { bookingDate, cents } booked after their activity date
     missingAmounts: 0, // activities whose CAD amount isn't known yet
@@ -144,6 +148,16 @@ function recordCash(ledger, activity, cents) {
     ledger.laterBookings.push({ bookingDate, cents });
 }
 
+/** The ledger's all-time totals for a security, made if it has none. */
+function totalsFor(ledger, securityID) {
+  let totals = ledger.bySecurity.get(securityID);
+  if (!totals) {
+    totals = { realized: 0, dividends: 0, soldOn: null };
+    ledger.bySecurity.set(securityID, totals);
+  }
+  return totals;
+}
+
 /** The ledger's position in an activity's security, made if it has none. */
 function positionFor(ledger, activity) {
   let position = ledger.positions.get(activity.securityID);
@@ -154,8 +168,10 @@ function positionFor(ledger, activity) {
       cadCost: 0,
       nativeCost: 0,
       splits: [],
+      since: activity.activityDate,
     };
     ledger.positions.set(activity.securityID, position);
+    totalsFor(ledger, activity.securityID);
   }
   return position;
 }
@@ -196,12 +212,16 @@ function applySell(ledger, activity, cents) {
   const portion = sold / position.shares;
   const cadCostSold =
     position.cadCost == null ? null : position.cadCost * portion;
-  if (cents != null && cadCostSold != null)
+  const totals = totalsFor(ledger, activity.securityID);
+  totals.soldOn = activity.activityDate;
+  if (cents != null && cadCostSold != null) {
     addToYear(
       ledger.realized,
       activity.activityDate.slice(0, 4),
       cents - cadCostSold
     );
+    totals.realized += cents - cadCostSold;
+  }
 
   position.shares -= sold;
   position.nativeCost -= position.nativeCost * portion;
@@ -247,8 +267,11 @@ function applyActivity(ledger, activity) {
     activity.activityAmount == null ? null : toCents(activity.activityAmount);
   recordCash(ledger, activity, cents);
 
-  if (activity.activityType === "dividend" && cents != null)
+  if (activity.activityType === "dividend" && cents != null) {
     addToYear(ledger.dividends, activity.activityDate.slice(0, 4), cents);
+    if (activity.securityID)
+      totalsFor(ledger, activity.securityID).dividends += cents;
+  }
   if (activity.activityType === "buy") applyBuy(ledger, activity, cents);
   if (activity.activityType === "sell") applySell(ledger, activity, cents);
 }
@@ -287,6 +310,7 @@ function holdingOf(securityID, position, prices, usdToCad) {
     cost: position.cadCost == null ? null : Math.round(position.cadCost) / 100,
     avgCost: roundTo(position.nativeCost / shares, 4),
     value,
+    since: position.since,
   };
 }
 
@@ -330,6 +354,12 @@ function valuation(ledger, date, prices, usdToCad) {
     value: complete ? (ledger.knownCents + holdingCents) / 100 : null,
     realized: yearsInDollars(ledger.realized),
     dividends: yearsInDollars(ledger.dividends),
+    securities: [...ledger.bySecurity].map(([securityID, totals]) => ({
+      securityID,
+      realized: Math.round(totals.realized) / 100,
+      dividends: Math.round(totals.dividends) / 100,
+      soldOn: totals.soldOn,
+    })),
   };
 }
 
@@ -343,8 +373,11 @@ function valuation(ledger, date, prices, usdToCad) {
  *   close per securityID on the cutoff, with its date.
  * @param {number|null} [usdToCad] - The USD/CAD rate on the cutoff.
  * @returns {{cash: number, pendingCash: number, holdings: Object[],
- *   value: number|null, realized: Object, dividends: Object}}
- *   `realized` and `dividends` are dollars per year.
+ *   value: number|null, realized: Object, dividends: Object,
+ *   securities: Object[]}}
+ *   `realized` and `dividends` are dollars per year; `securities` are each
+ *   security's all-time `{ securityID, realized, dividends, soldOn }`, held
+ *   now or not.
  * @throws {ApiError} 400 when a sale is for more shares than are held, or a
  *   split is of a security that isn't held.
  */
@@ -378,20 +411,20 @@ function marketOn(market, date) {
 }
 
 /**
- * The value of each account on each of `dates`, in one pass: activities,
+ * Walks every account's ledger through `dates` in one pass: activities,
  * prices and rates are applied as their dates come up, instead of replaying
- * the whole ledger for every date. Gives the values portfolioAt gives.
+ * the whole ledger for every date. `pointOn(date, ledgers, prices,
+ * usdToCad)` makes each date's point.
  *
  * @param {Object[]} activities - Every account's activities, any order.
- * @param {number[]} accountIDs - The accounts to value; one without
- *   activities by a date is worth 0 then.
+ * @param {number[]} accountIDs - The accounts to walk; others' activities
+ *   are skipped.
  * @param {string[]} dates - yyyy-MM-dd, ascending.
  * @param {{prices: Object[], rates: Object[]}} market - Saved prices
  *   ({ securityID, priceDate, priceClose }) and USD rates ({ rateDate,
  *   rateToCad }), each sorted by date.
- * @returns {Array<{date: string, values: Map<number, number|null>}>}
  */
-function valueHistory(activities, accountIDs, dates, market) {
+function walkHistory(activities, accountIDs, dates, market, pointOn) {
   const ordered = inFillOrder(activities);
   const ledgers = new Map(accountIDs.map((id) => [id, emptyLedger()]));
   const prices = new Map();
@@ -412,12 +445,84 @@ function valueHistory(activities, accountIDs, dates, market) {
     }
     for (; market.rates[nextRate]?.rateDate <= date; nextRate++)
       usdToCad = market.rates[nextRate].rateToCad;
-
-    const values = new Map();
-    for (const [id, ledger] of ledgers)
-      values.set(id, valuation(ledger, date, prices, usdToCad).value);
-    return { date, values };
+    return pointOn(date, ledgers, prices, usdToCad);
   });
+}
+
+/**
+ * The value of each account on each of `dates` (see walkHistory for the
+ * arguments); an account without activities by a date is worth 0 then.
+ * Gives the values portfolioAt gives.
+ *
+ * @returns {Array<{date: string, values: Map<number, number|null>}>}
+ */
+function valueHistory(activities, accountIDs, dates, market) {
+  return walkHistory(
+    activities,
+    accountIDs,
+    dates,
+    market,
+    (date, ledgers, prices, usdToCad) => {
+      const values = new Map();
+      for (const [id, ledger] of ledgers)
+        values.set(id, valuation(ledger, date, prices, usdToCad).value);
+      return { date, values };
+    }
+  );
+}
+
+/** Two amounts in dollars added up, or null when either is. */
+const addOrNull = (a, b) =>
+  a == null || b == null ? null : (toCents(a) + toCents(b)) / 100;
+
+/**
+ * Each security's value, CAD cost and shares on each of `dates`, added up
+ * over the given accounts, and their cash (booked or pending, so the
+ * holdings and the cash add up to the accounts' value). See walkHistory for
+ * the arguments. A security not held on a date is absent from it; a value
+ * is null without a price or USD rate, a cost without a buy's CAD amount,
+ * and the cash while an activity has no CAD amount.
+ *
+ * @returns {Array<{date: string, cash: number|null,
+ *   holdings: Map<number, {value: number|null, cost: number|null,
+ *   shares: number}>}>}
+ */
+function holdingHistory(activities, accountIDs, dates, market) {
+  return walkHistory(
+    activities,
+    accountIDs,
+    dates,
+    market,
+    (date, ledgers, prices, usdToCad) => {
+      const holdings = new Map();
+      let cashCents = 0;
+      let cashKnown = true;
+      for (const ledger of ledgers.values()) {
+        cashCents += ledger.knownCents;
+        if (ledger.missingAmounts) cashKnown = false;
+        for (const [securityID, position] of ledger.positions) {
+          const { value, cost, shares } = holdingOf(
+            securityID,
+            position,
+            prices,
+            usdToCad
+          );
+          const total = holdings.get(securityID);
+          holdings.set(
+            securityID,
+            total
+              ? {
+                  value: addOrNull(total.value, value),
+                  cost: addOrNull(total.cost, cost),
+                  shares: roundTo(total.shares + shares, 6),
+                }
+              : { value, cost, shares }
+          );
+        }
+      }
+      return { date, cash: cashKnown ? cashCents / 100 : null, holdings };
+    }
+  );
 }
 
 // A Split activity this many days either side of Yahoo's date counts as it
@@ -554,6 +659,7 @@ module.exports = {
   portfolioAt,
   marketOn,
   valueHistory,
+  holdingHistory,
   splitHints,
   signedAmount,
   tradeAmount,
