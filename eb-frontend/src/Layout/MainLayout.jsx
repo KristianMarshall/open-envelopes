@@ -27,6 +27,7 @@ import useGridDensity from "../Hooks/useGridDensity";
 import AssistantHost from "../Assistant/AssistantHost";
 import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
 import GettingStartedFab from "../Components/GettingStarted/GettingStartedFab";
+import DeviceCopiesCheck from "../Backups/DeviceCopiesCheck";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 import { checkForNewVersion } from "../serviceWorker";
@@ -248,6 +249,7 @@ export default function MainLayout() {
             </Snackbar>
           )}
           <AppUpdateSnackbar />
+          {user?.[0] && !loginOpen && <DeviceCopiesCheck />}
           <Login open={loginOpen} setOpen={setLoginOpen} />
         </StateContext>
       </ThemeProvider>

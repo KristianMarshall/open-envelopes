@@ -1,10 +1,9 @@
-// The "Updates and backups" section of Settings > Display, saved for the
-// whole install (GET/PATCH /api/updates, read by the main loader): the hourly
-// update check, automatic updates at night (only while the updater container
-// reports), Update now (InstallUpdateDialog.jsx, while the updater reports
-// and a newer version is out), what the last update did and when the last
-// backup ran (only where a backup service reports). The lines' text is in
-// updatesText.js.
+// The "Updates" section of Settings > Display, saved for the whole install
+// (GET/PATCH /api/updates, read by the main loader): the hourly update check,
+// automatic updates at night (only while the updater container reports),
+// Update now (InstallUpdateDialog.jsx, while the updater reports and a newer
+// version is out) and what the last update did. The lines' text is in
+// updatesText.js; the last backup is in Settings > Backups.
 import { Alert, Box, Button, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
 import { useState } from "react";
 import { useRevalidator, useRouteLoaderData } from "react-router";
@@ -13,7 +12,7 @@ import InstallUpdateDialog from "../../Components/Topbar/InstallUpdateDialog";
 import { routeIds } from "../../Routes/routes";
 import { fetchWrapper } from "../../utils/api";
 import { isNewerVersion } from "../../utils/version";
-import { backupFailureText, backupText, lastUpdateText } from "./updatesText";
+import { lastUpdateText } from "./updatesText";
 
 const captionSx = { color: "text.secondary" };
 
@@ -87,20 +86,14 @@ function InstallNow({ updates }) {
   );
 }
 
-function LastBackup({ backup }) {
-  const failure = backupFailureText(backup);
-  if (failure) return <Alert severity="warning">{failure}</Alert>;
-  return <Typography variant="body2">{backupText(backup)}</Typography>;
-}
-
 export default function UpdatesSection() {
   const { updates } = useRouteLoaderData(routeIds.main) ?? {};
-  const { enabled = true, autoUpdate = null, backup = null } = updates ?? {};
+  const { enabled = true, autoUpdate = null } = updates ?? {};
 
   return (
-    <Stack spacing={1} component="section" aria-labelledby="updates-and-backups">
-      <Typography id="updates-and-backups" variant="h6" component="h3">
-        Updates and backups
+    <Stack spacing={1} component="section" aria-labelledby="updates">
+      <Typography id="updates" variant="h6" component="h3">
+        Updates
       </Typography>
       <SettingSwitch label="Check for updates" saved={enabled} bodyFor={(checked) => ({ enabled: checked })}>
         Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a
@@ -125,7 +118,6 @@ export default function UpdatesSection() {
       )}
       {autoUpdate && <InstallNow updates={updates} />}
       {autoUpdate && <LastUpdate last={autoUpdate.last} />}
-      {backup && <LastBackup backup={backup} />}
     </Stack>
   );
 }

@@ -204,10 +204,23 @@ CREATE TABLE appSettings (
 	backupKeySalt	VARBINARY(16)	NULL,
 	backupKey		VARBINARY(32)	NULL,
 	backupKeySetAt	DATETIME	NULL,
+	installID		CHAR(36)	NOT NULL	DEFAULT (UUID()),
 	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
 );
 
 INSERT INTO appSettings () VALUES ();
+
+CREATE TABLE backupDevice
+(
+	deviceID		CHAR(36)		NOT NULL	PRIMARY KEY,
+	userID			MEDIUMINT		NOT NULL,
+		CONSTRAINT	backupDevice_fk_user
+		FOREIGN KEY(userID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	deviceLabel		VARCHAR(100)	NOT NULL,
+	deviceFiles		VARCHAR(1000)	NOT NULL,
+	deviceSeenAt	DATETIME		NOT NULL
+);
 
 CREATE TABLE migrations
 (

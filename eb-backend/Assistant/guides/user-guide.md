@@ -362,9 +362,8 @@ width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so the Fold's two screens don't overwrite each other.
 Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
-selected**. **Updates and backups** turns the check for new versions on or
-off and, on an install that has them, automatic updates at night and when
-the last backup was made. There, or in the box the version in the top bar
+selected**. **Updates** turns the check for new versions on or off and, on
+an install that has them, automatic updates at night. There, or in the box the version in the top bar
 opens when a new one is out, **Update now** installs it at once: the budget
 is unavailable for a few minutes, a backup is made first, and the page
 reloads by itself when it's done. After any update, a message at the bottom
@@ -397,7 +396,21 @@ encrypted with it, so a lost phone or a file left in a Downloads folder gives
 nothing away. **Write it down somewhere safe**: without it those copies can't
 be put back. The backups on the server itself don't need it.
 
-The section lists the server's backups, newest first; **Download** saves one
+**This device** keeps encrypted copies of the newest backup, one a week
+older and one a month older, while a passphrase is set: each time the app
+opens (every few hours at most) it checks for a new one, without asking.
+That happens on every phone and computer that opens the app, so if the server
+is lost, any of them still has the budget. **Keep copies on this device**
+turns it off here (and deletes them); **Copy now** checks at once; **Save to
+a file** gives you one as a file. The copies live in the browser's storage
+for the app, so clearing the site's data or uninstalling the app removes
+them. **Copies on devices** lists every device in the household with copies,
+and warns when none has one from the last week. After a reinstall, the old
+budget's copies stay apart as "copies of another budget" until you delete
+them, so opening the new, empty budget never replaces them.
+
+**Backups on the server** says when the last backup was made (or that it
+failed), then lists them, newest first; **Download** saves one
 to this device as an encrypted file (`.sql.gz.enc`). Someone with the
 passphrase can turn it back into the plain backup with
 `node scripts/decryptBackup.js <file>` in the app's `eb-backend` folder. A

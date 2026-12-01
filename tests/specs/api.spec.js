@@ -420,7 +420,8 @@ test("Update now is refused without an updater, and without a session", { tag: "
 test.describe("backups", { tag: "@settings" }, () => {
   test("lists the server's backups, newest first, and sends none before a passphrase is set", async ({ request }) => {
     const answer = await getJson(request, "backups");
-    expect(answer).toMatchObject({ available: true, passphraseSetAt: null });
+    expect(answer).toMatchObject({ available: true, passphraseSetAt: null, devices: [] });
+    expect(answer.installID).toMatch(/^[0-9a-f-]{36}$/);
     expect(answer.backups.map(({ name, time }) => ({ name, time: new Date(time).toISOString() }))).toEqual(
       BACKUP_FILES.map(({ name, time }) => ({ name, time: new Date(time).toISOString() })),
     );
@@ -450,11 +451,22 @@ test.describe("backups", { tag: "@settings" }, () => {
     expect((await getJson(request, "backups")).passphraseSetAt).toBeNull();
   });
 
+  test("refuses a device's report that isn't an ID, a label and backup names", async ({ request }) => {
+    const deviceID = "0b9d8f3e-5c1a-4e2b-9f6d-7a8b9c0d1e2f";
+    const report = (body) => send(request, "POST", "backups/devices", body);
+    await expectRefused(await report({ deviceID: "device-1", label: "Chrome", files: [] }), /Invalid device ID/, "ID");
+    await expectRefused(await report({ deviceID, label: "", files: [] }), /label/, "label");
+    await expectRefused(await report({ deviceID, label: "Chrome", files: ["../.env"] }), /files/, "a path");
+    await expectRefused(await report({ deviceID, label: "Chrome", files: "budget" }), /files/, "not a list");
+    expect((await getJson(request, "backups")).devices).toEqual([]);
+  });
+
   test("answers nothing without a session", async ({ playwright }) => {
     const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
     expect((await anonymous.get("/api/backups")).status()).toBe(401);
     expect((await anonymous.get(`/api/backups/file/${BACKUP_FILES[0].name}`)).status()).toBe(401);
     expect((await anonymous.put("/api/backups/passphrase", { data: { passphrase: "a long passphrase here" } })).status()).toBe(401);
+    expect((await anonymous.post("/api/backups/devices", { data: {} })).status()).toBe(401);
     await anonymous.dispose();
   });
 });

@@ -1,6 +1,6 @@
-// The lines of the "Updates and backups" section of Settings > Display
-// (UpdatesSection.jsx), from GET /api/updates: the last backup, a failed one,
-// and what the last automatic update did. Times show in the browser's zone,
+// The lines of Settings > Display's "Updates" section (UpdatesSection.jsx)
+// and of Settings > Backups (BackupSettings.jsx), from GET /api/updates: the
+// last backup, a failed one, and what the last automatic update did. Times show in the browser's zone,
 // as "today, 3:02 a.m.", "yesterday, ..." or "Nov 26, ...".
 import { DateTime } from "luxon";
 

@@ -289,7 +289,7 @@ The budget backs itself up once a day, into the `backups` folder next to
 `.env`: one file per backup, such as `budget-2026-11-27-0302.sql.gz`. It
 keeps every backup of the last week, then one a week for a month and one a
 month for a year, plus the ones made before each update (for 90 days).
-**Settings > Display and updates** shows when the last one was made, and warns you if it
+**Settings > Backups** shows when the last one was made, and warns you if it
 failed.
 
 The folder is on the same disk as the budget, so copy it somewhere else from
@@ -309,9 +309,11 @@ backup holds your whole budget, so keep it as private as the budget itself.
 Sign-ins aren't in it, so after a restore everyone signs in again (passkeys
 keep working).
 
-**Settings > Backups** lists the backups and downloads one to the device
-you're using, encrypted with a passphrase the household sets there (write it
-down: without it those copies can't be put back). To turn a downloaded file
+**Settings > Backups** keeps copies off the server for you: once the
+household sets a passphrase there (write it down: without it those copies
+can't be put back), every phone and computer that opens the app keeps
+encrypted copies of the newest backups (a budget's backup is about 1 MB), and
+any backup can be downloaded, encrypted the same way. To turn a downloaded file
 back into a plain backup, in a copy of this repository: `cd eb-backend`, then
 `node scripts/decryptBackup.js budget-2026-11-27-0302.sql.gz.enc`.
 

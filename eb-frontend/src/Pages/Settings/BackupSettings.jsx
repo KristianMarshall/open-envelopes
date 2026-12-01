@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLoaderData, useRevalidator } from "react-router";
+import { useLoaderData, useRevalidator, useRouteLoaderData } from "react-router";
 import {
   Alert,
   Button,
@@ -16,18 +16,23 @@ import {
   Typography,
 } from "@mui/material";
 import { apiUrl, fetchWrapper } from "../../utils/api";
-import { whenText } from "./updatesText";
+import { routeIds } from "../../Routes/routes";
+import { backupFailureText, backupText, whenText } from "./updatesText";
 import { backupLabel, sizeText } from "./backupsText";
+import { DeviceCopiesSections } from "./DeviceCopiesSection";
 
 // Settings > Backups (docs/plans/device-backups.md): the household's
 // passphrase, which encrypts every copy of a backup that leaves the server,
-// and the server's backups with Download. The loader is GET /api/backups
-// (backupsLoader in index.js).
+// the copies on this device and on the household's others
+// (DeviceCopiesSection.jsx), and the server's backups with Download. The
+// loader is GET /api/backups (backupsLoader in index.js).
 const MIN_PASSPHRASE = 12;
 
 export function BackupSettings() {
-  const { available, passphraseSetAt, backups } = useLoaderData();
+  const { available, passphraseSetAt, installID, backups, devices } = useLoaderData();
   const [dialogOpen, setDialogOpen] = useState(false);
+  // What the backup service last reported (the main loader's GET /api/updates)
+  const lastBackup = useRouteLoaderData(routeIds.main)?.updates?.backup ?? null;
 
   return (
     <Stack spacing={3} sx={{ maxWidth: "40rem" }}>
@@ -55,10 +60,13 @@ export function BackupSettings() {
         </div>
       </Stack>
 
+      <DeviceCopiesSections installID={installID} passphraseSetAt={passphraseSetAt} backups={backups} devices={devices} />
+
       <Stack spacing={1} component="section" aria-label="Backups on the server">
         <Typography variant="h6" component="h3">
           Backups on the server
         </Typography>
+        {lastBackup && <LastBackup backup={lastBackup} />}
         {!available ? (
           <Alert severity="info">
             The app can&apos;t see the server&apos;s backups folder. It needs the backups folder mounted
@@ -78,6 +86,12 @@ export function BackupSettings() {
       {dialogOpen && <PassphraseDialog changing={Boolean(passphraseSetAt)} onClose={() => setDialogOpen(false)} />}
     </Stack>
   );
+}
+
+function LastBackup({ backup }) {
+  const failure = backupFailureText(backup);
+  if (failure) return <Alert severity="warning">{failure}</Alert>;
+  return <Typography>{backupText(backup)}</Typography>;
 }
 
 function BackupRow({ backup, canDownload }) {

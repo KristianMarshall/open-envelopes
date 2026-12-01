@@ -42,6 +42,12 @@ async function getBackupKey() {
   return { salt: row.backupKeySalt, key: row.backupKey, setAt: row.backupKeySetAt };
 }
 
+/** The ID of this budget's database: new on a fresh install, brought back by a restore */
+async function getInstallID() {
+  const [row] = await querySql(`SELECT installID FROM appSettings WHERE appSettingsID = 1;`);
+  return row?.installID ?? null;
+}
+
 /** Saves a new backup key (utils/backupCrypto.js's newKey) */
 function setBackupKey({ salt, key }) {
   return querySql(
@@ -60,5 +66,6 @@ module.exports = {
   updateAppSettings,
   getBackupKey,
   setBackupKey,
+  getInstallID,
   getTimeOptions,
 };

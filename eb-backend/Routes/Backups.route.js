@@ -5,10 +5,14 @@
 // BACKUPS_DIR; `passphraseSetAt` is null before a passphrase is set);
 // GET /backups/file/:name sends one as `<name>.enc` (utils/backupCrypto.js);
 // PUT /backups/passphrase { passphrase } sets or changes the passphrase,
-// which only ever lives here as a key (appSettings).
+// which only ever lives here as a key (appSettings). `installID` names this
+// budget's database (devices keep copies per install). The answer to GET also
+// has `devices` ({ deviceID, label, userEmail, files, seenAt }, phase 2): the
+// browsers keeping copies, which report them with
+// POST /backups/devices { deviceID, label, files } (Backups/deviceCopies.js).
 const express = require("express");
 const router = express.Router();
-const { settings } = require("../db/queries");
+const { settings, backupDeviceTable } = require("../db/queries");
 const { asyncHandler } = require("../Middleware");
 const ApiError = require("../utils/ApiError");
 const { passphraseProblem, newKey, encryptBackup } = require("../utils/backupCrypto");
@@ -17,8 +21,19 @@ const { listBackups, readBackup } = require("../Services/backups.service");
 router.get(
   "/backups",
   asyncHandler(async (req, res) => {
-    const [backups, key] = await Promise.all([listBackups(), settings.getBackupKey()]);
-    res.json({ available: backups !== null, passphraseSetAt: key?.setAt ?? null, backups: backups ?? [] });
+    const [backups, key, devices, installID] = await Promise.all([
+      listBackups(),
+      settings.getBackupKey(),
+      backupDeviceTable.listDevices(),
+      settings.getInstallID(),
+    ]);
+    res.json({
+      available: backups !== null,
+      passphraseSetAt: key?.setAt ?? null,
+      installID,
+      backups: backups ?? [],
+      devices,
+    });
   }),
 );
 
@@ -46,6 +61,15 @@ router.put(
     await settings.setBackupKey(await newKey(passphrase));
     const key = await settings.getBackupKey();
     res.json({ passphraseSetAt: key.setAt });
+  }),
+);
+
+router.post(
+  "/backups/devices",
+  asyncHandler(async (req, res) => {
+    const device = backupDeviceTable.deviceFromBody(req.body);
+    await backupDeviceTable.saveDevice(req.user.userID, device);
+    res.json(device);
   }),
 );
 

@@ -33,8 +33,8 @@
     - combobox "Top bar in dark mode": Grey
     - paragraph: In light mode the top bar is always the accent.
     - button "Reset colours" [disabled]
-  - region "Updates and backups":
-    - heading "Updates and backups" [level=3]
+  - region "Updates":
+    - heading "Updates" [level=3]
     - switch "Check for updates" [checked]
     - text: Check for updates
     - paragraph: Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.

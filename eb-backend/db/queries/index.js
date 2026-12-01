@@ -17,6 +17,7 @@ const userTable = require("./User.queries.js");
 const passkeyTable = require("./Passkey.queries.js");
 const passkeyLinkTable = require("./PasskeyLink.queries.js");
 const setupProgress = require("./SetupProgress.queries.js");
+const backupDeviceTable = require("./BackupDevice.queries.js");
 
 module.exports = {
   transactionTable,
@@ -38,4 +39,5 @@ module.exports = {
   reports,
   settings,
   setupProgress,
+  backupDeviceTable,
 };

@@ -1,6 +1,6 @@
 # Backups on the household's devices, and restore in the app
 
-**Status: phase 1 built (2026-12-01); phases 2 to 5 to come.** Follows
+**Status: phases 1 and 2 built (2026-12-01); phases 3 to 5 to come.** Follows
 [backups and auto-updates](backups-and-auto-updates.md), which made the
 nightly backups. 
 
@@ -118,6 +118,16 @@ passphrase**, so a lost phone gives away nothing.
 - **Tests:** the keeping rule as a pure function with unit tests; a page
   test that a copy is written and reported (Playwright's Chromium has
   OPFS) and that turning it off deletes it.
+
+**As built (phase 2):** the copies are kept per install
+(`backups/<installID>/`, `appSettings.installID`, migration 034 with the
+devices table), so a device that opens a new, empty install after the
+server was lost keeps the old budget's copies: it only ever deletes copies
+of the install it is talking to, and Settings shows the others as "copies of
+another budget" (Save to a file, Delete these copies). Opening Settings >
+Backups, and changing the passphrase there, checks at once. The device list
+marks "this device". Display and updates' last-backup line moved here, and
+its section is now "Updates".
 
 ## Phase 3: restore in the app (about 1.5 days)
 

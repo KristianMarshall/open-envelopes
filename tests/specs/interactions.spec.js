@@ -8440,7 +8440,9 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });
 });
 
-test("Updates and backups in Settings > Display show what the updater and the backups reported", { tag: "@settings" }, async ({ page }) => {
+test("Settings shows what the updater and the backups reported: updates in Display, backups in Backups", { tag: "@settings" }, async ({ page }) => {
+  // Many page loads, and Update now waits for the dialog's polls
+  test.slow();
   // The files the updater and backup containers would write in the status folder
   const files = ["updater.json", "update.json", "backup.json", "backup-error.json"];
   const write = (name, data) => fs.writeFileSync(path.join(STATUS_DIR, name), JSON.stringify(data));
@@ -8458,9 +8460,14 @@ test("Updates and backups in Settings > Display show what the updater and the ba
     await page.goto("/settings/display");
     expect((await timeZoneSaved).request().postDataJSON()).toEqual({ timeZone: "UTC" });
 
-    const section = page.getByRole("region", { name: "Updates and backups" });
+    const section = page.getByRole("region", { name: "Updates", exact: true });
     await expect(section.getByText("Updated to 1.0.0 yesterday")).toBeVisible();
-    await expect(section.getByText("Last backup: today, 8:02 a.m. (23 kept in the budget's backups folder)")).toBeVisible();
+    await expect(section.getByText(/^Last backup/)).toHaveCount(0);
+    // The last backup shows in Settings > Backups
+    const serverBackups = page.getByRole("region", { name: "Backups on the server" });
+    await page.goto("/settings/backups");
+    await expect(serverBackups.getByText("Last backup: today, 8:02 a.m. (23 kept in the budget's backups folder)")).toBeVisible();
+    await page.goto("/settings/display");
 
     // AUTO_UPDATE is unset in the e2e backend: off until turned on, which
     // also sends the time zone, and update-settings tells the updater
@@ -8489,9 +8496,10 @@ test("Updates and backups in Settings > Display show what the updater and the ba
 
     // A failed backup newer than the last one shows a warning instead
     write("backup-error.json", { time: "2022-12-20T09:00:00Z", error: "mariadb-dump: Got error: 2002" });
-    await page.reload();
-    await expect(section.getByRole("alert")).toHaveText("The backup today, 9:00 a.m. failed: mariadb-dump: Got error: 2002");
-    await expect(section.getByText(/^Last backup/)).toHaveCount(0);
+    await page.goto("/settings/backups");
+    await expect(serverBackups.getByRole("alert")).toHaveText("The backup today, 9:00 a.m. failed: mariadb-dump: Got error: 2002");
+    await expect(serverBackups.getByText(/^Last backup/)).toHaveCount(0);
+    await page.goto("/settings/display");
 
     // An update that didn't start says the budget went back
     write("update.json", { time: "2022-12-20T08:05:00Z", from: "1.0.0", to: "1.1.0", result: "rolled-back", message: "" });
@@ -8548,11 +8556,13 @@ test("Updates and backups in Settings > Display show what the updater and the ba
   } finally {
     for (const name of files) fs.rmSync(path.join(STATUS_DIR, name), { force: true });
   }
-  // Without the updater and backups the section has only the update check
-  await page.reload();
+  // Without the updater and backups the section has only the update check,
+  // and Backups no last backup
+  await page.goto("/settings/display");
   await expect(page.getByLabel("Check for updates")).toBeChecked();
   await expect(page.getByLabel("Install updates automatically at night")).toHaveCount(0);
-  await expect(page.getByText(/^Last backup/)).toHaveCount(0);
+  await page.goto("/settings/backups");
+  await expect(page.getByRole("region", { name: "Backups on the server" }).getByText(/^Last backup/)).toHaveCount(0);
 });
 
 // The starter accounts and envelopes start with an emoji, which needs the
@@ -8593,6 +8603,52 @@ test("a passphrase is set in Settings > Backups, and a downloaded backup decrypt
   const plain = zlib.gunzipSync(await decryptBackup(encrypted, passphrase)).toString();
   expect(plain).toBe(`-- MariaDB dump of ${BACKUP_FILES[0].name}\n`);
   await expect(decryptBackup(encrypted, "not the passphrase")).rejects.toThrow(/Wrong passphrase/);
+});
+
+// Copies on this device (phase 2): with the passphrase set by the test
+// before, opening Settings > Backups copies the newest backup into the
+// browser's own storage and reports it; Save to a file gives the encrypted
+// copy, and turning copies off deletes them.
+test("this device keeps a copy of the newest backup, and turning it off deletes it", { tag: "@settings" }, async ({ page }) => {
+  const passphrase = "correct horse battery staple";
+  const [newest] = BACKUP_FILES;
+  await page.goto("/settings/backups");
+  const copies = page.getByRole("list", { name: "Copies on this device" });
+  await expect(copies.getByRole("listitem")).toHaveCount(1);
+  await expect(copies).toContainText("today, 3:02 a.m.");
+  // Earlier tests' browsers are other devices
+  const thisDevice = page.getByRole("region", { name: "Copies on devices" }).getByRole("listitem").filter({ hasText: "this device" });
+  await expect(thisDevice).toHaveText(
+    new RegExp(`^Chrome on \\w+ \\(${TEST_USER_EMAIL}\\) · this deviceNewest copy from today, 3:02 a.m. · 1 copy · checked today`),
+  );
+
+  // The copy is the encrypted file, in a folder for this install
+  const { installID } = await getJson(page, "backups");
+  const stored = await page.evaluate(async (folder) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("backups");
+    const names = [];
+    for await (const name of (await root.getDirectoryHandle(folder)).keys()) names.push(name);
+    return names;
+  }, installID);
+  expect(stored).toEqual([`${newest.name}.enc`]);
+
+  const downloadEvent = page.waitForEvent("download");
+  await copies.getByRole("button", { name: "Save the copy from today, 3:02 a.m. to a file" }).click();
+  const file = await downloadEvent;
+  expect(file.suggestedFilename()).toBe(`${newest.name}.enc`);
+  const plain = zlib.gunzipSync(await decryptBackup(fs.readFileSync(await file.path()), passphrase)).toString();
+  expect(plain).toBe(`-- MariaDB dump of ${newest.name}\n`);
+
+  await page.getByLabel("Keep copies on this device").uncheck();
+  await expect(copies).toBeHidden();
+  await expect(thisDevice).toContainText("No copies");
+  const left = await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("backups");
+    const names = [];
+    for await (const name of root.keys()) names.push(name);
+    return names;
+  });
+  expect(left).toEqual(["device.json"]);
 });
 
 test("names with an emoji are saved and shown as typed", { tag: "@getting-started" }, async ({ page }) => {
