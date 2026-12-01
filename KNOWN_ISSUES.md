@@ -52,6 +52,13 @@ edit cell's plain format is intended.
   Portainer stack on 2026-11-30; still to confirm that SWAG sends
   `X-Forwarded-For` (sign-in still works, and `req.ip` is the visitor's).
 
+- **A page whose code fails to load is blank, not the error page.** Seen in
+  the dev server (2026-12-01): an import of an icon that doesn't exist made
+  `import("../Pages/Portfolio")` reject, and the page stayed empty with no
+  error page and nothing in the console; the route's `lazy()` rejection
+  doesn't seem to reach its `errorElement`. The same may happen when a
+  chunk fails to download in production (a flaky network after an update).
+
 ## Display and accessibility
 
 - **The balances panel sometimes slides the wrong way on the Fold's inner

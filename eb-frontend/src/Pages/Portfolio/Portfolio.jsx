@@ -34,7 +34,7 @@ import {
 } from "@mui/material";
 import {
   AccountBalance,
-  PieChartOutline,
+  PieChartOutlined,
   Refresh,
   Settings,
   ShowChart,
@@ -461,7 +461,7 @@ export default function Portfolio() {
                   </Tooltip>
                   <Tooltip title="By holding">
                     <ToggleButton value aria-label="By holding">
-                      <PieChartOutline fontSize="small" />
+                      <PieChartOutlined fontSize="small" />
                     </ToggleButton>
                   </Tooltip>
                 </ToggleButtonGroup>
