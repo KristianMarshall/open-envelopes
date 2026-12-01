@@ -15,6 +15,8 @@ const {
   STORAGE_STATE,
   TEST_SETUP_CODE,
   STATUS_DIR,
+  BACKUPS_DIR,
+  BACKUP_FILES,
 } = require("./support/config.cjs");
 const { DEVICES } = require("./support/devices.cjs");
 
@@ -168,7 +170,7 @@ module.exports = defineConfig({
   webServer: [
     {
       // Starts a fresh in-memory MariaDB (replacing any left over from an
-      // interrupted run) and an empty status folder, then the backend, which
+      // interrupted run), an empty status folder and a backups folder, then the backend, which
       // only listens once the schema is set up. Playwright starts web servers
       // before globalSetup, so the container can't be started there.
       command:
@@ -176,6 +178,12 @@ module.exports = defineConfig({
         `docker run -d --rm --name ${MYSQL_CONTAINER} -p ${MYSQL_PORT}:3306 ` +
         `--tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=${MYSQL_PASSWORD} ${MYSQL_IMAGE} >/dev/null && ` +
         `rm -rf "${STATUS_DIR}" && mkdir -p "${STATUS_DIR}" && ` +
+        `rm -rf "${BACKUPS_DIR}" && mkdir -p "${BACKUPS_DIR}" && ` +
+        BACKUP_FILES.map(
+          ({ name, time }) =>
+            `printf -- '-- MariaDB dump of ${name}\\n' | gzip > "${BACKUPS_DIR}/${name}" && ` +
+            `touch -d "${time}" "${BACKUPS_DIR}/${name}" && `,
+        ).join("") +
         "exec node -r ../tests/support/fixed-clock.cjs index.js",
       cwd: BACKEND_DIR,
       url: `${backendUrl}/api/user`,
@@ -201,6 +209,8 @@ module.exports = defineConfig({
         // The status folder the backup and updater containers share with the
         // backend; empty (both report null) until a test writes their files
         STATUS_DIR,
+        // Settings > Backups' folder, with the made-up backups above
+        BACKUPS_DIR,
         ASSISTANT_RATE_LIMIT: "100000",
         // Lets the tests save a provider's key (32 bytes in base64; a test-only value)
         ASSISTANT_SECRET_KEY: "dGVzdC1hc3Npc3RhbnQtc2VjcmV0LWtleS0zMmJ5dGU=",

@@ -17,6 +17,7 @@ const assistantConversations = require("./AssistantConversations.route.js");
 const assistantMemory = require("./AssistantMemory.route.js");
 const assistantAttachments = require("./AssistantAttachments.route.js");
 const updates = require("./Updates.route.js");
+const backups = require("./Backups.route.js");
 const setupProgress = require("./SetupProgress.route.js");
 const { router: events } = require("./Events.route.js");
 
@@ -40,6 +41,7 @@ module.exports = {
   assistantMemory,
   assistantAttachments,
   updates,
+  backups,
   setupProgress,
   events,
 };

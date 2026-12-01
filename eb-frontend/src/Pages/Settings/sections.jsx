@@ -5,6 +5,7 @@
 // (eb-backend/Assistant/pageContext.js; a backend test checks it).
 import {
   AccountBalance,
+  Backup,
   Link as LinkIcon,
   Palette,
   People,
@@ -83,6 +84,13 @@ export const SETTINGS_GROUPS = [
         description: "Theme, row height, updates, backups",
         Icon: Palette,
         lazy: lazySection("DisplaySettings"),
+      },
+      {
+        path: "backups",
+        title: "Backups",
+        description: "The passphrase, and copies of the server's backups",
+        Icon: Backup,
+        lazy: lazySection("BackupSettings", "backupsLoader"),
       },
     ],
   },

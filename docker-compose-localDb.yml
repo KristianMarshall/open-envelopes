@@ -48,6 +48,9 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
       # Notes shared with the backup and updater services (the status volume)
       STATUS_DIR: /status
+      # The backup service's folder, read-only: Settings > Backups lists and
+      # sends (encrypted) its backups (docs/plans/device-backups.md)
+      BACKUPS_DIR: /backups
       # Automatic updates' default, the setup's answer ("1" is on)
       AUTO_UPDATE: ${AUTO_UPDATE:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
@@ -69,6 +72,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - status:/status
+      - ${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}:/backups:ro
     command: dumb-init yarn start
 
   # nginx serving the built app and passing /api/ (and the MCP paths) to

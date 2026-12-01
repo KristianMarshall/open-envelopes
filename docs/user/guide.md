@@ -327,7 +327,8 @@ Removing users and passkeys can't be undone.
 
 Settings is a list of sections in three groups: Budget (Budget Config, above,
 Accounts and Vendors), Household (Users and passkeys, below, and Connected
-apps) and This app (Assistant, below, and Display and updates). On a computer
+apps) and This app (Assistant, below, Display and updates, and Backups,
+below). On a computer
 the list sits beside the open section; on a phone Settings opens on the list,
 and the arrow at the top of a section goes back to it.
 
@@ -382,6 +383,26 @@ asks you to approve the connection. The section then lists
 the app and whether it reads or also changes the budget. **Revoke** ends its
 access (a token it already holds stops working within 10 minutes). Claude
 Code asks you before it makes a change, by its own permission settings.
+
+## Backups
+
+The server makes a backup of the budget every night and keeps them for a
+year (fewer as they get older). They live on the server, so a dead disk
+would take them with the budget. Settings > Backups lets you keep copies
+elsewhere.
+
+First, **Set a passphrase** for the household (at least 12 characters, and
+anyone in the household can change it). Every copy that leaves the server is
+encrypted with it, so a lost phone or a file left in a Downloads folder gives
+nothing away. **Write it down somewhere safe**: without it those copies can't
+be put back. The backups on the server itself don't need it.
+
+The section lists the server's backups, newest first; **Download** saves one
+to this device as an encrypted file (`.sql.gz.enc`). Someone with the
+passphrase can turn it back into the plain backup with
+`node scripts/decryptBackup.js <file>` in the app's `eb-backend` folder. A
+backup holds the whole budget, but not who is signed in: after a restore
+everyone signs in again with their passkeys.
 
 ## Users and passkeys
 

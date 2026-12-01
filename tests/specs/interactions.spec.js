@@ -13,7 +13,8 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const zlib = require("zlib");
-const { BACKEND_PORT, FRONTEND_PORT, STATUS_DIR, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STATUS_DIR, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { decryptBackup } = require("../../eb-backend/utils/backupCrypto");
 
 test.describe.configure({ mode: "serial" });
 
@@ -8558,6 +8559,42 @@ test("Updates and backups in Settings > Display show what the updater and the ba
 // tables' utf8mb4 (four-byte characters, and a variation selector in 🍽️).
 // An envelope and an account get one, are read back from the API and shown
 // by their pages, then get their names back.
+// Settings > Backups (docs/plans/device-backups.md): the household's
+// passphrase, then a backup downloaded encrypted with it. The backups are the
+// e2e backend's made-up ones (BACKUP_FILES).
+test("a passphrase is set in Settings > Backups, and a downloaded backup decrypts with it", { tag: "@settings" }, async ({ page }) => {
+  const passphrase = "correct horse battery staple";
+  await page.goto("/settings/backups");
+  const list = page.getByRole("region", { name: "Backups on the server" });
+  const download = list.getByRole("link", { name: /^Download the backup from/ }).first();
+  await expect(list.getByText("today, 3:02 a.m.")).toBeVisible();
+  await expect(list.getByText("yesterday, 10:10 p.m. (before 2.34.3)")).toBeVisible();
+  await expect(download).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("button", { name: "Set a passphrase" }).click();
+  const dialog = page.getByRole("dialog", { name: "Set a passphrase" });
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("too short");
+  await dialog.getByRole("button", { name: "Save passphrase" }).click();
+  await expect(dialog.getByText("The two don't match.")).toBeVisible();
+  await dialog.getByLabel("Passphrase", { exact: true }).fill(passphrase);
+  await dialog.getByLabel("Passphrase again").fill(passphrase);
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/backups/passphrase"));
+  await dialog.getByRole("button", { name: "Save passphrase" }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Change passphrase" })).toBeVisible();
+  await expect(page.getByText(/^Set today, /)).toBeVisible();
+
+  const downloadEvent = page.waitForEvent("download");
+  await download.click();
+  const file = await downloadEvent;
+  expect(file.suggestedFilename()).toBe(`${BACKUP_FILES[0].name}.enc`);
+  const encrypted = fs.readFileSync(await file.path());
+  const plain = zlib.gunzipSync(await decryptBackup(encrypted, passphrase)).toString();
+  expect(plain).toBe(`-- MariaDB dump of ${BACKUP_FILES[0].name}\n`);
+  await expect(decryptBackup(encrypted, "not the passphrase")).rejects.toThrow(/Wrong passphrase/);
+});
+
 test("names with an emoji are saved and shown as typed", { tag: "@getting-started" }, async ({ page }) => {
   const rename = (url, body) => page.request.patch(`/api/${url}`, { data: body });
   const envelope = (await getJson(page, "category")).find((row) => row.categoryID === 5);

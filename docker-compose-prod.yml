@@ -26,6 +26,9 @@ services:
       # Notes shared with the backup service (the status volume), for
       # Settings > Display's "Last backup"
       STATUS_DIR: /status
+      # prod-backup's folder, read-only: Settings > Backups lists and sends
+      # (encrypted) its backups (docs/plans/device-backups.md)
+      BACKUPS_DIR: /backups
       # Automatic updates' default; prod has no updater, so it stays off
       AUTO_UPDATE: ${AUTO_UPDATE:-}
       # Budget assistant (AGENTS.md, "Budget assistant")
@@ -45,6 +48,7 @@ services:
       - ${BACKEND_PORT}:${BACKEND_PORT}
     volumes:
       - status:/status
+      - ${BACKUP_DIR:-prod_backups}:/backups:ro
     command: dumb-init yarn start
     # Healthy once /api/health answers, which needs the database; failures in
     # the first 10 minutes (updating the data) don't count. Portainer shows it.

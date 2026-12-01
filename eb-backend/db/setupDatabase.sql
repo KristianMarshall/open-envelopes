@@ -201,6 +201,9 @@ CREATE TABLE appSettings (
 	setupSkipped	VARCHAR(200)	NULL,
 	appInstalledAt	DATETIME	NULL,
 	assistantWebSearch	BOOLEAN	NOT NULL	DEFAULT 1,
+	backupKeySalt	VARBINARY(16)	NULL,
+	backupKey		VARBINARY(32)	NULL,
+	backupKeySetAt	DATETIME	NULL,
 	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
 );
 

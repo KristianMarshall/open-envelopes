@@ -38,6 +38,7 @@ const SETTINGS_SECTIONS = {
   "connected-apps": { title: "Connected apps" },
   assistant: { title: "Assistant", section: "The budget assistant" },
   display: { title: "Display and updates" },
+  backups: { title: "Backups", section: "Backups" },
 };
 
 const pageSchema = z.strictObject({

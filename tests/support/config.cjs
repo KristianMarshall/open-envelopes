@@ -39,4 +39,13 @@ module.exports = {
   // The e2e backend's STATUS_DIR (gitignored), emptied at each start: tests
   // write the backup and updater containers' files into it and remove them
   STATUS_DIR: path.join(__dirname, "..", `.status${SUFFIX}`),
+  // The e2e backend's BACKUPS_DIR (gitignored), made at each start with two
+  // made-up backups for Settings > Backups (BACKUP_FILES)
+  BACKUPS_DIR: path.join(__dirname, "..", `.backups${SUFFIX}`),
+  // (the browsers' zone is UTC, so they show as 3:02 a.m. today and 10:10
+  // p.m. yesterday)
+  BACKUP_FILES: [
+    { name: "budget-2022-12-20-0302.sql.gz", time: "2022-12-20T03:02:00Z" },
+    { name: "budget-2022-12-19-2210-before-2.34.3.sql.gz", time: "2022-12-19T22:10:00Z" },
+  ],
 };

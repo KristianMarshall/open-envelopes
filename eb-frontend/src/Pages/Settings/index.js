@@ -89,6 +89,10 @@ export async function assistantLoader() {
   return { ...providers, memory, webSearch: assistant.webSearch };
 }
 
+export async function backupsLoader() {
+  return fetchWrapper({ url: "backups" });
+}
+
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
@@ -96,3 +100,4 @@ export { DisplaySettings } from "./DisplaySettings";
 export { ConnectedApps } from "./ConnectedApps";
 export { UserSettings } from "./UserSettings";
 export { AssistantSettings } from "./AssistantSettings";
+export { BackupSettings } from "./BackupSettings";

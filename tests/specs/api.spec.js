@@ -7,7 +7,7 @@
 // the same database. What needs the UI, or data made by earlier tests, belongs
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
-const { BACKEND_PORT, FRONTEND_PORT, STORAGE_STATE, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STORAGE_STATE, TEST_USER_EMAIL } = require("../support/config.cjs");
 
 async function getJson(request, path) {
   const response = await request.get(`/api/${path}`);
@@ -412,6 +412,51 @@ test("Update now is refused without an updater, and without a session", { tag: "
   const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
   expect((await anonymous.post("/api/updates/install")).status()).toBe(401);
   await anonymous.dispose();
+});
+
+// Settings > Backups (docs/plans/device-backups.md). The e2e backend's
+// BACKUPS_DIR holds two made-up backups (BACKUP_FILES); no passphrase is set
+// until the interactions tests set one.
+test.describe("backups", { tag: "@settings" }, () => {
+  test("lists the server's backups, newest first, and sends none before a passphrase is set", async ({ request }) => {
+    const answer = await getJson(request, "backups");
+    expect(answer).toMatchObject({ available: true, passphraseSetAt: null });
+    expect(answer.backups.map(({ name, time }) => ({ name, time: new Date(time).toISOString() }))).toEqual(
+      BACKUP_FILES.map(({ name, time }) => ({ name, time: new Date(time).toISOString() })),
+    );
+    for (const backup of answer.backups) expect(backup.size).toBeGreaterThan(0);
+    await expectRefused(await request.get(`/api/backups/file/${BACKUP_FILES[0].name}`), /Set a passphrase/, "no passphrase");
+  });
+
+  test("sends only names from the backups folder", async ({ request }) => {
+    for (const name of [
+      "..%2F..%2Fpackage.json",
+      "budget-2022-12-20-0302.sql",
+      "budget-2022-12-21-0302.sql.gz",
+      ".budget-2022-12-20-0302.sql.gz.partial",
+      "%2Fetc%2Fpasswd",
+    ]) {
+      const response = await request.get(`/api/backups/file/${name}`);
+      expect(response.status(), name).toBe(404);
+    }
+  });
+
+  test("refuses a passphrase that is too short or isn't text, and sets nothing", async ({ request }) => {
+    const put = (passphrase) => send(request, "PUT", "backups/passphrase", { passphrase });
+    await expectRefused(await put("too short"), /at least 12 characters/, "short");
+    await expectRefused(await put("x".repeat(201)), /at most 200 characters/, "long");
+    await expectRefused(await put(123456789012345), /must be text/, "a number");
+    await expectRefused(await send(request, "PUT", "backups/passphrase", {}), /must be text/, "missing");
+    expect((await getJson(request, "backups")).passphraseSetAt).toBeNull();
+  });
+
+  test("answers nothing without a session", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
+    expect((await anonymous.get("/api/backups")).status()).toBe(401);
+    expect((await anonymous.get(`/api/backups/file/${BACKUP_FILES[0].name}`)).status()).toBe(401);
+    expect((await anonymous.put("/api/backups/passphrase", { data: { passphrase: "a long passphrase here" } })).status()).toBe(401);
+    await anonymous.dispose();
+  });
 });
 
 test("the health check answers without a session and makes none", { tag: "@layout" }, async ({ playwright }) => {

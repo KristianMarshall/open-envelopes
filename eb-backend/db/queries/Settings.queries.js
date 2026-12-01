@@ -29,6 +29,27 @@ function updateAppSettings(changes) {
   );
 }
 
+/**
+ * The key that encrypts backups leaving the server
+ * (docs/plans/device-backups.md): { salt, key, setAt }, or null before the
+ * household set a passphrase. Never sent to a browser.
+ */
+async function getBackupKey() {
+  const [row] = await querySql(
+    `SELECT backupKeySalt, backupKey, backupKeySetAt FROM appSettings WHERE appSettingsID = 1;`,
+  );
+  if (!row?.backupKey) return null;
+  return { salt: row.backupKeySalt, key: row.backupKey, setAt: row.backupKeySetAt };
+}
+
+/** Saves a new backup key (utils/backupCrypto.js's newKey) */
+function setBackupKey({ salt, key }) {
+  return querySql(
+    `UPDATE appSettings SET backupKeySalt = ?, backupKey = ?, backupKeySetAt = NOW() WHERE appSettingsID = 1;`,
+    [salt, key],
+  );
+}
+
 function getTimeOptions() {
   const query = `SELECT * FROM timeOptions ORDER BY timeOpLength ASC;`;
   return querySql(query);
@@ -37,5 +58,7 @@ function getTimeOptions() {
 module.exports = {
   getAppSettings,
   updateAppSettings,
+  getBackupKey,
+  setBackupKey,
   getTimeOptions,
 };

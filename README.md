@@ -309,6 +309,12 @@ backup holds your whole budget, so keep it as private as the budget itself.
 Sign-ins aren't in it, so after a restore everyone signs in again (passkeys
 keep working).
 
+**Settings > Backups** lists the backups and downloads one to the device
+you're using, encrypted with a passphrase the household sets there (write it
+down: without it those copies can't be put back). To turn a downloaded file
+back into a plain backup, in a copy of this repository: `cd eb-backend`, then
+`node scripts/decryptBackup.js budget-2026-11-27-0302.sql.gz.enc`.
+
 #### Restore a backup
 
 This replaces everything in the budget with a backup (the budget as it is

@@ -1,8 +1,8 @@
 # Backups on the household's devices, and restore in the app
 
-**Status: plan, not started (2026-12-01).** Follows
+**Status: phase 1 built (2026-12-01); phases 2 to 5 to come.** Follows
 [backups and auto-updates](backups-and-auto-updates.md), which made the
-nightly backups. Waiting for the open questions at the end.
+nightly backups. 
 
 ## The problem
 
@@ -67,13 +67,16 @@ passphrase**, so a lost phone gives away nothing.
 - **The backend reads the backups:** the compose files mount the backups
   folder into the backend read-only (`...:/backups:ro`) and set
   `BACKUPS_DIR: /backups`; unset, the feature is off and Settings says
-  why. Read-only, so a compromised backend can't delete them. Prod: the
+  why. Read-only, so a compromised backend can't delete them.
+  **As built:** the answer is `{ available, passphraseSetAt, backups }`
+  (each `{ name, size, time }`); a name is checked before the passphrase, so
+  any other name is a 404 either way. Prod: the
   `prod_backups` volume or `BACKUP_DIR`, the same as `prod-backup`'s.
 - **Routes** (`Routes/Backups.route.js`, behind the sign-in gate):
   - `GET /api/backups` answers `{ available, passphraseSet, backups: [{ file,
     time, size }] }`, newest first, only names matching `backup.sh`'s
     pattern.
-  - `GET /api/backups/:file` sends that backup encrypted, as an attachment
+  - `GET /api/backups/file/:name` sends that backup encrypted, as an attachment
     (`.enc`). 400 without a passphrase, 404 for a name not in the list (no
     paths: the name must match the pattern exactly).
   - `PUT /api/backups/passphrase { passphrase }` sets or changes it.
@@ -82,6 +85,8 @@ passphrase**, so a lost phone gives away nothing.
   "write it down" and a confirm field), the last backup (moved here from
   Display and updates, which keeps a link), the server's backups with
   Download. Plus the user guide and the assistant's `SETTINGS_SECTIONS`.
+  **As built:** Display and updates keeps its last-backup line (moving it
+  would change that page's snapshots for nothing); Backups lists them all.
 - **Tests:** unit tests for the crypto and the name check; API refusals
   (no passphrase, a path in the name, a short passphrase); the e2e backend
   gets a `tests/.backups` folder with one made-up backup.
@@ -218,9 +223,7 @@ About 4.5 days; phases 1 to 3 are the complete backup-and-recovery loop,
 
 ## Open questions
 
-1. **Downloads from Settings encrypted too?** Recommended: yes (one format
-   to restore from; a downloaded file sits in a Downloads folder). Device
-   copies are encrypted either way.
+1. ~~Downloads from Settings encrypted too?~~ Yes (decided 2026-12-01).
 2. **Prod:** does Portainer restart `prod-backend` when it exits? If not,
    add `restart: unless-stopped` (the user is checking).
 
