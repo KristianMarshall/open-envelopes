@@ -1,0 +1,60 @@
+// Restoring a backup from the app (docs/plans/device-backups.md, phase 3):
+// sending an encrypted file, and waiting while the backend hands it to the
+// backup container, which replaces the database, and restarts. Used by
+// Settings > Backups' RestoreDialog and the fresh install's
+// RestoreOnSetup. A restore signs everyone out (backups hold no sessions),
+// so the wait reads the public GET /api/restore-status with plain fetch.
+import { apiUrl } from "../utils/api";
+import { tabId } from "../utils/tabId";
+
+const WAIT_EVERY_MS = 3000;
+const WAIT_LIMIT_MS = 20 * 60 * 1000;
+
+/**
+ * POSTs an encrypted backup (a File or Blob) to an API path, with its
+ * passphrase and any other headers (URI-encoded, since headers are Latin-1).
+ * Throws an Error with the server's message.
+ */
+export async function sendBackupFile(path, file, passphrase, headers = {}) {
+  const response = await fetch(apiUrl(path), {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "x-tab-id": tabId,
+      "x-backup-passphrase": encodeURIComponent(passphrase),
+      ...headers,
+    },
+    body: file,
+  });
+  if (response.ok) return;
+  if (response.status === 413) throw new Error("The file is larger than the server accepts.");
+  let message = `The restore was refused (${response.status}).`;
+  try {
+    message = (await response.json()).error || message;
+  } catch {
+    // Not JSON: a proxy's page
+  }
+  throw new Error(message);
+}
+
+/**
+ * Waits until the restore ends: "restored" (the backend restarted with the
+ * backup), "failed" (the budget is as it was) or "unknown" (no answer in 20
+ * minutes). The backend is down for a moment while it restarts, so failed
+ * requests just mean "not yet".
+ */
+export async function waitForRestore() {
+  const started = Date.now();
+  while (Date.now() - started < WAIT_LIMIT_MS) {
+    await new Promise((resolve) => setTimeout(resolve, WAIT_EVERY_MS));
+    try {
+      const response = await fetch(apiUrl("restore-status"), { cache: "no-store" });
+      const { state } = await response.json();
+      if (state === "restored" || state === "failed") return state;
+    } catch {
+      // Restarting
+    }
+  }
+  return "unknown";
+}

@@ -12,6 +12,8 @@ const { connectionInfo } = require("./db/db.js");
 
 const authRoute = require("./Routes/Auth.route.js");
 const { router: healthRoute } = require("./Routes/Health.route.js");
+const { router: restoreStatusRoute } = require("./Routes/RestoreStatus.route.js");
+const { initRestore, restoreGate } = require("./Services/restore.service.js");
 const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
 const { checkForUpdate } = require("./Services/updateCheck.service.js");
 
@@ -45,6 +47,10 @@ app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(helmet());
 // Docker's health check: before the rate limiter and the session
 app.use(healthRoute);
+// While a backup is being restored, only its status answers (the database,
+// sessions included, is being replaced; docs/plans/device-backups.md)
+app.use(restoreStatusRoute);
+app.use(restoreGate);
 app.use(rateLimiter);
 
 // JSON only: form posts (urlencoded, multipart) are what another site can send
@@ -132,6 +138,8 @@ app.use(function (req, res) {
 });
 
 async function startServer() {
+  // A restore the backup container is still working on closes the API again
+  await initRestore();
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
   await startMcp(mcp);

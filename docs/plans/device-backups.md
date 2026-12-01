@@ -1,6 +1,6 @@
 # Backups on the household's devices, and restore in the app
 
-**Status: phases 1 and 2 built (2026-12-01); phases 3 to 5 to come.** Follows
+**Status: phases 1 to 3 built (2026-12-01); phases 4 and 5 to come.** Follows
 [backups and auto-updates](backups-and-auto-updates.md), which made the
 nightly backups. 
 
@@ -172,6 +172,51 @@ client, the database and the status volume.
   it writes, the 503) with the e2e status folder; `backup.sh`'s part
   against a real Docker as before (a restore that works, one that fails
   and is put back); the whole flow by hand on the dev site.
+
+**As built (phase 3):** as planned, with these differences.
+- Restore works from three places in Settings > Backups: a server backup
+  (`POST /api/backups/restore/server { name, passphrase }`, the passphrase
+  checked against the household's key), a copy on this device, or a file
+  (`POST /api/backups/restore`, the encrypted bytes, the passphrase in
+  `x-backup-passphrase`). The fresh install's is `POST /api/register/restore`
+  (`x-setup-code` too).
+- The request is answered through the status folder: `restore-request.json`
+  (`{ time, by }`) beside `restore/incoming.sql.gz`, and `restore.json`
+  (`{ time, request, result, error }`, `request` naming the request it
+  answers). The backend gives up after 15 minutes without an answer.
+- The page waits on a public `GET /api/restore-status` (`idle`, `restoring`,
+  `restored` for 10 minutes after the restart, `failed`): the restore replaces
+  the sessions, so it can't be signed in.
+- No warning about another address before restoring (the backup's address
+  isn't known until it is loaded); the restored screen on a fresh install
+  shows the reset-link command instead (`scripts/resetLink.js`).
+- The frontend's nginx takes uploads up to 110 MB on `/api/` (it allowed 1 MB,
+  which also cut assistant attachments over 1 MB).
+- Also in this round: **Check now** for updates in Settings > Display
+  (`POST /api/updates/check`).
+- Tested: `backup.sh`'s side against a real Docker (a restore that works,
+  one whose SQL fails and puts the budget back, a damaged file); the
+  backend's side in e2e up to the hand-over, with the test answering as the
+  backup container (a restore that works restarts the backend).
+
+## Before this reaches master: changes to the user's own stacks
+
+The user's dev and prod stacks (Portainer, SWAG, an outside database) need
+these; a self-hosted install from the README gets them from its compose file.
+1. **The backend reads the backups folder:** a read-only mount of what
+   `prod-backup` mounts at `/backups` (`${BACKUP_DIR:-prod_backups}:/backups:ro`)
+   and `BACKUPS_DIR: /backups`, if the stack's compose isn't the repository's.
+   Settings > Backups says "can't see the server's backups folder" without it.
+2. **`restart: unless-stopped` on the backend:** a restore ends it so the
+   migrations run on the restored data.
+3. **The `prod-backup` database user needs every right on the budget's
+   database** for a restore (it drops and recreates it): today it has
+   SELECT, SHOW VIEW, TRIGGER, LOCK TABLES and SHOW CREATE ROUTINE.
+4. **SWAG's upload limit:** a restore uploads the encrypted backup (about
+   1.1 MB): check the site's config has no `client_max_body_size` below
+   that.
+5. Optional: `BACKUP_DIR` in the stack, so the backups are a server folder
+   rather than the `prod_backups` volume.
 
 ## Phase 4: in the background (spike, about half a day)
 

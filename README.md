@@ -319,8 +319,16 @@ back into a plain backup, in a copy of this repository: `cd eb-backend`, then
 
 #### Restore a backup
 
-This replaces everything in the budget with a backup (the budget as it is
-now is backed up first). In the budget's folder, add `restore` and the
+The easiest way is in the app: **Settings > Backups** restores one of the
+server's backups, a copy kept on your phone or computer, or a downloaded
+file, with the household's passphrase. A new install's first screen has
+**Restore a backup instead**, for when the old server is gone. If the new
+server has another address, passkeys made at the old one don't work there:
+run `docker compose exec backend node scripts/resetLink.js "<your name>"` in
+the budget's folder for a one-time link that makes a new one.
+
+From the command line, this replaces everything in the budget with a backup
+(the budget as it is now is backed up first). In the budget's folder, add `restore` and the
 file's name to the Quick start's command:
 
 ```bash

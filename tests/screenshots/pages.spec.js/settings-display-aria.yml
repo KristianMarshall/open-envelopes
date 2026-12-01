@@ -38,6 +38,7 @@
     - switch "Check for updates" [checked]
     - text: Check for updates
     - paragraph: Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
+    - button "Check now"
   - region "Saved layouts":
     - heading "Saved layouts" [level=3]
     - paragraph: Tables remember their columns and charts their switches, on this device only. Tick the ones to put back to their defaults.

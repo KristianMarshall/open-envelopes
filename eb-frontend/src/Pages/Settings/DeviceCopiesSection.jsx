@@ -29,8 +29,8 @@ import { whenText } from "./updatesText";
 
 // Settings > Backups' copies on devices (docs/plans/device-backups.md, phase
 // 2): this device's copies (Backups/deviceCopies.js) with its switch, Copy
-// now and Save to a file, then every device that reported copies (GET
-// /api/backups' `devices`).
+// now, Save to a file and Restore (`onRestore`, the page's RestoreDialog),
+// then every device that reported copies (GET /api/backups' `devices`).
 
 // Saves a copy through a link to its bytes, as a download does
 async function saveToFile(installID, name) {
@@ -201,22 +201,27 @@ export function DeviceCopiesSections({
   );
 }
 
-function CopyRow({ installID, name, time, onError }) {
+function CopyRow({ installID, name, time, onError, onRestore }) {
   const when = time ? whenText(time) : name;
   return (
     <ListItem
       disableGutters
+      sx={{ pr: 24 }}
       secondaryAction={
-        <Button
-          aria-label={`Save the copy from ${when} to a file`}
-          onClick={() =>
-            saveToFile(installID, name).catch((saveError) =>
-              onError(saveError.message),
-            )
-          }
-        >
-          Save to a file
-        </Button>
+        <Stack direction="row">
+          <Button
+            aria-label={`Save the copy from ${when} to a file`}
+            onClick={() => saveToFile(installID, name).catch((saveError) => onError(saveError.message))}
+          >
+            Save to a file
+          </Button>
+          <Button
+            aria-label={`Restore the copy from ${when}`}
+            onClick={() => onRestore({ kind: "device", installID, name, when })}
+          >
+            Restore
+          </Button>
+        </Stack>
       }
     >
       <ListItemText primary={when} />

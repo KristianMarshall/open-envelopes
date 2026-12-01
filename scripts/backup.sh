@@ -3,7 +3,8 @@
 # Runs in the backup image (backup/Dockerfile: MariaDB's image, which has
 # mariadb-dump), as the compose files' backup service:
 #
-#   backup.sh loop            every hour, a backup when the newest is a day old
+#   backup.sh loop            every hour, a backup when the newest is a day old;
+#                             every 10 seconds, a restore the app asked for
 #   backup.sh now [label]     one backup at once; update.sh uses before-<version>
 #   backup.sh restore <file>  replaces the database with a backup (restore.sh)
 #
@@ -13,7 +14,14 @@
 # weeks, then the newest of each month for 12 months, and before-* ones for
 # 90 days.
 # Each result goes to /status (backup.json, or backup-error.json), which the
-# app shows in Settings > Display.
+# app shows in Settings > Backups.
+#
+# A restore from the app (docs/plans/device-backups.md, phase 3): the backend
+# writes /status/restore/incoming.sql.gz, then /status/restore-request.json
+# ({ "time": ... }). The loop makes a before-restore backup, loads the file
+# (putting the before-restore one back if that fails) and answers in
+# /status/restore.json ({ time, request, result: restored | failed, error }),
+# which the backend waits for.
 #
 # The database comes from MYSQL_HOST, MYSQL_PORT, MYSQL_USER and
 # MYSQL_DATABASE; the password from MYSQL_PWD, which the MariaDB tools read
@@ -28,6 +36,8 @@ DATABASE=${MYSQL_DATABASE:-envelopebudget}
 # The client checks the server's certificate by default, and the database's
 # own self-signed one fails that (it's in the stack or on the LAN)
 connection=(-h "${MYSQL_HOST:-mysql}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-root}" --skip-ssl-verify-server-cert)
+RESTORE_REQUEST=$STATUS/restore-request.json
+RESTORE_FILE=$STATUS/restore/incoming.sql.gz
 # Sign-in cookies, MCP tokens and the OAuth signing key: anyone with a copy
 # of a backup could use them, so only these tables' structure is kept
 SECRET_TABLES=(sessions oauthStore)
@@ -89,7 +99,8 @@ expired() {
   done
 }
 
-# Makes one backup: backup_now [label]
+# Makes one backup: backup_now [label]; its name is left in LAST_BACKUP
+LAST_BACKUP=
 backup_now() {
   local label=${1:-} name tmp error kept owner table
   export TZ
@@ -106,6 +117,7 @@ backup_now() {
           && { [ ${#secret[@]} -eq 0 ] || mariadb-dump "${connection[@]}" --no-data "$DATABASE" "${secret[@]}"; }
       } | gzip > "$tmp"; } 2>&1 ); then
     mv "$tmp" "$BACKUPS/$name"
+    LAST_BACKUP=$name
     # Files made here belong to root; give them to the folder's owner
     owner=$(stat -c %u:%g "$BACKUPS")
     chown "$owner" "$BACKUPS/$name" 2>/dev/null || true
@@ -123,30 +135,75 @@ backup_now() {
   fi
 }
 
+# Replaces the database with a .sql.gz file: load_dump <path>
+load_dump() {
+  mariadb "${connection[@]}" -e "DROP DATABASE IF EXISTS \`$DATABASE\`; CREATE DATABASE \`$DATABASE\`" \
+    && gunzip -c "$1" | mariadb "${connection[@]}" "$DATABASE"
+}
+
 # Replaces the database with a backup: restore <file in /backups>
 restore() {
   local file=${1##*/}
   [ -f "$BACKUPS/$file" ] || { echo "No backup named $file in the backups folder." >&2; exit 1; }
   gzip -t "$BACKUPS/$file" || { echo "$file is damaged (gzip -t failed)." >&2; exit 1; }
   echo "Restoring $file..."
-  mariadb "${connection[@]}" -e "DROP DATABASE IF EXISTS \`$DATABASE\`; CREATE DATABASE \`$DATABASE\`"
-  gunzip -c "$BACKUPS/$file" | mariadb "${connection[@]}" "$DATABASE"
+  load_dump "$BACKUPS/$file"
   echo "Restored."
+}
+
+# Answers the app's restore request: restore_answer <request time> <result> [error]
+restore_answer() {
+  local error
+  error=$(printf '%s' "${3:-}" | json_text)
+  write_status restore.json "{\"time\":\"$(now_utc)\",\"request\":\"$1\",\"result\":\"$2\",\"error\":\"$error\"}"
+  rm -f "$RESTORE_REQUEST" "$RESTORE_FILE"
+  echo "Restore from the app: $2${3:+ ($3)}"
+}
+
+# The restore the app asked for (restore-request.json beside the file)
+restore_request() {
+  local request error
+  request=$(sed -n 's/.*"time" *: *"\([0-9TZ:.-]*\)".*/\1/p' "$RESTORE_REQUEST" | head -n 1)
+  if ! [[ $request =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$ ]]; then
+    rm -f "$RESTORE_REQUEST" "$RESTORE_FILE"
+    return
+  fi
+  if ! gzip -t "$RESTORE_FILE" 2>/dev/null; then
+    restore_answer "$request" failed "The file to restore is missing or damaged."
+    return
+  fi
+  echo "Restoring a backup the app sent; backing up the budget as it is now first."
+  if ! backup_now before-restore; then
+    restore_answer "$request" failed "The backup of the budget as it is now failed, so nothing was restored."
+    return
+  fi
+  if error=$(load_dump "$RESTORE_FILE" 2>&1); then
+    restore_answer "$request" restored
+  elif load_dump "$BACKUPS/$LAST_BACKUP" >/dev/null 2>&1; then
+    restore_answer "$request" failed "${error:-Loading the backup failed}. The budget is as it was."
+  else
+    restore_answer "$request" failed "${error:-Loading the backup failed}, and putting the budget back failed too: restore $LAST_BACKUP by hand (README, Restore a backup)."
+  fi
 }
 
 case "${1:-}" in
   loop)
-    echo "Backups go to the backups folder; checking every hour."
+    echo "Backups go to the backups folder; checking every hour, and for restores from the app every 10 seconds."
+    next_check=0
     while true; do
-      if ! database_ready; then
-        sleep 60
-        continue
+      [ -f "$RESTORE_REQUEST" ] && { restore_request || true; }
+      if (( $(date +%s) >= next_check )); then
+        if database_ready; then
+          # A backup when none of the last 24 hours exists
+          if [ -z "$(find "$BACKUPS" -maxdepth 1 -name 'budget-*.sql.gz' -mmin -1440 | head -n 1)" ]; then
+            backup_now || true
+          fi
+          next_check=$(( $(date +%s) + 3600 ))
+        else
+          next_check=$(( $(date +%s) + 60 ))
+        fi
       fi
-      # A backup when none of the last 24 hours exists
-      if [ -z "$(find "$BACKUPS" -maxdepth 1 -name 'budget-*.sql.gz' -mmin -1440 | head -n 1)" ]; then
-        backup_now || true
-      fi
-      sleep 3600
+      sleep 10
     done
     ;;
   now)

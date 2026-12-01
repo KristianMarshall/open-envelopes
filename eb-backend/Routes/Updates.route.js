@@ -9,7 +9,8 @@
 // PATCH { enabled?, autoUpdate?, timeZone? } saves the install's settings for
 // everyone and rewrites the status folder's update-settings. POST /install
 // (Update now; docs/features/update-now-and-reload.md) asks the updater
-// container to install the newest version at once.
+// container to install the newest version at once. POST /check (Settings'
+// Check now) asks GitHub at once and answers like GET.
 const express = require("express");
 const router = express.Router();
 const { settings } = require("../db/queries");
@@ -20,6 +21,7 @@ const { toBoolean } = require("../utils/common");
 const { isTimeZone, statusSections, installProblem } = require("../utils/statusFiles");
 const {
   checkForUpdate,
+  checkNow,
   latestVersion,
   saveUpdateSettings,
   requestInstall,
@@ -71,6 +73,16 @@ router
       res.json(await updatesAnswer());
     }),
   );
+
+router.post(
+  "/updates/check",
+  asyncHandler(async (req, res) => {
+    if (!(await settings.getAppSettings()).updateCheck) throw new ApiError(400, "Turn on Check for updates first.");
+    const error = await checkNow();
+    if (error) throw new ApiError(502, `GitHub didn't answer (${error}). Try again later.`);
+    res.json(await updatesAnswer());
+  }),
+);
 
 router.post(
   "/updates/install",

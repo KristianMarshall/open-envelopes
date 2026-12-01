@@ -8,6 +8,8 @@
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
 const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STORAGE_STATE, TEST_USER_EMAIL } = require("../support/config.cjs");
+const zlib = require("zlib");
+const { newKey, encryptBackup } = require("../../eb-backend/utils/backupCrypto");
 
 async function getJson(request, path) {
   const response = await request.get(`/api/${path}`);
@@ -461,12 +463,48 @@ test.describe("backups", { tag: "@settings" }, () => {
     expect((await getJson(request, "backups")).devices).toEqual([]);
   });
 
+  // Restores (phase 3): every request here is refused before anything is
+  // handed to the backup container, so the API stays open
+  test("refuses a restore that isn't an encrypted backup of this app, or without its passphrase", async ({ request }) => {
+    const restore = (data, passphrase = "a long passphrase here") =>
+      request.post("/api/backups/restore", {
+        headers: { "Content-Type": "application/octet-stream", "x-backup-passphrase": encodeURIComponent(passphrase) },
+        data,
+      });
+    await expectRefused(await restore(Buffer.alloc(0)), /Choose a backup file/, "empty");
+    await expectRefused(await restore(Buffer.from("budget")), /isn't an encrypted backup/, "not encrypted");
+    const passphrase = "correct horse battery staple";
+    const notADump = encryptBackup(zlib.gzipSync("hello"), await newKey(passphrase));
+    await expectRefused(await restore(notADump, passphrase), /isn't a backup of this app/, "not a dump");
+    await expectRefused(await restore(notADump, "the wrong passphrase"), /Wrong passphrase/, "wrong passphrase");
+    await expectRefused(await restore(notADump, ""), /Type the passphrase/, "no passphrase");
+    // One of the server's own needs the household's passphrase, not set yet here
+    await expectRefused(
+      await send(request, "POST", "backups/restore/server", { name: BACKUP_FILES[0].name, passphrase }),
+      /Set a passphrase/,
+      "server backup",
+    );
+    // The fresh install's restore is closed once someone has registered
+    const setupRestore = await request.post("/api/register/restore", {
+      headers: { "Content-Type": "application/octet-stream", "x-backup-passphrase": passphrase },
+      data: notADump,
+    });
+    expect(setupRestore.status()).toBe(401);
+    expect(await getJson(request, "restore-status")).toEqual({ state: "idle" });
+  });
+
   test("answers nothing without a session", async ({ playwright }) => {
     const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
     expect((await anonymous.get("/api/backups")).status()).toBe(401);
     expect((await anonymous.get(`/api/backups/file/${BACKUP_FILES[0].name}`)).status()).toBe(401);
     expect((await anonymous.put("/api/backups/passphrase", { data: { passphrase: "a long passphrase here" } })).status()).toBe(401);
     expect((await anonymous.post("/api/backups/devices", { data: {} })).status()).toBe(401);
+    expect((await anonymous.post("/api/backups/restore", { data: {} })).status()).toBe(401);
+    expect((await anonymous.post("/api/backups/restore/server", { data: {} })).status()).toBe(401);
+    // Where a restore is: public, since a restore signs everyone out
+    const status = await anonymous.get("/api/restore-status");
+    expect(status.status()).toBe(200);
+    expect(await status.json()).toEqual({ state: "idle" });
     await anonymous.dispose();
   });
 });

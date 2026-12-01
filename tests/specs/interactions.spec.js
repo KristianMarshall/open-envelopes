@@ -8368,11 +8368,19 @@ test("update checks are turned off and on in Settings > Display", { tag: "@setti
   expect((await turnedOff).ok()).toBe(true);
   expect(await getJson(page, "updates")).toMatchObject({ enabled: false, latest: null });
   await expect(check).not.toBeChecked();
+  // Check now needs the check on
+  await expect(page.getByRole("button", { name: "Check now" })).toBeDisabled();
   // Back on for the tests that follow
   const turnedOn = patched();
   await check.check();
   expect((await turnedOn).ok()).toBe(true);
   await expect(check).toBeChecked();
+
+  // Check now asks at once; the mock's newest, 1.0.0, is older than the app
+  const checked = page.waitForResponse((response) => response.url().endsWith("/api/updates/check"));
+  await page.getByRole("button", { name: "Check now" }).click();
+  expect((await checked).ok()).toBe(true);
+  await expect(page.getByRole("status").filter({ hasText: "newest version" })).toHaveText(/^You have the newest version \(\d+\.\d+\.\d+\)\.$/);
 });
 
 // The user's colours (Settings > Display and updates): saved to the account,
@@ -8649,6 +8657,68 @@ test("this device keeps a copy of the newest backup, and turning it off deletes 
     return names;
   });
   expect(left).toEqual(["device.json"]);
+});
+
+// Restore (phase 3), up to the hand-over: the backend writes the backup and
+// the request into the status folder and closes the API, and the test plays
+// the backup container, answering that the restore failed (a restore that
+// works restarts the backend, which the e2e run can't). The backup.sh side is
+// checked against a real Docker (docs/plans/device-backups.md).
+test.describe("restoring a backup in Settings > Backups", { tag: "@settings" }, () => {
+  // While the restore runs, the API answers 503; the wrong passphrase is a 400
+  test.use({ allowedProblems: /HTTP 503|status of 503|HTTP 400: POST .*restore\/server|status of 400 .*restore\/server/ });
+
+  test("hands the backup to the backup service, which says it failed", async ({ page }) => {
+    test.slow();
+    const passphrase = "correct horse battery staple";
+    const [newest] = BACKUP_FILES;
+    const statusFile = (name) => path.join(STATUS_DIR, name);
+    await page.goto("/settings/backups");
+    await page.getByRole("button", { name: "Restore the backup from today, 3:02 a.m." }).click();
+    const dialog = page.getByRole("dialog", { name: "Restore a backup" });
+    await expect(dialog).toContainText("replaces the whole budget with the backup from today, 3:02 a.m.");
+    await dialog.getByLabel("Passphrase").fill("not the passphrase");
+    await expect(dialog.getByRole("button", { name: "Restore" })).toBeDisabled();
+    await dialog.getByLabel('Type "restore" to go ahead').fill("restore");
+    await dialog.getByRole("button", { name: "Restore" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(/Wrong passphrase\.$/);
+
+    await dialog.getByLabel("Passphrase").fill(passphrase);
+    await dialog.getByRole("button", { name: "Restore" }).click();
+    await expect(dialog.getByRole("status")).toContainText("Restoring…");
+    // The backup, unpacked by the backend, and the request beside it
+    const request = JSON.parse(fs.readFileSync(statusFile("restore-request.json"), "utf8"));
+    expect(request).toEqual({ time: expect.any(String), by: TEST_USER_EMAIL });
+    expect(zlib.gunzipSync(fs.readFileSync(statusFile("restore/incoming.sql.gz"))).toString()).toBe(
+      `-- MariaDB dump of ${newest.name}\n`,
+    );
+    // Closed meanwhile, except for the restore's status
+    expect((await page.request.get(`http://localhost:${BACKEND_PORT}/api/backups`)).status()).toBe(503);
+    expect(await (await page.request.get(`http://localhost:${BACKEND_PORT}/api/restore-status`)).json()).toEqual({
+      state: "restoring",
+    });
+
+    // The backup container's answer
+    fs.writeFileSync(
+      statusFile("restore.json"),
+      // Dated on the test's day, as the browser's clock is
+      JSON.stringify({ time: "2022-12-20T15:00:00Z", request: request.time, result: "failed", error: "ERROR 1064 at line 2" }),
+    );
+    fs.rmSync(statusFile("restore-request.json"));
+    fs.rmSync(statusFile("restore/incoming.sql.gz"));
+    try {
+      await expect(dialog.getByRole("status")).toContainText("The restore didn't work, and the budget is as it was", {
+        timeout: 15_000,
+      });
+      await dialog.getByRole("button", { name: "Reload the app" }).click();
+      await page.goto("/settings/backups");
+      await expect(page.getByRole("region", { name: "Backups on the server" }).getByRole("alert")).toHaveText(
+        "The restore today, 3:00 p.m. didn't work, and the budget stayed as it was: ERROR 1064 at line 2",
+      );
+    } finally {
+      fs.rmSync(statusFile("restore.json"), { force: true });
+    }
+  });
 });
 
 test("names with an emoji are saved and shown as typed", { tag: "@getting-started" }, async ({ page }) => {

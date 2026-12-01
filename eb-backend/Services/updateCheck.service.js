@@ -23,6 +23,8 @@ const HOUR = 60 * 60 * 1000;
 
 let latest = null;
 let timer = null;
+// Why the last check failed, or null when it worked
+let lastError = null;
 // { version, since }: the Update now request, since an ISO time
 let installRequest = null;
 
@@ -54,12 +56,20 @@ async function checkForUpdate() {
   }
   try {
     latest = await fetchLatest();
+    lastError = null;
   } catch (error) {
+    lastError = error.message;
     console.warn(`Update check failed: ${error.message}`);
   }
   timer = setTimeout(() => checkForUpdate().catch(console.error), HOUR);
   timer.unref();
   await saveUpdateSettings();
+}
+
+/** Settings' Check now: checks at once (and starts the hourly wait again); the error when GitHub didn't answer, else null */
+async function checkNow() {
+  await checkForUpdate();
+  return lastError;
 }
 
 /** Writes the settings, the newest version and an Update now request to the status folder's update-settings */
@@ -100,4 +110,4 @@ function latestVersion() {
   return latest;
 }
 
-module.exports = { checkForUpdate, latestVersion, saveUpdateSettings, requestInstall, installing };
+module.exports = { checkForUpdate, checkNow, latestVersion, saveUpdateSettings, requestInstall, installing };

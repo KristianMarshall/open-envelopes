@@ -1,6 +1,7 @@
 // The public routes of signing in (mounted before the /api gate): passkey
 // sign-in, the first account's registration (only while no user exists), the
-// invite and reset links of Settings > Users (the /link page) and logging out. Each ceremony is two requests, options then verify, with its
+// invite and reset links of Settings > Users (the /link page), restoring a
+// backup on a fresh install, and logging out. Each ceremony is two requests, options then verify, with its
 // challenge kept in the session in between (Services/passkey.service.js).
 const express = require("express");
 const router = express.Router();
@@ -13,6 +14,7 @@ const passkeys = require("../Services/passkey.service");
 const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
 const { setupCodeMatches } = require("../utils/setupCode");
 const { closeUserStreams } = require("./Events.route");
+const { MAX_BACKUP_BYTES, restoreEncrypted } = require("../Services/restore.service");
 
 require("../Services/passport.service").initPassport();
 
@@ -22,7 +24,7 @@ const LINK = "pendingPasskeyLink";
 // When set, the first account's registration needs it (utils/setupCode.js)
 const SETUP_CODE = process.env.SETUP_CODE || null;
 
-router.use(["/api/login/passkey", "/api/register/passkey", "/api/link"], authRateLimiter);
+router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/link"], authRateLimiter);
 
 /** The email or username a form sent: trimmed text; 400 when empty */
 function userEmailFrom(body) {
@@ -74,6 +76,31 @@ router.get(
   asyncHandler(async (req, res) => {
     const open = await userTable.isRegistrationOpen();
     res.json({ open, needsCode: open && SETUP_CODE !== null });
+  }),
+);
+
+// A fresh install's first screen can restore a backup instead of creating an
+// account (docs/plans/device-backups.md, phase 3): only while nobody has
+// registered, and behind the setup code like registration. The file is an
+// encrypted backup (Settings > Backups), with its passphrase in
+// x-backup-passphrase and the code in x-setup-code, both URI-encoded.
+router.post(
+  "/api/register/restore",
+  express.raw({ type: "application/octet-stream", limit: MAX_BACKUP_BYTES }),
+  asyncHandler(async (req, res) => {
+    if (!(await userTable.isRegistrationOpen()))
+      throw new ApiError(401, "This budget is set up already. Restore from Settings > Backups.");
+    const header = (name) => {
+      try {
+        return decodeURIComponent(req.get(name) ?? "");
+      } catch {
+        throw new ApiError(400, "Invalid header.");
+      }
+    };
+    if (SETUP_CODE !== null && !setupCodeMatches(header("x-setup-code"), SETUP_CODE))
+      throw new ApiError(401, "Wrong setup code. It's in the .env file as SETUP_CODE.");
+    await restoreEncrypted(req.body, header("x-backup-passphrase"), "the setup screen");
+    res.status(202).json({ state: "restoring" });
   }),
 );
 

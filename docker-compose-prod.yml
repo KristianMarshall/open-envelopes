@@ -2,6 +2,9 @@ services:
   # Setup node container
   prod-backend:
     build: ./eb-backend
+    # Also brings it back after a restore from Settings > Backups, which ends
+    # the backend so the migrations run on the restored data
+    restart: unless-stopped
     expose:
       - ${BACKEND_PORT}
     environment:

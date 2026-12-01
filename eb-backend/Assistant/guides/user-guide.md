@@ -362,8 +362,9 @@ width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so the Fold's two screens don't overwrite each other.
 Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
-selected**. **Updates** turns the check for new versions on or off and, on
-an install that has them, automatic updates at night. There, or in the box the version in the top bar
+selected**. **Updates** turns the check for new versions on or off (the
+server asks every hour; **Check now** asks at once) and, on an install that
+has them, automatic updates at night. There, or in the box the version in the top bar
 opens when a new one is out, **Update now** installs it at once: the budget
 is unavailable for a few minutes, a backup is made first, and the page
 reloads by itself when it's done. After any update, a message at the bottom
@@ -416,6 +417,19 @@ passphrase can turn it back into the plain backup with
 `node scripts/decryptBackup.js <file>` in the app's `eb-backend` folder. A
 backup holds the whole budget, but not who is signed in: after a restore
 everyone signs in again with their passkeys.
+
+**Restore** puts a backup back: one of the server's, a copy on this device,
+or a file (**Restore from a file…**). It asks for the passphrase and for
+"restore" to be typed, makes a backup of the budget as it is now first (so a
+restore can be undone the same way), and takes a minute or two; everyone is
+signed out and signs in again with their passkey. If loading the backup
+fails, the budget stays as it was and the section says why. On a new
+install, the first screen has **Restore a backup instead**, for a file saved
+from Settings > Backups (it needs the setup code, like creating the first
+account). Passkeys only work at the address they were made at: restored
+onto a server with another address, run
+`docker compose exec backend node scripts/resetLink.js "<your name>"` on it
+for a link that makes a new passkey.
 
 ## Users and passkeys
 

@@ -143,3 +143,41 @@ test("signing in on the /login page goes to the Dashboard", { tag: "@login" }, a
   await expect(dashboardHeading(page)).toBeVisible();
   await savePasskey(authenticator);
 });
+
+// A fresh install can restore a backup instead of creating the first account
+// (docs/plans/device-backups.md, phase 3). Registration is closed in the e2e
+// run, so the backend's answers are faked: registration open with a setup
+// code, the restore accepted, and the restore finished.
+test("a fresh install restores a backup instead of creating an account", { tag: "@login" }, async ({ page }) => {
+  await addVirtualAuthenticator(page);
+  await page.route("**/api/register/open", (route) => route.fulfill({ json: { open: true, needsCode: true } }));
+  let sent;
+  await page.route("**/api/register/restore", (route) => {
+    sent = route.request();
+    route.fulfill({ status: 202, json: { state: "restoring" } });
+  });
+  await page.route("**/api/restore-status", (route) => route.fulfill({ json: { state: "restored" } }));
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Set up Envelope Budget" })).toBeVisible();
+  await page.getByRole("button", { name: "Restore a backup instead" }).click();
+  await expect(page.getByRole("heading", { name: "Restore a backup" })).toBeVisible();
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter the setup code.");
+  await page.getByLabel("Setup code").fill("K7QM-3XPD-9TWA");
+  await page.getByLabel("Backup file").setInputFiles({
+    name: "budget-2022-12-20-0302.sql.gz.enc",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("EBBACKUP1 made-up"),
+  });
+  await page.getByLabel("Passphrase").fill("correct horse battery staple");
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Restored" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("docker compose exec backend node scripts/resetLink.js")).toBeVisible();
+  const headers = sent.headers();
+  expect(headers["x-setup-code"]).toBe("K7QM-3XPD-9TWA");
+  expect(decodeURIComponent(headers["x-backup-passphrase"])).toBe("correct horse battery staple");
+  expect(headers["content-type"]).toBe("application/octet-stream");
+  expect(sent.postDataBuffer().toString()).toBe("EBBACKUP1 made-up");
+});

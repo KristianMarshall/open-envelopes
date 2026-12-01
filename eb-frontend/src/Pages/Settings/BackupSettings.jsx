@@ -20,17 +20,21 @@ import { routeIds } from "../../Routes/routes";
 import { backupFailureText, backupText, whenText } from "./updatesText";
 import { backupLabel, sizeText } from "./backupsText";
 import { DeviceCopiesSections } from "./DeviceCopiesSection";
+import RestoreDialog from "./RestoreDialog";
 
 // Settings > Backups (docs/plans/device-backups.md): the household's
 // passphrase, which encrypts every copy of a backup that leaves the server,
 // the copies on this device and on the household's others
-// (DeviceCopiesSection.jsx), and the server's backups with Download. The
-// loader is GET /api/backups (backupsLoader in index.js).
+// (DeviceCopiesSection.jsx), and the server's backups with Download; each
+// backup, copy or a file can be restored (RestoreDialog.jsx). The loader is
+// GET /api/backups (backupsLoader in index.js).
 const MIN_PASSPHRASE = 12;
 
 export function BackupSettings() {
-  const { available, passphraseSetAt, installID, backups, devices } = useLoaderData();
+  const { available, passphraseSetAt, installID, backups, devices, lastRestore } = useLoaderData();
   const [dialogOpen, setDialogOpen] = useState(false);
+  // What to restore while the restore dialog is open: { kind, name, when, installID }
+  const [restoring, setRestoring] = useState(null);
   // What the backup service last reported (the main loader's GET /api/updates)
   const lastBackup = useRouteLoaderData(routeIds.main)?.updates?.backup ?? null;
 
@@ -60,13 +64,20 @@ export function BackupSettings() {
         </div>
       </Stack>
 
-      <DeviceCopiesSections installID={installID} passphraseSetAt={passphraseSetAt} backups={backups} devices={devices} />
+      <DeviceCopiesSections
+        installID={installID}
+        passphraseSetAt={passphraseSetAt}
+        backups={backups}
+        devices={devices}
+        onRestore={setRestoring}
+      />
 
       <Stack spacing={1} component="section" aria-label="Backups on the server">
         <Typography variant="h6" component="h3">
           Backups on the server
         </Typography>
         {lastBackup && <LastBackup backup={lastBackup} />}
+        {lastRestore && <LastRestore restore={lastRestore} />}
         {!available ? (
           <Alert severity="info">
             The app can&apos;t see the server&apos;s backups folder. It needs the backups folder mounted
@@ -77,13 +88,22 @@ export function BackupSettings() {
         ) : (
           <List dense disablePadding>
             {backups.map((backup) => (
-              <BackupRow key={backup.name} backup={backup} canDownload={Boolean(passphraseSetAt)} />
+              <BackupRow
+                key={backup.name}
+                backup={backup}
+                hasPassphrase={Boolean(passphraseSetAt)}
+                onRestore={setRestoring}
+              />
             ))}
           </List>
         )}
+        <div>
+          <Button onClick={() => setRestoring({ kind: "file" })}>Restore from a file…</Button>
+        </div>
       </Stack>
 
       {dialogOpen && <PassphraseDialog changing={Boolean(passphraseSetAt)} onClose={() => setDialogOpen(false)} />}
+      {restoring && <RestoreDialog source={restoring} onClose={() => setRestoring(null)} />}
     </Stack>
   );
 }
@@ -94,22 +114,43 @@ function LastBackup({ backup }) {
   return <Typography>{backupText(backup)}</Typography>;
 }
 
-function BackupRow({ backup, canDownload }) {
+// The backup container's answer to the last restore from the app
+function LastRestore({ restore }) {
+  const when = whenText(restore.time);
+  if (restore.result === "restored") return <Typography>A backup was restored {when}.</Typography>;
+  return (
+    <Alert severity="warning">
+      The restore {when} didn&apos;t work, and the budget stayed as it was: {restore.error}
+    </Alert>
+  );
+}
+
+function BackupRow({ backup, hasPassphrase, onRestore }) {
   const when = whenText(backup.time);
   const label = backupLabel(backup.name);
   return (
     <ListItem
       disableGutters
+      sx={{ pr: 22 }}
       secondaryAction={
-        <Button
-          component="a"
-          nativeButton={false}
-          href={apiUrl(`backups/file/${encodeURIComponent(backup.name)}`)}
-          disabled={!canDownload}
-          aria-label={`Download the backup from ${when}`}
-        >
-          Download
-        </Button>
+        <Stack direction="row">
+          <Button
+            component="a"
+            nativeButton={false}
+            href={apiUrl(`backups/file/${encodeURIComponent(backup.name)}`)}
+            disabled={!hasPassphrase}
+            aria-label={`Download the backup from ${when}`}
+          >
+            Download
+          </Button>
+          <Button
+            disabled={!hasPassphrase}
+            aria-label={`Restore the backup from ${when}`}
+            onClick={() => onRestore({ kind: "server", name: backup.name, when })}
+          >
+            Restore
+          </Button>
+        </Stack>
       }
     >
       <ListItemText

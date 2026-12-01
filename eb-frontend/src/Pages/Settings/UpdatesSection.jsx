@@ -1,8 +1,9 @@
 // The "Updates" section of Settings > Display, saved for the whole install
 // (GET/PATCH /api/updates, read by the main loader): the hourly update check,
 // automatic updates at night (only while the updater container reports),
-// Update now (InstallUpdateDialog.jsx, while the updater reports and a newer
-// version is out) and what the last update did. The lines' text is in
+// Check now (POST /api/updates/check), Update now (InstallUpdateDialog.jsx,
+// while the updater reports and a newer version is out) and what the last
+// update did. The lines' text is in
 // updatesText.js; the last backup is in Settings > Backups.
 import { Alert, Box, Button, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
 import { useState } from "react";
@@ -55,6 +56,48 @@ function SettingSwitch({ label, saved, disabled, bodyFor, children }) {
   );
 }
 
+// Asks GitHub at once instead of waiting for the hourly check, and says what it found
+function CheckNow({ enabled, latest }) {
+  const revalidator = useRevalidator();
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function check() {
+    setChecking(true);
+    setError(null);
+    try {
+      await fetchWrapper({ method: "POST", url: "updates/check" });
+      await revalidator.revalidate();
+      setChecked(true);
+    } catch (checkError) {
+      setError(checkError.message);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <Stack spacing={0.5}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+        <Box>
+          <Button variant="outlined" size="small" onClick={check} disabled={!enabled} loading={checking}>
+            Check now
+          </Button>
+        </Box>
+        {checked && !error && (
+          <Typography variant="body2" role="status">
+            {isNewerVersion(latest, packageInfo.version)
+              ? `Version ${latest} is out.`
+              : `You have the newest version (${packageInfo.version}).`}
+          </Typography>
+        )}
+      </Stack>
+      {error && <Alert severity="error">{error}</Alert>}
+    </Stack>
+  );
+}
+
 function LastUpdate({ last }) {
   const text = lastUpdateText(last);
   if (!text) return null;
@@ -99,6 +142,7 @@ export default function UpdatesSection() {
         Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a
         dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
       </SettingSwitch>
+      <CheckNow enabled={enabled} latest={updates?.latest ?? null} />
       {autoUpdate && (
         <SettingSwitch
           label="Install updates automatically at night"

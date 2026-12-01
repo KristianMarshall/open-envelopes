@@ -1,14 +1,16 @@
 // The sign-in screen, as a modal: MainLayout opens it for any 401 (closing
 // revalidates the page the user was on), and the /login route shows it alone
 // (signing in goes to the Dashboard). While no account exists it shows the
-// first account's registration instead (PasskeySetup).
+// first account's registration instead (PasskeySetup), or restoring a backup
+// (RestoreOnSetup).
 import { useCallback, useEffect, useState } from "react";
-import { Avatar, Box, Modal, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Button, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { fetchWrapper } from "../../utils/api";
 import SignInForm from "./SignInForm";
 import PasskeySetup from "./PasskeySetup";
+import RestoreOnSetup from "./RestoreOnSetup";
 import { createPasskey } from "./passkeyCeremonies";
 import { rememberSignInName } from "./lastSignInName";
 import { setupCodeFromHash } from "./setupCodeLink";
@@ -39,6 +41,8 @@ export default function Login({ open = true, setOpen }) {
   // The setup code from the link setup prints (#setup=...), read once
   const location = useLocation();
   const [linkCode] = useState(() => setupCodeFromHash(location.hash));
+  // A fresh install can restore a backup instead of creating an account
+  const [restoring, setRestoring] = useState(false);
 
   // Takes the code out of the address bar (and so out of a bookmark)
   useEffect(() => {
@@ -78,16 +82,23 @@ export default function Login({ open = true, setOpen }) {
   return (
     <Modal slotProps={{ backdrop: { sx: { backdropFilter: "blur(4px)" } } }} open={open}>
       <Box sx={style}>
-        {registration === "open" ? (
-          <PasskeySetup
-            title="Set up Envelope Budget"
-            intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users and passkeys."
-            askCode={needsCode}
-            initialCode={linkCode}
-            askName
-            lastStep="Your budget opens with a short checklist to get you started."
-            onCreate={registerFirstAccount}
-          />
+        {registration === "open" && restoring ? (
+          <RestoreOnSetup askCode={needsCode} initialCode={linkCode} onBack={() => setRestoring(false)} />
+        ) : registration === "open" ? (
+          <>
+            <PasskeySetup
+              title="Set up Envelope Budget"
+              intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users and passkeys."
+              askCode={needsCode}
+              initialCode={linkCode}
+              askName
+              lastStep="Your budget opens with a short checklist to get you started."
+              onCreate={registerFirstAccount}
+            />
+            <Button fullWidth sx={{ mt: 1 }} onClick={() => setRestoring(true)}>
+              Restore a backup instead
+            </Button>
+          </>
         ) : (
           <Stack sx={{ alignItems: "center", gap: 2 }}>
             <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
