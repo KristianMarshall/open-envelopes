@@ -21,6 +21,9 @@
   - link "Investment accounts":
     - /url: /settings/accounts
   - heading "Value" [level=6]
+  - group "Chart series":
+    - button "By account" [pressed]
+    - button "By holding"
   - group "Chart style":
     - button "Stacked" [pressed]
     - button "Lines"
@@ -38,10 +41,14 @@
   - paragraph: $8,942.91
   - list:
     - listitem:
-      - paragraph: XEQT.TO
+      - paragraph:
+        - link "XEQT.TO":
+          - /url: /portfolio?holding=1
       - paragraph: 67.7%
     - listitem:
-      - paragraph: AAPL
+      - paragraph:
+        - link "AAPL":
+          - /url: /portfolio?holding=2
       - paragraph: 12.3%
     - listitem:
       - paragraph: Cash
@@ -65,7 +72,10 @@
     - rowgroup:
       - row "XEQT.TO iShares Core Equity ETF Portfolio TFSA 150 $24.10 $24.2252 -0.31% $3,633.78 $18.78 +0.52% Set a closing price":
         - gridcell "XEQT.TO iShares Core Equity ETF Portfolio":
-          - paragraph: XEQT.TO iShares Core Equity ETF Portfolio
+          - paragraph:
+            - link "XEQT.TO":
+              - /url: /portfolio?holding=1
+            - text: iShares Core Equity ETF Portfolio
         - gridcell "TFSA"
         - gridcell "150"
         - gridcell "$24.10"
@@ -78,7 +88,10 @@
           - button "Set a closing price"
       - row "XEQT.TO iShares Core Equity ETF Portfolio RRSP 100 $23.5495 $24.2252 -0.30% $2,422.52 $67.57 +2.87% Set a closing price":
         - gridcell "XEQT.TO iShares Core Equity ETF Portfolio":
-          - paragraph: XEQT.TO iShares Core Equity ETF Portfolio
+          - paragraph:
+            - link "XEQT.TO":
+              - /url: /portfolio?holding=1
+            - text: iShares Core Equity ETF Portfolio
         - gridcell "RRSP"
         - gridcell "100"
         - gridcell "$23.5495"
@@ -91,7 +104,10 @@
           - button "Set a closing price"
       - row "AAPL Apple Inc. TFSA 6 US$155.00 US$133.3278 +0.16% $1,096.81 -$130.19 -10.61% Set a closing price":
         - gridcell "AAPL Apple Inc.":
-          - paragraph: AAPL Apple Inc.
+          - paragraph:
+            - link "AAPL":
+              - /url: /portfolio?holding=2
+            - text: Apple Inc.
         - gridcell "TFSA"
         - gridcell "6"
         - gridcell "US$155.00"
@@ -138,4 +154,4 @@
       - gridcell "-$43.84"
       - gridcell
       - gridcell
-  - paragraph: Values and gains are in CAD. A price or average cost is in the security's currency.
+  - paragraph: Values and gains are in CAD. A price or average cost is in the security's currency. A holding's name opens its chart.

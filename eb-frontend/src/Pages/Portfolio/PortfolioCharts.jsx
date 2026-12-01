@@ -252,12 +252,15 @@ export function ValueChart({
       slotProps={{
         legend: {
           direction: "horizontal",
-          onItemClick: (_event, item) => {
-            const securityID = series.find(
-              (entry) => entry.key === item.seriesId,
-            )?.securityID;
-            if (securityID != null) onOpenHolding(securityID);
-          },
+          // Only holdings open something (the items are then buttons)
+          ...(series.some((item) => item.securityID != null) && {
+            onItemClick: (_event, item) => {
+              const securityID = series.find(
+                (entry) => entry.key === item.seriesId,
+              )?.securityID;
+              if (securityID != null) onOpenHolding(securityID);
+            },
+          }),
         },
       }}
       brushConfig={{ enabled: true }}
