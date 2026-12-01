@@ -208,23 +208,21 @@ client, the database and the status volume.
 About 4.5 days; phases 1 to 3 are the complete backup-and-recovery loop,
 4 and 5 can wait.
 
-## Open questions (recommended answer first)
+## Decisions (2026-12-01)
 
-1. **Downloads from Settings encrypted too?** Yes: one format to restore
-   from, and a downloaded file sits in a Downloads folder. Or plain, for a
-   file you can open without the app.
-2. **Copies kept per device:** 3 (newest, a week older, a month older). Or
-   only the newest (less storage, no way back past a bad day).
-3. **Device copies on by default** once the passphrase is set, with a switch
-   per device to turn them off. Or off until turned on per device.
-4. **Who can restore:** any member, with the passphrase. Or only the person
-   who set the passphrase.
-5. **Restoring onto another address:** the reset-link script. Or also keep
-   the person restoring signed in by letting them add a passkey to a
-   restored user during the restore (more work, and a way around
-   passkeys).
-6. **Prod:** add `restart: unless-stopped` to `prod-backend` so a restore
-   can restart it (Portainer may already restart it; worth checking).
+- **Copies per device:** 3 (the newest, one a week older, one a month older).
+- **Device copies:** on by default once a passphrase is set, with a switch
+  per device to turn them off.
+- **Who can restore:** any member, with the passphrase.
+- **Restoring onto another address:** the reset-link script.
+
+## Open questions
+
+1. **Downloads from Settings encrypted too?** Recommended: yes (one format
+   to restore from; a downloaded file sits in a Downloads folder). Device
+   copies are encrypted either way.
+2. **Prod:** does Portainer restart `prod-backend` when it exits? If not,
+   add `restart: unless-stopped` (the user is checking).
 
 [opfs]: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
 [pbs]: https://developer.chrome.com/docs/capabilities/periodic-background-sync

@@ -10,6 +10,7 @@ Last updated 2026-12-01 (v2.34.3). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
+- **A clear message when the server can't be reached** (small): a request that never reaches the backend (Docker Desktop stopped, the server off, no network) shows the browser's "Failed to fetch". Say instead that the app can't reach its server and what to check (is the server or Docker running, is this device online), in the snackbar, the sign-in screen and a page that fails to load.
 - **Prod: check `TRUST_PROXY_HOPS=2` works** (set in the prod Portainer stack on 2026-11-30): sign-in still works and the rate limit is per visitor, which needs SWAG to send `X-Forwarded-For` (KNOWN_ISSUES, "Behind a second proxy").
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 
