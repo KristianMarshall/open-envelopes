@@ -83,15 +83,13 @@ edit cell's plain format is intended.
   with that date's offset" expects `-05:00` (Toronto) and fails on a UTC
   machine (a cloud container, 2026-11-27). Fix: set `TZ` for Vitest
   (`process.env.TZ` in its config, or `TZ=America/Toronto` in the script).
-- **"is deleted with its balance moved, and undo and redo move it back and
-  forth" checks too early** (Budget Config undo, `interactions.spec.js`).
-  Its second Undo waits only for the POST that restores the envelope, then
-  reads the transfers, but the step deletes the moved balance's transfer
-  with a second request after that POST (`deleteMoved` in
-  `Undo/resources/category.js`), so the transfer can still be there. It
-  failed twice in a row in a cloud container (2026-11-27); the first Undo in
-  the same test waits for the "Undid" alert and passes. Fix: wait for the
-  alert (or the DELETE of `envelope-transfer`) before reading.
+- **"dragging the fill handle fills several columns down" sometimes stops a
+  row short** (bulk edit, `interactions.spec.js`). In a cloud container
+  (2026-12-02) it failed in 2 of 6 runs of the `interactions` project: the
+  drag filled two of the three rows below (two PATCHes, not three), with the
+  pointer over the third. It passed in the other runs, with and without the
+  tests before it, so it looks like a timing problem of `dragFill`'s mouse
+  moves rather than of the app. Not yet reproduced on a desktop.
 - **The seeded accounts have no starting balance.** `tests/fixtures/seed.sql`
   inserts accounts without a `startTransactionID`, so Settings > Accounts
   shows a blank Starting Balance for each (not an app bug). Setting one would
