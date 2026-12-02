@@ -362,3 +362,10 @@ your data to any other MariaDB or MySQL database.
 Running the backend and frontend without Docker, the tests, and how the code
 is organized: [AGENTS.md](AGENTS.md). The `.env.example` files in
 `eb-backend/` and `eb-frontend/` list their settings.
+
+## Licence
+
+The app is free software under the [GNU Affero General Public License,
+version 3](LICENSE) (AGPL-3.0): you may use it, change it and run it for
+yourself or others. If you run a changed copy for other people over a
+network, you must offer them its source code under the same licence.
