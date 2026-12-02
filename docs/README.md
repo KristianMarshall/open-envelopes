@@ -36,6 +36,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 ## Plans
 
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
+- [When the server can't be reached](plans/server-unreachable.md): plan; a clear message, this device's backup copies without the server, and the live updates' stream reconnecting.
 
 ## Archive
 
