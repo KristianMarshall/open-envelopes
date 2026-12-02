@@ -33,12 +33,12 @@
 You're already trying it. What it needs:
 
 - The dev stack points at `docker-compose-prod.yml`, with dev's own stack
-  variables (its database name, `CORS_ORIGIN`, `VITE_APP_PORT`,
+  variables (its database name, `CORS_ORIGIN`, `FRONTEND_PORT`,
   `BACKEND_PORT`, `BACKUP_DIR`).
 - Two stacks from one file on one Docker host don't collide: Compose prefixes
   containers, networks and volumes with the stack's name, so dev's
   `prod_backups` and `status` volumes are its own. Only host ports and host
-  folders are shared, so dev needs its own `VITE_APP_PORT`, `BACKEND_PORT`
+  folders are shared, so dev needs its own `FRONTEND_PORT`, `BACKEND_PORT`
   and `BACKUP_DIR` (or none, for the volume).
 - **Then `docker-compose.yml` is deleted**, with its mentions (AGENTS.md's
   "add a variable to all three", the health-checks and backups docs,
@@ -100,7 +100,10 @@ your two stacks' sake.
 - Both stacks' compose path: `docker-compose-server.yml` (phase 2).
 - If the services are renamed: anything that names `prod-frontend` or
   `prod-backend` (SWAG's config, a Portainer webhook, a script).
-- Dev's own `VITE_APP_PORT`, `BACKEND_PORT` and `BACKUP_DIR` (phase 1).
+- Dev's own `FRONTEND_PORT`, `BACKEND_PORT` and `BACKUP_DIR` (phase 1). The
+  prod file publishes the frontend on `FRONTEND_PORT`, where the old dev file
+  used `VITE_APP_PORT`: a stack moved over without it gets a random port, and
+  the proxy answers 502 (seen on dev, 2026-12-02).
 - Plus the device-backups checklist (`docs/plans/device-backups.md`, "Before
   this reaches master"), which applies to both stacks once dev runs the same
   file.
