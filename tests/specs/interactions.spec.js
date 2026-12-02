@@ -5335,8 +5335,11 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
 
       // The new transfer is the one undone next
       await undoEnvelope(page, "Undo", "POST");
+      // The step deletes the transfer after the envelope's POST: wait for it to end
+      await expect(page.getByRole("alert")).toHaveText("Undid: delete envelope");
       expect(await balanceTransfers()).toHaveLength(0);
       await undoEnvelope(page, "Redo", "DELETE");
+      await expect(page.getByRole("alert")).toHaveText("Redid: delete envelope");
       expect(await available()).toBe(before);
 
       // Remove the transfers for the tests that follow (the envelope stays, deleted)
