@@ -1,6 +1,6 @@
 # When the server can't be reached
 
-**Status: plan (2026-12-02), questions answered; waiting for a go.**
+**Status: shipped (v2.39.0).** How it works now is in AGENTS.md ("When the server can't be reached"); "As built" at the end says where it differs from this plan.
 
 ## The problem
 
@@ -210,3 +210,19 @@ The answers to the questions below:
 3. **Copies on the screen.**
    - **(Recommended)** Every copy this device holds, grouped by budget.
    - Only the newest copy of the current budget.
+
+## As built (v2.39.0)
+
+- **Reconnecting the stream:** it is tried again after any failure but a 401,
+  not only when the server can't be reached: during a restore the backend
+  answers 503 itself, and the stream should come back after it.
+- **The root error page** (`<Error root />` on the main, `/login` and `/link`
+  routes) always brings its own theme now, so other errors on opening the
+  app are in the app's colours too.
+- **`fetchWrapper` and the backend's own 503** (a restore under way): its
+  message now reaches the snackbar; it showed "503: " before.
+- **The finding** (EventSource gives up on a proxy's 502) is from the
+  standard; the e2e test "the live updates come back after a proxy's 502"
+  shows the reopening, not the old behaviour.
+- **Checked by hand:** nothing yet. Stop the dev stack's backend with the
+  installed app open on the Fold, then start it again.

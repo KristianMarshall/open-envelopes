@@ -1,5 +1,5 @@
 // MainLayout's notice while the live updates' stream has been down for a
-// while (docs/plans/server-unreachable.md, phase 3): the server is likely gone,
+// while (docs/features/server-unreachable.md, phase 3): the server is likely gone,
 // so saves will fail until it's back. It sits at the top of the page and
 // stays under the top bar as the page scrolls; it goes when the stream
 // reopens.

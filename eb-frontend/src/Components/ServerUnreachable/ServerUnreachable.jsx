@@ -1,4 +1,4 @@
-// "Can't reach the server" (docs/plans/server-unreachable.md): shown in place
+// "Can't reach the server" (docs/features/server-unreachable.md): shown in place
 // of a page whose data can't be fetched (Pages/Error/Error.jsx, also on
 // opening the app) and of the sign-in form (Login.jsx). It says what to
 // check, comes back by itself once GET /api/health answers, and lists this

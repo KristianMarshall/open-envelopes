@@ -651,7 +651,7 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
   ).toBeHidden();
 });
 
-// "Can't reach the server" (docs/plans/server-unreachable.md): requests that
+// "Can't reach the server" (docs/features/server-unreachable.md): requests that
 // get no answer, or a proxy's page, instead of the backend's. Chromium logs
 // each failed request, and the stream's, as a console error.
 test.describe("when the server can't be reached", { tag: "@layout" }, () => {

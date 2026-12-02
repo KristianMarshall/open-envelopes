@@ -120,7 +120,7 @@ export default function MainLayout() {
   // restarts) is opened again by bumping `streamAttempt`, after
   // reconnectDelay(failed tries in a row); while it has been down for
   // STREAM_DOWN_NOTICE_AFTER, `streamDown` shows a notice at the top of the
-  // page (docs/plans/server-unreachable.md, phase 3)
+  // page (docs/features/server-unreachable.md, phase 3)
   const [streamAttempt, setStreamAttempt] = useState(0);
   const [streamDown, setStreamDown] = useState(false);
   const streamFailuresRef = useRef(0);

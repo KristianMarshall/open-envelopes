@@ -1,4 +1,4 @@
-// "Can't reach the server" (docs/plans/server-unreachable.md): a request that
+// "Can't reach the server" (docs/features/server-unreachable.md): a request that
 // never got the backend's answer. fetchWrapper (utils/api.js) throws an
 // ApiError with UNREACHABLE as its errorCode and unreachableText as its
 // message, so every snackbar and alert that shows an error's message says what

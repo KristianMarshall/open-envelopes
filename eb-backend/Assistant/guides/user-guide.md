@@ -443,6 +443,14 @@ onto a server with another address, run
 `docker compose exec backend node scripts/resetLink.js "<your name>"` on it
 for a link that makes a new passkey.
 
+**When the server can't be reached** (it's turned off, Docker isn't running,
+or this device is offline), the app says so instead of showing a page, lists
+what to check, and comes back by itself once the server answers. The same
+screen lists this device's copies with **Save to a file**, without signing
+in, so you can still take the budget off the device while the server is gone.
+If the app loses the server while it's open, a note at the top of the page
+says so after a few seconds; changes made then aren't saved.
+
 ## Users and passkeys
 
 Everyone in your household can share the budget. In Settings > Users and passkeys,

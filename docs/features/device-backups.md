@@ -224,10 +224,10 @@ these; a self-hosted install from the README gets them from its compose file.
 Neither gets the copies out of a phone while the server is down, the case
 they are for: the copies are only reachable through the app, and with the
 backend down every page fails to load (the service worker still serves the
-app). That is now part of the status board's "a clear message when the
-server can't be reached": that screen offers this device's copies with
-Save to a file, no sign-in needed (they're encrypted). The two phases as
-they were planned:
+app). That shipped in v2.39.0 as the "Can't reach the server" screen
+([server-unreachable](server-unreachable.md)), which offers this device's
+copies with Save to a file, no sign-in needed (they're encrypted). The two
+phases as they were planned:
 
 ### Phase 4: in the background (spike, about half a day)
 
