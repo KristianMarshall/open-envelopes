@@ -8440,7 +8440,12 @@ test("update checks are turned off and on in Settings > Display", { tag: "@setti
 test("colours: an accent, tinted panels and the dark top bar, saved to the account", { tag: "@settings" }, async ({ page }) => {
   const topBar = page.getByRole("banner");
   const sidebar = page.locator(".MuiDrawer-docked > .MuiDrawer-paper").first();
-  const background = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  // The colour without its alpha: the top bar is drawn at 75% (Topbar.jsx)
+  const background = async (locator) =>
+    (await locator.evaluate((element) => getComputedStyle(element).backgroundColor)).replace(
+      /^rgba\((\d+), (\d+), (\d+), [\d.]+\)$/,
+      "rgb($1, $2, $3)",
+    );
   const saved = () =>
     page.waitForResponse((response) => response.url().endsWith("/api/user/theme") && response.request().method() === "PATCH");
   const choose = async (label, option) => {
