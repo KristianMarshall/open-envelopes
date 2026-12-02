@@ -76,3 +76,22 @@ export function copiesAreStale(devices, backups, now = DateTime.now()) {
     return newest && Date.parse(newest) >= since;
   });
 }
+
+/**
+ * The "Can't reach the server" screen's groups of copies, from heldCopies():
+ * this budget's first, then other budgets' (after a reinstall), each
+ * [{ installID, title, files }]. A device whose last check didn't record its
+ * budget (copies made before v2.39.0) calls a lone budget "This budget" and
+ * several "A budget".
+ */
+export function copyGroups({ currentInstallID, installs }) {
+  const isCurrent = (install) =>
+    currentInstallID ? install.installID === currentInstallID : installs.length === 1;
+  const title = (install) => {
+    if (isCurrent(install)) return "This budget";
+    return currentInstallID ? "Another budget" : "A budget";
+  };
+  return [...installs]
+    .sort((a, b) => isCurrent(b) - isCurrent(a))
+    .map((install) => ({ installID: install.installID, title: title(install), files: install.files }));
+}

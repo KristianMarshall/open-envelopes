@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { DateTime, Settings } from "luxon";
-import { copiesAreStale, copiesToKeep, deviceLabel, deviceText, newestCopy } from "./deviceCopiesRules";
+import { copiesAreStale, copiesToKeep, copyGroups, deviceLabel, deviceText, newestCopy } from "./deviceCopiesRules";
 
 const zone = Settings.defaultZone;
 beforeAll(() => {
@@ -64,4 +64,19 @@ test("the copies are stale when no device has one from the last week", () => {
   expect(copiesAreStale([old, fresh], days, now())).toBe(false);
   expect(copiesAreStale([old], days, now())).toBe(true);
   expect(copiesAreStale([], days, now())).toBe(true);
+});
+
+test("the unreachable screen lists this budget's copies first, then other budgets'", () => {
+  const installs = [
+    { installID: "old", files: ["budget-2026-01-01-0300.sql.gz"] },
+    { installID: "now", files: ["budget-2026-12-01-0300.sql.gz"] },
+  ];
+  expect(copyGroups({ currentInstallID: "now", installs })).toEqual([
+    { installID: "now", title: "This budget", files: ["budget-2026-12-01-0300.sql.gz"] },
+    { installID: "old", title: "Another budget", files: ["budget-2026-01-01-0300.sql.gz"] },
+  ]);
+  // Copies made before the device recorded its budget
+  expect(copyGroups({ currentInstallID: null, installs: [installs[0]] })[0].title).toBe("This budget");
+  expect(copyGroups({ currentInstallID: null, installs }).map((group) => group.title)).toEqual(["A budget", "A budget"]);
+  expect(copyGroups({ currentInstallID: "now", installs: [] })).toEqual([]);
 });

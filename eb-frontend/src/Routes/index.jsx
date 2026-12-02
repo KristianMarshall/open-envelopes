@@ -21,13 +21,13 @@ const keepRows = () => false;
 export const mainRoutes = [
   {
     path: routes.login,
-    errorElement: <Error />,
+    errorElement: <Error root />,
     HydrateFallback: LoadingSpinner,
     element: <Login />,
   },
   {
     path: routes.link,
-    errorElement: <Error />,
+    errorElement: <Error root />,
     HydrateFallback: LoadingSpinner,
     async lazy() {
       const module = await import("../Pages/PasskeyLink");
@@ -38,7 +38,7 @@ export const mainRoutes = [
     path: routes.root,
     id: routeIds.main,
     element: <MainLayout />,
-    errorElement: <Error />,
+    errorElement: <Error root />,
     // Shown while the initial loaders run (was RouterProvider fallbackElement)
     HydrateFallback: LoadingSpinner,
     loader: mainLayoutLoader,

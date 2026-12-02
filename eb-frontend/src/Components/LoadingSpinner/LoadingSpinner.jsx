@@ -1,24 +1,13 @@
-import {
-  Box,
-  CircularProgress,
-  ThemeProvider,
-} from "@mui/material";
-import { useState } from "react";
-import { makeAppTheme } from "../../Theme/MainTheme";
-import { readChoicesCopy } from "../../Theme/themeChoices";
-import AppCssBaseline from "../../Theme/AppCssBaseline";
+import { Box, CircularProgress } from "@mui/material";
+import BrowserThemeProvider from "../../Theme/BrowserThemeProvider";
 
 /**
  * The first load's spinner (the routes' HydrateFallback). It shows before
- * MainLayout, so it has its own ThemeProvider with the app's theme in the
- * colours this browser last showed, which reads the saved light or dark
- * choice too.
+ * MainLayout, so it has its own theme (BrowserThemeProvider).
  */
 const LoadingSpinner = () => {
-  const [theme] = useState(() => makeAppTheme(readChoicesCopy()));
   return (
-    <ThemeProvider theme={theme} noSsr>
-      <AppCssBaseline />
+    <BrowserThemeProvider>
       <Box
         sx={{
           display: "flex",
@@ -29,7 +18,7 @@ const LoadingSpinner = () => {
       >
         <CircularProgress size="5rem" />
       </Box>
-    </ThemeProvider>
+    </BrowserThemeProvider>
   );
 };
 

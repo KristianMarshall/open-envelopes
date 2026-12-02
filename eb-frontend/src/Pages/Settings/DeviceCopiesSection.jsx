@@ -14,9 +14,9 @@ import {
 import {
   copiesSupported,
   copiesTurnedOff,
-  copyFile,
   deleteInstallCopies,
   heldCopies,
+  saveCopyToFile,
   setCopiesOn,
   syncCopies,
 } from "../../Backups/deviceCopies";
@@ -31,17 +31,6 @@ import { whenText } from "./updatesText";
 // 2): this device's copies (Backups/deviceCopies.js) with its switch, Copy
 // now, Save to a file and Restore (`onRestore`, the page's RestoreDialog),
 // then every device that reported copies (GET /api/backups' `devices`).
-
-// Saves a copy through a link to its bytes, as a download does
-async function saveToFile(installID, name) {
-  const file = await copyFile(installID, name);
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${name}.enc`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 export function DeviceCopiesSections({
   installID,
@@ -211,7 +200,7 @@ function CopyRow({ installID, name, time, onError, onRestore }) {
         <Stack direction="row">
           <Button
             aria-label={`Save the copy from ${when} to a file`}
-            onClick={() => saveToFile(installID, name).catch((saveError) => onError(saveError.message))}
+            onClick={() => saveCopyToFile(installID, name).catch((saveError) => onError(saveError.message))}
           >
             Save to a file
           </Button>

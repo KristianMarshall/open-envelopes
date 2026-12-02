@@ -8,6 +8,8 @@ import { Avatar, Box, Button, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { fetchWrapper } from "../../utils/api";
+import { isUnreachable } from "../../utils/unreachable";
+import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
 import SignInForm from "./SignInForm";
 import PasskeySetup from "./PasskeySetup";
 import RestoreOnSetup from "./RestoreOnSetup";
@@ -32,10 +34,13 @@ const style = {
 export default function Login({ open = true, setOpen }) {
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  // "unknown" while asking, "open" while no account exists, else "closed"
-  // (also when asking fails). Asked each time the screen opens: MainLayout
-  // keeps it mounted, and the answer changes once the first account exists.
+  // "unknown" while asking, "open" while no account exists, "unreachable"
+  // when the server can't be reached, else "closed" (also when asking fails
+  // otherwise). Asked each time the screen opens (MainLayout keeps it
+  // mounted, and the answer changes once the first account exists) and on
+  // the "Can't reach the server" screen's retries (`asked`).
   const [registration, setRegistration] = useState("unknown");
+  const [asked, setAsked] = useState(0);
   // Whether registering needs the setup code (SETUP_CODE on the server)
   const [needsCode, setNeedsCode] = useState(false);
   // The setup code from the link setup prints (#setup=...), read once
@@ -59,11 +64,11 @@ export default function Login({ open = true, setOpen }) {
         setNeedsCode(answer.needsCode === true);
         setRegistration(answer.open ? "open" : "closed");
       })
-      .catch(() => !ignore && setRegistration("closed"));
+      .catch((error) => !ignore && setRegistration(isUnreachable(error) ? "unreachable" : "closed"));
     return () => {
       ignore = true;
     };
-  }, [open]);
+  }, [open, asked]);
 
   // The dialog (MainLayout) closes and reloads the page's data; the /login
   // page has no dialog to close, so it goes to the Dashboard
@@ -82,7 +87,9 @@ export default function Login({ open = true, setOpen }) {
   return (
     <Modal slotProps={{ backdrop: { sx: { backdropFilter: "blur(4px)" } } }} open={open}>
       <Box sx={style}>
-        {registration === "open" && restoring ? (
+        {registration === "unreachable" ? (
+          <ServerUnreachable onRetry={() => setAsked((count) => count + 1)} />
+        ) : registration === "open" && restoring ? (
           <RestoreOnSetup askCode={needsCode} initialCode={linkCode} onBack={() => setRestoring(false)} />
         ) : registration === "open" ? (
           <>

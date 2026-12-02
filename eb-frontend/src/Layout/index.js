@@ -1,4 +1,5 @@
 import { fetchWrapper } from "../utils/api";
+import { isUnreachable } from "../utils/unreachable";
 
 export { default as MainLayout } from "./MainLayout";
 
@@ -7,6 +8,9 @@ export async function loader() {
   try {
     user = await fetchWrapper({ url: "user" });
   } catch (error) {
+    // The server is off or the device offline: the route's error page says
+    // so (not the sign-in dialog, which a missing session opens)
+    if (isUnreachable(error)) throw error;
     userError = error;
   }
   // Whether the budget assistant is switched on (a button shows only then)

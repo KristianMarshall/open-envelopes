@@ -17,7 +17,9 @@ import { tabId } from "../utils/tabId";
 import { copiesToKeep, deviceLabel } from "./deviceCopiesRules";
 
 const ROOT = "backups";
-// { deviceID, keys: { <installID>: passphraseSetAt of its copies } }
+// { deviceID, keys: { <installID>: passphraseSetAt of its copies },
+//   currentInstallID: the install of the last check, so the "Can't reach the
+//   server" screen can tell this budget's copies from another's }
 const STATE = "device.json";
 const OFF_KEY = "deviceBackups:off";
 const CHECKED_KEY = "deviceBackups:checkedAt";
@@ -78,8 +80,10 @@ async function filesIn(folder) {
 }
 
 /**
- * What this device holds: { deviceID, installs: [{ installID, files }] },
- * each install's backup names newest first (installs without copies left out)
+ * What this device holds: { deviceID, currentInstallID, installs: [{
+ * installID, files }] }, each install's backup names newest first (installs
+ * without copies left out); currentInstallID is the server's at the last
+ * check, or null
  */
 export async function heldCopies() {
   const root = await rootFolder();
@@ -90,13 +94,24 @@ export async function heldCopies() {
     const files = await filesIn(handle);
     if (files.length > 0) installs.push({ installID: name, files });
   }
-  return { deviceID: state.deviceID ?? null, installs };
+  return { deviceID: state.deviceID ?? null, currentInstallID: state.currentInstallID ?? null, installs };
 }
 
 /** One copy as a File, for "Save to a file" */
 export async function copyFile(installID, name) {
   const folder = await (await rootFolder()).getDirectoryHandle(installID);
   return (await folder.getFileHandle(encName(name))).getFile();
+}
+
+/** Saves one copy as `<name>.enc` through a link to its bytes, as a download does */
+export async function saveCopyToFile(installID, name) {
+  const file = await copyFile(installID, name);
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = encName(name);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Deletes one install's copies (Settings, for a budget that won't be restored) */
@@ -158,7 +173,7 @@ export async function syncCopies({ force = false } = {}) {
     if (!answer.passphraseSetAt && files.length === 0) return heldCopies();
   }
 
-  await writeFile(root, STATE, JSON.stringify({ deviceID, keys }));
+  await writeFile(root, STATE, JSON.stringify({ deviceID, keys, currentInstallID: answer.installID ?? null }));
   await fetchWrapper({
     method: "POST",
     url: "backups/devices",
