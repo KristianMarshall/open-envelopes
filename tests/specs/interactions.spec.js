@@ -6627,7 +6627,7 @@ test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {
     await expect(added).toContainText("Mortgage");
     await expect(added).toContainText("-$4,000.00");
     await expect(added).toContainText("Dec 20 · Phone entry");
-    await expect(added).toHaveClass(/newRow/);
+    await expect(added).toHaveClass(/\btint-success\b/);
     expect((await apiEntries(page)).find((entry) => entry.netWorthID === insertId)).toMatchObject({
       netWorthDate: "2022-12-20",
       netWorthAmt: -4000,
