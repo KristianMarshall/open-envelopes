@@ -1,10 +1,10 @@
 # Status
 
-Last updated 2026-12-02 (v2.38.3). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-02 (v2.38.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **Re-run the full e2e suite and re-record screenshots for v2.32.3 to v2.38.0** (on the user's machine): these were pushed without a full `yarn test` run, and the cloud sessions' screenshots were recorded with other fonts. With `yarn test:update`, looking at every diff, re-record `getting-started*`, `settings-budget` and `settings-display`; every screenshot with a striped grid (v2.33.3: the row colours changed slightly); the `pages` screenshots of tables wider than the room beside the docked Accounts panel at 1440px (v2.33.2: Transactions at least, which now fits and scrolls inside itself); and the Portfolio's (v2.38.0: the chart's By holding switch, the holding links, the holding view). Then run `yarn test`. On the Fold: tap a holding card, and the holding chart's trade marks by touch.
+- **On the Fold: the Portfolio's holding view by touch** (v2.38.0): tap a holding card, and the holding chart's trade marks by touch.
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 - **Dev and prod onto `docker-compose-server.yml`** (v2.38.2, your stacks): the compose files are tidied (dev and prod run one file; `docker-compose.yml` is gone), and each Portainer stack's compose path changes to the new file, dev now and prod after the master push: [steps](features/compose-files.md) ("Your stacks"). Then a restore can be tried on dev.
 
@@ -41,6 +41,7 @@ Last updated 2026-12-02 (v2.38.3). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.38.4       | Licence: AGPL-3.0 (`LICENSE`, both `package.json` files, the README); the full e2e suite green again and the screenshots re-recorded for v2.29 to v2.38, with two stale tests fixed and the getting-started screenshots waiting for the checklist to finish opening | [monetization](plans/monetization.md) |
 | 2.38.3       | Dependabot clean-up: cross-spawn 7.1.2, terser 5.51.4 and eslint 10.16 (the critical and most moderate alerts); the alerts left (tar, glob, some minimatch, the MUI license package) reach nothing that runs and are listed in KNOWN_ISSUES; MUI stays on its current versions | [KNOWN_ISSUES](../KNOWN_ISSUES.md) |
 | 2.38.2       | Compose files: dev and prod run one file, `docker-compose-server.yml` (services without the `prod-` prefix, the backend's port no longer published); the old dev file is gone; a unit test keeps its backend variables in step with the self-hosted file's | [compose files](features/compose-files.md) |
 | 2.38.0       | Portfolio: how each holding is doing: a view per holding (its figures, a chart of value against what was invested with a mark per buy and sale, its activities), holdings sold to zero listed, "By holding" on the Value chart, and the assistant's `get_holding` | [holdings](features/portfolio-holdings.md) |

@@ -22,6 +22,15 @@ const deviceOf = (testInfo) => testInfo.project.metadata.device;
 const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
 
 // Soft, so one changed overlay doesn't stop the rest of the test being compared
+// The getting-started checklist grows open with MUI's Grow, which ends on a
+// timer rather than on the transition's end: until then its panel is drawn
+// as `scale(1)` (once Playwright has finished the transition), which moved
+// the text inside it by a pixel now and then. Grow sets `none` when done.
+async function checklistOpened(checklist) {
+  const grown = checklist.locator("xpath=ancestor::*[contains(@style, 'transform')][1]");
+  await expect.poll(() => grown.evaluate((element) => element.style.transform)).toBe("none");
+}
+
 function expectScreenshot(page, testInfo, name, options) {
   return expect.soft(page).toHaveScreenshot([deviceOf(testInfo).name, `${name}.png`], options);
 }
@@ -219,6 +228,7 @@ test.describe("dark mode, default colours", () => {
     await fakeGettingStartedUser(page);
     await openPage(page, pageDef("dashboard"));
     await expect(page.getByRole("dialog", { name: "Getting started" })).toBeVisible();
+    await checklistOpened(page.getByRole("dialog", { name: "Getting started" }));
     await page.mouse.move(0, 0);
     await expectScreenshot(page, testInfo, "getting-started-dark");
   });
@@ -337,6 +347,7 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await openPage(page, pageDef("dashboard"));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
   await expect(checklist.getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
+  await checklistOpened(checklist);
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
 
@@ -393,6 +404,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
   await expect(checklist.getByRole("link", { name: "Open Transactions" })).toBeVisible();
   await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
+  await checklistOpened(checklist);
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started-set-up");
 });

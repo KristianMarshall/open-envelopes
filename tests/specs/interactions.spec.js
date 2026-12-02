@@ -6575,7 +6575,7 @@ test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {
     await expect(added).toContainText("Mortgage");
     await expect(added).toContainText("-$4,000.00");
     await expect(added).toContainText("Dec 20 · Phone entry");
-    await expect(added).toHaveClass(/newRow/);
+    await expect(added).toHaveClass(/\btint-success\b/);
     expect((await apiEntries(page)).find((entry) => entry.netWorthID === insertId)).toMatchObject({
       netWorthDate: "2022-12-20",
       netWorthAmt: -4000,
@@ -8398,14 +8398,14 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
 
   await page.goto("/settings/display");
   const colours = page.getByRole("region", { name: "Colours" });
-  await expect.poll(() => background(topBar)).toBe("rgb(25, 118, 210)");
+  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
   await expect(colours.getByRole("button", { name: "Reset colours" })).toBeDisabled();
 
   let save = saved();
   await colours.getByRole("button", { name: "Teal" }).click();
   expect((await save).ok()).toBe(true);
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => background(topBar)).toBe("rgb(0, 121, 107)");
+  await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
 
   save = saved();
   await choose("Side panels", "Tinted with the accent");
@@ -8415,34 +8415,34 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   // From the account, not this browser's copy
   await page.evaluate(() => localStorage.removeItem("themeChoices"));
   await page.reload();
-  await expect.poll(() => background(topBar)).toBe("rgb(0, 121, 107)");
+  await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
   // A custom colour too light to read on white is refused, a darker one used
   const custom = colours.getByLabel("Custom colour");
   await custom.fill("#ffeb3b");
   await expect(colours.getByText(/too light/)).toBeVisible();
-  await expect.poll(() => background(topBar)).toBe("rgb(0, 121, 107)");
+  await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
   save = saved();
   await custom.fill("#8e24aa");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgb(142, 36, 170)");
+  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
   await expect(colours.getByText(/^In use\./)).toBeVisible();
 
   // The dark scheme's top bar: grey, or the accent when chosen
   await choose("Theme", "Dark");
-  await expect.poll(() => background(topBar)).toBe("rgb(33, 33, 33)");
+  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
   save = saved();
   await choose("Top bar in dark mode", "Accent");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgb(142, 36, 170)");
+  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
 
   save = saved();
   await colours.getByRole("button", { name: "Reset colours" }).click();
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgb(33, 33, 33)");
+  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
   await choose("Theme", "System");
-  await expect.poll(() => background(topBar)).toBe("rgb(25, 118, 210)");
+  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(245, 246, 248)");
   const [user] = await getJson(page, "user");
   expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });
