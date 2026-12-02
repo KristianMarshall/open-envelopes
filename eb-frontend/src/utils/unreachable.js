@@ -28,3 +28,15 @@ export function unreachableText(online) {
 
 /** True for the error fetchWrapper throws when the server can't be reached */
 export const isUnreachable = (error) => error?.errorCode === UNREACHABLE;
+
+// The live updates' stream is opened again this long after it closed for good
+// (ms): exponential backoff to a short cap, so it is back within 15 seconds
+// of the server
+const RECONNECT_DELAYS = [2000, 4000, 8000];
+const RECONNECT_CAP = 15_000;
+
+/** How long to wait before reopening the stream after `failures` failed tries in a row */
+export const reconnectDelay = (failures) => RECONNECT_DELAYS[failures] ?? RECONNECT_CAP;
+
+/** How long the stream is down before MainLayout says so (ms): a quick restart doesn't flash it */
+export const STREAM_DOWN_NOTICE_AFTER = 15_000;

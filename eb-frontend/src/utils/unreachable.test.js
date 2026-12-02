@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import ApiError from "./ApiError";
-import { UNREACHABLE, isUnreachable, isUnreachableAnswer, unreachableText } from "./unreachable";
+import { UNREACHABLE, isUnreachable, isUnreachableAnswer, reconnectDelay, unreachableText } from "./unreachable";
 
 describe("isUnreachableAnswer", () => {
   test("a proxy's 502, 503 or 504 (HTML, so no JSON) can't reach the backend", () => {
@@ -38,4 +38,8 @@ test("isUnreachable is true only for the unreachable error", () => {
   expect(isUnreachable(new ApiError(500, "x"))).toBe(false);
   expect(isUnreachable(new TypeError("Failed to fetch"))).toBe(false);
   expect(isUnreachable(undefined)).toBe(false);
+});
+
+test("the stream is reopened after 2, 4 and 8 seconds, then every 15", () => {
+  expect([0, 1, 2, 3, 4, 20].map(reconnectDelay)).toEqual([2000, 4000, 8000, 15000, 15000, 15000]);
 });

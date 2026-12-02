@@ -22,6 +22,8 @@ import {
 } from "../Theme/themeChoices";
 import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
+import { STREAM_DOWN_NOTICE_AFTER, isUnreachable, reconnectDelay } from "../utils/unreachable";
+import StreamDownNotice from "../Components/ServerUnreachable/StreamDownNotice";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
 import AssistantHost from "../Assistant/AssistantHost";
@@ -114,6 +116,26 @@ export default function MainLayout() {
   useEffect(() => {
     if (!signedIn) clearUndo();
   }, [signedIn]);
+  // A stream the browser gave up on (a proxy's 502 while the backend
+  // restarts) is opened again by bumping `streamAttempt`, after
+  // reconnectDelay(failed tries in a row); while it has been down for
+  // STREAM_DOWN_NOTICE_AFTER, `streamDown` shows a notice at the top of the
+  // page (docs/plans/server-unreachable.md, phase 3)
+  const [streamAttempt, setStreamAttempt] = useState(0);
+  const [streamDown, setStreamDown] = useState(false);
+  const streamFailuresRef = useRef(0);
+  // Set while the stream is down, so the next stream's opening counts as a reconnect
+  const streamLostRef = useRef(false);
+  const downTimerRef = useRef(null);
+  useEffect(() => {
+    if (signedIn) return;
+    // Signed out: the stream is closed on purpose (the notice shows only
+    // while signed in, and the next stream's opening clears it)
+    clearTimeout(downTimerRef.current);
+    downTimerRef.current = null;
+    streamFailuresRef.current = 0;
+    streamLostRef.current = false;
+  }, [signedIn]);
   useEffect(() => {
     if (!signedIn) return;
 
@@ -137,12 +159,29 @@ export default function MainLayout() {
     // how an update shows (the server restarts), so look for a new version of
     // the app then: the snackbar offers it within seconds
     let hasOpened = false;
+    let reconnectTimer;
     eventSource.onopen = () => {
-      if (hasOpened) {
+      if (hasOpened || streamLostRef.current) {
         clearUndo();
         checkForNewVersion();
       }
       hasOpened = true;
+      streamLostRef.current = false;
+      streamFailuresRef.current = 0;
+      clearTimeout(downTimerRef.current);
+      downTimerRef.current = null;
+      setStreamDown(false);
+    };
+    // The stream is down: say so if it stays down
+    const lost = () => {
+      streamLostRef.current = true;
+      downTimerRef.current ??= setTimeout(() => setStreamDown(true), STREAM_DOWN_NOTICE_AFTER);
+    };
+    const reconnect = () => {
+      reconnectTimer = setTimeout(
+        () => setStreamAttempt((attempt) => attempt + 1),
+        reconnectDelay(streamFailuresRef.current++),
+      );
     };
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
@@ -159,25 +198,32 @@ export default function MainLayout() {
     };
 
     eventSource.onerror = (event) => {
-      // EventSource can't see the status. A closed stream was refused, most
-      // likely because the session expired, so ask the API: its 401 opens the
-      // sign-in dialog.
+      lost();
+      // EventSource can't see the status. A closed stream was refused: the
+      // session expired, or a proxy answered while the backend is down
+      // (EventSource gives up on any answer but 200, so it is opened again
+      // here). Ask the API: its 401 opens the sign-in dialog.
       if (eventSource.readyState === EventSource.CLOSED) {
-        // Still signed in: the stream failed for another reason, so report it
         fetchWrapper({ url: "user" }).then(
-          () => console.error("EventSource failed:", event),
-          () => {},
+          () => {
+            // Still signed in: the stream failed for another reason
+            console.error("EventSource failed:", event);
+            reconnect();
+          },
+          (error) => isUnreachable(error) && reconnect(),
         );
         return;
       }
-      console.error("EventSource failed:", event);
+      // The browser retries by itself (the server is off: no answer at all)
+      if (navigator.onLine) console.error("EventSource failed:", event);
     };
 
     return () => {
       clearTimeout(revalidateTimer);
+      clearTimeout(reconnectTimer);
       eventSource.close();
     };
-  }, [signedIn]);
+  }, [signedIn, streamAttempt]);
 
   return (
     <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale="en-gb">
@@ -222,6 +268,7 @@ export default function MainLayout() {
                 {/* Room under the top bar and at the end of the page, so the
                     content doesn't touch either edge */}
                 <Box sx={{ pt: { xs: 1, sm: 2 }, pb: { xs: 2, sm: 3 } }}>
+                  {streamDown && signedIn && <StreamDownNotice />}
                   <Outlet />
                 </Box>
                 {/* After the page, so it sits over its docked panels */}

@@ -5,25 +5,16 @@
 // device's backup copies with Save to a file (OfflineCopies), since they are
 // the way to the budget while the server is gone. The app itself comes from
 // the service worker's cache.
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Box, Button, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
 import { CloudOffOutlined } from "@mui/icons-material";
 import { apiUrl } from "../../utils/api";
+import useOnline from "../../Hooks/useOnline";
 import OfflineCopies from "./OfflineCopies";
 
 // How often the screen asks whether the server is back (ms)
 const CHECK_EVERY = 10_000;
-
-const subscribeOnline = (onChange) => {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-};
-const isOnline = () => navigator.onLine;
 
 // The public health check: no session, no rate limit, nothing about the budget
 const serverAnswers = () =>
@@ -39,7 +30,7 @@ const serverAnswers = () =>
  */
 export default function ServerUnreachable({ onRetry }) {
   const revalidator = useRevalidator();
-  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  const online = useOnline();
   const [retrying, setRetrying] = useState(false);
   const retry = () => (onRetry ? onRetry() : revalidator.revalidate());
   // The latest retry, without restarting the checks on every render
