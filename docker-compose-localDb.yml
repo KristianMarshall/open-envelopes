@@ -2,8 +2,9 @@
 # (README.md), built from the source or pulled as prebuilt images
 # (scripts/start.sh). Settings come from .env (made by scripts/setup.sh from
 # .env.example); everything but the two secrets has a default.
-# The dev and prod stacks use docker-compose.yml and docker-compose-prod.yml,
-# which connect to an existing database instead.
+# The dev and prod stacks use docker-compose-server.yml, which connects to an
+# existing database instead; the backend's variables are listed in both (a
+# unit test, eb-backend/test/composeFiles.test.js, checks they match).
 services:
   backend:
     # Built from the source by the Git flow, pulled by the Docker-only install

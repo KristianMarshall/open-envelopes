@@ -1,6 +1,60 @@
 # Tidy up the compose files
 
-**Status: plan, waiting for the open questions (2026-12-01).**
+**Status: shipped (v2.38.2, 2026-12-02); the dev and prod stacks are recreated on the new file by hand (below).**
+
+## As built
+
+- **`docker-compose-prod.yml` is `docker-compose-server.yml`**, which the dev
+  (stage) and prod stacks both run, each with its own stack variables. Its
+  services are `backend`, `frontend` and `backup` (no `prod-` prefix: SWAG
+  reaches the stacks by the host's address and `FRONTEND_PORT`, so nothing
+  names the containers), and the backend's port is no longer published (nginx
+  reaches it inside the stack), so two stacks on one host need only their own
+  `FRONTEND_PORT` (and `BACKUP_DIR`, when set). The `prod_backups` volume keeps
+  its name: a new one would be a new, empty volume, without prod's backups.
+- **`docker-compose.yml` (the old dev file) is gone.**
+- **One list of backend variables: a test, not `extends`.** The spike: a
+  server file whose `backend` `extends` the self-hosted one's works, but
+  Compose reads the whole self-hosted file first, so its "Run
+  scripts/setup.sh" checks (`MYSQL_ROOT_PASSWORD`, `SESSION_SECRET`) fail in
+  a server stack unless it sets a dummy `MYSQL_ROOT_PASSWORD`; it copies
+  `depends_on: mysql` and the GHCR `image:` (which a pull and redeploy would
+  then run on dev instead of the branch's build), and undoing both needs
+  Compose's `!reset` tag, whose support in Portainer's bundled Compose is
+  unknown. Two plain files are plainer: `eb-backend/test/composeFiles.test.js`
+  fails while the backend's variable names differ between them.
+- `docker-compose-localDb.yml` and `docker-compose-runner.yml` are unchanged
+  (beyond the header comment).
+
+## Your stacks: recreate each on `docker-compose-server.yml`
+
+Portainer may not let a Git stack's compose path change (if yours does,
+changing it is enough), so each stack is made again. Do dev once this is on `dev` (its redeploy fails until then, and
+the old containers keep running), and prod once it is on `master`.
+
+1. **Copy the stack's variables** (the stack > Environment variables >
+   Advanced mode, copy the text) and note its name, Git reference
+   (`refs/heads/dev` or `refs/heads/master`) and `FRONTEND_PORT`.
+2. **Prod first: download a backup** (Settings > Backups > Download), in case.
+   Its backups are in the volume `<stack name>_prod_backups` unless
+   `BACKUP_DIR` is set; removing a stack keeps its volumes, and a new stack of
+   the same name uses them again.
+3. **Delete the stack** (not its volumes).
+4. **Add a stack with the same name** from the repository: the same
+   reference, compose path `docker-compose-server.yml`, the copied variables
+   (`BACKEND_PORT` is still needed; nothing publishes it now), GitOps updates
+   by webhook. Deploy.
+5. **Put its new webhook URL in GitHub** (repository Settings > Secrets >
+   Actions): `PORTAINER_WEBHOOK_URL` for dev, `PORTAINER_MASTER_WEBHOOK_URL`
+   for prod.
+6. **Check** the site opens at its usual address (the same `FRONTEND_PORT`, so
+   SWAG needs no change) and shows the new version, and Settings > Backups
+   lists the backups.
+
+Dev can now test a restore, since it runs the backup service: see
+[device backups](device-backups.md), "Changes to the user's own stacks".
+
+## The plan (as written)
 
 ## What there is today
 
@@ -108,16 +162,18 @@ your two stacks' sake.
   to the user's own stacks (prod)"), which applies to both stacks once dev runs the same
   file.
 
-## Open questions (recommended answer first)
+## Open questions (answered 2026-12-02)
 
 1. **How does SWAG reach dev and prod?** By host IP and port (then the
    `prod-` prefixes can go), or by container name on a shared Docker network
-   (then they stay, or SWAG's config changes with them)?
+   (then they stay, or SWAG's config changes with them)? **By host IP and
+   port: the prefixes went.**
 2. **Is prod's backend port (`BACKEND_PORT` published on the host) used by
    anything?** Recommended: drop it; nginx in the frontend container reaches
-   the backend inside the stack.
+   the backend inside the stack. **Dropped.**
 3. **The name:** `docker-compose-server.yml` (recommended), or keep
    `docker-compose-prod.yml` (no path change in Portainer, but the name
-   stays misleading for stage).
+   stays misleading for stage). **Renamed; the stacks are recreated.**
 4. **Phase 3:** try `extends`, falling back to a test that keeps the lists
-   in step (recommended); or go straight to the test; or skip it.
+   in step (recommended); or go straight to the test; or skip it. **Tried;
+   the test (see "As built").**

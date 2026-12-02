@@ -72,7 +72,7 @@ we already publish.
   the dump is older than the app. The Docker-only install runs it through the
   setup image (`... envelope-budget-setup restore backups/<file>`). The
   entrypoint gets a `restore` step. The README gets "Restore a backup".
-- **Prod** (`docker-compose-prod.yml`, decided 27 Nov 2026): the same
+- **Prod** (`docker-compose-prod.yml`, now `docker-compose-server.yml`, decided 27 Nov 2026): the same
   `backup` service, pointed at the existing database (`MYSQL_HOST`,
   `MYSQL_USER`, `MYSQL_PASSWORD`), with `BACKUP_DIR` set in the Portainer
   stack to a folder on the server (a relative path is awkward there). The
@@ -80,7 +80,7 @@ we already publish.
   `TRIGGER`, `LOCK TABLES`, and `SHOW CREATE ROUTINE` for the procedures);
   the plan's build checks which ones are missing. Restoring prod is a
   documented manual step in `docs/ops/`, not `restore.sh`. The dev stack
-  (`docker-compose.yml`) gets no backups. Prod gets no automatic updates
+  (`docker-compose.yml`) gets no backups (since v2.38.2 dev runs the server file, backups included). Prod gets no automatic updates
   (Portainer deploys it).
 - **Settings > Display** gets a line under a new "Updates and backups"
   heading, wherever a backup service reports (the all-in-one stack and
@@ -272,7 +272,7 @@ missing. Strings are cut to 300 characters.
   - `updater` service: profile `autoupdate`, the setup image, the socket,
     `network_mode: none`, `status`;
   - the backend gets `STATUS_DIR=/status`, `AUTO_UPDATE` and `status`.
-- `docker-compose-prod.yml`: the `backup` service against the existing
+- `docker-compose-prod.yml` (now `docker-compose-server.yml`): the `backup` service against the existing
   database (`BACKUP_DIR` required there), and `status` with `STATUS_DIR`
   for the backend.
 - Scripts: `backup.sh` (`loop`, `now [label]`), `restore.sh <file>`,

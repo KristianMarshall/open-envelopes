@@ -72,7 +72,7 @@ passphrase**, so a lost phone gives away nothing.
   **As built:** the answer is `{ available, passphraseSetAt, backups }`
   (each `{ name, size, time }`); a name is checked before the passphrase, so
   any other name is a 404 either way. Prod: the
-  `prod_backups` volume or `BACKUP_DIR`, the same as `prod-backup`'s.
+  `prod_backups` volume or `BACKUP_DIR`, the same as its backup service's.
 - **Routes** (`Routes/Backups.route.js`, behind the sign-in gate):
   - `GET /api/backups` answers `{ available, passphraseSet, backups: [{ file,
     time, size }] }`, newest first, only names matching `backup.sh`'s
@@ -205,12 +205,12 @@ client, the database and the status volume.
 The user's dev and prod stacks (Portainer, SWAG, an outside database) need
 these; a self-hosted install from the README gets them from its compose file.
 1. **The backend reads the backups folder:** a read-only mount of what
-   `prod-backup` mounts at `/backups` (`${BACKUP_DIR:-prod_backups}:/backups:ro`)
+   the backup service mounts at `/backups` (`${BACKUP_DIR:-prod_backups}:/backups:ro`)
    and `BACKUPS_DIR: /backups`, if the stack's compose isn't the repository's.
    Settings > Backups says "can't see the server's backups folder" without it.
 2. **`restart: unless-stopped` on the backend:** a restore ends it so the
    migrations run on the restored data.
-3. **The `prod-backup` database user needs every right on the budget's
+3. **The backup service's database user (the stack's `MYSQL_USER`) needs every right on the budget's
    database** for a restore (it drops and recreates it): today it has
    SELECT, SHOW VIEW, TRIGGER, LOCK TABLES and SHOW CREATE ROUTINE.
 4. **SWAG's upload limit:** a restore uploads the encrypted backup (about
@@ -290,8 +290,8 @@ and were built; 4 and 5 were dropped.
 ## Open questions
 
 1. ~~Downloads from Settings encrypted too?~~ Yes (decided 2026-12-01).
-2. ~~Prod: does Portainer restart `prod-backend` when it exits?~~
-   `docker-compose-prod.yml` sets `restart: unless-stopped` on it.
+2. ~~Prod: does Portainer restart its backend when it exits?~~
+   `docker-compose-server.yml` sets `restart: unless-stopped` on it.
 
 [opfs]: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
 [pbs]: https://developer.chrome.com/docs/capabilities/periodic-background-sync

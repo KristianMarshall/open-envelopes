@@ -65,10 +65,10 @@ start-up 502s. While the backend runs its migrations, the address doesn't
 answer at all instead of showing an error page; it's the same few seconds
 either way.
 
-**Prod** (`docker-compose-prod.yml`): the same backend and frontend checks,
-and the frontend waits for the backend. Its database isn't in the stack, so
-there's no database check (the backend's check covers it). Portainer shows
-the health of both. Dev (`docker-compose.yml`) stays as it is.
+**Prod** (`docker-compose-prod.yml`, now `docker-compose-server.yml`, which
+dev runs too): the same backend and frontend checks, and the frontend waits
+for the backend. Its database isn't in the stack, so there's no database
+check (the backend's check covers it). Portainer shows the health of both.
 
 **The scripts:**
 - `update.sh` replaces its loop with
