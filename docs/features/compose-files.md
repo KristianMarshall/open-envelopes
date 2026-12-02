@@ -1,6 +1,6 @@
 # Tidy up the compose files
 
-**Status: shipped (v2.38.2, 2026-12-02); the dev and prod stacks are recreated on the new file by hand (below).**
+**Status: shipped (v2.38.2, 2026-12-02); the dev and prod stacks are pointed at the new file by hand (below).**
 
 ## As built
 
@@ -26,28 +26,24 @@
 - `docker-compose-localDb.yml` and `docker-compose-runner.yml` are unchanged
   (beyond the header comment).
 
-## Your stacks: recreate each on `docker-compose-server.yml`
+## Your stacks: point each at `docker-compose-server.yml`
 
-Portainer may not let a Git stack's compose path change (if yours does,
-changing it is enough), so each stack is made again. Do dev once this is on `dev` (its redeploy fails until then, and
-the old containers keep running), and prod once it is on `master`.
+Portainer (the version on the server) lets a Git stack's compose path
+change, so no stack is made again and the webhooks stay. Do dev once this is
+on `dev` (until then its redeploy fails for want of the old file, and the old
+containers keep running), and prod once it is on `master`.
 
-1. **Copy the stack's variables** (the stack > Environment variables >
-   Advanced mode, copy the text) and note its name, Git reference
-   (`refs/heads/dev` or `refs/heads/master`) and `FRONTEND_PORT`.
-2. **Prod first: download a backup** (Settings > Backups > Download), in case.
-   Its backups are in the volume `<stack name>_prod_backups` unless
-   `BACKUP_DIR` is set; removing a stack keeps its volumes, and a new stack of
-   the same name uses them again.
-3. **Delete the stack** (not its volumes).
-4. **Add a stack with the same name** from the repository: the same
-   reference, compose path `docker-compose-server.yml`, the copied variables
-   (`BACKEND_PORT` is still needed; nothing publishes it now), GitOps updates
-   by webhook. Deploy.
-5. **Put its new webhook URL in GitHub** (repository Settings > Secrets >
-   Actions): `PORTAINER_WEBHOOK_URL` for dev, `PORTAINER_MASTER_WEBHOOK_URL`
-   for prod.
-6. **Check** the site opens at its usual address (the same `FRONTEND_PORT`, so
+1. **Prod first: download a backup** (Settings > Backups > Download), in case.
+2. **Change the compose path** (the stack > Editor > Git settings) to
+   `docker-compose-server.yml` and redeploy (pull and redeploy). The volumes
+   keep their names, so the backups and the status folder carry over.
+3. **Remove the old containers** if they're still there: the services were
+   renamed, so the redeploy makes `backend`, `frontend` and `backup` and may
+   leave `prod-backend`, `prod-frontend` and `prod-backup` running. The old
+   frontend keeps `FRONTEND_PORT`, and the new one then fails with "port is
+   already allocated": delete the three old containers (Containers, or the
+   stack's list) and redeploy once more.
+4. **Check** the site opens at its usual address (the same `FRONTEND_PORT`, so
    SWAG needs no change) and shows the new version, and Settings > Backups
    lists the backups.
 
@@ -173,7 +169,7 @@ your two stacks' sake.
    the backend inside the stack. **Dropped.**
 3. **The name:** `docker-compose-server.yml` (recommended), or keep
    `docker-compose-prod.yml` (no path change in Portainer, but the name
-   stays misleading for stage). **Renamed; the stacks are recreated.**
+   stays misleading for stage). **Renamed; Portainer can change the path.**
 4. **Phase 3:** try `extends`, falling back to a test that keeps the lists
    in step (recommended); or go straight to the test; or skip it. **Tried;
    the test (see "As built").**
