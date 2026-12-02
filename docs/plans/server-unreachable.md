@@ -1,6 +1,6 @@
 # When the server can't be reached
 
-**Status: plan (2026-12-02), waiting for answers to the open questions.**
+**Status: plan (2026-12-02), questions answered; waiting for a go.**
 
 ## The problem
 
@@ -133,8 +133,12 @@ the cache cleared, gets the browser's own error page.
 
 - **Reconnecting:** when the stream closes for good (`readyState === CLOSED`)
   and `/api/user` can't reach the server, `MainLayout` opens a new stream
-  after 5 seconds, then 10, 20, up to 60. A 401 still opens the sign-in
-  dialog, as today.
+  with exponential backoff to a short cap: after 2 seconds, then 4, 8, then
+  every 15 seconds until it opens. The cap keeps the wait after the server
+  returns at 15 seconds at most; a failed try is one small request, so
+  trying that often costs nothing worth counting. The browser's own retries
+  (server off entirely, stream not closed) keep their pace. A 401 still opens
+  the sign-in dialog, as today.
   - The reconnect runs the stream's `onopen`, so the undo history is cleared
     and the new-version check runs. The update snackbar then shows after a
     restart behind nginx too.
@@ -181,7 +185,17 @@ and a line on what the screen means) and a full e2e run.
 The phases are small and touch the same files (`api.js`, `MainLayout`,
 `Error.jsx`), so I'd do them myself, in order, rather than with subagents.
 
-## Open questions (recommended answer first)
+## Decisions (2026-12-02)
+
+The answers to the questions below:
+
+1. Reconnect by itself with the notice, and exponential backoff to a short
+   cap: 2, 4, 8, then every 15 seconds.
+2. The screen checks every 10 seconds, and when the device comes back
+   online.
+3. Every copy on the device, grouped by budget.
+
+## Questions as asked
 
 1. **The notice while the stream is down (phase 3).**
    - **(Recommended)** Reconnect by itself and show the notice after 15
