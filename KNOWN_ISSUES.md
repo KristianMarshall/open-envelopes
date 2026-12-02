@@ -58,6 +58,24 @@ edit cell's plain format is intended.
   entering and leaving on the right. One lead: `RightSidebar` sets a width and
   a width transition on the temporary drawer's root as well as its paper.
 
+## Dependencies
+
+- **Dependabot alerts left open on purpose (2026-12-02, v2.38.3).** None
+  reaches the running app; dismiss them on GitHub as "vulnerable code not
+  used", and look again when the packages that pull them in release new
+  versions:
+  - `tar` 7 (about 20 alerts, backend and frontend): through `node-gyp` 13,
+    through `fsevents`, a macOS-only optional package never installed on
+    Linux or in the images. node-gyp's newest release still asks for tar 7;
+    forcing tar 8 with a resolution could break native builds.
+  - `glob` 11 (frontend): through `workbox-build` 7.4, at build time only;
+    the fix is glob 13, outside workbox's range.
+  - `minimatch` 10: through `nodemon` (backend, its newest release still
+    asks for 10) and `@typescript-eslint/typescript-estree` (frontend,
+    pinned by `@eslint-react`); lint and the dev server only.
+  - `@mui/x-license-pro` (frontend): kept on purpose, see AGENTS.md
+    ("Staying on these versions" under DataGrid).
+
 ## Tests
 
 - **A frontend unit test depends on the machine's time zone.**

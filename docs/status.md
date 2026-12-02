@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-02 (v2.38.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-02 (v2.38.3). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -39,6 +39,7 @@ Last updated 2026-12-02 (v2.38.2). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.38.3       | Dependabot clean-up: cross-spawn 7.1.2, terser 5.51.4 and eslint 10.16 (the critical and most moderate alerts); the alerts left (tar, glob, some minimatch, the MUI license package) reach nothing that runs and are listed in KNOWN_ISSUES; MUI stays on its current versions | [KNOWN_ISSUES](../KNOWN_ISSUES.md) |
 | 2.38.2       | Compose files: dev and prod run one file, `docker-compose-server.yml` (services without the `prod-` prefix, the backend's port no longer published); the old dev file is gone; a unit test keeps its backend variables in step with the self-hosted file's | [compose files](features/compose-files.md) |
 | 2.38.0       | Portfolio: how each holding is doing: a view per holding (its figures, a chart of value against what was invested with a mark per buy and sale, its activities), holdings sold to zero listed, "By holding" on the Value chart, and the assistant's `get_holding` | [holdings](features/portfolio-holdings.md) |
 | 2.35.0 to 2.37.0 | Backups on the household's devices: a passphrase and encrypted Download in Settings > Backups, an encrypted copy on every device that opens the app, restore in the app and on a fresh install; Check now for updates | [device backups](features/device-backups.md) |
