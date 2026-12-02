@@ -80,7 +80,7 @@ router.get(
 );
 
 // A fresh install's first screen can restore a backup instead of creating an
-// account (docs/plans/device-backups.md, phase 3): only while nobody has
+// account (docs/features/device-backups.md, phase 3): only while nobody has
 // registered, and behind the setup code like registration. The file is an
 // encrypted backup (Settings > Backups), with its passphrase in
 // x-backup-passphrase and the code in x-setup-code, both URI-encoded.

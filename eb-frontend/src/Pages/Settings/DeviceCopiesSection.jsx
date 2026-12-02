@@ -27,7 +27,7 @@ import {
 } from "../../Backups/deviceCopiesRules";
 import { whenText } from "./updatesText";
 
-// Settings > Backups' copies on devices (docs/plans/device-backups.md, phase
+// Settings > Backups' copies on devices (docs/features/device-backups.md, phase
 // 2): this device's copies (Backups/deviceCopies.js) with its switch, Copy
 // now, Save to a file and Restore (`onRestore`, the page's RestoreDialog),
 // then every device that reported copies (GET /api/backups' `devices`).

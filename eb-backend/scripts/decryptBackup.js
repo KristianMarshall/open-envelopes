@@ -1,6 +1,6 @@
 // Decrypts a backup downloaded from Settings > Backups (or kept on a device)
 // into the plain .sql.gz that scripts/backup.sh made, for restoring by hand
-// (docs/plans/device-backups.md):
+// (docs/features/device-backups.md):
 //
 //   node scripts/decryptBackup.js budget-2026-12-01-0302.sql.gz.enc
 //

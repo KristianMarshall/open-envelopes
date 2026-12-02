@@ -1,4 +1,4 @@
-// Encryption of the backups that leave the server (docs/plans/device-backups.md):
+// Encryption of the backups that leave the server (docs/features/device-backups.md):
 // Download in Settings > Backups and, later, the copies on the household's
 // devices. The household's passphrase becomes a key with PBKDF2-SHA256 (Node
 // and the browser's Web Crypto both have it); the server keeps the salt and

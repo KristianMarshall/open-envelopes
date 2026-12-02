@@ -1,4 +1,4 @@
-// Restoring a backup from the app (docs/plans/device-backups.md, phase 3):
+// Restoring a backup from the app (docs/features/device-backups.md, phase 3):
 // sending an encrypted file, and waiting while the backend hands it to the
 // backup container, which replaces the database, and restarts. Used by
 // Settings > Backups' RestoreDialog and the fresh install's

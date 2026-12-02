@@ -145,7 +145,7 @@ test("signing in on the /login page goes to the Dashboard", { tag: "@login" }, a
 });
 
 // A fresh install can restore a backup instead of creating the first account
-// (docs/plans/device-backups.md, phase 3). Registration is closed in the e2e
+// (docs/features/device-backups.md, phase 3). Registration is closed in the e2e
 // run, so the backend's answers are faked: registration open with a setup
 // code, the restore accepted, and the restore finished.
 test("a fresh install restores a backup instead of creating an account", { tag: "@login" }, async ({ page }) => {

@@ -1,4 +1,4 @@
-// The files of a restore from the app (docs/plans/device-backups.md, phase 3),
+// The files of a restore from the app (docs/features/device-backups.md, phase 3),
 // pure and unit-tested (test/restoreFiles.test.js): whether a file's start is
 // a database dump, and the backup container's answer (restore.json in the
 // status folder), which is read as untrusted like the other status files.

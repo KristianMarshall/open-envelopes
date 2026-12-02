@@ -1,4 +1,4 @@
--- Backups on the household's devices (docs/plans/device-backups.md, phase 2):
+-- Backups on the household's devices (docs/features/device-backups.md, phase 2):
 -- each browser that keeps copies of the backups reports which ones it holds,
 -- so Settings > Backups can say where copies live. The ID is random, made by
 -- the browser; the files are a JSON list of backup names.

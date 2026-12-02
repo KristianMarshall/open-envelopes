@@ -8577,7 +8577,7 @@ test("Settings shows what the updater and the backups reported: updates in Displ
 // tables' utf8mb4 (four-byte characters, and a variation selector in 🍽️).
 // An envelope and an account get one, are read back from the API and shown
 // by their pages, then get their names back.
-// Settings > Backups (docs/plans/device-backups.md): the household's
+// Settings > Backups (docs/features/device-backups.md): the household's
 // passphrase, then a backup downloaded encrypted with it. The backups are the
 // e2e backend's made-up ones (BACKUP_FILES).
 test("a passphrase is set in Settings > Backups, and a downloaded backup decrypts with it", { tag: "@settings" }, async ({ page }) => {
@@ -8663,7 +8663,7 @@ test("this device keeps a copy of the newest backup, and turning it off deletes 
 // the request into the status folder and closes the API, and the test plays
 // the backup container, answering that the restore failed (a restore that
 // works restarts the backend, which the e2e run can't). The backup.sh side is
-// checked against a real Docker (docs/plans/device-backups.md).
+// checked against a real Docker (docs/features/device-backups.md).
 test.describe("restoring a backup in Settings > Backups", { tag: "@settings" }, () => {
   // While the restore runs, the API answers 503; the wrong passphrase is a 400
   test.use({ allowedProblems: /HTTP 503|status of 503|HTTP 400: POST .*restore\/server|status of 400 .*restore\/server/ });

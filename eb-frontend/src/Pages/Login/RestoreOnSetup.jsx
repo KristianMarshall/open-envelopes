@@ -1,4 +1,4 @@
-// The fresh install's other way in (docs/plans/device-backups.md, phase 3):
+// The fresh install's other way in (docs/features/device-backups.md, phase 3):
 // instead of creating the first account, restore a backup saved from
 // Settings > Backups (a downloaded file, or "Save to a file" from a device's
 // copy). Login.jsx shows it while nobody has registered. It needs the setup

@@ -1,8 +1,9 @@
 # Backups on the household's devices, and restore in the app
 
-**Status: phases 1 to 3 built (2026-12-01); phases 4 and 5 to come.** Follows
-[backups and auto-updates](backups-and-auto-updates.md), which made the
-nightly backups. 
+**Status: shipped (phases 1 to 3, v2.35.0 to v2.37.0, on prod since
+v2.38.0); phases 4 and 5 dropped (2026-12-02, see "Phase 4" below).** Follows
+[backups and auto-updates](../plans/backups-and-auto-updates.md), which made the
+nightly backups.
 
 ## The problem
 
@@ -199,7 +200,7 @@ client, the database and the status volume.
   backend's side in e2e up to the hand-over, with the test answering as the
   backup container (a restore that works restarts the backend).
 
-## Before this reaches master: changes to the user's own stacks
+## Changes to the user's own stacks (prod)
 
 The user's dev and prod stacks (Portainer, SWAG, an outside database) need
 these; a self-hosted install from the README gets them from its compose file.
@@ -218,7 +219,17 @@ these; a self-hosted install from the README gets them from its compose file.
 5. Optional: `BACKUP_DIR` in the stack, so the backups are a server folder
    rather than the `prod_backups` volume.
 
-## Phase 4: in the background (spike, about half a day)
+## Phases 4 and 5: dropped (2026-12-02)
+
+Neither gets the copies out of a phone while the server is down, the case
+they are for: the copies are only reachable through the app, and with the
+backend down every page fails to load (the service worker still serves the
+app). That is now part of the status board's "a clear message when the
+server can't be reached": that screen offers this device's copies with
+Save to a file, no sign-in needed (they're encrypted). The two phases as
+they were planned:
+
+### Phase 4: in the background (spike, about half a day)
 
 - The service worker is Workbox's generated one (`vite.config.js`); add our
   own code with `workbox.importScripts` (or move to `injectManifest` if
@@ -231,7 +242,7 @@ these; a self-hosted install from the README gets them from its compose file.
 - **Spike on the Fold:** register it, leave the phone, see when copies
   arrive (the device list shows it).
 
-## Phase 5: into a folder (spike, about half a day, then decide)
+### Phase 5: into a folder (spike, about half a day, then decide)
 
 - "Also save to a folder" on a device: `showDirectoryPicker()`, the handle
   kept in IndexedDB, each new copy written there too.
@@ -265,8 +276,8 @@ these; a self-hosted install from the README gets them from its compose file.
 | 4 | Background copies (spike, then build) | 0.5 day |
 | 5 | Into a folder (spike, then decide) | 0.5 day |
 
-About 4.5 days; phases 1 to 3 are the complete backup-and-recovery loop,
-4 and 5 can wait.
+About 4.5 days; phases 1 to 3 are the complete backup-and-recovery loop
+and were built; 4 and 5 were dropped.
 
 ## Decisions (2026-12-01)
 
@@ -279,8 +290,8 @@ About 4.5 days; phases 1 to 3 are the complete backup-and-recovery loop,
 ## Open questions
 
 1. ~~Downloads from Settings encrypted too?~~ Yes (decided 2026-12-01).
-2. **Prod:** does Portainer restart `prod-backend` when it exits? If not,
-   add `restart: unless-stopped` (the user is checking).
+2. ~~Prod: does Portainer restart `prod-backend` when it exits?~~
+   `docker-compose-prod.yml` sets `restart: unless-stopped` on it.
 
 [opfs]: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
 [pbs]: https://developer.chrome.com/docs/capabilities/periodic-background-sync

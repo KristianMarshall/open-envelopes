@@ -1,5 +1,5 @@
 // Prints a one-time reset link for someone who can't sign in with their
-// passkey, from the server's own command line (docs/plans/device-backups.md,
+// passkey, from the server's own command line (docs/features/device-backups.md,
 // phase 3). Passkeys only work at the address they were made at, so after a
 // budget is restored onto an install with another address nobody can sign
 // in, and Settings > Users (where reset links are usually made) can't be

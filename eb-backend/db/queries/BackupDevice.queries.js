@@ -1,4 +1,4 @@
-// The devices that keep copies of the backups (docs/plans/device-backups.md,
+// The devices that keep copies of the backups (docs/features/device-backups.md,
 // phase 2): each browser reports the backups it holds, and Settings > Backups
 // lists them. Written with querySql, so no SSE events. A device's report is
 // read with deviceFromBody.

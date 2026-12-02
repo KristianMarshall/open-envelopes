@@ -49,7 +49,7 @@ services:
       # Notes shared with the backup and updater services (the status volume)
       STATUS_DIR: /status
       # The backup service's folder, read-only: Settings > Backups lists and
-      # sends (encrypted) its backups (docs/plans/device-backups.md)
+      # sends (encrypted) its backups (docs/features/device-backups.md)
       BACKUPS_DIR: /backups
       # Automatic updates' default, the setup's answer ("1" is on)
       AUTO_UPDATE: ${AUTO_UPDATE:-}

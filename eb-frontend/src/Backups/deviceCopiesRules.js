@@ -1,4 +1,4 @@
-// The rules of the copies each device keeps (docs/plans/device-backups.md,
+// The rules of the copies each device keeps (docs/features/device-backups.md,
 // phase 2), pure and unit-tested: which of the server's backups to keep, what
 // to call this device, and what Settings > Backups says about each device.
 import { DateTime } from "luxon";

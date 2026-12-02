@@ -30,7 +30,7 @@ services:
       # Settings > Display's "Last backup"
       STATUS_DIR: /status
       # prod-backup's folder, read-only: Settings > Backups lists and sends
-      # (encrypted) its backups (docs/plans/device-backups.md)
+      # (encrypted) its backups (docs/features/device-backups.md)
       BACKUPS_DIR: /backups
       # Automatic updates' default; prod has no updater, so it stays off
       AUTO_UPDATE: ${AUTO_UPDATE:-}

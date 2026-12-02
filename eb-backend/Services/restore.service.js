@@ -1,4 +1,4 @@
-// Restoring a backup from the app (docs/plans/device-backups.md, phase 3).
+// Restoring a backup from the app (docs/features/device-backups.md, phase 3).
 // The backend can't replace the database it is using, and has no MariaDB
 // client; the backup container has both and the status folder. So a restore
 // is a hand-over through that folder (STATUS_DIR):

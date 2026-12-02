@@ -416,7 +416,7 @@ test("Update now is refused without an updater, and without a session", { tag: "
   await anonymous.dispose();
 });
 
-// Settings > Backups (docs/plans/device-backups.md). The e2e backend's
+// Settings > Backups (docs/features/device-backups.md). The e2e backend's
 // BACKUPS_DIR holds two made-up backups (BACKUP_FILES); no passphrase is set
 // until the interactions tests set one.
 test.describe("backups", { tag: "@settings" }, () => {

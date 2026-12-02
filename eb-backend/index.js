@@ -48,7 +48,7 @@ app.use(helmet());
 // Docker's health check: before the rate limiter and the session
 app.use(healthRoute);
 // While a backup is being restored, only its status answers (the database,
-// sessions included, is being replaced; docs/plans/device-backups.md)
+// sessions included, is being replaced; docs/features/device-backups.md)
 app.use(restoreStatusRoute);
 app.use(restoreGate);
 app.use(rateLimiter);

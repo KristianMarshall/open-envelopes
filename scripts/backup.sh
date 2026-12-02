@@ -16,7 +16,7 @@
 # Each result goes to /status (backup.json, or backup-error.json), which the
 # app shows in Settings > Backups.
 #
-# A restore from the app (docs/plans/device-backups.md, phase 3): the backend
+# A restore from the app (docs/features/device-backups.md, phase 3): the backend
 # writes /status/restore/incoming.sql.gz, then /status/restore-request.json
 # ({ "time": ... }). The loop makes a before-restore backup, loads the file
 # (putting the before-restore one back if that fails) and answers in

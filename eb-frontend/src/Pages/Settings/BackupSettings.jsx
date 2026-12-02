@@ -22,7 +22,7 @@ import { backupLabel, sizeText } from "./backupsText";
 import { DeviceCopiesSections } from "./DeviceCopiesSection";
 import RestoreDialog from "./RestoreDialog";
 
-// Settings > Backups (docs/plans/device-backups.md): the household's
+// Settings > Backups (docs/features/device-backups.md): the household's
 // passphrase, which encrypts every copy of a backup that leaves the server,
 // the copies on this device and on the household's others
 // (DeviceCopiesSection.jsx), and the server's backups with Download; each

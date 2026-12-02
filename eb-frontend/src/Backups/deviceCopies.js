@@ -1,5 +1,5 @@
 // Copies of the server's backups kept on this device
-// (docs/plans/device-backups.md, phase 2), in the browser's private file
+// (docs/features/device-backups.md, phase 2), in the browser's private file
 // storage for the site (the origin private file system): no prompt, on phones
 // too. MainLayout's DeviceCopiesCheck calls syncCopies a while after the app
 // opens, at most every few hours; Settings > Backups calls it at once and

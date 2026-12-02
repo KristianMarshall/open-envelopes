@@ -22,6 +22,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Saved table and chart layouts](features/saved-layouts.md)
 - [Budget to Portfolio transfers](features/budget-portfolio-transfers.md)
 - [Stock splits in the Portfolio](features/portfolio-stock-splits.md)
+- [How each holding is doing](features/portfolio-holdings.md)
 - [Portfolio tracker](features/portfolio-tracker.md)
 - [Formulas in Budget Config](features/budget-config-formulas.md) (first slice; the rest is parked)
 - [Charts from the Transactions grid](features/grid-charts.md)
@@ -30,11 +31,12 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Row highlighting in the grids](features/row-highlighting.md)
 - [Web search for the budget assistant](features/assistant-web-search.md)
 - [Starter budget and getting started](features/starter-budget.md), [optional next steps](features/getting-started-next-steps.md)
-- Self-hosting: [remote access with Tailscale Funnel](features/remote-access-tailscale.md), [prebuilt images and a Docker-only install](features/prebuilt-images.md), [Docker health checks](features/health-checks.md), [a new version on refresh and Update now](features/update-now-and-reload.md)
+- Self-hosting: [remote access with Tailscale Funnel](features/remote-access-tailscale.md), [prebuilt images and a Docker-only install](features/prebuilt-images.md), [Docker health checks](features/health-checks.md), [a new version on refresh and Update now](features/update-now-and-reload.md), [backups on the household's devices and restore in the app](features/device-backups.md)
 
 ## Plans
 
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
+- [Tidy up the compose files](plans/compose-files.md): waiting for its open questions.
 
 ## Archive
 

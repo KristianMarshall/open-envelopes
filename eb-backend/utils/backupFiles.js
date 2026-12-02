@@ -1,4 +1,4 @@
-// The names in the backups folder (docs/plans/device-backups.md): only files
+// The names in the backups folder (docs/features/device-backups.md): only files
 // scripts/backup.sh makes are listed or sent, so a request can never name a
 // path. Pure; the folder is read by Services/backups.service.js.
 

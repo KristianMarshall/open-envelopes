@@ -31,7 +31,7 @@ function updateAppSettings(changes) {
 
 /**
  * The key that encrypts backups leaving the server
- * (docs/plans/device-backups.md): { salt, key, setAt }, or null before the
+ * (docs/features/device-backups.md): { salt, key, setAt }, or null before the
  * household set a passphrase. Never sent to a browser.
  */
 async function getBackupKey() {

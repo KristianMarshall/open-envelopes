@@ -15,7 +15,7 @@ import { fetchWrapper } from "../../utils/api";
 import { copyFile } from "../../Backups/deviceCopies";
 import { sendBackupFile, waitForRestore } from "../../Backups/restoreBackup";
 
-// Settings > Backups' restore (docs/plans/device-backups.md, phase 3): one of
+// Settings > Backups' restore (docs/features/device-backups.md, phase 3): one of
 // the server's backups ({ kind: "server", name, when }), a copy on this device
 // ({ kind: "device", installID, name, when }) or a file ({ kind: "file" }).
 // It asks for the passphrase and for "restore" to be typed, sends the request,

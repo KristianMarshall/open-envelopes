@@ -25,7 +25,7 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
       # Backups' and automatic updates' notes (none in dev: unset)
       STATUS_DIR: ${STATUS_DIR:-}
-      # Settings > Backups' folder (docs/plans/device-backups.md); unset, none
+      # Settings > Backups' folder (docs/features/device-backups.md); unset, none
       BACKUPS_DIR: ${BACKUPS_DIR:-}
       AUTO_UPDATE: ${AUTO_UPDATE:-}
       # Budget assistant (AGENTS.md, "Budget assistant")

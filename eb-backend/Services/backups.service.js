@@ -1,5 +1,5 @@
 // The backups folder, read-only (BACKUPS_DIR, the backup service's folder
-// mounted into the backend; docs/plans/device-backups.md). Unset, there is
+// mounted into the backend; docs/features/device-backups.md). Unset, there is
 // nothing to list or send (development, most e2e runs). The names it accepts
 // are in utils/backupFiles.js.
 const fs = require("fs/promises");

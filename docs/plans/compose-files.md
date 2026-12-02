@@ -104,8 +104,8 @@ your two stacks' sake.
   prod file publishes the frontend on `FRONTEND_PORT`, where the old dev file
   used `VITE_APP_PORT`: a stack moved over without it gets a random port, and
   the proxy answers 502 (seen on dev, 2026-12-02).
-- Plus the device-backups checklist (`docs/plans/device-backups.md`, "Before
-  this reaches master"), which applies to both stacks once dev runs the same
+- Plus the device-backups checklist (`docs/features/device-backups.md`, "Changes
+  to the user's own stacks (prod)"), which applies to both stacks once dev runs the same
   file.
 
 ## Open questions (recommended answer first)

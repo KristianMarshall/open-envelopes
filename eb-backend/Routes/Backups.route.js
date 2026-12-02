@@ -1,4 +1,4 @@
-// Settings > Backups (docs/plans/device-backups.md): the server's backups,
+// Settings > Backups (docs/features/device-backups.md): the server's backups,
 // sent encrypted with the household's passphrase. GET /backups answers
 // { available, passphraseSetAt, backups: [{ name, size, time }] }
 // (`available` is false when the backend can't see the backups folder,

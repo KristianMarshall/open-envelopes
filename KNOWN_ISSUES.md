@@ -41,17 +41,6 @@ edit cell's plain format is intended.
   reading the code, not reproduced.) `snapshot()` reads every account's
   activities, so with "All accounts" the Activity tab can show a soft-deleted
   account's rows. The assistant's `list_portfolio_activity` leaves them out.
-- **Behind a second proxy (SWAG on prod) the backend probably sees neither
-  HTTPS nor the client's IP.** (From reading the code, to confirm on the dev
-  site.) `eb-frontend/nginx.conf` sets `X-Forwarded-Proto $scheme`, which is
-  `http` when SWAG forwards to nginx, so `secure: "auto"` never marks the
-  session cookie Secure. With `trust proxy` at 1, `req.ip` is SWAG's address,
-  so the per-IP rate limits (sign-in: 100 per 15 minutes) are shared by every
-  client. The nginx half is fixed (it keeps an incoming
-  `X-Forwarded-Proto`, 2026-11-27); `TRUST_PROXY_HOPS=2` was set in prod's
-  Portainer stack on 2026-11-30; still to confirm that SWAG sends
-  `X-Forwarded-For` (sign-in still works, and `req.ip` is the visitor's).
-
 - **A page whose code fails to load is blank, not the error page.** Seen in
   the dev server (2026-12-01): an import of an icon that doesn't exist made
   `import("../Pages/Portfolio")` reject, and the page stayed empty with no
