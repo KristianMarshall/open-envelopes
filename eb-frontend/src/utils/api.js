@@ -1,5 +1,6 @@
 import ApiError from "./ApiError";
 import { tabId } from "./tabId";
+import { UNREACHABLE, isUnreachableAnswer, unreachableText } from "./unreachable";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 
@@ -27,6 +28,24 @@ export const apiUrl = (url) => {
   if (port) _url.port = port;
   return _url.toString();
 };
+
+/** The error for a request that never got the backend's answer (utils/unreachable.js) */
+export const unreachableError = () =>
+  new ApiError(0, unreachableText(globalThis.navigator?.onLine), UNREACHABLE);
+
+/**
+ * fetch, except that a request that got no answer at all (the server off, no
+ * network) throws unreachableError instead of the browser's "Failed to fetch".
+ * A stopped request (AbortError) is thrown as it is.
+ */
+export async function fetchOrUnreachable(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw unreachableError();
+  }
+}
 
 const isAuthFormUrl = (url) => /^\/?(login|register)(\/|$)/.test(url);
 
@@ -61,22 +80,26 @@ export const fetchWrapper = async ({
     ...additionalOptions,
   };
 
-  const response = await fetch(_url.toString(), options);
+  const response = await fetchOrUnreachable(_url.toString(), options);
 
-  let json = { error: "" };
+  let json = null;
   try {
     json = await response.json();
   } catch (error) {
-    console.error(error);
+    // An error's body may be a proxy's HTML page; a success's must be JSON
+    if (response.ok) console.error(error);
   }
 
   if (!response.ok) {
+    if (isUnreachableAnswer(response.status, json)) throw unreachableError();
+    json ??= { error: "" };
     let message = `${response.status}: `;
     switch (response.status) {
       case 404:
         message += `${_url} - ${json.error}`;
         break;
       case 500:
+      case 503: // the backend's own (a restore under way); a proxy's is unreachable
       case 410:
       case 400:
         message += `${json.error}`;
@@ -94,5 +117,5 @@ export const fetchWrapper = async ({
     throw new ApiError(response.status, message, json.errorCode);
   }
 
-  return json;
+  return json ?? { error: "" };
 };

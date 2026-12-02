@@ -4,7 +4,8 @@
 // Settings > Backups' RestoreDialog and the fresh install's
 // RestoreOnSetup. A restore signs everyone out (backups hold no sessions),
 // so the wait reads the public GET /api/restore-status with plain fetch.
-import { apiUrl } from "../utils/api";
+import { apiUrl, fetchOrUnreachable, unreachableError } from "../utils/api";
+import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
 
 const WAIT_EVERY_MS = 3000;
@@ -16,7 +17,7 @@ const WAIT_LIMIT_MS = 20 * 60 * 1000;
  * Throws an Error with the server's message.
  */
 export async function sendBackupFile(path, file, passphrase, headers = {}) {
-  const response = await fetch(apiUrl(path), {
+  const response = await fetchOrUnreachable(apiUrl(path), {
     method: "POST",
     credentials: "include",
     headers: {
@@ -29,13 +30,14 @@ export async function sendBackupFile(path, file, passphrase, headers = {}) {
   });
   if (response.ok) return;
   if (response.status === 413) throw new Error("The file is larger than the server accepts.");
-  let message = `The restore was refused (${response.status}).`;
+  let json = null;
   try {
-    message = (await response.json()).error || message;
+    json = await response.json();
   } catch {
     // Not JSON: a proxy's page
   }
-  throw new Error(message);
+  if (isUnreachableAnswer(response.status, json)) throw unreachableError();
+  throw new Error(json?.error || `The restore was refused (${response.status}).`);
 }
 
 /**

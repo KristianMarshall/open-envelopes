@@ -63,7 +63,8 @@ import {
 import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import usePageMediaQuery from "../Hooks/usePageMediaQuery";
-import { apiUrl, fetchWrapper, notifySignedOut } from "../utils/api";
+import { apiUrl, fetchOrUnreachable, fetchWrapper, notifySignedOut, unreachableError } from "../utils/api";
+import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
 import ApproveAllBar from "./ApproveAllBar";
 import { isBrowserTool, runBrowserTool } from "./browserTools";
@@ -175,10 +176,16 @@ const transport = new DefaultChatTransport({
     modelID: storedModelID(),
     page: currentPage(),
   }),
-  // An expired session opens the sign-in dialog, like any other API call
+  // An expired session opens the sign-in dialog, like any other API call, and
+  // a server that can't be reached says so (not "Failed to fetch", or a
+  // proxy's HTML page as the error)
   fetch: async (input, init) => {
-    const response = await fetch(input, init);
+    const response = await fetchOrUnreachable(input, init);
     if (response.status === 401) notifySignedOut();
+    if (!response.ok) {
+      const json = await response.clone().json().catch(() => null);
+      if (isUnreachableAnswer(response.status, json)) throw unreachableError();
+    }
     return response;
   },
 });

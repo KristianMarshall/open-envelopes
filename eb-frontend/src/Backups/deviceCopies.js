@@ -11,7 +11,8 @@
 // reinstall, the new, empty budget's backups go in a folder of their own and
 // the old budget's copies stay, so they can still be restored. Which copies
 // are kept is copiesToKeep (deviceCopiesRules.js).
-import { apiUrl, fetchWrapper } from "../utils/api";
+import { apiUrl, fetchOrUnreachable, fetchWrapper, unreachableError } from "../utils/api";
+import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
 import { copiesToKeep, deviceLabel } from "./deviceCopiesRules";
 
@@ -104,10 +105,13 @@ export async function deleteInstallCopies(installID) {
 }
 
 async function download(name) {
-  const response = await fetch(apiUrl(`backups/file/${encodeURIComponent(name)}`), {
+  const response = await fetchOrUnreachable(apiUrl(`backups/file/${encodeURIComponent(name)}`), {
     credentials: "include",
     headers: { "x-tab-id": tabId },
   });
+  // The backend's errors are JSON; a proxy's page means it isn't answering
+  if (!response.ok && isUnreachableAnswer(response.status, await response.json().catch(() => null)))
+    throw unreachableError();
   if (!response.ok) throw new Error(`Downloading ${name} for this device's copies failed (${response.status}).`);
   return response.arrayBuffer();
 }

@@ -3,7 +3,8 @@
 // fetchWrapper only sends JSON, so this does its own fetch and treats errors
 // the way it does (an ApiError with the server's message; a 401 means signed out).
 import ApiError from "../utils/ApiError";
-import { apiUrl, notifySignedOut } from "../utils/api";
+import { apiUrl, fetchOrUnreachable, notifySignedOut, unreachableError } from "../utils/api";
+import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
 
 // What a browser may call a CSV file (Windows says application/vnd.ms-excel)
@@ -14,7 +15,7 @@ export const CSV_TYPES = ["text/csv", "text/plain", "application/vnd.ms-excel"];
  * @returns {Promise<{ type: "file", mediaType: string, filename: string, url: string }>}
  */
 export const uploadAttachment = async (file) => {
-  const response = await fetch(
+  const response = await fetchOrUnreachable(
     apiUrl(`assistant/attachments?name=${encodeURIComponent(file.name)}`),
     {
       method: "POST",
@@ -23,13 +24,15 @@ export const uploadAttachment = async (file) => {
       credentials: "include",
     },
   );
-  let json = {};
+  let json = null;
   try {
     json = await response.json();
   } catch {
     // no JSON body: the status says what happened
   }
   if (!response.ok) {
+    if (isUnreachableAnswer(response.status, json)) throw unreachableError();
+    json ??= {};
     if (response.status === 401) notifySignedOut();
     throw new ApiError(
       response.status,
