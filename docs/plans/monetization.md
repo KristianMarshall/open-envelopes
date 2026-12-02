@@ -1,6 +1,6 @@
 # Earning from the app, respectfully
 
-**Status: plan, waiting for the open questions (2026-12-01).**
+**Status: plan; the licence is decided (AGPL-3.0, 2026-12-02), the rest waits for its open questions.**
 
 The goal: share the app and be paid something for it, without gouging
 anyone or locking features away. The one rule: **charge for what costs
@@ -39,9 +39,11 @@ the app (Elastic and HashiCorp were forked over it), and nag screens.
 
 ## Phase 1: the licence and a README section (small)
 
-The repository has no `LICENSE` file today, which legally means "all
-rights reserved"; `eb-backend/package.json` says MIT, a leftover default.
-Pick one before sharing, since changing it later is what people resent.
+**Decided 2026-12-02: AGPL-3.0** (`AGPL-3.0-only`): `LICENSE` at the root,
+the `license` field of `eb-backend` and `eb-frontend`, and a "Licence"
+section at the end of the README. Before that the repository had no
+`LICENSE` file (legally "all rights reserved") and `eb-backend` said MIT, a
+leftover default. The comparison that led to it:
 
 | Licence | What it allows | Fits a hosted plan? |
 | ------- | -------------- | ------------------- |
@@ -54,9 +56,8 @@ the right to relicense or sell exceptions later, contributions need a
 contributor licence agreement (CLA). Decide this before accepting the
 first pull request.
 
-Then add a "Supporting the app" section to the README (the promise above,
-GitHub Sponsors or Ko-fi), and set the `license` field of both
-`package.json` files to match.
+Still to do: a "Supporting the app" section in the README (the promise
+above, GitHub Sponsors or Ko-fi).
 
 ## Phase 2: a supporter licence and one yearly ask (1 to 2 days)
 
@@ -202,8 +203,7 @@ the watermark. Before charging anything, ask MUI:
 
 ## Open questions
 
-1. Licence: AGPL-3.0 (recommended), MIT, or Fair Source (FSL)? And a CLA
-   for contributions?
+1. A CLA for contributions (the licence is AGPL-3.0)?
 2. Supporter licence: one-time or yearly, and the price? Badge only, or an
    extra colour swatch too?
 3. Merchant of record (Lemon Squeezy or Paddle, recommended) or Stripe?
