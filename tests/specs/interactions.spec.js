@@ -92,6 +92,55 @@ test("editing a transaction's memo saves it", { tag: "@transactions" }, async ({
   await expect(transaction).toContainText("Weekly shop and snacks");
 });
 
+test.describe("a save that can't reach the server", { tag: ["@transactions", "@layout"] }, () => {
+  // Chromium logs the aborted request as a console error
+  test.use({ allowedProblems: /Failed to load resource/ });
+
+test("says what to check", async ({ page }) => {
+  await openTransactions(page, 34);
+  const transaction = row(page, "Sat, Dec 03, 2022");
+  await transaction.getByRole("gridcell", { name: "Weekly shop and snacks" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Never saved");
+  await page.route("**/api/transaction", (route) =>
+    route.request().method() === "PATCH" ? route.abort() : route.fallback(),
+  );
+  await saveRowByClickingAway(page);
+  await expect(page.getByRole("alert")).toContainText(
+    "Can't reach the budget's server. Check that it's running (and Docker, if it runs in Docker) and that this device is online.",
+  );
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await expect(transaction).toContainText("Weekly shop and snacks");
+});
+});
+
+// A proxy's 502 for the event stream (the backend restarting behind nginx or
+// SWAG) makes the browser give up on it; MainLayout opens it again
+test.describe("the live updates", { tag: "@layout" }, () => {
+  test.use({ allowedProblems: /EventSource failed|HTTP 502|Failed to load resource/ });
+
+test("come back after a proxy's 502, with a notice while they're down", async ({ page }) => {
+  test.slow();
+  let refused = 0;
+  await page.route("**/api/events**", (route) => {
+    refused += 1;
+    return route.fulfill({ status: 502, contentType: "text/html", body: "<html>502 Bad Gateway</html>" });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+  const notice = page.getByRole("alert").filter({ hasText: "Can't reach the server. Changes won't save until it's back." });
+  await expect(notice).toBeVisible({ timeout: 25_000 });
+  // Tried again after 2, 4 and 8 seconds
+  expect(refused).toBeGreaterThanOrEqual(3);
+
+  const opened = page.waitForResponse((response) => response.url().includes("/api/events") && response.status() === 200, { timeout: 25_000 });
+  await page.unrouteAll({ behavior: "wait" });
+  await opened;
+  await expect(notice).toBeHidden();
+});
+});
+
 test("undoing and redoing a transaction memo edit restores the row", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);

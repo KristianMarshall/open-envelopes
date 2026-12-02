@@ -17,6 +17,7 @@
 const { test, sharedPageTest, expect } = require("../support/test");
 const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
+const { putDeviceCopies } = require("../support/deviceCopies");
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
@@ -491,6 +492,24 @@ test("transactions chart", { tag: "@transactions" }, async ({ page }, testInfo) 
   await expect(page.getByRole("tab", { name: "Fields" })).toBeHidden();
   await chart.scrollIntoViewIfNeeded();
   await expectScreenshot(page, testInfo, "transactions-chart");
+});
+
+test.describe("server unreachable", { tag: "@layout" }, () => {
+  // Chromium logs each failed request as a console error
+  test.use({ allowedProblems: /Failed to load resource/ });
+
+  test("the screen with this device's copies", async ({ page }, testInfo) => {
+    await page.route("**/api/**", (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Can't reach the server" })).toBeVisible();
+    await putDeviceCopies(page, {
+      currentInstallID: "this-budget",
+      installs: { "this-budget": ["budget-2022-12-20-0302.sql.gz", "budget-2022-12-12-0301.sql.gz"] },
+    });
+    await page.reload();
+    await expect(page.getByRole("list", { name: "Copies of this budget" }).getByRole("listitem")).toHaveCount(2);
+    await expectScreenshot(page, testInfo, "server-unreachable", { fullPage: true });
+  });
 });
 
 test.describe("signed out", { tag: "@login" }, () => {

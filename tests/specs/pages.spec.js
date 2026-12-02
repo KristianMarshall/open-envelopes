@@ -5,6 +5,7 @@
 // Refresh both after an intentional UI change with `yarn test:update`.
 const { test, expect } = require("../support/test");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
+const { putDeviceCopies } = require("../support/deviceCopies");
 
 // Rows of grids with selection checkboxes start with the checkbox's label
 // Budget Config numbers its rows (A1 notation), so a name may follow a number
@@ -648,6 +649,68 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
   await expect(
     page.getByRole("heading", { name: "Page not found" }),
   ).toBeHidden();
+});
+
+// "Can't reach the server" (docs/plans/server-unreachable.md): requests that
+// get no answer, or a proxy's page, instead of the backend's. Chromium logs
+// each failed request, and the stream's, as a console error.
+test.describe("when the server can't be reached", { tag: "@layout" }, () => {
+  test.use({ allowedProblems: /Failed to load resource|EventSource failed|HTTP 50[24]|HTTP 401/ });
+
+  test("opening the app shows what to check and this device's copies, then comes back by itself", async ({ page }) => {
+    test.slow();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    await putDeviceCopies(page, {
+      currentInstallID: "this-budget",
+      installs: {
+        "this-budget": ["budget-2022-12-20-0302.sql.gz", "budget-2022-12-12-0301.sql.gz"],
+        "old-budget": ["budget-2022-01-05-0300.sql.gz"],
+      },
+    });
+    await page.route("**/api/**", (route) => route.abort());
+    await page.reload();
+
+    await expect(page.getByRole("heading", { name: "Can't reach the server" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByText("If it runs in Docker (Docker Desktop on a computer), is Docker running?")).toBeVisible();
+    const thisBudget = page.getByRole("list", { name: "Copies of this budget" });
+    await expect(thisBudget.getByRole("listitem")).toHaveText([/^today, 3:02 a\.m\./, /^Dec 12, 3:01 a\.m\./]);
+    await expect(page.getByRole("list", { name: "Copies of another budget" }).getByRole("listitem")).toHaveCount(1);
+
+    const download = page.waitForEvent("download");
+    await thisBudget.getByRole("button", { name: "Save the copy from today, 3:02 a.m. to a file" }).click();
+    expect((await download).suggestedFilename()).toBe("budget-2022-12-20-0302.sql.gz.enc");
+
+    // The server is back: the screen notices within its 10-second check
+    await page.unrouteAll({ behavior: "wait" });
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Can't reach the server" })).toBeHidden();
+  });
+
+  test("a proxy's 502 page counts as the server being unreachable", async ({ page }) => {
+    await page.route("**/api/**", (route) =>
+      route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>502 Bad Gateway</body></html>" }),
+    );
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Can't reach the server" })).toBeVisible();
+    await expect(page.getByText("This device has no backup copies.")).toBeVisible();
+  });
+
+  test("the sign-in dialog says so instead of offering a passkey", async ({ page }) => {
+    // Signed out (the dialog opens), and then the server goes
+    await page.route("**/api/user", (route) => route.fulfill({ status: 401, json: {} }));
+    await page.route("**/api/register/open", (route) => route.abort());
+    await page.goto("/");
+    const dialog = page.getByRole("presentation").filter({ has: page.getByRole("heading", { name: "Can't reach the server" }) });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeHidden();
+
+    // Try again asks once more; the server is back, so the form shows
+    await page.unroute("**/api/register/open");
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { name: "Sign in to Envelope Budget" })).toBeVisible();
+  });
 });
 
 // The page's CSS color-scheme follows the mode shown in the app, not only the

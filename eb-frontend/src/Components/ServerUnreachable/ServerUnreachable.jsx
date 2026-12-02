@@ -7,7 +7,7 @@
 // the service worker's cache.
 import { useEffect, useEffectEvent, useState } from "react";
 import { useRevalidator } from "react-router";
-import { Box, Button, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { CloudOffOutlined } from "@mui/icons-material";
 import { apiUrl } from "../../utils/api";
 import useOnline from "../../Hooks/useOnline";
@@ -80,18 +80,18 @@ export default function ServerUnreachable({ onRetry }) {
       </Stack>
       <Box>
         <Typography>Things to check:</Typography>
-        <List dense sx={{ listStyleType: "disc", pl: 3 }}>
+        <Box component="ul" sx={{ pl: 3, my: 1 }}>
           {[
             "Is the computer or server the budget runs on turned on?",
             "If it runs in Docker (Docker Desktop on a computer), is Docker running?",
             "Is this device online? If you open the budget through Tailscale, is Tailscale on, on this device?",
             "An update or a restore takes the server away for a few minutes.",
           ].map((text) => (
-            <ListItem key={text} sx={{ display: "list-item", px: 0 }}>
-              <ListItemText primary={text} />
-            </ListItem>
+            <Typography key={text} component="li" sx={{ mb: 0.5 }}>
+              {text}
+            </Typography>
           ))}
-        </List>
+        </Box>
         <Typography sx={{ color: "text.secondary" }}>
           This page checks again every few seconds and comes back by itself.
         </Typography>

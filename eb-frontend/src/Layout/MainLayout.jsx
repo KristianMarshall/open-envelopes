@@ -22,7 +22,7 @@ import {
 } from "../Theme/themeChoices";
 import { Login } from "../Pages/Login";
 import { fetchWrapper, setSignedOutHandler } from "../utils/api";
-import { STREAM_DOWN_NOTICE_AFTER, isUnreachable, reconnectDelay } from "../utils/unreachable";
+import { STREAM_DOWN_NOTICE_AFTER, reconnectDelay } from "../utils/unreachable";
 import StreamDownNotice from "../Components/ServerUnreachable/StreamDownNotice";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
@@ -210,7 +210,9 @@ export default function MainLayout() {
             console.error("EventSource failed:", event);
             reconnect();
           },
-          (error) => isUnreachable(error) && reconnect(),
+          // A 401 has opened the sign-in dialog, which closes the stream;
+          // anything else (no answer, a restore's 503) is tried again
+          (error) => error?.status !== 401 && reconnect(),
         );
         return;
       }
