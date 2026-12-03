@@ -13,4 +13,9 @@ RUN corepack enable
 
 RUN yarn install
 
-CMD [ "dumb-init", "yarn", "start" ]
+# node itself, not `yarn start` (nodemon): when the backend exits (after a
+# restore, or a failed start) the container must end, so that Docker's
+# `restart: unless-stopped` starts it again; nodemon would stay running and
+# wait for a file change that never comes in an image
+# (test/dockerfile.test.js)
+CMD [ "dumb-init", "node", "index.js" ]

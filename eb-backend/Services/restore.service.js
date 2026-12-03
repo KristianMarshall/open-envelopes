@@ -80,7 +80,9 @@ function watch() {
       clearInterval(timer);
       if (result.result === "restored") {
         finish("restored", "The backup was restored; restarting to update its data.");
-        // Docker starts the backend again, and the migrations run
+        // Docker starts the backend again, and the migrations run (the image
+        // runs node, not nodemon, which would wait; in development with
+        // `yarn start`, type rs)
         setTimeout(() => process.exit(0), 500);
       } else {
         finish("failed", `The restore failed: ${result.error}`);
