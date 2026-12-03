@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { accountCardText, accountGridRows, toGridAccount, toGridInvestment } from "./accountRows";
+import { setPrivate } from "../../Privacy/privacyMode";
+
+afterEach(() => setPrivate(false));
 
 test("a budget account gets its own row ID and a boolean hidden flag", () => {
   expect(toGridAccount({ accountID: 3, accountName: "Chequing", accountHidden: 1 })).toEqual({
@@ -67,4 +70,11 @@ test("a card says the kind, hidden and the Net Worth link", () => {
   expect(
     accountCardText({ accountName: "TFSA", investment: true, accountHidden: true }, "Investments"),
   ).toEqual({ title: "TFSA", amount: "", details: "Investment · Hidden · Net Worth: Investments" });
+});
+
+test("in privacy mode a card's starting balance is hidden", () => {
+  setPrivate(true);
+  expect(
+    accountCardText({ accountName: "Chequing", investment: false, startingBalance: 1000 }).amount,
+  ).toBe("$••••");
 });

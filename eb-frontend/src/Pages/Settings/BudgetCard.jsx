@@ -2,6 +2,7 @@ import { Box, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { budgetCardText } from "./budgetCardText";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 /**
  * A Budget Config row in the grid's list view (phones). A group's header row
@@ -10,6 +11,8 @@ import { budgetCardText } from "./budgetCardText";
  * come from the loader.
  */
 export function BudgetCard({ row }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const { categoryGroups = [], timeOptions = [] } = useLoaderData();
 
   if (row.header)

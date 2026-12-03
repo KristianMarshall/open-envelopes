@@ -23,7 +23,7 @@ import {
   splitRatioText,
   usesSecurity,
 } from "./activityFields";
-import { formatCad, formatSignedCad } from "./portfolioFormat";
+import { cadText, signedCadText } from "./portfolioFormat";
 import SecurityPicker from "./SecurityPicker";
 
 /**
@@ -54,7 +54,8 @@ const formOf = (row, accountID, accounts) => ({
 
 /**
  * The help under a trade's amount: what it works out to while it is empty,
- * else the rate (USD) or fee (CAD) the typed amount works out to
+ * else the rate (USD) or fee (CAD) the typed amount works out to; real in
+ * privacy mode, like the fields it is about
  */
 function tradeAmountHelp(fields, currency) {
   const isUsd = currency === "USD";
@@ -63,7 +64,7 @@ function tradeAmountHelp(fields, currency) {
     const total =
       workedOut == null
         ? "from shares × price when saved"
-        : `to ${formatSignedCad(workedOut)}`;
+        : `to ${signedCadText(workedOut)}`;
     return `Works out ${total}. Type the broker's amount to work out the ${isUsd ? "rate" : "fee"} instead.`;
   }
   const counterpart = formCounterpart(fields, currency);
@@ -74,7 +75,7 @@ function tradeAmountHelp(fields, currency) {
     return fields.activityType === "buy"
       ? "The amount is less than shares × price; check the price."
       : "The amount is more than shares × price; check the price.";
-  return `Works out the fee: ${formatCad(counterpart)}.`;
+  return `Works out the fee: ${cadText(counterpart)}.`;
 }
 
 /**

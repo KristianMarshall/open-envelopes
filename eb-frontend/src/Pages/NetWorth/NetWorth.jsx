@@ -56,11 +56,12 @@ import {
 } from "#mui-x/charts";
 import {
   compactCurrencyFormatter,
-  currencyFormatter,
+  formatMoney,
   currencyFormatterNoCents,
   getCurrencyColour,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 // A hue family for each kind of series: budget accounts are blue, assets
 // green and liabilities red. Each series keeps its own shade (see
@@ -203,6 +204,8 @@ function TableToolbar({
 const gridSlots = { toolbar: TableToolbar };
 
 function Stat({ label, value, colour }) {
+  // Re-renders when privacy mode flips: it shows an amount
+  usePrivacyMode();
   return (
     <Box role="group" aria-label={label} sx={{ minWidth: 0 }}>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -219,7 +222,7 @@ function Stat({ label, value, colour }) {
           whiteSpace: "nowrap",
         }}
       >
-        {currencyFormatter.format(value)}
+        {formatMoney(value)}
       </Typography>
     </Box>
   );

@@ -3,7 +3,11 @@ import { Box, Button, MenuItem, TextField, Typography } from "@mui/material";
 import RowEditDialog from "../../Components/RowEditDialog";
 import AmountField from "../../Components/AmountField";
 import { parseAmount } from "../../utils/amount";
-import { currencyFormatter, monthlyBudget } from "../../utils/common";
+import {
+  currencyFormatter,
+  formatMoney,
+  monthlyBudget,
+} from "../../utils/common";
 
 function Stat({ label, value }) {
   return (
@@ -12,7 +16,7 @@ function Stat({ label, value }) {
         {label}
       </Typography>
       <Typography noWrap sx={{ fontWeight: "bold" }}>
-        {currencyFormatter.format(value || 0)}
+        {formatMoney(value || 0)}
       </Typography>
     </Box>
   );
@@ -58,7 +62,8 @@ export default function EnvelopeEditDialog({
   };
   const hasErrors = Object.values(errors).some(Boolean);
 
-  // A budget that isn't monthly says what it comes to per month
+  // A budget that isn't monthly says what it comes to per month (real in
+  // privacy mode, like the field it is about)
   const isMonthly = !row?.timeOpLength || row.timeOpLength === 12;
   const budgetHelp = isMonthly
     ? undefined

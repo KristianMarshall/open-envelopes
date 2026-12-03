@@ -5,7 +5,7 @@
 // budget row keeps its table's other fields, an investment row its
 // `portfolioAccountID` and `netWorthCatID`. Both converters take a whole row
 // or the partial one of an SSE event (only what is there is converted).
-import { currencyFormatter } from "../../utils/common";
+import { formatMoney } from "../../utils/common";
 
 export function toGridAccount(account) {
   const row = {
@@ -61,7 +61,7 @@ export function accountCardText(row, netWorthName) {
     amount:
       row.investment || row.startingBalance == null
         ? ""
-        : currencyFormatter.format(row.startingBalance),
+        : formatMoney(row.startingBalance),
     details: details.join(" · "),
   };
 }

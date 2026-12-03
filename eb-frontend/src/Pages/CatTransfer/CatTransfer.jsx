@@ -32,7 +32,8 @@ import {
   Snackbar,
 } from "@mui/material";
 import { useRef, useState } from "react";
-import { currencyFormatter, equalRow } from "../../utils/common";
+import { equalRow, formatMoney } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { currencyColumn } from "../../Components/CustomColumns";
 import { dateColumn, categoryColumn } from "../../Components/CustomColumns";
 import { DateTime } from "luxon";
@@ -158,6 +159,8 @@ function TableToolbar({
   onAddInDialog,
 }) {
   const nextCatTranIDRef = useRef(0);
+  // Got Paid's tooltip has an amount, which follows privacy mode
+  usePrivacyMode();
 
   return (
     <Toolbar
@@ -191,7 +194,7 @@ function TableToolbar({
           size="small"
           description={
             autoTransferTotal > 0
-              ? `Requires ${currencyFormatter.format(
+              ? `Requires ${formatMoney(
                   autoTransferTotal,
                 )} in Available to Budget`
               : "No transfers to make"
@@ -476,9 +479,9 @@ export default function CatTransfer() {
         </DialogTitle>
         <DialogContent>
           <DialogContentText id="got-paid-dialog-description">
-            {`Available to Budget has ${currencyFormatter.format(
+            {`Available to Budget has ${formatMoney(
               availableToBudget,
-            )}; Got Paid needs ${currencyFormatter.format(
+            )}; Got Paid needs ${formatMoney(
               pendingGotPaid?.total ?? 0,
             )}. Transfer anyway?`}
           </DialogContentText>

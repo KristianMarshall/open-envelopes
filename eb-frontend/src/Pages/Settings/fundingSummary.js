@@ -1,7 +1,7 @@
 // What the Funding envelope dialog says about an envelope before it is
 // linked, from the API's preview.
 import { DateTime } from "luxon";
-import { currencyFormatter } from "../../utils/common";
+import { formatMoney } from "../../utils/common";
 
 const month = (isoDate) =>
   DateTime.fromISO(isoDate).setLocale("en-US").toFormat("MMM yyyy");
@@ -23,17 +23,17 @@ export function fundingSummary(preview, accountName) {
   const summary = preview.count
     ? `${plural(preview.count, "transaction", "transactions")}, ${
         first === last ? first : `${first} to ${last}`
-      }: ${currencyFormatter.format(preview.totalIn)} in, ${currencyFormatter.format(preview.totalOut)} out.`
+      }: ${formatMoney(preview.totalIn)} in, ${formatMoney(preview.totalOut)} out.`
     : "This envelope has no transactions yet.";
 
   const typed = [];
   if (preview.typedDeposits)
     typed.push(
-      `${plural(preview.typedDeposits, "typed deposit", "typed deposits")} (${currencyFormatter.format(preview.typedDepositTotal)})`,
+      `${plural(preview.typedDeposits, "typed deposit", "typed deposits")} (${formatMoney(preview.typedDepositTotal)})`,
     );
   if (preview.typedWithdrawals)
     typed.push(
-      `${plural(preview.typedWithdrawals, "typed withdrawal", "typed withdrawals")} (${currencyFormatter.format(preview.typedWithdrawalTotal)})`,
+      `${plural(preview.typedWithdrawals, "typed withdrawal", "typed withdrawals")} (${formatMoney(preview.typedWithdrawalTotal)})`,
     );
   const warning = typed.length
     ? `${accountName} already has ${typed.join(" and ")}. Delete any that are also in this envelope, or they count twice.`

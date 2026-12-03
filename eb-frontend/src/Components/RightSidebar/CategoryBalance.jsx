@@ -1,10 +1,13 @@
 import { ListItem, ListItemText, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
-import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { formatMoney, getCurrencyColour } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { Box } from "@mui/system";
 import LowBalanceWarning from "../LowBalanceWarning";
 
 export default function CategoryBalance() {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const { categoryBalances } = useLoaderData();
   return (
     <>
@@ -12,7 +15,7 @@ export default function CategoryBalance() {
         <Typography variant="h5">Envelopes</Typography>
       </ListItem>
       {categoryBalances.map((category) => {
-        const balanceFormatted = currencyFormatter.format(category.Balance);
+        const balanceFormatted = formatMoney(category.Balance);
         return (
           <ListItem
             key={category.categoryID}

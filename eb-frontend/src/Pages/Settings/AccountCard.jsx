@@ -2,6 +2,7 @@ import { Box, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { accountCardText } from "./accountRows";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 /**
  * An account's row in Settings > Accounts' list view (phones): the name and,
@@ -10,6 +11,8 @@ import { accountCardText } from "./accountRows";
  * accountCardText).
  */
 export function AccountCard({ row }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const { netWorthItems = [] } = useLoaderData();
   const netWorthName = netWorthItems.find(
     (item) => item.netWorthCatID === row.netWorthCatID,
