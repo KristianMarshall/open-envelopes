@@ -295,7 +295,8 @@ and were built; 4 and 5 were dropped.
    That wasn't enough: the image ran `yarn start` (nodemon), which stayed
    running after the backend exited and waited for a file change, so the
    backend never came back (found on the first real restore, 2026-12-03).
-   Since v2.39.1 the image runs `node index.js`.
+   Since v2.39.1 the image runs `node index.js`, and since v2.39.2 the
+   compose files no longer override that with `command: dumb-init yarn start`.
 
 [opfs]: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
 [pbs]: https://developer.chrome.com/docs/capabilities/periodic-background-sync

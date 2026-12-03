@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-03 (v2.39.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -41,6 +41,7 @@ Last updated 2026-12-03 (v2.39.1). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.39.2       | Restore, again: both compose files overrode the image's command with `dumb-init yarn start`, so 2.39.1's change never reached the container; the overrides are gone and the unit test checks the compose files too | [device backups](features/device-backups.md) |
 | 2.39.1       | Restore: the backend came back after a restore only by hand, since the image ran nodemon, which stays running after the backend exits and waits for a file change; the image now runs `node index.js`, so Docker starts it again (also after a failed start), and a unit test keeps it that way | [device backups](features/device-backups.md) |
 | 2.39.0       | When the server can't be reached: one message saying what to check instead of "Failed to fetch" (snackbars, alerts, sign-in), a screen with this device's backup copies and Save to a file (no sign-in) that comes back by itself, and the live updates' stream reopening after a proxy's 502 (2, 4, 8 s, then every 15), with a notice while it's down. Every e2e test passed in the cloud session with screenshots off (its fonts differ); a race in an envelope's undo fixed on the way; the `server-unreachable` screenshots were recorded in the cloud and need re-recording | [server-unreachable](features/server-unreachable.md) |
 | 2.38.4       | Licence: AGPL-3.0 (`LICENSE`, both `package.json` files, the README); the full e2e suite green again and the screenshots re-recorded for v2.29 to v2.38, with two stale tests fixed and the getting-started screenshots waiting for the checklist to finish opening | [monetization](plans/monetization.md) |

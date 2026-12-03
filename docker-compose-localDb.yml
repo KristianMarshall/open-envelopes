@@ -74,7 +74,6 @@ services:
     volumes:
       - status:/status
       - ${BACKUP_DIR:-${BUDGET_DIR:-.}/backups}:/backups:ro
-    command: dumb-init yarn start
 
   # nginx serving the built app and passing /api/ (and the MCP paths) to
   # http://backend:${BACKEND_PORT}; the only port published on the host

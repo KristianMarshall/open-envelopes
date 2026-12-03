@@ -17,5 +17,6 @@ RUN yarn install
 # restore, or a failed start) the container must end, so that Docker's
 # `restart: unless-stopped` starts it again; nodemon would stay running and
 # wait for a file change that never comes in an image
-# (test/dockerfile.test.js)
+# (test/dockerfile.test.js, which also checks that the compose files don't
+# override it)
 CMD [ "dumb-init", "node", "index.js" ]
