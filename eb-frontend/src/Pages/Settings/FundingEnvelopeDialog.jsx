@@ -18,6 +18,7 @@ import {
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import { fundingSummary } from "./fundingSummary";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 /**
  * `account` is the grid row of the investment account, `envelopes` the
@@ -33,6 +34,8 @@ export default function FundingEnvelopeDialog({
   close,
   saved,
 }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const titleId = useId();
   const [categoryID, setCategoryID] = useState("");
   const [preview, setPreview] = useState(null);

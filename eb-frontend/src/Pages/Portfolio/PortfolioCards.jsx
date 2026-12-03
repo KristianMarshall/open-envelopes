@@ -1,6 +1,7 @@
 // The Portfolio grids' list view cards (phones), the activity type chip
-// both the grid and the cards show, and the activity grid's USD/CAD cell. A
-// card reads the account and security names from the page's loader data.
+// both the grid and the cards show, the activity grid's USD/CAD cell and the
+// grids' Shares cell. A card reads the account and security names from the
+// page's loader data.
 import { Box, Chip, IconButton, Tooltip, Typography } from "@mui/material";
 import { PriceChange } from "@mui/icons-material";
 import { useLoaderData } from "react-router";
@@ -8,11 +9,13 @@ import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { ACTIVITY_TYPES, isSplit, splitRatioText } from "./activityFields";
 import { BUDGET_ROW_TOOLTIP, isBudgetRow } from "./budgetRows";
 import {
-  currencyFormatter,
+  formatMoney,
   getCurrencyColour,
   shortDate,
 } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import {
+  HIDDEN_SHARES,
   formatCad,
   formatOwnCurrency,
   formatPercent,
@@ -63,6 +66,17 @@ export function RateCell({ row, formattedValue }) {
   );
 }
 
+/**
+ * A grid cell for a number of shares: `MoneyCell`'s rule (the valueFormatter
+ * stays real, the cell hides it in privacy mode), with the hidden text for
+ * shares, which aren't dollars
+ */
+export function SharesCell({ value, formattedValue }) {
+  const hidden = usePrivacyMode();
+  if (hidden && typeof value === "number" && formattedValue) return HIDDEN_SHARES;
+  return formattedValue ?? null;
+}
+
 function CardLayout({ title, amount, amountColour, details, aside }) {
   return (
     <Box
@@ -108,6 +122,8 @@ const useAccountName = (accountID) =>
  */
 export function HoldingCard({ row, onSetPrice }) {
   const accountName = useAccountName(row.portfolioAccountID);
+  // Re-renders the memoized card when privacy mode flips
+  usePrivacyMode();
   if (row.isCash)
     return (
       <CardLayout
@@ -115,7 +131,7 @@ export function HoldingCard({ row, onSetPrice }) {
         amount={formatCad(row.value)}
         details={
           row.pendingCash
-            ? `${currencyFormatter.format(row.pendingCash)} pending`
+            ? `${formatMoney(row.pendingCash)} pending`
             : "Not invested"
         }
       />
@@ -154,6 +170,8 @@ export function HoldingCard({ row, onSetPrice }) {
 /** An activity: type and symbol with the CAD amount, then date and account */
 export function ActivityCard({ row }) {
   const { accounts, securities } = useLoaderData();
+  // Re-renders the memoized card when privacy mode flips
+  usePrivacyMode();
   const accountName = accounts.find(
     (account) => account.portfolioAccountID === row.portfolioAccountID,
   )?.portfolioAccountName;

@@ -11,7 +11,8 @@ import {
   useXScale,
   useYScale,
 } from "#mui-x/charts";
-import { compactCurrencyFormatter, currencyFormatter } from "../../utils/common";
+import { formatMoney, moneyAxisFormatter } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { gainBands, tradeMarks } from "./holdingChart";
 import { BrushChange } from "./PortfolioCharts";
 import { formatOwnCurrency, formatShares } from "./portfolioFormat";
@@ -26,7 +27,7 @@ const monthLabel = (date) =>
   date.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 
 const money = (value) =>
-  value == null ? "Incomplete" : currencyFormatter.format(value);
+  value == null ? "Incomplete" : formatMoney(value);
 
 /** The areas between the lines: green above what was invested, red below */
 function GainArea({ points }) {
@@ -112,6 +113,9 @@ export default function HoldingChart({
   currency,
   height,
 }) {
+  // Privacy mode hides the axis's labels, the tooltips' amounts and the
+  // marks' share counts
+  const amountsHidden = usePrivacyMode();
   const dataset = points.map((point) => ({
     ...point,
     date: toDate(point.date),
@@ -130,7 +134,7 @@ export default function HoldingChart({
           tickNumber: 6,
         },
       ]}
-      yAxis={[{ valueFormatter: compactCurrencyFormatter, width: 56 }]}
+      yAxis={[{ valueFormatter: moneyAxisFormatter(amountsHidden), width: 56 }]}
       series={[
         {
           id: "value",

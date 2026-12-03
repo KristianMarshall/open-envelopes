@@ -335,6 +335,20 @@ the assistant changed. Hover to see what the step was. It isn't kept when you
 reload the page, and a step is dropped if someone else changes the same row.
 Removing users and passkeys can't be undone.
 
+## Hiding amounts
+
+The eye button in the top bar (in the account menu on a very narrow phone)
+hides every amount, for using the app in public or sharing your screen:
+balances, transactions, budgets, Net Worth, the Portfolio's values and share
+counts, and the amounts on charts all show as $••••. Percentages, prices per share, names, dates, the green and red colours
+and the shape of the charts stay. Choose it again to show the amounts. It's
+saved on this device only, so it's still on after a reload, and it's also a
+switch in Settings > Display and updates.
+
+A field you're editing shows the real number, and so do copied cells, pasted
+values and exports, so they still work. The budget assistant's chat isn't
+covered: its answers and charts show real amounts.
+
 ## Settings
 
 Settings is a list of sections in three groups: Budget (Budget Config, above,
@@ -363,7 +377,8 @@ Vendor**, rename one in place, or delete one.
 
 **Display and updates** sets how the app looks. **Theme** is Light, Dark or
 System (follows the device), and **Row density** the height of the rows in
-every table, both on this device only. **Colours** are saved to your
+every table, both on this device only, as is **Hide amounts** (see Hiding
+amounts, above). **Colours** are saved to your
 account, so they follow you to every device and each person in the household
 has their own: an **Accent** (six swatches, or a **Custom colour**, which has
 to be dark enough to read as text on white), **Side panels** (neutral, or

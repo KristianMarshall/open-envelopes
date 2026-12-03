@@ -1,12 +1,15 @@
 import { dataGridCurrency } from "../../utils/common";
 import { CurrencyEditCell } from "../CustomEditCells";
+import { MoneyCell } from "./MoneyCell";
 import { currencyPastedValueParser } from "./pastedValueParsers";
 
 export const currencyColumn = {
   width: 110,
   editable: true,
   type: "number",
+  // Real, for copy, paste and export; the cell hides it in privacy mode
   valueFormatter: dataGridCurrency,
+  renderCell: (params) => <MoneyCell {...params} />,
   pastedValueParser: currencyPastedValueParser,
   preProcessEditCellProps: (params) => {
     const hasError =

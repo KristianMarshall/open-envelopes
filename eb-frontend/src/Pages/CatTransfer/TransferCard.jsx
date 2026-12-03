@@ -1,7 +1,8 @@
 import { Box, Chip, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { currencyFormatter } from "../../utils/common";
+import { formatMoney } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { transferCardText } from "./transferCardText";
 
 /**
@@ -9,6 +10,8 @@ import { transferCardText } from "./transferCardText";
  * its details (see transferCardText). An Extra one gets a chip.
  */
 export function TransferCard({ row }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const { categoryMap } = useLoaderData();
   const { title, details } = transferCardText(row, categoryMap);
 
@@ -30,7 +33,7 @@ export function TransferCard({ row }) {
           {title}
         </Typography>
         <Typography sx={{ fontWeight: "bold", flexShrink: 0 }}>
-          {currencyFormatter.format(row.catTranAmt)}
+          {formatMoney(row.catTranAmt)}
         </Typography>
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>

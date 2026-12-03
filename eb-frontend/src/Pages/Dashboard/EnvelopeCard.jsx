@@ -1,6 +1,7 @@
 import { Box, LinearProgress, Typography } from "@mui/material";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { formatMoney, getCurrencyColour } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { envelopeCardText } from "./envelopeCardText";
 
 /**
@@ -10,6 +11,8 @@ import { envelopeCardText } from "./envelopeCardText";
  * budget was moved in (see envelopeCardText).
  */
 export function EnvelopeCard({ row }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   if (row.header)
     return (
       <Box
@@ -27,7 +30,7 @@ export function EnvelopeCard({ row }) {
           {row.Envelope}
         </Typography>
         <Typography variant="body2" sx={{ flexShrink: 0 }}>
-          {currencyFormatter.format(row.groupBalance ?? 0)}
+          {formatMoney(row.groupBalance ?? 0)}
         </Typography>
       </Box>
     );
@@ -57,7 +60,7 @@ export function EnvelopeCard({ row }) {
             color: getCurrencyColour(row.Balance),
           }}
         >
-          {currencyFormatter.format(row.Balance || 0)}
+          {formatMoney(row.Balance || 0)}
         </Typography>
       </Box>
       <Typography variant="body2" noWrap sx={{ color: "text.secondary" }}>

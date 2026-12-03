@@ -19,7 +19,8 @@ import {
 } from "@mui/material";
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { currencyFormatter } from "../../utils/common";
+import { formatMoney } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 /**
  * `account` is the grid row of the investment account, `items` the Net Worth
@@ -27,6 +28,8 @@ import { currencyFormatter } from "../../utils/common";
  * (null when unlinked).
  */
 export default function NetWorthLinkDialog({ account, items, close, saved }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const titleId = useId();
   const [itemID, setItemID] = useState(String(account.netWorthCatID ?? ""));
   const [preview, setPreview] = useState(null);
@@ -118,7 +121,7 @@ export default function NetWorthLinkDialog({ account, items, close, saved }) {
                     {replaced.map((entry) => (
                       <ListItem disableGutters key={entry.netWorthID}>
                         {entry.netWorthDate}:{" "}
-                        {currencyFormatter.format(entry.netWorthAmt)}
+                        {formatMoney(entry.netWorthAmt)}
                       </ListItem>
                     ))}
                   </List>

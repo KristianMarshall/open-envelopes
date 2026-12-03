@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { DateTime } from "luxon";
 import {
   chartAmount,
@@ -7,6 +7,9 @@ import {
   transactionMonth,
   transactionSpent,
 } from "./transactionChart";
+import { setPrivate } from "../../Privacy/privacyMode";
+
+afterEach(() => setPrivate(false));
 
 describe("the hidden Month and Spent columns", () => {
   test("a month is yyyy-MM, from ISO text or a Luxon date", () => {
@@ -78,6 +81,18 @@ describe("chart formatting", () => {
     });
     expect(props.xAxis[0].valueFormatter(12)).toBe("$12");
     expect(props.yAxis[0]).toMatchObject({ data: ["Groceries"], width: 110 });
+  });
+
+  test("in privacy mode the value axis and the series hide their amounts", () => {
+    setPrivate(true);
+    const props = formatChartProps("column", {
+      xAxis: [{ data: ["Rent"] }],
+      yAxis: [{ label: "" }],
+      series: [{ id: "spent", data: [1200] }],
+    });
+    expect(props.yAxis[0].valueFormatter(1200)).toBe("$••••");
+    expect(props.series[0].valueFormatter(1200)).toBe("$••••");
+    expect(chartAmount({ value: -42.5 })).toBe("$••••");
   });
 
   test("a pie has no axes", () => {

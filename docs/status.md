@@ -1,13 +1,10 @@
 # Status
 
-Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-03 (v2.40.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
-- **On the Fold: the Portfolio's holding view by touch** (v2.38.0): tap a holding card, and the holding chart's trade marks by touch.
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
-- **Check the "Can't reach the server" screen by hand** (v2.39.0, on the Fold): with the installed app open, stop the dev stack's backend; the screen shows with this device's copies (Save to a file), then start it again and the page comes back by itself. With a page open, restart the backend: a note shows after about 15 seconds and goes when it's back, and live updates work again. [doc](features/server-unreachable.md)
-- **Dev and prod onto `docker-compose-server.yml`** (v2.38.2, your stacks): the compose files are tidied (dev and prod run one file; `docker-compose.yml` is gone), and each Portainer stack's compose path changes to the new file, dev now and prod after the master push: [steps](features/compose-files.md) ("Your stacks"). Then a restore can be tried on dev.
 
 ## Next (agreed or obvious, not started)
 
@@ -18,7 +15,6 @@ Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
-- **Privacy mode** (like brokerage apps): one switch that hides amounts everywhere (balances, transactions, the Portfolio, charts' axes), for using the app in public or sharing the screen. Needs a plan first: what is hidden and what stays (envelope names? percentages? the assistant's answers?), whether it is per device or per user, how it is turned on and off quickly (top bar, a gesture on the phone), whether hidden amounts can be peeked at one by one, and what screenshots and exports do while it is on.
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
@@ -41,6 +37,7 @@ Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.40.0       | Privacy mode: an eye button in the top bar (the account menu below 400px) and a switch in Settings > Display show every dollar amount as `$••••`, per device; percentages, names and dates stay, edits, copy, paste and exports keep the real numbers, and the assistant's chat is left alone | [privacy mode](features/privacy-mode.md) |
 | 2.39.2       | Restore, again: both compose files overrode the image's command with `dumb-init yarn start`, so 2.39.1's change never reached the container; the overrides are gone and the unit test checks the compose files too | [device backups](features/device-backups.md) |
 | 2.39.1       | Restore: the backend came back after a restore only by hand, since the image ran nodemon, which stays running after the backend exits and waits for a file change; the image now runs `node index.js`, so Docker starts it again (also after a failed start), and a unit test keeps it that way | [device backups](features/device-backups.md) |
 | 2.39.0       | When the server can't be reached: one message saying what to check instead of "Failed to fetch" (snackbars, alerts, sign-in), a screen with this device's backup copies and Save to a file (no sign-in) that comes back by itself, and the live updates' stream reopening after a proxy's 502 (2, 4, 8 s, then every 15), with a notice while it's down. Every e2e test passed in the cloud session with screenshots off (its fonts differ); a race in an envelope's undo fixed on the way; the `server-unreachable` screenshots were recorded in the cloud and need re-recording | [server-unreachable](features/server-unreachable.md) |

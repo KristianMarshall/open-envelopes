@@ -21,6 +21,8 @@ import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
+import PrivacyButton from "../../Privacy/PrivacyButton";
+import { PRIVACY_IN_MENU } from "../../Privacy/privacyMode";
 import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
@@ -30,6 +32,8 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
   // The Accounts panel is beside the page from this width (RightSidebar)
   const isBig = usePageMediaQuery("up", "bg");
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  // On the narrowest phones the account menu has the privacy switch instead
+  const privacyInMenu = useMediaQuery(PRIVACY_IN_MENU);
 
   const [anchorEl, setAnchorEl] = useState(null);
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
@@ -89,6 +93,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             )}
             <UpdateNotice />
           </Typography>
+          {!privacyInMenu && <PrivacyButton />}
           <UndoTopBarButtons />
           <AssistantButton />
           <IconButton

@@ -2,9 +2,22 @@
 // (the app's own `currencyFormatter`); a security's price and average cost
 // are in its own currency, and a USD one says so ("US$231.50"). A value that
 // isn't known (null) is a dash, never 0.
-import { currencyFormatter } from "../../utils/common";
+//
+// Privacy mode (`Privacy/privacyMode.js`) hides amounts and share counts
+// (`formatCad`, `formatSignedCad`, `formatShares`), not prices or
+// percentages; a dash stays a dash. A grid's valueFormatter uses the real
+// `cadText`, `signedCadText` and `sharesText` instead (copy, paste and export
+// read it), and its cell hides the value (`MoneyCell`, `SharesCell`).
+import {
+  currencyFormatter,
+  HIDDEN_AMOUNT,
+} from "../../utils/common";
+import { isPrivate } from "../../Privacy/privacyMode";
 
 const DASH = "—";
+
+/** A number of shares while privacy mode is on: not dollars, so no `$` */
+export const HIDDEN_SHARES = "••••";
 
 const ownCurrencyFormatters = {
   CAD: new Intl.NumberFormat("en-CA", {
@@ -43,13 +56,27 @@ const signedCadFormatter = new Intl.NumberFormat("en-CA", {
   signDisplay: "exceptZero",
 });
 
-/** An amount in CAD, or a dash when it isn't known */
-export const formatCad = (value) =>
+/** An amount in CAD, or a dash when it isn't known; always real */
+export const cadText = (value) =>
   value == null ? DASH : currencyFormatter.format(value);
+
+/** An amount in CAD with its sign: "+$1,234.56"; always real */
+export const signedCadText = (value) =>
+  value == null ? DASH : signedCadFormatter.format(value);
+
+/** A number of shares, fractions kept ("12.5"); always real */
+export const sharesText = (value) =>
+  value == null ? DASH : sharesFormatter.format(value);
+
+const unlessPrivate = (text, hidden) =>
+  text === DASH || !isPrivate() ? text : hidden;
+
+/** An amount in CAD, or a dash when it isn't known */
+export const formatCad = (value) => unlessPrivate(cadText(value), HIDDEN_AMOUNT);
 
 /** An amount in CAD with its sign: "+$1,234.56" */
 export const formatSignedCad = (value) =>
-  value == null ? DASH : signedCadFormatter.format(value);
+  unlessPrivate(signedCadText(value), HIDDEN_AMOUNT);
 
 /** A price or cost in the security's own currency */
 export const formatOwnCurrency = (value, currency = "CAD") =>
@@ -73,7 +100,7 @@ export function formatRateDifference(rate, close) {
 
 /** A number of shares, fractions kept ("12.5") */
 export const formatShares = (value) =>
-  value == null ? DASH : sharesFormatter.format(value);
+  unlessPrivate(sharesText(value), HIDDEN_SHARES);
 
 /** The grid cell class for a gain or loss */
 export const signClass = ({ value }) =>

@@ -4,7 +4,8 @@
 // ChartsSurface, after ChartsBrushOverlay.
 import { useTheme } from "@mui/material";
 import { useBrush, useDrawingArea, useXScale } from "#mui-x/charts";
-import { currencyFormatterNoCents } from "../../utils/common";
+import { formatMoneyNoCents } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { formatSignedCad } from "../Portfolio/portfolioFormat";
 import { monthIndexAt, spanChange } from "./netWorthSpan";
 
@@ -53,6 +54,8 @@ function BrushLabel({ x, y, date, value }) {
 
 /** `months` are the chart's rows, `{ date, net }` (see `spanChange`) */
 export default function NetWorthBrush({ months }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const brush = useBrush();
   const xScale = useXScale("months");
   const { left, top, width, height } = useDrawingArea();
@@ -123,7 +126,7 @@ export default function NetWorthBrush({ months }) {
             x={end.labelX}
             y={end.y}
             date={end.date}
-            value={currencyFormatterNoCents.format(end.value)}
+            value={formatMoneyNoCents(end.value)}
           />
         </g>
       ))}

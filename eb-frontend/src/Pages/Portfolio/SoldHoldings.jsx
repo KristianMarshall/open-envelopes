@@ -5,9 +5,12 @@ import { Box, Typography } from "@mui/material";
 import { shortDate } from "../../utils/common";
 import HoldingLink from "./HoldingLink";
 import { formatCad, formatSignedCad } from "./portfolioFormat";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 /** `rows` are the sold holdings in view; the account shows when `showAccount` */
 export default function SoldHoldings({ rows, accountName, showAccount }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   if (rows.length === 0) return null;
   return (
     <Box component="section" aria-label="Sold" sx={{ mt: 2 }}>

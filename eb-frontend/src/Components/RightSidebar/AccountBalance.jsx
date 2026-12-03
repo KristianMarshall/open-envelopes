@@ -8,7 +8,8 @@ import {
   alpha,
 } from "@mui/material";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { formatMoney, getCurrencyColour } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import {
   ExpandLess,
   WatchLater,
@@ -17,6 +18,8 @@ import {
 import { useState } from "react";
 
 export default function AccountBalance() {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const { accounts, investmentBalances = [] } = useLoaderData();
   // Null while any investment account's value is incomplete
   const investmentTotal = investmentBalances.some(({ value }) => value == null)
@@ -61,7 +64,7 @@ export default function AccountBalance() {
           const balance = viewPending
             ? account.pendingBalance
             : account.balance;
-          const balanceFormatted = currencyFormatter.format(balance);
+          const balanceFormatted = formatMoney(balance);
           return (
             <ListItem
               key={account.accountID}
@@ -102,7 +105,7 @@ export default function AccountBalance() {
               secondary={
                 investmentTotal == null
                   ? "Total incomplete"
-                  : currencyFormatter.format(investmentTotal)
+                  : formatMoney(investmentTotal)
               }
             />
           </ListItem>
@@ -117,7 +120,7 @@ export default function AccountBalance() {
                 <Typography variant="body2">
                   {account.value == null
                     ? "Incomplete"
-                    : currencyFormatter.format(account.value)}
+                    : formatMoney(account.value)}
                 </Typography>
               </ListItemButton>
             </ListItem>

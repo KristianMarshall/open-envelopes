@@ -13,6 +13,7 @@ import { holdingPoints } from "./holdingChart";
 import { RangeButtons } from "./PortfolioCharts";
 import { holdingSearch } from "./portfolioData";
 import { formatOwnCurrency, formatShares } from "./portfolioFormat";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { Stat } from "./PortfolioStats";
 
 const longDate = (iso) =>
@@ -45,6 +46,8 @@ export function HoldingTitle({ symbol, name }) {
 
 /** The holding's figures (`holdingSummary`), in the page's figure grid */
 export function HoldingStats({ summary }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const own = (value) => formatOwnCurrency(value, summary.currency);
   const returns = (
     <>

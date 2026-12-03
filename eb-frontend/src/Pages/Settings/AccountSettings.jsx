@@ -30,7 +30,7 @@ import {
   Link as LinkIcon,
   Savings,
 } from "@mui/icons-material";
-import { currencyColumn } from "../../Components/CustomColumns";
+import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { accountBody, removeAccount } from "../../Undo/resources/account";
 import {
@@ -332,7 +332,7 @@ export function AccountSettings() {
             <Box sx={{ width: "100%", height: "100%" }} />
           </Tooltip>
         ) : (
-          params.formattedValue
+          <MoneyCell {...params} />
         ),
       preProcessEditCellProps: (params) => {
         const hasError =

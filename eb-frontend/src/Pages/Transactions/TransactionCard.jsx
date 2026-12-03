@@ -1,7 +1,8 @@
 import { Box, Chip, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { formatMoney, getCurrencyColour } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { transactionCardText } from "./transactionCardText";
 
 /**
@@ -10,6 +11,8 @@ import { transactionCardText } from "./transactionCardText";
  * chip; the grid itself tints its row.
  */
 export function TransactionCard({ row }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const maps = useLoaderData();
   const { title, details } = transactionCardText(row, maps);
 
@@ -39,7 +42,7 @@ export function TransactionCard({ row }) {
             color: getCurrencyColour(row.transactionAmt),
           }}
         >
-          {currencyFormatter.format(row.transactionAmt)}
+          {formatMoney(row.transactionAmt)}
         </Typography>
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>

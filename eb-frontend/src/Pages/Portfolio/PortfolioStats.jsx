@@ -3,6 +3,7 @@
 import { Box, Typography } from "@mui/material";
 import { getCurrencyColour } from "../../utils/common";
 import { formatCad, formatPercent, formatSignedCad } from "./portfolioFormat";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 /**
  * A figure with its label. `signed` figures are changes (with a sign and a
@@ -10,6 +11,8 @@ import { formatCad, formatPercent, formatSignedCad } from "./portfolioFormat";
  * of a CAD amount (shares, a price in USD, a date).
  */
 export function Stat({ label, value, signed, percent, text }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const known = value != null;
   return (
     <Box role="group" aria-label={label} sx={{ minWidth: 0 }}>

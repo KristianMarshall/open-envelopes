@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import { isPrivate } from "../Privacy/privacyMode";
 
 export const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -25,6 +26,36 @@ export const compactCurrencyFormatter = (value) => {
   if (abs >= 1_000) return short(abs / 1_000, "k");
   return `${abs === 0 ? "" : sign}$${Math.round(abs)}`;
 };
+
+/** What an amount shows while privacy mode is on: always the same width */
+export const HIDDEN_AMOUNT = "$••••";
+
+// The money text a page shows: the real amount, or HIDDEN_AMOUNT while
+// privacy mode is on (`Privacy/privacyMode.js`). A component that calls them
+// also calls `usePrivacyMode()`, so it re-renders when the switch flips.
+// Values that must stay real (a grid's valueFormatter, which copy, paste,
+// export and the assistant read; edit fields) use the formatters above.
+const unlessPrivate = (format) => (value) =>
+  isPrivate() ? HIDDEN_AMOUNT : format(value);
+
+/** "$1,234.56" */
+export const formatMoney = unlessPrivate((value) =>
+  currencyFormatter.format(value),
+);
+/** "$1,234" (cents only when there are some) */
+export const formatMoneyNoCents = unlessPrivate((value) =>
+  currencyFormatterNoCents.format(value),
+);
+
+const hiddenAmount = () => HIDDEN_AMOUNT;
+/**
+ * A chart's money axis labels ("$1.2k"), or HIDDEN_AMOUNT while `hidden`
+ * (the chart's `usePrivacyMode()`). MUI caches an axis's tick labels by its
+ * formatter, so this is a different function in each state, where a
+ * formatter that only read the switch would keep the old labels.
+ */
+export const moneyAxisFormatter = (hidden) =>
+  hidden ? hiddenAmount : compactCurrencyFormatter;
 
 /**
  * A date as a short label ("Dec 19"), with the year when it isn't this year's.

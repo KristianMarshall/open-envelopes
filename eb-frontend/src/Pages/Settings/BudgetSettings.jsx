@@ -22,7 +22,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { currencyColumn } from "../../Components/CustomColumns";
+import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
   Box,
@@ -776,6 +776,7 @@ export function BudgetSettings() {
       valueGetter: getters.monthly,
       valueFormatter: (value) =>
         value === undefined ? "" : currencyFormatter.format(value),
+      renderCell: (params) => <MoneyCell {...params} />,
     },
     {
       field: "catGroupID",
