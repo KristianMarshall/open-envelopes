@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { envelopeCardText, withGroupBalances } from "./envelopeCardText";
+import { setPrivate } from "../../Privacy/privacyMode";
+
+afterEach(() => setPrivate(false));
 
 const row = {
   categoryID: 5,
@@ -15,6 +18,15 @@ test("an envelope shows what was spent and budgeted, of its monthly budget", () 
   expect(envelopeCardText(row)).toEqual({
     title: "Groceries",
     details: "Spent $288.59 · Budgeted $450.00 of $450.00",
+    progress: 1,
+  });
+});
+
+test("in privacy mode the amounts are hidden, and the progress stays", () => {
+  setPrivate(true);
+  expect(envelopeCardText(row)).toEqual({
+    title: "Groceries",
+    details: "Spent $•••• · Budgeted $•••• of $••••",
     progress: 1,
   });
 });

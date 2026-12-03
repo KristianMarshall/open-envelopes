@@ -1,7 +1,7 @@
-import { currencyFormatter, monthlyBudget } from "../../utils/common";
+import { formatMoney, monthlyBudget } from "../../utils/common";
 
 const AVAILABLE_TO_BUDGET = 1;
-const money = (value) => currencyFormatter.format(value || 0);
+const money = (value) => formatMoney(value || 0);
 
 /**
  * What an envelope's list view card says for the month on the Dashboard.

@@ -1,4 +1,4 @@
-import { currencyFormatter, monthlyBudget } from "../../utils/common";
+import { formatMoney, monthlyBudget } from "../../utils/common";
 
 /**
  * What an envelope's list view card says on Budget Config: the name, the
@@ -23,12 +23,12 @@ export function budgetCardText(
     parts.push(
       isMonthly
         ? frequency.timeOpName
-        : `${frequency.timeOpName} ${currencyFormatter.format(row.categoryBudget || 0)}`,
+        : `${frequency.timeOpName} ${formatMoney(row.categoryBudget || 0)}`,
     );
   if (row.categoryHidden) parts.push("Hidden");
   return {
     title: row.categoryName,
-    amount: currencyFormatter.format(
+    amount: formatMoney(
       monthlyBudget(row.categoryBudget, frequency?.timeOpLength),
     ),
     details: parts.join(" · "),

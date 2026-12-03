@@ -1,7 +1,8 @@
 import { Box, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
-import { currencyFormatter, getCurrencyColour } from "../../utils/common";
+import { formatMoney, getCurrencyColour } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { netWorthCardText } from "./netWorthCardText";
 
 /**
@@ -9,6 +10,8 @@ import { netWorthCardText } from "./netWorthCardText";
  * date and memo (see netWorthCardText).
  */
 export function NetWorthCard({ row }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const { netWorthCategoryMap } = useLoaderData();
   const { title, details } = netWorthCardText(row, netWorthCategoryMap);
 
@@ -36,7 +39,7 @@ export function NetWorthCard({ row }) {
             color: getCurrencyColour(row.netWorthAmt),
           }}
         >
-          {currencyFormatter.format(row.netWorthAmt)}
+          {formatMoney(row.netWorthAmt)}
         </Typography>
       </Box>
       <Typography variant="body2" noWrap sx={{ color: "text.secondary" }}>

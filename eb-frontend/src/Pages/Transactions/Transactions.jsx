@@ -471,6 +471,7 @@ function TransactionsGrid() {
       width: 110,
       valueGetter: (_value, row) => transactionSpent(row.transactionAmt),
       valueFormatter: currencyColumn.valueFormatter,
+      renderCell: currencyColumn.renderCell,
     },
     {
       field: "newRow",

@@ -55,12 +55,13 @@ import {
   ChartsWrapper,
 } from "#mui-x/charts";
 import {
-  compactCurrencyFormatter,
-  currencyFormatter,
-  currencyFormatterNoCents,
+  formatMoney,
+  formatMoneyNoCents,
   getCurrencyColour,
+  moneyAxisFormatter,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 // A hue family for each kind of series: budget accounts are blue, assets
 // green and liabilities red. Each series keeps its own shade (see
@@ -78,14 +79,14 @@ const highlightScope = {
 
 const hiddenSeriesParam = "hiddenNetWorth";
 
-const formatCurrency = (value) => currencyFormatterNoCents.format(value);
+// The tooltips' amounts; the axis's labels are moneyAxisFormatter's
+const formatCurrency = (value) => formatMoneyNoCents(value);
 
 const yAxis = [
   {
     id: "dollars",
     scaleType: "linear",
     domainSeries: "visible",
-    valueFormatter: compactCurrencyFormatter,
     width: 56,
   },
 ];
@@ -203,6 +204,8 @@ function TableToolbar({
 const gridSlots = { toolbar: TableToolbar };
 
 function Stat({ label, value, colour }) {
+  // Re-renders when privacy mode flips: it shows an amount
+  usePrivacyMode();
   return (
     <Box role="group" aria-label={label} sx={{ minWidth: 0 }}>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -219,7 +222,7 @@ function Stat({ label, value, colour }) {
           whiteSpace: "nowrap",
         }}
       >
-        {currencyFormatter.format(value)}
+        {formatMoney(value)}
       </Typography>
     </Box>
   );
@@ -320,14 +323,18 @@ export default function NetWorth() {
   const lastLegendClickRef = useRef(null);
   const seriesIds = [...netWorthReport.series.map((item) => item.key), "net"];
   const seriesCount = seriesIds.length;
+  // Privacy mode hides the axis's labels and the tooltips' amounts, and
+  // re-renders the page's figures and the brush's labels
+  const amountsHidden = usePrivacyMode();
   const chartYAxis = useMemo(
     () => [
       {
         ...yAxis[0],
         domainSeries: hiddenSeries.length === seriesCount ? "all" : "visible",
+        valueFormatter: moneyAxisFormatter(amountsHidden),
       },
     ],
-    [hiddenSeries.length, seriesCount],
+    [hiddenSeries.length, seriesCount, amountsHidden],
   );
 
   const hiddenItems = useMemo(

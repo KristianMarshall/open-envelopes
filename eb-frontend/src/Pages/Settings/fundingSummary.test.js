@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { fundingSummary } from "./fundingSummary";
+import { setPrivate } from "../../Privacy/privacyMode";
+
+afterEach(() => setPrivate(false));
 
 const preview = {
   count: 42,
@@ -18,6 +21,18 @@ test("the summary gives the count, the months and the totals", () => {
     summary: "42 transactions, Mar 2023 to Nov 2026: $18,500.00 in, $600.00 out.",
     warning: null,
   });
+});
+
+test("in privacy mode the totals are hidden, and the count and months stay", () => {
+  setPrivate(true);
+  const { summary, warning } = fundingSummary(
+    { ...preview, typedDeposits: 3, typedDepositTotal: 1500 },
+    "TFSA",
+  );
+  expect(summary).toBe("42 transactions, Mar 2023 to Nov 2026: $•••• in, $•••• out.");
+  expect(warning).toBe(
+    "TFSA already has 3 typed deposits ($••••). Delete any that are also in this envelope, or they count twice.",
+  );
 });
 
 test("typed deposits are warned about", () => {

@@ -235,6 +235,25 @@ test.describe("dark mode, default colours", () => {
   });
 });
 
+// Privacy mode: every amount is $•••• (Privacy/privacyMode.js). Turned on in
+// this browser's storage before the app loads, so the other tests' pages
+// stay as they are.
+test.describe("privacy mode", { tag: "@layout" }, () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("privacyMode", "1")));
+
+  test("dashboard", { tag: "@dashboard" }, async ({ page }, testInfo) => {
+    await openPage(page, pageDef("dashboard"));
+    await expect(page.getByRole("button", { name: "Show amounts" })).toBeVisible();
+    await expectScreenshot(page, testInfo, "privacy-dashboard", { fullPage: true });
+  });
+
+  test("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) => {
+    await openPage(page, pageDef("portfolio"));
+    await expect(page.getByRole("button", { name: "Show amounts" })).toBeVisible();
+    await expectScreenshot(page, testInfo, "privacy-portfolio", { fullPage: true });
+  });
+});
+
 sharedPageTest("error-404", { tag: "@layout" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("error-404"));
   await expectScreenshot(page, testInfo, "error-404", { fullPage: true });

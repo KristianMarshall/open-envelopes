@@ -14,10 +14,11 @@ import { useLoaderData } from "react-router";
 import { insertOnMouseDown } from "./formulaPointMode";
 import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 import {
-  currencyFormatter,
+  formatMoney,
   getCurrencyColour,
   monthlyBudget,
 } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 // The pay fields start from the saved pay (Available to Budget's budget and
 // frequency). A change saved elsewhere (the assistant, another tab, an undo)
@@ -34,6 +35,9 @@ export default function BudgetSettingsSidebar(props) {
 
 function PaySettings({ tableData, savePay, inline }) {
   const { timeOptions, paycheque } = useLoaderData();
+  // To Allocate and Monthly Income follow privacy mode; the paycheque field
+  // keeps the real amount, like every field being edited
+  usePrivacyMode();
 
   const [frequencyInput, setFrequencyInput] = useState(
     timeOptions.find((option) => option.timeOpID === paycheque.timeOpID)
@@ -64,7 +68,7 @@ function PaySettings({ tableData, savePay, inline }) {
         fontWeight: "bold",
       }}
     >
-      {currencyFormatter.format(toAllocate)}
+      {formatMoney(toAllocate)}
     </Typography>
   );
 
@@ -94,7 +98,7 @@ function PaySettings({ tableData, savePay, inline }) {
               fontWeight: "bold",
             }}
           >
-            {currencyFormatter.format(monthlyIncome)}
+            {formatMoney(monthlyIncome)}
           </Typography>
         </Box>
 
