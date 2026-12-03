@@ -4,9 +4,8 @@ Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in
 
 ## In progress
 
-- **On the Fold: the Portfolio's holding view by touch** (v2.38.0): tap a holding card, and the holding chart's trade marks by touch.
+- **Privacy mode** (branch `feature/privacy-mode`): one switch that hides amounts everywhere, per device. [plan](plans/privacy-mode.md), waiting for a go.
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
-- **Check the "Can't reach the server" screen by hand** (v2.39.0, on the Fold): with the installed app open, stop the dev stack's backend; the screen shows with this device's copies (Save to a file), then start it again and the page comes back by itself. With a page open, restart the backend: a note shows after about 15 seconds and goes when it's back, and live updates work again. [doc](features/server-unreachable.md)
 
 ## Next (agreed or obvious, not started)
 
@@ -17,7 +16,6 @@ Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
-- **Privacy mode** (like brokerage apps): one switch that hides amounts everywhere (balances, transactions, the Portfolio, charts' axes), for using the app in public or sharing the screen. Needs a plan first: what is hidden and what stays (envelope names? percentages? the assistant's answers?), whether it is per device or per user, how it is turned on and off quickly (top bar, a gesture on the phone), whether hidden amounts can be peeked at one by one, and what screenshots and exports do while it is on.
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
