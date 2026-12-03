@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { DateTime } from "luxon";
 import {
   buildMap,
@@ -7,10 +7,14 @@ import {
   compactCurrencyFormatter,
   dataGridCurrency,
   equalRow,
+  formatMoney,
+  formatMoneyCompact,
+  formatMoneyNoCents,
   getCurrencyColour,
   monthlyBudget,
   removeFunctionFromArray,
 } from "./common";
+import { setPrivate } from "../Privacy/privacyMode";
 
 describe("monthlyBudget", () => {
   test("turns a budget for its period into a monthly amount", () => {
@@ -78,6 +82,24 @@ test("dataGridCurrency formats numbers and leaves empty cells empty", () => {
   expect(dataGridCurrency(0)).toBe("$0.00");
   expect(dataGridCurrency(null)).toBe(null);
   expect(dataGridCurrency(undefined)).toBe(undefined);
+});
+
+describe("formatMoney and friends", () => {
+  afterEach(() => setPrivate(false));
+
+  test("show the real amount while privacy mode is off", () => {
+    expect(formatMoney(-1234.5)).toBe("-$1,234.50");
+    expect(formatMoneyNoCents(1234)).toBe("$1,234");
+    expect(formatMoneyCompact(1_200_000)).toBe("$1.2M");
+  });
+
+  test("show $•••• while it is on, and dataGridCurrency stays real", () => {
+    setPrivate(true);
+    expect(formatMoney(-1234.5)).toBe("$••••");
+    expect(formatMoneyNoCents(1234.5)).toBe("$••••");
+    expect(formatMoneyCompact(1_200_000)).toBe("$••••");
+    expect(dataGridCurrency(1234.5)).toBe("$1,234.50");
+  });
 });
 
 test("getCurrencyColour is green above zero, red below and nothing at zero", () => {

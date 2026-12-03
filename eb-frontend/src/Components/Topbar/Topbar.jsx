@@ -21,6 +21,7 @@ import { useTheme } from "@mui/system";
 import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
+import PrivacyButton from "../../Privacy/PrivacyButton";
 import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 
@@ -89,6 +90,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             )}
             <UpdateNotice />
           </Typography>
+          <PrivacyButton />
           <UndoTopBarButtons />
           <AssistantButton />
           <IconButton

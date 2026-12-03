@@ -12,16 +12,19 @@ import { Box, Typography } from "@mui/material";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import useListView from "../../Hooks/useListView";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
-import { currencyFormatter } from "../../utils/common";
+import { formatMoney } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
+import { MoneyCell } from "../../Components/CustomColumns";
+import { SharesCell } from "./PortfolioCards";
 import { totalRowOf } from "./portfolioData";
 import HoldingLink from "./HoldingLink";
 import { holdingListViewColumnFor } from "./portfolioListViewColumns";
 import { ManualPriceDialog } from "./SecurityDialogs";
 import {
-  formatCad,
+  cadText,
   formatOwnCurrency,
   formatPercent,
-  formatShares,
+  sharesText,
   signClass,
 } from "./portfolioFormat";
 
@@ -32,6 +35,8 @@ const onlySecurities = (format) => (value, row) =>
   row.isCash || row.isTotal ? "" : format(value, row);
 
 function HoldingCell({ row }) {
+  // The Cash row's pending amount follows privacy mode
+  usePrivacyMode();
   if (row.isTotal)
     return (
       <Typography variant="body2" sx={{ fontWeight: "bold" }}>
@@ -52,7 +57,7 @@ function HoldingCell({ row }) {
       )}{" "}
       <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
         {row.isCash && row.pendingCash
-          ? `${currencyFormatter.format(row.pendingCash)} pending`
+          ? `${formatMoney(row.pendingCash)} pending`
           : row.name}
       </Box>
     </Typography>
@@ -93,7 +98,8 @@ const columnsFor = (accounts, setPriceFor) => [
     headerName: "Shares",
     type: "number",
     width: 90,
-    valueFormatter: onlySecurities(formatShares),
+    valueFormatter: onlySecurities(sharesText),
+    renderCell: (params) => <SharesCell {...params} />,
   },
   {
     field: "avgCost",
@@ -126,7 +132,8 @@ const columnsFor = (accounts, setPriceFor) => [
     headerName: "Value (CAD)",
     type: "number",
     width: 130,
-    valueFormatter: formatCad,
+    valueFormatter: cadText,
+    renderCell: (params) => <MoneyCell {...params} />,
   },
   {
     field: "gain",
@@ -134,7 +141,8 @@ const columnsFor = (accounts, setPriceFor) => [
     type: "number",
     width: 125,
     // The total row has a gain, a Cash row none
-    valueFormatter: (value, row) => (row.isCash ? "" : formatCad(value)),
+    valueFormatter: (value, row) => (row.isCash ? "" : cadText(value)),
+    renderCell: (params) => <MoneyCell {...params} />,
     cellClassName: signClass,
   },
   {

@@ -14,6 +14,7 @@ import { Add, Delete, FileDownload } from "@mui/icons-material";
 import { useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
 import { dataGridCurrency } from "../../utils/common";
+import { MoneyCell } from "../../Components/CustomColumns";
 import Grid from "@mui/material/Grid";
 import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
@@ -289,6 +290,7 @@ export default function Dashboard() {
       width: 130,
       editable: false,
       valueFormatter: dataGridCurrency,
+      renderCell: (params) => <MoneyCell {...params} />,
       cellClassName: (params) => {
         if (params.value == null || params.value === 0) {
           return "";
@@ -303,6 +305,7 @@ export default function Dashboard() {
       width: 130,
       editable: false,
       valueFormatter: dataGridCurrency,
+      renderCell: (params) => <MoneyCell {...params} />,
     },
     {
       field: "Total Budgeted",
@@ -311,6 +314,7 @@ export default function Dashboard() {
       width: 130,
       editable: false,
       valueFormatter: dataGridCurrency,
+      renderCell: (params) => <MoneyCell {...params} />,
     },
     {
       field: "categoryBudget",
@@ -319,6 +323,7 @@ export default function Dashboard() {
       width: 130,
       editable: true,
       valueFormatter: dataGridCurrency,
+      renderCell: (params) => <MoneyCell {...params} />,
     },
     {
       field: "catGroupID",

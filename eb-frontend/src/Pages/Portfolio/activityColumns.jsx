@@ -8,7 +8,7 @@
 // broker's fill amount and the conversion memo) are hidden until some row in
 // view has a value or they are turned on in the Columns panel
 // (`ActivityGrid`).
-import { dateColumn } from "../../Components/CustomColumns";
+import { dateColumn, MoneyCell } from "../../Components/CustomColumns";
 import { toISODate } from "../../Undo/resources/portfolioActivityColumns";
 import {
   ACTIVITY_TYPES,
@@ -17,11 +17,16 @@ import {
   splitRatioText,
 } from "./activityFields";
 import { isBudgetRow } from "./budgetRows";
-import { ActivityTypeChip, BudgetChip, RateCell } from "./PortfolioCards";
+import {
+  ActivityTypeChip,
+  BudgetChip,
+  RateCell,
+  SharesCell,
+} from "./PortfolioCards";
 import {
   formatOwnCurrency,
-  formatShares,
-  formatSignedCad,
+  sharesText,
+  signedCadText,
   signClass,
 } from "./portfolioFormat";
 import ActivityDateEditCell from "./ActivityDateEditCell";
@@ -176,7 +181,8 @@ export function activityColumns(
       type: "number",
       width: 90,
       editable: true,
-      valueFormatter: blankIfNull(formatShares),
+      valueFormatter: blankIfNull(sharesText),
+      renderCell: (params) => <SharesCell {...params} />,
     },
     {
       field: "activityPrice",
@@ -193,6 +199,7 @@ export function activityColumns(
       width: 80,
       editable: true,
       valueFormatter: ownCurrency,
+      renderCell: (params) => <MoneyCell {...params} />,
       renderEditCell: renderTradeEditCell,
     },
     {
@@ -216,7 +223,8 @@ export function activityColumns(
       editable: true,
       // A split has no cash, so no amount (a dash would read as missing)
       valueFormatter: (value, row) =>
-        isSplit(row.activityType) ? "" : formatSignedCad(value),
+        isSplit(row.activityType) ? "" : signedCadText(value),
+      renderCell: (params) => <MoneyCell {...params} />,
       cellClassName: signClass,
       renderEditCell: renderTradeEditCell,
     },
@@ -239,6 +247,7 @@ export function activityColumns(
       width: 150,
       editable: true,
       valueFormatter: ownCurrency,
+      renderCell: (params) => <MoneyCell {...params} />,
     },
     {
       field: "activityConversionMemo",
