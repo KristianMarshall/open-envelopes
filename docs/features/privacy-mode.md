@@ -1,6 +1,6 @@
 # Privacy mode
 
-**Status: planned (2026-12-03), not started.** Branch `feature/privacy-mode`.
+**Status: shipped (v2.40.0, 2026-12-03).** How it works now is in `AGENTS.md` ("Privacy mode").
 
 One switch that hides the budget's amounts everywhere, like brokerage apps,
 for using the app in public or sharing the screen. Nothing changes on the
@@ -39,6 +39,9 @@ server: it is how this device draws numbers.
    the same switch in Settings > Display with a line of help. On the cover
    screen (480px) the top bar is already full: there the button moves into
    the account menu (checked in phase 1's screenshots before deciding).
+   *Built:* the button fits the cover screen; only below 400px (the
+   360px phone size, where it cut off the top bar's title) does the switch
+   move into the account menu.
 6. **The assistant's tools still see real numbers** (`read_screen` reads the
    grid's formatted values, which stay real), since the chat isn't covered.
 
