@@ -7,7 +7,6 @@ Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in
 - **On the Fold: the Portfolio's holding view by touch** (v2.38.0): tap a holding card, and the holding chart's trade marks by touch.
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 - **Check the "Can't reach the server" screen by hand** (v2.39.0, on the Fold): with the installed app open, stop the dev stack's backend; the screen shows with this device's copies (Save to a file), then start it again and the page comes back by itself. With a page open, restart the backend: a note shows after about 15 seconds and goes when it's back, and live updates work again. [doc](features/server-unreachable.md)
-- **Prod onto `docker-compose-server.yml`** (v2.38.2, your prod stack): dev runs it, and a restore from Settings > Backups worked there end to end on v2.39.2 (2026-12-03). Prod's Portainer stack changes its compose path to the new file after the master push: [steps](features/compose-files.md) ("Your stacks").
 
 ## Next (agreed or obvious, not started)
 
