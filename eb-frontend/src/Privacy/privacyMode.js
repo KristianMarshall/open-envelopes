@@ -39,5 +39,12 @@ const subscribe = (listener) => {
   return () => listeners.delete(listener);
 };
 
+/**
+ * Where the switch sits: the top bar's eye button, or the account menu on a
+ * window narrower than this, whose top bar has no room left for it (the
+ * title is cut off at 360px). The Fold's cover screen (480px) keeps the button.
+ */
+export const PRIVACY_IN_MENU = "(max-width: 399.95px)";
+
 /** Whether amounts are hidden; re-renders the component when it changes */
 export const usePrivacyMode = () => useSyncExternalStore(subscribe, isPrivate);

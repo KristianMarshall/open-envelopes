@@ -4,19 +4,31 @@ import {
   Key,
   Logout,
   Settings,
+  Visibility,
+  VisibilityOff,
 } from "@mui/icons-material";
-import { Menu, MenuItem, ListItemIcon, useColorScheme } from "@mui/material";
+import {
+  Menu,
+  MenuItem,
+  ListItemIcon,
+  useColorScheme,
+  useMediaQuery,
+} from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
 import { use } from "react";
 import { Link } from "react-router";
 import { routes } from "../../Routes/routes";
 import { StateContext } from "../../Context";
+import { PRIVACY_IN_MENU, setPrivate, usePrivacyMode } from "../../Privacy/privacyMode";
 
 export default function AccountMenu({ anchorEl, setAnchorEl }) {
   const { setLoginOpen, setSnackbar } = use(StateContext);
   // Saved by Material UI (also chosen in Settings > Display)
   const { mode, systemMode, setMode } = useColorScheme();
   const darkMode = (mode === "system" ? systemMode : mode) === "dark";
+  // The top bar's eye button, on a window too narrow for it
+  const privacyInMenu = useMediaQuery(PRIVACY_IN_MENU);
+  const amountsHidden = usePrivacyMode();
 
   const handleClose = () => {
     setAnchorEl(null);
@@ -61,6 +73,23 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
         </ListItemIcon>
         {`Toggle ${darkMode ? "Light" : "Dark"} Mode`}
       </MenuItem>
+      {privacyInMenu && (
+        <MenuItem
+          onClick={() => {
+            handleClose();
+            setPrivate(!amountsHidden);
+          }}
+        >
+          <ListItemIcon>
+            {amountsHidden ? (
+              <VisibilityOff fontSize="small" />
+            ) : (
+              <Visibility fontSize="small" />
+            )}
+          </ListItemIcon>
+          {amountsHidden ? "Show amounts" : "Hide amounts"}
+        </MenuItem>
+      )}
       <MenuItem
         component={Link}
         nativeButton={false}

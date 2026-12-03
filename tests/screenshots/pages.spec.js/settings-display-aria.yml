@@ -8,6 +8,9 @@
   - text: Row density
   - combobox "Row density": Compact
   - paragraph: The height of the rows in every table. Saved on this device only.
+  - switch "Hide amounts"
+  - text: Hide amounts
+  - paragraph: Shows every amount as $•••• for using the app in public or sharing your screen; the eye button in the top bar does the same. Fields you edit, copied cells and exports keep the real numbers, and so does the assistant's chat. Saved on this device only.
   - region "Getting started checklist":
     - heading "Getting started checklist" [level=3]
     - paragraph: Every optional step is done or skipped.

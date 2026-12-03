@@ -336,6 +336,30 @@ test.describe("top bar and toolbars", () => {
     await expect(page.getByRole("menu")).toBeHidden();
   });
 
+  // Privacy mode's switch: the top bar's eye button, or the account menu
+  // below 400px, where the top bar has no room left for it (PRIVACY_IN_MENU)
+  test("the privacy switch is in the top bar, or the account menu on the narrowest phones", { tag: "@layout" }, async ({ page }, testInfo) => {
+    const device = deviceOf(testInfo);
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
+    const topBarButton = page.getByRole("banner").getByRole("button", { name: "Hide amounts" });
+    const openMenu = () => press(page.getByRole("button", { name: "account of current user" }), device);
+    if (device.width >= 400) {
+      await expect(topBarButton).toBeVisible();
+      await openMenu();
+      await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Hide amounts" })).toHaveCount(0);
+      return;
+    }
+    await expect(topBarButton).toHaveCount(0);
+    await openMenu();
+    await press(page.getByRole("menuitem", { name: "Hide amounts" }), device);
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(page.getByText("$••••").first()).toBeVisible();
+    await openMenu();
+    await press(page.getByRole("menuitem", { name: "Show amounts" }), device);
+    await expect(page.getByText("$••••")).toHaveCount(0);
+  });
+
   // Grids with labelled toolbar buttons: below 600px they are icons (named by
   // aria-label, with a tooltip) so the toolbar fits
   for (const [pageName, buttons] of [

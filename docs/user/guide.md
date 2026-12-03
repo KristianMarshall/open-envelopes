@@ -337,10 +337,10 @@ Removing users and passkeys can't be undone.
 
 ## Hiding amounts
 
-The eye button in the top bar hides every amount, for using the app in public
-or sharing your screen: balances, transactions, budgets, Net Worth, the
-Portfolio's values and share counts, and the amounts on charts all show as
-$••••. Percentages, prices per share, names, dates, the green and red colours
+The eye button in the top bar (in the account menu on a very narrow phone)
+hides every amount, for using the app in public or sharing your screen:
+balances, transactions, budgets, Net Worth, the Portfolio's values and share
+counts, and the amounts on charts all show as $••••. Percentages, prices per share, names, dates, the green and red colours
 and the shape of the charts stay. Choose it again to show the amounts. It's
 saved on this device only, so it's still on after a reload, and it's also a
 switch in Settings > Display and updates.
