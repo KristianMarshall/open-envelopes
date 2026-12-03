@@ -4,7 +4,7 @@ Last updated 2026-12-03 (v2.39.2). One place for what is open; the history is in
 
 ## In progress
 
-- **Privacy mode** (branch `feature/privacy-mode`): one switch that hides amounts everywhere, per device. [plan](plans/privacy-mode.md), waiting for a go.
+- **Privacy mode** (branch `feature/privacy-mode`): one switch that hides amounts everywhere, per device. [plan](plans/privacy-mode.md); being built (2026-12-03).
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 
 ## Next (agreed or obvious, not started)
