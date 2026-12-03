@@ -4,8 +4,8 @@
 // vendor columns, Luxon dates, "2022-12" for the month column. Unit-tested.
 import { DateTime } from "luxon";
 import {
-  currencyFormatter,
-  currencyFormatterNoCents,
+  formatMoney,
+  formatMoneyNoCents,
 } from "../../utils/common";
 
 // The id of the grid's one chart (GridChartsRendererProxy and the API calls)
@@ -58,7 +58,7 @@ export const dimensionLabel = (field, value, maps) => {
 // A series value as currency; a pie hands its formatter the item, not the number
 export const chartAmount = (value) => {
   const amount = value !== null && typeof value === "object" ? value.value : value;
-  return typeof amount === "number" ? currencyFormatter.format(amount) : "";
+  return typeof amount === "number" ? formatMoney(amount) : "";
 };
 
 // The value axis of each chart type (a pie has none), and the widths that
@@ -70,7 +70,8 @@ const BAR_NAME_WIDTH = 110;
 /**
  * The props ChartsRenderer built for a chart type, with the app's formatting:
  * currency on the values and the value axis, and room for names on a bar
- * chart's category axis.
+ * chart's category axis. The amounts follow privacy mode; the axis gets a new
+ * formatter on every call, so MUI draws its ticks again when the switch flips.
  */
 export const formatChartProps = (type, props) => {
   const formatted = {
@@ -84,7 +85,7 @@ export const formatChartProps = (type, props) => {
   if (axis)
     formatted[axis] = props[axis].map((config) => ({
       ...config,
-      valueFormatter: (value) => currencyFormatterNoCents.format(value),
+      valueFormatter: (value) => formatMoneyNoCents(value),
       ...(axis === "yAxis" && { width: AMOUNT_WIDTH }),
     }));
   if (type === "bar")

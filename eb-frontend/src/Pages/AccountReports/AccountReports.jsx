@@ -31,10 +31,11 @@ import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import useSavedSetting from "../../SavedLayouts/useSavedSetting";
 import { useMemo, useRef, useState } from "react";
 import {
-  compactCurrencyFormatter,
-  currencyFormatterNoCents,
+  formatMoneyNoCents,
+  moneyAxisFormatter,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 const maxPageWidth = 1500;
 
@@ -75,7 +76,8 @@ const readHidden = (searchParams, key) =>
 
 const highlightScope = { highlighted: "series", faded: "global" };
 
-const formatCurrency = (value) => currencyFormatterNoCents.format(value);
+// The tooltips' amounts; the axes' labels are moneyAxisFormatter's
+const formatCurrency = (value) => formatMoneyNoCents(value);
 
 // On a phone the charts show the last six months and are shorter
 const smallMonthCount = 6;
@@ -84,6 +86,8 @@ const smallChartHeight = 300;
 
 export default function AccountReports() {
   const submit = useSubmit();
+  // Privacy mode hides the charts' axis labels and tooltip amounts
+  const amountsHidden = usePrivacyMode();
   const searchParams = useMemo(
     () => new URL(window.location.href).searchParams,
     [],
@@ -392,7 +396,7 @@ export default function AccountReports() {
                   hiddenActivity.length === activitySeriesIds.length
                     ? "all"
                     : "visible",
-                valueFormatter: compactCurrencyFormatter,
+                valueFormatter: moneyAxisFormatter(amountsHidden),
                 width: 56,
               },
             ]}
@@ -484,7 +488,7 @@ export default function AccountReports() {
                   hiddenBalance.length === balanceSeriesIds.length
                     ? "all"
                     : "visible",
-                valueFormatter: compactCurrencyFormatter,
+                valueFormatter: moneyAxisFormatter(amountsHidden),
                 width: 56,
               },
             ]}

@@ -22,10 +22,11 @@ import {
   useXScale,
 } from "#mui-x/charts";
 import {
-  compactCurrencyFormatter,
-  currencyFormatter,
-  currencyFormatterNoCents,
+  formatMoney,
+  formatMoneyNoCents,
+  moneyAxisFormatter,
 } from "../../utils/common";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { CASH_COLOUR, RANGES, holdingColour } from "./chartOptions";
 import HoldingLink from "./HoldingLink";
 import { spanChange } from "./portfolioData";
@@ -105,6 +106,8 @@ export function RangeButtons({ range, onChange }) {
  * `keys`), and the change between them at the bottom, like MUI's brush demo.
  */
 export function BrushChange({ keys, history }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
   const brush = useBrush();
   const xScale = useXScale();
   const { left, top, width, height } = useDrawingArea();
@@ -175,7 +178,7 @@ export function BrushChange({ keys, history }) {
             x={end.labelX}
             y={end.y}
             date={shortDate(end.iso)}
-            value={currencyFormatterNoCents.format(end.value)}
+            value={formatMoneyNoCents(end.value)}
           />
         </g>
       ))}
@@ -218,6 +221,8 @@ export function ValueChart({
   stacked,
   onOpenHolding,
 }) {
+  // Privacy mode hides the axis's labels and the tooltips' amounts
+  const amountsHidden = usePrivacyMode();
   const dataset = history.map((point) => ({
     ...point,
     date: new Date(`${point.date}T00:00:00`),
@@ -235,7 +240,7 @@ export function ValueChart({
           tickNumber: 6,
         },
       ]}
-      yAxis={[{ valueFormatter: compactCurrencyFormatter, width: 56 }]}
+      yAxis={[{ valueFormatter: moneyAxisFormatter(amountsHidden), width: 56 }]}
       series={series.map((item) => ({
         id: item.key,
         dataKey: item.key,
@@ -246,7 +251,7 @@ export function ValueChart({
         showMark: false,
         curve: "monotoneX",
         valueFormatter: (value) =>
-          value == null ? "Incomplete" : currencyFormatter.format(value),
+          value == null ? "Incomplete" : formatMoney(value),
       }))}
       hideLegend={series.length < 2}
       slotProps={{
@@ -281,6 +286,8 @@ export function ValueChart({
  * from the Total value above.
  */
 export function AllocationChart({ slices, size, onOpenHolding }) {
+  // Re-renders when privacy mode flips: the total and the tooltips' amounts
+  usePrivacyMode();
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const hasCash = slices.some((slice) => slice.id === "cash");
   const coloured = slices.map((slice, index) => ({
@@ -316,7 +323,7 @@ export function AllocationChart({ slices, size, onOpenHolding }) {
               cornerRadius: 3,
               highlightScope: { fade: "global", highlight: "item" },
               valueFormatter: (item) =>
-                `${currencyFormatter.format(item.value)} (${percent(item.value)})`,
+                `${formatMoney(item.value)} (${percent(item.value)})`,
             },
           ]}
         />
@@ -335,7 +342,7 @@ export function AllocationChart({ slices, size, onOpenHolding }) {
             {hasCash ? "Total" : "Invested"}
           </Typography>
           <Typography sx={{ fontWeight: "bold" }}>
-            {currencyFormatterNoCents.format(total)}
+            {formatMoneyNoCents(total)}
           </Typography>
         </Box>
       </Box>

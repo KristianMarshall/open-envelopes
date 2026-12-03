@@ -18,10 +18,13 @@ import {
   dimensionLabel,
   formatChartProps,
 } from "./transactionChart";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 // Names instead of IDs on the category axis, currency on the values
 function TransactionChartRenderer({ dimensions, ...props }) {
   const maps = useLoaderData();
+  // Re-renders when privacy mode flips: formatChartProps hides the amounts
+  usePrivacyMode();
   const labelled = dimensions.map((dimension) => ({
     ...dimension,
     data: dimension.data.map((value) =>

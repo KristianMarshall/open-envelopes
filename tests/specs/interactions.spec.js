@@ -141,6 +141,115 @@ test("come back after a proxy's 502, with a notice while they're down", async ({
 });
 });
 
+// Privacy mode (src/Privacy/privacyMode.js): the top bar's eye shows every
+// amount as $••••, on this device, until it is turned off. Each test has its
+// own browser context, so the switch never reaches the next test.
+test.describe("privacy mode", { tag: "@layout" }, () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  const hideButton = (page) => page.getByRole("button", { name: "Hide amounts" });
+  const showButton = (page) => page.getByRole("button", { name: "Show amounts" });
+
+  // The visible texts with a dollar amount in the page and the Accounts panel
+  // (the assistant is left out: its chat isn't covered). Prices per share stay
+  // in privacy mode, so the Portfolio's Price and Avg cost cells are skipped.
+  const amountsShown = (page) =>
+    page.evaluate(() => {
+      const panels = [...document.querySelectorAll(".MuiDrawer-paper")].filter(
+        (paper) => paper.querySelector("h5")?.textContent === "Accounts",
+      );
+      const found = [];
+      for (const root of [document.querySelector("main"), ...panels]) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const element = walker.currentNode.parentElement;
+          if (!/\$\d/.test(walker.currentNode.textContent)) continue;
+          if (element.closest('[data-field="price"], [data-field="avgCost"]')) continue;
+          if (element.checkVisibility({ visibilityProperty: true }))
+            found.push(walker.currentNode.textContent);
+        }
+      }
+      return found;
+    });
+
+  // Opens a page and waits until its amounts are drawn, hidden
+  async function expectHiddenOn(page, path) {
+    await page.goto(path);
+    await expect(page.getByRole("main").getByText("$••••").first()).toBeVisible();
+    expect(await amountsShown(page)).toEqual([]);
+  }
+
+  test("the top bar's eye hides every amount, a reload keeps it, and it turns off", async ({ page }) => {
+    test.slow();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    expect((await amountsShown(page)).length).toBeGreaterThan(0);
+    await hideButton(page).click();
+    await expect(showButton(page)).toHaveAttribute("aria-pressed", "true");
+    // Flipped live, without a reload
+    await expect.poll(() => amountsShown(page)).toEqual([]);
+
+    for (const path of [
+      "/transactions",
+      "/envelope-transfer",
+      "/networth",
+      "/reports/account",
+      "/settings/budget",
+      "/portfolio",
+    ])
+      await test.step(path, () => expectHiddenOn(page, path));
+    // Percentages stay: the Portfolio's day change and gains
+    await expect(page.getByRole("main").getByText(/\d\.\d{2}%$/).first()).toBeVisible();
+
+    await page.reload();
+    await expect(showButton(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("main").getByText("$••••").first()).toBeVisible();
+    expect(await amountsShown(page)).toEqual([]);
+
+    await showButton(page).click();
+    await expect(hideButton(page)).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(async () => (await amountsShown(page)).length).toBeGreaterThan(0);
+    await expect(page.getByRole("main").getByText("$••••")).toHaveCount(0);
+  });
+
+  test("a copied amount pastes its real value while amounts are hidden", { tag: "@transactions" }, async ({ page }) => {
+    await openTransactions(page, 34);
+    await hideButton(page).click();
+    await expect(showButton(page)).toBeVisible();
+
+    const amountCell = (id) => page.locator(`[role="row"][data-id="${id}"] [data-field="transactionAmt"]`);
+    const ids = await page
+      .getByRole("grid")
+      .getByRole("row")
+      .filter({ has: page.getByRole("gridcell") })
+      .evaluateAll((rows) => rows.map((r) => Number(r.getAttribute("data-id"))));
+    const storedAmount = async (id) =>
+      (await (await page.request.get("/api/transaction")).json()).find((t) => t.transactionID === id).transactionAmt;
+    const [from, to] = ids;
+    const copied = await storedAmount(from);
+    const before = await storedAmount(to);
+    expect(copied).not.toBe(before);
+    await expect(amountCell(from)).toHaveText("$••••");
+
+    // The grid copies the cell's real text and pastes it back as the amount
+    await amountCell(from).click();
+    await page.keyboard.press("ControlOrMeta+C");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\$\d/);
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await amountCell(to).click();
+    await page.keyboard.press("ControlOrMeta+V");
+    await saved;
+    await expect.poll(() => storedAmount(to)).toBe(copied);
+    await expect(amountCell(to)).toHaveText("$••••");
+
+    // Put the amount back for the tests after this one, and end with it off
+    await undoRedo(page, "Undo");
+    await expect.poll(() => storedAmount(to)).toBe(before);
+    await showButton(page).click();
+    await expect(hideButton(page)).toBeVisible();
+  });
+});
+
 test("undoing and redoing a transaction memo edit restores the row", { tag: "@transactions" }, async ({ page }) => {
 
   await openTransactions(page, 34);

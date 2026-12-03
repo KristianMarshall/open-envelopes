@@ -55,10 +55,10 @@ import {
   ChartsWrapper,
 } from "#mui-x/charts";
 import {
-  compactCurrencyFormatter,
   formatMoney,
-  currencyFormatterNoCents,
+  formatMoneyNoCents,
   getCurrencyColour,
+  moneyAxisFormatter,
   updateSearchParamsNoNavigation,
 } from "../../utils/common";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
@@ -79,14 +79,14 @@ const highlightScope = {
 
 const hiddenSeriesParam = "hiddenNetWorth";
 
-const formatCurrency = (value) => currencyFormatterNoCents.format(value);
+// The tooltips' amounts; the axis's labels are moneyAxisFormatter's
+const formatCurrency = (value) => formatMoneyNoCents(value);
 
 const yAxis = [
   {
     id: "dollars",
     scaleType: "linear",
     domainSeries: "visible",
-    valueFormatter: compactCurrencyFormatter,
     width: 56,
   },
 ];
@@ -323,14 +323,18 @@ export default function NetWorth() {
   const lastLegendClickRef = useRef(null);
   const seriesIds = [...netWorthReport.series.map((item) => item.key), "net"];
   const seriesCount = seriesIds.length;
+  // Privacy mode hides the axis's labels and the tooltips' amounts, and
+  // re-renders the page's figures and the brush's labels
+  const amountsHidden = usePrivacyMode();
   const chartYAxis = useMemo(
     () => [
       {
         ...yAxis[0],
         domainSeries: hiddenSeries.length === seriesCount ? "all" : "visible",
+        valueFormatter: moneyAxisFormatter(amountsHidden),
       },
     ],
-    [hiddenSeries.length, seriesCount],
+    [hiddenSeries.length, seriesCount, amountsHidden],
   );
 
   const hiddenItems = useMemo(

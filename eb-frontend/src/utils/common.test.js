@@ -8,9 +8,9 @@ import {
   dataGridCurrency,
   equalRow,
   formatMoney,
-  formatMoneyCompact,
   formatMoneyNoCents,
   getCurrencyColour,
+  moneyAxisFormatter,
   monthlyBudget,
   removeFunctionFromArray,
 } from "./common";
@@ -90,16 +90,23 @@ describe("formatMoney and friends", () => {
   test("show the real amount while privacy mode is off", () => {
     expect(formatMoney(-1234.5)).toBe("-$1,234.50");
     expect(formatMoneyNoCents(1234)).toBe("$1,234");
-    expect(formatMoneyCompact(1_200_000)).toBe("$1.2M");
   });
 
   test("show $•••• while it is on, and dataGridCurrency stays real", () => {
     setPrivate(true);
     expect(formatMoney(-1234.5)).toBe("$••••");
     expect(formatMoneyNoCents(1234.5)).toBe("$••••");
-    expect(formatMoneyCompact(1_200_000)).toBe("$••••");
     expect(dataGridCurrency(1234.5)).toBe("$1,234.50");
   });
+});
+
+test("a chart's money axis hides when told, as a different function", () => {
+  expect(moneyAxisFormatter(false)(1_200_000)).toBe("$1.2M");
+  expect(moneyAxisFormatter(true)(1_200_000)).toBe("$••••");
+  // MUI caches tick labels by the formatter: a new state needs a new one,
+  // and the same state the same one
+  expect(moneyAxisFormatter(true)).not.toBe(moneyAxisFormatter(false));
+  expect(moneyAxisFormatter(true)).toBe(moneyAxisFormatter(true));
 });
 
 test("getCurrencyColour is green above zero, red below and nothing at zero", () => {

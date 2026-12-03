@@ -46,8 +46,16 @@ export const formatMoney = unlessPrivate((value) =>
 export const formatMoneyNoCents = unlessPrivate((value) =>
   currencyFormatterNoCents.format(value),
 );
-/** "$1.2k", for chart axes */
-export const formatMoneyCompact = unlessPrivate(compactCurrencyFormatter);
+
+const hiddenAmount = () => HIDDEN_AMOUNT;
+/**
+ * A chart's money axis labels ("$1.2k"), or HIDDEN_AMOUNT while `hidden`
+ * (the chart's `usePrivacyMode()`). MUI caches an axis's tick labels by its
+ * formatter, so this is a different function in each state, where a
+ * formatter that only read the switch would keep the old labels.
+ */
+export const moneyAxisFormatter = (hidden) =>
+  hidden ? hiddenAmount : compactCurrencyFormatter;
 
 /**
  * A date as a short label ("Dec 19"), with the year when it isn't this year's.
