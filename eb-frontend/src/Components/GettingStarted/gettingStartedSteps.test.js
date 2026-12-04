@@ -74,6 +74,7 @@ const setUp = (next = {}) => ({
   hasPortfolio: false,
   hasHousehold: false,
   appInstalled: false,
+  inviteToured: false,
   skipped: [],
   ...next,
 });
@@ -125,6 +126,13 @@ describe("the next steps", () => {
         NOT_REPORTING,
       ).phase,
     ).toBe("finished");
+  });
+
+  test("the invite step is done by a second user or by finishing its tour", () => {
+    const invite = (next) => gettingStartedSteps(setUp(next), NOT_REPORTING).nextSteps.find((step) => step.id === "invite");
+    expect(invite({})).toEqual({ id: "invite", done: false, skipped: false });
+    expect(invite({ hasHousehold: true }).done).toBe(true);
+    expect(invite({ inviteToured: true, skipped: ["invite"] })).toEqual({ id: "invite", done: true, skipped: false });
   });
 
   test("during setup the next steps don't count, done or skipped", () => {

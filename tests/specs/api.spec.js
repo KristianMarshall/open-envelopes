@@ -315,6 +315,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasPortfolio: true,
       hasHousehold: false,
       appInstalled: false,
+      inviteToured: false,
       skipped: ["invite", "install", "updates"],
     });
   });

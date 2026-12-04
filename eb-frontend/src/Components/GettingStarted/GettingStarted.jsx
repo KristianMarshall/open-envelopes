@@ -5,19 +5,16 @@
 // checklist. First the four setup steps in a Stepper, the first one not done
 // open with its text, Show me and, for the accounts and envelopes steps, a
 // starter set (starterSets.js). Once they are done it says "You're set up"
-// and lists the optional next steps, one row each: the title opens its tour,
-// Skip (PATCH /api/setup-progress, the household's) or Undo skip sits at the
-// row's end. The install step's button is the browser's own prompt
+// and lists the optional next steps in the same Stepper: a title starts its
+// tour, the first step neither done nor skipped is open with its buttons and
+// Skip (PATCH /api/setup-progress, the household's), a skipped one has Undo
+// skip. The install step's button is the browser's own prompt
 // (installPrompt.js).
-import { CheckCircle, Close } from "@mui/icons-material";
+import { Close } from "@mui/icons-material";
 import {
   Button,
   IconButton,
   Link,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
   Stack,
   Step,
   StepButton,
@@ -101,7 +98,7 @@ export default function GettingStarted({
   // "Hide this" asks first, saying where to bring it back
   const [confirmingHide, setConfirmingHide] = useState(false);
   const canInstall = useInstallPrompt();
-  const { steps, doneCount, openStep, phase, nextSteps } = gettingStartedSteps(progress, updates);
+  const { steps, doneCount, openStep, phase, nextSteps, openNextStep } = gettingStartedSteps(progress, updates);
 
   // Adds a starter set, then opens the page to edit it on; the loaders run
   // again, which ticks the step off
@@ -147,6 +144,20 @@ export default function GettingStarted({
   const openAssistant = () => {
     onClose();
     setAssistantOpen(true);
+  };
+
+  // The next steps' own buttons, before Skip
+  const nextActions = {
+    transactions: assistantEnabled && (
+      <Button variant="outlined" size="small" onClick={openAssistant}>
+        Import with the assistant
+      </Button>
+    ),
+    install: canInstall && (
+      <Button variant="contained" size="small" onClick={install}>
+        Install
+      </Button>
+    ),
   };
 
   const actions = {
@@ -205,69 +216,69 @@ export default function GettingStarted({
     </Stepper>
   );
 
-  // The optional steps, in any order: the row's button is its heading and
-  // starts the step's tour; Skip sits at the row's end
-  const nextList = (
-    <List dense disablePadding>
+  // The optional steps in the same Stepper look. Any title starts its tour;
+  // the first step neither done nor skipped is open, with its text, its
+  // buttons and Skip, so there is one Skip in the checklist. A skipped step
+  // greys out under its title with "Skipped" and Undo skip, since it can't open
+  const nextStepper = (
+    <Stepper
+      orientation="vertical"
+      nonLinear
+      activeStep={nextSteps.findIndex((step) => step.id === openNextStep)}
+    >
       {nextSteps.map((step) => {
         const { title, text } = NEXT_STEPS.find((next) => next.id === step.id);
-        const skipButton = step.skipped ? (
-          <Button
-            size="small"
-            aria-label={`Undo skipping ${title}`}
-            disabled={busy}
-            onClick={() => setSkipped(step.id, false)}
-          >
-            Undo skip
-          </Button>
-        ) : (
-          !step.done && (
-            <Button
-              size="small"
-              aria-label={`Skip ${title}`}
-              disabled={busy}
-              onClick={() => setSkipped(step.id, true)}
-            >
-              Skip
-            </Button>
-          )
-        );
-        const extra =
-          step.id === "transactions" && assistantEnabled ? (
-            <Button variant="outlined" size="small" onClick={openAssistant}>
-              Import with the assistant
-            </Button>
-          ) : step.id === "install" && canInstall ? (
-            <Button variant="contained" size="small" onClick={install}>
-              Install
-            </Button>
-          ) : null;
-        const summary = step.id === "install" && !canInstall ? text + INSTALL_ELSEWHERE : text;
         return (
-          <ListItem key={step.id} disablePadding sx={{ alignItems: "flex-start", flexWrap: "wrap" }}>
-            <ListItemButton onClick={() => onShowMe(step.id)} sx={{ flex: "1 1 160px", minWidth: 0 }}>
-              <ListItemText
-                primary={
-                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                    {title}
-                    {step.done && <CheckCircle color="success" fontSize="inherit" titleAccess="Done" />}
-                  </Stack>
-                }
-                secondary={step.skipped ? "Skipped" : step.done ? null : summary}
-                slotProps={{
-                  // A skipped step greys out, but can still be opened
-                  primary: { sx: step.skipped ? { color: "text.disabled" } : undefined },
-                }}
-              />
-            </ListItemButton>
-            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, pt: 1, pr: 0.5 }}>
-              {extra}
-              {skipButton}
-            </Stack>
-          </ListItem>
+          <Step key={step.id} completed={step.done}>
+            <StepButton
+              onClick={() => onShowMe(step.id)}
+              optional={
+                step.skipped && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    Skipped
+                  </Typography>
+                )
+              }
+              sx={step.skipped ? { "& .MuiStepLabel-label": { color: "text.disabled" } } : undefined}
+            >
+              {title}
+            </StepButton>
+            {step.skipped && (
+              <Button
+                size="small"
+                aria-label={`Undo skipping ${title}`}
+                disabled={busy}
+                // Under the title, in line with its text
+                sx={{ ml: 4.5 }}
+                onClick={() => setSkipped(step.id, false)}
+              >
+                Undo skip
+              </Button>
+            )}
+            <StepContent>
+              <Typography variant="body2" sx={{ mb: 1 }}>
+                {text}
+                {step.id === "install" && !canInstall && INSTALL_ELSEWHERE}
+              </Typography>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+                  Show me
+                </Button>
+                {nextActions[step.id]}
+                <Button
+                  size="small"
+                  aria-label={`Skip ${title}`}
+                  disabled={busy}
+                  onClick={() => setSkipped(step.id, true)}
+                >
+                  Skip
+                </Button>
+              </Stack>
+            </StepContent>
+          </Step>
         );
       })}
-    </List>
+    </Stepper>
   );
 
   const hideThis = confirmingHide ? (
@@ -338,7 +349,7 @@ export default function GettingStarted({
       <Typography variant="subtitle2" component="h3">
         Optional steps
       </Typography>
-      {nextList}
+      {nextStepper}
       {confirmingHide ? (
         hideThis
       ) : (

@@ -1,6 +1,7 @@
 // How far the budget is set up: the four steps of the getting-started
 // checklist (GET /api/setup-progress, read by the main layout loader), each
 // done when the data says so.
+const { DateTime } = require("luxon");
 const { querySql, tableUpdate, transactionWrapper } = require("../db");
 const ApiError = require("../../utils/ApiError");
 const { hasOwnEnvelopes } = require("./Category.queries");
@@ -53,14 +54,15 @@ function setupSkippedFromBody(body) {
  *   hasEnvelopes: boolean, hasBudgets: boolean, hasPay: boolean,
  *   hasGotPaid: boolean, hasTransactions: boolean, hasNetWorth: boolean,
  *   hasPortfolio: boolean, hasHousehold: boolean, appInstalled: boolean,
- *   skipped: string[] }>} a budget account that isn't ended, and one with
+ *   inviteToured: boolean, skipped: string[] }>} a budget account that isn't ended, and one with
  *   money in it (a starting balance or any transaction: the starter accounts
  *   are $0); an envelope of the budget's own, and one with an amount (the
  *   starter envelopes are $0); a budget on Available to Budget (the pay); a
  *   Got Paid transfer;
  *   then a transaction that isn't an account's starting balance, a Net Worth
  *   entry, an investment account with an activity, a second user, whether the
- *   app has run installed, and the next steps the household skipped
+ *   app has run installed, whether someone finished the invite tour, and the
+ *   next steps the household skipped
  */
 async function getSetupProgress() {
   const [[row], hasEnvelopes] = await Promise.all([
@@ -80,6 +82,7 @@ async function getSetupProgress() {
                       WHERE p.portfolioAccountDeleted = 0) AS hasPortfolio,
               (SELECT COUNT(*) FROM user) > 1 AS hasHousehold,
               (SELECT appInstalledAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS appInstalled,
+              (SELECT inviteTouredAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS inviteToured,
               (SELECT setupSkipped FROM appSettings WHERE appSettingsID = 1) AS setupSkipped;`
     ),
     hasOwnEnvelopes(),
@@ -96,6 +99,7 @@ async function getSetupProgress() {
     hasPortfolio: Boolean(row.hasPortfolio),
     hasHousehold: Boolean(row.hasHousehold),
     appInstalled: Boolean(row.appInstalled),
+    inviteToured: Boolean(row.inviteToured),
     skipped: parseSkipped(row.setupSkipped),
   };
 }
@@ -136,6 +140,20 @@ async function markInstalled() {
   );
 }
 
+/** Notes that someone finished the invite tour (the first time only); through tableUpdate, so other tabs revalidate. */
+async function markInviteToured(eventSourceID) {
+  const [row] = await querySql(
+    `SELECT inviteTouredAt IS NOT NULL AS toured FROM appSettings WHERE appSettingsID = 1;`
+  );
+  if (row?.toured) return;
+  await tableUpdate(
+    "appSettings",
+    { appSettingsID: 1, inviteTouredAt: DateTime.now().toFormat("yyyy-LL-dd HH:mm:ss") },
+    "appSettingsID",
+    eventSourceID
+  );
+}
+
 module.exports = {
   getSetupProgress,
   parseSkipped,
@@ -143,4 +161,5 @@ module.exports = {
   setupSkippedFromBody,
   updateSkipped,
   markInstalled,
+  markInviteToured,
 };

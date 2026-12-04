@@ -192,7 +192,7 @@ CREATE TABLE oauthStore
 	INDEX oauthStore_expiresAt (expiresAt)
 );
 
--- The install's own settings, one row (migrations 027, 028 and 030)
+-- The install's own settings, one row (migrations 027, 028, 030 and 035)
 CREATE TABLE appSettings (
 	appSettingsID	TINYINT		NOT NULL	DEFAULT 1	PRIMARY KEY,
 	updateCheck		BOOLEAN		NOT NULL	DEFAULT 1,
@@ -200,6 +200,7 @@ CREATE TABLE appSettings (
 	timeZone		VARCHAR(64)	NULL,
 	setupSkipped	VARCHAR(200)	NULL,
 	appInstalledAt	DATETIME	NULL,
+	inviteTouredAt	DATETIME	NULL,
 	assistantWebSearch	BOOLEAN	NOT NULL	DEFAULT 1,
 	backupKeySalt	VARBINARY(16)	NULL,
 	backupKey		VARBINARY(32)	NULL,
