@@ -22,8 +22,8 @@ export const STEPS = [
 ];
 
 // The optional steps once setup is done, in the checklist's order: what ticks
-// each one off, its title and text, and the page its button opens (`link`;
-// the install step's button is the browser's prompt, GettingStarted.jsx).
+// each one off, its title and one line of text (the install
+// step's button is the browser's prompt, GettingStarted.jsx).
 // `isDone` reads the progress, except for the updates step, which is
 // done once automatic updates are on; `onlyWithUpdater` steps show only while
 // the install's updater reports (`updates.autoUpdate` isn't null)
@@ -33,7 +33,6 @@ export const NEXT_STEPS = [
     isDone: (progress) => progress?.hasTransactions,
     title: "Add your transactions",
     text: "Record what you spend, by hand or from a statement, so each envelope shows what's left.",
-    link: { label: "Open Transactions", path: "/transactions" },
   },
   {
     id: "install",
@@ -46,21 +45,18 @@ export const NEXT_STEPS = [
     isDone: (progress) => progress?.hasNetWorth,
     title: "Track your net worth",
     text: "Add what you own and owe each month, and see it over time.",
-    link: { label: "Open Net Worth", path: "/networth" },
   },
   {
     id: "portfolio",
     isDone: (progress) => progress?.hasPortfolio,
     title: "Track your investments",
     text: "Add an investment account and its trades; the Portfolio values them from daily prices.",
-    link: { label: "Add an investment account", path: "/settings/accounts" },
   },
   {
     id: "invite",
     isDone: (progress) => progress?.hasHousehold,
     title: "Invite someone",
     text: "Share the budget with someone in your household; they get their own passkey.",
-    link: { label: "Open Users", path: "/settings/users" },
   },
   {
     id: "updates",
@@ -68,7 +64,6 @@ export const NEXT_STEPS = [
     onlyWithUpdater: true,
     title: "Turn on automatic updates",
     text: "New versions install overnight, after a backup, and roll back if they don't start.",
-    link: { label: "Open Display and updates", path: "/settings/display" },
   },
 ];
 
