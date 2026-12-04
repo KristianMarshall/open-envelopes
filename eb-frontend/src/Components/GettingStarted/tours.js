@@ -10,6 +10,9 @@
 //   opens  the element opens something over the page (a dialog, a new row):
 //          it is the tour's last stop, and tapping it ends the tour, so the
 //          dialog isn't under the tour's overlay
+//   fallback  a selector used when `element` isn't on the page (list view's
+//          first card on an empty list: the page's Add button instead)
+//   disableActiveInteraction  (driver.js's own) the element can't be tapped
 //   installs  the popover's Done reads Install and shows the browser's own
 //          install prompt (tour.js)
 
@@ -153,9 +156,13 @@ const TOURS = {
       ),
       ...(listView
         ? [
-            stop('[data-tour="card"]', "An account", "Tap an account to give it today's balance.", "bottom", {
-              opens: true,
-            }),
+            stop(
+              '[data-tour="card"]',
+              "An account",
+              "Tap an account to give it today's balance, or Add Account to make one.",
+              "bottom",
+              { opens: true, fallback: '[data-tour="add-account"]' },
+            ),
           ]
         : [
             stop(
@@ -203,9 +210,13 @@ const TOURS = {
       ),
       ...(listView
         ? [
-            stop('[data-tour="card"]', "An envelope", "Tap an envelope to give it its amount.", "bottom", {
-              opens: true,
-            }),
+            stop(
+              '[data-tour="card"]',
+              "An envelope",
+              "Tap an envelope to give it its amount, or Add Envelope to make one.",
+              "bottom",
+              { opens: true, fallback: '[data-tour="add-envelope"]' },
+            ),
           ]
         : [
             stop(
@@ -275,7 +286,10 @@ const TOURS = {
   netWorth: {
     page: { menu: NET_WORTH, name: "Net Worth" },
     stops: () => [
-      stop('[data-tour="net-worth-items"]', "Items", "First list what you own and owe here.", "bottom"),
+      stop('[data-tour="net-worth-items"]', "Items", "First list what you own and owe here.", "bottom", {
+        // Its dialog would open under the tour's overlay: Next moves on
+        disableActiveInteraction: true,
+      }),
       stop(
         '[data-tour="net-worth-add"]',
         "Add entry",

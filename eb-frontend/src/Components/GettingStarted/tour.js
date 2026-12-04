@@ -41,7 +41,14 @@ export const useTourActive = () => useSyncExternalStore(subscribe, () => current
 // listener goes on in `onHighlightStarted`, which has the step's abort
 // signal: `onHighlighted` waits for the highlight's animation.) A stop
 // that opens something ends the tour when tapped, and the dialog is usable.
-function toStep({ goes, opens, installs, ...step }) {
+function toStep({ goes, opens, installs, fallback, ...step }) {
+  // The element is looked up when the stop is shown
+  if (fallback)
+    return toStep({
+      ...step,
+      element: () => document.querySelector(step.element) ?? document.querySelector(fallback),
+      opens,
+    });
   // Done reads Install and shows the browser's own prompt (it can't be
   // highlighted: the install tour's popover sits where Chrome shows it)
   if (installs)

@@ -185,6 +185,14 @@ test("the accounts tour's links: two on a wide screen, three on a phone", () => 
     expect(tourStops("accounts", screen).filter((stop) => stop.goes)).toHaveLength(screen.menuIsDrawer ? 3 : 2);
 });
 
+test("list view's card stops fall back to the page's Add button, and Items can't be tapped", () => {
+  const accounts = tourStops("accounts", { ...PHONE, pathname: "/settings/accounts" }).at(-1);
+  expect(accounts.fallback).toBe('[data-tour="add-account"]');
+  const envelopes = tourStops("envelopes", { ...PHONE, pathname: "/settings/budget" }).at(-1);
+  expect(envelopes.fallback).toBe('[data-tour="add-envelope"]');
+  expect(tourStops("netWorth", { ...DESKTOP, pathname: "/networth" })[0].disableActiveInteraction).toBe(true);
+});
+
 test("an unknown step is refused", () => {
   expect(hasTour("nope")).toBe(false);
   expect(() => tourStops("nope", DESKTOP)).toThrow('No tour for "nope".');
