@@ -32,6 +32,18 @@ async function checklistOpened(checklist) {
   await expect.poll(() => grown.evaluate((element) => element.style.transform)).toBe("none");
 }
 
+// A tour's popover fades in with a CSS animation (driver.js's
+// animate-fade-in, which reduced motion doesn't stop); wait for it to end
+async function tourPopoverShown(page, title) {
+  const popover = page.getByRole("dialog", { name: title, exact: true });
+  await expect(popover).toBeVisible();
+  await expect
+    .poll(() =>
+      popover.evaluate((element) => element.getAnimations().filter((a) => a.playState !== "finished").length),
+    )
+    .toBe(0);
+}
+
 function expectScreenshot(page, testInfo, name, options) {
   return expect.soft(page).toHaveScreenshot([deviceOf(testInfo).name, `${name}.png`], options);
 }
@@ -371,9 +383,9 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
 
-  // Its link to Budget Config: it stays open in its corner, clear of the
-  // pay fields; on a phone it closes, leaving its round button
-  await checklist.getByRole("link", { name: "Settings › Budget Config" }).first().click();
+  // Another page (the checklist has no links): it stays open in its corner,
+  // clear of the pay fields; on a phone it closes, leaving its round button
+  await openPage(page, pageDef("settings-budget"));
   await expect(page).toHaveURL(/\/settings\/budget$/);
   await expect(page.getByRole("heading", { name: "Budget Config" })).toBeVisible();
   if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) await expect(checklist).toBeVisible();
@@ -395,8 +407,43 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
     );
     expect(scrolls).toBe(false);
   }
+});
+
+// The pay tour's pay stop on Budget Config (where the tour ends up from the
+// Dashboard), in the light scheme on each screen and in the dark one on the
+// inner screen. Reduced motion, since driver.js times its moves with
+// Date.now(), which the fixed clock stops.
+async function payTourScreenshot(page, testInfo, name) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: false,
+    hasEnvelopes: false,
+    hasBudgets: false,
+    hasGotPaid: false,
+  };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-budget"));
+  const checklist = page.getByRole("dialog", { name: "Getting started" });
+  await checklistOpened(checklist);
+  await checklist.getByRole("button", { name: "Show me" }).click();
+  await tourPopoverShown(page, "Your pay");
   await page.mouse.move(0, 0);
-  await expectScreenshot(page, testInfo, "getting-started-budget-config");
+  await expectScreenshot(page, testInfo, name);
+}
+
+test("getting started tour", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  await payTourScreenshot(page, testInfo, "getting-started-tour");
+});
+
+test.describe("dark mode, tour", () => {
+  test.use({ colorScheme: "dark" });
+  test("getting started tour", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name !== "inner", "the popover's colours, once");
+    await payTourScreenshot(page, testInfo, "getting-started-tour-dark");
+  });
 });
 
 // The checklist once set up, opened from its button (the seed's set-up
@@ -422,7 +469,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await openPage(page, pageDef("dashboard"));
   await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
-  await expect(checklist.getByRole("link", { name: "Open Transactions" })).toBeVisible();
+  await expect(checklist.getByRole("button", { name: /^Add your transactions/ })).toBeVisible();
   await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
   await checklistOpened(checklist);
   await page.mouse.move(0, 0);

@@ -57,6 +57,8 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
           <IconButton
             color="inherit"
             aria-label="toggle sidebar"
+            // The getting-started tour points at it (tours.js)
+            data-tour="menu"
             onClick={() => {
               setSidebarOpen(!sidebarOpen);
               if (isSmall) setRightSidebarOpen(false);

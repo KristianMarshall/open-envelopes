@@ -84,6 +84,7 @@ function TableToolbar({ addAccount, isListView }) {
     >
       <ToolbarActionButton
         label="Add Account"
+        tour="add-account"
         Icon={Add}
         onClick={addAccount}
       />
@@ -425,7 +426,11 @@ export function AccountSettings() {
         disableRowSelectionOnClick
         showToolbar
         slots={{ toolbar: TableToolbar }}
-        slotProps={{ toolbar: { addAccount, isListView } }}
+        slotProps={{
+          toolbar: { addAccount, isListView },
+          // The getting-started tour points at the table (tours.js)
+          root: { "data-tour": "accounts-table" },
+        }}
         {...listViewProps}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (JSON.stringify(updatedRow) === JSON.stringify(originalRow))

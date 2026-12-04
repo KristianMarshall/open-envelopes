@@ -29,6 +29,7 @@ import useGridDensity from "../Hooks/useGridDensity";
 import AssistantHost from "../Assistant/AssistantHost";
 import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
 import GettingStartedFab from "../Components/GettingStarted/GettingStartedFab";
+import TourStyles from "../Components/GettingStarted/TourStyles";
 import DeviceCopiesCheck from "../Backups/DeviceCopiesCheck";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
@@ -247,6 +248,7 @@ export default function MainLayout() {
           }}
         >
           <AppCssBaseline />
+          <TourStyles />
           <Box sx={{ display: "flex", width: "100%" }}>
             <TopBar
               sidebarOpen={sidebarOpen}

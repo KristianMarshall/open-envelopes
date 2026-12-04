@@ -7765,6 +7765,25 @@ test("the assistant opens a page and sets its table's filter", { tag: "@assistan
   await expect(page.getByRole("gridcell", { name: "September rent" })).toHaveCount(0);
 });
 
+// start_tour: the tour runs on the page, the panel stays (beside the page) or,
+// on a phone, closes. Tours run without animation (see pages.spec.js).
+test("the assistant starts a tour, which Escape ends", { tag: "@assistant" }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("show me how to add an account");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.locator(".driver-active-element")).toHaveAttribute("data-tour", "menu-settings");
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".driver-popover")).toHaveCount(0);
+});
+
 test("the Set up my budget suggestion makes the assistant read the setup guide", { tag: "@assistant" }, async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Assistant" });
   await page.goto("/settings/vendors");
@@ -7979,6 +7998,21 @@ test.describe("the assistant on a phone", { tag: "@assistant" }, () => {
     await expect(panel.getByText("That did not work.")).toBeVisible();
     await panel.getByRole("button", { name: "Close assistant" }).tap();
     await expect(page.getByRole("region", { name: "Chart" })).toBeHidden();
+  });
+
+  test("starts a tour and closes the chat", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/transactions");
+    await expect(page.locator('[role="row"][data-id="31"]')).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).tap();
+    const panel = page.getByRole("dialog", { name: "Assistant" });
+    await panel.getByRole("textbox").fill("show me how to add an account");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel).toBeHidden();
+    await expect(page.locator(".driver-popover")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".driver-popover")).toHaveCount(0);
+    await expect(panel).toBeHidden();
   });
 
   test("says the chat covers the page", async ({ page }) => {

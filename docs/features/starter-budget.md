@@ -2,6 +2,8 @@
 
 **Status: shipped in v2.31.0 (27 Nov 2026).** A click on a truly empty install is still to check by hand.
 
+**Since then:** the checklist's links became guided tours ([getting-started-tour.md](getting-started-tour.md)).
+
 **Since then:** once the four steps are done the checklist no longer just
 goes away. It opens to say "You're set up", folds the setup steps into one
 line and lists optional next steps (transactions, net worth, investments,

@@ -26,25 +26,27 @@ same total; the envelopes only say what the money is *for*.
 
    Your budget then opens with a **Getting started** checklist above a
    button in the bottom-right corner ("Getting started · 1 of 4"; round, with
-   the steps left, on a phone). It lists the steps below, ticks each one off
-   by itself once it's done (the button pulses), and opens the next one with
-   its buttons. Under each step, where it's done (Settings › Accounts, ...)
-   is a link that takes you there. The checklist stays open while you move
-   between pages; close it with its **×** or the button, which opens it
-   again (on a phone it closes when you follow a link). It opens by itself
-   the first time you sign in; **Hide this** puts it away for you, on every
-   device, after asking (Settings › Display and updates has **Show it
-   again**). Each person in the household hides it for themselves.
+   the steps left, on a phone). It lists the steps below and ticks each one
+   off by itself once it's done (the button pulses). The first step not done
+   is open, with its buttons. Tap a step's title, or **Show me** on the open
+   step, for a short guided tour that points at where to tap, page by page.
+   **Next** and **Back** move between the stops; **Close**, or Escape, stops
+   the tour. Any step can be toured again, done or not. A tour closes the
+   checklist and hides its button while it runs; the button comes back when
+   the tour ends. Close the checklist with its **×**; the button opens it
+   again. It opens by itself the first time you sign in; **Hide this** puts
+   it away for you, on every device, after asking (Settings › Display and
+   updates has **Show it again**). Each person in the household hides it for
+   themselves.
 
-   Once the last step is done it opens to say **You're set up**, folds the
-   four steps into one line and lists **optional steps** that people usually
-   take next: add your transactions, install the app, track your net worth,
-   track your investments, invite someone, and, on an install that updates
-   itself, turn on automatic updates. The button then reads
-   "Optional steps · 1 of 5". Do them in any order: click a step's title to
-   open it. Each step ticks itself off, opens its page from its button, or can
-   be skipped with **Skip** (open a skipped step and **Undo skip** brings it
-   back).
+   Once the last step is done it opens to say **You're set up** and lists
+   **optional steps** that people usually take next: add your transactions,
+   install the app, track your net worth, track your investments, invite
+   someone, and, on an install that updates itself, turn on automatic
+   updates. The button then reads "Optional steps · 1 of 5". Do them in any
+   order. Tap a step's heading for its tour (a done or skipped step works
+   too, to see where things are). At the end of each row, **Skip** sets a
+   step aside; on a skipped step, **Undo skip** brings it back.
    Skipping is for the whole household: it's skipped on every device and for
    everyone. Once every optional step is done or skipped the button goes
    away; **Show it again** in Settings › Display and updates brings the
@@ -88,6 +90,9 @@ and statements (photos or CSV files), proposes envelopes from your spending
 and, once you agree, adds them and the transactions. Have ready the statements
 since the date you want to start from, and each account's opening balance on
 that date.
+
+The assistant can start a step's tour too: ask it, for example, "show me how
+to add an account". On a phone the chat closes while the tour runs.
 
 ## Dashboard
 

@@ -6,7 +6,9 @@
 // round, with the steps left as a badge. A click opens the checklist
 // (GettingStarted.jsx) above it, growing out of the button, and closes it
 // again. It stays open while the user moves between pages; on a phone, where
-// it covers the page, following a link or moving to another page closes it.
+// it covers the page, moving to another page closes it. A step in the
+// checklist starts its tour, which closes the checklist and hides the button
+// until it ends (tour.js).
 // The button pulses when a step ticks off. It sits left of the assistant's
 // drawer. On a phone, where pages scroll, it adds room at the end of the page
 // (it's mounted after the page, in MainLayout's <main>), so a page scrolled
@@ -30,7 +32,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
-import { use, useEffect, useState, useSyncExternalStore } from "react";
+import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useRevalidator, useRouteLoaderData } from "react-router";
 import {
   getAssistantDrawerWidth,
@@ -40,6 +42,7 @@ import { StateContext } from "../../Context";
 import { routeIds } from "../../Routes/routes";
 import GettingStarted from "./GettingStarted";
 import { recordInstalled } from "./installPrompt";
+import { startStepTour, useTourActive } from "./tour";
 import {
   deviceFlag,
   isHidden,
@@ -64,13 +67,22 @@ const pulseB = keyframes(pulseFrames);
 
 export default function GettingStartedFab() {
   const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
-  const { setSnackbar } = use(StateContext);
+  const { assistantEnabled, setSnackbar } = use(StateContext);
   const { revalidate } = useRevalidator();
   const theme = useTheme();
   // Window width: it's chrome, like the top bar
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  // A tour (tour.js) shows the page: the button and checklist step aside,
+  // and the focus comes back to the button when it ends
+  const touring = useTourActive();
+  const fabRef = useRef(null);
+  const wasTouringRef = useRef(false);
+  useEffect(() => {
+    if (wasTouringRef.current && !touring) fabRef.current?.focus();
+    wasTouringRef.current = touring;
+  }, [touring]);
   const [shownPath, setShownPath] = useState(pathname);
   // The user's flags (gettingStartedFlags.js), and what this page did or
   // this device had (before v2.33.1) until the user row says so too
@@ -135,7 +147,7 @@ export default function GettingStartedFab() {
     recordInstalled().then(() => revalidate());
   }, [appInstalled, revalidate]);
 
-  if (!showsGettingStarted(setupProgress, { hidden, open, updates })) return null;
+  if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates })) return null;
   const progressText = `${button.done} of ${button.total}`;
   const stepsLeft = button.total - button.done;
 
@@ -194,11 +206,11 @@ export default function GettingStartedFab() {
               onAdded={(text) =>
                 setSnackbar({ severity: "success", children: text })
               }
-              // Also for a link to the page already open, which moves nowhere
-              onFollow={() => {
-                if (isPhone) setOpen(false);
-              }}
               onClose={() => setOpen(false)}
+              onShowMe={(stepId) => {
+                setOpen(false);
+                startStepTour(stepId, { assistantEnabled, updates });
+              }}
               onHide={() => {
                 setHiddenHere(true);
                 setOpen(false);
@@ -213,6 +225,7 @@ export default function GettingStartedFab() {
           </Paper>
         </Grow>
         <Fab
+          ref={fabRef}
           color="primary"
           variant={isPhone ? "circular" : "extended"}
           aria-label={`${button.label}, ${progressText} done`}

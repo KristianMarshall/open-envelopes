@@ -6,6 +6,8 @@
 //                  and its chart where the page has one (Transactions)
 //   show_chart     nothing to do here: the chat draws it from the call's input
 //                  (ChartPartRenderer.jsx)
+//   start_tour     starts a getting-started step's tour (Components/GettingStarted/tour.js)
+//                  and answers at once; on a phone it closes the chat first
 //   read_screen    the page the user is on and its grid's view and rows on
 //                  screen (screenView.js)
 // A thrown Error is the tool's error result: the model sees its message.
@@ -62,7 +64,7 @@ const pagePath = (page) => {
   return url.pathname + url.search;
 };
 
-const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart", "read_screen"];
+const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart", "start_tour", "read_screen"];
 export const isBrowserTool = (toolName) => BROWSER_TOOLS.includes(toolName);
 
 // The grid's chart, once its page has registered it (a moment after the grid)
@@ -177,15 +179,17 @@ const readScreen = (page) => {
 /**
  * @param {string} toolName
  * @param {object} input - the call's arguments
- * @param {{ navigate: Function, currentPage: Function, gridWaitMs?: number }} env -
- *   React Router's navigate; the page the user is on (pageContext.js); how
- *   long set_grid_view waits for a page's grid to open
+ * @param {{ navigate: Function, currentPage: Function, closeChat: Function,
+ *   updates?: object, gridWaitMs?: number }} env -
+ *   React Router's navigate; the page the user is on (pageContext.js); closes
+ *   the chat when it covers the page; the main loader's updates (the updates
+ *   tour needs them); how long set_grid_view waits for a page's grid to open
  * @returns {Promise<object>} the tool's output
  */
 export const runBrowserTool = async (
   toolName,
   input,
-  { navigate, currentPage, gridWaitMs },
+  { navigate, currentPage, closeChat, updates, gridWaitMs },
 ) => {
   switch (toolName) {
     case "open_page":
@@ -195,6 +199,15 @@ export const runBrowserTool = async (
       return setGridView(input, gridWaitMs);
     case "show_chart":
       return { shown: true };
+    case "start_tour":
+      // The tour needs the page, which the full-screen chat hides
+      closeChat();
+      // Imported here: tour.js needs a browser, which the unit tests lack
+      (await import("../Components/GettingStarted/tour")).startStepTour(input.tour, {
+        assistantEnabled: true,
+        updates,
+      });
+      return { started: input.tour, note: "The tour is on the user's screen now." };
     case "read_screen":
       return readScreen(currentPage());
     default:
