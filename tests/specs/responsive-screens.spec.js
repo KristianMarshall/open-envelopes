@@ -32,6 +32,18 @@ async function checklistOpened(checklist) {
   await expect.poll(() => grown.evaluate((element) => element.style.transform)).toBe("none");
 }
 
+// A tour's popover fades in with a CSS animation (driver.js's
+// animate-fade-in, which reduced motion doesn't stop); wait for it to end
+async function tourPopoverShown(page, title) {
+  const popover = page.getByRole("dialog", { name: title, exact: true });
+  await expect(popover).toBeVisible();
+  await expect
+    .poll(() =>
+      popover.evaluate((element) => element.getAnimations().filter((a) => a.playState !== "finished").length),
+    )
+    .toBe(0);
+}
+
 function expectScreenshot(page, testInfo, name, options) {
   return expect.soft(page).toHaveScreenshot([deviceOf(testInfo).name, `${name}.png`], options);
 }
@@ -395,8 +407,43 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
     );
     expect(scrolls).toBe(false);
   }
+});
+
+// The pay tour's pay stop on Budget Config (where the tour ends up from the
+// Dashboard), in the light scheme on each screen and in the dark one on the
+// inner screen. Reduced motion, since driver.js times its moves with
+// Date.now(), which the fixed clock stops.
+async function payTourScreenshot(page, testInfo, name) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: false,
+    hasEnvelopes: false,
+    hasBudgets: false,
+    hasGotPaid: false,
+  };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-budget"));
+  const checklist = page.getByRole("dialog", { name: "Getting started" });
+  await checklistOpened(checklist);
+  await checklist.getByRole("button", { name: "Show me" }).click();
+  await tourPopoverShown(page, "Your pay");
   await page.mouse.move(0, 0);
-  await expectScreenshot(page, testInfo, "getting-started-budget-config");
+  await expectScreenshot(page, testInfo, name);
+}
+
+test("getting started tour", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  await payTourScreenshot(page, testInfo, "getting-started-tour");
+});
+
+test.describe("dark mode, tour", () => {
+  test.use({ colorScheme: "dark" });
+  test("getting started tour", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name !== "inner", "the popover's colours, once");
+    await payTourScreenshot(page, testInfo, "getting-started-tour-dark");
+  });
 });
 
 // The checklist once set up, opened from its button (the seed's set-up

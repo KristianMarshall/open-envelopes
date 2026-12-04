@@ -882,6 +882,114 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(checklist(page)).toBeHidden();
   });
 
+  test("a done setup step's title starts its tour again; the close button ends it at a middle stop", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS });
+    await page.goto("/");
+    await expect(checklist(page)).toContainText("1 of 4 done");
+    await checklist(page).getByRole("tab", { name: "Add your accounts" }).click();
+    await expect(checklist(page)).toBeHidden();
+    await expect(stop(page, "Settings")).toContainText("1 of 5");
+    await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
+    await stop(page, "Accounts").getByRole("button", { name: "Next" }).click();
+    await expect(stop(page, "Your accounts")).toBeVisible();
+    await stop(page, "Your accounts").getByRole("button", { name: "Close tour" }).click();
+    await expect(stop(page, "Your accounts")).toBeHidden();
+    await expect(fab(page)).toBeVisible();
+    await expect(checklist(page)).toBeHidden();
+  });
+
+  test("Track your net worth starts its tour from the Dashboard and ends on Add entry", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await answerProgress(page, SET_UP);
+    await page.goto("/");
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("button", { name: /^Track your net worth/ }).click();
+    await expect(setUpChecklist(page)).toBeHidden();
+    await expect(stop(page, "Net Worth")).toContainText("1 of 3");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-net-worth");
+    await stop(page, "Net Worth").getByRole("button", { name: "Next" }).click();
+    await expect(page).toHaveURL(/\/networth$/);
+    await expect(stop(page, "Items")).toBeVisible();
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-items");
+    await stop(page, "Items").getByRole("button", { name: "Next" }).click();
+    await expect(stop(page, "Add entry")).toContainText("3 of 3");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-add");
+    await stop(page, "Add entry").getByRole("button", { name: "Done" }).click();
+    await expect(stop(page, "Add entry")).toBeHidden();
+    await expect(optionalFab(page)).toBeFocused();
+  });
+
+  test("the install tour's Install shows the browser's prompt once it offered one", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const state = await answerProgress(page, SET_UP);
+    await page.route("**/api/setup-progress/installed", (route) => {
+      state.progress = { ...state.progress, appInstalled: true };
+      return route.fulfill({ json: { appInstalled: true } });
+    });
+    await page.goto("/");
+    await page.evaluate(() => {
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      event.prompt = async () => {
+        window.installPrompted = true;
+      };
+      event.userChoice = Promise.resolve({ outcome: "accepted", platform: "web" });
+      window.dispatchEvent(event);
+    });
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("button", { name: /^Install the app/ }).click();
+    await expect(stop(page, "Install the app")).toBeVisible();
+    await stop(page, "Install the app").getByRole("button", { name: "Install", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.installPrompted)).toBe(true);
+    await expect(stop(page, "Install the app")).toBeHidden();
+  });
+
+  test.describe("the envelopes tour on the cover screen", () => {
+    test.use({ viewport: { width: 480, height: 1120 }, reducedMotion: "reduce" });
+
+    test("goes through the menu to To Allocate and the first card; tapping the card opens its dialog", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true });
+      await page.goto("/");
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await expect(stop(page, "The menu")).toContainText("1 of 5");
+      await page.locator('[data-tour="menu"]').click();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-settings");
+      await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/settings$/);
+      await stop(page, "Budget Config").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/settings\/budget$/);
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "to-allocate");
+      await stop(page, "To Allocate in Budget").getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "An envelope")).toContainText("5 of 5");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "card");
+      await highlighted(page).click();
+      await expect(stop(page, "An envelope")).toBeHidden();
+      await expect(page.getByRole("dialog", { name: "Edit envelope" })).toBeVisible();
+    });
+  });
+
+  test.describe("the envelopes tour on the inner screen", () => {
+    test.use({ viewport: { width: 875, height: 971 }, reducedMotion: "reduce" });
+
+    test("uses the card stops with the assistant open, and the panel stays open", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true });
+      await page.goto("/");
+      await page.getByRole("button", { name: "Open assistant" }).click();
+      const panel = page.getByRole("complementary", { name: "Assistant" });
+      await expect(panel).toBeVisible();
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/settings$/);
+      await stop(page, "Budget Config").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/settings\/budget$/);
+      await stop(page, "To Allocate in Budget").getByRole("button", { name: "Next" }).click();
+      // The panel narrows the page: cards, not a Budget column
+      await expect(stop(page, "An envelope")).toContainText("4 of 4");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "card");
+      await expect(panel).toBeVisible();
+    });
+  });
+
   test.describe("the tour on a phone, in the dark", () => {
     test.use({ viewport: { width: 480, height: 1120 }, colorScheme: "dark", reducedMotion: "reduce" });
 
