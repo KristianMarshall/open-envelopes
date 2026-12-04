@@ -70,7 +70,7 @@ export function UserSettings() {
       </Typography>
       {error && <Alert severity="error">{error}</Alert>}
       <Box>
-        <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setLinkDialog({ kind: "invite" })}>
+        <Button data-tour="invite" variant="contained" startIcon={<PersonAdd />} onClick={() => setLinkDialog({ kind: "invite" })}>
           Invite someone
         </Button>
       </Box>

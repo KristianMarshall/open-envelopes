@@ -80,6 +80,7 @@ function TableToolbar({ addCategoryToFirstGroup, addHeader, isListView }) {
       />
       <ToolbarActionButton
         label="Add Envelope"
+        tour="add-envelope"
         Icon={Add}
         onClick={addCategoryToFirstGroup}
       />

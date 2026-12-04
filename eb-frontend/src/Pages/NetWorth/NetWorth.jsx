@@ -184,11 +184,13 @@ function TableToolbar({
     >
       <ToolbarActionButton
         label="Settings"
+        tour="net-worth-items"
         Icon={Settings}
         onClick={openSettings}
       />
       <ToolbarActionButton
         label="Add entry"
+        tour="net-worth-add"
         Icon={Add}
         onClick={isListView ? onAddInDialog : addTransaction}
       />

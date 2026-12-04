@@ -83,12 +83,12 @@ function PaySettings({ tableData, savePay, inline }) {
       {inline && <ToAllocateBar>{toAllocateAmount}</ToAllocateBar>}
       <Panel>
         {!inline && (
-          <Box>
+          <Box data-tour="to-allocate">
             <Typography variant="h5">To Allocate in Budget</Typography>
             {toAllocateAmount}
           </Box>
         )}
-        <Box sx={{ gridRow: { sm: "span 2" } }}>
+        <Box data-tour="monthly-income" sx={{ gridRow: { sm: "span 2" } }}>
           <Typography variant="h5">Monthly Income</Typography>
           <Typography
             variant="h6"
@@ -104,6 +104,7 @@ function PaySettings({ tableData, savePay, inline }) {
 
         <TextField
           id="pay-amount"
+          data-tour="pay"
           label="Avg Paycheque"
           variant="filled"
           onMouseDown={insertOnMouseDown("PAYCHECK()")}
@@ -123,7 +124,7 @@ function PaySettings({ tableData, savePay, inline }) {
             },
           }}
         />
-        <FormControl variant="filled" fullWidth>
+        <FormControl data-tour="frequency" variant="filled" fullWidth>
           <InputLabel id="frequency-select-label">Frequency</InputLabel>
           <Select
             labelId="frequency-select-label"
@@ -159,6 +160,7 @@ function PaySettings({ tableData, savePay, inline }) {
 function ToAllocateBar({ children }) {
   return (
     <Box
+      data-tour="to-allocate"
       sx={{
         position: "sticky",
         top: { xs: 56, sm: 64 },
