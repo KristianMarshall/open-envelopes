@@ -209,7 +209,7 @@ export default function GettingStartedFab() {
               onClose={() => setOpen(false)}
               onShowMe={(stepId) => {
                 setOpen(false);
-                startStepTour(stepId, { assistantEnabled, updates });
+                startStepTour(stepId, { assistantEnabled, updates, onSaved: revalidate });
               }}
               onHide={() => {
                 setHiddenHere(true);

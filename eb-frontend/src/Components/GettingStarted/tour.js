@@ -11,6 +11,7 @@ import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
 import { getPageWidth } from "../../Hooks/usePageMediaQuery";
 import appTheme from "../../Theme/MainTheme";
+import { fetchWrapper } from "../../utils/api";
 import { installPromptWaiting, promptInstall } from "./installPrompt";
 import { tourStops } from "./tours";
 
@@ -102,8 +103,12 @@ function addBrowserSpots() {
   return () => spots.forEach((spot) => spot.remove());
 }
 
-/** Starts a tour of these stops (tours.js), ending one that runs first */
-export function startTour(stops) {
+/**
+ * Starts a tour of these stops (tours.js), ending one that runs first.
+ * `onDone` runs when the user presses Done on the last stop; closing the tour
+ * early (x, Escape) doesn't call it.
+ */
+export function startTour(stops, { onDone } = {}) {
   current?.destroy();
   const removeSpots = addBrowserSpots();
   const tour = driver({
@@ -124,6 +129,15 @@ export function startTour(stops) {
     scrollIntoView: { block: "center" },
     waitForElement: WAIT_FOR_ELEMENT,
     // The element never came (the user went elsewhere): the tour ends
+    // driver.js runs `onDoneClick` instead of ending the tour, so it ends it
+    // itself; only the last stop's Done button calls it, unlike
+    // `onDestroyStarted`, which a close also reaches
+    ...(onDone && {
+      onDoneClick: (_element, _step, { driver: finished }) => {
+        finished.destroy();
+        onDone();
+      },
+    }),
     onElementMissing: (_element, _step, { driver: missing }) => missing.destroy(),
     onDestroyed: () => {
       removeSpots();
@@ -134,14 +148,26 @@ export function startTour(stops) {
   tour.drive();
 }
 
+// Finishing the invite tour ticks off its step (the household's), since the
+// tour shows how and doesn't make anyone invite; the other tours only show the way
+async function recordInviteToured(onSaved) {
+  try {
+    await fetchWrapper({ method: "POST", url: "setup-progress/invite-toured" });
+    onSaved?.();
+  } catch (error) {
+    console.warn("Couldn't record the invite tour:", error);
+  }
+}
+
 /**
  * Starts a checklist step's tour, for the screen as it is now: the menu is a
  * drawer below the window's `sm` (it's chrome), and grids show cards below
  * the page's `sm` (LIST_VIEW_BREAKPOINT, as useListView decides).
  * `assistantEnabled` and `updates` (the main loader's, for the updates step)
- * are what the checklist knows.
+ * are what the checklist knows; `onSaved` runs once the invite tour's Done
+ * is recorded (the checklist reads the progress again).
  */
-export function startStepTour(stepId, { assistantEnabled = false, updates } = {}) {
+export function startStepTour(stepId, { assistantEnabled = false, updates, onSaved } = {}) {
   // Its switch is on the page only while the updater reports
   if (stepId === "updates" && !updates?.autoUpdate)
     throw new Error("The updates tour needs the updater to report.");
@@ -155,5 +181,6 @@ export function startStepTour(stepId, { assistantEnabled = false, updates } = {}
       canInstall: installPromptWaiting(),
       assistantEnabled,
     }),
+    { onDone: stepId === "invite" ? () => recordInviteToured(onSaved) : undefined },
   );
 }
