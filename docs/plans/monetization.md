@@ -1,6 +1,6 @@
 # Earning from the app, respectfully
 
-**Status: plan; the licence is decided (AGPL-3.0, 2026-12-02), the rest waits for its open questions.**
+**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers with roadmap votes, and OVHcloud in Quebec for hosting. Open: MUI's answers.**
 
 The goal: share the app and be paid something for it, without gouging
 anyone or locking features away. The one rule: **charge for what costs
@@ -53,20 +53,28 @@ leftover default. The comparison that led to it:
 
 Also: if others contribute code, AGPL means their parts stay AGPL. To keep
 the right to relicense or sell exceptions later, contributions need a
-contributor licence agreement (CLA). Decide this before accepting the
-first pull request.
+contributor licence agreement (CLA).
+
+**Decided 2026-12-04: no outside pull requests for now.** The README says
+so (bug reports and ideas welcome). When someone wants to contribute, turn
+on the free CLA Assistant bot first, so their code can be relicensed with
+the rest. A DCO sign-off alone wouldn't allow that.
 
 Still to do: a "Supporting the app" section in the README (the promise
-above, GitHub Sponsors or Ko-fi).
+above, GitHub Sponsors or Ko-fi), and the "pull requests not accepted yet"
+line.
 
 ## Phase 2: a supporter licence and one yearly ask (1 to 2 days)
 
-**Buying:** sold through a merchant of record (Lemon Squeezy or Paddle),
-which charges and remits sales tax (GST/HST, US states, VAT) for every
-sale, so you don't register for tax in every place a buyer lives. Stripe
-alone is cheaper per sale but leaves the tax to you. One-time (a
-lifetime licence for the household) is the friendliest; a small yearly
-one earns more. Open question.
+**Price, decided 2026-12-04:** one-time, a lifetime licence for the
+household, pay what you want from **$25 CAD**.
+
+**Buying:** sold through a merchant of record, which charges and remits
+sales tax for every sale (EU and UK VAT is owed from the first sale to a
+buyer there; Canada's GST/HST from $30,000 a year; US states from about
+$100,000), so you never register for tax abroad. Stripe alone is cheaper
+per sale but leaves the tax to you. **Decided 2026-12-04: Stripe Managed
+Payments** (see "Payment provider" below).
 
 **The key, no phoning home:** a licence key is a small JSON payload
 (`{ name, kind, issued }`) signed with an Ed25519 key that only you hold.
@@ -80,7 +88,22 @@ fine, since it unlocks nothing that matters.
 
 **What it shows:** Settings > Display gets a "Support the app" section: a
 field for the key, then "Thank you, <name>" and a supporter badge in the
-top bar's version (or an extra colour swatch). Nothing else changes.
+top bar's version. Nothing else changes.
+
+**Tiers, decided 2026-12-04** (all free to run: the amount paid picks the
+tier, the key carries it as `kind`):
+
+| Paid (one-time, CAD) | Tier | What it gives |
+| -------------------- | ---- | ------------- |
+| $25 to $49 | Supporter | The badge, 1 roadmap vote |
+| $50 to $99 | Patron | The badge, extra accent swatches, 3 votes |
+| $100 and up | Champion | All of that, 5 votes, and their name in the README's thanks (if they want) |
+
+**Roadmap votes:** a short list of candidate features (from the status
+board's Ideas) that supporters vote on, through something free:
+GitHub Discussions polls, or a small form the key unlocks. Votes steer
+what's built next; they don't commit to building anything that doesn't
+fit the app, and nothing built is ever locked to supporters.
 
 **The ask:** at most once a year per install, never blocking, never while
 a key is entered, never on the hosted plan. The natural moment is just
@@ -122,9 +145,10 @@ server running Docker, the same images and compose file as self-hosting.
 
 "Your data stays in Canada" is a real selling point for Canadian
 households (and simpler for PIPEDA), so prefer a Canadian region.
-Recommendation: start on **Lightsail in Montreal** (or DigitalOcean
-Toronto), move to EC2 or a bigger server when it fills up. Prices are
-rough; check before deciding.
+**Decided 2026-12-04: OVHcloud in Beauharnois, Quebec** (good and cheap,
+data stays in Canada), a VPS with about 8 GB; Lightsail Montreal is the
+fallback if OVH's support or uptime disappoints. Prices are rough; check
+before signing up, after the free beta at home.
 
 ### The shape: a stack per household
 
@@ -186,8 +210,95 @@ the hosted plan is "bring your own key".
 ### Pricing, roughly
 
 With a server at about $40 to $50 a month holding 20 or more households,
-$4 to $6 CAD a month (or $45 to $60 a year) per household covers the
-server, backups and your time, and stays well under YNAB. Open question.
+$4 to $6 CAD a month per household covers the server, backups and your
+time, and stays well under YNAB.
+
+**Decided 2026-12-04:** a free beta at home for friends and family first,
+then two plans in the cloud, switchable at any time:
+
+- **Basic, about $5 CAD a month:** the whole app, no assistant (a
+  household can still add its own provider key).
+- **Plus, about $10 CAD a month:** the assistant on your key, behind a
+  monthly spending cap per household (about $5 of model usage; to be
+  built), maybe on a cheaper default model. A household chatting a few
+  times a week costs roughly $1 to $4 a month in model usage.
+
+### Payment provider
+
+**Decided 2026-12-04: Stripe Managed Payments**: the difference in fees is
+small, and Stripe is the most used and documented. Paddle is the fallback.
+How they compared:
+
+**Lemon Squeezy is out:** Stripe, which bought it in 2024, announced on
+2026-11-16 that it closed to new sellers and stops processing payments on
+2027-03-31; its sellers move to Stripe Managed Payments. The candidates
+left, both merchants of record that accept a Canadian seller:
+
+| | Paddle | Stripe Managed Payments |
+| --- | --- | --- |
+| Since | 2012, independent; a merchant of record is its whole business | GA April 2026; Stripe's own product, where it moved Lemon Squeezy's sellers |
+| Fee | about 5% + 50¢, subscriptions included | Stripe's processing (about 2.9% + 30¢) plus 3.5%, on the total with tax; subscriptions +0.7% (Billing) |
+| On a $25 sale | about $1.75 | about $1.95 |
+| Payouts | monthly | Stripe's usual (a few days) |
+| Sign-up | a review of the product and site; slower | quick |
+| Pay what you want with a minimum | yes | yes (Payment Links) |
+
+**Staying free to switch:** the licence keys are signed by our own key and
+checked offline, so they keep working whatever happens to the provider;
+only the checkout link and the small script its webhook calls are tied to
+it. Keep it that way: no provider's licence API in the app, and keep a
+list of buyers (name, email, key) of our own. Moving provider is then a
+new link and a new webhook parser. The hosted plan's subscriptions are
+the stickier part: moving them means customers re-entering their card.
+
+### Who can read a household's budget
+
+The wording agreed for the sign-up page (plain words; keep it true):
+
+> Your budget runs in its own private space on the server, kept separate
+> from every other household. It's encrypted on the way between your
+> devices and the server and where it's stored, backups included. No ads,
+> never sold or shared, and you can download everything and leave
+> anytime. Want it on your own hardware instead? The app is free to
+> self-host, and I'll help you set it up.
+
+**Say less, but nothing untrue** (decided 2026-12-04): the sign-up page
+lists the protections and never claims that nobody, the operator
+included, can read a budget. The operator's access goes in the privacy
+policy, where PIPEDA expects it, in the usual terms: "Data is accessed
+only to keep the service running, or when you ask for help." Don't write
+"I can, but I won't."
+
+"Its own private space" is the stack per household with its own database
+and database user on one shared MariaDB (decided: keeps it cheap).
+
+The operator (you) can still technically read a budget on the server.
+**Decided 2026-12-04: option 1**, the protections below, with the
+operator's access stated only in the privacy policy (above). If households ask for
+more, revisit option 2 or 3, or help them self-host. The choices, from
+cheap to a rebuild:
+
+1. **Say so, and limit it** (small): an operator-access promise in the
+   privacy policy; disk encryption at the cloud provider; the nightly
+   off-server backups encrypted with the household's backup passphrase
+   (device backups already do this), so the copies you hold can't be read
+   without it; self-hosting offered as the answer for anyone who trusts no
+   one (the app is AGPL and free).
+2. **Locked while nobody is signed in** (a few weeks, risky): the
+   household's data encrypted with a key that only exists while a member
+   is signed in. It protects against a stolen disk or backup, not against
+   the operator, who runs the code that holds the key while they're signed
+   in; and it breaks what runs with no one signed in (the nightly backup,
+   the Portfolio's Net Worth sync, MCP).
+3. **End-to-end encryption** (a rewrite, months): the server only stores
+   data it can't read, and the browser does all the work. Every page,
+   Got Paid, the reports and the Portfolio are SQL on the server today;
+   they'd all move into the browser (as Actual Budget does with a local
+   database and encrypted sync). The assistant would still send what it
+   reads to the AI provider.
+
+The assistant sends what it reads to the AI provider (Anthropic or
+OpenAI) whichever is chosen, so the sign-up page says that for Plus.
 
 ## MUI X licence
 
@@ -203,10 +314,4 @@ the watermark. Before charging anything, ask MUI:
 
 ## Open questions
 
-1. A CLA for contributions (the licence is AGPL-3.0)?
-2. Supporter licence: one-time or yearly, and the price? Badge only, or an
-   extra colour swatch too?
-3. Merchant of record (Lemon Squeezy or Paddle, recommended) or Stripe?
-4. Hosted: a free beta at home first? Which cloud provider? The price, and
-   is the assistant included (needs the spending cap)?
-5. MUI's answers (above).
+1. MUI's answers (above): yours to ask.

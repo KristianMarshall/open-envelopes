@@ -4,10 +4,12 @@ Evidence for choosing a model per kind of work ([AGENTS.md](../AGENTS.md), "Suba
 
 ## What we've learned
 
-- **Haiku re-records screenshots well** when the brief gives the exact command, the review script and a clear rule for when to stop (one run so far).
+- **Haiku re-records screenshots well** when the brief gives the exact command, the review script and a clear rule for when to stop (two runs so far).
+- **Haiku sorts many diffs reliably** (102 images in under 4 minutes): it put intended content changes in "something else" and stopped, as told. Name the expected change in the brief ("the top bar gained an eye button") so it has a group for it, and expect it to flag other intended changes: the orchestrator then decides from one or two images.
 
 ## Log
 
 | Date | Task | Model | Result | Cost | Pitfalls, and what the brief should say next time |
 | ---- | ---- | ----- | ------ | ---- | ------------------------------------------------- |
 | 2026-12-04 | Re-record the 3 `server-unreachable` screenshots (recorded in a cloud session with other fonts) | Haiku | Good: ran the tagged check, made side-by-side images, judged them fonts only (the orchestrator agreed), re-recorded, reran green, changed only the 3 files | about 134k tokens, 2 minutes, 9 tool calls | None. The brief named the exact command (`--project`, `-g`, offset, workers), the sandbox and Docker settings, and "stop and report" for anything but fonts |
+| 2026-12-04 | Sort 102 failing screenshots after privacy mode (from a cloud session) and re-record if nothing unexpected | Haiku | Good: 98 "eye button only", 4 "something else" (Settings > Display's new Hide amounts switch, intended); it stopped without re-recording as told; the orchestrator checked one of each and re-recorded | about 143k tokens, 4 minutes, 104 tool calls | Its report gave one path with a "…" instead of the full path. Ask for full paths for every image it flags |

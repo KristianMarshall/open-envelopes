@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-03 (v2.40.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-04 (v2.40.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -8,9 +8,7 @@ Last updated 2026-12-03 (v2.40.0). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Dismiss the Dependabot alerts that reach nothing that runs** (yours, on GitHub: the repository's Security > Dependabot, "Dismiss" with "Vulnerable code is not actually used"): `tar` (through `fsevents`' `node-gyp`, macOS only), `glob` (workbox's build step), the `minimatch` ones through `nodemon` and `@typescript-eslint/typescript-estree`, and `@mui/x-license-pro` (kept on purpose). Why each is safe: [KNOWN_ISSUES](../KNOWN_ISSUES.md) ("Dependencies").
-- **Prod: what a restore needs** (device backups, on prod since v2.38.0; backups and Download work without these): the backup service's database user (the stack's `MYSQL_USER`) needs every right on the budget's database (a restore drops and recreates it), and SWAG's `client_max_body_size` must allow the upload (about 1.1 MB). Optional: `BACKUP_DIR` in the stack. [doc](features/device-backups.md) ("Changes to the user's own stacks")
-- **Earning from the app, respectfully** ([plan](plans/monetization.md) written, waiting for its open questions): the self-hosted app stays free and complete; the licence is AGPL-3.0 (2026-12-02); next an optional supporter licence with one yearly ask after an update, then a hosted plan (a stack per household on one cloud server in a Canadian region, a free beta at home first). MUI X's licence needs an answer before charging anything.
+- **Earning from the app, respectfully** ([plan](plans/monetization.md), decided 2026-12-04 apart from MUI's answers): the app stays free and complete under AGPL-3.0; no outside pull requests for now; a one-time supporter licence (pay what you want from $25, tiers with roadmap votes) through Stripe Managed Payments; then hosting (a free beta at home, then Basic about $5 and Plus with the assistant about $10 a month, on OVHcloud in Quebec). Next: **ask MUI** (yours: is the hosted plan within the licence, may the public images carry the key), then build the supporter licence (1 to 2 days).
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 
 ## Ideas (not planned)
@@ -37,6 +35,7 @@ Last updated 2026-12-03 (v2.40.0). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.40.1       | The full e2e suite green on this machine again: privacy mode's and the server-unreachable screen's screenshots (recorded in a cloud session) re-recorded here, sorted by a Haiku agent and checked; `AGENTS.md` cut from 212 KB to 54 KB (each area's how-it-works moved to `docs/code/`), agents may run their pages' e2e tags, and `docs/agents-log.md` records how each model did; the Dependabot alerts that reach nothing that runs dismissed; the monetisation plan decided apart from MUI's answers | [agents log](agents-log.md), [monetization](plans/monetization.md) |
 | 2.40.0       | Privacy mode: an eye button in the top bar (the account menu below 400px) and a switch in Settings > Display show every dollar amount as `$••••`, per device; percentages, names and dates stay, edits, copy, paste and exports keep the real numbers, and the assistant's chat is left alone | [privacy mode](features/privacy-mode.md) |
 | 2.39.2       | Restore, again: both compose files overrode the image's command with `dumb-init yarn start`, so 2.39.1's change never reached the container; the overrides are gone and the unit test checks the compose files too | [device backups](features/device-backups.md) |
 | 2.39.1       | Restore: the backend came back after a restore only by hand, since the image ran nodemon, which stays running after the backend exits and waits for a file change; the image now runs `node index.js`, so Docker starts it again (also after a failed start), and a unit test keeps it that way | [device backups](features/device-backups.md) |
