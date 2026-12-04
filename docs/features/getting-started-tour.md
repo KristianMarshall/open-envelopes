@@ -1,6 +1,6 @@
 # Getting started: an optional guided tour
 
-**Status: plan, not started.**
+**Status: built (4 Dec 2026, v2.41.0).** Still to check by hand: the tours on the Fold (cover and inner) and the install tour on a phone (Chrome's phone install dialog wasn't seen yet).
 
 Follows the checklist in the corner ([starter budget](../features/starter-budget.md))
 and its optional steps ([next steps](../features/getting-started-next-steps.md)).

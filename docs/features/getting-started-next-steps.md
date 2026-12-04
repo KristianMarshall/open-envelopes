@@ -2,7 +2,7 @@
 
 **Status: built (30 Nov 2026, v2.33.0).** The open questions were answered the same day (below). It follows the getting-started button in the corner ([starter budget](../features/starter-budget.md), v2.32.3).
 
-**Since then:** the checklist's links became guided tours ([getting-started-tour.md](../plans/getting-started-tour.md)).
+**Since then:** the checklist's links became guided tours ([getting-started-tour.md](getting-started-tour.md)).
 
 ## The problem
 

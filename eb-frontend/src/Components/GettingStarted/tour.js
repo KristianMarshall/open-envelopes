@@ -1,5 +1,5 @@
 // Runs a getting-started tour with driver.js (plan:
-// docs/plans/getting-started-tour.md). The one module that imports it: the
+// docs/features/getting-started-tour.md). The one module that imports it: the
 // checklist starts a step's tour with `startStepTour`, the getting-started
 // button and the menu drawer read `useTourActive()` (the button hides, and
 // the phone's drawer lets the focus stay in the tour's popover). The tour

@@ -1,4 +1,4 @@
-// The getting-started tours as data (plan: docs/plans/getting-started-tour.md):
+// The getting-started tours as data (plan: docs/features/getting-started-tour.md):
 // for each checklist step, the stops that show how to get to its page (the
 // menu, then a Settings section) and where to look on it. Pure: tour.js
 // turns the stops into a driver.js tour, and the tests read them.
