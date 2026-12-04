@@ -921,7 +921,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(optionalFab(page)).toBeFocused();
   });
 
-  test("finishing the invite tour with Done ticks off Invite someone; closing it early doesn't", async ({ page }) => {
+  test("finishing the invite tour (Done, or tapping Invite) ticks off Invite someone; closing it early doesn't", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const state = await answerProgress(page, SET_UP);
     let posts = 0;
@@ -937,14 +937,32 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(stop(page, "Invite someone")).toBeVisible();
     await stop(page, "Invite someone").getByRole("button", { name: "Close tour" }).click();
     await expect(stop(page, "Invite someone")).toBeHidden();
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
+    await expect(stop(page, "Invite someone")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(stop(page, "Invite someone")).toBeHidden();
     expect(posts).toBe(0);
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
 
+    // Tapping the highlighted Invite button finishes the tour too, and opens its dialog
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
+    await expect(stop(page, "Invite someone")).toBeVisible();
+    await highlighted(page).click();
+    await expect.poll(() => posts).toBe(1);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    // This tab reads the progress again: the step is done
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+
+    state.progress = { ...state.progress, inviteToured: false };
+    await page.reload();
     await optionalFab(page).click();
     await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
     await stop(page, "Invite someone").getByRole("button", { name: "Done" }).click();
-    await expect.poll(() => posts).toBe(1);
-    // This tab reads the progress again: the step is done
+    await expect.poll(() => posts).toBe(2);
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
   });
 

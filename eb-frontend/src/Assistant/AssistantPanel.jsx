@@ -329,6 +329,7 @@ export default function AssistantPanel({ open, onClose }) {
         currentPage,
         closeChat: () => screen.chatCovers && closeRef.current(),
         updates: updatesRef.current,
+        revalidate: () => revalidatorRef.current.revalidate(),
       }).then(
         (output) => chatRef.current.addToolOutput({ ...answer, output }),
         (error) =>

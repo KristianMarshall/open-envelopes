@@ -105,8 +105,8 @@ function addBrowserSpots() {
 
 /**
  * Starts a tour of these stops (tours.js), ending one that runs first.
- * `onDone` runs when the user presses Done on the last stop; closing the tour
- * early (x, Escape) doesn't call it.
+ * `onDone` runs when the tour is finished: Done on the last stop, or a tap on
+ * a last stop that opens something; closing it early (x, Escape) doesn't.
  */
 export function startTour(stops, { onDone } = {}) {
   current?.destroy();
@@ -129,19 +129,13 @@ export function startTour(stops, { onDone } = {}) {
     scrollIntoView: { block: "center" },
     waitForElement: WAIT_FOR_ELEMENT,
     // The element never came (the user went elsewhere): the tour ends
-    // driver.js runs `onDoneClick` instead of ending the tour, so it ends it
-    // itself; only the last stop's Done button calls it, unlike
-    // `onDestroyStarted`, which a close also reaches
-    ...(onDone && {
-      onDoneClick: (_element, _step, { driver: finished }) => {
-        finished.destroy();
-        onDone();
-      },
-    }),
     onElementMissing: (_element, _step, { driver: missing }) => missing.destroy(),
-    onDestroyed: () => {
+    // driver.js says why it ended: "done" for Done on the last stop and for a
+    // tap that moves past it (an `opens` stop), "close" for x and Escape
+    onDestroyed: (_element, _step, { reason }) => {
       removeSpots();
       if (current === tour) setCurrent(null);
+      if (reason === "done") onDone?.();
     },
   });
   setCurrent(tour);

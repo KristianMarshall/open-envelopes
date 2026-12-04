@@ -180,16 +180,17 @@ const readScreen = (page) => {
  * @param {string} toolName
  * @param {object} input - the call's arguments
  * @param {{ navigate: Function, currentPage: Function, closeChat: Function,
- *   updates?: object, gridWaitMs?: number }} env -
+ *   updates?: object, revalidate?: Function, gridWaitMs?: number }} env -
  *   React Router's navigate; the page the user is on (pageContext.js); closes
  *   the chat when it covers the page; the main loader's updates (the updates
- *   tour needs them); how long set_grid_view waits for a page's grid to open
+ *   tour needs them); reads the loaders again (once the invite tour's finish
+ *   is saved); how long set_grid_view waits for a page's grid to open
  * @returns {Promise<object>} the tool's output
  */
 export const runBrowserTool = async (
   toolName,
   input,
-  { navigate, currentPage, closeChat, updates, gridWaitMs },
+  { navigate, currentPage, closeChat, updates, revalidate, gridWaitMs },
 ) => {
   switch (toolName) {
     case "open_page":
@@ -206,6 +207,7 @@ export const runBrowserTool = async (
       (await import("../Components/GettingStarted/tour")).startStepTour(input.tour, {
         assistantEnabled: true,
         updates,
+        onSaved: revalidate,
       });
       return { started: input.tour, note: "The tour is on the user's screen now." };
     case "read_screen":
