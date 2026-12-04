@@ -6,7 +6,9 @@
 // round, with the steps left as a badge. A click opens the checklist
 // (GettingStarted.jsx) above it, growing out of the button, and closes it
 // again. It stays open while the user moves between pages; on a phone, where
-// it covers the page, following a link or moving to another page closes it.
+// it covers the page, moving to another page closes it. A step in the
+// checklist starts its tour, which closes the checklist and hides the button
+// until it ends (tour.js).
 // The button pulses when a step ticks off. It sits left of the assistant's
 // drawer. On a phone, where pages scroll, it adds room at the end of the page
 // (it's mounted after the page, in MainLayout's <main>), so a page scrolled
@@ -65,7 +67,7 @@ const pulseB = keyframes(pulseFrames);
 
 export default function GettingStartedFab() {
   const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
-  const { setSnackbar } = use(StateContext);
+  const { assistantEnabled, setSnackbar } = use(StateContext);
   const { revalidate } = useRevalidator();
   const theme = useTheme();
   // Window width: it's chrome, like the top bar
@@ -204,14 +206,10 @@ export default function GettingStartedFab() {
               onAdded={(text) =>
                 setSnackbar({ severity: "success", children: text })
               }
-              // Also for a link to the page already open, which moves nowhere
-              onFollow={() => {
-                if (isPhone) setOpen(false);
-              }}
               onClose={() => setOpen(false)}
               onShowMe={(stepId) => {
                 setOpen(false);
-                startStepTour(stepId);
+                startStepTour(stepId, { assistantEnabled, updates });
               }}
               onHide={() => {
                 setHiddenHere(true);

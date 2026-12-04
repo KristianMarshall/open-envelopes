@@ -371,9 +371,9 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
 
-  // Its link to Budget Config: it stays open in its corner, clear of the
-  // pay fields; on a phone it closes, leaving its round button
-  await checklist.getByRole("link", { name: "Settings › Budget Config" }).first().click();
+  // Another page (the checklist has no links): it stays open in its corner,
+  // clear of the pay fields; on a phone it closes, leaving its round button
+  await openPage(page, pageDef("settings-budget"));
   await expect(page).toHaveURL(/\/settings\/budget$/);
   await expect(page.getByRole("heading", { name: "Budget Config" })).toBeVisible();
   if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) await expect(checklist).toBeVisible();
@@ -422,7 +422,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await openPage(page, pageDef("dashboard"));
   await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
-  await expect(checklist.getByRole("link", { name: "Open Transactions" })).toBeVisible();
+  await expect(checklist.getByRole("button", { name: /^Add your transactions/ })).toBeVisible();
   await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
   await checklistOpened(checklist);
   await page.mouse.move(0, 0);
