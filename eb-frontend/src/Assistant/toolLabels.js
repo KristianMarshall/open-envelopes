@@ -30,6 +30,7 @@ const LABELS = {
   forget: "Forgot a note",
   open_page: "Opened a page",
   web_search: "Searched the web",
+  start_tour: "Started a tour",
   set_grid_view: "Set up the table",
   show_chart: "Drew a chart",
   read_screen: "Read the screen",
