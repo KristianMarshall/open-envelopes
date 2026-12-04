@@ -32,10 +32,20 @@ started from their headings.
   …" buttons.
 - The button and checklist get simpler.
 - An optional step's tour starts from its heading.
+- **Answered (4 Dec 2026):**
+  - When a tour ends the checklist stays closed (the button pulses when the
+    step ticks off).
+  - The folded "Setup · 4 of 4 done" line goes.
+  - A tour closes the assistant's panel **on a phone only**; on wider screens
+    the panel stays open beside the page (see "The assistant's panel").
+  - Only the open setup step has Show me; a done setup step offers no tour.
+- **The assistant can start a tour too** (`start_tour`, a browser tool; see
+  "The assistant starts a tour").
 - Kept as they are: the progress API (`GET`/`PATCH /api/setup-progress`,
   `POST .../installed`), the starter sets and their undo steps, Skip (the
   household's), Hide this and opened-once (the user's), "Show it again" in
-  Settings. Nothing in the backend changes, and there is no migration. The
+  Settings. No route or migration changes (the backend only gets the
+  assistant's `start_tour`, which has no server side). The
   tour needs nothing stored: it is started by a click, and a tour that was
   seen doesn't need remembering.
 
@@ -111,7 +121,8 @@ action, not a link).
   a page).
 
 Removed from the next phase: each step's open content and its "Open …"
-button, and the folded "Setup · 4 of 4 done" line (see the open questions).
+button, and the folded "Setup · 4 of 4 done" line (decided: the setup
+steps need no replay from here).
 Kept: the title, its one line, "Hide this" and **Done for now**.
 
 ### The button
@@ -204,8 +215,9 @@ two sentences or fewer.
 - **Inner (875×971).** The menu is docked and shows icons only; tooltips
   don't show under the overlay, so the stop's text names the icon. Pages are
   under 1200px, so Budget Config's pay is above the table, and grids are
-  grids (the page is over 600px), unless the assistant's drawer makes the
-  page narrower (see below). Settings opens on its list.
+  grids (the page is over 600px), unless the assistant's panel is open
+  beside it: then the page is under 600px and shows cards (see "The
+  assistant's panel"). Settings opens on its list.
 - **Desktop (about 1986×1127).** The menu is open, with names. Settings shows
   its list beside the section; Budget Config's pay is in its docked panel.
   The popover sits beside its target (`side: "right"` for menu items,
@@ -217,7 +229,9 @@ two sentences or fewer.
   the menu is a drawer while the **window** is below `sm` (it is chrome, as
   in `Sidebar`), and the page shows cards while the **page** is below
   `LIST_VIEW_BREAKPOINT` (`usePageMediaQuery`, as the grids decide). They are
-  arguments of the pure function that builds the stops.
+  arguments of the pure function that builds the stops. Every on-page stop
+  has a card variant (the cover needs one anyway), so a narrow page is
+  covered on any screen.
 
 ### Moving between pages
 
@@ -237,11 +251,23 @@ two sentences or fewer.
 
 ### The assistant, layers, colours
 
-- **The assistant:** a tour closes the assistant's panel when it starts
-  (`setAssistantOpen(false)`, in `StateContext`). On a phone the panel is a
-  full-screen dialog that would hide the page; beside the page it makes the
-  page narrower, which could switch the grid to cards mid-tour. The
-  conversation stays (the panel stays mounted).
+- **The assistant's panel** (decided): on a phone (window below 600px,
+  where the panel is a full-screen dialog over the page) a tour closes it
+  when it starts (`setAssistantOpen(false)`); the conversation stays, since
+  the panel stays mounted, and the top bar's button opens it again. On wider
+  screens the panel stays open beside the page:
+  - The page is narrower, so the tour picks its stops from the **page's**
+    width when it starts, as the grids do: on the inner screen with the panel
+    open the page is under 600px, so the stops are the card ones (the same
+    as the cover's, with the docked menu's getting-there stops). Budget
+    Config's pay is then above the table, which the `data-tour="pay"`
+    target doesn't care about (both variants carry it).
+  - The panel is dimmed and ignores the pointer during the tour, like the
+    rest of the page; a reply still streaming carries on in it.
+  - Resizing the panel during a tour can't happen (it ignores the pointer).
+    A width change from something else (rotating the Fold) leaves a stop on a
+    target that may no longer be there; driver.js waits for it, then ends
+    the tour (`onElementMissing`). Not handled further.
 - **Layers:** the overlay and popover are above every MUI layer, so the
   getting-started button (`zIndex.drawer`), docked drawers and snackbars are
   under the dim. A snackbar during a tour (an error) shows dimmed; it is rare
@@ -317,8 +343,17 @@ Changed:
   `NEXT_STEPS` (in `gettingStartedSteps.js`) loses `link`. The checklist
   calls `onShowMe(stepId)`.
 - `GettingStartedFab.jsx`: `onShowMe` closes the checklist, closes the
-  assistant and calls `startTour(tourStops(...))` with the window and page
-  widths it reads; renders nothing while `useTourActive()`; `onFollow` goes.
+  assistant on a phone and calls `startStepTour(stepId, ...)`; renders
+  nothing while `useTourActive()`; `onFollow` goes.
+- `tour.js` also has `startStepTour(stepId, { assistantEnabled, updates })`,
+  the one way a step's tour starts (the checklist and the assistant): it
+  reads the window's width (`matchMedia`), the page's width (a
+  `getPageWidth()` export added to `usePageMediaQuery.js`, beside its
+  observer), `window.location.pathname` and whether an install prompt waits
+  (an `installPromptWaiting()` export beside `useInstallPrompt`), builds the
+  stops with `tourStops` and starts them. It throws for an unknown step and
+  for `updates` while the updater doesn't report (its switch isn't on the
+  page). Closing the assistant's panel is the caller's job.
 - `Sidebar.jsx`: the drawer's `ModalProps` during a tour.
 - **Targets:** stable `data-tour` attributes, one per target, since most
   targets have no ID and driver.js takes a CSS selector. Tests can use them
@@ -379,6 +414,9 @@ checklist, and a "Help" menu.
   - Existing tests that follow the removed links ("Add my own", "Open
     Transactions", the place links, "Setup · 4 of 4 done") change to the
     tour or go.
+- **Inner with the assistant open:** one page test on the inner screen
+  (875×971) starts the envelopes tour with the panel open and checks that
+  the stops are the card ones and the panel is still open.
 - **Screenshots (`responsive-screens.spec.js`):** re-record
   `getting-started` and `getting-started-set-up` (cover, inner, desktop) and
   `getting-started-dark` (inner); replace `getting-started-budget-config`
@@ -395,6 +433,8 @@ checklist, and a "Help" menu.
 
 - `docs/code/getting-started.md`: the tours (`tours.js`, `tour.js`,
   `TourStyles.jsx`), `data-tour`, the simpler checklist and button.
+- `docs/code/assistant.md`: `start_tour` under "Views and charts" (the list
+  of browser tools, the mock phrase, the tests).
 - `docs/user/guide.md` "First steps" (the checklist's Show me, the tour, the
   optional steps' headings), copied to
   `eb-backend/Assistant/guides/user-guide.md` (`assistantGuides.test.js`
@@ -413,30 +453,71 @@ checklist, and a "Help" menu.
 | 2 | `tours.js` for every step with its unit tests, the remaining `data-tour` targets, the `tour` prop of `ToolbarActionButton`. | 0.75 day | Sonnet (follows phase 1's pattern; the stops are listed here) |
 | 3 | The simpler checklist (Show me, the next steps as a list with Skip, removed links and fold) and button (`onFollow` gone, `onShowMe`). | 0.5 day | Sonnet |
 | 4 | E2E tests above; screenshots looked at and re-recorded. | 0.75 day | Sonnet for the tests; Haiku for the side-by-side images and re-recording |
-| 5 | Docs: the area guide, the user guide and its copy, the feature docs' links. | 0.25 day | Haiku |
+| 5 | The assistant's `start_tour` (below): the tool, its label, the prompt line, the mock phrase, the browser side, a unit test and two e2e tests. | 0.5 day | Sonnet (follows `open_page`) |
+| 6 | Docs: the area guides (getting started, assistant), the user guide and its copy, the feature docs' links. | 0.25 day | Haiku |
 | | Review, full suite | 0.25 day | Opus (orchestrator) |
 
-About **3.25 days**. Phases 2 and 3 touch different files and can run side by
-side after phase 1; phase 4 needs both.
+About **3.75 days**. Phases 2 and 3 touch different files and can run side by
+side after phase 1; phase 4 needs both; phase 5 needs phase 2 (the tours)
+and can run beside phases 3 and 4.
+
+## The assistant starts a tour
+
+The user: "it would be nice if the assistant could start the tour as well."
+A browser tool beside `open_page` ([docs/code/assistant.md](../code/assistant.md),
+"Views and charts" and "Page context").
+
+- **The tool:** `start_tour` in `eb-backend/Assistant/tools/browser.js`,
+  `browser: true`, `readOnly: true`, so no approval, and
+  `registerMcpTools` skips it (an outside agent has no page). Input:
+  `{ tour }`, a `z.enum` of the step IDs (`accounts`, `pay`, `envelopes`,
+  `gotPaid`, `transactions`, `install`, `netWorth`, `portfolio`, `invite`,
+  `updates`). The description says what each shows, in one line each. A
+  backend test reads the IDs from `eb-frontend/src/Components/GettingStarted/tours.js`
+  and fails when the two lists differ (skipped without the frontend, as
+  `assistantPage.test.js` reads `sections.jsx`).
+- **The browser side:** `runBrowserTool` (`Assistant/browserTools.js`) gets a
+  `start_tour` case: on a phone it closes the panel first (the panel passes
+  its close function in the tool's context), then calls `startStepTour(tour,
+  { assistantEnabled: true, updates })` and answers at once: "Started the
+  <title> tour (4 stops). The user is going through it now." It doesn't wait
+  for the tour to end, so the conversation isn't held up. A thrown error
+  (unknown tour, `updates` without the updater) is the tool's error, which
+  the model reads.
+- **Moving pages:** the tour leaves the page only when the user taps Next or
+  the highlighted link, so `start_tour` needs no ask under "Ask before
+  changes" (unlike `open_page` leaving the page). It doesn't start any tour
+  the user can't stop: Escape and the close button end it.
+- **On a phone** (decided here): the chat covers the page and the tour needs
+  the page, so the panel closes when the tour starts and stays closed after
+  it. The model's short reply after the call lands in the conversation; the
+  top bar's assistant button shows it. Reopening the panel when the tour ends
+  was left out: the user is then on the step's page, where they do the step.
+- **The label:** "Started a tour" in `toolLabels.js`; the card shows the
+  label alone, as `open_page`'s does.
+- **The prompt:** one line in `Assistant/systemPrompt.js` (fixed text): when
+  the user asks where something is or how to set up one of these
+  (accounts, pay, envelopes, Got Paid, transactions, net worth,
+  investments, inviting someone, installing the app, automatic updates),
+  offer the tour, or start it when they ask to be shown; say in one line that
+  it is on screen and don't repeat its stops; on the `covers` layout say the
+  chat closes while it runs.
+- **The mock:** "show me how to add accounts" calls `start_tour` with
+  `accounts`, then "Here's the tour.".
+- **Tests:** `browserTools.test.js` if a pure part is added (the result
+  text); `specs/interactions.spec.js` (`@assistant`, with the other browser
+  tool tests): on the desktop the phrase starts the tour (the first stop's
+  popover shows, the panel stays open and dimmed), Escape ends it; on the
+  cover the panel closes and the tour shows. The API isn't involved.
+- **Later, not in this plan:** the assistant making tours on the fly (its own
+  stops for whatever it is explaining), and a larger library of standard
+  tours beyond the getting-started steps for it to start. The user expects a
+  mix of the two eventually. `tours.js` as plain data and one
+  `startStepTour` are a fair start for both; nothing is built for them now.
 
 ## Open questions
 
-1. **When a tour ends, is the checklist closed or open again?**
-   Recommended: **closed**, with the button in the corner (it pulses when the
-   step ticks off). The user has just been shown where to do the step; the
-   checklist would cover it again. Other: open it again on wider screens.
-2. **The folded "Setup · 4 of 4 done" line in "You're set up": remove it?**
-   Recommended: **remove it**: once set up, the four setup steps need no
-   replay from here, and the list gets shorter. Other: keep it, with Show me
-   on each setup step when unfolded.
-3. **The assistant's panel when a tour starts.** Recommended: **close it on
-   every screen**, so the page is its usual width and a grid doesn't change to
-   cards mid-tour. Other: close it only on a phone (where it covers the
-   page), and pick each stop's variant from the narrower page.
-4. **Done setup steps.** Recommended: **only the open setup step has Show
-   me**; a done step's tour isn't offered (the steps are done in order).
-   Other: every setup step's title starts its tour, like the optional ones
-   (a little more code in the stepper, the same as the list's).
+None left. The four were answered on 4 Dec 2026 (see "Decided already").
 
 ## What doesn't fit the request as asked
 
