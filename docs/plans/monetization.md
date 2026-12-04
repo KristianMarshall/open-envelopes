@@ -314,4 +314,4 @@ the watermark. Before charging anything, ask MUI:
 
 ## Open questions
 
-1. MUI's answers (above): yours to ask.
+1. MUI's answers (above): asked by email on 2026-12-04 (a licence while there is no revenue, in return for buying one at a revenue threshold; the public images; hosting).

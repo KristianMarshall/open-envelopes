@@ -8,7 +8,7 @@ Last updated 2026-12-04 (v2.40.1). One place for what is open; the history is in
 
 ## Next (agreed or obvious, not started)
 
-- **Earning from the app, respectfully** ([plan](plans/monetization.md), decided 2026-12-04 apart from MUI's answers): the app stays free and complete under AGPL-3.0; no outside pull requests for now; a one-time supporter licence (pay what you want from $25, tiers with roadmap votes) through Stripe Managed Payments; then hosting (a free beta at home, then Basic about $5 and Plus with the assistant about $10 a month, on OVHcloud in Quebec). Next: **ask MUI** (yours: is the hosted plan within the licence, may the public images carry the key), then build the supporter licence (1 to 2 days).
+- **Earning from the app, respectfully** ([plan](plans/monetization.md), decided 2026-12-04 apart from MUI's answers): the app stays free and complete under AGPL-3.0; no outside pull requests for now; a one-time supporter licence (pay what you want from $25, tiers with roadmap votes) through Stripe Managed Payments; then hosting (a free beta at home, then Basic about $5 and Plus with the assistant about $10 a month, on OVHcloud in Quebec). MUI asked on 2026-12-04 (a licence while there is no revenue, the public images, hosting; waiting for the answer); building the supporter licence (1 to 2 days) can start before it, charging waits for it.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 
 ## Ideas (not planned)
