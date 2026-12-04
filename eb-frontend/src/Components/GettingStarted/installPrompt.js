@@ -34,6 +34,9 @@ const subscribe = (listener) => {
 /** Whether the browser offered to install the app and it wasn't used yet. */
 export const useInstallPrompt = () => useSyncExternalStore(subscribe, () => waiting !== null);
 
+/** Whether the install prompt waits, read once (the tour's, when it starts). */
+export const installPromptWaiting = () => waiting !== null;
+
 let recorded = null;
 
 /** Records once per page load that the app runs installed; a failure can be tried again. */
