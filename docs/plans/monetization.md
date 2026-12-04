@@ -114,12 +114,10 @@ every $5 of support is a vote.
 - **No cap** per household on a feature. If someone buys their way to
   deciding the roadmap, revisit it (a cap per feature per round, say 5).
   Publish each round's tally.
-- **Counting:** GitHub polls give one vote per account, so they can't
-  weigh votes. Start with a form (the key's ID and the votes cast) and
-  your list of buyers as the record of votes bought and spent, counted by
-  hand each round; build a page only if it gets busy. Subscribers' votes
-  come from the months paid in Stripe. A shared key can't make votes:
-  its count is in the signed key and the spending in your record.
+- **Counting:** on the app's own website, not GitHub (most households
+  don't know it): accounts by email, a ledger of votes bought, earned and
+  spent, rounds and a published tally. See [website.md](website.md).
+  A shared key can't make votes: they belong to the buyer's account.
 - Votes steer what's built next; they don't commit to building anything
   that doesn't fit the app, and nothing built is ever locked to
   supporters or subscribers.
