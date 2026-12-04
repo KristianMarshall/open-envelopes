@@ -38,7 +38,15 @@ started from their headings.
   - The folded "Setup · 4 of 4 done" line goes.
   - A tour closes the assistant's panel **on a phone only**; on wider screens
     the panel stays open beside the page (see "The assistant's panel").
-  - Only the open setup step has Show me; a done setup step offers no tour.
+  - ~~Only the open setup step has Show me.~~ Replaced on 2026-12-04:
+    **every step is stoppable and repeatable.** A tour can be closed at any
+    stop (its close button, Escape), and a click on any step in the
+    checklist, done or not, setup or optional, starts its tour again.
+- **Install the app (2026-12-04):** the stop points toward where Chrome
+  shows its install dialog, with Install when the prompt waits, else toward
+  the browser's ⋮ menu (see the install row below). The user will send
+  screenshots of Chrome's dialog to match the wording, so the text lives in
+  one place in `tours.js`.
 - **The assistant can start a tour too** (`start_tour`, a browser tool; see
   "The assistant starts a tour").
 - Kept as they are: the progress API (`GET`/`PATCH /api/setup-progress`,
@@ -92,11 +100,13 @@ started from their headings.
 
 **Setup phase** ("Getting started · 1 of 4"): the same vertical `Stepper`,
 ticked from the data, the first step not done open. Removed: the grey place
-link under every title. The open step shows:
+link under every title. Every step's title is a button that starts its tour,
+done or not (decided 2026-12-04: tours are repeatable). The open step shows:
 
 - its one-line summary (today's `text`, or `startedText` once its starter set
   is in);
-- **Show me** (starts the step's tour);
+- **Show me** (the same as a click on its title; there because a title
+  doesn't look like a button);
 - the starter button where there is one, as today: **Add starter accounts**,
   **Add starter envelopes** (not once started), and **Set up with the
   assistant** while the assistant is on;
@@ -189,7 +199,7 @@ Every tour has the same frame:
 | Step | Page | Stops on the page |
 | --- | --- | --- |
 | Add your transactions | Transactions | "**Transactions** · Everything you spend and earn, newest first." (grid or first card); "**Add** · Add one by hand." (the toolbar's add button, last). With the assistant on, first: "**The assistant** · It can read a statement and add them for you." (the top bar's assistant button) |
-| Install the app | none | One stop in the middle of the screen: "**Install the app** · " plus "Your browser offers it: tap Install." with Done reading **Install** (calls `promptInstall()`) while `useInstallPrompt()` is true, else "Look for Install app or Add to Home screen in your browser's menu." |
+| Install the app | none | One stop, no element: the popover is placed toward where Chrome shows its own UI, since the tour can't highlight the browser's. **With the prompt** (`useInstallPrompt()`): on the desktop the popover sits top right, under the address bar, "**Install the app** · Tap Install, then Install in your browser's box up here."; on a phone it sits at the bottom, "… in the sheet that slides up from the bottom."; Done reads **Install** and calls `promptInstall()` (Chrome's own dialog). **Without it:** top right on both, "Open your browser's ⋮ menu and choose Install app (on a phone: Add to Home screen)." The text is one constant in `tours.js`, to match Chrome's wording from the user's screenshots later. Placement: driver.js centres a popover without an element, so the stop points at a 1×1 fixed anchor element (`data-tour="browser-top"` top right, `"browser-bottom"` bottom centre) rendered by the tour module, with a stage padding of 0. |
 | Track your net worth | Net Worth | "**Items** · First list what you own and owe here." (the toolbar's Settings button); "**Add entry** · Then each month, add an entry with their values." (last) |
 | Track your investments | Settings › Accounts | "**Add Account** · Add an investment account and turn on Investment. Portfolio then shows in the menu." (Add Account, last) |
 | Invite someone | Settings › Users and passkeys | "**Invite someone** · Makes a one-time link for someone in your household. They make their own passkey." (the button, last) |
@@ -337,7 +347,8 @@ Three new files beside the checklist, all in `Components/GettingStarted/`:
 
 Changed:
 
-- `GettingStarted.jsx`: Show me in the open setup step, the next steps as a
+- `GettingStarted.jsx`: every step's title starts its tour, Show me in the
+  open setup step, the next steps as a
   `List`, the place links, "Add my own", "Start from scratch", the "Open …"
   buttons and the folded setup line removed. `STEP_TEXT` loses `place`;
   `NEXT_STEPS` (in `gettingStartedSteps.js`) loses `link`. The checklist
@@ -397,6 +408,8 @@ checklist, and a "Help" menu.
   the progress is still answered with `page.route` and the user's flags with
   `fakeGettingStartedUser`, since the read-only projects share one seeded,
   set-up user. Never the top bar's Undo.
+  - A done setup step's title starts its tour again; the close button and
+    Escape end a tour at a middle stop.
   - Desktop: Show me on the accounts step: the checklist and its button
     hide; the popover (`getByRole("dialog", { name: "Accounts" })`, the
     stop's title) points at the sidebar's Settings link
@@ -525,8 +538,9 @@ None left. The four were answered on 4 Dec 2026 (see "Decided already").
   starter accounts and Add starter envelopes stay in the checklist, and still
   open their page after adding (with the snackbar).
 - **Install the app has nothing in the app to point at** (the browser's own
-  menu), so its "tour" is one popover in the middle of the screen, with the
-  browser's Install when it offered one.
+  dialog and menu), so its one stop points toward where Chrome shows them,
+  through an invisible anchor at the window's edge, with Install when the
+  browser offered its prompt.
 - **Dialogs open under driver.js's overlay** (MUI's 1300 against 10000), so a
   stop can't carry on after the user taps a button that opens one: such a
   stop is always the last.
