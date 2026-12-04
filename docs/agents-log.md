@@ -5,6 +5,7 @@ Evidence for choosing a model per kind of work ([AGENTS.md](../AGENTS.md), "Suba
 ## What we've learned
 
 - **Haiku re-records screenshots well** when the brief gives the exact command, the review script and a clear rule for when to stop (two runs so far).
+- **Verify smaller models' UI work against the old screen.** Tour phase 3 (Sonnet) replaced the checklist's stepper with a plain list; every test passed and the orchestrator merged it after looking at the new screenshot alone. The user found it a big regression. The agent had flagged the layout as a first pass: such flags go to the user before merging.
 - **Haiku sorts many diffs reliably** (102 images in under 4 minutes): it put intended content changes in "something else" and stopped, as told. Name the expected change in the brief ("the top bar gained an eye button") so it has a group for it, and expect it to flag other intended changes: the orchestrator then decides from one or two images.
 
 ## Log
