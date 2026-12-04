@@ -31,6 +31,7 @@ import { fetchWrapper } from "../../utils/api";
 import { gettingStartedSteps, NEXT_STEPS } from "./gettingStartedSteps";
 import { promptInstall, useInstallPrompt } from "./installPrompt";
 import { addStarterAccounts, addStarterEnvelopes } from "./starterSets";
+import { hasTour } from "./tours";
 
 const ACCOUNTS_PATH = "/settings/accounts";
 const BUDGET_PATH = "/settings/budget";
@@ -85,10 +86,19 @@ const INSTALL_ELSEWHERE = ' Look for "Install app" or "Add to Home screen" in yo
  *   what to do next
  * @param {() => void} props.onFollow - a link or the assistant is being opened
  * @param {() => void} props.onClose
+ * @param {(stepId: string) => void} props.onShowMe - starts the step's tour
  * @param {() => void} props.onHide - "Hide this", once confirmed: hidden for
  *   the user, on every device (Settings > Display brings it back)
  */
-export default function GettingStarted({ progress, updates, onAdded, onFollow, onClose, onHide }) {
+export default function GettingStarted({
+  progress,
+  updates,
+  onAdded,
+  onFollow,
+  onClose,
+  onShowMe,
+  onHide,
+}) {
   const titleId = useId();
   const navigate = useNavigate();
   const location = useLocation();
@@ -213,6 +223,9 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
     ),
   };
 
+  // A starter set (until the step has begun) or a tour
+  const hasButtons = (step) => (actions[step.id] && !step.started) || hasTour(step.id);
+
   const setupStepper = (
     <Stepper orientation="vertical" nonLinear activeStep={steps.findIndex((step) => step.id === openStep)}>
       {steps.map((step) => (
@@ -234,13 +247,18 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
             {STEP_TEXT[step.id].title}
           </StepLabel>
           <StepContent>
-            <Typography variant="body2" sx={{ mb: actions[step.id] && !step.started ? 1 : 0 }}>
+            <Typography variant="body2" sx={{ mb: hasButtons(step) ? 1 : 0 }}>
               {step.started ? STEP_TEXT[step.id].startedText : STEP_TEXT[step.id].text}
             </Typography>
-            {/* A started step needs the page, not a starter set */}
-            {actions[step.id] && !step.started && (
+            {hasButtons(step) && (
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                {actions[step.id]}
+                {/* A started step needs the page, not a starter set */}
+                {!step.started && actions[step.id]}
+                {hasTour(step.id) && (
+                  <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+                    Show me
+                  </Button>
+                )}
               </Stack>
             )}
           </StepContent>

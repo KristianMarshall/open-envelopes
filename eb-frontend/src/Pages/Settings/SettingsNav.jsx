@@ -30,6 +30,8 @@ export default function SettingsNav({ groups, current, descriptions }) {
               component={NavLink}
               nativeButton={false}
               to={`/settings/${path}`}
+              // The getting-started tour points at it (tours.js)
+              data-tour={`settings-${path}`}
               selected={path === current}
             >
               <ListItemIcon>

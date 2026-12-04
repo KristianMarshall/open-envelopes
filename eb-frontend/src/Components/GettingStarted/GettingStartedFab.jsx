@@ -30,7 +30,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
-import { use, useEffect, useState, useSyncExternalStore } from "react";
+import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useRevalidator, useRouteLoaderData } from "react-router";
 import {
   getAssistantDrawerWidth,
@@ -40,6 +40,7 @@ import { StateContext } from "../../Context";
 import { routeIds } from "../../Routes/routes";
 import GettingStarted from "./GettingStarted";
 import { recordInstalled } from "./installPrompt";
+import { startStepTour, useTourActive } from "./tour";
 import {
   deviceFlag,
   isHidden,
@@ -71,6 +72,15 @@ export default function GettingStartedFab() {
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  // A tour (tour.js) shows the page: the button and checklist step aside,
+  // and the focus comes back to the button when it ends
+  const touring = useTourActive();
+  const fabRef = useRef(null);
+  const wasTouringRef = useRef(false);
+  useEffect(() => {
+    if (wasTouringRef.current && !touring) fabRef.current?.focus();
+    wasTouringRef.current = touring;
+  }, [touring]);
   const [shownPath, setShownPath] = useState(pathname);
   // The user's flags (gettingStartedFlags.js), and what this page did or
   // this device had (before v2.33.1) until the user row says so too
@@ -135,7 +145,7 @@ export default function GettingStartedFab() {
     recordInstalled().then(() => revalidate());
   }, [appInstalled, revalidate]);
 
-  if (!showsGettingStarted(setupProgress, { hidden, open, updates })) return null;
+  if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates })) return null;
   const progressText = `${button.done} of ${button.total}`;
   const stepsLeft = button.total - button.done;
 
@@ -199,6 +209,10 @@ export default function GettingStartedFab() {
                 if (isPhone) setOpen(false);
               }}
               onClose={() => setOpen(false)}
+              onShowMe={(stepId) => {
+                setOpen(false);
+                startStepTour(stepId);
+              }}
               onHide={() => {
                 setHiddenHere(true);
                 setOpen(false);
@@ -213,6 +227,7 @@ export default function GettingStartedFab() {
           </Paper>
         </Grow>
         <Fab
+          ref={fabRef}
           color="primary"
           variant={isPhone ? "circular" : "extended"}
           aria-label={`${button.label}, ${progressText} done`}

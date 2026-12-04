@@ -829,6 +829,88 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(checklist(page)).toBeHidden();
   });
 
+  // The tour (driver.js, Components/GettingStarted/tour.js): its popover is a
+  // dialog named by the stop's title, and the element it points at has the
+  // class driver.js gives it. It runs without animation: driver.js times
+  // its moves with Date.now(), which the tests' fixed clock stops, so with
+  // animation the highlight never left the first stop
+  const stop = (page, title) => page.getByRole("dialog", { name: title, exact: true });
+  const highlighted = (page) => page.locator(".driver-active-element");
+  const focusInTour = (page) =>
+    page.evaluate(() => Boolean(document.activeElement?.closest(".driver-popover")));
+
+  test("Show me tours to Settings › Accounts, page by page, and the button comes back", async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await answerProgress(page, NEW_BUDGET);
+    await page.goto("/");
+    await checklist(page).getByRole("button", { name: "Show me" }).click();
+    // The checklist and its button step aside while the tour shows the page
+    await expect(checklist(page)).toBeHidden();
+    await expect(fab(page)).toHaveCount(0);
+
+    await expect(stop(page, "Settings")).toContainText("1 of 5");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-settings");
+    expect(await focusInTour(page)).toBe(true);
+    // Next follows the link; the next stop waits for its page
+    await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "settings-accounts");
+    await stop(page, "Accounts").getByRole("button", { name: "Next" }).click();
+    await expect(page).toHaveURL(/\/settings\/accounts$/);
+    await expect(stop(page, "Your accounts")).toBeVisible();
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-table");
+    await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
+    await expect(highlighted(page)).toHaveAttribute("data-field", "startingBalance");
+    await stop(page, "Starting Balance").getByRole("button", { name: "Back" }).click();
+    await expect(stop(page, "Your accounts")).toBeVisible();
+    await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
+    await stop(page, "Starting Balance").getByRole("button", { name: "Next" }).click();
+    await expect(stop(page, "Add Account")).toContainText("5 of 5");
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath("tour-add-account.png") });
+    await stop(page, "Add Account").getByRole("button", { name: "Done" }).click();
+
+    await expect(stop(page, "Add Account")).toBeHidden();
+    await expect(fab(page)).toBeFocused();
+    // It can be taken again, and closed at any stop
+    await fab(page).click();
+    await checklist(page).getByRole("button", { name: "Show me" }).click();
+    await expect(stop(page, "Your accounts")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(stop(page, "Your accounts")).toBeHidden();
+    await expect(fab(page)).toBeVisible();
+  });
+
+  test.describe("the tour on a phone, in the dark", () => {
+    test.use({ viewport: { width: 480, height: 1120 }, colorScheme: "dark", reducedMotion: "reduce" });
+
+    test("Show me opens the menu, keeps the focus in the tour, and ends on a card", async ({ page }, testInfo) => {
+      await answerProgress(page, NEW_BUDGET);
+      await page.goto("/");
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await expect(stop(page, "The menu")).toContainText("1 of 5");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "menu");
+      // The user opens the menu themselves: the tour moves on to its link,
+      // inside the drawer, and the drawer leaves the focus in the tour
+      await page.locator('[data-tour="menu"]').click();
+      await expect(stop(page, "Settings")).toBeVisible();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-settings");
+      expect(await focusInTour(page)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath("tour-menu.png") });
+      await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/settings$/);
+      await stop(page, "Accounts").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/settings\/accounts$/);
+      await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "An account")).toContainText("5 of 5");
+      await page.screenshot({ path: testInfo.outputPath("tour-card.png") });
+      // Tapping the card ends the tour, so its dialog isn't under the overlay
+      await highlighted(page).click();
+      await expect(stop(page, "An account")).toBeHidden();
+      await expect(page.getByRole("dialog", { name: "Edit account" })).toBeVisible();
+    });
+  });
+
   test("Add starter accounts adds them as one undo step and opens Settings > Accounts", async ({ page }) => {
     const state = await answerProgress(page, NEW_BUDGET);
     let sent;

@@ -9,6 +9,7 @@ import {
 import { useRouteLoaderData } from "react-router";
 import { routeIds, sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
+import { useTourActive } from "../GettingStarted/tour";
 
 const drawerWidth = 240;
 
@@ -56,6 +57,9 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
   const { hasInvestments } = useRouteLoaderData(routeIds.main) ?? {};
+  // During a getting-started tour the phone's drawer is one of its stops: the
+  // focus stays in the tour's popover, not trapped in the drawer
+  const touring = useTourActive();
 
   // const onMouseOverSidebar = (newOpen) => {
   //   if (!isLarger) setOpen(newOpen);
@@ -67,6 +71,11 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       open={sidebarOpen}
       isSmall={isSmall}
       onClose={() => setSidebarOpen(false)}
+      ModalProps={
+        touring
+          ? { disableEnforceFocus: true, disableAutoFocus: true, disableRestoreFocus: true }
+          : {}
+      }
       // onMouseEnter={() => onMouseOverSidebar(true)}
       // onMouseLeave={() => onMouseOverSidebar(false)}
     >
