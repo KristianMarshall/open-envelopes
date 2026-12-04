@@ -6,7 +6,8 @@ Where things are. For what is being worked on, see [status.md](status.md).
 | --- | --- |
 | [user/](user/) | The user guide and its screenshots (`guide.md`). |
 | [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md). |
-| [features/](features/) | Design docs of what is built, kept for the reasons behind the choices. How it works now lives in `AGENTS.md`. |
+| [features/](features/) | Design docs of what is built, kept for the reasons behind the choices. How it works now lives in `code/` (the area guides; `AGENTS.md` lists them). |
+| [code/](code/) | Area guides: how each part of the code works now, read by agents when a task touches it ([agents log](agents-log.md): how agents did). |
 | [plans/](plans/) | Ideas and plans not built yet (or parked). |
 | [archive/](archive/) | Finished prototypes, QA passes and reviews. Read-only history. |
 
@@ -49,4 +50,4 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - Every doc has a `**Status: …**` line under its title: `idea`, `planned`, `in progress`, `parked`, `shipped`, `reference` or `archived`.
 - Lifecycle: a plan starts in `plans/`; when it ships it moves to `features/` (status updated); prototypes, QA passes and reviews go to `archive/` once their findings are fixed or listed in `status.md`.
 - `status.md` is the one place that says what is open. Update it in the same commit as the work. Known bugs stay in `KNOWN_ISSUES.md`.
-- Put how-it-works text in `AGENTS.md`, not in a plan; a plan keeps the reasons.
+- Put how-it-works text in the area guides (`code/`), not in a plan; a plan keeps the reasons.

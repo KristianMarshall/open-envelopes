@@ -1,6 +1,6 @@
 // Which conversation the panel has open, remembered in this browser
 // (localStorage) so a reload reopens it. The conversation itself is saved on
-// the server (see "Budget assistant" in AGENTS.md).
+// the server (see docs/code/assistant.md).
 const STORAGE_KEY = "assistantConversationID";
 
 /** A new conversation's ID: what the chat sends and the server keys it by */
