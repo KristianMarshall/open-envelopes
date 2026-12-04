@@ -462,6 +462,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
     hasPortfolio: false,
     hasHousehold: false,
     appInstalled: false,
+    inviteToured: false,
     skipped: ["invite"],
   };
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
@@ -469,7 +470,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await openPage(page, pageDef("dashboard"));
   await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
-  await expect(checklist.getByRole("button", { name: /^Add your transactions/ })).toBeVisible();
+  await expect(checklist.getByRole("tab", { name: "Add your transactions" })).toBeVisible();
   await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
   await checklistOpened(checklist);
   await page.mouse.move(0, 0);

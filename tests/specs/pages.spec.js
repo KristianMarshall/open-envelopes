@@ -762,6 +762,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     hasPortfolio: false,
     hasHousehold: false,
     appInstalled: false,
+    inviteToured: false,
     skipped: [],
   };
   const NEXT_STEP_IDS = ["transactions", "install", "netWorth", "portfolio", "invite"];
@@ -904,7 +905,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await answerProgress(page, SET_UP);
     await page.goto("/");
     await optionalFab(page).click();
-    await setUpChecklist(page).getByRole("button", { name: /^Track your net worth/ }).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Track your net worth" }).click();
     await expect(setUpChecklist(page)).toBeHidden();
     await expect(stop(page, "Net Worth")).toContainText("1 of 3");
     await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-net-worth");
@@ -918,6 +919,33 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await stop(page, "Add entry").getByRole("button", { name: "Done" }).click();
     await expect(stop(page, "Add entry")).toBeHidden();
     await expect(optionalFab(page)).toBeFocused();
+  });
+
+  test("finishing the invite tour with Done ticks off Invite someone; closing it early doesn't", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const state = await answerProgress(page, SET_UP);
+    let posts = 0;
+    await page.route("**/api/setup-progress/invite-toured", (route) => {
+      posts++;
+      state.progress = { ...state.progress, inviteToured: true };
+      return route.fulfill({ json: { inviteToured: true } });
+    });
+    // On Users already, so the tour has the one stop
+    await page.goto("/settings/users");
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
+    await expect(stop(page, "Invite someone")).toBeVisible();
+    await stop(page, "Invite someone").getByRole("button", { name: "Close tour" }).click();
+    await expect(stop(page, "Invite someone")).toBeHidden();
+    expect(posts).toBe(0);
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
+    await stop(page, "Invite someone").getByRole("button", { name: "Done" }).click();
+    await expect.poll(() => posts).toBe(1);
+    // This tab reads the progress again: the step is done
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
   });
 
   test("the install tour's Install shows the browser's prompt once it offered one", async ({ page }) => {
@@ -937,7 +965,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       window.dispatchEvent(event);
     });
     await optionalFab(page).click();
-    await setUpChecklist(page).getByRole("button", { name: /^Install the app/ }).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Install the app" }).click();
     await expect(stop(page, "Install the app")).toBeVisible();
     await stop(page, "Install the app").getByRole("button", { name: "Install", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.installPrompted)).toBe(true);
@@ -1172,11 +1200,14 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setUpChecklist(page)).toContainText("Your envelopes are filled.");
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
     await expect(optionalFab(page)).toContainText("Optional steps · 0 of 5");
-    // The setup steps are gone, and every optional step has a button and Skip
+    // The setup steps are gone; every optional step has a title that starts
+    // its tour, and only the open one (the first) has its buttons and Skip
     await expect(setUpChecklist(page).getByText("Add your accounts")).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("link")).toHaveCount(0);
-    await expect(setUpChecklist(page).getByRole("button", { name: /^Add your transactions/ })).toBeVisible();
-    await expect(setUpChecklist(page).getByRole("button", { name: /^Skip /})).toHaveCount(5);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(5);
+    await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
+    await expect(setUpChecklist(page).getByRole("button", { name: /^Skip /})).toHaveCount(1);
+    await expect(setUpChecklist(page).getByRole("button", { name: "Skip Add your transactions" })).toBeVisible();
     await setUpChecklist(page).getByRole("button", { name: "Done for now" }).click();
     await expect(setUpChecklist(page)).toBeHidden();
     await expect(optionalFab(page)).toBeVisible();
@@ -1207,7 +1238,9 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     ]);
 
     for (let count = 1; count <= NEXT_STEP_IDS.length; count++) {
-      await list.getByRole("button", { name: /^Skip /}).first().click();
+      // Only the open step has a Skip; wait for the one just skipped to close
+      await expect(list.getByRole("button", { name: /^Skip /})).toHaveCount(1);
+      await list.getByRole("button", { name: /^Skip /}).click();
       await expect(list.getByText("Skipped", { exact: true })).toHaveCount(count);
     }
     expect(state.patches.slice(2)).toEqual(NEXT_STEP_IDS.map((step) => ({ step, skipped: true })));
