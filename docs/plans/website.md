@@ -129,9 +129,11 @@ email when hosting opens, an unsubscribe link in every email.
   a Portainer stack on the TrueNAS, its own database on the home
   MariaDB, and SWAG serving `openenvelopes.ca`. What that takes, and
   accepts:
-  - **banIP:** its allowlist lets in only Canada and the US. The site
-    needs an exception (visitors from anywhere, and Stripe's webhooks),
-    without opening the app's own subdomains.
+  - **banIP:** its allowlist lets in only Canada and the US, and it
+    stays that way (decided 4 Dec 2026): the site is reachable from those
+    two countries only. banIP works on addresses and ports, not host
+    names, so the site couldn't be opened alone; Stripe's webhooks come
+    from the US. The other choices are in the site's `docs/deploy.md`.
   - **Outages:** when power or the internet is out at home, the site,
     checkout and sign-in are down; Stripe retries webhooks for up to 3
     days, so nothing paid is lost. An outside uptime monitor tells you.
