@@ -4,13 +4,13 @@ import appTheme, { ACCENTS, customAccentProblem, makeAppTheme } from "./MainThem
 
 const schemes = (theme) => theme.colorSchemes;
 
-test("the default theme is Material UI's blue with our panel and top bar colours", () => {
+test("the default theme is Material UI's green 800 with our panel and top bar colours", () => {
   const { light, dark } = schemes(appTheme);
-  expect(light.palette.primary).toMatchObject({ main: "#1976d2", light: "#42a5f5", dark: "#1565c0" });
-  expect(dark.palette.primary).toMatchObject({ main: "#90caf9", light: "#e3f2fd", dark: "#42a5f5" });
+  expect(light.palette.primary).toMatchObject({ main: "#2e7d32", light: "#66bb6a", dark: "#1b5e20" });
+  expect(dark.palette.primary).toMatchObject({ main: "#a5d6a7", light: "#e8f5e9", dark: "#66bb6a" });
   expect(light.palette.background).toMatchObject({ sidebar: "#f5f6f8", default: "#fff" });
   expect(dark.palette.background).toMatchObject({ sidebar: "#1e1e1e", default: "#121212" });
-  expect(light.palette.topBar).toEqual({ main: "#1976d2", contrastText: "#fff" });
+  expect(light.palette.topBar).toEqual({ main: "#2e7d32", contrastText: "#fff" });
   expect(dark.palette.topBar).toEqual({ main: "#212121", contrastText: "#fff" });
 });
 
@@ -53,7 +53,7 @@ test("a custom accent too light for white text is refused", () => {
 
 test("choices that aren't valid fall back to the default", () => {
   const theme = makeAppTheme({ accent: "#ffeb3b", panels: "loud", darkTopBar: null });
-  expect(schemes(theme).light.palette.primary.main).toBe("#1976d2");
+  expect(schemes(theme).light.palette.primary.main).toBe("#2e7d32");
   expect(schemes(theme).light.palette.background.sidebar).toBe("#f5f6f8");
-  expect(schemes(makeAppTheme({ accent: "magenta" })).light.palette.primary.main).toBe("#1976d2");
+  expect(schemes(makeAppTheme({ accent: "magenta" })).light.palette.primary.main).toBe("#2e7d32");
 });

@@ -49,8 +49,8 @@ const mainTheme = {
 // An accent is a Material UI colour set and the shade used on white (light
 // scheme), each at least 4.5:1 against white so it reads as link and button
 // text; the dark scheme takes the set's 200 shade, as Material UI's own blue
-// does. Blue 700 is Material UI's default primary, so the default theme is
-// exactly today's.
+// does. Green 800 is the default (Open Envelopes' colour); a user who never
+// chose has null saved and gets it.
 export const ACCENTS = [
   { name: "blue", label: "Blue", colours: blue, shade: 700 },
   { name: "teal", label: "Teal", colours: teal, shade: 700 },
@@ -60,7 +60,7 @@ export const ACCENTS = [
   { name: "pink", label: "Pink", colours: pink, shade: 700 },
 ];
 
-export const DEFAULT_CHOICES = { accent: "blue", panels: "neutral", darkTopBar: "grey" };
+export const DEFAULT_CHOICES = { accent: "green", panels: "neutral", darkTopBar: "grey" };
 
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 const MIN_CONTRAST = 4.5;

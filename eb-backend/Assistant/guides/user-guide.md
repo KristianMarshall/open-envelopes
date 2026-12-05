@@ -384,7 +384,7 @@ has their own: an **Accent** (six swatches, or a **Custom colour**, which has
 to be dark enough to read as text on white), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
 accent). The app changes as you choose; **Reset colours** puts back the
-blue. Money stays green and red whatever you choose. Tables and charts remember what you changed (a column's
+green. Money stays green and red whatever you choose. Tables and charts remember what you changed (a column's
 width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so the Fold's two screens don't overwrite each other.
 Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
