@@ -169,9 +169,9 @@ expiry, used), `stripe_events` (IDs handled).
 - PIPEDA: the privacy policy covers the site and the hosted plans;
   deleting an account removes its email and name and keeps the ledger's
   numbers.
-- No analytics beyond the server's own logs, or a cookie-free counter
-  (Plausible-style) if numbers are wanted; nothing that needs a cookie
-  banner.
+- Visits counted by the owner's self-hosted Plausible
+  (`plausible.ourhippocampus.ca`, decided 4 Dec 2026): no cookies, no IP
+  address stored, so no cookie banner; the Privacy page says so.
 
 ## Links from the app
 
