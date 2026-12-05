@@ -238,6 +238,12 @@ MUI's answer, as monetization.md says.
     `design/home-mockup-green.png` in the site's repository. The app's
     default colour changes to match later, in its own change with the
     rename (decided 4 Dec 2026).
+14. **The logo** is the app's own (the money envelope) in night colours:
+    a slate envelope and a green bill (`#6EE7A0`), with a soft green glow
+    on the page. Only the colours change; `design/night-logo.py` in the
+    site's repository makes `design/logo-night.png` from the app's
+    `eb-frontend/src/Assets/moneyEnvelope.png`. The app takes it too, in
+    the same change as its new default colour and the rename.
 12. **The guide** is converted to HTML with `marked` when the site is
     built (a dev dependency; nothing extra sent to the browser).
 13. **The repository** is `~/Repos/open-envelopes` (branch `main`); you
