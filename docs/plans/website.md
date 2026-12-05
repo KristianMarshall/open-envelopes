@@ -207,8 +207,10 @@ MUI's answer, as monetization.md says.
 
 1. **The name: Open Envelopes,** `openenvelopes.ca` (and `.com`, held so
    nobody else takes it); both were unregistered in an RDAP lookup on
-   4 Dec 2026, and no envelope app of that name was found. Register them
-   at a registrar (`.ca` needs a Canadian presence, which you have). The
+   4 Dec 2026, and no envelope app of that name was found.
+   **`openenvelopes.ca` registered at Namecheap on 4 Dec 2026**;
+   `openenvelopes.com` not yet (still free that day). DNS for the site and
+   Resend's records are set at Namecheap. The
    app's own title, README and web app manifest take the name too, as a
    small change in the app when phase 1 ships. Nearby names already in
    use, to stay clear of: Envely, Envelopes, Envy, Envo, EnvePlan,
