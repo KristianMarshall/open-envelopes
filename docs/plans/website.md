@@ -1,6 +1,6 @@
-# The app's website: about, roadmap, votes and sign-up
+# The app's website (Open Envelopes): about, roadmap, votes and sign-up
 
-**Status: plan (4 Dec 2026). Not needed for the friends-and-family beta; when it comes relative to the supporter licence and hosting is to be decided. Decided: its own repository (4 Dec 2026). Open questions at the end, each with a recommendation.**
+**Status: plan (4 Dec 2026). Not needed for the friends-and-family beta; when it comes relative to the supporter licence and hosting is to be decided. Decided 4 Dec 2026: the name Open Envelopes (`openenvelopes.ca`), its own private repository, the app's stack, hosted at home, passkeys, Resend, quarterly rounds, the roadmap kept on the site, a news list. Nothing open; the decisions are at the end.**
 
 ## Why
 
@@ -9,8 +9,8 @@ front door, and the monetisation plan's votes, supporter licence and hosted
 plans all need somewhere ordinary people can find, understand and pay.
 One website does that: what the app is and who makes it, how to get it
 (hosted or on your own computer), the roadmap, voting, buying, and an
-account page. GitHub stays the home of the code, linked for those who
-want it.
+account page. GitHub stays the home of the code and of the install
+instructions, linked for those who want to run it themselves.
 
 It carries out [monetization.md](monetization.md); the prices, tiers,
 vote rules, the promise and the privacy wording are decided there and
@@ -23,15 +23,18 @@ read):
 
 | Page | What it says |
 | ---- | ------------ |
-| Home | What envelope budgeting is, in a sentence; screenshots (the Dashboard, a phone); the promise (free and complete to self-host, no ads, your data yours); two buttons: Try it hosted, Run it yourself |
+| Home | What envelope budgeting is, in a sentence; screenshots (the Dashboard, a phone); the promise (free and complete to self-host, no ads, your data yours); two buttons: Try it hosted, Run it yourself (a link to GitHub) |
 | Features | A short tour of the pages, with the user guide's screenshots (`docs/user/images/`) |
 | Pricing | Self-hosted: free. Supporter licence: from $25 once, what it gives. Hosted Basic and Plus. What the assistant sends to the AI provider (Plus) |
-| Run it yourself | The README's quick start in plain words, with a link to GitHub for the rest |
-| Guide | The user guide (`docs/user/guide.md`) |
+| Guide | How to use the app: the user guide (`docs/user/guide.md`), not the install |
 | Roadmap | Shipped, being built, planned, and the candidates in the current round with their vote totals; past rounds' tallies |
 | About | The project and why it exists, who makes it, how it's paid for (the promise again), the AGPL licence |
 | Privacy, Terms | The privacy policy (including the operator's access, as monetization.md agreed) and terms, for the site and the hosted plans |
 | Contact | The support email; bug reports and ideas welcome |
+
+"Run it yourself" has no page: it links to the GitHub repository, whose
+README is the install guide (decided 4 Dec 2026), so there is one copy
+of it to keep up to date.
 
 Signed in:
 
@@ -45,11 +48,18 @@ Signed in:
 
 ### Accounts
 
-An account is an email address. Everyone who pays already gives one to
-Stripe, and the site uses it to match payments to accounts.
+An account is an email address with one or more passkeys. Everyone who
+pays already gives an email to Stripe, and the site uses it to match
+payments to accounts.
 
-- **Sign-in by email link** (recommended, open question 4): enter your email, get a link
-  valid for 15 minutes and usable once. No passwords to forget or leak.
+- **Passkeys** (decided 4 Dec 2026), as the app signs in: the same
+  `@simplewebauthn` packages and the same flow, so nothing new to learn.
+  No passwords to forget or leak.
+- **Adding a passkey takes an email link** (15 minutes, usable once, as
+  the app's one-time links): after the first purchase or the news list,
+  the email says "Set up your sign-in"; a new device, or a lost one, asks
+  for a link from the sign-in page. Passkeys synced by Google or Apple
+  mostly make that unnecessary.
 - Buying before signing in creates the account from the checkout's email.
 - Sessions in a cookie (`express-session` with the MySQL store, as the
   app does).
@@ -65,11 +75,13 @@ counting by hand of monetization.md's "Counting" (the site is that page):
   updated in place, so the history explains every number.
 - **Rounds:** you open a round with a list of candidates and close it on
   a date; the tally is published on the Roadmap page. Unused votes carry
-  over. Quarterly rounds are the suggestion (open question 6).
+  over. **Quarterly** (decided), so a round's winner can be built before
+  the next round opens.
 - **Features** have a status (candidate, planned, building, shipped,
-  declined) and a short public description. The roadmap is kept on the
-  site, not generated from `docs/status.md`, which is written for
-  developers (open question 7).
+  declined) and a short public description. The roadmap is kept in the
+  site's Admin page (decided), written for households; ideas are copied
+  over from `docs/status.md` by hand, since the board is written for
+  developers.
 
 ### Payments (Stripe Managed Payments)
 
@@ -96,8 +108,9 @@ Choosing Basic or Plus goes through Checkout; its webhook runs the
 provisioning script of monetization.md's phase 3 (database, `.env`,
 Compose project) and emails the household its setup link, which also
 shows on the Account page. Until the cloud server exists this part is
-"coming soon" on the Pricing page, with an email list for news (open
-question 8).
+"coming soon" on the Pricing page, with a box to be told when it opens
+(decided): single opt-in, stored as an account without a payment, one
+email when hosting opens, an unsubscribe link in every email.
 
 ### Shape and hosting
 
@@ -106,35 +119,46 @@ question 8).
   theme, core components only; no MUI X, so no licence question), React
   Router 8 in framework mode, which prerenders the public pages to
   plain HTML and serves the signed-in pages and the webhooks from the
-  same server; MySQL through `mysql2` (open question 2).
+  same server; MySQL through `mysql2` (decided 4 Dec 2026).
 - **Its own repository, decided 4 Dec 2026** (private): it holds the
   business side (buyers, keys, Stripe), deploys on its own, and the AGPL
   app's repository stays only the app. The guide and screenshots are
   copied in from the app's repository when the site is built, so they
   stay in step.
-- **Hosting:** on the OVHcloud server planned for the hosted households,
-  behind the same reverse proxy, with its own database on the shared
-  MariaDB. Before that server exists, the public pages alone can sit on
-  a free static host (Cloudflare Pages or GitHub Pages) since they're
-  prerendered.
-- **Email:** one sending service for sign-in links, keys and setup links
-  (open question 5); the domain gets SPF, DKIM and DMARC records so mail
-  doesn't land in spam.
+- **Hosting: at home** (decided 4 Dec 2026), as dev and prod run today:
+  a Portainer stack on the TrueNAS, its own database on the home
+  MariaDB, and SWAG serving `openenvelopes.ca`. What that takes, and
+  accepts:
+  - **banIP:** its allowlist lets in only Canada and the US. The site
+    needs an exception (visitors from anywhere, and Stripe's webhooks),
+    without opening the app's own subdomains.
+  - **Outages:** when power or the internet is out at home, the site,
+    checkout and sign-in are down; Stripe retries webhooks for up to 3
+    days, so nothing paid is lost. An outside uptime monitor tells you.
+  - **The ISP:** residential plans usually forbid business servers; a
+    small risk at this size.
+  - **Moving:** the site moves to the OVHcloud server with the hosted
+    plans (monetization.md, phase 3): the same compose file, a database
+    dump and a DNS change.
+- **Email: Resend** (decided 4 Dec 2026; 3,000 emails a month free) for
+  set-up links, keys and setup links; the domain gets SPF, DKIM and
+  DMARC records so mail doesn't land in spam.
 
 ### Data
 
-`accounts` (email, name, created), `payments` (Stripe IDs, kind, amount),
+`accounts` (email, name, created, news opt-in), `passkeys` (as the
+app's), `payments` (Stripe IDs, kind, amount),
 `licences` (key ID, account, tier, issued), `vote_ledger` (account,
 change, reason, payment or vote it came from), `features` (title,
 description, status), `rounds` (opens, closes, candidates), `votes`
-(round, feature, account, count), `login_tokens` (a hash of the token,
+(round, feature, account, count), `email_links` (a hash of the token,
 expiry, used), `stripe_events` (IDs handled).
 
 ### Security and privacy
 
 - Keep as little as possible: email and name. Stripe holds cards.
-- Sign-in tokens stored as hashes, short-lived, single-use; rate limits
-  on sign-in and checkout; CSRF protection on forms; the admin pages
+- Email links' tokens stored as hashes, short-lived, single-use; rate
+  limits on sign-in, email links and checkout; CSRF protection on forms; the admin pages
   checked against an `ADMIN_EMAIL` setting.
 - The Ed25519 private key and Stripe's secret only in the server's
   environment; a stolen signing key could forge supporter badges and
@@ -158,8 +182,9 @@ expiry, used), `stripe_events` (IDs handled).
 - Unit tests: the ledger's balance, a vote per $5 of a payment, webhook
   handling with Stripe's signed test events (each event once), key
   signing checked with the app's own verifier.
-- End-to-end (Playwright, as the app): signing in by link (the email
-  captured by a test mailbox), Stripe test mode for each checkout,
+- End-to-end (Playwright, as the app): signing in with a test passkey
+  (the app's helpers), adding one from an email link (Resend replaced by
+  a test mailbox), Stripe test mode for each checkout,
   voting and the published tally; screenshots of the public pages on the
   cover, inner and desktop screens.
 
@@ -167,41 +192,39 @@ expiry, used), `stripe_events` (IDs handled).
 
 | Phase | What | Effort |
 | ----- | ---- | ------ |
-| 1 | The public pages: Home, Features, Run it yourself, Guide, About, Roadmap (read-only), Privacy and Terms drafts; prerendered, on a static host | 2 days |
-| 2 | Accounts: sign-in by email link, the email service, the Account page | 1 day |
+| 1 | The public pages: Home, Features, Pricing ("coming soon" and the news box), Guide, About, Roadmap (read-only), Privacy and Terms drafts; prerendered; the stack at home, SWAG and the banIP exception | 2 days |
+| 2 | Accounts: passkeys, email links through Resend, the Account page | 1.5 days |
 | 3 | The supporter licence: Checkout, webhook, signing and emailing keys, the list of buyers (this is where monetization.md's phase 2 sells keys; the app's key field and badge are built in the app) | 2 days |
 | 4 | Votes: features, rounds, the ledger, top-ups, the Vote and Admin pages, the published tally | 2 days |
 | 5 | Hosted sign-up: subscriptions, the customer portal, a vote a month, the provisioning webhook (with monetization.md's phase 3) | 2 to 3 days |
 
-About 9 to 10 days in all. Phase 1 can come any time after the name and
-domain are chosen and the app's repository is public (the "Run it
-yourself" page points at it). Phases 3 and 5 take money, so they wait for
+About 9.5 to 10.5 days in all. Phase 1 can come any time after the
+domain is registered and the app's repository is public (Run it
+yourself links to it). Phases 3 and 5 take money, so they wait for
 MUI's answer, as monetization.md says.
 
-## Open questions
+## Decisions (4 Dec 2026)
 
-1. **The name and domain.** "Envelope Budget" is a description more than
-   a name, and its domains are likely taken. Recommended: choose a short
-   name before phase 1, check it for trademarks and a `.ca` and `.com`
-   domain, and rename the app's title to match.
-2. **The stack.** Recommended: React Router 8 framework mode with
-   Material UI, as above (one stack, the app's look). Alternative:
-   Astro for the public pages plus a small Express API (lighter pages,
-   but a second tool to learn).
-3. **Where the code lives.** Decided 4 Dec 2026: its own private
-   repository, not a `site/` folder here (the business side stays out of
-   the public app).
-4. **Signing in.** Recommended: an email link. Alternative: passkeys, as
-   the app (no email needed for sign-in, but the email service is
-   needed anyway, and a new device needs a way back in).
-5. **The email service** (a new outside service). Candidates: Postmark
-   (simple, good delivery), Amazon SES (cheapest), Resend. Recommended:
-   Postmark at this size.
-6. **Round length.** Recommended: quarterly, so a round's winner can be
-   built before the next round. Alternative: monthly, matching
-   subscribers' monthly vote.
-7. **The roadmap's source.** Recommended: kept in the site's Admin page.
-   Alternative: generated from `docs/status.md` (always in step, but
-   written for developers).
-8. **A news email list** for "hosted plans coming soon"? Recommended: yes,
-   a single opt-in box on Pricing, stored as accounts without a payment.
+1. **The name: Open Envelopes,** `openenvelopes.ca` (and `.com`, held so
+   nobody else takes it); both were unregistered in an RDAP lookup on
+   4 Dec 2026, and no envelope app of that name was found. Register them
+   at a registrar (`.ca` needs a Canadian presence, which you have). The
+   app's own title, README and web app manifest take the name too, as a
+   small change in the app when phase 1 ships. Nearby names already in
+   use, to stay clear of: Envely, Envelopes, Envy, Envo, EnvePlan,
+   Mvelopes, Goodbudget.
+2. **The stack:** React Router 8 framework mode with Material UI, as the
+   app (not Astro).
+3. **Where the code lives:** its own private repository, not a `site/`
+   folder here (the business side stays out of the public app).
+4. **Signing in:** passkeys, with email links to add one (not email links
+   alone).
+5. **The email service:** Resend (not Postmark or Amazon SES).
+6. **Round length:** quarterly.
+7. **The roadmap:** kept in the site's Admin page, not generated from
+   `docs/status.md`.
+8. **A news list:** yes, a single opt-in box on Pricing.
+9. **Hosting:** at home on the TrueNAS until the hosted plans move to
+   OVHcloud (not a static host for the public pages, not OVH from the
+   start).
+10. **Run it yourself:** a link to GitHub, no install page on the site.
