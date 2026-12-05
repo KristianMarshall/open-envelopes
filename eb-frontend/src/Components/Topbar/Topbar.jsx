@@ -67,8 +67,10 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             <MenuIcon />
           </IconButton>
 
+          {/* The logo in the light envelope on the light scheme's green bar, the
+              night one (also the app's icon) on the dark scheme's grey bar */}
           <img
-            src="/android-chrome-192x192.png"
+            src={theme.palette.mode === "dark" ? "/android-chrome-192x192.png" : "/logo-day-192x192.png"}
             alt="logo"
             width="30"
             height="30"
