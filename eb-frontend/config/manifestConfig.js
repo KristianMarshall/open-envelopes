@@ -1,3 +1,5 @@
+// The icons in public/ (android-chrome, maskable, favicons, apple-touch-icon, mstile)
+// are made from src/Assets/logoNight.png (the night logo); regenerate them from it.
 export const manifestConfig = {
   name: "Open Envelopes",
   short_name: "Open Envelopes",
