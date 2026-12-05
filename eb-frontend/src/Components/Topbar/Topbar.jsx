@@ -88,7 +88,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             {import.meta.env.MODE === "development" && (
               <>
                 {!isSmall && " - Development "}
-                <DeveloperMode sx={{ ml: isSmall ? 0.5 : 0 }} />
+                <DeveloperMode sx={{ ml: isSmall ? 0.25 : 0 }} />
               </>
             )}
             <UpdateNotice />
