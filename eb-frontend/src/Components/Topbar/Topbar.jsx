@@ -84,7 +84,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
 
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
             {/* Short name below sm: the full one doesn't fit beside the icons */}
-            {isSmall ? "EB" : "Envelope Budget"}
+            {isSmall ? "OE" : "Open Envelopes"}
             {import.meta.env.MODE === "development" && (
               <>
                 {!isSmall && " - Development "}

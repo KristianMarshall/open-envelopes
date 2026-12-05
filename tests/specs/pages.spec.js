@@ -709,7 +709,7 @@ test.describe("when the server can't be reached", { tag: "@layout" }, () => {
     // Try again asks once more; the server is back, so the form shows
     await page.unroute("**/api/register/open");
     await dialog.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByRole("heading", { name: "Sign in to Envelope Budget" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to Open Envelopes" })).toBeVisible();
   });
 });
 

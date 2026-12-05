@@ -1,6 +1,6 @@
 export const manifestConfig = {
-  name: "Envelope Budget",
-  short_name: "Envelope Budget",
+  name: "Open Envelopes",
+  short_name: "Open Envelopes",
   icons: [
     {
       src: "/android-chrome-192x192.png",

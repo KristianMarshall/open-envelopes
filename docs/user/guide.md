@@ -1,4 +1,4 @@
-# How to use Envelope Budget
+# How to use Open Envelopes
 
 A short tour of the app. Setting it up: [README](../../README.md).
 
