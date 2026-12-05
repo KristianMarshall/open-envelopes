@@ -182,6 +182,13 @@ to pick that up in a new session.
   or migrations. Look at the side-by-side images of re-recorded
   screenshots, closely only the "something else" group. Merge with
   `git merge --no-ff <branch>`.
+- Don't trust, verify, most of all a Sonnet or Haiku agent's UI work.
+  Judge a changed screen by putting the old baseline
+  (`git show dev:<png>`) beside the new one, not by the new one alone. A
+  redesign that reads worse than before is a regression, even when every
+  test passes. Anything a report calls "a first pass" or "needs a look"
+  goes to the user before merging. A brief for UI work names the look to
+  keep (the existing pattern) as well as what changes.
 - If the main checkout is on another branch, work in a temporary worktree of
   `dev` (`git worktree add <scratch dir> dev`, commit there, then
   `git worktree remove`): a branch held by one worktree can't be checked out

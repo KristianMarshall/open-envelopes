@@ -86,6 +86,9 @@ export const fetchWrapper = async ({
   try {
     json = await response.json();
   } catch (error) {
+    // A request stopped while its answer was arriving (a search the user
+    // typed past) stops here: pass it on, as a stop before the answer is
+    if (error?.name === "AbortError") throw error;
     // An error's body may be a proxy's HTML page; a success's must be JSON
     if (response.ok) console.error(error);
   }

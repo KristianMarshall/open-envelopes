@@ -1,6 +1,6 @@
 # Earning from the app, respectfully
 
-**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers with roadmap votes, and OVHcloud in Quebec for hosting. Open: MUI's answers.**
+**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers, roadmap votes at $5 each (subscribers 1 a month), and OVHcloud in Quebec for hosting. Open: MUI's answers.**
 
 The goal: share the app and be paid something for it, without gouging
 anyone or locking features away. The one rule: **charge for what costs
@@ -91,19 +91,36 @@ field for the key, then "Thank you, <name>" and a supporter badge in the
 top bar's version. Nothing else changes.
 
 **Tiers, decided 2026-12-04** (all free to run: the amount paid picks the
-tier, the key carries it as `kind`):
+tier, the key carries it as `kind`, and the votes it came with):
 
 | Paid (one-time, CAD) | Tier | What it gives |
 | -------------------- | ---- | ------------- |
-| $25 to $49 | Supporter | The badge, 1 roadmap vote |
-| $50 to $99 | Patron | The badge, extra accent swatches, 3 votes |
-| $100 and up | Champion | All of that, 5 votes, and their name in the README's thanks (if they want) |
+| $25 to $49 | Supporter | The badge, a vote per $5 (5 to 9) |
+| $50 to $99 | Patron | The badge, extra accent swatches, a vote per $5 (10 to 19) |
+| $100 and up | Champion | All of that, a vote per $5, and their name in the README's thanks (if they want) |
 
-**Roadmap votes:** a short list of candidate features (from the status
-board's Ideas) that supporters vote on, through something free:
-GitHub Discussions polls, or a small form the key unlocks. Votes steer
-what's built next; they don't commit to building anything that doesn't
-fit the app, and nothing built is ever locked to supporters.
+**Roadmap votes, decided 2026-12-04: $5 a vote.** One rule for everyone:
+every $5 of support is a vote.
+
+- **Spent once:** a vote is a credit, used on one feature in one round;
+  unused votes carry over to later rounds.
+- **Buying:** the $25 licence is the way in (its votes come with it, a
+  vote per $5 paid). After that, supporters and subscribers can buy more
+  votes at $5 each. Not before: the badge stays a $25 thing, and a $5
+  sale loses about 12% to fees (about 62¢) against 8% on $25.
+- **Subscribers:** a vote for each month paid, on Basic and Plus alike
+  (Plus's extra $5 pays for the assistant's model costs, not support).
+  Beta households at home get none; they tell you directly.
+- **No cap** per household on a feature. If someone buys their way to
+  deciding the roadmap, revisit it (a cap per feature per round, say 5).
+  Publish each round's tally.
+- **Counting:** on the app's own website, not GitHub (most households
+  don't know it): accounts by email, a ledger of votes bought, earned and
+  spent, rounds and a published tally. See [website.md](website.md).
+  A shared key can't make votes: they belong to the buyer's account.
+- Votes steer what's built next; they don't commit to building anything
+  that doesn't fit the app, and nothing built is ever locked to
+  supporters or subscribers.
 
 **The ask:** at most once a year per install, never blocking, never while
 a key is entered, never on the hosted plan. The natural moment is just
@@ -314,4 +331,4 @@ the watermark. Before charging anything, ask MUI:
 
 ## Open questions
 
-1. MUI's answers (above): yours to ask.
+1. MUI's answers (above): asked by email on 2026-12-04 (a licence while there is no revenue, in return for buying one at a revenue threshold; the public images; hosting).
