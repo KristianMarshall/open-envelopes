@@ -1,6 +1,6 @@
 # The app's website (Open Envelopes): about, roadmap, votes and sign-up
 
-**Status: plan (4 Dec 2026). Not needed for the friends-and-family beta; when it comes relative to the supporter licence and hosting is to be decided. Decided 4 Dec 2026: the name Open Envelopes (`openenvelopes.ca`), its own private repository, the app's stack, hosted at home, passkeys, Resend, quarterly rounds, the roadmap kept on the site, a news list. Nothing open; the decisions are at the end.**
+**Status: plan (4 Dec 2026). Not needed for the friends-and-family beta; when it comes relative to the supporter licence and hosting is to be decided. Decided 4 Dec 2026: the name Open Envelopes (`openenvelopes.ca`), its own private repository, the app's stack, hosted at home, passkeys, Resend, quarterly rounds, the roadmap kept on the site, a news list, a dark and glassy look in green. Phase 1 being built in `~/Repos/open-envelopes`. Nothing open; the decisions are at the end.**
 
 ## Why
 
@@ -192,8 +192,8 @@ expiry, used), `stripe_events` (IDs handled).
 
 | Phase | What | Effort |
 | ----- | ---- | ------ |
-| 1 | The public pages: Home, Features, Pricing ("coming soon" and the news box), Guide, About, Roadmap (read-only), Privacy and Terms drafts; prerendered; the stack at home, SWAG and the banIP exception | 2 days |
-| 2 | Accounts: passkeys, email links through Resend, the Account page | 1.5 days |
+| 1 | The public pages: Home, Features, Pricing ("coming soon"), Guide, About, Roadmap (read-only), Privacy and Terms drafts; prerendered; the Docker image and compose file for the stack at home, and notes for SWAG and the banIP exception | 2 days |
+| 2 | Accounts: passkeys, email links through Resend, the Account page, and the news box on Pricing (it needs the database and email) | 1.5 days |
 | 3 | The supporter licence: Checkout, webhook, signing and emailing keys, the list of buyers (this is where monetization.md's phase 2 sells keys; the app's key field and badge are built in the app) | 2 days |
 | 4 | Votes: features, rounds, the ledger, top-ups, the Vote and Admin pages, the published tally | 2 days |
 | 5 | Hosted sign-up: subscriptions, the customer portal, a vote a month, the provisioning webhook (with monetization.md's phase 3) | 2 to 3 days |
@@ -230,3 +230,13 @@ MUI's answer, as monetization.md says.
    OVHcloud (not a static host for the public pages, not OVH from the
    start).
 10. **Run it yourself:** a link to GitHub, no install page on the site.
+11. **The look:** dark and glassy (see-through cards, a soft glow), in
+    green: `#4ADE80` to `#A3E635` on the dark page, `#15803D` where green
+    sits on white; it goes with money. Mockup:
+    `design/home-mockup-green.png` in the site's repository. The app's
+    default colour changes to match later, in its own change with the
+    rename (decided 4 Dec 2026).
+12. **The guide** is converted to HTML with `marked` when the site is
+    built (a dev dependency; nothing extra sent to the browser).
+13. **The repository** is `~/Repos/open-envelopes` (branch `main`); you
+    push it to GitHub.
