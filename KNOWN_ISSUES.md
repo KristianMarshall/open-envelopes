@@ -16,6 +16,13 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **A grid can log "No row with id" while a row is removed.** MUI X's
+  `GridActionsCell` renders once more for a row that was just taken out
+  (`MissingRowIdError` from `getRowParams`, logged with `console.error`).
+  Seen once (2026-12-05) in the e2e test "a vendor the assistant deleted comes
+  back with its ID, and goes again on redo" (Settings > Vendors, the redo
+  removing the row again), which then failed on the console error; it passed
+  in the runs before and after. Not yet traced to a cause in our code.
 - **A search cancelled mid-answer logs an error.** `fetchWrapper`
   (`eb-frontend/src/utils/api.js`) logs any failure to read a successful
   answer's JSON with `console.error`, including the `AbortError` thrown when
