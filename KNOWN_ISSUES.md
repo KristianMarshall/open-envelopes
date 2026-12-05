@@ -23,14 +23,6 @@ edit cell's plain format is intended.
   back with its ID, and goes again on redo" (Settings > Vendors, the redo
   removing the row again), which then failed on the console error; it passed
   in the runs before and after. Not yet traced to a cause in our code.
-- **A search cancelled mid-answer logs an error.** `fetchWrapper`
-  (`eb-frontend/src/utils/api.js`) logs any failure to read a successful
-  answer's JSON with `console.error`, including the `AbortError` thrown when
-  the request is cancelled after the answer started arriving (the Portfolio's
-  security search cancels as you type, `securitySearch.js`). Harmless to the
-  user, but the e2e fixture fails a test on any `console.error`: "a USD buy
-  typed with only its date, ..." failed this way once (2026-12-05), when the
-  timing lined up. Fix: rethrow an `AbortError` there instead of logging it.
 - **Deleting a group leaves its deleted envelopes with no group.**
   `deleteCategoryGroup` sets `catGroupID = NULL` on the envelopes in it that
   were only marked deleted. Since every envelope now needs a group (an
