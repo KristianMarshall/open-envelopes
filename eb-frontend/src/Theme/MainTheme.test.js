@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getContrastRatio } from "@mui/material/styles";
-import appTheme, { ACCENTS, customAccentProblem, makeAppTheme } from "./MainTheme";
+import appTheme, { ACCENTS, makeAppTheme } from "./MainTheme";
 
 const schemes = (theme) => theme.colorSchemes;
 
@@ -45,14 +45,23 @@ test("a custom accent is used on white and lightened for the dark page", () => {
   expect(dark.palette.primary.main).toBe("rgb(198, 145, 212)");
 });
 
-test("a custom accent too light for white text is refused", () => {
-  expect(customAccentProblem("#8e24aa")).toBeNull();
-  expect(customAccentProblem("#ffeb3b")).toMatch(/too light/);
-  expect(customAccentProblem("blue")).toBe("Pick a colour.");
+test("a custom accent too light for white text is darkened, not refused", () => {
+  const { light } = schemes(makeAppTheme({ accent: "#ffeb3b" }));
+  expect(getContrastRatio(light.palette.primary.main, "#fff")).toBeGreaterThanOrEqual(4.5);
+  expect(light.palette.topBar.contrastText).toBe("#fff");
+});
+
+test("any custom accent reads on white and, lightened, on the dark page", () => {
+  const colours = ["#000000", "#ffffff", "#808080", "#ffeb3b", "#00ff00", "#0000ff", "#ff0000", "#123456", "#fefefe", "#010101"];
+  for (const accent of colours) {
+    const { light, dark } = schemes(makeAppTheme({ accent }));
+    expect(getContrastRatio(light.palette.primary.main, "#fff"), accent).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(dark.palette.primary.main, "#121212"), accent).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 test("choices that aren't valid fall back to the default", () => {
-  const theme = makeAppTheme({ accent: "#ffeb3b", panels: "loud", darkTopBar: null });
+  const theme = makeAppTheme({ accent: "#ffeb3b99", panels: "loud", darkTopBar: null });
   expect(schemes(theme).light.palette.primary.main).toBe("#2e7d32");
   expect(schemes(theme).light.palette.background.sidebar).toBe("#f5f6f8");
   expect(schemes(makeAppTheme({ accent: "magenta" })).light.palette.primary.main).toBe("#2e7d32");

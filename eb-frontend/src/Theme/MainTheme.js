@@ -1,5 +1,21 @@
 import { createTheme, darken, getContrastRatio, lighten } from "@mui/material/styles";
-import { blue, deepOrange, green, grey, pink, purple, teal } from "@mui/material/colors";
+import {
+  blue,
+  blueGrey,
+  brown,
+  cyan,
+  deepOrange,
+  deepPurple,
+  green,
+  grey,
+  indigo,
+  lightGreen,
+  pink,
+  purple,
+  red,
+  teal,
+} from "@mui/material/colors";
+import { HEX_COLOUR, readableAccent } from "./accentColour";
 
 // The top bar's height from 600px wide, where panels dock beside the page
 const DOCKED_TOP = 64;
@@ -58,20 +74,17 @@ export const ACCENTS = [
   { name: "green", label: "Green", colours: green, shade: 800 },
   { name: "orange", label: "Orange", colours: deepOrange, shade: 900 },
   { name: "pink", label: "Pink", colours: pink, shade: 700 },
+  { name: "indigo", label: "Indigo", colours: indigo, shade: 700 },
+  { name: "violet", label: "Deep purple", colours: deepPurple, shade: 600 },
+  { name: "red", label: "Red", colours: red, shade: 700 },
+  { name: "cyan", label: "Cyan", colours: cyan, shade: 800 },
+  { name: "lime", label: "Light green", colours: lightGreen, shade: 900 },
+  { name: "brown", label: "Brown", colours: brown, shade: 600 },
+  { name: "slate", label: "Blue grey", colours: blueGrey, shade: 700 },
 ];
 
 export const DEFAULT_CHOICES = { accent: "green", panels: "neutral", darkTopBar: "grey" };
 
-const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
-const MIN_CONTRAST = 4.5;
-
-/** Why a custom accent (`#rrggbb`) can't be used, or null when it can */
-export function customAccentProblem(colour) {
-  if (!HEX_COLOUR.test(colour)) return "Pick a colour.";
-  if (getContrastRatio(colour, "#fff") < MIN_CONTRAST)
-    return "This colour is too light: text in it would be hard to read on white. Pick a darker one.";
-  return null;
-}
 
 // Text on a colour, by Material UI's own rule (contrastThreshold 3)
 const textOn = (colour) =>
@@ -88,9 +101,11 @@ function accentColours(accent) {
       dark: { main: colours[200], light: colours[50], dark: colours[400] },
     };
   }
-  // A custom colour: itself on white, half way to white on the dark page
-  // (blue 700 comes out close to blue 200 this way)
-  return { light: { main: accent }, dark: { main: lighten(accent, 0.5) } };
+  // A custom colour: itself on white (darkened if it would be too light; the
+  // picker saves the darkened colour already), half way to white on the dark
+  // page (blue 700 comes out close to blue 200 this way)
+  const main = readableAccent(accent);
+  return { light: { main }, dark: { main: lighten(main, 0.5) } };
 }
 
 // A stored choice that isn't valid (an older app, a hand-edited row) falls
@@ -98,7 +113,7 @@ function accentColours(accent) {
 function validChoices(choices = {}) {
   const accent =
     ACCENTS.some((entry) => entry.name === choices.accent) ||
-    (typeof choices.accent === "string" && customAccentProblem(choices.accent) === null)
+    (typeof choices.accent === "string" && HEX_COLOUR.test(choices.accent))
       ? choices.accent
       : DEFAULT_CHOICES.accent;
   return {
