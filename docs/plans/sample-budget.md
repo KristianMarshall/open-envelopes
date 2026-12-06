@@ -1,6 +1,6 @@
 # Sample budget mode
 
-**Status: design (phase 1 of piece B in [getting-started-round-2.md](getting-started-round-2.md)), waiting for review.**
+**Status: built (piece B of [getting-started-round-2.md](getting-started-round-2.md)), not merged yet. How it works now: [docs/code/sample-budget.md](../code/sample-budget.md). The open questions were answered with the recommendations.**
 
 The real pages, running on a built-in sample household, so "Show me around" and the
 Net Worth and Portfolio demos use the real app. **The one rule:** a request from sample
@@ -66,7 +66,8 @@ saved layouts, density).
 
 **How it's proved** (e2e, tag `@sample-budget`): a test opens the app with the key set
 (`addInitScript`), fails on **any** request whose path starts with `/api`, `/mcp` or
-`/oauth` (a `page.route` that records and aborts them), and visits every page and every
+`/oauth` (built: recorded with `page.on("request")`; a `page.route` that aborted them
+hung the Leave test), and visits every page and every
 Settings section shown in sample mode, opens the sidebar, the Accounts panel and the main
 dialogs, adds a transaction and runs Got Paid. The fixture already fails on console errors
 and page errors, so a page that calls a route the engine doesn't know fails too. A new
@@ -82,19 +83,20 @@ recipe as `eb-backend/scripts/demoData.js`, with a fixed random seed:
 
 - **Accounts:** Chequing, Savings, Cash (opening balances into Available to Budget).
 - **Envelopes:** the five groups and 25 envelopes of `demoData.js`; pay every second
-  Friday ($2,480). A few budgets are formulas (e.g. Groceries `=640+60`, Christmas
+  Friday ($2,480). A few budgets are formulas (e.g. Groceries `=175*4`, Christmas
   `=50*12`), plain arithmetic whose stored result the generator writes, so Budget
   Config finds nothing to "update from formulas" (that would be a refused save).
 - **Transactions:** rent and bills on fixed days, weekly groceries, gas, coffee, dining,
   the odd purchase; events by calendar rule, not fixed dates (Halloween, Black Friday
   and Christmas gifts, Boxing Day, Valentine's, a tax refund in late April, a summer
-  trip, winter tires in October). The last two days' spending is pending. About 1,300
-  rows.
+  trip, winter tires in October). The last two days' spending is pending. About 600
+  rows (built: fewer than first guessed, plenty for the pages).
 - **Envelope transfers:** every payday runs the sample's own Got Paid (the same function
   the engine answers `POST envelope-transfer/autoTransfer` with), plus Extra transfers
   (savings already set aside, covering overspending at a month's end). **The latest
   paycheque is in but not given out yet**, so a tour can press Got Paid (a default).
-- **Net Worth:** TFSA, RRSP, the car and its loan, with month-end entries.
+- **Net Worth:** an RRSP, the car and its loan, with month-end entries (built without the
+  TFSA, which is the Portfolio's account and isn't linked).
 - **Portfolio:** one investment account (a TFSA) holding two CAD ETFs (XEQT, VFV),
   monthly deposits and buys, quarterly dividends, daily prices (§3, portfolio).
 
@@ -184,8 +186,9 @@ getting-started button, device copies), `Layout/SettingsLayout.jsx` (Budget grou
 `--page-header` includes the banner), `Routes/index.jsx` only if `/login`, `/link` and
 `/connect` leaving the sample is best done there (else in `sampleMode.js` by path).
 `eb-backend/scripts/samplePortfolio.js` (new). Tests: `specs/sample-budget.spec.js`
-(new, run in the read-only `pages` project by widening its `testMatch`), the contract
-and shape tests in `specs/api.spec.js` (read-only, no inserts). Docs: a new area guide
+(new, run in the read-only `pages` project by widening its `testMatch`), with the contract
+and shape tests (built there rather than in `specs/api.spec.js`, whose tests run beside
+ones that change rows for a moment). Docs: a new area guide
 `docs/code/sample-budget.md` and its row in AGENTS.md's table, the `@sample-budget` tag in
 AGENTS.md's tag list.
 
@@ -198,7 +201,7 @@ Nothing in `Components/GettingStarted/`, `ColoursSection.jsx`, `MainTheme.js` or
   month, balances with pending and hidden rows, Got Paid with paycheques left and
   Extra transfers excluded, the reports, Net Worth carrying entries forward), the
   generator, the date shift.
-- **Contract** (`api.spec.js`, `@sample-budget`): the seed's rows through `answers.js`
+- **Contract** (built in `sample-budget.spec.js`, `@sample-budget`): the seed's rows through `answers.js`
   equal the server's answers, for every month of the seed's Dashboard, both balances,
   Got Paid on `TEST_NOW`, both account reports and the Net Worth report. Plus the
   Portfolio recording's shape. It reads only.

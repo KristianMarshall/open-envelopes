@@ -18,6 +18,7 @@ const { test, sharedPageTest, expect } = require("../support/test");
 const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 const { putDeviceCopies } = require("../support/deviceCopies");
+const { enterSampleBudget } = require("../support/sampleBudget");
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
@@ -263,6 +264,25 @@ test.describe("privacy mode", { tag: "@layout" }, () => {
     await openPage(page, pageDef("portfolio"));
     await expect(page.getByRole("button", { name: "Show amounts" })).toBeVisible();
     await expectScreenshot(page, testInfo, "privacy-portfolio", { fullPage: true });
+  });
+});
+
+// The sample budget's banner above a page, and a full-height table that
+// makes room for it
+test.describe("sample budget", { tag: "@sample-budget" }, () => {
+  test.beforeEach(({ page }) => enterSampleBudget(page));
+
+  test("dashboard", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    await expect(row(page, "Groceries")).toBeVisible();
+    await expectScreenshot(page, testInfo, "sample-dashboard", { fullPage: true });
+  });
+
+  test("transactions", async ({ page }, testInfo) => {
+    await page.goto("/transactions");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await expectScreenshot(page, testInfo, "sample-transactions");
   });
 });
 
