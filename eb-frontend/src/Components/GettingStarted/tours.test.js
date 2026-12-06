@@ -8,7 +8,7 @@ vi.mock("./starterSets", () => ({
 }));
 const { addStarterEnvelopes, removeUntouchedStarter } = await import("./starterSets");
 const { NEXT_STEPS, STEPS } = await import("./gettingStartedSteps");
-const { hasTour, tourStops } = await import("./tours");
+const { hasTour, tourSample, tourStops } = await import("./tours");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -28,18 +28,18 @@ const PAGE_STEPS = {
   gotPaid: ["menu-envelope-transfer"],
   transactions: ["menu-transactions"],
   theme: ["menu-settings", "settings-display"],
-  netWorth: ["menu-net-worth"],
-  portfolio: ["menu-settings", "settings-accounts"],
   invite: ["menu-settings", "settings-users"],
   updates: ["menu-settings", "settings-display"],
 };
+// The demos on the sample budget, and the page each starts on
+const DEMOS = { netWorth: "/networth", portfolio: "/portfolio" };
 const ALL_SCREENS = [DESKTOP, PHONE, { ...DESKTOP, listView: true }, { ...PHONE, listView: false }];
 const NEW_BUDGET = { hasAccount: true, hasBalance: true, hasPay: true, hasEnvelopes: false, hasBudgets: false };
 const BUDGET = "/settings/budget";
 
 // A choice's button, run as tour.js runs it
 async function choose(stop, label) {
-  const tour = { next: vi.fn(), end: vi.fn(), start: vi.fn() };
+  const tour = { next: vi.fn(), end: vi.fn(), start: vi.fn(), leaveSample: vi.fn() };
   const revalidate = vi.fn();
   await stop.choices.find((choice) => choice.label === label).onChoose({ tour, revalidate });
   return { tour, revalidate };
@@ -48,7 +48,7 @@ async function choose(stop, label) {
 test("every step of the checklist has a tour, and only those", () => {
   const ids = [...STEPS, ...NEXT_STEPS].map((step) => step.id);
   expect(ids.every(hasTour)).toBe(true);
-  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), "install"].sort());
+  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "install"].sort());
 });
 
 test("the accounts tour on a wide screen goes through the menu and Settings' list", () => {
@@ -135,8 +135,7 @@ test("on its page, a tour leaves out the stops that get there", () => {
     gotPaid: "/envelope-transfer",
     transactions: "/transactions",
     theme: "/settings/display",
-    netWorth: "/networth",
-    portfolio: "/settings/accounts",
+    netWorthSetUp: "/networth",
     invite: "/settings/users",
     updates: "/settings/display",
   };
@@ -273,14 +272,7 @@ test("the invite tour shows what the link opens and says it gives them their own
   expect(stops[1].opens).toBe(true);
 });
 
-test("the net worth tour shows Items, then Add entry", () => {
-  expect(titles(tourStops("netWorth", { ...DESKTOP, pathname: "/networth" }))).toEqual(["Items", "Add entry"]);
-});
-
-test("the portfolio and updates tours end on their one control", () => {
-  expect(elements(tourStops("portfolio", { ...DESKTOP, pathname: "/settings/accounts" }))).toEqual([
-    '[data-tour="add-account"]',
-  ]);
+test("the updates tour ends on its one control", () => {
   expect(elements(tourStops("updates", { ...DESKTOP, pathname: "/settings/display" }))).toEqual([
     '[data-tour="auto-update"]',
   ]);
@@ -332,8 +324,90 @@ test("the accounts tour's links: two on a wide screen, three on a phone", () => 
     expect(tourStops("accounts", screen).filter((stop) => stop.goes)).toHaveLength(screen.menuIsDrawer ? 3 : 2);
 });
 
-test("Items can't be tapped", () => {
-  expect(tourStops("netWorth", { ...DESKTOP, pathname: "/networth" })[0].disableActiveInteraction).toBe(true);
+test("the demos run on the sample budget, at their page; no other tour does", () => {
+  for (const [stepId, path] of Object.entries({ ...DEMOS, around: "/" })) expect(tourSample(stepId)).toBe(path);
+  for (const stepId of [...Object.keys(PAGE_STEPS), "install", "netWorthSetUp", "portfolioSetUp"])
+    expect(tourSample(stepId)).toBeNull();
+});
+
+test("a demo has no way to its page: it opens there", () => {
+  for (const [stepId, pathname] of Object.entries({ ...DEMOS, around: "/" }))
+    for (const screen of ALL_SCREENS)
+      expect(tourStops(stepId, { ...screen, pathname })[0].goes).toBeUndefined();
+});
+
+test("the look around goes from the Dashboard to Transactions and Envelope Transfer, and ends on Leave", () => {
+  expect(elements(tourStops("around", DESKTOP))).toEqual([
+    '[data-tour="sample-banner"]',
+    '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
+    '[data-tour="menu-transactions"]',
+    '[data-tour="transactions-table"]',
+    '[data-tour="menu-envelope-transfer"]',
+    '[data-tour="got-paid"]',
+    '[data-tour="sample-banner"]',
+  ]);
+  // On a phone, the menu button before each page
+  expect(elements(tourStops("around", PHONE)).filter((element) => element === '[data-tour="menu"]')).toHaveLength(2);
+  expect(text(tourStops("around", DESKTOP).at(-1))).toContain("Leave");
+});
+
+test("the Net Worth demo ends on a choice: set up mine, or maybe later", async () => {
+  const stops = tourStops("netWorth", { ...DESKTOP, pathname: "/networth" });
+  expect(titles(stops)).toEqual(["Net worth", "Month by month", "Entries", "Track yours?"]);
+  const last = stops.at(-1);
+  expect(last.disableActiveInteraction).toBe(true);
+  expect(last.choices.map((choice) => choice.label)).toEqual(["Maybe later", "Show me how to add mine"]);
+  expect((await choose(last, "Show me how to add mine")).tour.leaveSample).toHaveBeenCalledWith("/networth", "netWorthSetUp");
+  expect((await choose(last, "Maybe later")).tour.leaveSample).toHaveBeenCalledWith("/");
+});
+
+test("the Portfolio demo ends on the same choice, setting up in Settings > Accounts", async () => {
+  const stops = tourStops("portfolio", { ...DESKTOP, pathname: "/portfolio" });
+  expect(elements(stops)).toEqual([
+    '[data-tour="portfolio-figures"]',
+    '[data-tour="portfolio-chart"]',
+    '[data-tour="portfolio-details"]',
+    '[data-tour="portfolio-activity"]',
+  ]);
+  const last = stops.at(-1);
+  expect(last.choices.map((choice) => choice.label)).toEqual(["Maybe later", "Show me how to add mine"]);
+  expect((await choose(last, "Show me how to add mine")).tour.leaveSample).toHaveBeenCalledWith(
+    "/settings/accounts",
+    "portfolioSetUp",
+  );
+  expect((await choose(last, "Maybe later")).tour.leaveSample).toHaveBeenCalledWith("/");
+});
+
+test("setting up Net Worth: items explained (not tappable), then it waits for the first entry", () => {
+  for (const screen of ALL_SCREENS) {
+    const stops = tourStops("netWorthSetUp", { ...screen, pathname: "/networth" });
+    expect(stops[0].element).toBe('[data-tour="net-worth-items"]');
+    expect(stops[0].disableActiveInteraction).toBe(true);
+    const waiting = stops.filter((stop) => stop.waitsFor);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0].waitsFor({ progress: { hasNetWorth: false } })).toBe(false);
+    expect(waiting[0].waitsFor({ progress: { hasNetWorth: true } })).toBe(true);
+    expect(waiting[0].element).toBe(screen.listView ? '[data-tour="net-worth-add"]' : '[data-tour="net-worth-table"]');
+    expect(text(waiting[0])).toContain(screen.listView ? "tap Save" : "press Enter");
+  }
+});
+
+test("setting up the Portfolio waits for the investment account, then goes to the Portfolio", () => {
+  const desktop = tourStops("portfolioSetUp", { ...DESKTOP, pathname: "/settings/accounts" });
+  expect(elements(desktop)).toEqual([
+    '[data-tour="accounts-table"]',
+    '[data-tour="menu-portfolio"]',
+    '[data-tour="portfolio-activity"]',
+  ]);
+  expect(desktop[0].waitsFor({ progress: { hasPortfolio: false } })).toBe(false);
+  expect(desktop[0].waitsFor({ progress: { hasPortfolio: true } })).toBe(true);
+  expect(desktop[1].popover.description).toBe("Every page is in the menu on the left. Tap Portfolio, the rising line.");
+  expect(elements(tourStops("portfolioSetUp", { ...PHONE, pathname: "/settings/accounts" }))).toEqual([
+    '[data-tour="add-account"]',
+    '[data-tour="menu"]',
+    '[data-tour="menu-portfolio"]',
+    '[data-tour="portfolio-activity"]',
+  ]);
 });
 
 test("an unknown step is refused", () => {

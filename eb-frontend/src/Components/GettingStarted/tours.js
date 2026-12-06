@@ -2,10 +2,14 @@
 // docs/plans/getting-started-round-2.md): for each checklist step, the stops
 // that show how to get to its page (the menu, then a Settings section) and
 // what to do there. A set-up tour does it with the user: it waits while they
-// type their first account, their pay, an envelope, a transaction. tour.js
-// turns the stops into a driver.js tour, and the tests read them. Pure, but
-// for the envelopes tour's choices, which add and take out the starter
-// envelopes (starterSets.js).
+// type their first account, their pay, an envelope, a transaction. A demo
+// (`sample`: the page it starts on) runs on the sample budget
+// (SampleBudget/), tour.js reloading into it first: the welcome's look
+// around, and Net Worth and the Portfolio, which end by offering their
+// set-up tours (`netWorthSetUp`, `portfolioSetUp`, after leaving the sample).
+// tour.js turns the stops into a driver.js tour, and the tests read them.
+// Pure, but for the envelopes tour's choices, which add and take out the
+// starter envelopes (starterSets.js).
 //
 // A stop is a driver.js step: `element` is a CSS selector, a `data-tour`
 // attribute, MUI's own `data-field` on a column header, or a cell of a
@@ -30,7 +34,9 @@
 //          last is the main one). `onChoose({ tour, revalidate })` decides
 //          what follows: `tour.next()` moves on (or finishes), `tour.end()`
 //          ends the tour (not as done), `tour.start(stepId)` starts that
-//          step's tour; `revalidate()` reads the loaders again after a save.
+//          step's tour, `tour.leaveSample(path, stepId)` leaves the sample
+//          budget for that page and starts that step's tour there (none
+//          without one); `revalidate()` reads the loaders again after a save.
 //          The buttons wait while it runs
 //   fallback  a selector used when `element` isn't on the page (list view's
 //          first card on an empty list: the page's Add button instead)
@@ -114,6 +120,12 @@ const NET_WORTH = {
   path: "/networth",
   icon: "the stacked bars",
 };
+const PORTFOLIO = {
+  name: "Portfolio",
+  tour: "portfolio",
+  path: "/portfolio",
+  icon: "the rising line",
+};
 
 // Settings sections (the titles and groups of Pages/Settings/sections.jsx)
 const ACCOUNTS_PAGE = {
@@ -143,6 +155,8 @@ const BUDGET_TABLE = '[data-tour="budget-table"]';
 const FIRST_BUDGET_CELL =
   '[data-tour="budget-table"] .MuiDataGrid-row:not(.tint-heading) [role="gridcell"][data-field="categoryBudgetFormula"]';
 const TO_ALLOCATE = '[data-tour="to-allocate"]';
+// The sample budget's banner (SampleBudget/SampleBanner.jsx), with Leave
+const SAMPLE_BANNER = '[data-tour="sample-banner"]';
 
 // The install tour has no page: its one popover sits where the browser shows
 // its own install UI, which a tour can't highlight, and shows at the same time
@@ -455,31 +469,181 @@ const TOURS = {
       ];
     },
   },
-  netWorth: {
-    page: { menu: NET_WORTH, name: "Net Worth" },
-    stops: () => [
-      stop('[data-tour="net-worth-items"]', "Items", "First list what you own and owe here.", "bottom", {
-        // Its dialog would open under the tour's overlay: Next moves on
-        disableActiveInteraction: true,
-      }),
+  // Demos on the sample budget (`sample`: the page it opens at; tour.js
+  // reloads into the sample first). A look around, from the welcome
+  around: {
+    sample: "/",
+    stops: ({ menuIsDrawer, listView }) => [
       stop(
-        '[data-tour="net-worth-add"]',
-        "Add entry",
-        "Then each month, add an entry with their values.",
+        SAMPLE_BANNER,
+        "A look around 👀",
+        "This is a sample household's budget: a year of paydays, bills and groceries. Tap around and try things. Nothing here is saved.",
         "bottom",
-        { opens: true },
+      ),
+      // The first envelope (after Available to Budget, ID 1, and its group's
+      // heading): the whole table is taller than the window, and driver.js
+      // would scroll to its middle, past the column headings
+      stop(
+        '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
+        "Every envelope",
+        listView
+          ? "Each card is an envelope: what's left to spend in it on the right (red if it went over), and this month's spending under its name."
+          : "Each row is an envelope. Balance is what's left to spend in it, and Activity is this month's spending. Red means it went over.",
+        "bottom",
+      ),
+      ...goTo({ menu: TRANSACTIONS, name: "Transactions" }, { menuIsDrawer, pathname: "/" }),
+      stop(
+        '[data-tour="transactions-table"]',
+        "Every dollar in and out",
+        "Newest first, each one out of an envelope (or into one). The tinted ones are still pending at the bank.",
+        listView ? "bottom" : "right",
+      ),
+      ...goTo({ menu: ENVELOPE_TRANSFER, name: "Envelope Transfer" }, { menuIsDrawer, pathname: "/transactions" }),
+      stop(
+        '[data-tour="got-paid"]',
+        "Payday 💸",
+        "On payday, Got Paid hands every envelope its share of the pay. Go on, tap it: nothing here is saved.",
+        "bottom",
+      ),
+      stop(
+        SAMPLE_BANNER,
+        "Ready for yours?",
+        "That's the tour! Leave takes you back to your own budget, where Getting started walks you through setting it up, a step at a time.",
+        "bottom",
       ),
     ],
   },
+  // Net Worth on the sample, then setting up yours (or not)
+  netWorth: {
+    sample: "/networth",
+    stops: ({ listView }) => [
+      stop(
+        '[data-tour="net-worth-figures"]',
+        "Net worth",
+        "Everything you own, less everything you owe. This household has its bank accounts, an RRSP and a car, and still owes on the car loan.",
+        "bottom",
+      ),
+      stop(
+        '[data-tour="net-worth-chart"]',
+        "Month by month",
+        "A bar for each thing, every month: what you own above the line, what you owe below it, and the line is your net worth. Drag across the chart to see how much it changed.",
+        "bottom",
+      ),
+      stop(
+        '[data-tour="net-worth-table"]',
+        "Entries",
+        "Bank accounts count by themselves. For the rest, an entry now and then says what it's worth that day.",
+        listView ? "bottom" : "right",
+      ),
+      stop(
+        '[data-tour="net-worth-add"]',
+        "Track yours?",
+        "It takes a minute: add what you own and owe, with what each is worth today.",
+        "bottom",
+        {
+          // A sample entry isn't saved: the choices decide
+          disableActiveInteraction: true,
+          choices: [
+            { label: "Maybe later", onChoose: ({ tour }) => tour.leaveSample("/") },
+            {
+              label: "Show me how to add mine",
+              onChoose: ({ tour }) => tour.leaveSample(NET_WORTH.path, "netWorthSetUp"),
+            },
+          ],
+        },
+      ),
+    ],
+  },
+  // Your first Net Worth entry, after the demo, on your own Net Worth page
+  netWorthSetUp: {
+    page: { menu: NET_WORTH, name: "Net Worth" },
+    stops: ({ listView }) => [
+      stop(
+        '[data-tour="net-worth-items"]',
+        "What you own and owe",
+        "Each thing is an item: a house or an RRSP is an asset, a mortgage or a car loan a liability. You can make one as you add its first entry.",
+        "bottom",
+        // Its dialog would open under the tour's overlay: Next moves on
+        { disableActiveInteraction: true },
+      ),
+      stop(
+        listView ? '[data-tour="net-worth-add"]' : '[data-tour="net-worth-table"]',
+        "Add your first entry",
+        listView
+          ? "Tap +, type what it's worth today, and under Item type its name (say, RRSP) and pick it as an asset. Then tap Save."
+          : "Choose Add entry and type what it's worth today in Amount. Under Item, type its name (say, RRSP) and pick it as an asset, then press Enter.",
+        listView ? "bottom" : "right",
+        { waitsFor: ({ progress }) => Boolean(progress?.hasNetWorth) },
+      ),
+      stop(
+        '[data-tour="net-worth-chart"]',
+        "On the chart 🎉",
+        "There it is. Add the rest the same way, and a new entry every month or so, and watch the line climb.",
+        "bottom",
+      ),
+    ],
+  },
+  // The Portfolio on the sample, then setting up yours (or not)
   portfolio: {
-    page: ACCOUNTS_PAGE,
+    sample: "/portfolio",
     stops: () => [
       stop(
-        '[data-tour="add-account"]',
-        "Add Account",
-        "Add an investment account and turn on Investment. Portfolio then shows in the menu.",
+        '[data-tour="portfolio-figures"]',
+        "Your investments",
+        "This sample TFSA holds two funds, XEQT and VFV. Up here: what it's worth now, today's change, and the gain so far.",
         "bottom",
-        { opens: true },
+      ),
+      stop(
+        '[data-tour="portfolio-chart"]',
+        "Its value over time",
+        "Every buy, sale and dividend, valued at each day's price. Show it by account or by holding, over any range.",
+        "bottom",
+      ),
+      stop(
+        '[data-tour="portfolio-details"]',
+        "Holdings and activity",
+        "Each holding with its gain (a name opens its own chart), and under Activity every deposit, buy and dividend.",
+        "top",
+      ),
+      stop(
+        '[data-tour="portfolio-activity"]',
+        "Track yours?",
+        "Add your investment account and what you bought, and the prices fill in by themselves every day.",
+        "top",
+        {
+          // Nothing new is saved in the sample: the choices decide
+          disableActiveInteraction: true,
+          choices: [
+            { label: "Maybe later", onChoose: ({ tour }) => tour.leaveSample("/") },
+            {
+              label: "Show me how to add mine",
+              onChoose: ({ tour }) => tour.leaveSample(`/settings/${ACCOUNTS_PAGE.section.path}`, "portfolioSetUp"),
+            },
+          ],
+        },
+      ),
+    ],
+  },
+  // Your investment account, after the demo, in Settings > Accounts; then
+  // the Portfolio, which shows in the menu once it exists
+  portfolioSetUp: {
+    page: ACCOUNTS_PAGE,
+    stops: ({ menuIsDrawer, listView }) => [
+      stop(
+        listView ? '[data-tour="add-account"]' : '[data-tour="accounts-table"]',
+        "Add your investment account",
+        listView
+          ? "Tap +, name it (say, TFSA), turn on Investment and tap Save."
+          : "Choose Add Account and name it (say, TFSA). Tick Investment, then press Enter.",
+        listView ? "bottom" : "right",
+        { waitsFor: ({ progress }) => Boolean(progress?.hasPortfolio) },
+      ),
+      ...goTo({ menu: PORTFOLIO, name: "Portfolio" }, { menuIsDrawer, pathname: "/settings/accounts" }),
+      stop(
+        '[data-tour="portfolio-activity"]',
+        "What you bought",
+        "Open Activity and choose Add activity for each deposit, buy or sale. The prices fill in by themselves every day. 📈",
+        "bottom",
       ),
     ],
   },
@@ -525,10 +689,15 @@ const TOURS = {
 /** Whether a step has a tour */
 export const hasTour = (stepId) => stepId in TOURS;
 
+/** The page of the sample budget a step's tour runs on (a demo), or null */
+export const tourSample = (stepId) => TOURS[stepId]?.sample ?? null;
+
 /**
  * The stops of a step's tour.
  *
- * @param {string} stepId - a checklist step's ID (gettingStartedSteps.js)
+ * @param {string} stepId - a checklist step's ID (gettingStartedSteps.js), or one of
+ *   the tours reached another way: `around` (the welcome), `netWorthSetUp`
+ *   and `portfolioSetUp` (after their demos)
  * @param {object} screen
  * @param {boolean} screen.menuIsDrawer - the window is below `sm`, where the
  *   menu is a drawer that the top bar's button opens
