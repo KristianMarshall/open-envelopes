@@ -1,20 +1,34 @@
-// The getting-started tours as data (plan: docs/features/getting-started-tour.md):
-// for each checklist step, the stops that show how to get to its page (the
-// menu, then a Settings section) and where to look on it. Pure: tour.js
-// turns the stops into a driver.js tour, and the tests read them.
+// The getting-started tours as data (plans: docs/features/getting-started-tour.md,
+// docs/plans/getting-started-round-2.md): for each checklist step, the stops
+// that show how to get to its page (the menu, then a Settings section) and
+// where to look on it. Pure: tour.js turns the stops into a driver.js tour,
+// and the tests read them.
 //
 // A stop is a driver.js step: `element` is a CSS selector, always a
 // `data-tour` attribute or MUI's own `data-field` on a column header, and
 // `popover` its title and text. Ours on top:
 //   goes   a link: Next taps it for the user, and tapping it moves on too
 //   opens  the element opens something over the page (a dialog, a new row):
-//          it is the tour's last stop, and tapping it ends the tour, so the
-//          dialog isn't under the tour's overlay
+//          it is the tour's last stop, and tapping it ends the tour
+//   waitsFor  the user's turn: `({ progress }) => boolean`, where `progress`
+//          is the main loader's `setupProgress` (GET /api/setup-progress).
+//          The stop shows "Your turn" and pulses its element, which stays
+//          usable (dialogs and their menus open above the tour, which steps
+//          aside meanwhile); Next makes way for Skip this bit. It is checked
+//          when the stop shows, after every save (the loader reads the
+//          progress again) and when the page changes, so it may look at the
+//          page too; once true, a tick, and the tour moves on by itself (or
+//          finishes, on the last stop). A stop whose condition already holds
+//          moves on at once
+//   choices  `[{ label, onChoose }]`: buttons in place of Next and Done (the
+//          last is the main one). `onChoose({ tour })` decides what follows:
+//          `tour.next()` moves on (or finishes), `tour.end()` ends the tour
+//          (not as done), `tour.start(stepId)` starts that step's tour
 //   fallback  a selector used when `element` isn't on the page (list view's
 //          first card on an empty list: the page's Add button instead)
 //   disableActiveInteraction  (driver.js's own) the element can't be tapped
-//   installs  the popover's Done reads Install and shows the browser's own
-//          install prompt (tour.js)
+//   installs  the browser's own install prompt shows with the popover, which
+//          says what to choose in it (tour.js); Done only closes the popover
 
 // One stop: the element, the popover's title and text, the side it sits on,
 // and our marks (above)
@@ -115,7 +129,8 @@ const DISPLAY_PAGE = {
 };
 
 // The install tour has no page: its one popover sits where the browser shows
-// its own install UI, which a tour can't highlight. tour.js puts a 1px anchor
+// its own install UI, which a tour can't highlight, and shows at the same time
+// as the browser's install prompt (tour.js). tour.js puts a 1px anchor
 // at each spot (`data-tour` below). The texts follow Chrome's wording and are
 // easy to change here. Desktop: Chrome's "Install app" box at the top centre
 // just under the address bar, and the install icon at the right end of the
@@ -126,12 +141,12 @@ const INSTALL = {
   desktop: {
     anchor: '[data-tour="browser-top"]',
     side: "bottom",
-    text: "Choose Install here, then Install in the box Chrome shows at the top of the window. Later, the install icon at the right end of the address bar does the same.",
+    text: "Chrome is asking now: choose Install in its box at the top of the window. Later, the install icon at the right end of the address bar does the same.",
   },
   phone: {
     anchor: '[data-tour="browser-bottom"]',
     side: "top",
-    text: "Choose Install here, then Install in the sheet that slides up from the bottom.",
+    text: "Chrome is asking now: choose Install in the sheet that slid up from the bottom.",
   },
   // The browser has no install prompt to show (it was used, or the browser
   // offers none): point at its menu instead
@@ -147,6 +162,8 @@ const INSTALL = {
 const TOURS = {
   accounts: {
     page: ACCOUNTS_PAGE,
+    // Ends with the user adding their first account with a balance: in the
+    // grid's new row on a wide page, in the account dialog in list view
     stops: ({ listView }) => [
       stop(
         '[data-tour="accounts-table"]',
@@ -155,15 +172,7 @@ const TOURS = {
         listView ? "bottom" : "right",
       ),
       ...(listView
-        ? [
-            stop(
-              '[data-tour="card"]',
-              "An account",
-              "Tap an account to give it today's balance, or Add Account to make one.",
-              "bottom",
-              { opens: true, fallback: '[data-tour="add-account"]' },
-            ),
-          ]
+        ? []
         : [
             stop(
               '[role="columnheader"][data-field="startingBalance"]',
@@ -171,14 +180,22 @@ const TOURS = {
               "Type each account's balance today. That money goes to Available to Budget.",
               "bottom",
             ),
-            stop(
-              '[data-tour="add-account"]',
-              "Add Account",
-              "Add any account the list doesn't have yet.",
-              "bottom",
-              { opens: true },
-            ),
           ]),
+      stop(
+        '[data-tour="accounts-table"]',
+        "Add your first account",
+        listView
+          ? "Tap + (Add Account), type its name and today's balance, and tap Save."
+          : "Choose Add Account, type its name and today's balance, and press Enter.",
+        listView ? "bottom" : "right",
+        { waitsFor: ({ progress }) => Boolean(progress?.hasBalance) },
+      ),
+      stop(
+        '[data-tour="accounts-table"]',
+        "All set 🎉",
+        "Your first account is in, and its balance is in Available to Budget. Add the rest the same way.",
+        listView ? "bottom" : "right",
+      ),
     ],
   },
   pay: {

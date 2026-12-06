@@ -33,24 +33,40 @@ test("the accounts tour on a wide screen goes through the menu and Settings' lis
     '[data-tour="settings-accounts"]',
     '[data-tour="accounts-table"]',
     '[role="columnheader"][data-field="startingBalance"]',
-    '[data-tour="add-account"]',
+    '[data-tour="accounts-table"]',
+    '[data-tour="accounts-table"]',
   ]);
 });
 
-test("on a phone the menu button comes first, and the stops are the cards'", () => {
+test("on a phone the menu button comes first, and there's no column to show", () => {
   expect(elements(tourStops("accounts", PHONE))).toEqual([
     '[data-tour="menu"]',
     '[data-tour="menu-settings"]',
     '[data-tour="settings-accounts"]',
     '[data-tour="accounts-table"]',
-    '[data-tour="card"]',
+    '[data-tour="accounts-table"]',
+    '[data-tour="accounts-table"]',
   ]);
 });
 
-test("a narrow page beside a docked menu (the assistant open) gets the cards", () => {
+test("the accounts tour waits for the first account with a balance, then says it's done", () => {
+  for (const screen of ALL_SCREENS) {
+    const stops = tourStops("accounts", { ...screen, pathname: "/settings/accounts" });
+    const waiting = stops.at(-2);
+    expect(waiting.popover.title).toBe("Add your first account");
+    expect(waiting.waitsFor({ progress: null })).toBe(false);
+    expect(waiting.waitsFor({ progress: { hasAccount: true, hasBalance: false } })).toBe(false);
+    expect(waiting.waitsFor({ progress: { hasAccount: true, hasBalance: true } })).toBe(true);
+    expect(stops.at(-1).popover.title).toBe("All set 🎉");
+    expect(stops.filter((stop) => stop.waitsFor)).toHaveLength(1);
+  }
+});
+
+test("a narrow page beside a docked menu (the assistant open) says to tap Save in the dialog", () => {
   const stops = tourStops("accounts", { ...DESKTOP, listView: true });
   expect(elements(stops)[0]).toBe('[data-tour="menu-settings"]');
-  expect(elements(stops).at(-1)).toBe('[data-tour="card"]');
+  expect(stops.at(-2).popover.description).toContain("tap Save");
+  expect(tourStops("accounts", DESKTOP).at(-2).popover.description).toContain("press Enter");
 });
 
 test("already on the page, the stops that get there are left out", () => {
@@ -165,6 +181,8 @@ test("the install tour is one stop at the browser's own UI, and Done installs on
 });
 
 test("every stop has a target and text, links go on, and a stop that opens something is the last", () => {
+  // A waiting stop's or a choice's buttons replace Next, so it has none of the others' marks
+  const marks = ["goes", "opens", "waitsFor", "choices", "installs"];
   for (const stepId of [...STEPS, ...NEXT_STEPS].map((step) => step.id))
     for (const screen of ALL_SCREENS)
       for (const pathname of ["/", "/settings", "/settings/accounts"]) {
@@ -172,6 +190,7 @@ test("every stop has a target and text, links go on, and a stop that opens somet
         expect(stops.length).toBeGreaterThan(0);
         stops.forEach((stop, index) => {
           if (stop.opens) expect(index).toBe(stops.length - 1);
+          expect(marks.filter((mark) => stop[mark]).length).toBeLessThanOrEqual(1);
           expect(stop.element).toMatch(/^(\[data-tour="[a-z-]+"\]|\[role="columnheader"\]\[data-field="\w+"\])$/);
           expect(stop.popover.title).toBeTruthy();
           expect(stop.popover.description).toBeTruthy();
@@ -185,9 +204,7 @@ test("the accounts tour's links: two on a wide screen, three on a phone", () => 
     expect(tourStops("accounts", screen).filter((stop) => stop.goes)).toHaveLength(screen.menuIsDrawer ? 3 : 2);
 });
 
-test("list view's card stops fall back to the page's Add button, and Items can't be tapped", () => {
-  const accounts = tourStops("accounts", { ...PHONE, pathname: "/settings/accounts" }).at(-1);
-  expect(accounts.fallback).toBe('[data-tour="add-account"]');
+test("list view's card stop falls back to the page's Add button, and Items can't be tapped", () => {
   const envelopes = tourStops("envelopes", { ...PHONE, pathname: "/settings/budget" }).at(-1);
   expect(envelopes.fallback).toBe('[data-tour="add-envelope"]');
   expect(tourStops("netWorth", { ...DESKTOP, pathname: "/networth" })[0].disableActiveInteraction).toBe(true);
