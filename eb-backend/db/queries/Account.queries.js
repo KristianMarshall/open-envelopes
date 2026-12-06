@@ -9,7 +9,6 @@ const {
   transactionWrapper,
 } = require("../db");
 const { DateTime } = require("luxon");
-const { starterAccountBodies } = require("../../utils/starterBudget");
 
 const accountTableName = "account";
 
@@ -287,45 +286,6 @@ async function createAccount(body, triggeringSessionID) {
   return result;
 }
 
-/**
- * Adds the starter accounts (utils/starterBudget.js) as `POST /api/account`
- * would, all in one transaction. Only into a budget with no account (an
- * ended one doesn't count).
- *
- * @param {string} today - the user's local date (`localToday`), their start
- * @returns {Promise<object[]>} the accounts as saved
- * @throws {ApiError} 400 when the budget already has an account
- */
-async function createStarterAccounts(today, triggeringSessionID) {
-  const accounts = starterAccountBodies(today).map(validateAccountPost);
-  let saved;
-  await transactionWrapper(async (connection) => {
-    const [{ found }] = await querySql(
-      `SELECT EXISTS (
-         SELECT 1 FROM ${accountTableName} WHERE endTransactionID IS NULL
-       ) AS found;`,
-      [],
-      connection
-    );
-    if (found) throw new ApiError(400, "The budget already has accounts.");
-    const ids = [];
-    for (const account of accounts) {
-      const { insertId } = await insertAccount(
-        account,
-        triggeringSessionID,
-        connection
-      );
-      ids.push(insertId);
-    }
-    saved = await querySql(
-      `SELECT * FROM ${accountTableName} WHERE accountID IN (?) ORDER BY accountID;`,
-      [ids],
-      connection
-    );
-  });
-  return saved;
-}
-
 // What the PATCH route calls: only whitelisted, validated fields get through
 async function updateAccount(body, triggeringSessionID) {
   const account = validateAccountPatch(body);
@@ -522,7 +482,6 @@ module.exports = {
   getAccountBalance,
   getSettings,
   createAccount,
-  createStarterAccounts,
   updateAccount,
   deleteAccount,
 };

@@ -47,31 +47,34 @@ async function setUserTheme(userID, row) {
   return saved;
 }
 
-// The getting-started checklist's flags: it opened by itself once, and
-// "Hide this" hid it (Show it again in Settings brings it back)
+// The getting-started checklist's flags: it opened by itself once (before the
+// welcome existed), "Hide this" hid it (Show it again in Settings brings it
+// back), and the user has answered the welcome
 const GETTING_STARTED_COLUMNS = {
   userGettingStartedOpened: flag,
   userGettingStartedHidden: flag,
+  userWelcomed: flag,
 };
 
 /** The flag columns of a PATCH /api/user/getting-started body (at least one) */
 function gettingStartedFromBody(body) {
   const row = pickColumns(body, GETTING_STARTED_COLUMNS);
   if (Object.keys(row).length === 0)
-    throw new ApiError(400, "Send userGettingStartedOpened or userGettingStartedHidden.");
+    throw new ApiError(400, "Send userGettingStartedOpened, userGettingStartedHidden or userWelcomed.");
   return row;
 }
 
-/** Saves a user's getting-started flags and answers both, as booleans */
+/** Saves a user's getting-started flags and answers all three, as booleans */
 async function setGettingStarted(userID, row) {
   await querySql("UPDATE user SET ? WHERE userID = ?;", [row, userID]);
   const [saved] = await querySql(
-    "SELECT userGettingStartedOpened, userGettingStartedHidden FROM user WHERE userID = ?;",
+    "SELECT userGettingStartedOpened, userGettingStartedHidden, userWelcomed FROM user WHERE userID = ?;",
     [userID],
   );
   return {
     userGettingStartedOpened: Boolean(saved.userGettingStartedOpened),
     userGettingStartedHidden: Boolean(saved.userGettingStartedHidden),
+    userWelcomed: Boolean(saved.userWelcomed),
   };
 }
 

@@ -20,7 +20,7 @@ router.route("/theme").patch(
   })
 );
 
-// The signed-in user's getting-started flags: opened once, and hidden
+// The signed-in user's getting-started flags: opened once, hidden, welcomed
 router.route("/getting-started").patch(
   asyncHandler(async (req, res) => {
     const row = userTable.gettingStartedFromBody(req.body);
