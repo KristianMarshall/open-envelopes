@@ -51,6 +51,34 @@ small speed-ups. Prefer the plainest code that does the job:
 - When a plan doesn't fit the code, stop and say so instead of working
   around it.
 
+## Easy to use, and fun
+
+It doesn't matter how great a feature is or how useful: if it's hard to use,
+no one will use it. A feature isn't done until a first-time user can find it,
+understand it and enjoy it.
+
+- **First use is the feature.** A new feature comes with how someone meets
+  it: the getting-started checklist, a tour, an empty page that says what to
+  do next. Not a manual.
+- **A tour does one of two things:** it sets something up *with* the user
+  (it waits while they type their first account, then moves on by itself),
+  or it demos the feature on the sample budget and then asks whether they
+  want it now or later. A tour that only points at buttons isn't enough.
+- **Waiting is visible.** When a tour waits for the user, it says so ("Your
+  turn") and moves on by itself when it's done; the user never has to guess
+  why Next is missing.
+- **Don't cover what comes next.** A popover sits beside its target, not
+  over the field the user needs after it (check every stop on the cover,
+  inner and desktop screens).
+- **Tone:** short, warm and a little playful, in the second person; an emoji
+  now and then. Upbeat but never fake or gushing, and never jargon the
+  general public doesn't know (say "their own account", not "their own
+  passkey", outside the passkey settings themselves).
+- **Small delights are welcome** (an animation that crosses a step off, a
+  tick when something saves) when they're quick, respect
+  `prefers-reduced-motion`, and don't slow anyone down. Anything flashier,
+  ask first.
+
 ## Working with agents
 
 The usual way work gets done here: one agent (the orchestrator) talks with

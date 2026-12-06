@@ -17,6 +17,7 @@ Last updated 2026-12-04 (v2.41.0). One place for what is open; the history is in
 
 ## Ideas (not planned)
 
+- **Got Paid when a paycheque comes in:** when a new transaction looks like the pay (into Available to Budget, about the Avg Paycheque), offer Got Paid right there in a small popup, so nobody has to go to Envelope Transfer to press it. From the first full test of the tours (5 Dec 2026).
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
