@@ -5200,6 +5200,41 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     // the refusal), so Available to Budget is always first from the API
   });
 
+  // Typing the pay, then opening Frequency, saves the pay (the field loses
+  // the focus). The fields used to be rebuilt when that save came back, which
+  // closed the list just opened.
+  test("the Frequency list stays open while the pay saves", async ({ page }) => {
+    await openBudgetConfig(page);
+    const pay = page.getByLabel("Avg Paycheque");
+    await expect(pay).toHaveValue("2100");
+
+    // Hold the save until the list is open, as a slow network would
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/category", async (route) => {
+      if (route.request().method() === "PATCH") await held;
+      await route.continue();
+    });
+    await pay.fill("2200");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.getByRole("combobox", { name: "Frequency" }).click();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    const reloaded = waitForApi(page, "GET", "category");
+    release();
+    await saved;
+    await reloaded;
+    // The page renders the reloaded pay a moment after its answer
+    await page.waitForTimeout(500);
+    await expect(list).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await page.unroute("**/api/category");
+    await pay.fill("2100");
+    await saveByClickingAway(page);
+    await expect(pay).toHaveValue("2100");
+  });
+
   test("undo and redo cover every field of an edited envelope", async ({ page }) => {
     await openBudgetConfig(page);
     const before = await envelope(page, 4);
