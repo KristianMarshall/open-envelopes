@@ -16,6 +16,12 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **Escape within a moment of typing in a new grid row throws "No row with
+  id".** The grid's text editor applies typing about 200 ms late (MUI's
+  debounce); an Escape sooner removes the unsaved row first, and the late
+  value then looks for it ("MUI X: No row with id #-1 found"). Found by the
+  round-2 tour agent (2026-12-06) on a new envelope or account row; a person
+  would have to be very quick. Tests pause before Escape, as before Enter.
 - **A grid can log "No row with id" while a row is removed.** MUI X's
   `GridActionsCell` renders once more for a row that was just taken out
   (`MissingRowIdError` from `getRowParams`, logged with `console.error`).
