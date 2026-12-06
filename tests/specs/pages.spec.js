@@ -955,29 +955,35 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       state.progress = { ...state.progress, inviteToured: true };
       return route.fulfill({ json: { inviteToured: true } });
     });
-    // On Users already, so the tour has the one stop
+    // On Users already, so the tour has its two stops: what the link gives,
+    // and what the invited person sees
     await page.goto("/settings/users");
     await optionalFab(page).click();
     await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
-    await expect(stop(page, "Invite someone")).toBeVisible();
+    await expect(stop(page, "Invite someone")).toContainText("gives them their own account");
     await stop(page, "Invite someone").getByRole("button", { name: "Close tour" }).click();
     await expect(stop(page, "Invite someone")).toBeHidden();
     // The checklist is back, with the step still open
     await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
-    await expect(stop(page, "Invite someone")).toBeVisible();
+    await stop(page, "Invite someone").getByRole("button", { name: "Next" }).click();
+    const preview = stop(page, "What they'll see 👀");
+    await expect(preview.getByRole("img", { name: /^The invite page: Join the household's budget/ })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(stop(page, "Invite someone")).toBeHidden();
+    await expect(preview).toBeHidden();
     expect(posts).toBe(0);
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
 
-    // Tapping the highlighted Invite button finishes the tour too, and opens its dialog
+    // Tapping the highlighted Invite button at the last stop finishes the
+    // tour too, and opens its dialog, which says what the link gives
     await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
-    await expect(stop(page, "Invite someone")).toBeVisible();
+    await stop(page, "Invite someone").getByRole("button", { name: "Next" }).click();
+    await expect(preview).toBeVisible();
     await highlighted(page).click();
     await expect.poll(() => posts).toBe(1);
-    await expect(page.getByRole("dialog", { name: "Invite someone" })).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Invite someone" });
+    await expect(dialog).toContainText("The link gives them their own account");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Invite someone" })).toBeHidden();
+    await expect(dialog).toBeHidden();
     // This tab reads the progress again: the step is done
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
 
@@ -985,7 +991,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.reload();
     await optionalFab(page).click();
     await setUpChecklist(page).getByRole("tab", { name: "Invite someone" }).click();
-    await stop(page, "Invite someone").getByRole("button", { name: "Done" }).click();
+    await stop(page, "Invite someone").getByRole("button", { name: "Next" }).click();
+    await preview.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => posts).toBe(2);
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
   });
@@ -1016,15 +1023,18 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(stop(page, "Install the app")).toBeHidden();
   });
 
+  // A budget that has envelopes but no amounts yet: no examples to offer
+  const WITH_OWN_ENVELOPES = { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true, hasEnvelopes: true };
+
   test.describe("the envelopes tour on the cover screen", () => {
     test.use({ viewport: { width: 480, height: 1120 }, reducedMotion: "reduce" });
 
-    test("goes through the menu to To Allocate and the first card; tapping the card opens its dialog", async ({ page }) => {
-      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true });
+    test("goes through the menu to To Allocate and a card, then waits while you add one in its dialog", async ({ page }) => {
+      await answerProgress(page, WITH_OWN_ENVELOPES);
       await page.goto("/");
       await openChecklist(page);
       await checklist(page).getByRole("button", { name: "Show me" }).click();
-      await expect(stop(page, "The menu")).toContainText("1 of 5");
+      await expect(stop(page, "The menu")).toContainText("1 of 7");
       await page.locator('[data-tour="menu"]').click();
       await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-settings");
       await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
@@ -1033,11 +1043,19 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/settings\/budget$/);
       await expect(highlighted(page)).toHaveAttribute("data-tour", "to-allocate");
       await stop(page, "To Allocate in Budget").getByRole("button", { name: "Next" }).click();
-      await expect(stop(page, "An envelope")).toContainText("5 of 5");
+      await expect(stop(page, "An envelope")).toContainText("5 of 7");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "card");
+      await stop(page, "An envelope").getByRole("button", { name: "Next" }).click();
+      // Your turn: + opens the envelope's dialog above the tour
+      const yourTurn = stop(page, "Make one of your own");
+      await expect(yourTurn).toContainText("Your turn");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "add-envelope");
       await highlighted(page).click();
-      await expect(stop(page, "An envelope")).toBeHidden();
-      await expect(page.getByRole("dialog", { name: "Edit envelope" })).toBeVisible();
+      const dialog = page.getByRole("dialog", { name: "Add envelope" });
+      await expect(dialog).toBeVisible();
+      await expect(yourTurn).toBeHidden();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(yourTurn).toBeVisible();
     });
   });
 
@@ -1045,7 +1063,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     test.use({ viewport: { width: 875, height: 971 }, reducedMotion: "reduce" });
 
     test("uses the card stops with the assistant open, and the panel stays open", async ({ page }) => {
-      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true });
+      await answerProgress(page, WITH_OWN_ENVELOPES);
       await page.goto("/");
       await page.getByRole("button", { name: "Open assistant" }).click();
       const panel = page.getByRole("complementary", { name: "Assistant" });
@@ -1058,7 +1076,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/settings\/budget$/);
       await stop(page, "To Allocate in Budget").getByRole("button", { name: "Next" }).click();
       // The panel narrows the page: cards, not a Budget column
-      await expect(stop(page, "An envelope")).toContainText("4 of 4");
+      await expect(stop(page, "An envelope")).toContainText("4 of 6");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "card");
       await expect(panel).toBeVisible();
     });
@@ -1263,6 +1281,175 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
         await expect(choices).toBeHidden();
         await expect(page.locator(".driver-overlay")).toHaveCount(0);
       });
+    });
+  });
+
+  // Round 2's set-up tours: each waits while the user does the step. Saves
+  // are faked with page.route, and the progress then says the step is done
+  test.describe("the set-up tours", () => {
+    test.use({ reducedMotion: "reduce" });
+    // The popover beside a field, not over it
+    const overlaps = (a, b) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    const popoverBox = (page) => page.locator(".driver-popover").boundingBox();
+
+    test("the pay tour waits while you type your pay, and How often stays in view", async ({ page }, testInfo) => {
+      const state = await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS });
+      const sent = [];
+      await page.route("**/api/category", (route) => {
+        if (route.request().method() !== "PATCH") return route.fallback();
+        sent.push(route.request().postDataJSON());
+        state.progress = { ...state.progress, hasPay: true };
+        return route.fulfill({ json: {} });
+      });
+      await page.goto("/settings/budget");
+      await openChecklist(page);
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      const yourTurn = stop(page, "Your pay");
+      await expect(yourTurn).toContainText("Your turn");
+      const frequency = page.locator('[data-tour="frequency"]:visible');
+      expect(overlaps(await popoverBox(page), await frequency.boundingBox())).toBe(false);
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: testInfo.outputPath("tour-pay.png") });
+
+      const pay = page.locator('[data-tour="pay"]:visible input');
+      await pay.fill("2500");
+      // Enter saves it, as leaving the field does
+      await pay.press("Enter");
+      await expect.poll(() => sent).toEqual([expect.objectContaining({ categoryID: 1, categoryBudget: 2500 })]);
+      const howOften = stop(page, "How often");
+      await expect(howOften).toContainText("2 of 3");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "frequency");
+      expect(overlaps(await popoverBox(page), await frequency.boundingBox())).toBe(false);
+      await howOften.getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "Monthly Income")).toContainText("worked out from the two");
+      await stop(page, "Monthly Income").getByRole("button", { name: "Done" }).click();
+      await expect(checklist(page)).toBeVisible();
+    });
+
+    test("the envelopes tour adds the examples, shows a real Budget cell, waits for yours, then starts blank", async ({ page }, testInfo) => {
+      test.slow();
+      const state = await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true });
+      const STARTER = {
+        categoryID: 901,
+        categoryName: "🏠 Rent or Mortgage",
+        catGroupID: 901,
+        categoryBudget: 0,
+        categoryBudgetFormula: null,
+        categoryHidden: false,
+        timeOpID: 2,
+      };
+      const sent = [];
+      // GET category answers the envelopes as saved once, for Start blank
+      let answerEnvelopes = false;
+      await page.route("**/api/category/starter", (route) => {
+        state.progress = { ...state.progress, hasEnvelopes: true };
+        return route.fulfill({
+          json: { groups: [{ catGroupID: 901, catGroupName: "Housing" }], envelopes: [STARTER] },
+        });
+      });
+      await page.route("**/api/category", (route) => {
+        const method = route.request().method();
+        if (method === "GET" && answerEnvelopes) {
+          answerEnvelopes = false;
+          return route.fulfill({ json: [{ ...STARTER, categoryDeleted: 0 }] });
+        }
+        if (method === "GET") return route.fallback();
+        sent.push(`${method} ${JSON.stringify(route.request().postDataJSON())}`);
+        if (method === "POST") state.progress = { ...state.progress, hasBudgets: true };
+        return route.fulfill({ json: { insertId: 9100 } });
+      });
+      await page.route("**/api/category/group", (route) => {
+        if (route.request().method() === "GET") return route.fallback();
+        sent.push(`${route.request().method()} group ${route.request().postDataJSON().catGroupID}`);
+        return route.fulfill({ json: {} });
+      });
+      await page.goto("/settings/budget");
+      await openChecklist(page);
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+
+      // The examples come in on a choice, into the open table
+      const examples = stop(page, "Envelopes");
+      await expect(examples.getByRole("button", { name: /^(Next|Done)$/ })).toHaveCount(0);
+      await examples.getByRole("button", { name: "Add examples ✨" }).click();
+      await expect(page.getByRole("gridcell", { name: "🏠 Rent or Mortgage" })).toBeVisible();
+      await expect(stop(page, "To Allocate in Budget")).toContainText("2 of 6");
+      await stop(page, "To Allocate in Budget").getByRole("button", { name: "Next" }).click();
+      // A real envelope's Budget cell, with a formula in the text
+      const budget = stop(page, "Budget");
+      await expect(budget).toContainText("=INCOME()*0.3");
+      await expect(highlighted(page)).toHaveAttribute("data-field", "categoryBudgetFormula");
+      await expect(highlighted(page)).toHaveAttribute("role", "gridcell");
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: testInfo.outputPath("tour-budget-cell.png") });
+      await budget.getByRole("button", { name: "Next" }).click();
+
+      // Your turn: an envelope with a formula, saved by Enter
+      const yourTurn = stop(page, "Make one of your own");
+      await expect(yourTurn).toContainText("Your turn");
+      await page.getByRole("button", { name: "Add Envelope" }).click();
+      // The new row comes with a name and $0 in Budget: type over them
+      const editing = page.locator(".MuiDataGrid-row--editing");
+      const name = editing.locator('[data-field="categoryName"] input');
+      await expect(name).toBeFocused();
+      await name.fill("💰 Savings");
+      // Budget's editor (a popup) opens as the cell takes the focus
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("dialog", { name: "Budget" }).locator("[contenteditable]")).toBeFocused();
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type("=PAYCHECK()*0.1");
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: testInfo.outputPath("tour-own-envelope.png") });
+      await page.keyboard.press("Enter");
+      await expect
+        .poll(() => sent.find((call) => call.startsWith("POST")))
+        .toContain('"categoryBudgetFormula":"=PAYCHECK()*0.1"');
+      await expect(stop(page, "Watch it move")).toContainText("5 of 6");
+      await stop(page, "Watch it move").getByRole("button", { name: "Next" }).click();
+
+      // Start blank takes the untouched example and its empty group out
+      const keep = stop(page, "Keep the examples?");
+      await expect(keep.getByRole("button", { name: "Keep these examples to fill in" })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: testInfo.outputPath("tour-keep-examples.png") });
+      answerEnvelopes = true;
+      await keep.getByRole("button", { name: "Start blank" }).click();
+      await expect
+        .poll(() => sent.filter((call) => call.startsWith("DELETE")))
+        .toEqual(['DELETE {"id":901,"today":"2022-12-20"}', "DELETE group 901"]);
+      await expect(keep).toBeHidden();
+      await expect(page.getByRole("gridcell", { name: "🏠 Rent or Mortgage" })).toHaveCount(0);
+      await expect(checklist(page)).toBeVisible();
+    });
+
+    test("the Got Paid tour says what's in Available to Budget and waits for Got Paid", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, ...WITH_ENVELOPES, hasPay: true });
+      await page.goto("/envelope-transfer");
+      await openChecklist(page);
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      const yourTurn = stop(page, "Got Paid");
+      await expect(yourTurn).toContainText(/Available to Budget \(\$[\d,]+\.\d\d right now\)/);
+      await expect(yourTurn).toContainText("Your turn");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "got-paid");
+      await yourTurn.getByRole("button", { name: "Skip this bit" }).click();
+      await expect(stop(page, "Envelopes filled 🎉")).toContainText("3 of 3");
+    });
+
+    test("the transactions tour waits for your first transaction", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, ...WITH_ENVELOPES, hasPay: true, hasGotPaid: true });
+      await page.goto("/transactions");
+      await openChecklist(page);
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      // The e2e backend has the assistant on, so it comes first
+      await expect(stop(page, "The assistant")).toContainText("photo or file");
+      await stop(page, "The assistant").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Transactions").getByRole("button", { name: "Next" }).click();
+      const yourTurn = stop(page, "Add your first transaction");
+      await expect(yourTurn).toContainText("-54.20");
+      await expect(yourTurn).toContainText("Your turn");
+      await yourTurn.getByRole("button", { name: "Skip this bit" }).click();
+      await expect(stop(page, "That's one 🎉")).toContainText("4 of 4");
     });
   });
 
@@ -1609,7 +1796,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/settings$/);
       await stop(page, "Display and updates").getByRole("button", { name: "Next" }).click();
       await expect(page).toHaveURL(/\/settings\/display$/);
-      await expect(stop(page, "Make it yours")).toContainText("3 of 3");
+      await expect(stop(page, "Make it yours 🎨")).toContainText("3 of 3");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "colours");
     });
   });

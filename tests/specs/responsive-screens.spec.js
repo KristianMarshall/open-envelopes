@@ -474,6 +474,90 @@ test.describe("dark mode, tour", () => {
   });
 });
 
+// The envelopes tour of a new budget on Budget Config: a real envelope's
+// Budget cell with a formula in the text (a card on a phone), and the choice
+// to keep the examples or start blank at its end. The examples are faked
+// (one envelope in a group of its own); the user's own envelope is skipped.
+test("getting started tour: envelopes", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = { hasAccount: true, hasBalance: true, hasPay: true, hasEnvelopes: false, hasBudgets: false, hasGotPaid: false };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await page.route("**/api/category/starter", (route) => {
+    progress.hasEnvelopes = true;
+    return route.fulfill({
+      json: {
+        groups: [{ catGroupID: 901, catGroupName: "Housing" }],
+        envelopes: [
+          {
+            categoryID: 901,
+            categoryName: "🏠 Rent or Mortgage",
+            catGroupID: 901,
+            categoryBudget: 0,
+            categoryBudgetFormula: null,
+            categoryHidden: false,
+            timeOpID: 2,
+          },
+        ],
+      },
+    });
+  });
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-budget"));
+  await press(page.getByRole("button", { name: "Getting started, 2 of 5 done" }), deviceOf(testInfo));
+  const checklist = page.getByRole("dialog", { name: "Getting started" });
+  await checklistOpened(checklist);
+  await checklist.getByRole("button", { name: "Show me" }).click();
+  await page.getByRole("dialog", { name: "Envelopes", exact: true }).getByRole("button", { name: "Add examples ✨" }).click();
+  await page.getByRole("dialog", { name: "To Allocate in Budget" }).getByRole("button", { name: "Next" }).click();
+  const formula = deviceOf(testInfo).width < LIST_VIEW_BELOW ? "An envelope" : "Budget";
+  await tourPopoverShown(page, formula);
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-tour-formula");
+
+  await page.getByRole("dialog", { name: formula, exact: true }).getByRole("button", { name: "Next" }).click();
+  await page.getByRole("dialog", { name: "Make one of your own" }).getByRole("button", { name: "Skip this bit" }).click();
+  await page.getByRole("dialog", { name: "Watch it move" }).getByRole("button", { name: "Next" }).click();
+  await tourPopoverShown(page, "Keep the examples?");
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-tour-keep-examples");
+  // Leave nothing behind: Keep ends the tour, and nothing was saved
+  await page.getByRole("dialog", { name: "Keep the examples?" }).getByRole("button", { name: "Keep these examples to fill in" }).click();
+});
+
+// The invite tour's second stop on Settings > Users: a small picture of the
+// page the link opens, beside the Invite button
+test("getting started tour: invite", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: true,
+    hasEnvelopes: true,
+    hasBudgets: true,
+    hasGotPaid: true,
+    hasTransactions: true,
+    hasNetWorth: true,
+    hasPortfolio: true,
+    hasHousehold: false,
+    appInstalled: true,
+    inviteToured: false,
+    skipped: [],
+  };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-users"));
+  await press(page.getByRole("button", { name: /^Optional steps, \d of \d done$/ }), deviceOf(testInfo));
+  const checklist = page.getByRole("dialog", { name: /^You're set up/ });
+  await checklistOpened(checklist);
+  await checklist.getByRole("tab", { name: "Invite someone" }).click();
+  await page.getByRole("dialog", { name: "Invite someone", exact: true }).getByRole("button", { name: "Next" }).click();
+  await tourPopoverShown(page, "What they'll see 👀");
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-tour-invite");
+  await page.keyboard.press("Escape");
+});
+
 // The checklist once set up, opened from its button (the seed's set-up
 // budget has every optional step done or skipped, so the progress is
 // answered: Net Worth done, the invite crossed off, the colours step open)

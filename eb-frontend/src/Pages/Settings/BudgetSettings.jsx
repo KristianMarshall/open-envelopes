@@ -878,6 +878,8 @@ export function BudgetSettings() {
             showToolbar
             slots={{ toolbar: TableToolbar }}
             slotProps={{
+              // The getting-started envelopes tour points at the table
+              root: { "data-tour": "budget-table" },
               toolbar: isListView
                 ? {
                     addCategoryToFirstGroup: () => setEnvelopeDialogRow(null),

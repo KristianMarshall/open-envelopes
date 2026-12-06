@@ -44,18 +44,20 @@ const subscribe = (listener) => {
 /** Whether a tour is running (it re-renders the caller when one starts or ends) */
 export const useTourActive = () => useSyncExternalStore(subscribe, () => current !== null);
 
-// The main loader's setup progress (GET /api/setup-progress), and the
-// waiting stop's check while one shows
-let progress = null;
+// What the stops read (TourStyles.jsx hands it over): `progress`, the main
+// loader's setup progress (GET /api/setup-progress), and `available`,
+// Available to Budget's balance as shown (null off the pages that have it).
+// And the waiting stop's check while one shows
+let context = { progress: null, available: null };
 let recheck = null;
 
 /**
- * Hands the tours the main loader's `setupProgress` (TourStyles.jsx does,
- * whenever the loader reads it again: after every save and SSE burst). A
- * waiting stop checks its condition again.
+ * Hands the tours what their stops read (TourStyles.jsx does, whenever the
+ * loaders read it again: after every save and SSE burst). A waiting stop
+ * checks its condition again.
  */
-export function setTourProgress(next) {
-  progress = next;
+export function setTourContext(next) {
+  context = next;
   recheck?.();
 }
 
@@ -73,7 +75,7 @@ function waitFor(waitsFor, tour, signal) {
   };
   const check = () => {
     timer = undefined;
-    if (signal.aborted || !waitsFor({ progress })) return;
+    if (signal.aborted || !waitsFor(context)) return;
     stop();
     tour.updatePopover({ instruction: "Nice one" });
     tour.advance();
@@ -104,18 +106,19 @@ function footerButton(label, className, onClick) {
 // `advanceOn` runs the step's `onNextClick`, so it can't be both. The
 // listener goes on in `onHighlightStarted`, which has the step's abort
 // signal: `onHighlighted` waits for the highlight's animation.) A stop
-// that opens something ends the tour when tapped. `startStep` starts another
-// step's tour, for a choice.
-function toStep({ goes, opens, installs, fallback, waitsFor, choices, ...step }, startStep) {
+// that opens something ends the tour when tapped. `actions` are what a
+// choice may do besides moving on: `startStep` starts another step's tour,
+// `revalidate` reads the loaders again.
+function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...step }, actions) {
   // The element is looked up when the stop is shown
   if (fallback)
-    return toStep(
+    return markedStep(
       {
         ...step,
         element: () => document.querySelector(step.element) ?? document.querySelector(fallback),
         opens,
       },
-      startStep,
+      actions,
     );
   // The browser's install prompt shows with the popover, which says what to
   // choose in it: called here, inside the click that started the tour, since
@@ -143,7 +146,8 @@ function toStep({ goes, opens, installs, fallback, waitsFor, choices, ...step },
           footerButtons.append(footerButton("Skip this bit", "app-tour-skip", () => tour.moveNext())),
       },
     };
-  // The choices replace Next and Done; the last is the main one
+  // The choices replace Next and Done; the last is the main one. While one
+  // that saves something runs, none can be chosen again
   if (choices)
     return {
       ...step,
@@ -152,12 +156,18 @@ function toStep({ goes, opens, installs, fallback, waitsFor, choices, ...step },
         showButtons: ["previous", "close"],
         popoverClass: "app-tour app-tour-choosing",
         onPopoverRender: ({ footerButtons }, { driver: tour }) => {
-          const next = { next: () => tour.moveNext(), end: () => tour.destroy(), start: startStep };
-          footerButtons.append(
-            ...choices.map(({ label, onChoose }) =>
-              footerButton(label, "app-tour-choice", () => onChoose({ tour: next })),
-            ),
+          const next = { next: () => tour.moveNext(), end: () => tour.destroy(), start: actions.startStep };
+          const buttons = choices.map(({ label, onChoose }) =>
+            footerButton(label, "app-tour-choice", async () => {
+              buttons.forEach((button) => (button.disabled = true));
+              try {
+                await onChoose({ tour: next, revalidate: actions.revalidate });
+              } finally {
+                buttons.forEach((button) => (button.disabled = false));
+              }
+            }),
           );
+          footerButtons.append(...buttons);
         },
       },
     };
@@ -178,6 +188,28 @@ function toStep({ goes, opens, installs, fallback, waitsFor, choices, ...step },
     };
   if (opens) return { ...step, advanceOn: "click" };
   return step;
+}
+
+// A stop as driver.js takes it. A text that reads the tours' context (a
+// function of it, tours.js) is written when the stop shows, since what it
+// reads may change on the way (Available to Budget, on the page that has it)
+function toStep(stop, actions) {
+  const step = markedStep(stop, actions);
+  const describe = stop.popover?.description;
+  if (typeof describe !== "function") return step;
+  const onPopoverRender = step.popover.onPopoverRender;
+  return {
+    ...step,
+    popover: {
+      ...step.popover,
+      // Not empty: driver.js leaves an empty text out
+      description: " ",
+      onPopoverRender: (popover, options) => {
+        popover.description.innerHTML = describe(context);
+        onPopoverRender?.(popover, options);
+      },
+    },
+  };
 }
 
 // The install tour's popover can't point at the browser's own UI, so it points
@@ -205,9 +237,9 @@ function addBrowserSpots() {
  * `onDone` runs when the tour is finished: Done on the last stop, a tap on a
  * last stop that opens something, or a last waiting stop done or skipped;
  * closing it early (x, Escape) doesn't. `startStep(stepId)` is a choice's
- * `tour.start` (startStepTour passes it).
+ * `tour.start` and `revalidate` its `revalidate` (startStepTour passes them).
  */
-export function startTour(stops, { onDone, startStep } = {}) {
+export function startTour(stops, { onDone, startStep, revalidate } = {}) {
   current?.destroy();
   const removeSpots = addBrowserSpots();
   // driver.js keeps Tab among the popover and the stop's element, on the
@@ -218,7 +250,7 @@ export function startTour(stops, { onDone, startStep } = {}) {
   };
   document.addEventListener("keydown", keepHandledTab);
   const tour = driver({
-    steps: stops.map((stop) => toStep(stop, startStep)),
+    steps: stops.map((stop) => toStep(stop, { startStep, revalidate })),
     popoverClass: "app-tour",
     // Its moves from stop to stop are timed with Date.now(), which the e2e
     // tests freeze (they run with reduced motion, so they get none)
@@ -266,9 +298,10 @@ async function recordInviteToured(onSaved) {
  * drawer below the window's `sm` (it's chrome), and grids show cards below
  * the page's `sm` (LIST_VIEW_BREAKPOINT, as useListView decides).
  * `assistantEnabled` and `updates` (the main loader's, for the updates step)
- * are what the checklist knows; `onSaved` runs once the invite tour's Done
- * is recorded (the checklist reads the progress again). A choice's
- * `tour.start` starts another step's tour with the same.
+ * are what the checklist knows; `onSaved` reads the loaders again: once
+ * the invite tour's Done is recorded, and after a choice that saves
+ * something (the envelopes tour's examples), so the checklist and the page
+ * follow. A choice's `tour.start` starts another step's tour with the same.
  */
 export function startStepTour(stepId, options = {}) {
   const { assistantEnabled = false, updates, onSaved } = options;
@@ -287,10 +320,12 @@ export function startStepTour(stepId, options = {}) {
       // then the tour points at the browser's menu
       canInstall: installPromptWaiting() && Boolean(navigator.userActivation?.isActive),
       assistantEnabled,
+      progress: context.progress,
     }),
     {
       onDone: stepId === "invite" ? () => recordInviteToured(onSaved) : undefined,
       startStep: (nextStepId) => startStepTour(nextStepId, options),
+      revalidate: onSaved,
     },
   );
 }
