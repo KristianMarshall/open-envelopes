@@ -187,6 +187,11 @@ sharedPageTest("settings-vendors", { tag: "@settings" }, async ({ page }, testIn
   await expectScreenshot(page, testInfo, "settings-vendors", { fullPage: true });
 });
 
+sharedPageTest("settings-net-worth", { tag: ["@settings", "@net-worth"] }, async ({ page }, testInfo) => {
+  await openPage(page, pageDef("settings-net-worth"));
+  await expectScreenshot(page, testInfo, "settings-net-worth", { fullPage: true });
+});
+
 sharedPageTest("settings-display", { tag: "@settings" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("settings-display"));
   await expectScreenshot(page, testInfo, "settings-display", { fullPage: true });

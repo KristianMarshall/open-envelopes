@@ -3106,6 +3106,40 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
   });
 });
 
+// Settings > Net Worth is the Net Worth page's settings dialog as a section
+// (one component, NetWorthItems): an item added in one shows in the other.
+test.describe("Net Worth items in Settings", { tag: ["@settings", "@net-worth"] }, () => {
+  test("an item added in Settings shows in the Net Worth dialog and is deleted there", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: /^Net Worth/ }).click();
+    await expect(page.getByRole("heading", { name: "Net Worth", level: 2, exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/net-worth$/);
+    const item = (root, name) => root.getByRole("group", { name, exact: true });
+    await expect(item(page, "Home")).toBeVisible();
+
+    await page.getByRole("textbox", { name: "New name" }).fill("Sunroom");
+    const added = waitForApi(page, "POST", "networth/category");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await added;
+    await expect(item(page, "Sunroom")).toBeVisible();
+
+    await openNetWorth(page);
+    await toolbarButton(page, "Settings").click();
+    const dialog = page.getByRole("dialog", { name: "Net worth settings" });
+    await expect(item(dialog, "Sunroom")).toBeVisible();
+    await dialog.getByRole("button", { name: "Delete Sunroom" }).click();
+    const deleted = waitForApi(page, "DELETE", "networth/category");
+    await page.getByRole("dialog", { name: "Delete Sunroom?" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(item(dialog, "Sunroom")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close" }).click();
+
+    await page.goto("/settings/net-worth");
+    await expect(item(page, "Home")).toBeVisible();
+    await expect(item(page, "Sunroom")).toHaveCount(0);
+  });
+});
+
 // The portfolio's ledger and its Net Worth link, through the API: a new
 // account with a CAD deposit, a USD buy and a partial sale of the seeded
 // AAPL (security 2), linked to a new Net Worth item. Each test builds on the
