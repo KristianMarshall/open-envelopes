@@ -558,6 +558,109 @@ test("getting started tour: invite", { tag: "@getting-started" }, async ({ page 
   await page.keyboard.press("Escape");
 });
 
+// The demos on the sample budget, and the set-up tours that follow them,
+// started as the checklist leaves them for the page load (tour.js). Each
+// stop is saved for review in the test's output (`<prefix>-<n>.png`); one
+// key stop per tour is a baseline
+const SET_UP_PROGRESS = {
+  hasAccount: true,
+  hasBalance: true,
+  hasPay: true,
+  hasEnvelopes: true,
+  hasBudgets: true,
+  hasGotPaid: true,
+  hasTransactions: true,
+  hasNetWorth: true,
+  hasPortfolio: true,
+  hasHousehold: true,
+  appInstalled: true,
+  inviteToured: true,
+  skipped: [],
+};
+async function openTourAfterLoad(page, stepId, path) {
+  await page.addInitScript((id) => {
+    if (sessionStorage.getItem("tourAfterReloadTest")) return;
+    sessionStorage.setItem("tourAfterReloadTest", "1");
+    sessionStorage.setItem("tourAfterReload", id);
+  }, stepId);
+  await page.goto(path);
+}
+
+// Every stop up to the one titled `last`, each saved for review
+async function shootEachStop(page, testInfo, prefix, last) {
+  const progress = page.locator(".driver-popover .driver-popover-progress-text");
+  for (let n = 1; ; n++) {
+    const title = await page.locator(".driver-popover .driver-popover-title").textContent();
+    await tourPopoverShown(page, title);
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath(`${prefix}-${n}.png`) });
+    if (title === last) return;
+    // A stop that opens the menu moves on once the drawer is open: wait for
+    // the next stop before reading its title
+    const shown = await progress.textContent();
+    await page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "Next" }).click();
+    await expect(progress).not.toHaveText(shown);
+  }
+}
+
+test.describe("getting started demos", { tag: ["@getting-started", "@sample-budget"] }, () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("look around", async ({ page }, testInfo) => {
+    test.slow();
+    await enterSampleBudget(page);
+    await openTourAfterLoad(page, "around", "/");
+    await tourPopoverShown(page, "A look around 👀");
+    await page.getByRole("dialog", { name: "A look around 👀" }).getByRole("button", { name: "Next" }).click();
+    await tourPopoverShown(page, "Every envelope");
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, "getting-started-demo-around");
+    await shootEachStop(page, testInfo, "around", "Ready for yours?");
+  });
+
+  test("net worth", async ({ page }, testInfo) => {
+    await enterSampleBudget(page);
+    await openTourAfterLoad(page, "netWorth", "/networth");
+    await shootEachStop(page, testInfo, "net-worth", "Track yours?");
+    await expectScreenshot(page, testInfo, "getting-started-demo-net-worth");
+  });
+
+  test("portfolio", async ({ page }, testInfo) => {
+    await enterSampleBudget(page);
+    await openTourAfterLoad(page, "portfolio", "/portfolio");
+    await shootEachStop(page, testInfo, "portfolio", "Track yours?");
+    await expectScreenshot(page, testInfo, "getting-started-demo-portfolio");
+  });
+
+  // Back in the user's own budget (the seed's), with the step not done yet
+  test("net worth set-up", async ({ page }, testInfo) => {
+    await page.route("**/api/setup-progress", (route) =>
+      route.fulfill({ json: { ...SET_UP_PROGRESS, hasNetWorth: false } }),
+    );
+    await fakeGettingStartedUser(page);
+    await openTourAfterLoad(page, "netWorthSetUp", "/networth");
+    await shootEachStop(page, testInfo, "net-worth-set-up", "Add your first entry");
+    await expectScreenshot(page, testInfo, "getting-started-set-up-net-worth");
+  });
+
+  test("portfolio set-up", async ({ page }, testInfo) => {
+    await page.route("**/api/setup-progress", (route) =>
+      route.fulfill({ json: { ...SET_UP_PROGRESS, hasPortfolio: false } }),
+    );
+    await fakeGettingStartedUser(page);
+    await openTourAfterLoad(page, "portfolioSetUp", "/settings/accounts");
+    await tourPopoverShown(page, "Add your investment account");
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath("portfolio-set-up-1.png") });
+    const progress = page.locator(".driver-popover .driver-popover-progress-text");
+    const shown = await progress.textContent();
+    await page.getByRole("dialog", { name: "Add your investment account" }).getByRole("button", { name: "Skip this bit" }).click();
+    await expect(progress).not.toHaveText(shown);
+    // The seed has investment accounts: Portfolio is in the menu
+    await shootEachStop(page, testInfo, "portfolio-set-up-after", "What you bought");
+  });
+});
+
 // The checklist once set up, opened from its button (the seed's set-up
 // budget has every optional step done or skipped, so the progress is
 // answered: Net Worth done, the invite crossed off, the colours step open)

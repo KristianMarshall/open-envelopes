@@ -25,9 +25,12 @@ same total; the envelopes only say what the money is *for*.
    ![Registering on a new install](images/register.png)
 
    Your budget then greets you once with a welcome and three choices: **Show
-   me around**, **I get it, help me set up** (opens the checklist) and **Nah,
-   I've got this** (hides the checklist). Someone invited into a budget that's
-   already set up gets only the first and the last. The **Getting started**
+   me around** (a short walk around a sample household's budget, where you can
+   tap and try anything and nothing is saved; **Leave**, at the top of the
+   page, brings you back to yours), **I get it, help me set up** (opens the
+   checklist) and **Nah, I've got this** (hides the checklist). Someone
+   invited into a budget that's already set up gets only the first and the
+   last. The **Getting started**
    checklist sits above a button in the bottom-right corner ("Getting started
    · 1 of 5"; round, with the steps left, on a phone). It lists the steps below
    and ticks each one off by itself once it's done (the button pulses). The
@@ -54,7 +57,10 @@ same total; the envelopes only say what the money is *for*.
    when you're not interested (hover it to see; the title gets a line through
    it), and tick it again to bring the step back. A step that is really done
    has a filled tick you can't click. Tap a step's title for its tour (any
-   step works, to see where things are). Crossing off is for the whole
+   step works, to see where things are). Net worth and investments show you
+   the page on the sample budget first, then ask: **Show me how to add mine**
+   takes you back to your budget and walks you through adding yours, **Maybe
+   later** just takes you back. Crossing off is for the whole
    household: it's crossed off on every device and for everyone. Once every
    optional step is done or crossed off the button goes away; **Show it
    again** in Settings › Display and updates brings the crossed-off ones back,

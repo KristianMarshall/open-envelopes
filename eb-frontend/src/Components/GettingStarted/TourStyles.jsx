@@ -8,14 +8,17 @@
 // from theme.palette here. It also hands tour.js what the stops read: the
 // main loader's setup progress, which waiting stops check, and Available to
 // Budget's balance on the pages that have it (the Got Paid tour says it).
+// And it starts the tour left for this page load (entering or leaving the
+// sample budget reloads the page, tour.js) once the user is known.
 import { GlobalStyles } from "@mui/material";
 import { alpha, getOverlayAlpha, keyframes, lighten } from "@mui/material/styles";
-import { useEffect } from "react";
-import { useRouteLoaderData } from "react-router";
+import { use, useEffect } from "react";
+import { useRevalidator, useRouteLoaderData } from "react-router";
+import { StateContext } from "../../Context";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { routeIds } from "../../Routes/routes";
 import { formatMoney } from "../../utils/common";
-import { setTourContext } from "./tour";
+import { setTourContext, startStepTour, takeTourAfterReload } from "./tour";
 
 // Available to Budget's envelope
 const AVAILABLE_ID = 1;
@@ -206,7 +209,17 @@ const styles = (theme) => {
 
 export default function TourStyles() {
   // Every save and SSE burst reads them again, and a waiting stop checks
-  const { setupProgress } = useRouteLoaderData(routeIds.main) ?? {};
+  const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
+  const { assistantEnabled } = use(StateContext);
+  const { revalidate } = useRevalidator();
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (!signedIn) return;
+    const stepId = takeTourAfterReload();
+    if (stepId) startStepTour(stepId, { assistantEnabled, updates, onSaved: revalidate });
+    // Once, when the page has loaded with its user
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [signedIn]);
   // The right sidebar's balances (the Dashboard, Transactions and Envelope
   // Transfer), shown as money is shown elsewhere: hidden in privacy mode
   const { categoryBalances } = useRouteLoaderData("sidebar") ?? {};

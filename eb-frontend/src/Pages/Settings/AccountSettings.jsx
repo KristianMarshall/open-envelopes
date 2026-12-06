@@ -31,6 +31,7 @@ import {
   Savings,
 } from "@mui/icons-material";
 import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
+import { NameEditCell } from "../../Components/CustomEditCells";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { accountBody, removeAccount } from "../../Undo/resources/account";
 import {
@@ -314,6 +315,8 @@ export function AccountSettings() {
       minWidth: 150,
       editable: true,
       sortable: false,
+      // A new account's name is selected, so typing replaces it
+      renderEditCell: (params) => <NameEditCell {...params} />,
       preProcessEditCellProps: (params) => {
         const hasError = params.props.value === "";
         return { ...params.props, error: hasError };

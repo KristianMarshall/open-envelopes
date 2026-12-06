@@ -7,14 +7,19 @@
 // component, so it carries on while the user moves between pages. Its stops
 // are in tours.js; TourStyles.jsx themes its popover from the app's theme and
 // hands this module the setup progress that waiting stops check.
+// A demo runs on the sample budget (SampleBudget/sampleMode.js), and going
+// into or out of it reloads the page, so a tour can be left to start on the
+// next load: a one-time value in this tab's sessionStorage, which
+// TourStyles.jsx takes when the page loads (`takeTourAfterReload`).
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
 import { getPageWidth } from "../../Hooks/usePageMediaQuery";
+import { isSampleBudget, leaveSampleBudget, startSampleBudget } from "../../SampleBudget/sampleMode";
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
 import { installPromptWaiting, promptInstall } from "./installPrompt";
-import { tourStops } from "./tours";
+import { tourSample, tourStops } from "./tours";
 
 // How long a stop waits for its element: the next page's loader and code
 const WAIT_FOR_ELEMENT = 8000;
@@ -43,6 +48,30 @@ const subscribe = (listener) => {
 
 /** Whether a tour is running (it re-renders the caller when one starts or ends) */
 export const useTourActive = () => useSyncExternalStore(subscribe, () => current !== null);
+
+// The step whose tour starts on the next page load
+const AFTER_RELOAD = "tourAfterReload";
+
+/** The tour left for this page load, if any (once: it is taken) */
+export function takeTourAfterReload() {
+  try {
+    const stepId = sessionStorage.getItem(AFTER_RELOAD);
+    sessionStorage.removeItem(AFTER_RELOAD);
+    return stepId;
+  } catch {
+    // No storage: no tour waiting
+    return null;
+  }
+}
+
+// Reloads into the sample budget (`sample`) or out of it at `path`, with
+// that step's tour (if any) starting when the page is back
+function reloadWithTour(sample, path, stepId) {
+  if (stepId) sessionStorage.setItem(AFTER_RELOAD, stepId);
+  else sessionStorage.removeItem(AFTER_RELOAD);
+  if (sample) startSampleBudget(path);
+  else leaveSampleBudget(path);
+}
 
 // What the stops read (TourStyles.jsx hands it over): `progress`, the main
 // loader's setup progress (GET /api/setup-progress), and `available`,
@@ -156,7 +185,16 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...ste
         showButtons: ["previous", "close"],
         popoverClass: "app-tour app-tour-choosing",
         onPopoverRender: ({ footerButtons }, { driver: tour }) => {
-          const next = { next: () => tour.moveNext(), end: () => tour.destroy(), start: actions.startStep };
+          const next = {
+            next: () => tour.moveNext(),
+            end: () => tour.destroy(),
+            start: actions.startStep,
+            // Out of the sample budget at `path`, then that step's tour (none: no tour)
+            leaveSample: (path, stepId) => {
+              tour.destroy();
+              reloadWithTour(false, path, stepId);
+            },
+          };
           const buttons = choices.map(({ label, onChoose }) =>
             footerButton(label, "app-tour-choice", async () => {
               buttons.forEach((button) => (button.disabled = true));
@@ -302,12 +340,19 @@ async function recordInviteToured(onSaved) {
  * the invite tour's Done is recorded, and after a choice that saves
  * something (the envelopes tour's examples), so the checklist and the page
  * follow. A choice's `tour.start` starts another step's tour with the same.
+ * A demo on the sample budget (tours.js `sample`), started from the user's
+ * own budget, reloads into the sample at its page and starts there.
  */
 export function startStepTour(stepId, options = {}) {
   const { assistantEnabled = false, updates, onSaved } = options;
   // Its switch is on the page only while the updater reports
   if (stepId === "updates" && !updates?.autoUpdate)
     throw new Error("The updates tour needs the updater to report.");
+  const samplePath = tourSample(stepId);
+  if (samplePath && !isSampleBudget) {
+    reloadWithTour(true, samplePath, stepId);
+    return;
+  }
   const sm = appTheme.breakpoints.values.sm;
   const pageWidth = getPageWidth() ?? window.innerWidth;
   startTour(

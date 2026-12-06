@@ -408,6 +408,33 @@ test.describe("settings", { tag: "@settings" }, () => {
     await expectSnapshots(page, "settings-budget");
   });
 
+  test("a new envelope's or group's name is selected, so typing replaces it", async ({ page }) => {
+    await page.goto("/settings/budget");
+    const name = page.locator('.MuiDataGrid-row--editing [data-field="categoryName"] input');
+    for (const [button, placeholder] of [["Add Envelope", "New Envelope"], ["Add Group", "New Group"]]) {
+      await page.getByRole("button", { name: button }).click();
+      await expect(name).toBeFocused();
+      await expect(name).toHaveValue(placeholder);
+      await page.keyboard.type("Gifts");
+      await expect(name).toHaveValue("Gifts");
+      // The text editor debounces input (~200ms): pause as a user would, or
+      // its late update looks for the row Escape already took out
+      await page.waitForTimeout(500);
+      // Never saved: Escape takes the row out
+      await page.keyboard.press("Escape");
+      await expect(name).toHaveCount(0);
+    }
+    // An envelope being edited keeps its name, the caret at its end
+    await row(page, "Rent").getByRole("gridcell", { name: "Rent" }).click();
+    await page.keyboard.press("Enter");
+    await expect(name).toBeFocused();
+    await page.keyboard.type("s");
+    await expect(name).toHaveValue("Rents");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+    await expect(name).toHaveCount(0);
+  });
+
   test("accounts lists every account including hidden ones", async ({ page }) => {
     await page.goto("/settings/accounts");
     // Budget accounts, then the investment accounts
@@ -924,26 +951,95 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(checklist(page)).toBeVisible();
   });
 
-  test("Track your net worth starts its tour from the Dashboard and ends on Add entry", async ({ page }) => {
+  // The demos run on the sample budget: the page reloads into it, and back
+  // out of it for the set-up tours. Nothing reaches the server meanwhile
+  const banner = (page) => page.locator('[data-tour="sample-banner"]');
+
+  test("Track your net worth demos it on the sample budget, then Show me how to add mine sets up yours", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await answerProgress(page, SET_UP);
     await page.goto("/");
     await optionalFab(page).click();
     await setUpChecklist(page).getByRole("tab", { name: "Track your net worth" }).click();
-    await expect(setUpChecklist(page)).toBeHidden();
-    await expect(stop(page, "Net Worth")).toContainText("1 of 3");
-    await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-net-worth");
-    await stop(page, "Net Worth").getByRole("button", { name: "Next" }).click();
+
+    // The sample's Net Worth, with its RRSP, car and car loan
     await expect(page).toHaveURL(/\/networth$/);
-    await expect(stop(page, "Items")).toBeVisible();
-    await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-items");
-    await stop(page, "Items").getByRole("button", { name: "Next" }).click();
-    await expect(stop(page, "Add entry")).toContainText("3 of 3");
+    await expect(banner(page)).toBeVisible();
+    const figures = stop(page, "Net worth");
+    await expect(figures).toContainText("1 of 4");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-figures");
+    await expect(page.getByRole("main").getByText("Car Loan").first()).toBeVisible();
+    await figures.getByRole("button", { name: "Next" }).click();
+    await stop(page, "Month by month").getByRole("button", { name: "Next" }).click();
+    await stop(page, "Entries").getByRole("button", { name: "Next" }).click();
+    const choice = stop(page, "Track yours?");
+    await expect(choice.getByRole("button", { name: /^(Next|Done)$/ })).toHaveCount(0);
     await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-add");
-    await stop(page, "Add entry").getByRole("button", { name: "Done" }).click();
-    await expect(stop(page, "Add entry")).toBeHidden();
-    await expect(optionalFab(page)).toBeFocused();
+    await choice.getByRole("button", { name: "Show me how to add mine" }).click();
+
+    // Your own Net Worth: the items, then your first entry
+    await expect(banner(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/networth$/);
+    const items = stop(page, "What you own and owe");
+    await expect(items).toContainText("1 of 3");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-items");
+    await items.getByRole("button", { name: "Next" }).click();
+    const yourTurn = stop(page, "Add your first entry");
+    await expect(yourTurn).toContainText("Your turn");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-table");
+    await yourTurn.getByRole("button", { name: "Skip this bit" }).click();
+    await expect(stop(page, "On the chart 🎉")).toContainText("3 of 3");
+    await stop(page, "On the chart 🎉").getByRole("button", { name: "Done" }).click();
     await expect(setUpChecklist(page)).toBeVisible();
+  });
+
+  test("the Portfolio demo's Maybe later goes back to your own budget, with no tour", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await answerProgress(page, SET_UP);
+    await page.goto("/transactions");
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Track your investments" }).click();
+
+    // The sample's TFSA, with XEQT and VFV
+    await expect(page).toHaveURL(/\/portfolio$/);
+    await expect(banner(page)).toBeVisible();
+    await expect(stop(page, "Your investments")).toContainText("1 of 4");
+    await expect(page.getByRole("main").getByText("XEQT").first()).toBeVisible();
+    for (const title of ["Your investments", "Its value over time", "Holdings and activity"])
+      await stop(page, title).getByRole("button", { name: "Next" }).click();
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "portfolio-activity");
+    await stop(page, "Track yours?").getByRole("button", { name: "Maybe later" }).click();
+
+    await expect(banner(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(optionalFab(page)).toBeVisible();
+    await expect(page.locator(".driver-popover")).toHaveCount(0);
+  });
+
+  test("the Portfolio demo's Show me how to add mine waits for your investment account, then opens the Portfolio", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await answerProgress(page, SET_UP);
+    await page.goto("/");
+    await optionalFab(page).click();
+    await setUpChecklist(page).getByRole("tab", { name: "Track your investments" }).click();
+    await expect(stop(page, "Your investments")).toBeVisible();
+    for (const title of ["Your investments", "Its value over time", "Holdings and activity"])
+      await stop(page, title).getByRole("button", { name: "Next" }).click();
+    await stop(page, "Track yours?").getByRole("button", { name: "Show me how to add mine" }).click();
+
+    await expect(page).toHaveURL(/\/settings\/accounts$/);
+    await expect(banner(page)).toHaveCount(0);
+    const yourTurn = stop(page, "Add your investment account");
+    await expect(yourTurn).toContainText("Your turn");
+    await expect(yourTurn).toContainText("Investment");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-table");
+    // The seed has investment accounts, so Portfolio is in the menu already
+    await yourTurn.getByRole("button", { name: "Skip this bit" }).click();
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-portfolio");
+    await stop(page, "Portfolio").getByRole("button", { name: "Next" }).click();
+    await expect(page).toHaveURL(/\/portfolio$/);
+    await expect(stop(page, "What you bought")).toContainText("3 of 3");
+    await expect(highlighted(page)).toHaveAttribute("data-tour", "portfolio-activity");
   });
 
   test("finishing the invite tour (Done, or tapping Invite) ticks off Invite someone; closing it early doesn't", async ({ page }) => {
@@ -1388,11 +1484,14 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       const yourTurn = stop(page, "Make one of your own");
       await expect(yourTurn).toContainText("Your turn");
       await page.getByRole("button", { name: "Add Envelope" }).click();
-      // The new row comes with a name and $0 in Budget: type over them
+      // The new row comes with "New Envelope" selected, so typing replaces it
       const editing = page.locator(".MuiDataGrid-row--editing");
       const name = editing.locator('[data-field="categoryName"] input');
       await expect(name).toBeFocused();
-      await name.fill("💰 Savings");
+      await page.keyboard.type("💰 Savings");
+      await expect(name).toHaveValue("💰 Savings");
+      // The grid's text editor debounces input (~200ms): pause as a user would
+      await page.waitForTimeout(500);
       // Budget's editor (a popup) opens as the cell takes the focus
       await page.keyboard.press("Tab");
       await expect(page.getByRole("dialog", { name: "Budget" }).locator("[contenteditable]")).toBeFocused();
@@ -1404,6 +1503,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect
         .poll(() => sent.find((call) => call.startsWith("POST")))
         .toContain('"categoryBudgetFormula":"=PAYCHECK()*0.1"');
+      expect(sent.find((call) => call.startsWith("POST"))).toContain('"categoryName":"💰 Savings"');
       await expect(stop(page, "Watch it move")).toContainText("5 of 6");
       await stop(page, "Watch it move").getByRole("button", { name: "Next" }).click();
 
@@ -1622,13 +1722,41 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(checklist(page)).toBeHidden();
     });
 
-    test("Show me around closes it and, for now, opens the checklist", async ({ page }) => {
+    test("Show me around walks around the sample budget, and ends on Leave", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       const state = await answerProgress(page, NEW_BUDGET, NOT_WELCOMED);
       await page.goto("/");
       await welcome(page).getByRole("button", { name: "Show me around" }).click();
-      await expect(welcome(page)).toBeHidden();
-      await expect(checklist(page)).toBeVisible();
       await expect.poll(() => state.user.patches).toEqual([{ userWelcomed: true }]);
+
+      // The page reloads into the sample, and the walk starts there
+      const banner = page.locator('[data-tour="sample-banner"]');
+      await expect(banner).toBeVisible();
+      const first = stop(page, "A look around 👀");
+      await expect(first).toContainText("1 of 7");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
+      await first.getByRole("button", { name: "Next" }).click();
+      // The sample's first envelope, not the whole table
+      await expect(highlighted(page)).toHaveAttribute("role", "row");
+      await expect(highlighted(page)).toContainText("Rent");
+      await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Transactions").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/transactions$/);
+      await stop(page, "Every dollar in and out").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      await expect(page).toHaveURL(/\/envelope-transfer$/);
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "got-paid");
+      await stop(page, "Payday 💸").getByRole("button", { name: "Next" }).click();
+      const last = stop(page, "Ready for yours?");
+      await expect(last).toContainText("7 of 7");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
+      await last.getByRole("button", { name: "Done" }).click();
+
+      // Leave: your own budget, with the checklist's button
+      await banner.getByRole("button", { name: "Leave" }).click();
+      await expect(banner).toHaveCount(0);
+      await expect(fab(page)).toBeVisible();
+      await expect(welcome(page)).toBeHidden();
     });
 
     test("Nah hides the checklist, says where it comes back, and Settings brings it back", async ({ page }) => {
@@ -1653,7 +1781,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(welcome(page)).toBeVisible();
       await expect(welcome(page).getByRole("button")).toHaveText(["Show me around", "Nah, I've got this"]);
       await welcome(page).getByRole("button", { name: "Show me around" }).click();
-      await expect(setUpChecklist(page)).toBeVisible();
+      await expect(stop(page, "A look around 👀")).toBeVisible();
     });
 
     test("a hidden checklist, or one with nothing left, isn't greeted", async ({ page }) => {

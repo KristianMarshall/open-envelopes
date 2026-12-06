@@ -15,8 +15,9 @@
 // (it's mounted after the page, in MainLayout's <main>), so a page scrolled
 // to its end, a grid's paging included, clears it; wider pages whose table
 // fills the window would scroll for it. The first time it would show for a
-// user, the welcome (WelcomeDialog.jsx) comes first and its answer opens the
-// checklist or hides it; the checklist also opens when setup finishes while
+// user, the welcome (WelcomeDialog.jsx) comes first; its answer starts the
+// look around the sample budget (tour.js), opens the checklist or hides it.
+// The checklist also opens when setup finishes while
 // the page is open ("You're set up"). A budget already set up when the page
 // loads only gets the button. "Hide this" hides it for the user, on every
 // device (the flags are on the user row, gettingStartedFlags.js; Settings >
@@ -149,15 +150,20 @@ export default function GettingStartedFab() {
   if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates, user })) return null;
 
   // The welcome's answer, saved for the user (with the checklist hidden for
-  // "Nah"); a failed save is said in the snackbar and the welcome comes back
+  // "Nah"); a failed save is said in the snackbar and the welcome comes back.
+  // Says whether it was saved
   function answerWelcome(flags = {}) {
     setWelcomedHere(true);
-    saveFlags({ userWelcomed: true, ...flags })
-      .then(() => revalidate())
+    return saveFlags({ userWelcomed: true, ...flags })
+      .then(() => {
+        revalidate();
+        return true;
+      })
       .catch((error) => {
         setWelcomedHere(false);
         setHiddenHere(false);
         setSnackbar({ severity: "error", children: error.message });
+        return false;
       });
   }
   const progressText = `${button.done} of ${button.total}`;
@@ -169,12 +175,13 @@ export default function GettingStartedFab() {
         open={welcoming}
         // Someone invited into a budget that's already set up has nothing to set up
         budgetIsSetUp={phase !== "setup"}
-        // Phase 2 of round 2 turns this one into the sample-budget walkthrough
-        // (for now it shows the checklist, as "help me set up" does)
-        onShowMeAround={() => {
-          answerWelcome();
-          setOpen(true);
-        }}
+        // A walk around the sample budget (tours.js `around`): the page
+        // reloads into it, so only once the answer is saved
+        onShowMeAround={() =>
+          answerWelcome().then(
+            (saved) => saved && startStepTour("around", { assistantEnabled, updates, onSaved: revalidate }),
+          )
+        }
         onSetUp={() => {
           answerWelcome();
           setOpen(true);

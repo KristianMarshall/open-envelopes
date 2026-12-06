@@ -16,6 +16,10 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
 - `startSampleBudget(path = "/")` and `leaveSampleBudget(path = "/")` set or clear the
   key and reload at `path` (`location.assign`). They are the only ways in and out. A
   reload stays in the sample (a fresh one: changes are gone); a new tab doesn't.
+- The getting-started demos come in and go out through them too: `tour.js` leaves
+  the tour to run after the reload in its own one-time `sessionStorage` value
+  (`tourAfterReload`; see "Tours" in [getting-started.md](getting-started.md)).
+  The banner carries `data-tour="sample-banner"` for the tours.
 - Loading `/login`, `/link` or `/connect` clears the key: those pages always talk to
   the real server.
 - `SampleBanner.jsx` ("You're looking at a sample budget. Nothing here is saved.",

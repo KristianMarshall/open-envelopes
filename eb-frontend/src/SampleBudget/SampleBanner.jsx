@@ -16,6 +16,8 @@ export default function SampleBanner() {
       severity="info"
       color="primary"
       variant="outlined"
+      // The getting-started tours point at it (tours.js)
+      data-tour="sample-banner"
       action={
         <Button color="primary" size="small" onClick={() => leaveSampleBudget()}>
           Leave

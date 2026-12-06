@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
+import { NameEditCell } from "../../Components/CustomEditCells";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
   Box,
@@ -720,6 +721,8 @@ export function BudgetSettings() {
       width: 170,
       editable: true,
       sortable: false,
+      // A new envelope's or group's name is selected, so typing replaces it
+      renderEditCell: (params) => <NameEditCell {...params} />,
     },
     {
       field: BUDGET_FIELD,
