@@ -241,7 +241,7 @@ Budget then goes negative. The whole Got Paid is one step to undo.
 
 Everything you own and owe, month by month. Your budget accounts are counted
 automatically. Add other things (an RRSP, a car, a loan) under **Settings**
-on this page, then **Add Entry** with their value now and then; each keeps
+on this page (the same list is in Settings > Net Worth), then **Add Entry** with their value now and then; each keeps
 its latest value until you enter a new one (enter 0 when something is sold or
 paid off). Debts count against your net worth with or without a minus sign.
 Drag across the chart to see how much your net worth changed between two
@@ -357,7 +357,7 @@ covered: its answers and charts show real amounts.
 ## Settings
 
 Settings is a list of sections in three groups: Budget (Budget Config, above,
-Accounts and Vendors), Household (Users and passkeys, below, and Connected
+Accounts, Vendors and Net Worth), Household (Users and passkeys, below, and Connected
 apps) and This app (Assistant, below, Display and updates, and Backups,
 below). On a computer
 the list sits beside the open section; on a phone Settings opens on the list,
@@ -379,6 +379,10 @@ account that is linked to Net Worth must be unlinked first.
 
 **Vendors** is the list the Vendor column of Transactions offers. **Add
 Vendor**, rename one in place, or delete one.
+
+**Net Worth** is the list of what you own and owe that the Net Worth page's
+**Settings** button opens: which budget accounts count, and your assets and
+liabilities, which you can add, rename, hide or delete.
 
 **Display and updates** sets how the app looks. **Theme** is Light, Dark or
 System (follows the device), and **Row density** the height of the rows in

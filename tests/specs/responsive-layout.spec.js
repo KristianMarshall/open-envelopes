@@ -216,6 +216,7 @@ test.describe("navigation", { tag: "@layout" }, () => {
   const settingsSections = [
     ["settings-accounts", "Accounts"],
     ["settings-vendors", "Vendors"],
+    ["settings-net-worth", "Net Worth"],
     ["settings-users", "Users and passkeys"],
     ["settings-display", "Display and updates"],
     ["settings-budget", "Budget Config"],
