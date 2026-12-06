@@ -1132,6 +1132,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       const state = await answerProgress(page, NEW_BUDGET);
       const sent = await fakeAccountSave(page, state);
       await page.goto("/settings/accounts");
+      await openChecklist(page);
       await checklist(page).getByRole("button", { name: "Show me" }).click();
       await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
       await stop(page, "Starting Balance").getByRole("button", { name: "Next" }).click();
@@ -1145,6 +1146,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
       await watchForTick(page);
       await page.getByRole("button", { name: "Add Account" }).click();
+      // The new row's name cell takes the focus a moment after the click
+      await expect(page.locator(".MuiDataGrid-row--editing input").first()).toBeFocused();
       await page.keyboard.type("Wallet");
       await page.keyboard.press("Tab");
       await page.keyboard.type("250");
@@ -1169,6 +1172,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
         const state = await answerProgress(page, NEW_BUDGET);
         const sent = await fakeAccountSave(page, state);
         await page.goto("/settings/accounts");
+        await openChecklist(page);
         await checklist(page).getByRole("button", { name: "Show me" }).click();
         await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
         const yourTurn = stop(page, "Add your first account");
