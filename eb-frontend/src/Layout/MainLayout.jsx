@@ -21,7 +21,7 @@ import {
   saveChoicesCopy,
 } from "../Theme/themeChoices";
 import { Login } from "../Pages/Login";
-import { fetchWrapper, setSignedOutHandler } from "../utils/api";
+import { apiUrl, fetchWrapper, setSignedOutHandler } from "../utils/api";
 import { STREAM_DOWN_NOTICE_AFTER, reconnectDelay } from "../utils/unreachable";
 import StreamDownNotice from "../Components/ServerUnreachable/StreamDownNotice";
 import { tabId } from "../utils/tabId";
@@ -35,9 +35,8 @@ import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 import { checkForNewVersion } from "../serviceWorker";
 import AppCssBaseline from "../Theme/AppCssBaseline";
-
-const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
-const port = import.meta.env.VITE_APP_BACKEND_PORT;
+import { SAMPLE_BANNER_HEIGHT, isSampleBudget } from "../SampleBudget/sampleMode";
+import SampleBanner from "../SampleBudget/SampleBanner";
 
 // How long after the last SSE event the loaders are refreshed (ms)
 const SSE_REVALIDATE_DELAY = 200;
@@ -138,14 +137,11 @@ export default function MainLayout() {
     streamLostRef.current = false;
   }, [signedIn]);
   useEffect(() => {
-    if (!signedIn) return;
+    // The sample budget has no server to listen to
+    if (!signedIn || isSampleBudget) return;
 
-    const _url = new URL("/api/events", baseUrl);
+    const _url = new URL(apiUrl("events"));
     _url.searchParams.set("tabId", tabId);
-
-    if (port) {
-      _url.port = port;
-    }
 
     const eventSource = new EventSource(_url.toString(), {
       withCredentials: true,
@@ -271,15 +267,28 @@ export default function MainLayout() {
                 <Toolbar />
                 {/* Room under the top bar and at the end of the page, so the
                     content doesn't touch either edge */}
-                <Box sx={{ pt: { xs: 1, sm: 2 }, pb: { xs: 2, sm: 3 } }}>
+                <Box
+                  sx={{
+                    pt: { xs: 1, sm: 2 },
+                    pb: { xs: 2, sm: 3 },
+                    // Full-height tables take the sample's banner off
+                    // (StripedDataGrid, SettingsLayout)
+                    ...(isSampleBudget && {
+                      "--sample-banner": `${SAMPLE_BANNER_HEIGHT}px`,
+                      "--page-header": "var(--sample-banner)",
+                    }),
+                  }}
+                >
+                  {isSampleBudget && <SampleBanner />}
                   {streamDown && signedIn && <StreamDownNotice />}
                   <Outlet />
                 </Box>
-                {/* After the page, so it sits over its docked panels */}
-                <GettingStartedFab />
+                {/* After the page, so it sits over its docked panels; the
+                    sample budget has nothing to set up */}
+                {!isSampleBudget && <GettingStartedFab />}
               </Container>
             </Box>
-            {assistantEnabled && <AssistantHost />}
+            {assistantEnabled && !isSampleBudget && <AssistantHost />}
           </Box>
           {!!snackbar && (
             <Snackbar
@@ -300,7 +309,7 @@ export default function MainLayout() {
             </Snackbar>
           )}
           <AppUpdateSnackbar />
-          {user?.[0] && !loginOpen && <DeviceCopiesCheck />}
+          {user?.[0] && !loginOpen && !isSampleBudget && <DeviceCopiesCheck />}
           <Login open={loginOpen} setOpen={setLoginOpen} />
         </StateContext>
       </ThemeProvider>

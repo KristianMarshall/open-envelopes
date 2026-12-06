@@ -1,0 +1,107 @@
+# Sample budget
+
+The real pages running on a built-in household, for "Show me around" and the Net
+Worth and Portfolio demos. **The one rule:** in sample mode nothing reaches the
+server, and nothing from the user's own budget shows. Design and reasons:
+[docs/plans/sample-budget.md](../plans/sample-budget.md).
+
+Files: `eb-frontend/src/SampleBudget/` (`sampleMode.js`, `engine.js`, `household.js`,
+`answers.js`, `portfolio.js` with `portfolio.json`, `SampleBanner.jsx`, unit tests
+beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`).
+
+## The mode
+
+- Fixed for a page load. `sampleMode.js` reads `sessionStorage.sampleBudget === "1"`
+  once, when it loads, into the constant `isSampleBudget`; code checks it directly.
+- `startSampleBudget(path = "/")` and `leaveSampleBudget(path = "/")` set or clear the
+  key and reload at `path` (`location.assign`). They are the only ways in and out. A
+  reload stays in the sample (a fresh one: changes are gone); a new tab doesn't.
+- Loading `/login`, `/link` or `/connect` clears the key: those pages always talk to
+  the real server.
+- `SampleBanner.jsx` ("You're looking at a sample budget. Nothing here is saved.",
+  **Leave**) sits at the top of every page (MainLayout) and scrolls with it: an
+  outlined `Alert` tinted with the theme's primary, so it follows the user's accent in
+  light and dark. It is as wide as its text (two lines on a phone), so it never reaches
+  under the docked Accounts panel. Its height is fixed
+  (`SAMPLE_BANNER_HEIGHT`): MainLayout sets `--sample-banner` and `--page-header` to
+  it, and SettingsLayout adds it to its own `--page-header`, so full-height tables
+  still fit the window.
+
+## The gate
+
+| Path | In sample mode |
+| ---- | -------------- |
+| `fetchWrapper` (`utils/api.js`) | Answered by `engine.js` (lazy-loaded), never `fetch`. A `useApi: false` call is refused |
+| `fetchOrUnreachable`, `apiUrl()` | Throw the refusal: anything that skips `fetchWrapper` (the assistant's stream, device copies, restore, health, update, backup downloads) can't reach the server |
+| The `EventSource` (`MainLayout`) | Not opened; its URL is `apiUrl("events")` too |
+| `AssistantHost`, `GettingStartedFab`, `DeviceCopiesCheck` | Not rendered (MainLayout) |
+| Settings | Only the Budget group (SettingsLayout filters by the group's title); its sections show the sample's rows, and their edits are refused. Another section typed as a URL shows its error page with the refusal |
+
+The refusal is `sampleRefusal()`: an `ApiError` 403 with `errorCode: "sample"` and
+"That isn't part of the sample budget. Leave it (at the top of the page) to do this in
+yours." Pages show it like any API error.
+
+A new page, or a new call to the server, needs either a route in `engine.js`'s
+`ROUTES` or nothing (it is refused). The e2e test "every page shows the sample, and
+nothing reaches the server" fails on any request to `/api`, `/mcp` or `/oauth` and on
+the console error a refused loader causes, so add the page to its list.
+
+## The data
+
+- **The budget** (`household.js`, `buildHousehold(today)`): Chequing, Savings and Cash,
+  25 envelopes in five groups (a few with formulas, stored as their result), a pay
+  every second Friday, bills, groceries and the year's events by calendar rule, from
+  the first of the month 13 months ago up to today (about 600 transactions; the last
+  two days' spending pending). Every payday runs the sample's Got Paid and the bills
+  start a month ahead, so the month shows its budgets with at most two envelopes
+  overspent (a unit test checks it), and Got Paid still offers the month's second half. Net Worth has an RRSP, the car and its loan. A
+  fixed random seed: the same day gives the same household.
+- **The answers** (`answers.js`): the budget's GETs worked out from the rows, copying
+  the backend's SQL (the views, `getDashboardTable`, `AutoCatTrans.sql`, the reports,
+  the Net Worth report), in cents, with MySQL's rounding. Writes (below) change the
+  rows, so every page shows them.
+- **The Portfolio** (`portfolio.json`): a TFSA with XEQT and VFV, recorded from the
+  backend's own `snapshot`, `holdingHistory`, `balances` and `readAccounts`.
+  `portfolio.js` moves every date in it on by the days since it was recorded, so its
+  last day is today. It is read-only, answers the same snapshot whatever date the page
+  asks for, isn't linked to the sample's Net Worth, and `POST portfolio/refresh`
+  answers `{ failed: [] }`.
+
+## Writes
+
+`engine.js` keeps the rows in memory for the page's life: `transaction` and
+`envelope-transfer` (POST, PATCH, DELETE with `id` or `ids`), Got Paid
+(`POST envelope-transfer/autoTransfer`) and `POST vendor`. Each keeps only its table's
+columns and answers as the server does (`{ affectedRows, insertId }`, Got Paid's
+rows). Undo and redo work against them. Every other write is refused.
+
+## Keeping it in step with the server
+
+- **After changing a budget query** (a view, a procedure, Got Paid's SQL, the reports,
+  a list's order): run `TEST_TAGS=@sample-budget yarn test` in `tests`. Its test "the
+  sample budget's answers match the server's" feeds the seed's rows through
+  `answers.js` and compares every answer with the server's; change `answers.js` until
+  it passes.
+- **After changing what the Portfolio's GETs answer**, re-record `portfolio.json` (the
+  test "the sample Portfolio's recording has the server's fields" fails until then).
+  Use a throwaway MariaDB, never the dev database (the script reads no `.env` and
+  refuses a database that has a portfolio):
+
+  ```sh
+  DOCKER_CONTEXT=desktop-linux docker run -d --rm --name eb-sample-portfolio \
+    -p 13399:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=sample mariadb:12.0.2
+  cd eb-backend
+  MYSQL_HOST=127.0.0.1 MYSQL_PORT=13399 MYSQL_USER=root MYSQL_PASSWORD=sample \
+    MYSQL_DATABASE=sample node scripts/samplePortfolio.js
+  DOCKER_CONTEXT=desktop-linux docker rm -f eb-sample-portfolio
+  ```
+
+  The script records on the latest weekday; then run the `@sample-budget` tests and
+  the unit tests (`portfolio.test.js`).
+
+## Tests
+
+- Unit (`eb-frontend`): `answers.test.js`, `household.test.js`, `portfolio.test.js`.
+- e2e, tag `@sample-budget`: `specs/sample-budget.spec.js` (in the read-only `pages`
+  project; enters with `support/sampleBudget.js`, which also records requests to the
+  server) and the two "sample budget" screenshots in `responsive-screens.spec.js`.
