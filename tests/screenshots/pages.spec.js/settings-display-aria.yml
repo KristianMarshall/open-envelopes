@@ -26,9 +26,21 @@
       - button "Green" [pressed]
       - button "Orange"
       - button "Pink"
-    - text: Custom colour
-    - textbox "Custom colour": "#2e7d32"
-    - paragraph: Your own colour, dark enough to read as text on white.
+      - button "Indigo"
+      - button "Deep purple"
+      - button "Red"
+      - button "Cyan"
+      - button "Light green"
+      - button "Brown"
+      - button "Blue grey"
+    - group "Your own colour":
+      - paragraph: Your own colour
+      - text: Hue
+      - slider "Hue": "123"
+      - text: Depth, from light to dark
+      - slider "Depth, from light to dark": "81"
+      - 'img "In use: #2e7d32"'
+      - button "Sample button"
     - text: Side panels
     - combobox "Side panels": Neutral
     - paragraph: The menu and the Accounts panel beside the page.

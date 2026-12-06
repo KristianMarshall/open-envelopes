@@ -5,7 +5,22 @@ const { pickColumns, nullable, flag } = require("../../utils/pickColumns");
 const approvalModes = ["ask", "allow"];
 
 // The accent swatches' names (eb-frontend/src/Theme/MainTheme.js: ACCENTS)
-const ACCENT_NAMES = ["blue", "teal", "purple", "green", "orange", "pink"];
+// (at most 7 characters: the column is VARCHAR(7), like a #rrggbb colour)
+const ACCENT_NAMES = [
+  "blue",
+  "teal",
+  "purple",
+  "green",
+  "orange",
+  "pink",
+  "indigo",
+  "violet",
+  "red",
+  "cyan",
+  "lime",
+  "brown",
+  "slate",
+];
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 
 const oneOf = (values) => (value, name) => {

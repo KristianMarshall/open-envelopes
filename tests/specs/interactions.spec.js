@@ -8637,9 +8637,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
 
-  save = saved();
-  await choose("Side panels", "Tinted with the accent");
-  expect((await save).ok()).toBe(true);
+  // Picking an accent also tinted the panels (this user never chose them)
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
   // From the account, not this browser's copy
@@ -8648,34 +8646,94 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
-  // A custom colour too light to read on white is refused, a darker one used
-  const custom = colours.getByLabel("Custom colour");
-  await custom.fill("#ffeb3b");
-  await expect(colours.getByText(/too light/)).toBeVisible();
-  await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
+  // The sliders make a colour of their own, saved as the colour the app uses
   save = saved();
-  await custom.fill("#8e24aa");
+  await colours.getByRole("slider", { name: "Hue" }).press("Home");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
-  await expect(colours.getByText(/^In use\./)).toBeVisible();
+  const [{ userThemeAccent: own }] = await getJson(page, "user");
+  expect(own).toMatch(/^#[0-9a-f]{6}$/);
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(own.slice(start, start + 2), 16));
+  await expect.poll(() => background(topBar)).toBe(`rgba(${red}, ${green}, ${blue}, 0.75)`);
 
-  // The dark scheme's top bar: grey, or the accent when chosen
+  // The dark scheme's top bar is the accent too, until the user picks grey
   await choose("Theme", "Dark");
-  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
+  await expect.poll(() => background(topBar)).toBe(`rgba(${red}, ${green}, ${blue}, 0.75)`);
   save = saved();
-  await choose("Top bar in dark mode", "Accent");
+  await choose("Top bar in dark mode", "Grey");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
 
   save = saved();
   await colours.getByRole("button", { name: "Reset colours" }).click();
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
   await choose("Theme", "System");
   await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(245, 246, 248)");
   const [user] = await getJson(page, "user");
   expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });
+});
+
+// The colour picker: sliders, a light colour adjusted instead of refused, and
+// the panels and dark top bar tinted only for a user who never chose them
+test.describe("colour picker", { tag: "@settings" }, () => {
+  const saved = (page) =>
+    page.waitForResponse((response) => response.url().endsWith("/api/user/theme") && response.request().method() === "PATCH");
+  const sidebarColour = (page) =>
+    page.locator(".MuiDrawer-docked > .MuiDrawer-paper").first().evaluate((element) => getComputedStyle(element).backgroundColor);
+  const reset = async (page) => {
+    const save = saved(page);
+    await page.getByRole("region", { name: "Colours" }).getByRole("button", { name: "Reset colours" }).click();
+    await save;
+  };
+
+  test("a light colour is adjusted, not refused, and the adjusted colour is saved", async ({ page }) => {
+    await page.goto("/settings/display");
+    const colours = page.getByRole("region", { name: "Colours" });
+    // Yellow (hue 60) at the lightest depth
+    const hue = colours.getByRole("slider", { name: "Hue" });
+    await hue.press("Home");
+    for (let step = 0; step < 6; step++) await hue.press("Shift+ArrowRight");
+    const save = saved(page);
+    await colours.getByRole("slider", { name: "Depth, from light to dark" }).press("Home");
+    expect((await save).ok()).toBe(true);
+    await expect(colours.getByText("Adjusted a little so text stays readable.")).toBeVisible();
+    const [user] = await getJson(page, "user");
+    // Darkened, not the light yellow the sliders were on, with its hue kept (red above green, blue lowest)
+    expect(user.userThemeAccent).toMatch(/^#[0-9a-f]{6}$/);
+    const [red, green, blue] = [1, 3, 5].map((start) => parseInt(user.userThemeAccent.slice(start, start + 2), 16));
+    expect(red).toBeLessThan(0xe0);
+    expect(blue).toBeLessThan(green);
+    await reset(page);
+  });
+
+  test("picking a colour tints the panels for a user who never chose, not for one who chose neutral", async ({ page }) => {
+    await page.goto("/settings/display");
+    const colours = page.getByRole("region", { name: "Colours" });
+    await expect.poll(() => sidebarColour(page)).toBe("rgb(245, 246, 248)");
+    let save = saved(page);
+    await colours.getByRole("button", { name: "Indigo" }).click();
+    expect((await save).ok()).toBe(true);
+    let [user] = await getJson(page, "user");
+    expect(user).toMatchObject({ userThemeAccent: "indigo", userThemePanels: "tinted", userThemeTopBar: "accent" });
+    await expect.poll(() => sidebarColour(page)).not.toBe("rgb(245, 246, 248)");
+    await reset(page);
+
+    // Neutral chosen on purpose is kept
+    save = saved(page);
+    await page.getByRole("combobox", { name: "Side panels" }).click();
+    await page.getByRole("option", { name: "Tinted with the accent" }).click();
+    await save;
+    save = saved(page);
+    await page.getByRole("combobox", { name: "Side panels" }).click();
+    await page.getByRole("option", { name: "Neutral" }).click();
+    await save;
+    save = saved(page);
+    await colours.getByRole("button", { name: "Red" }).click();
+    await save;
+    [user] = await getJson(page, "user");
+    expect(user).toMatchObject({ userThemeAccent: "red", userThemePanels: "neutral", userThemeTopBar: "accent" });
+    await reset(page);
+  });
 });
 
 test("Settings shows what the updater and the backups reported: updates in Display, backups in Backups", { tag: "@settings" }, async ({ page }) => {
