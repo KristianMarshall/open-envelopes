@@ -847,7 +847,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(checklist(page)).toBeHidden();
     await expect(fab(page)).toHaveCount(0);
 
-    await expect(stop(page, "Settings")).toContainText("1 of 5");
+    await expect(stop(page, "Settings")).toContainText("1 of 6");
     await expect(highlighted(page)).toHaveAttribute("data-tour", "menu-settings");
     expect(await focusInTour(page)).toBe(true);
     // Next follows the link; the next stop waits for its page
@@ -864,12 +864,18 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(stop(page, "Your accounts")).toBeVisible();
     await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
     await stop(page, "Starting Balance").getByRole("button", { name: "Next" }).click();
-    await expect(stop(page, "Add Account")).toContainText("5 of 5");
+    // The user's turn: no Next, and Skip this bit moves on without them
+    const yourTurn = stop(page, "Add your first account");
+    await expect(yourTurn).toContainText("5 of 6");
+    await expect(yourTurn).toContainText("Your turn");
+    await expect(yourTurn.getByRole("button", { name: "Next" })).toHaveCount(0);
     await page.mouse.move(0, 0);
-    await page.screenshot({ path: testInfo.outputPath("tour-add-account.png") });
-    await stop(page, "Add Account").getByRole("button", { name: "Done" }).click();
+    await page.screenshot({ path: testInfo.outputPath("tour-your-turn.png") });
+    await yourTurn.getByRole("button", { name: "Skip this bit" }).click();
+    await expect(stop(page, "All set 🎉")).toContainText("6 of 6");
+    await stop(page, "All set 🎉").getByRole("button", { name: "Done" }).click();
 
-    await expect(stop(page, "Add Account")).toBeHidden();
+    await expect(stop(page, "All set 🎉")).toBeHidden();
     await expect(fab(page)).toBeFocused();
     // It can be taken again from the step's title, and closed at any stop
     await fab(page).click();
@@ -890,7 +896,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(checklist(page)).toContainText("1 of 4 done");
     await checklist(page).getByRole("tab", { name: "Add your accounts" }).click();
     await expect(checklist(page)).toBeHidden();
-    await expect(stop(page, "Settings")).toContainText("1 of 5");
+    await expect(stop(page, "Settings")).toContainText("1 of 6");
     await stop(page, "Settings").getByRole("button", { name: "Next" }).click();
     await stop(page, "Accounts").getByRole("button", { name: "Next" }).click();
     await expect(stop(page, "Your accounts")).toBeVisible();
@@ -966,7 +972,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
   });
 
-  test("the install tour's Install shows the browser's prompt once it offered one", async ({ page }) => {
+  test("the install tour shows the browser's prompt with its popover once the browser offered one", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const state = await answerProgress(page, SET_UP);
     await page.route("**/api/setup-progress/installed", (route) => {
@@ -983,10 +989,12 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       window.dispatchEvent(event);
     });
     await optionalFab(page).click();
+    // The click on the step shows the prompt and the popover together, which
+    // says what to choose in Chrome's box
     await setUpChecklist(page).getByRole("tab", { name: "Install the app" }).click();
-    await expect(stop(page, "Install the app")).toBeVisible();
-    await stop(page, "Install the app").getByRole("button", { name: "Install", exact: true }).click();
-    await expect.poll(() => page.evaluate(() => window.installPrompted)).toBe(true);
+    await expect(stop(page, "Install the app")).toContainText("Chrome is asking now");
+    expect(await page.evaluate(() => window.installPrompted)).toBe(true);
+    await stop(page, "Install the app").getByRole("button", { name: "Done" }).click();
     await expect(stop(page, "Install the app")).toBeHidden();
   });
 
@@ -1039,11 +1047,11 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   test.describe("the tour on a phone, in the dark", () => {
     test.use({ viewport: { width: 480, height: 1120 }, colorScheme: "dark", reducedMotion: "reduce" });
 
-    test("Show me opens the menu, keeps the focus in the tour, and ends on a card", async ({ page }, testInfo) => {
+    test("Show me opens the menu, keeps the focus in the tour, and waits while Add Account's dialog is open", async ({ page }, testInfo) => {
       await answerProgress(page, NEW_BUDGET);
       await page.goto("/");
       await checklist(page).getByRole("button", { name: "Show me" }).click();
-      await expect(stop(page, "The menu")).toContainText("1 of 5");
+      await expect(stop(page, "The menu")).toContainText("1 of 6");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "menu");
       // The user opens the menu themselves: the tour moves on to its link,
       // inside the drawer, and the drawer leaves the focus in the tour
@@ -1057,12 +1065,175 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await stop(page, "Accounts").getByRole("button", { name: "Next" }).click();
       await expect(page).toHaveURL(/\/settings\/accounts$/);
       await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
-      await expect(stop(page, "An account")).toContainText("5 of 5");
-      await page.screenshot({ path: testInfo.outputPath("tour-card.png") });
-      // Tapping the card ends the tour, so its dialog isn't under the overlay
-      await highlighted(page).click();
-      await expect(stop(page, "An account")).toBeHidden();
-      await expect(page.getByRole("dialog", { name: "Edit account" })).toBeVisible();
+      const yourTurn = stop(page, "Add your first account");
+      await expect(yourTurn).toContainText("5 of 6");
+      await page.screenshot({ path: testInfo.outputPath("tour-your-turn.png") });
+      // Add Account's dialog opens above the tour, which steps aside; Escape
+      // closes the dialog, not the tour
+      await page.getByRole("button", { name: "Add Account" }).click();
+      const dialog = page.getByRole("dialog", { name: "Add account" });
+      await expect(dialog).toBeVisible();
+      await expect(yourTurn).toBeHidden();
+      await dialog.getByLabel("Name").click();
+      await page.screenshot({ path: testInfo.outputPath("tour-dialog.png") });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(yourTurn).toBeVisible();
+    });
+  });
+
+  // Round 2's tour engine (tour.js): a waiting stop moves on by itself once
+  // the user has done the thing, dialogs and their menus work above the
+  // tour, and a stop can offer choices. Saving is faked: POST /api/account
+  // answers with made-up IDs and the progress then has a balance
+  test.describe("a waiting stop", () => {
+    test.use({ reducedMotion: "reduce" });
+    const fakeAccountSave = async (page, state) => {
+      const sent = [];
+      await page.route("**/api/account", (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        sent.push(route.request().postDataJSON());
+        state.progress = { ...state.progress, hasAccount: true, hasBalance: true };
+        return route.fulfill({ json: { insertId: 9001, startTransactionID: 9002 } });
+      });
+      return sent;
+    };
+    // Whether the waiting stop showed its tick (it lasts a moment)
+    const watchForTick = (page) =>
+      page.evaluate(() => {
+        window.sawTick = false;
+        new MutationObserver(() => {
+          if (document.querySelector(".app-tour-your-turn.driver-popover-instruction-done")) window.sawTick = true;
+        }).observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+
+    test("the accounts tour waits while you add your first account in the grid, then moves on by itself", async ({ page }, testInfo) => {
+      const state = await answerProgress(page, NEW_BUDGET);
+      const sent = await fakeAccountSave(page, state);
+      await page.goto("/settings/accounts");
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Starting Balance").getByRole("button", { name: "Next" }).click();
+      const yourTurn = stop(page, "Add your first account");
+      await expect(yourTurn).toContainText("3 of 4");
+      await expect(yourTurn).toContainText("Your turn");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-table");
+      // Waiting: a tap on the dimmed page doesn't end the tour
+      await page.mouse.click(5, 300);
+      await expect(yourTurn).toBeVisible();
+
+      await watchForTick(page);
+      await page.getByRole("button", { name: "Add Account" }).click();
+      await page.keyboard.type("Wallet");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("250");
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: testInfo.outputPath("tour-new-row.png") });
+      await page.keyboard.press("Enter");
+      await expect.poll(() => sent).toEqual([expect.objectContaining({ accountName: "Wallet", startingBalance: 250 })]);
+
+      // Saved: a tick, then the last stop by itself
+      await expect(stop(page, "All set 🎉")).toContainText("4 of 4");
+      expect(await page.evaluate(() => window.sawTick)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath("tour-all-set.png") });
+      await stop(page, "All set 🎉").getByRole("button", { name: "Done" }).click();
+      await expect(stop(page, "All set 🎉")).toBeHidden();
+      await expect(fab(page)).toBeVisible();
+    });
+
+    test.describe("on the cover screen", () => {
+      test.use({ viewport: { width: 480, height: 1120 } });
+
+      test("the accounts tour waits while you add your first account in its dialog, then moves on by itself", async ({ page }, testInfo) => {
+        const state = await answerProgress(page, NEW_BUDGET);
+        const sent = await fakeAccountSave(page, state);
+        await page.goto("/settings/accounts");
+        await checklist(page).getByRole("button", { name: "Show me" }).click();
+        await stop(page, "Your accounts").getByRole("button", { name: "Next" }).click();
+        const yourTurn = stop(page, "Add your first account");
+        await expect(yourTurn).toContainText("2 of 3");
+
+        await watchForTick(page);
+        await page.getByRole("button", { name: "Add Account" }).click();
+        const dialog = page.getByRole("dialog", { name: "Add account" });
+        // Above the tour's overlay (a click checks that nothing covers the
+        // field), and the popover steps aside
+        await dialog.getByLabel("Name").click();
+        await expect(yourTurn).toBeHidden();
+        await page.keyboard.type("Wallet");
+        await dialog.getByLabel("Starting balance").click();
+        await page.keyboard.type("250");
+        await page.screenshot({ path: testInfo.outputPath("tour-dialog.png") });
+        await dialog.getByRole("button", { name: "Save" }).click();
+        await expect(dialog).toBeHidden();
+        expect(sent).toEqual([expect.objectContaining({ accountName: "Wallet", startingBalance: 250 })]);
+
+        await expect(stop(page, "All set 🎉")).toContainText("3 of 3");
+        expect(await page.evaluate(() => window.sawTick)).toBe(true);
+        await page.screenshot({ path: testInfo.outputPath("tour-all-set.png") });
+      });
+
+      // The engine on its own, with stops made up here (phase 2's tours use
+      // the same marks): imported from Vite's dev server, the module the
+      // page runs
+      test("a dialog's Select opens above the tour, a condition on the page moves it on, and choices decide what follows", async ({ page }) => {
+        test.skip(process.env.TEST_FRONTEND === "preview", "imports tour.js from Vite's dev server");
+        await answerProgress(page, SET_UP);
+        await page.goto("/settings/budget");
+        await expect(page.locator('[data-tour="card"]').first()).toBeVisible();
+        await page.evaluate(async () => {
+          const { startTour } = await import("/src/Components/GettingStarted/tour.js");
+          const choose = (label, then) => ({
+            label,
+            onChoose: ({ tour }) => {
+              window.chosen = label;
+              tour[then]();
+            },
+          });
+          startTour([
+            {
+              element: '[data-tour="card"]',
+              popover: { title: "Try it", description: "Open an envelope and look at its frequency.", side: "bottom" },
+              waitsFor: () => document.body.dataset.tried === "yes",
+            },
+            {
+              element: '[data-tour="card"]',
+              popover: { title: "What next?", description: "Pick one.", side: "bottom" },
+              choices: [choose("Maybe later", "end"), choose("Show me more", "next")],
+            },
+          ]);
+        });
+        const tryIt = stop(page, "Try it");
+        await expect(tryIt).toContainText("Your turn");
+
+        // The card's dialog and its Frequency menu are above the overlay:
+        // Playwright's clicks fail on an element something else covers
+        await highlighted(page).click();
+        const dialog = page.getByRole("dialog", { name: "Edit envelope" });
+        await expect(dialog).toBeVisible();
+        await expect(tryIt).toBeHidden();
+        const frequency = dialog.getByRole("combobox", { name: "Frequency" });
+        const before = await frequency.textContent();
+        await frequency.click();
+        const other = page.getByRole("option").filter({ hasNotText: before }).first();
+        const picked = await other.textContent();
+        await other.click();
+        await expect(frequency).toHaveText(picked);
+        // Cancel saves nothing; the popover comes back, still waiting
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        await expect(dialog).toBeHidden();
+        await expect(tryIt).toContainText("Your turn");
+
+        // The condition reads the page: a change there moves the tour on
+        await page.evaluate(() => (document.body.dataset.tried = "yes"));
+        const choices = stop(page, "What next?");
+        await expect(choices).toBeVisible();
+        await expect(choices.getByRole("button", { name: /^(Next|Done)$/ })).toHaveCount(0);
+        await choices.getByRole("button", { name: "Maybe later" }).click();
+        expect(await page.evaluate(() => window.chosen)).toBe("Maybe later");
+        await expect(choices).toBeHidden();
+        await expect(page.locator(".driver-overlay")).toHaveCount(0);
+      });
     });
   });
 
