@@ -92,7 +92,9 @@ test("editing a transaction's memo saves it", { tag: "@transactions" }, async ({
   await expect(transaction).toContainText("Weekly shop and snacks");
 });
 
-test.describe("a save that can't reach the server", { tag: ["@transactions", "@layout"] }, () => {
+// Only @transactions: it edits the row the test above renamed, so it needs
+// that test to have run (TEST_TAGS=@layout alone would skip it)
+test.describe("a save that can't reach the server", { tag: "@transactions" }, () => {
   // Chromium logs the aborted request as a console error
   test.use({ allowedProblems: /Failed to load resource/ });
 
