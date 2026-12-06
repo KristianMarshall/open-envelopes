@@ -32,9 +32,12 @@ same total; the envelopes only say what the money is *for*.
    · 1 of 5"; round, with the steps left, on a phone). It lists the steps below
    and ticks each one off by itself once it's done (the button pulses). The
    first step not done is open, with its buttons. Tap a step's title, or
-   **Show me** on the open step, for a short guided tour that points at where
-   to tap, page by page. **Next** and **Back** move between the stops;
-   **Close**, or Escape, stops the tour. Any step can be toured again, done or
+   **Show me** on the open step, for a short guided tour that takes you to the
+   page and does the step with you: when it's your turn (typing your first
+   account, your pay, an envelope, a transaction, tapping Got Paid) it says
+   **Your turn** and waits, then moves on by itself once it's saved (**Skip
+   this bit** moves on without it). **Next** and **Back** move between the
+   stops; **Close**, or Escape, stops the tour. Any step can be toured again, done or
    not. A tour closes the checklist and hides its button while it runs; when
    the tour ends, however it ended, the checklist opens again with the next
    step open. Close the checklist with its **×**; the button opens it again.
@@ -65,7 +68,7 @@ same total; the envelopes only say what the money is *for*.
    ![Settings > Accounts](images/accounts.png)
 
 3. **Set your pay** in Settings > Budget Config, on the right: your average
-   paycheque and how often you're paid. The app then shows your monthly
+   paycheque (Enter saves it) and how often you're paid. The app then shows your monthly
    income and how much of it is still not budgeted ("To Allocate in Budget"),
    which is what you have to give your envelopes next.
 
@@ -76,8 +79,11 @@ same total; the envelopes only say what the money is *for*.
    envelope you no longer use. The checklist's **Add starter envelopes** adds
    a set most households use, from 🏠 Rent or Mortgage to ✈️ Vacation, at $0,
    to rename, hide, delete and give amounts (the emoji is part of the name;
-   delete it if you'd rather not have it). The step ticks off once an
-   envelope has an amount. More in "Budget Config" below.
+   delete it if you'd rather not have it). The step's tour offers the same
+   examples (**Add examples**), has you make one envelope of your own with a
+   formula, and at its end asks whether to keep the examples or **Start
+   blank** (the examples you haven't changed go; yours stay). The step ticks
+   off once an envelope has an amount. More in "Budget Config" below.
 
    ![Settings > Budget Config](images/budget-config.png)
 
@@ -486,7 +492,8 @@ says so after a few seconds; changes made then aren't saved.
 
 Everyone in your household can share the budget. In Settings > Users and passkeys,
 **Invite someone** makes a link (it works once, for a day): send it to them,
-and opening it creates their passkey. Someone who lost their passkey gets a
+and it gives them their own account, sharing the budget with you. Someone
+who lost their passkey gets a
 **Reset link** (it works once, for an hour); using it replaces their old
 passkeys and signs them out elsewhere. **Remove** takes someone out of the
 household; the budget itself doesn't change. **Your passkeys**, at the end

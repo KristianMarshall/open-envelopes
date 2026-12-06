@@ -7036,7 +7036,7 @@ test("an invite link adds a member, a reset link replaces their passkey and remo
   try {
     await laptop.page.goto(inviteUrl);
     await expect(laptop.page.getByRole("heading", { name: "Join the household's budget" })).toBeVisible();
-    await expect(laptop.page.getByText(`invited you. Create a passkey for ${SAM}`)).toBeVisible();
+    await expect(laptop.page.getByText(`invited you. Make your own account as ${SAM}`)).toBeVisible();
     // The token left the address bar
     await expect(laptop.page).toHaveURL(/\/link$/);
     await laptop.page.getByRole("button", { name: "Create passkey" }).click();

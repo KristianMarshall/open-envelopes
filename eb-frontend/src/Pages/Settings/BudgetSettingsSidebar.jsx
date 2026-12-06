@@ -119,6 +119,10 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
           value={paychequeInput}
           onChange={(e) => setPaychequeInput(e.target.value)}
           onBlur={(e) => savePay({ categoryBudget: e.target.value })}
+          // Enter saves it too (it leaves the field), as in a table's cell
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.target.blur();
+          }}
           slotProps={{
             input: {
               startAdornment: (

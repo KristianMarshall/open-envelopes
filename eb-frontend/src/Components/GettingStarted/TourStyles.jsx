@@ -5,14 +5,20 @@
 // done) and of a stop's choices, and the popover stepping aside while a
 // dialog is open. Mounted once in MainLayout, inside its ThemeProvider and
 // the main route; the theme has no CSS variables, so the colours are read
-// from theme.palette here. It also hands tour.js the main loader's setup
-// progress, which waiting stops check.
+// from theme.palette here. It also hands tour.js what the stops read: the
+// main loader's setup progress, which waiting stops check, and Available to
+// Budget's balance on the pages that have it (the Got Paid tour says it).
 import { GlobalStyles } from "@mui/material";
 import { alpha, getOverlayAlpha, keyframes, lighten } from "@mui/material/styles";
 import { useEffect } from "react";
 import { useRouteLoaderData } from "react-router";
+import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { routeIds } from "../../Routes/routes";
-import { setTourProgress } from "./tour";
+import { formatMoney } from "../../utils/common";
+import { setTourContext } from "./tour";
+
+// Available to Budget's envelope
+const AVAILABLE_ID = 1;
 
 const ELEVATION = 8;
 
@@ -73,10 +79,12 @@ const styles = (theme) => {
     [`${popover} .driver-popover-progress-text`]: {
       ...theme.typography.caption,
       color: theme.palette.text.secondary,
+      whiteSpace: "nowrap",
     },
     [`${popover} .driver-popover-footer`]: { marginTop: theme.spacing(2) },
     [`${popover} .driver-popover-footer button`]: {
       ...theme.typography.button,
+      whiteSpace: "nowrap",
       textShadow: "none",
       padding: "4px 10px",
       borderRadius: theme.shape.borderRadius,
@@ -138,7 +146,52 @@ const styles = (theme) => {
       animation: "none",
     },
 
-    // Choices replace Next: they wrap when they don't fit on one line
+    // A formula in a stop's text, as typed
+    [`${popover} .driver-popover-description code`]: {
+      fontFamily: "ui-monospace, Menlo, Consolas, monospace",
+      fontSize: "0.92em",
+      padding: "1px 4px",
+      borderRadius: 4,
+      backgroundColor: theme.palette.action.selected,
+      color: theme.palette.text.primary,
+      whiteSpace: "nowrap",
+    },
+    // The invite tour's picture of the page the link opens: a small card in
+    // that page's look (Pages/PasskeyLink)
+    [`${popover} .app-tour-preview`]: {
+      display: "flex",
+      flexDirection: "column",
+      gap: theme.spacing(0.75),
+      marginTop: theme.spacing(1.5),
+      padding: theme.spacing(1.5),
+      borderRadius: theme.shape.borderRadius * 2,
+      border: `1px solid ${theme.palette.divider}`,
+      backgroundColor: theme.palette.background.default,
+      color: theme.palette.text.primary,
+      fontSize: "0.8rem",
+      lineHeight: 1.4,
+    },
+    [`${popover} .app-tour-preview strong`]: {
+      fontSize: "0.95rem",
+      fontWeight: theme.typography.fontWeightMedium,
+    },
+    [`${popover} .app-tour-preview ol`]: { margin: 0, paddingLeft: theme.spacing(2.5) },
+    [`${popover} .app-tour-preview-button`]: {
+      textAlign: "center",
+      padding: "4px 8px",
+      borderRadius: theme.shape.borderRadius,
+      backgroundColor: theme.palette.primary.main,
+      color: theme.palette.primary.contrastText,
+      fontWeight: theme.typography.fontWeightMedium,
+      textTransform: "uppercase",
+      fontSize: "0.75rem",
+    },
+
+    // Choices replace Next: they wrap when they don't fit on one line (a long
+    // one goes to a row of its own; the buttons' labels don't wrap, so the
+    // popover is a little wider, and the progress moves above if it must)
+    [`${popover}.app-tour-choosing`]: { maxWidth: "min(360px, calc(100vw - 24px))" },
+    [`${popover}.app-tour-choosing .driver-popover-footer`]: { flexWrap: "wrap" },
     [`${popover}.app-tour-choosing .driver-popover-navigation-btns`]: {
       flexWrap: "wrap",
       rowGap: theme.spacing(0.5),
@@ -152,8 +205,17 @@ const styles = (theme) => {
 };
 
 export default function TourStyles() {
-  // Every save and SSE burst reads it again, and a waiting stop checks it
+  // Every save and SSE burst reads them again, and a waiting stop checks
   const { setupProgress } = useRouteLoaderData(routeIds.main) ?? {};
-  useEffect(() => setTourProgress(setupProgress ?? null), [setupProgress]);
+  // The right sidebar's balances (the Dashboard, Transactions and Envelope
+  // Transfer), shown as money is shown elsewhere: hidden in privacy mode
+  const { categoryBalances } = useRouteLoaderData("sidebar") ?? {};
+  usePrivacyMode();
+  const balance = categoryBalances?.find((category) => category.categoryID === AVAILABLE_ID)?.Balance;
+  const available = balance === undefined ? null : formatMoney(balance);
+  useEffect(
+    () => setTourContext({ progress: setupProgress ?? null, available }),
+    [setupProgress, available],
+  );
   return <GlobalStyles styles={styles} />;
 }

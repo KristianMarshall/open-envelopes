@@ -1,12 +1,18 @@
 // The getting-started tours as data (plans: docs/features/getting-started-tour.md,
 // docs/plans/getting-started-round-2.md): for each checklist step, the stops
 // that show how to get to its page (the menu, then a Settings section) and
-// where to look on it. Pure: tour.js turns the stops into a driver.js tour,
-// and the tests read them.
+// what to do there. A set-up tour does it with the user: it waits while they
+// type their first account, their pay, an envelope, a transaction. tour.js
+// turns the stops into a driver.js tour, and the tests read them. Pure, but
+// for the envelopes tour's choices, which add and take out the starter
+// envelopes (starterSets.js).
 //
-// A stop is a driver.js step: `element` is a CSS selector, always a
-// `data-tour` attribute or MUI's own `data-field` on a column header, and
-// `popover` its title and text. Ours on top:
+// A stop is a driver.js step: `element` is a CSS selector, a `data-tour`
+// attribute, MUI's own `data-field` on a column header, or a cell of a
+// marked table, and `popover` its title and text. The text may hold a little
+// HTML (`<code>` for a formula as typed), and may be a function of what the
+// tours read (tour.js: `{ progress, available }`), written when the stop
+// shows. Ours on top:
 //   goes   a link: Next taps it for the user, and tapping it moves on too
 //   opens  the element opens something over the page (a dialog, a new row):
 //          it is the tour's last stop, and tapping it ends the tour
@@ -21,14 +27,21 @@
 //          finishes, on the last stop). A stop whose condition already holds
 //          moves on at once
 //   choices  `[{ label, onChoose }]`: buttons in place of Next and Done (the
-//          last is the main one). `onChoose({ tour })` decides what follows:
-//          `tour.next()` moves on (or finishes), `tour.end()` ends the tour
-//          (not as done), `tour.start(stepId)` starts that step's tour
+//          last is the main one). `onChoose({ tour, revalidate })` decides
+//          what follows: `tour.next()` moves on (or finishes), `tour.end()`
+//          ends the tour (not as done), `tour.start(stepId)` starts that
+//          step's tour; `revalidate()` reads the loaders again after a save.
+//          The buttons wait while it runs
 //   fallback  a selector used when `element` isn't on the page (list view's
 //          first card on an empty list: the page's Add button instead)
 //   disableActiveInteraction  (driver.js's own) the element can't be tapped
 //   installs  the browser's own install prompt shows with the popover, which
 //          says what to choose in it (tour.js); Done only closes the popover
+//
+// Placement: a popover never covers the field the user fills next. Where
+// the stop's element has a field below it (the pay, then how often), it sits
+// to the left on a wide screen and above on a phone.
+import { addStarterEnvelopes, removeUntouchedStarter } from "./starterSets";
 
 // One stop: the element, the popover's title and text, the side it sits on,
 // and our marks (above)
@@ -51,19 +64,17 @@ function goTo({ menu, name, section }, { menuIsDrawer, pathname }) {
   const stops = [];
   if (!(section && pathname === "/settings")) {
     if (menuIsDrawer)
-      stops.push(stop('[data-tour="menu"]', "The menu", "Tap ☰ to open the menu.", "bottom", { goes: true }));
+      stops.push(stop('[data-tour="menu"]', "The menu", "Every page lives behind ☰. Tap it.", "bottom", { goes: true }));
     // The docked menu may show icons only (the Fold's inner screen), so the
     // text names the icon
-    const where = section
-      ? `${name} is in ${menu.name}`
-      : `${capitalised(menu.icon)} is ${menu.name}`;
+    const tap = section
+      ? `${name} is in ${menu.name}${menuIsDrawer ? "" : `, ${menu.icon}`}: tap it.`
+      : `Tap ${menu.name}${menuIsDrawer ? "" : `, ${menu.icon}`}.`;
     stops.push(
       stop(
         `[data-tour="menu-${menu.tour}"]`,
         menu.name,
-        menuIsDrawer
-          ? `Every page is in this menu.${section ? ` ${where}.` : ""}`
-          : `Every page is in the menu on the left. ${where}${section ? ` (${menu.icon})` : ""}.`,
+        `Every page is in ${menuIsDrawer ? "this menu" : "the menu on the left"}. ${tap}`,
         "right",
         { goes: true },
       ),
@@ -74,15 +85,13 @@ function goTo({ menu, name, section }, { menuIsDrawer, pathname }) {
       stop(
         `[data-tour="settings-${section.path}"]`,
         section.title,
-        `Settings lists its sections here; ${section.title} is under ${section.group}.`,
+        `Settings has a list of its own. Tap ${section.title}, under ${section.group}.`,
         "right",
         { goes: true },
       ),
     );
   return stops;
 }
-
-const capitalised = (text) => text[0].toUpperCase() + text.slice(1);
 
 // The menu's pages that tours go through (`tour` is the sidebar link's
 // `data-tour` name, `path` the address, `icon` what its icon looks like)
@@ -128,6 +137,13 @@ const DISPLAY_PAGE = {
   section: { path: "display", title: "Display and updates", group: "This app" },
 };
 
+// Budget Config's table, and the Budget cell of its first envelope (a
+// group's heading row has none to show)
+const BUDGET_TABLE = '[data-tour="budget-table"]';
+const FIRST_BUDGET_CELL =
+  '[data-tour="budget-table"] .MuiDataGrid-row:not(.tint-heading) [role="gridcell"][data-field="categoryBudgetFormula"]';
+const TO_ALLOCATE = '[data-tour="to-allocate"]';
+
 // The install tour has no page: its one popover sits where the browser shows
 // its own install UI, which a tour can't highlight, and shows at the same time
 // as the browser's install prompt (tour.js). tour.js puts a 1px anchor
@@ -141,165 +157,293 @@ const INSTALL = {
   desktop: {
     anchor: '[data-tour="browser-top"]',
     side: "bottom",
-    text: "Chrome is asking now: choose Install in its box at the top of the window. Later, the install icon at the right end of the address bar does the same.",
+    text: "Chrome is asking now: choose Install in its box at the top of the window, and the app gets a window of its own. 📲 Later, the install icon at the right end of the address bar does the same.",
   },
   phone: {
     anchor: '[data-tour="browser-bottom"]',
     side: "top",
-    text: "Chrome is asking now: choose Install in the sheet that slid up from the bottom.",
+    text: "Chrome is asking now: tap Install in the sheet at the bottom, and the app lands on your home screen. 📲",
   },
   // The browser has no install prompt to show (it was used, or the browser
   // offers none): point at its menu instead
   menu: {
     anchor: '[data-tour="browser-menu"]',
     side: "bottom",
-    text: "Open your browser's ⋮ menu and choose Install app (on a phone: Add to Home screen).",
+    text: "Open your browser's ⋮ menu and choose Install app (on a phone: Add to Home screen). It then opens like any other app.",
   },
 };
+
+// The page an invite link opens (Pages/PasskeyLink, its invite screen), in
+// small: the invite tour shows it, so there are no surprises
+const INVITE_PREVIEW = `They open it on their phone or computer and see this:
+<span class="app-tour-preview" role="img" aria-label="The invite page: Join the household's budget, with a button to create their passkey">
+  <strong>Join the household's budget</strong>
+  <span><em>Your name</em> invited you. Make your own account to join.</span>
+  <ol><li>Create a passkey: their fingerprint, face or screen lock, no password</li><li>Start budgeting</li></ol>
+  <span class="app-tour-preview-button">Create passkey</span>
+</span>`;
 
 // Each step's tour: where its page is, and its stops there (`listView` for
 // cards on a narrow page, else a table)
 const TOURS = {
   accounts: {
     page: ACCOUNTS_PAGE,
-    // Ends with the user adding their first account with a balance: in the
-    // grid's new row on a wide page, in the account dialog in list view
-    stops: ({ listView }) => [
-      stop(
-        '[data-tour="accounts-table"]',
-        "Your accounts",
-        "Each bank account and card you budget from. Rename or delete the ones you don't need.",
-        listView ? "bottom" : "right",
-      ),
-      ...(listView
-        ? []
-        : [
-            stop(
-              '[role="columnheader"][data-field="startingBalance"]',
-              "Starting Balance",
-              "Type each account's balance today. That money goes to Available to Budget.",
-              "bottom",
-            ),
-          ]),
-      stop(
-        '[data-tour="accounts-table"]',
-        "Add your first account",
-        listView
-          ? "Tap + (Add Account), type its name and today's balance, and tap Save."
-          : "Choose Add Account, type its name and today's balance, and press Enter.",
-        listView ? "bottom" : "right",
-        { waitsFor: ({ progress }) => Boolean(progress?.hasBalance) },
-      ),
-      stop(
-        '[data-tour="accounts-table"]',
-        "All set 🎉",
-        "Your first account is in, and its balance is in Available to Budget. Add the rest the same way.",
-        listView ? "bottom" : "right",
-      ),
-    ],
+    // The user adds their first account with its balance while the tour
+    // waits: in the grid's new row on a wide page, in the account dialog in
+    // list view
+    stops: ({ listView }) => {
+      const side = listView ? "bottom" : "right";
+      return [
+        stop(
+          '[data-tour="accounts-table"]',
+          "Your accounts",
+          "Every bank account, card or wallet you spend from lives here. Start with the one your pay lands in.",
+          side,
+        ),
+        ...(listView
+          ? []
+          : [
+              stop(
+                '[role="columnheader"][data-field="startingBalance"]',
+                "Starting Balance",
+                "What's in the account today. That money becomes yours to budget.",
+                "bottom",
+              ),
+            ]),
+        stop(
+          '[data-tour="accounts-table"]',
+          "Add your first account",
+          listView
+            ? "Tap +, type its name (say, Chequing) and what's in it today, then tap Save."
+            : "Choose Add Account and type its name (say, Chequing). Press Tab, type what's in it today, and press Enter.",
+          side,
+          { waitsFor: ({ progress }) => Boolean(progress?.hasBalance) },
+        ),
+        stop(
+          '[data-tour="accounts-table"]',
+          "All set 🎉",
+          "Your first account is in, and its money is waiting in Available to Budget. Add the others the same way, whenever you like.",
+          side,
+        ),
+      ];
+    },
   },
   pay: {
     page: BUDGET_PAGE,
-    stops: () => [
-      stop('[data-tour="pay"]', "Your pay", "Your average paycheque. Type it here.", "bottom"),
-      stop(
-        '[data-tour="frequency"]',
-        "How often",
-        "Weekly, every two weeks, twice a month or monthly.",
-        "bottom",
-      ),
-      stop(
-        '[data-tour="monthly-income"]',
-        "Monthly Income",
-        "What you have to budget each month, worked out from the two.",
-        "bottom",
-      ),
-    ],
+    // The user types their pay while the tour waits, then picks how often.
+    // On a wide screen the popover sits to the left of the fields, so How
+    // often stays in view under the pay; on a phone they're one column, and
+    // it sits above
+    stops: ({ menuIsDrawer }) => {
+      const side = menuIsDrawer ? "top" : "left";
+      return [
+        stop(
+          '[data-tour="pay"]',
+          "Your pay",
+          "Type your average paycheque, what lands in your account each payday, and press Enter.",
+          side,
+          { waitsFor: ({ progress }) => Boolean(progress?.hasPay) },
+        ),
+        stop(
+          '[data-tour="frequency"]',
+          "How often",
+          "And how often it comes: weekly, every two weeks, twice a month or monthly.",
+          side,
+        ),
+        stop(
+          '[data-tour="monthly-income"]',
+          "Monthly Income",
+          "That's what you have to budget each month, worked out from the two. Next, your envelopes share it out. 💸",
+          menuIsDrawer ? "bottom" : "left",
+        ),
+      ];
+    },
   },
   envelopes: {
     page: BUDGET_PAGE,
-    stops: ({ listView }) => [
-      stop(
-        '[data-tour="to-allocate"]',
-        "To Allocate in Budget",
-        "Your monthly income less what the envelopes take. Bring it to $0.",
-        "bottom",
-      ),
-      ...(listView
-        ? [
-            stop(
+    // A new budget gets the starter envelopes first (at $0, on a choice), and
+    // at the end the choice to keep them or start blank. In between, the user
+    // adds one envelope of their own with a formula while the tour waits, and
+    // To Allocate moves
+    stops: ({ listView, menuIsDrawer, progress }) => {
+      const withExamples = !progress?.hasEnvelopes;
+      // The starter set this tour added (its undo step's data)
+      let added = null;
+      // To Allocate is docked on the right, or a strip above the table
+      const toAllocateSide = menuIsDrawer ? "bottom" : "left";
+      return [
+        ...(withExamples
+          ? [
+              stop(
+                BUDGET_TABLE,
+                "Envelopes",
+                "An envelope is a job for your money: rent, groceries, that trip. Want some common ones to start from? They come in at $0, so nothing changes until you fill them in.",
+                listView ? "bottom" : "right",
+                {
+                  choices: [
+                    {
+                      label: "Add examples ✨",
+                      onChoose: async ({ tour, revalidate }) => {
+                        try {
+                          added = await addStarterEnvelopes({ showRows: true });
+                          revalidate?.();
+                          tour.next();
+                        } catch (error) {
+                          console.warn("Couldn't add the starter envelopes:", error);
+                          tour.end();
+                        }
+                      },
+                    },
+                  ],
+                },
+              ),
+            ]
+          : []),
+        stop(
+          TO_ALLOCATE,
+          "To Allocate in Budget",
+          "Your monthly income, less what your envelopes take each month. Bring it close to $0 and every dollar has a job. A little left over is fine: that's your buffer.",
+          toAllocateSide,
+        ),
+        listView
+          ? stop(
               '[data-tour="card"]',
               "An envelope",
-              "Tap an envelope to give it its amount, or Add Envelope to make one.",
+              "Tap one to give it its amount. A formula works too: <code>=INCOME()*0.3</code> is 30% of your monthly income.",
               "bottom",
-              { opens: true, fallback: '[data-tour="add-envelope"]' },
-            ),
-          ]
-        : [
-            stop(
-              '[role="columnheader"][data-field="categoryBudgetFormula"]',
+              { fallback: '[data-tour="add-envelope"]' },
+            )
+          : stop(
+              FIRST_BUDGET_CELL,
               "Budget",
-              "Each envelope's amount for its frequency. A formula works too, like =1200/2.",
+              "What this envelope gets each time it's due. Type an amount, or a formula: <code>=INCOME()*0.3</code> is 30% of your monthly income, and <code>=1200/12</code> sets aside $100 a month toward a $1,200 bill.",
               "bottom",
             ),
-            stop(
-              '[data-tour="add-envelope"]',
-              "Add Envelope",
-              "Add your own; groups keep them in order.",
-              "bottom",
-              { opens: true },
-            ),
-          ]),
-    ],
+        stop(
+          listView ? '[data-tour="add-envelope"]' : BUDGET_TABLE,
+          "Make one of your own",
+          listView
+            ? "Tap + to add an envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and tap Save."
+            : "Choose Add Envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and press Enter.",
+          listView ? "bottom" : "right",
+          { waitsFor: ({ progress }) => Boolean(progress?.hasBudgets) },
+        ),
+        stop(
+          TO_ALLOCATE,
+          "Watch it move",
+          "To Allocate just dropped by what your new envelope takes each month. Give the others their amounts the same way, now or later.",
+          toAllocateSide,
+        ),
+        ...(withExamples
+          ? [
+              stop(
+                listView ? '[data-tour="card"]' : BUDGET_TABLE,
+                "Keep the examples?",
+                "The examples you haven't touched are still at $0. Keep them to fill in, or start blank: they go, and yours stay.",
+                listView ? "bottom" : "right",
+                {
+                  choices: [
+                    {
+                      label: "Start blank",
+                      onChoose: async ({ tour, revalidate }) => {
+                        try {
+                          if (added) await removeUntouchedStarter(added);
+                        } catch (error) {
+                          console.warn("Couldn't take out the starter envelopes:", error);
+                        }
+                        revalidate?.();
+                        tour.next();
+                      },
+                    },
+                    { label: "Keep these examples to fill in", onChoose: ({ tour }) => tour.next() },
+                  ],
+                },
+              ),
+            ]
+          : []),
+      ];
+    },
   },
   gotPaid: {
     page: { menu: ENVELOPE_TRANSFER, name: "Envelope Transfer" },
-    stops: ({ listView }) => [
-      stop(
-        '[data-tour="envelope-transfer-table"]',
-        "Envelope Transfer",
-        "Money moving between envelopes. Got Paid adds a row per envelope.",
-        listView ? "bottom" : "right",
-      ),
-      stop(
-        '[data-tour="got-paid"]',
-        "Got Paid",
-        "Tap it each payday: it moves your pay into every envelope.",
-        "bottom",
-        { opens: true },
-      ),
-    ],
+    // The user taps Got Paid while the tour waits, and sees their envelopes
+    // filled. Its text says what's in Available to Budget, when the page
+    // has it (TourStyles.jsx)
+    stops: ({ listView }) => {
+      const side = listView ? "bottom" : "right";
+      return [
+        stop(
+          '[data-tour="envelope-transfer-table"]',
+          "Envelope Transfer",
+          "Every move of money between envelopes is a row here, so you can always see where it went.",
+          side,
+        ),
+        stop(
+          '[data-tour="got-paid"]',
+          "Got Paid",
+          ({ available }) =>
+            `Here's the fun part. Tap Got Paid: it moves money from Available to Budget${available ? ` (${available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
+          "bottom",
+          { waitsFor: ({ progress }) => Boolean(progress?.hasGotPaid) },
+        ),
+        stop(
+          '[data-tour="envelope-transfer-table"]',
+          "Envelopes filled 🎉",
+          "Each new row is one envelope getting its share. Tap Got Paid every payday and your envelopes keep up with your bills.",
+          side,
+        ),
+      ];
+    },
   },
   transactions: {
     page: { menu: TRANSACTIONS, name: "Transactions" },
-    stops: ({ listView, assistantEnabled }) => [
-      ...(assistantEnabled
-        ? [
-            stop(
-              '[data-tour="assistant"]',
-              "The assistant",
-              "It can read a statement and add the transactions for you.",
-              "bottom",
-            ),
-          ]
-        : []),
-      stop(
-        '[data-tour="transactions-table"]',
-        "Transactions",
-        "Everything you spend and earn, newest first.",
-        listView ? "bottom" : "right",
-      ),
-      stop('[data-tour="add-transaction"]', "Add", "Add one by hand.", "bottom", { opens: true }),
-    ],
+    // The user adds their first transaction while the tour waits: in the
+    // grid's new row on a wide page, in its dialog in list view
+    stops: ({ listView, assistantEnabled }) => {
+      const side = listView ? "bottom" : "right";
+      return [
+        ...(assistantEnabled
+          ? [
+              stop(
+                '[data-tour="assistant"]',
+                "The assistant",
+                "Got a statement? The assistant can read a photo or file of it and add the transactions for you. For now, let's add one by hand.",
+                "bottom",
+              ),
+            ]
+          : []),
+        stop(
+          '[data-tour="transactions-table"]',
+          "Transactions",
+          "Everything you spend and earn, newest first. Each one comes out of an envelope (or goes into one).",
+          side,
+        ),
+        stop(
+          listView ? '[data-tour="add-transaction"]' : '[data-tour="transactions-table"]',
+          "Add your first transaction",
+          listView
+            ? "Tap +, type 54.20 and tap ± to make it spending. Pick an envelope (say, 🛒 Groceries), your account and the store (say, Costco), then tap Save."
+            : "Choose Add row and type -54.20 in Amount (spending is negative). Pick an envelope (say, 🛒 Groceries), your account and the store (say, Costco) as Vendor, and press Enter.",
+          listView ? "bottom" : side,
+          { waitsFor: ({ progress }) => Boolean(progress?.hasTransactions) },
+        ),
+        stop(
+          '[data-tour="transactions-table"]',
+          "That's one 🎉",
+          "Its envelope just went down by it. The Dashboard shows what's left in every envelope, so you know what you can still spend.",
+          side,
+        ),
+      ];
+    },
   },
   theme: {
     page: DISPLAY_PAGE,
-    stops: () => [
+    stops: ({ menuIsDrawer }) => [
       stop(
         '[data-tour="colours"]',
-        "Make it yours",
-        "Pick your accent colour here, and whether the side panels and the dark top bar wear it too.",
-        "bottom",
+        "Make it yours 🎨",
+        "Tap a colour you like, or slide Hue and Depth to mix your own. The menu and the top bar wear it too. Play all you like: it saves as you go.",
+        menuIsDrawer ? "top" : "right",
       ),
     ],
   },
@@ -341,15 +485,29 @@ const TOURS = {
   },
   invite: {
     page: USERS_PAGE,
-    stops: () => [
-      stop(
-        '[data-tour="invite"]',
-        "Invite someone",
-        "Makes a one-time link for someone in your household. They make their own passkey.",
-        "bottom",
-        { opens: true },
-      ),
-    ],
+    // Shows the way and what the other person sees; it doesn't make anyone
+    // invite (its Done ticks the step off, tour.js)
+    stops: ({ menuIsDrawer }) => {
+      const side = menuIsDrawer ? "bottom" : "right";
+      return [
+        stop(
+          '[data-tour="invite"]',
+          "Invite someone",
+          "Budgeting with someone? Invite makes a one-time link that gives them their own account, sharing this budget with you.",
+          side,
+          // Its dialog would open with the tour still at this stop: the next
+          // stop's tap opens it and ends the tour
+          { disableActiveInteraction: true },
+        ),
+        stop(
+          '[data-tour="invite"]',
+          "What they'll see 👀",
+          `${INVITE_PREVIEW}Tap Invite someone when you're ready. The link works once, for a day.`,
+          side,
+          { opens: true },
+        ),
+      ];
+    },
   },
   updates: {
     page: DISPLAY_PAGE,
@@ -357,7 +515,7 @@ const TOURS = {
       stop(
         '[data-tour="auto-update"]',
         "Automatic updates",
-        "New versions install at night, after a backup.",
+        "Switch this on and new versions install themselves overnight, right after a backup. If one won't start, it rolls back on its own.",
         "bottom",
       ),
     ],
@@ -381,6 +539,9 @@ export const hasTour = (stepId) => stepId in TOURS;
  *   prompt and it is still waiting (the install tour)
  * @param {boolean} [screen.assistantEnabled] - the assistant is on (the
  *   transactions tour points at its button)
+ * @param {object} [screen.progress] - the setup progress as the tour starts
+ *   (the envelopes tour offers the starter set only to a budget without
+ *   envelopes of its own)
  */
 export function tourStops(stepId, screen) {
   const tour = TOURS[stepId];

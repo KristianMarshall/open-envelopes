@@ -67,7 +67,7 @@ export const NEXT_STEPS = [
     id: "invite",
     isDone: (progress) => progress?.hasHousehold || progress?.inviteToured,
     title: "Invite someone",
-    text: "Share the budget with someone in your household; they get their own passkey.",
+    text: "Share the budget with someone in your household; the link gives them their own account.",
   },
   {
     id: "updates",
