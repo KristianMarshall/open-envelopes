@@ -309,8 +309,8 @@ test.describe("top bar and toolbars", () => {
     expect(scrollWidth, "the title is cut off").toBeLessThanOrEqual(clientWidth);
     // Below the sm breakpoint (600px) the name is shortened to make room. The
     // development build adds " - Development" on wider screens only.
-    if (device.width < 600) expect(text).toBe("EB");
-    else expect(text).toMatch(/^Envelope Budget/);
+    if (device.width < 600) expect(text).toBe("OE");
+    else expect(text).toMatch(/^Open Envelopes/);
     // The logo and the version stay
     await expect(title.getByText(/^v\d+\.\d+\.\d+/)).toBeVisible();
     await expect(page.getByRole("banner").getByRole("img", { name: "logo" })).toBeVisible();

@@ -37,7 +37,7 @@ test("sign in with the button, log out and sign back in by email", { tag: "@logi
     await page.goto("/");
     await expect(signInHeading(page)).toBeVisible();
     // The page has asked whether registration is open: no registration screen
-    await expect(page.getByRole("heading", { name: "Set up Envelope Budget" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Set up Open Envelopes" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeFocused();
     await expect(page).toHaveScreenshot("sign-in.png");
     // No event stream while signed out
@@ -131,7 +131,7 @@ test("registration is closed once an account exists", { tag: "@login" }, async (
   await signInHeading(page).waitFor();
   // The page asks the backend, which says no: the sign-in screen stays
   await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Set up Envelope Budget" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Set up Open Envelopes" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create passkey" })).toHaveCount(0);
 });
 
@@ -159,7 +159,7 @@ test("a fresh install restores a backup instead of creating an account", { tag: 
   await page.route("**/api/restore-status", (route) => route.fulfill({ json: { state: "restored" } }));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Set up Envelope Budget" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Set up Open Envelopes" })).toBeVisible();
   await page.getByRole("button", { name: "Restore a backup instead" }).click();
   await expect(page.getByRole("heading", { name: "Restore a backup" })).toBeVisible();
   await page.getByRole("button", { name: "Restore", exact: true }).click();

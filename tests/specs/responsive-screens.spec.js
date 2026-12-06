@@ -599,7 +599,7 @@ test.describe("signed out", { tag: "@login" }, () => {
     await page.goto("/");
     // No virtual authenticator: the screen's own passkey try can't sign in,
     // and it changes nothing on screen while it is pending
-    await expect(page.getByRole("heading", { name: "Sign in to Envelope Budget" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to Open Envelopes" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeFocused();
     await expectScreenshot(page, testInfo, "sign-in");
   });

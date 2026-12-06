@@ -8593,7 +8593,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
 
   await page.goto("/settings/display");
   const colours = page.getByRole("region", { name: "Colours" });
-  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect(colours.getByRole("button", { name: "Reset colours" })).toBeDisabled();
 
   let save = saved();
@@ -8637,7 +8637,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   expect((await save).ok()).toBe(true);
   await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
   await choose("Theme", "System");
-  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(245, 246, 248)");
   const [user] = await getJson(page, "user");
   expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });

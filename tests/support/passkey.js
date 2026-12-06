@@ -25,7 +25,7 @@ const { expect } = require("@playwright/test");
 const { AUTH_DIR, TEST_SETUP_CODE } = require("./config.cjs");
 
 const CREDENTIAL_FILE = path.join(AUTH_DIR, "passkey.json");
-const SIGN_IN_HEADING = "Sign in to Envelope Budget";
+const SIGN_IN_HEADING = "Sign in to Open Envelopes";
 
 const isApi = (pathname) => (response) => new URL(response.url()).pathname === pathname;
 
@@ -121,7 +121,7 @@ async function signInWithButton(page, authenticator, open, { email } = {}) {
 // might (lower case, no dashes).
 async function registerFirstUser(page, email) {
   await page.goto(`/#setup=${TEST_SETUP_CODE}`);
-  await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor();
+  await page.getByRole("heading", { name: "Set up Open Envelopes" }).waitFor();
   if ((await page.getByLabel("Setup code").inputValue()) !== TEST_SETUP_CODE)
     throw new Error("The link's setup code didn't fill the field");
   await page.waitForURL((url) => url.hash === "");
@@ -133,7 +133,7 @@ async function registerFirstUser(page, email) {
   const verified = page.waitForResponse(isApi("/api/register/passkey/verify"));
   await page.getByRole("button", { name: "Create passkey" }).click();
   if (!(await verified).ok()) throw new Error("Registration failed");
-  await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor({ state: "detached" });
+  await page.getByRole("heading", { name: "Set up Open Envelopes" }).waitFor({ state: "detached" });
 }
 
 module.exports = {
