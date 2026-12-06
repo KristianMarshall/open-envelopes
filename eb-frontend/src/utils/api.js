@@ -1,6 +1,7 @@
 import ApiError from "./ApiError";
 import { tabId } from "./tabId";
 import { UNREACHABLE, isUnreachableAnswer, unreachableText } from "./unreachable";
+import { isSampleBudget, sampleRefusal } from "../SampleBudget/sampleMode";
 
 const baseUrl = import.meta.env.VITE_APP_BACKEND_URL || window.location.origin;
 
@@ -22,8 +23,14 @@ export const setSignedOutHandler = (handler) => {
 /** For a request that doesn't go through fetchWrapper (the assistant's stream): says the session is gone */
 export const notifySignedOut = () => signedOutHandler?.();
 
-/** The full URL of an API path, the way fetchWrapper builds it */
+/**
+ * The full URL of an API path, the way fetchWrapper builds it. In the sample
+ * budget it throws: everything that reaches the server without fetchWrapper
+ * (the event stream, the assistant, downloads, raw fetches) builds its URL
+ * here, so none of it can make a request.
+ */
 export const apiUrl = (url) => {
+  if (isSampleBudget) throw sampleRefusal();
   const _url = new URL(url, baseUrl + "/api/");
   if (port) _url.port = port;
   return _url.toString();
@@ -36,9 +43,11 @@ export const unreachableError = () =>
 /**
  * fetch, except that a request that got no answer at all (the server off, no
  * network) throws unreachableError instead of the browser's "Failed to fetch".
- * A stopped request (AbortError) is thrown as it is.
+ * A stopped request (AbortError) is thrown as it is. In the sample budget it
+ * throws without a request (a second lock behind apiUrl's).
  */
 export async function fetchOrUnreachable(url, options) {
+  if (isSampleBudget) throw sampleRefusal();
   try {
     return await fetch(url, options);
   } catch (error) {
@@ -57,6 +66,17 @@ export const fetchWrapper = async ({
   additionalOptions,
   useApi = true,
 }) => {
+  // The sample budget answers every call itself (src/SampleBudget/engine.js);
+  // nothing is sent to the server
+  if (isSampleBudget) {
+    if (!useApi) throw sampleRefusal();
+    const { answer } = await import("../SampleBudget/engine");
+    const params = Object.fromEntries(
+      Object.entries(searchParams).filter(([, value]) => value),
+    );
+    return answer({ method, url, searchParams: params, body });
+  }
+
   const _url = new URL(url, useApi ? baseUrl + "/api/" : baseUrl);
 
   if (port) {

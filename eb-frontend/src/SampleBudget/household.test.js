@@ -1,0 +1,52 @@
+import { expect, test } from "vitest";
+import { DateTime } from "luxon";
+import { buildHousehold } from "./household";
+import { autoTransfers, dashboard } from "./answers";
+
+const TODAY = "2022-12-20";
+
+test("the same day gives the same household", () => {
+  expect(buildHousehold(TODAY)).toEqual(buildHousehold(TODAY));
+});
+
+test("everything is dated from 13 months ago up to today", () => {
+  const db = buildHousehold(TODAY);
+  const dates = [
+    ...db.transaction.map((row) => row.transactionDate),
+    ...db.categoryTransfer.map((row) => row.catTranDate),
+    ...db.netWorth.map((row) => row.netWorthDate),
+  ].sort();
+  expect(dates[0]).toBe("2021-11-01");
+  expect(dates.at(-1) <= TODAY).toBe(true);
+  expect(db.transaction.length).toBeGreaterThan(500);
+});
+
+test("no envelope ends a finished month overspent", () => {
+  const db = buildHousehold(TODAY);
+  for (let end = DateTime.fromISO("2021-11-30"); end < DateTime.fromISO(TODAY); end = end.plus({ months: 1 }).endOf("month")) {
+    const [, envelopes] = dashboard(db, end.toISODate());
+    for (const envelope of envelopes)
+      if (envelope.categoryID > 2) expect(envelope.Balance ?? 0, `${envelope.Envelope} ${end.toISODate()}`).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test("the latest paycheque is in, waiting for Got Paid", () => {
+  const db = buildHousehold(TODAY);
+  const paycheques = db.transaction.filter((row) => row.transactionMemo === "Paycheque");
+  const latest = paycheques.at(-1).transactionDate;
+  expect(db.categoryTransfer.some((row) => row.catTranDate === latest)).toBe(false);
+  expect(autoTransfers(db, TODAY).length).toBeGreaterThan(0);
+});
+
+test("a formula's stored budget is what it works out to", () => {
+  const db = buildHousehold(TODAY);
+  const formulas = db.category.filter((row) => row.categoryBudgetFormula);
+  expect(formulas.length).toBeGreaterThan(0);
+  for (const row of formulas) {
+    const result = row.categoryBudgetFormula
+      .slice(1)
+      .split("*")
+      .reduce((product, factor) => product * Number(factor), 1);
+    expect(result).toBe(row.categoryBudget);
+  }
+});

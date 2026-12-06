@@ -11,10 +11,12 @@ import { routeIds } from "../Routes/routes";
 import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import SettingsNav from "../Pages/Settings/SettingsNav";
 import { SETTINGS_SECTIONS, visibleGroups } from "../Pages/Settings/sections";
+import { isSampleBudget } from "../SampleBudget/sampleMode";
 
 // A section's title takes a fixed height, which the frame gives its page as
 // --page-header: a table sized to the window (StripedDataGrid) takes it off,
-// so the page doesn't scroll by the title's height
+// so the page doesn't scroll by the title's height (nor by the sample
+// budget's banner, --sample-banner from MainLayout)
 const WIDE_HEADER = 48; // 32px title, 16px below it
 const NARROW_HEADER = 56; // 40px back arrow and title, 16px below
 
@@ -26,7 +28,11 @@ const Title = ({ children }) => (
 
 export default function SettingsLayout() {
   const wide = usePageMediaQuery("up", "xl");
-  const groups = visibleGroups(useRouteLoaderData(routeIds.main));
+  // The sample budget lists only the Budget group: the others act on the
+  // server or the household (their loaders are refused if typed as a URL)
+  const groups = visibleGroups(useRouteLoaderData(routeIds.main)).filter(
+    (group) => !isSampleBudget || group.title === "Budget",
+  );
   // /settings/<path>: the open section, none on /settings itself
   const path = useLocation().pathname.split("/")[2];
   const section = SETTINGS_SECTIONS.find((entry) => entry.path === path);
@@ -68,7 +74,7 @@ export default function SettingsLayout() {
         >
           <SettingsNav groups={groups} current={section.path} />
         </Box>
-        <Box sx={{ flex: 1, minWidth: 0, "--page-header": `${WIDE_HEADER}px` }}>
+        <Box sx={{ flex: 1, minWidth: 0, "--page-header": `calc(${WIDE_HEADER}px + var(--sample-banner, 0px))` }}>
           <Box sx={{ height: WIDE_HEADER - 16, mb: 2, display: "flex", alignItems: "center" }}>
             <Title>{section.title}</Title>
           </Box>
@@ -79,7 +85,7 @@ export default function SettingsLayout() {
   }
 
   return (
-    <Box sx={{ "--page-header": `${NARROW_HEADER}px` }}>
+    <Box sx={{ "--page-header": `calc(${NARROW_HEADER}px + var(--sample-banner, 0px))` }}>
       <Stack
         direction="row"
         spacing={1}
