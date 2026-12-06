@@ -275,6 +275,17 @@ const TOURS = {
       stop('[data-tour="add-transaction"]', "Add", "Add one by hand.", "bottom", { opens: true }),
     ],
   },
+  theme: {
+    page: DISPLAY_PAGE,
+    stops: () => [
+      stop(
+        '[data-tour="colours"]',
+        "Make it yours",
+        "Pick your accent colour here, and whether the side panels and the dark top bar wear it too.",
+        "bottom",
+      ),
+    ],
+  },
   install: {
     stops: ({ menuIsDrawer, canInstall }) => {
       const where = canInstall ? (menuIsDrawer ? INSTALL.phone : INSTALL.desktop) : INSTALL.menu;

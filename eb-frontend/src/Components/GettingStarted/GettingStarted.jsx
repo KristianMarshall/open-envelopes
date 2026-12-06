@@ -2,16 +2,17 @@
 // corner (GettingStartedFab.jsx). Its steps tick themselves off from the data
 // (gettingStartedSteps.js). It links to no page: a click on any step's title,
 // done or not, starts that step's tour (onShowMe, tour.js), which closes the
-// checklist. First the four setup steps in a Stepper, the first one not done
-// open with its text, Show me and, for the accounts and envelopes steps, a
-// starter set (starterSets.js). Once they are done it says "You're set up"
-// and lists the optional next steps in the same Stepper: a title starts its
-// tour, the first step neither done nor skipped is open with its buttons and
-// Skip (PATCH /api/setup-progress, the household's), a skipped one has Undo
-// skip. The install step's button is the browser's own prompt
-// (installPrompt.js).
+// checklist. First the five setup steps in a Stepper, the first one not done
+// open with its text, Show me and, for the envelopes step, a starter set
+// (starterSets.js). Once they are done it says "You're set up" and lists the
+// optional next steps in the same Stepper: a title starts its tour, the first
+// step neither done nor crossed off is open with its text and buttons, and
+// each step's circle is a checkbox that crosses it off for the household
+// (PATCH /api/setup-progress) or brings it back (CrossOff.jsx). The install
+// step's button is the browser's own prompt (installPrompt.js).
 import { Close } from "@mui/icons-material";
 import {
+  Box,
   Button,
   IconButton,
   Link,
@@ -26,21 +27,21 @@ import { use, useId, useState } from "react";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { StateContext } from "../../Context";
 import { fetchWrapper } from "../../utils/api";
+import { CrossedOut, CrossOffBox } from "./CrossOff";
 import { gettingStartedSteps, NEXT_STEPS } from "./gettingStartedSteps";
 import { promptInstall, useInstallPrompt } from "./installPrompt";
-import { addStarterAccounts, addStarterEnvelopes } from "./starterSets";
+import { addStarterEnvelopes } from "./starterSets";
 
-const ACCOUNTS_PATH = "/settings/accounts";
 const BUDGET_PATH = "/settings/budget";
 
 // Each setup step's title and its line of text
 const STEP_TEXT = {
   accounts: {
-    title: "Add your accounts",
-    text: "Add each bank account and card with today's balance.",
-    // Its accounts exist, but none has money in it yet (the starter ones are $0)
+    title: "Add your first account",
+    text: "Add your first account with today's balance.",
+    // Its account exists, but has no money in it yet
     startedText:
-      "Type each account's balance today in Starting Balance (that money goes to Available to Budget), and rename or delete the ones you don't need.",
+      "Your account is in. Type its balance today in Starting Balance; that money goes to Available to Budget.",
   },
   pay: {
     title: "Set your pay",
@@ -57,12 +58,14 @@ const STEP_TEXT = {
     title: "Fill your envelopes",
     text: "Got Paid on Envelope Transfer moves your pay into every envelope.",
   },
+  transactions: {
+    title: "Add your first transaction",
+    text: "Record something you spent, so its envelope shows what's left.",
+  },
 };
 
-// What to do with a starter set once it is in, said in a snackbar (the step
-// then says it too, with `startedText`)
-const ACCOUNTS_NOTE =
-  "Added 3 accounts at $0. Type each one's balance today in Starting Balance.";
+// What to do with the starter envelopes once they are in, said in a snackbar
+// (the step then says it too, with `startedText`)
 const ENVELOPES_NOTE =
   "Added the starter envelopes at $0. Give each one its amount in the Budget column.";
 
@@ -74,8 +77,10 @@ const INSTALL_ELSEWHERE = ' Look for "Install app" or "Add to Home screen" in yo
  * @param {object} props.progress - GET /api/setup-progress's answer
  * @param {object} props.updates - GET /api/updates's answer (the updates
  *   step shows while the updater reports)
- * @param {(note: string) => void} props.onAdded - a starter set went in, with
- *   what to do next
+ * @param {object} props.user - GET /api/user's answer (the colours step is
+ *   done once the user chose one)
+ * @param {(note: string) => void} props.onAdded - the starter envelopes went
+ *   in, with what to do next
  * @param {() => void} props.onClose
  * @param {(stepId: string) => void} props.onShowMe - starts the step's tour
  * @param {() => void} props.onHide - "Hide this", once confirmed: hidden for
@@ -84,6 +89,7 @@ const INSTALL_ELSEWHERE = ' Look for "Install app" or "Add to Home screen" in yo
 export default function GettingStarted({
   progress,
   updates,
+  user,
   onAdded,
   onClose,
   onShowMe,
@@ -98,16 +104,20 @@ export default function GettingStarted({
   // "Hide this" asks first, saying where to bring it back
   const [confirmingHide, setConfirmingHide] = useState(false);
   const canInstall = useInstallPrompt();
-  const { steps, doneCount, openStep, phase, nextSteps, openNextStep } = gettingStartedSteps(progress, updates);
+  const { steps, doneCount, openStep, phase, nextSteps, openNextStep } = gettingStartedSteps(
+    progress,
+    updates,
+    user,
+  );
 
-  // Adds a starter set, then opens the page to edit it on; the loaders run
-  // again, which ticks the step off
-  async function addStarter(add, path, nextNote) {
+  // Adds the starter envelopes, then opens Budget Config to edit them; the
+  // loaders run again, which ticks the step off
+  async function addStarterEnvelopeSet() {
     setBusy(true);
     try {
-      await add({ showRows: location.pathname === path });
-      onAdded(nextNote);
-      await navigate(path);
+      await addStarterEnvelopes({ showRows: location.pathname === BUDGET_PATH });
+      onAdded(ENVELOPES_NOTE);
+      await navigate(BUDGET_PATH);
       revalidator.revalidate();
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });
@@ -116,17 +126,14 @@ export default function GettingStarted({
     }
   }
 
-  // Skips a next step for the household, or brings it back; this tab gets no
-  // event for its own change, so it reads the progress again itself
+  // Crosses a next step off for the household, or brings it back; this tab
+  // gets no event for its own change, so it reads the progress again itself
   async function setSkipped(step, skipped) {
-    setBusy(true);
     try {
       await fetchWrapper({ method: "PATCH", url: "setup-progress", body: { step, skipped } });
       await revalidator.revalidate();
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -146,13 +153,8 @@ export default function GettingStarted({
     setAssistantOpen(true);
   };
 
-  // The next steps' own buttons, before Skip
+  // The next steps' own buttons
   const nextActions = {
-    transactions: assistantEnabled && (
-      <Button variant="outlined" size="small" onClick={openAssistant}>
-        Import with the assistant
-      </Button>
-    ),
     install: canInstall && (
       <Button variant="contained" size="small" onClick={install}>
         Install
@@ -161,25 +163,13 @@ export default function GettingStarted({
   };
 
   const actions = {
-    accounts: (
-      <>
-        <Button
-          variant="contained"
-          size="small"
-          disabled={busy}
-          onClick={() => addStarter(addStarterAccounts, ACCOUNTS_PATH, ACCOUNTS_NOTE)}
-        >
-          Add starter accounts
-        </Button>
-      </>
-    ),
     envelopes: (
       <>
         <Button
           variant="contained"
           size="small"
           disabled={busy}
-          onClick={() => addStarter(addStarterEnvelopes, BUDGET_PATH, ENVELOPES_NOTE)}
+          onClick={addStarterEnvelopeSet}
         >
           Add starter envelopes
         </Button>
@@ -191,7 +181,12 @@ export default function GettingStarted({
         )}
       </>
     ),
-    // The pay and Got Paid have nothing to add here: Show me is their button
+    transactions: assistantEnabled && (
+      <Button variant="outlined" size="small" onClick={openAssistant}>
+        Import with the assistant
+      </Button>
+    ),
+    // The accounts, pay and Got Paid have nothing to add here: Show me is their button
   };
 
   const setupStepper = (
@@ -217,9 +212,11 @@ export default function GettingStarted({
   );
 
   // The optional steps in the same Stepper look. Any title starts its tour;
-  // the first step neither done nor skipped is open, with its text, its
-  // buttons and Skip, so there is one Skip in the checklist. A skipped step
-  // greys out under its title with "Skipped" and Undo skip, since it can't open
+  // the first step neither done nor crossed off is open, with its text and
+  // buttons. Each step's circle is a checkbox that crosses it off (or brings
+  // it back); a done step's tick can't be clicked. The title's button has an
+  // empty icon spot that the checkbox sits over, since a checkbox can't be
+  // inside a button
   const nextStepper = (
     <Stepper
       orientation="vertical"
@@ -230,31 +227,24 @@ export default function GettingStarted({
         const { title, text } = NEXT_STEPS.find((next) => next.id === step.id);
         return (
           <Step key={step.id} completed={step.done}>
-            <StepButton
-              onClick={() => onShowMe(step.id)}
-              optional={
-                step.skipped && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    Skipped
-                  </Typography>
-                )
-              }
-              sx={step.skipped ? { "& .MuiStepLabel-label": { color: "text.disabled" } } : undefined}
-            >
-              {title}
-            </StepButton>
-            {step.skipped && (
-              <Button
-                size="small"
-                aria-label={`Undo skipping ${title}`}
-                disabled={busy}
-                // Under the title, in line with its text
-                sx={{ ml: 4.5 }}
-                onClick={() => setSkipped(step.id, false)}
+            {/* The checkbox sits over the title's icon spot: MUI puts the
+                step's connector above this row, so it is positioned within it */}
+            <Box sx={{ position: "relative" }}>
+              <CrossOffBox
+                title={title}
+                done={step.done}
+                crossedOff={step.skipped}
+                onChange={(crossedOff) => setSkipped(step.id, crossedOff)}
+              />
+              <StepButton
+                onClick={() => onShowMe(step.id)}
+                icon={<Box sx={{ width: 24, height: 24 }} />}
+                // Nothing is greyed: every title reads as text
+                sx={{ "& .MuiStepLabel-label": { color: "text.primary" } }}
               >
-                Undo skip
-              </Button>
-            )}
+                <CrossedOut crossedOff={step.done || step.skipped}>{title}</CrossedOut>
+              </StepButton>
+            </Box>
             <StepContent>
               <Typography variant="body2" sx={{ mb: 1 }}>
                 {text}
@@ -265,14 +255,6 @@ export default function GettingStarted({
                   Show me
                 </Button>
                 {nextActions[step.id]}
-                <Button
-                  size="small"
-                  aria-label={`Skip ${title}`}
-                  disabled={busy}
-                  onClick={() => setSkipped(step.id, true)}
-                >
-                  Skip
-                </Button>
               </Stack>
             </StepContent>
           </Step>
@@ -326,6 +308,9 @@ export default function GettingStarted({
           </Stack>
           {closeButton}
         </Stack>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Tap a step&apos;s title and we&apos;ll walk you through it.
+        </Typography>
         {setupStepper}
         {hideThis}
       </Stack>
