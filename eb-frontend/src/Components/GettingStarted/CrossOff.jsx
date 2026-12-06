@@ -31,8 +31,9 @@ export function CrossOffBox({ title, done, crossedOff, onChange }) {
   const checked = done || crossedOff;
   return (
     // The tooltip stays around a ticked box (with no text), so the box keeps
-    // the keyboard's focus when it is ticked
-    <Tooltip title={checked ? "" : "Not interested? Cross it off"} placement="bottom-start" describeChild>
+    // the keyboard's focus when it is ticked. To the left, so it doesn't
+    // cover the open step's text (it flips when there's no room)
+    <Tooltip title={checked ? "" : "Not interested? Cross it off"} placement="left" describeChild>
       <Checkbox
         checked={checked}
         disabled={done}
