@@ -93,7 +93,9 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             {import.meta.env.MODE === "development" && (
               <>
                 {!isSmall && " - Development "}
-                <DeveloperMode sx={{ ml: isSmall ? 0.25 : 0 }} />
+                {/* Smaller below sm, so OE, the version and the 36px logo
+                    still fit a 360px phone in the development build */}
+                <DeveloperMode fontSize={isSmall ? "small" : "medium"} />
               </>
             )}
             <UpdateNotice />

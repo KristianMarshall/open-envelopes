@@ -7,7 +7,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { test, expect } = require("../support/test");
-const { enterSampleBudget } = require("../support/sampleBudget");
+const { enterSampleBudget, RELOADED } = require("../support/sampleBudget");
 const { FRONTEND_DIR, TEST_NOW } = require("../support/config.cjs");
 
 const banner = (page) => page.getByRole("alert").filter({ hasText: "You're looking at a sample budget" });
@@ -110,7 +110,7 @@ test.describe("sample budget", { tag: "@sample-budget" }, () => {
     // From here on the user's own budget uses the server
     server.stop();
     await banner(page).getByRole("button", { name: "Leave" }).click();
-    await expect(page.getByRole("row", { name: /^Available to Budget\b/ })).toContainText("$20,400.00");
+    await expect(page.getByRole("row", { name: /^Available to Budget\b/ })).toContainText("$20,400.00", RELOADED);
     await expect(banner(page)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("row", { name: /^Available to Budget\b/ })).toContainText("$20,400.00");

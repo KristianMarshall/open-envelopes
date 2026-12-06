@@ -6,6 +6,7 @@
 const { test, expect } = require("../support/test");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 const { putDeviceCopies } = require("../support/deviceCopies");
+const { RELOADED } = require("../support/sampleBudget");
 
 // Rows of grids with selection checkboxes start with the checkbox's label
 // Budget Config numbers its rows (A1 notation), so a name may follow a number
@@ -963,8 +964,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await setUpChecklist(page).getByRole("tab", { name: "Track your net worth" }).click();
 
     // The sample's Net Worth, with its RRSP, car and car loan
-    await expect(page).toHaveURL(/\/networth$/);
-    await expect(banner(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/networth$/, RELOADED);
+    await expect(banner(page)).toBeVisible(RELOADED);
     const figures = stop(page, "Net worth");
     await expect(figures).toContainText("1 of 4");
     await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-figures");
@@ -981,7 +982,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(banner(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/networth$/);
     const items = stop(page, "What you own and owe");
-    await expect(items).toContainText("1 of 3");
+    await expect(items).toContainText("1 of 3", RELOADED);
     await expect(highlighted(page)).toHaveAttribute("data-tour", "net-worth-items");
     await items.getByRole("button", { name: "Next" }).click();
     const yourTurn = stop(page, "Add your first entry");
@@ -1001,8 +1002,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await setUpChecklist(page).getByRole("tab", { name: "Track your investments" }).click();
 
     // The sample's TFSA, with XEQT and VFV
-    await expect(page).toHaveURL(/\/portfolio$/);
-    await expect(banner(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/portfolio$/, RELOADED);
+    await expect(banner(page)).toBeVisible(RELOADED);
     await expect(stop(page, "Your investments")).toContainText("1 of 4");
     await expect(page.getByRole("main").getByText("XEQT").first()).toBeVisible();
     for (const title of ["Your investments", "Its value over time", "Holdings and activity"])
@@ -1010,8 +1011,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(highlighted(page)).toHaveAttribute("data-tour", "portfolio-activity");
     await stop(page, "Track yours?").getByRole("button", { name: "Maybe later" }).click();
 
+    await expect(page).toHaveURL(/\/$/, RELOADED);
     await expect(banner(page)).toHaveCount(0);
-    await expect(page).toHaveURL(/\/$/);
     await expect(optionalFab(page)).toBeVisible();
     await expect(page.locator(".driver-popover")).toHaveCount(0);
   });
@@ -1022,15 +1023,15 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.goto("/");
     await optionalFab(page).click();
     await setUpChecklist(page).getByRole("tab", { name: "Track your investments" }).click();
-    await expect(stop(page, "Your investments")).toBeVisible();
+    await expect(stop(page, "Your investments")).toBeVisible(RELOADED);
     for (const title of ["Your investments", "Its value over time", "Holdings and activity"])
       await stop(page, title).getByRole("button", { name: "Next" }).click();
     await stop(page, "Track yours?").getByRole("button", { name: "Show me how to add mine" }).click();
 
-    await expect(page).toHaveURL(/\/settings\/accounts$/);
+    await expect(page).toHaveURL(/\/settings\/accounts$/, RELOADED);
     await expect(banner(page)).toHaveCount(0);
     const yourTurn = stop(page, "Add your investment account");
-    await expect(yourTurn).toContainText("Your turn");
+    await expect(yourTurn).toContainText("Your turn", RELOADED);
     await expect(yourTurn).toContainText("Investment");
     await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-table");
     // The seed has investment accounts, so Portfolio is in the menu already
@@ -1731,7 +1732,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
       // The page reloads into the sample, and the walk starts there
       const banner = page.locator('[data-tour="sample-banner"]');
-      await expect(banner).toBeVisible();
+      await expect(banner).toBeVisible(RELOADED);
       const first = stop(page, "A look around 👀");
       await expect(first).toContainText("1 of 7");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
@@ -1754,8 +1755,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
       // Leave: your own budget, with the checklist's button
       await banner.getByRole("button", { name: "Leave" }).click();
+      await expect(fab(page)).toBeVisible(RELOADED);
       await expect(banner).toHaveCount(0);
-      await expect(fab(page)).toBeVisible();
       await expect(welcome(page)).toBeHidden();
     });
 
@@ -1781,7 +1782,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(welcome(page)).toBeVisible();
       await expect(welcome(page).getByRole("button")).toHaveText(["Show me around", "Nah, I've got this"]);
       await welcome(page).getByRole("button", { name: "Show me around" }).click();
-      await expect(stop(page, "A look around 👀")).toBeVisible();
+      await expect(stop(page, "A look around 👀")).toBeVisible(RELOADED);
     });
 
     test("a hidden checklist, or one with nothing left, isn't greeted", async ({ page }) => {

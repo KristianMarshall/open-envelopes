@@ -25,4 +25,10 @@ async function enterSampleBudget(page) {
   return { requests, stop: () => page.off("request", record) };
 }
 
-module.exports = { enterSampleBudget };
+// For the first check after a click that reloads the page into the sample
+// or out of it (a tour's choice, the welcome, Leave). The reload loads every
+// module again, which the dev server can take over 5 seconds to serve while
+// the full suite keeps it busy; a page.goto has its own, longer timeout
+const RELOADED = { timeout: 15_000 };
+
+module.exports = { enterSampleBudget, RELOADED };
