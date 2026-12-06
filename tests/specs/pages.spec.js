@@ -1149,8 +1149,12 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       // The new row's name cell takes the focus a moment after the click
       await expect(page.locator(".MuiDataGrid-row--editing input").first()).toBeFocused();
       await page.keyboard.type("Wallet");
+      // The grid's text editor debounces input (~200ms): pause as a user
+      // would, or the name is lost when the row saves
+      await page.waitForTimeout(500);
       await page.keyboard.press("Tab");
       await page.keyboard.type("250");
+      await page.waitForTimeout(500);
       await page.mouse.move(0, 0);
       await page.screenshot({ path: testInfo.outputPath("tour-new-row.png") });
       await page.keyboard.press("Enter");
