@@ -4,35 +4,46 @@
 // loader's `setupProgress` (GET /api/setup-progress, null when it couldn't be
 // read) and `updates` (GET /api/updates).
 //
-// Two phases: the four setup steps, then, once they are done, the optional
-// next steps, which the household can skip (`setupProgress.skipped`). The
-// checklist is finished once every next step shown is done or skipped.
+// Two phases: the five setup steps, then, once they are done, the optional
+// next steps, which the household can cross off (`setupProgress.skipped`). The
+// checklist is finished once every next step shown is done or crossed off.
 
 // In the checklist's order, each with the progress field that ticks it and,
-// for the steps a starter set can begin, the one that says it has begun (the
-// starter accounts and envelopes are $0: the step is done once there is
-// money or an amount in them). The pay comes before the envelopes: it sets
+// for the steps that can begin before they are done (an account or the
+// starter envelopes at $0: the step is done once there is money or an amount
+// in them). The pay comes before the envelopes: it sets
 // what there is to budget ("To Allocate in Budget"), which the envelopes'
-// amounts then count down
+// amounts then count down. The first transaction comes last: it needs an
+// account and an envelope to put it in
 export const STEPS = [
   { id: "accounts", doneWhen: "hasBalance", startedWhen: "hasAccount" },
   { id: "pay", doneWhen: "hasPay" },
   { id: "envelopes", doneWhen: "hasBudgets", startedWhen: "hasEnvelopes" },
   { id: "gotPaid", doneWhen: "hasGotPaid" },
+  { id: "transactions", doneWhen: "hasTransactions" },
 ];
+
+// Whether the user has chosen any colour (GET /api/user answers the row in a
+// list; gettingStartedFlags.js reads it the same way but imports the API,
+// which this pure module can't)
+const hasChosenColours = (user) =>
+  ["userThemeAccent", "userThemePanels", "userThemeTopBar"].some(
+    (column) => (Array.isArray(user) ? user[0] : user)?.[column] != null,
+  );
 
 // The optional steps once setup is done, in the checklist's order: what ticks
 // each one off, its title and one line of text (the install
 // step's button is the browser's prompt, GettingStarted.jsx).
-// `isDone` reads the progress, except for the updates step, which is
+// `isDone` reads the progress, except for the theme step, which is done once
+// the user has chosen a colour (their row), and the updates step, which is
 // done once automatic updates are on; `onlyWithUpdater` steps show only while
 // the install's updater reports (`updates.autoUpdate` isn't null)
 export const NEXT_STEPS = [
   {
-    id: "transactions",
-    isDone: (progress) => progress?.hasTransactions,
-    title: "Add your transactions",
-    text: "Record what you spend, by hand or from a statement, so each envelope shows what's left.",
+    id: "theme",
+    isDone: (_progress, _updates, user) => hasChosenColours(user),
+    title: "Make it yours",
+    text: "Pick your colours in Settings › Display and updates.",
   },
   {
     id: "install",
@@ -71,6 +82,8 @@ export const NEXT_STEPS = [
  * @param {object | null} progress - GET /api/setup-progress's answer; fields
  *   an older backend doesn't send count as false, `skipped` as none
  * @param {object | null} [updates] - GET /api/updates's answer
+ * @param {object | null} [user] - GET /api/user's answer (the theme step
+ *   reads the user's colours from it)
  * @returns {{ steps: { id: string, done: boolean, started: boolean }[],
  *   doneCount: number, openStep: string | null, allDone: boolean,
  *   phase: "setup" | "next" | "finished",
@@ -86,7 +99,7 @@ export const NEXT_STEPS = [
  *   nor skipped. `button` is what the button counts: the setup steps done,
  *   then the next steps done or skipped
  */
-export function gettingStartedSteps(progress, updates) {
+export function gettingStartedSteps(progress, updates, user) {
   const steps = STEPS.map(({ id, doneWhen, startedWhen }) => {
     const done = Boolean(progress?.[doneWhen]);
     return { id, done, started: !done && Boolean(startedWhen && progress?.[startedWhen]) };
@@ -99,7 +112,7 @@ export function gettingStartedSteps(progress, updates) {
   const nextSteps = NEXT_STEPS.filter(
     (step) => !step.onlyWithUpdater || (updates?.autoUpdate ?? null) !== null,
   ).map(({ id, isDone }) => {
-    const done = Boolean(isDone(progress, updates));
+    const done = Boolean(isDone(progress, updates, user));
     return { id, done, skipped: !done && skippedIds.includes(id) };
   });
   const nextLeft = nextSteps.filter((step) => !step.done && !step.skipped);
@@ -127,21 +140,10 @@ export function gettingStartedSteps(progress, updates) {
 
 /**
  * Whether the button shows: while a setup step or a next step is left (one
- * neither done nor skipped), unless the user hid the checklist on this
- * device. While the checklist is open it stays, so its last step's "You're
+ * neither done nor crossed off), unless the user hid the checklist. While the checklist is open it stays, so its last step's "You're
  * set up" can be read and closed.
  */
-export function showsGettingStarted(progress, { hidden, open, updates }) {
+export function showsGettingStarted(progress, { hidden, open, updates, user }) {
   if (!progress || hidden) return false;
-  return open || gettingStartedSteps(progress, updates).phase !== "finished";
+  return open || gettingStartedSteps(progress, updates, user).phase !== "finished";
 }
-
-/**
- * Whether the checklist opens by itself: the first time it shows on this
- * device, during setup. A budget already set up only gets the button.
- */
-export const opensByItself = (progress, { hidden, openedBefore }) =>
-  !openedBefore &&
-  Boolean(progress) &&
-  !hidden &&
-  gettingStartedSteps(progress).phase === "setup";

@@ -62,6 +62,8 @@ CREATE TABLE user
 	-- The getting-started checklist opened by itself once, and hidden (migration 031)
 	userGettingStartedOpened	BOOLEAN	NOT NULL	DEFAULT 0,
 	userGettingStartedHidden	BOOLEAN	NOT NULL	DEFAULT 0,
+	-- The user has answered the getting-started welcome (migration 036)
+	userWelcomed	BOOLEAN	NOT NULL	DEFAULT 0,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 

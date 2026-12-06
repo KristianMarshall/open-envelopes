@@ -16,7 +16,7 @@ test(
   { skip: !fs.existsSync(STEPS_FILE) && "eb-frontend isn't here" },
   () => {
     const ids = [...fs.readFileSync(STEPS_FILE, "utf8").matchAll(/^\s*(?:\{ )?id: "(\w+)"/gm)].map((match) => match[1]);
-    assert.equal(ids.length, 10);
+    assert.equal(ids.length, 11);
     const tool = tools.find((one) => one.name === "start_tour");
     assert.deepEqual([...tool.input.shape.tour.options].sort(), ids.sort());
     assert.ok(tool.browser && tool.readOnly);

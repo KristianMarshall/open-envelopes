@@ -46,6 +46,10 @@ test("the body is a step and a boolean, or an empty list", () => {
     step: "invite",
     skipped: false,
   });
+  assert.deepEqual(setupSkippedFromBody({ step: "theme", skipped: true }), {
+    step: "theme",
+    skipped: true,
+  });
   assert.deepEqual(setupSkippedFromBody({ skipped: [] }), { clear: true });
 });
 
@@ -53,6 +57,7 @@ test("anything else is a 400", () => {
   const refused = (body, message) =>
     assert.throws(() => setupSkippedFromBody(body), { status: 400, message });
   refused({ step: "bogus", skipped: true }, "Unknown step.");
+  refused({ step: "transactions", skipped: true }, "Unknown step.");
   refused({ step: "invite", skipped: "yes" }, "skipped must be true or false.");
   refused({ step: "invite" }, /step, skipped/);
   refused({ skipped: true }, /step, skipped/);
@@ -68,7 +73,9 @@ test("the stored list keeps the known IDs in a fixed order", () => {
   assert.deepEqual(parseSkipped(""), []);
   assert.deepEqual(parseSkipped("updates,bogus,invite"), ["invite", "updates"]);
   assert.equal(skippedText([]), null);
-  assert.equal(skippedText(["updates", "transactions"]), "transactions,updates");
+  assert.equal(skippedText(["updates", "theme"]), "theme,updates");
+  // Transactions is a setup step now: an old skip of it is dropped
+  assert.deepEqual(parseSkipped("transactions,theme"), ["theme"]);
 });
 
 test("a step is added and removed without touching the others", async () => {

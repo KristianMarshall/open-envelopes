@@ -2,23 +2,25 @@
 // MainLayout): shown while a step of the budget's setup is left, then while
 // an optional next step is neither done nor skipped (the main layout loader's
 // setupProgress and updates, gettingStartedSteps.js). From sm it reads
-// "Getting started · 1 of 4", then "Optional steps · 1 of 5"; on a phone it's
+// "Getting started · 1 of 5", then "Optional steps · 1 of 5"; on a phone it's
 // round, with the steps left as a badge. A click opens the checklist
 // (GettingStarted.jsx) above it, growing out of the button, and closes it
 // again. It stays open while the user moves between pages; on a phone, where
 // it covers the page, moving to another page closes it. A step in the
 // checklist starts its tour, which closes the checklist and hides the button
-// until it ends (tour.js).
+// until it ends (tour.js); when the tour ends, however it ended, the checklist
+// opens again with the next step open.
 // The button pulses when a step ticks off. It sits left of the assistant's
 // drawer. On a phone, where pages scroll, it adds room at the end of the page
 // (it's mounted after the page, in MainLayout's <main>), so a page scrolled
 // to its end, a grid's paging included, clears it; wider pages whose table
-// fills the window would scroll for it. It opens by itself the first time it
-// shows for the user during setup, and when setup finishes while the page is
-// open ("You're set up"); a budget already set up when the page loads only
-// gets the button. "Hide this" hides it for the user, on every device (both
-// flags are on the user row, gettingStartedFlags.js; Settings > Display
-// brings it back).
+// fills the window would scroll for it. The first time it would show for a
+// user, the welcome (WelcomeDialog.jsx) comes first and its answer opens the
+// checklist or hides it; the checklist also opens when setup finishes while
+// the page is open ("You're set up"). A budget already set up when the page
+// loads only gets the button. "Hide this" hides it for the user, on every
+// device (the flags are on the user row, gettingStartedFlags.js; Settings >
+// Display brings it back).
 // While the page runs as the installed app it records that once
 // (installPrompt.js), which ticks off the install step.
 import { Checklist } from "@mui/icons-material";
@@ -41,20 +43,17 @@ import {
 import { StateContext } from "../../Context";
 import { routeIds } from "../../Routes/routes";
 import GettingStarted from "./GettingStarted";
+import WelcomeDialog from "./WelcomeDialog";
 import { recordInstalled } from "./installPrompt";
 import { startStepTour, useTourActive } from "./tour";
 import {
   deviceFlag,
   isHidden,
-  openedBefore as openedBeforeFor,
+  isWelcomed,
   saveFlags,
   takeDeviceFlags,
 } from "./gettingStartedFlags";
-import {
-  gettingStartedSteps,
-  opensByItself,
-  showsGettingStarted,
-} from "./gettingStartedSteps";
+import { gettingStartedSteps, showsGettingStarted } from "./gettingStartedSteps";
 
 // A ring that spreads out from the button. Two copies, used in turn: a CSS
 // animation plays again only when its name changes
@@ -74,8 +73,9 @@ export default function GettingStartedFab() {
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  // A tour (tour.js) shows the page: the button and checklist step aside,
-  // and the focus comes back to the button when it ends
+  // A tour (tour.js) shows the page: the button and checklist step aside.
+  // When it ends, however it ended, the focus comes back to the button and
+  // the checklist opens again, with the next step open
   const touring = useTourActive();
   const fabRef = useRef(null);
   const wasTouringRef = useRef(false);
@@ -83,14 +83,19 @@ export default function GettingStartedFab() {
     if (wasTouringRef.current && !touring) fabRef.current?.focus();
     wasTouringRef.current = touring;
   }, [touring]);
+  const [wasTouring, setWasTouring] = useState(touring);
+  if (touring !== wasTouring) {
+    setWasTouring(touring);
+    if (wasTouring) setOpen(true);
+  }
   const [shownPath, setShownPath] = useState(pathname);
   // The user's flags (gettingStartedFlags.js), and what this page did or
   // this device had (before v2.33.1) until the user row says so too
   const [hiddenHere, setHiddenHere] = useState(() => deviceFlag("userGettingStartedHidden"));
-  const [openedHere, setOpenedHere] = useState(() => deviceFlag("userGettingStartedOpened"));
+  const [welcomedHere, setWelcomedHere] = useState(false);
   if (hiddenHere && isHidden(user)) setHiddenHere(false);
   const hidden = hiddenHere || isHidden(user);
-  const openedBefore = openedHere || openedBeforeFor(user);
+  const welcomed = welcomedHere || isWelcomed(user);
   const assistantWidth = useSyncExternalStore(
     subscribeAssistantDrawerWidth,
     getAssistantDrawerWidth,
@@ -98,6 +103,7 @@ export default function GettingStartedFab() {
   const { doneCount, nextDoneCount, phase, button } = gettingStartedSteps(
     setupProgress,
     updates,
+    user,
   );
   // The steps done when the page loaded: a tick after it pulses the button
   const tickCount = doneCount + nextDoneCount;
@@ -108,12 +114,10 @@ export default function GettingStartedFab() {
   const [seenPhase, setSeenPhase] = useState(knownPhase);
   const appInstalled = setupProgress ? Boolean(setupProgress.appInstalled) : null;
 
-  // The first time it shows during setup (progress arrives with the first
-  // load, or after registering), it opens by itself
-  if (user && opensByItself(setupProgress, { hidden, openedBefore })) {
-    setOpenedHere(true);
-    setOpen(true);
-  }
+  // The first time the checklist would show for the user, the welcome asks
+  // first (the user row and the progress arrive with the first load, or
+  // after registering)
+  const welcoming = Boolean(user) && Boolean(setupProgress) && !welcomed && !hidden && phase !== "finished";
   // Setup has just finished here: it opens to say so, on a phone too. A
   // budget already set up when the page loaded only shows the button
   if (knownPhase !== seenPhase) {
@@ -126,11 +130,6 @@ export default function GettingStartedFab() {
     setShownPath(pathname);
     if (isPhone) setOpen(false);
   }
-  // Saved for the user, so it opens by itself once, not once per device
-  const savesOpened = openedHere && user && !openedBeforeFor(user);
-  useEffect(() => {
-    if (savesOpened) saveFlags({ userGettingStartedOpened: true }).catch(console.warn);
-  }, [savesOpened]);
   // A device that still has the flags from before v2.33.1 hands them over
   useEffect(() => {
     takeDeviceFlags(user)
@@ -147,12 +146,48 @@ export default function GettingStartedFab() {
     recordInstalled().then(() => revalidate());
   }, [appInstalled, revalidate]);
 
-  if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates })) return null;
+  if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates, user })) return null;
+
+  // The welcome's answer, saved for the user (with the checklist hidden for
+  // "Nah"); a failed save is said in the snackbar and the welcome comes back
+  function answerWelcome(flags = {}) {
+    setWelcomedHere(true);
+    saveFlags({ userWelcomed: true, ...flags })
+      .then(() => revalidate())
+      .catch((error) => {
+        setWelcomedHere(false);
+        setHiddenHere(false);
+        setSnackbar({ severity: "error", children: error.message });
+      });
+  }
   const progressText = `${button.done} of ${button.total}`;
   const stepsLeft = button.total - button.done;
 
   return (
     <>
+      <WelcomeDialog
+        open={welcoming}
+        // Someone invited into a budget that's already set up has nothing to set up
+        budgetIsSetUp={phase !== "setup"}
+        // Phase 2 of round 2 turns this one into the sample-budget walkthrough
+        // (for now it shows the checklist, as "help me set up" does)
+        onShowMeAround={() => {
+          answerWelcome();
+          setOpen(true);
+        }}
+        onSetUp={() => {
+          answerWelcome();
+          setOpen(true);
+        }}
+        onNah={() => {
+          setHiddenHere(true);
+          answerWelcome({ userGettingStartedHidden: true });
+          setSnackbar({
+            severity: "info",
+            children: "Okay, the checklist is hidden. You can bring it back in Settings › Display and updates.",
+          });
+        }}
+      />
       {/* On a phone: the button's height and gap, less the page's own
           bottom padding */}
       <Box sx={{ height: 56, display: { sm: "none" } }} />
@@ -202,6 +237,7 @@ export default function GettingStartedFab() {
             <GettingStarted
               progress={setupProgress}
               updates={updates}
+              user={user}
               // The page a starter set opens says what to do next too
               onAdded={(text) =>
                 setSnackbar({ severity: "success", children: text })

@@ -24,40 +24,43 @@ same total; the envelopes only say what the money is *for*.
 
    ![Registering on a new install](images/register.png)
 
-   Your budget then opens with a **Getting started** checklist above a
-   button in the bottom-right corner ("Getting started · 1 of 4"; round, with
-   the steps left, on a phone). It lists the steps below and ticks each one
-   off by itself once it's done (the button pulses). The first step not done
-   is open, with its buttons. Tap a step's title, or **Show me** on the open
-   step, for a short guided tour that points at where to tap, page by page.
-   **Next** and **Back** move between the stops; **Close**, or Escape, stops
-   the tour. Any step can be toured again, done or not. A tour closes the
-   checklist and hides its button while it runs; the button comes back when
-   the tour ends. Close the checklist with its **×**; the button opens it
-   again. It opens by itself the first time you sign in; **Hide this** puts
-   it away for you, on every device, after asking (Settings › Display and
-   updates has **Show it again**). Each person in the household hides it for
-   themselves.
+   Your budget then greets you once with a welcome and three choices: **Show
+   me around**, **I get it, help me set up** (opens the checklist) and **Nah,
+   I've got this** (hides the checklist). Someone invited into a budget that's
+   already set up gets only the first and the last. The **Getting started**
+   checklist sits above a button in the bottom-right corner ("Getting started
+   · 1 of 5"; round, with the steps left, on a phone). It lists the steps below
+   and ticks each one off by itself once it's done (the button pulses). The
+   first step not done is open, with its buttons. Tap a step's title, or
+   **Show me** on the open step, for a short guided tour that points at where
+   to tap, page by page. **Next** and **Back** move between the stops;
+   **Close**, or Escape, stops the tour. Any step can be toured again, done or
+   not. A tour closes the checklist and hides its button while it runs; when
+   the tour ends, however it ended, the checklist opens again with the next
+   step open. Close the checklist with its **×**; the button opens it again.
+   **Hide this** puts it away for you, on every device, after asking
+   (Settings › Display and updates has **Show it again**). Each person in the
+   household hides it for themselves.
 
    Once the last step is done it opens to say **You're set up** and lists
-   **optional steps** that people usually take next: add your transactions,
-   install the app, track your net worth, track your investments, invite
-   someone, and, on an install that updates itself, turn on automatic
+   **optional steps** that people usually take next: make it yours (pick your
+   colours), install the app, track your net worth, track your investments,
+   invite someone, and, on an install that updates itself, turn on automatic
    updates. The button then reads "Optional steps · 1 of 5". Do them in any
-   order. Tap a step's heading for its tour (a done or skipped step works
-   too, to see where things are). At the end of each row, **Skip** sets a
-   step aside; on a skipped step, **Undo skip** brings it back.
-   Skipping is for the whole household: it's skipped on every device and for
-   everyone. Once every optional step is done or skipped the button goes
-   away; **Show it again** in Settings › Display and updates brings the
-   skipped ones back, for everyone.
+   order. Each step's circle is a checkbox: tick it to cross the step off
+   when you're not interested (hover it to see; the title gets a line through
+   it), and tick it again to bring the step back. A step that is really done
+   has a filled tick you can't click. Tap a step's title for its tour (any
+   step works, to see where things are). Crossing off is for the whole
+   household: it's crossed off on every device and for everyone. Once every
+   optional step is done or crossed off the button goes away; **Show it
+   again** in Settings › Display and updates brings the crossed-off ones back,
+   for everyone.
 
-2. **Add your accounts** in Settings > Accounts, each with its balance today
-   as the starting balance. That money goes to Available to Budget. The
-   checklist's **Add starter accounts** adds three to start from, 💳 Spending,
-   💰 Savings and 📈 Investing, at $0: type each one's balance today in
-   Starting Balance, and rename or delete them. The step ticks off once an
-   account has money in it.
+2. **Add your first account** in Settings > Accounts, with its balance today
+   as the starting balance. That money goes to Available to Budget. Add the
+   rest of your accounts the same way. The step ticks off once an account has
+   money in it.
 
    ![Settings > Accounts](images/accounts.png)
 
@@ -82,9 +85,13 @@ same total; the envelopes only say what the money is *for*.
    **Got Paid** button on Envelope Transfer (below) does it for every envelope
    at once.
 
-Each starter set is one step of Undo in the top bar.
+6. **Add your first transaction** on Transactions: something you spent, so its
+   envelope shows what's left. The step ticks off once there is a transaction
+   that isn't an account's starting balance.
 
-With an AI model connected (Settings > Assistant), you can skip steps 2 to 5:
+The starter envelopes are one step of Undo in the top bar.
+
+With an AI model connected (Settings > Assistant), you can skip steps 2 to 6:
 open the assistant and choose **Set up my budget**. It asks for your accounts
 and statements (photos or CSV files), proposes envelopes from your spending
 and, once you agree, adds them and the transactions. Have ready the statements

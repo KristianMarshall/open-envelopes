@@ -1,4 +1,4 @@
-// The starter sets' undo steps: the data a starter set becomes, and the
+// The starter envelopes' undo step: the data the set becomes, and the
 // `starter` kind of the category resource running against a recorded API.
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -12,7 +12,7 @@ vi.mock("../../utils/api", () => ({
   }),
 }));
 
-const { starterAccountEntries, starterEnvelopeData } = await import("./starterSets");
+const { starterEnvelopeData } = await import("./starterSets");
 const { describeStep, runStep, touchedRows } = await import("../../Undo/undoResources");
 await import("../../Undo/resources/category");
 await import("../../Undo/resources/categoryGroup");
@@ -43,20 +43,6 @@ describe("starterEnvelopeData", () => {
       row: { catGroupID: 7, categoryName: "Housing", header: true, gridRowID: "group-7" },
     });
     expect(entries[2]).toMatchObject({ id: 22, row: { categoryID: 22, gridRowID: 22 } });
-  });
-});
-
-describe("starterAccountEntries", () => {
-  test("are Settings > Accounts' rows, first in its grid", () => {
-    const entries = starterAccountEntries([
-      { accountID: 5, accountName: "💳 Spending", accountHidden: 0 },
-      { accountID: 6, accountName: "💰 Savings", accountHidden: 0 },
-    ]);
-    expect(entries.map((entry) => [entry.id, entry.index])).toEqual([
-      ["account-5", 0],
-      ["account-6", 1],
-    ]);
-    expect(entries[0].row).toMatchObject({ accountHidden: false, investment: false });
   });
 });
 

@@ -6,10 +6,10 @@ const { querySql, tableUpdate, transactionWrapper } = require("../db");
 const ApiError = require("../../utils/ApiError");
 const { hasOwnEnvelopes } = require("./Category.queries");
 
-// The steps after the four above (the next-steps list), in the order their
-// skipped IDs are stored
+// The optional steps (the next-steps list), in the order their skipped IDs
+// are stored
 const STEP_IDS = [
-  "transactions",
+  "theme",
   "netWorth",
   "portfolio",
   "invite",

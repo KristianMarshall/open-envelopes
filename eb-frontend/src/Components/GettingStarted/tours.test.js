@@ -14,6 +14,7 @@ const PAGE_STEPS = {
   envelopes: ["menu-settings", "settings-budget"],
   gotPaid: ["menu-envelope-transfer"],
   transactions: ["menu-transactions"],
+  theme: ["menu-settings", "settings-display"],
   netWorth: ["menu-net-worth"],
   portfolio: ["menu-settings", "settings-accounts"],
   invite: ["menu-settings", "settings-users"],
@@ -100,6 +101,7 @@ test("on its page, a tour leaves out the stops that get there", () => {
     envelopes: "/settings/budget",
     gotPaid: "/envelope-transfer",
     transactions: "/transactions",
+    theme: "/settings/display",
     netWorth: "/networth",
     portfolio: "/settings/accounts",
     invite: "/settings/users",
@@ -143,6 +145,13 @@ test("the transactions tour points at the assistant only when it is on", () => {
   expect(elements(tourStops("transactions", { ...DESKTOP, ...on, assistantEnabled: true }))[0]).toBe(
     '[data-tour="assistant"]',
   );
+});
+
+test("the theme tour goes to Display and updates and stops on the colours", () => {
+  expect(elements(tourStops("theme", { ...DESKTOP, pathname: "/settings/display" }))).toEqual([
+    '[data-tour="colours"]',
+  ]);
+  expect(elements(tourStops("theme", DESKTOP)).at(-1)).toBe('[data-tour="colours"]');
 });
 
 test("the net worth tour shows Items, then Add entry", () => {

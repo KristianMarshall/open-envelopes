@@ -23,6 +23,7 @@ const TOURS = [
   "envelopes",
   "gotPaid",
   "transactions",
+  "theme",
   "install",
   "netWorth",
   "portfolio",
@@ -64,8 +65,8 @@ module.exports = [
       "and the user steps through it. It needs no approval and the call answers as soon as the " +
       "tour starts. Tours: accounts (Settings > Accounts, add a bank account or card), pay " +
       "(set the pay on Budget Config), envelopes (Budget Config's envelopes and their budgets), " +
-      "gotPaid (the Got Paid button), transactions (adding transactions), install (installing " +
-      "the app), netWorth (adding net worth entries), portfolio (adding an investment account), " +
+      "gotPaid (the Got Paid button), transactions (adding transactions), theme (choosing the app's " +
+      "colours), install (installing the app), netWorth (adding net worth entries), portfolio (adding an investment account), " +
       "invite (inviting someone to the household), updates (automatic updates; only where " +
       "the install updates itself).",
     input: z.object({ tour: z.enum(TOURS) }),

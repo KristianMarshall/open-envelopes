@@ -245,6 +245,7 @@ test.describe("dark mode, default colours", () => {
     await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
     await fakeGettingStartedUser(page);
     await openPage(page, pageDef("dashboard"));
+    await press(page.getByRole("button", { name: "Getting started, 1 of 5 done" }), deviceOf(testInfo));
     await expect(page.getByRole("dialog", { name: "Getting started" })).toBeVisible();
     await checklistOpened(page.getByRole("dialog", { name: "Getting started" }));
     await page.mouse.move(0, 0);
@@ -366,10 +367,10 @@ test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
   await expect(panel).toBeHidden();
 });
 
-// The getting-started checklist, opened by itself on an unfinished budget's
-// first visit (the seed is set up, so the progress is answered as a budget
-// with accounts and its pay and nothing else: the envelopes step, with its
-// three buttons)
+// The getting-started checklist, opened from its button on an unfinished
+// budget (the seed is set up, so the progress is answered as a budget with
+// accounts and its pay and nothing else: the envelopes step, with its three
+// buttons)
 test("getting started checklist", { tag: "@getting-started" }, async ({ page }, testInfo) => {
   const progress = {
     hasAccount: true,
@@ -382,6 +383,7 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await fakeGettingStartedUser(page);
   await openPage(page, pageDef("dashboard"));
+  await press(page.getByRole("button", { name: "Getting started, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
   await expect(checklist.getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
   await checklistOpened(checklist);
@@ -431,6 +433,7 @@ async function payTourScreenshot(page, testInfo, name) {
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await fakeGettingStartedUser(page);
   await openPage(page, pageDef("settings-budget"));
+  await press(page.getByRole("button", { name: "Getting started, 1 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
   await checklistOpened(checklist);
   await checklist.getByRole("button", { name: "Show me" }).click();
@@ -453,7 +456,7 @@ test.describe("dark mode, tour", () => {
 
 // The checklist once set up, opened from its button (the seed's set-up
 // budget has every optional step done or skipped, so the progress is
-// answered: Net Worth done, the invite skipped, the transactions step open)
+// answered: Net Worth done, the invite crossed off, the colours step open)
 test("getting started: you're set up", { tag: "@getting-started" }, async ({ page }, testInfo) => {
   const progress = {
     hasAccount: true,
@@ -462,7 +465,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
     hasEnvelopes: true,
     hasBudgets: true,
     hasGotPaid: true,
-    hasTransactions: false,
+    hasTransactions: true,
     hasNetWorth: true,
     hasPortfolio: false,
     hasHousehold: false,
@@ -475,12 +478,48 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await openPage(page, pageDef("dashboard"));
   await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
-  await expect(checklist.getByRole("tab", { name: "Add your transactions" })).toBeVisible();
-  await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
+  await expect(checklist.getByRole("tab", { name: "Make it yours" })).toBeVisible();
+  await expect(checklist.getByRole("checkbox", { name: "Cross off Invite someone" })).toBeChecked();
+  await expect(checklist.getByRole("checkbox", { name: "Track your net worth (done)" })).toBeDisabled();
   await checklistOpened(checklist);
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started-set-up");
 });
+
+// The welcome, before the checklist first opens (a budget with nothing done,
+// for a user who hasn't answered it), and for someone invited into a budget
+// that's already set up (two buttons, not three)
+for (const [name, progress] of [
+  ["getting-started-welcome", { hasAccount: false, hasBalance: false, hasPay: false, hasEnvelopes: false, hasBudgets: false, hasGotPaid: false }],
+  [
+    "getting-started-welcome-invited",
+    {
+      hasAccount: true,
+      hasBalance: true,
+      hasPay: true,
+      hasEnvelopes: true,
+      hasBudgets: true,
+      hasGotPaid: true,
+      hasTransactions: true,
+      skipped: [],
+    },
+  ],
+]) {
+  test(name, { tag: "@getting-started" }, async ({ page }, testInfo) => {
+    await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+    await fakeGettingStartedUser(page, { userWelcomed: false });
+    // Not openPage: it waits for the page's heading, which the dialog hides
+    await page.goto("/");
+    const welcome = page.getByRole("dialog", { name: /^Welcome to Open Envelopes/ });
+    await expect(welcome).toBeVisible();
+    // The dialog fades in
+    await expect
+      .poll(() => welcome.evaluate((element) => element.closest(".MuiDialog-root").getAnimations({ subtree: true }).length))
+      .toBe(0);
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, name);
+  });
+}
 
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
