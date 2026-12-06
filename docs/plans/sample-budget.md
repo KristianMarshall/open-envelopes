@@ -37,8 +37,8 @@ open. Entering and leaving both reload the page.
 - **Pages outside the budget leave it.** Loading `/login`, `/link` (an invite) or
   `/connect` (MCP consent) clears the key instead of reading it: those pages always
   talk to the real server.
-- **Always a way out:** the banner at the top of every page, "Sample budget: nothing here
-  is saved", with **Leave** (`SampleBanner.jsx`, a dense MUI `Alert`). It scrolls with
+- **Always a way out:** the banner at the top of every page, "You're looking at a sample budget.
+  Nothing here is saved." (built tinted with the accent, not MUI's info blue), with **Leave** (`SampleBanner.jsx`, a dense MUI `Alert`). It scrolls with
   the page (open question 6). A full-height table subtracts the banner through
   `--page-header`, so grid pages still fit the window. Closing the app or opening a new
   tab also leaves it.
@@ -93,8 +93,9 @@ recipe as `eb-backend/scripts/demoData.js`, with a fixed random seed:
   rows (built: fewer than first guessed, plenty for the pages).
 - **Envelope transfers:** every payday runs the sample's own Got Paid (the same function
   the engine answers `POST envelope-transfer/autoTransfer` with), plus Extra transfers
-  (savings already set aside, covering overspending at a month's end). **The latest
-  paycheque is in but not given out yet**, so a tour can press Got Paid (a default).
+  (savings already set aside, covering overspending at a month's end). Built: the latest
+  paycheque is given out too (with it waiting, the Dashboard was a wall of red), and Got
+  Paid still offers the month's second half for a tour to press.
 - **Net Worth:** an RRSP, the car and its loan, with month-end entries (built without the
   TFSA, which is the Portfolio's account and isn't linked).
 - **Portfolio:** one investment account (a TFSA) holding two CAD ETFs (XEQT, VFV),
@@ -250,7 +251,8 @@ Nothing in `Components/GettingStarted/`, `ColoursSection.jsx`, `MainTheme.js` or
 
 ## Defaults I chose
 
-- The latest paycheque is in but not given out (Got Paid is waiting).
+- The latest paycheque is in but not given out (Got Paid is waiting). Changed after
+  review: it is given out, and Got Paid offers the month's second half.
 - Settings in the sample: the Budget group only, edits refused.
 - The sample user is "Sample household", in this browser's colours.
 - The e2e tests enter by setting the key before load. Once the welcome's "Show me

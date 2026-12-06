@@ -5,8 +5,8 @@
 // opened with a starting balance in Available to Budget, pay every second
 // Friday, bills on fixed days, everyday spending from a seeded random
 // generator, events by the calendar, and every payday's Got Paid made by the
-// same function the engine answers Got Paid with, except the latest one:
-// that paycheque is in but not given out yet, so a tour can press Got Paid.
+// same function the engine answers Got Paid with. The month's second half
+// is still to give out, so a tour can press Got Paid.
 
 import { DateTime } from "luxon";
 import { autoTransfers, categoryBalances } from "./answers";
@@ -19,7 +19,7 @@ const PAYCHEQUE = 2480;
 const GROUPS = {
   Housing: [
     ["Rent", 1650, 2],
-    ["Hydro", 95, 2],
+    ["Hydro", 115, 2],
     ["Internet", 85, 2],
     ["Phone", 65, 2],
     ["Tenant Insurance", 28, 2],
@@ -244,17 +244,20 @@ export function buildHousehold(today) {
     transaction(date, amount, 2, accountID[to], null, memo);
   };
 
-  // Every second Friday from the second week; the latest one's Got Paid waits
+  // Every second Friday from the second week
   let payday = START.plus({ days: 7 });
   while (payday.weekday !== 5) payday = payday.plus({ days: 1 });
   const isPayday = (day) => day >= payday && Math.round(day.diff(payday, "days").days) % 14 === 0;
-  let lastPayday = payday;
-  while (lastPayday.plus({ days: 14 }) <= TODAY) lastPayday = lastPayday.plus({ days: 14 });
 
   // The opening balances fund the first round of envelopes; most of the
   // savings already there becomes the emergency fund
   gotPaid(START);
-  extra(START, 6000, "Available", "Emergency Fund", "Savings already set aside");
+  extra(START, 3500, "Available", "Emergency Fund", "Savings already set aside");
+  // A month ahead on the bills that come before the second paycheque, as a
+  // household that has budgeted for a while is, so they aren't overspent
+  // between paycheques
+  for (const [name, budget] of [...GROUPS.Housing, ...GROUPS.Transportation.slice(0, 2)])
+    extra(START, budget, "Available", name, "A month ahead on bills");
 
   let paydays = 0;
   for (let day = START; day <= TODAY; day = day.plus({ days: 1 })) {
@@ -305,7 +308,7 @@ export function buildHousehold(today) {
     if (d === 10 && chance(0.6)) accountTransfer(day, 60, "Chequing", "Cash", "ATM withdrawal");
     if (paidToday && ++paydays % 2 === 0) accountTransfer(day, 750, "Chequing", "Savings", "Monthly savings");
 
-    if (paidToday && !day.equals(lastPayday)) gotPaid(day);
+    if (paidToday) gotPaid(day);
 
     // At a finished month's end, cover what was overspent from Available to Budget
     if (day.equals(day.endOf("month").startOf("day")) && day < TODAY) {

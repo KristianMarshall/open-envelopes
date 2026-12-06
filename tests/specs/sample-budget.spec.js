@@ -10,7 +10,7 @@ const { test, expect } = require("../support/test");
 const { enterSampleBudget } = require("../support/sampleBudget");
 const { FRONTEND_DIR, TEST_NOW } = require("../support/config.cjs");
 
-const banner = (page) => page.getByRole("alert").filter({ hasText: "Sample budget: nothing here is saved" });
+const banner = (page) => page.getByRole("alert").filter({ hasText: "You're looking at a sample budget" });
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 const money = (text) => Number(text.match(/-?\$[\d,]+\.\d\d/)[0].replace(/[$,]/g, ""));
@@ -83,16 +83,16 @@ test.describe("sample budget", { tag: "@sample-budget" }, () => {
     await expect.poll(async () => money(await groceries.textContent())).toBeCloseTo(before - 50, 2);
   });
 
-  test("Got Paid gives out the waiting paycheque", async ({ page }) => {
+  test("Got Paid gives out the month's second half", async ({ page }) => {
     await page.goto("/envelope-transfer");
     const gotPaid = page.getByRole("button", { name: "Got Paid" });
     await expect(gotPaid).toHaveAccessibleDescription(/^Requires \$/);
     const available = sidebarItem(page, "Available to Budget");
     const before = money(await available.textContent());
     await gotPaid.click();
-    // The first of December's two paycheques: half of each envelope's month
+    // The second of December's two halves (the first paycheque gave out one)
     await expect(firstDataRow(page)).toContainText("Tue, Dec 20, 2022");
-    await expect(firstDataRow(page)).toContainText("Auto Transfer 1");
+    await expect(firstDataRow(page)).toContainText("Auto Transfer 2");
     await expect.poll(async () => money(await available.textContent())).toBeLessThan(before);
   });
 

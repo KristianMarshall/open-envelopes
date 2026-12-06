@@ -30,11 +30,16 @@ test("no envelope ends a finished month overspent", () => {
   }
 });
 
-test("the latest paycheque is in, waiting for Got Paid", () => {
+test("this month looks like a household that is doing fine: at most two envelopes overspent", () => {
+  const [, envelopes] = dashboard(buildHousehold(TODAY), TODAY);
+  expect(envelopes.filter((envelope) => envelope.Balance < 0).length).toBeLessThanOrEqual(2);
+});
+
+test("the latest paycheque is given out, and Got Paid still has the month's second half", () => {
   const db = buildHousehold(TODAY);
   const paycheques = db.transaction.filter((row) => row.transactionMemo === "Paycheque");
   const latest = paycheques.at(-1).transactionDate;
-  expect(db.categoryTransfer.some((row) => row.catTranDate === latest)).toBe(false);
+  expect(db.categoryTransfer.some((row) => row.catTranDate === latest)).toBe(true);
   expect(autoTransfers(db, TODAY).length).toBeGreaterThan(0);
 });
 

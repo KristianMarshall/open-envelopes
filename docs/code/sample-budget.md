@@ -18,9 +18,11 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
   reload stays in the sample (a fresh one: changes are gone); a new tab doesn't.
 - Loading `/login`, `/link` or `/connect` clears the key: those pages always talk to
   the real server.
-- `SampleBanner.jsx` ("Sample budget: nothing here is saved", **Leave**) sits at the
-  top of every page (MainLayout) and scrolls with it. It is as wide as its text, so
-  it never reaches under the docked Accounts panel. Its height is fixed
+- `SampleBanner.jsx` ("You're looking at a sample budget. Nothing here is saved.",
+  **Leave**) sits at the top of every page (MainLayout) and scrolls with it: an
+  outlined `Alert` tinted with the theme's primary, so it follows the user's accent in
+  light and dark. It is as wide as its text (two lines on a phone), so it never reaches
+  under the docked Accounts panel. Its height is fixed
   (`SAMPLE_BANNER_HEIGHT`): MainLayout sets `--sample-banner` and `--page-header` to
   it, and SettingsLayout adds it to its own `--page-header`, so full-height tables
   still fit the window.
@@ -50,8 +52,9 @@ the console error a refused loader causes, so add the page to its list.
   25 envelopes in five groups (a few with formulas, stored as their result), a pay
   every second Friday, bills, groceries and the year's events by calendar rule, from
   the first of the month 13 months ago up to today (about 600 transactions; the last
-  two days' spending pending). Every payday but the latest runs the sample's Got Paid,
-  so Got Paid has a paycheque waiting. Net Worth has an RRSP, the car and its loan. A
+  two days' spending pending). Every payday runs the sample's Got Paid and the bills
+  start a month ahead, so the month shows its budgets with at most two envelopes
+  overspent (a unit test checks it), and Got Paid still offers the month's second half. Net Worth has an RRSP, the car and its loan. A
   fixed random seed: the same day gives the same household.
 - **The answers** (`answers.js`): the budget's GETs worked out from the rows, copying
   the backend's SQL (the views, `getDashboardTable`, `AutoCatTrans.sql`, the reports,
