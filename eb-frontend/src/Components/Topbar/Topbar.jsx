@@ -69,13 +69,14 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             <MenuIcon />
           </IconButton>
 
-          {/* The logo in the light envelope on the light scheme's green bar, the
-              night one (also the app's icon) on the dark scheme's grey bar */}
+          {/* The logo in the light envelope on the light scheme's green bar. On
+              the dark scheme's grey bar the app icon's night envelope was too
+              dark to see, so the bar has the same logo in a lighter envelope */}
           <img
-            src={theme.palette.mode === "dark" ? "/android-chrome-192x192.png" : "/logo-day-192x192.png"}
+            src={theme.palette.mode === "dark" ? "/logo-dusk-192x192.png" : "/logo-day-192x192.png"}
             alt="logo"
-            width="30"
-            height="30"
+            width="36"
+            height="36"
             style={{
               // Longhands only: mixing `margin` with `marginBottom` makes React
               // log an error when the breakpoint changes on a re-render
