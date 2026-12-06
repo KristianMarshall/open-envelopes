@@ -1,6 +1,6 @@
 # Getting started, round 2: tours that do it with you
 
-**Status: being built (started 5 Dec 2026) on `feature/getting-started-tour`.**
+**Status: built (v2.42.0, 6 Dec 2026) on `feature/getting-started-tour`, not merged into `dev` yet. How it works now: [getting-started.md](../code/getting-started.md) and [sample-budget.md](../code/sample-budget.md).**
 
 The first round's tours point at things and end. Your first full test showed that a
 first-time user needs more: tours that either **help you actually set something up**

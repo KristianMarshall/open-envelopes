@@ -1,6 +1,6 @@
 # Sample budget mode
 
-**Status: built (piece B of [getting-started-round-2.md](getting-started-round-2.md)), not merged yet. How it works now: [docs/code/sample-budget.md](../code/sample-budget.md). The open questions were answered with the recommendations.**
+**Status: built (v2.42.0, piece B of [getting-started-round-2.md](getting-started-round-2.md)). How it works now: [docs/code/sample-budget.md](../code/sample-budget.md). The open questions were answered with the recommendations.**
 
 The real pages, running on a built-in sample household, so "Show me around" and the
 Net Worth and Portfolio demos use the real app. **The one rule:** a request from sample

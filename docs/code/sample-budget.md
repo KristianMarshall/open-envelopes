@@ -3,7 +3,7 @@
 The real pages running on a built-in household, for "Show me around" and the Net
 Worth and Portfolio demos. **The one rule:** in sample mode nothing reaches the
 server, and nothing from the user's own budget shows. Design and reasons:
-[docs/plans/sample-budget.md](../plans/sample-budget.md).
+[docs/features/sample-budget.md](../features/sample-budget.md).
 
 Files: `eb-frontend/src/SampleBudget/` (`sampleMode.js`, `engine.js`, `household.js`,
 `answers.js`, `portfolio.js` with `portfolio.json`, `SampleBanner.jsx`, unit tests

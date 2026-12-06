@@ -4,7 +4,7 @@
 
 **Since then:** the checklist's links became guided tours ([getting-started-tour.md](getting-started-tour.md)).
 
-**Since then (round 2):** the starter accounts are gone (the accounts step is "Add your first account"); the starter envelopes stay. See [getting-started-round-2.md](../plans/getting-started-round-2.md).
+**Since then (round 2):** the starter accounts are gone (the accounts step is "Add your first account"); the starter envelopes stay. See [getting-started-round-2.md](getting-started-round-2.md).
 
 **Since then:** once the four steps are done the checklist no longer just
 goes away. It opens to say "You're set up", folds the setup steps into one
