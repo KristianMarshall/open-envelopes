@@ -1,6 +1,6 @@
 # Earning from the app, respectfully
 
-**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers, roadmap votes at $5 each (subscribers 1 a month), and OVHcloud in Quebec for hosting. Open: MUI's answers.**
+**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers, roadmap votes at $5 each (subscribers 1 a month), and OVHcloud in Quebec for hosting. Open: MUI's review of public prebuilt images under AGPL (MUI answered the rest on 2026-12-07: no discount; hosting is fine with one Single App licence).**
 
 The goal: share the app and be paid something for it, without gouging
 anyone or locking features away. The one rule: **charge for what costs
@@ -321,14 +321,35 @@ OpenAI) whichever is chosen, so the sign-up page says that for Plus.
 
 The app needs MUI X Premium, which is licensed per developer. The README
 says the prebuilt images can't hold a key, so self-hosted installs show
-the watermark. Before charging anything, ask MUI:
+the watermark. We asked MUI on 2026-12-04 (support request 41544) and
+they answered on 2026-12-07:
 
-- Is the hosted plan (images you build with your key, served to paying
-  households) within the licence? It looks like an ordinary deployed app.
-- Could the public prebuilt images carry your key (it ends up readable in
-  the JavaScript), or must every self-hosted install show the watermark
-  or bring its own key?
+- **A free or discounted licence: no.** Discounts are only for non-profits,
+  schools and volume purchases; a revenue milestone or an open-source
+  commitment doesn't qualify. They'd look again if that changes.
+- **Hosting: yes, with one licence.** Under v9, separate instances of the
+  same app for different households count as one application, so a
+  Single App licence covers the hosted plans while one developer works on
+  the front end. (v8 licences were multi-app by default; a Multi-app v9
+  licence is only needed for several different apps.) This was the answer
+  charging for hosting waited on.
+- **The key in public images: under review.** A key readable in an image
+  isn't a violation by itself (keys aren't checked over the network), but
+  MUI asks that keys not be publicised. Their concern is the software, not
+  the key: under the EULA, third parties may use MUI X only inside a larger
+  product and must not get their own rights to use, extract, redistribute
+  or commercialise it, which an AGPL-3.0 release with prebuilt images might
+  seem to give. MUI is reviewing that internally and will answer.
+
+Until then: public prebuilt images wait. Our reply thanked them for
+reviewing it, without details; we explore the images ourselves meanwhile. Starting points: the repository holds no MUI X code (building from source fetches
+it from npm, with the watermark unless the builder has a key); public
+images can ship without a key; and since we hold all the copyright (no
+outside pull requests), the licence could carry an AGPL section 7
+additional permission saying MUI X isn't covered by it (to be confirmed
+by MUI, or a lawyer). If the answer is no, the `mui-x-community` branch
+keeps the last version that ran on MUI's free packages.
 
 ## Open questions
 
-1. MUI's answers (above): asked by email on 2026-12-04 (a licence while there is no revenue, in return for buying one at a revenue threshold; the public images; hosting).
+1. MUI's review of public prebuilt images under AGPL-3.0 (above): the rest was answered on 2026-12-07 (no discount; hosting fine with one Single App licence).
