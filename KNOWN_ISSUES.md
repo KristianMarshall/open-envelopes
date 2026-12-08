@@ -16,6 +16,13 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **An account's kind can't change once it's saved.** A budget account and an
+  investment account live in different tables (transactions on one side, the
+  Portfolio's ledger on the other), so Settings > Accounts locks Investment
+  after the first save. Someone who forgets to tick it must delete the account
+  and add it again. Found in the user's test of the Portfolio set-up tour
+  (2026-12-08); round 3's tour points at Investment first and says how to undo
+  it. A real fix would move the account and its history between the tables.
 - **Escape within a moment of typing in a new grid row throws "No row with
   id".** The grid's text editor applies typing about 200 ms late (MUI's
   debounce); an Escape sooner removes the unsaved row first, and the late

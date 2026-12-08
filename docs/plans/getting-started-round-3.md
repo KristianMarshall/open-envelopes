@@ -1,6 +1,6 @@
 # Getting started, round 3: tours you can steer
 
-**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; questions answered, waiting for a go.**
+**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; being built (started 8 Dec 2026).**
 
 Your second full test of round 2 (v2.42.0) went well: the welcome, the account
 set-up and the Portfolio demo work. What's left is mostly about **control** (go back,
@@ -183,3 +183,4 @@ About 3 days end to end, with A as the long pole.
 1. **The full tour button and list (1a):** pause on ×, a list of parts to jump to, and a breather between pages.
 2. **The sample banner becomes a chip in the top bar (4a).**
 3. **Settings' wide layout covers every form section (5),** not just Display and updates.
+4. **Device-neutral verbs:** the tours say "choose", "select" or "open", never "tap" or "click", the default in today's style guides (Microsoft's, Google's). A screen's width doesn't tell touch from mouse (the Fold's inner screen is touch at a desktop layout), so we don't switch words by device. Keys stay named where they matter ("press Enter", "press Tab").
