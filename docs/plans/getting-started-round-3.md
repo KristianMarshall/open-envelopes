@@ -1,6 +1,6 @@
 # Getting started, round 3: tours you can steer
 
-**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; waiting for the open questions and a go.**
+**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; questions answered, waiting for a go.**
 
 Your second full test of round 2 (v2.42.0) went well: the welcome, the account
 set-up and the Portfolio demo work. What's left is mostly about **control** (go back,
@@ -137,7 +137,8 @@ like the backend does. The demo's text then says "three accounts".
 - **Settings uses a wide screen.** Display and updates is a 30rem column on a
   2000px screen. From the page's `lg` up, it lays out in two columns: Colours on the
   left; the light or dark choice, Updates and Getting started on the right. Phones
-  are unchanged. (See question 3 for the other sections.)
+  are unchanged. The other form sections (Assistant, Backups, Users and passkeys,
+  ...) do the same where they have separate blocks (decided: every form section).
 - **Settings > Accounts' row buttons say what they do.** The Net Worth link and Funding
   envelope icons get tooltips (they have labels, not tooltips).
 
@@ -155,7 +156,7 @@ Files never overlap between agents.
 | ----- | ---- | ----- | ------ |
 | A | 1 (engine and tour panel), then 2 (content), then 3a–3b (checklist), one phase each. One agent because 1 changes the stop format that 2 and 3 use, and the button that 3 changes | Opus | about 2.5 days |
 | B | 4a (banner into the top bar), then 4b (the sample Portfolio) | Sonnet, with the current top bar as the look to keep | about 1 day |
-| C | Settings' two columns (5) | Sonnet | about half a day |
+| C | Settings' two columns (5), every form section | Sonnet | about 1 day |
 | — | 3c, the snackbar button and the Accounts tooltips | me, while they run | about an hour |
 | — | Review, merge, the full suite, screenshots | me | about half a day |
 
@@ -177,12 +178,8 @@ About 3 days end to end, with A as the long pole.
 - **Screenshots:** the top bar (every page in the sample), Display and updates on
   desktop, and the tour popovers (the lighter backdrop changes every tour screenshot).
 
-## Open questions
+## Decided (8 Dec 2026)
 
-1. **The tour's button and list (1a):** as above (pause on ×, a list of parts, a
-   breather between pages), or the smaller version: Back works across pages, and ×
-   asks "End the tour?". The smaller one is about a day less.
-2. **The sample banner (4a):** a chip in the top bar, or keep the strip above the page.
-3. **Settings' wide layout (5):** Display and updates only, or every form section
-   (Assistant, Backups, Users and passkeys, ...) in two columns where it has separate
-   blocks. About half a day more.
+1. **The full tour button and list (1a):** pause on ×, a list of parts to jump to, and a breather between pages.
+2. **The sample banner becomes a chip in the top bar (4a).**
+3. **Settings' wide layout covers every form section (5),** not just Display and updates.
