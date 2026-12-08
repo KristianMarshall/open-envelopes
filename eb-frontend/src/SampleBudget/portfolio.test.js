@@ -24,3 +24,9 @@ test("every date moves by the same number of days, and nothing else changes", ()
   const withoutSince = (rows) => rows.map((row) => ({ ...row, since: null }));
   expect(withoutSince(snapshot.holdings)).toEqual(withoutSince(recording.snapshot.holdings));
 });
+
+test("each account has its own value history, and the last day of each is today", () => {
+  const { accounts, accountHistories } = samplePortfolio(TODAY);
+  expect(accounts.length).toBe(3);
+  for (const { portfolioAccountID } of accounts) expect(accountHistories[portfolioAccountID].at(-1).date).toBe(TODAY);
+});

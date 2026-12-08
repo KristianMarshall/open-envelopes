@@ -166,7 +166,8 @@ const ROUTES = {
   "GET networth/category": () => answers.netWorthCategoryList(db),
 
   "GET portfolio": () => portfolio.snapshot,
-  "GET portfolio/holding-history": () => portfolio.holdingHistory,
+  "GET portfolio/holding-history": ({ account } = {}) =>
+    account === undefined || account === null ? portfolio.holdingHistory : portfolio.accountHistories[account],
   "GET portfolio/balances": () => portfolio.balances,
   "GET portfolio/accounts": () => portfolio.accounts,
   // Nothing to fetch: the recording's prices run to today
