@@ -198,6 +198,23 @@ sharedPageTest("settings-display", { tag: "@settings" }, async ({ page }, testIn
   await expectScreenshot(page, testInfo, "settings-display", { fullPage: true });
 });
 
+// The form sections that lay their blocks out in two columns on a wide page:
+// a desktop baseline each (Display and updates has one above, on every device)
+for (const [name, path, title] of [
+  ["settings-users", "/settings/users", "Users and passkeys"],
+  ["settings-assistant", "/settings/assistant", "Assistant"],
+  ["settings-backups", "/settings/backups", "Backups"],
+]) {
+  sharedPageTest(`${name}-two-columns`, { tag: "@settings" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name !== "desktop", "a baseline for the two-column layout");
+    await openPage(page, {
+      path,
+      ready: (page) => expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible(),
+    });
+    await expectScreenshot(page, testInfo, `${name}-columns`, { fullPage: true });
+  });
+}
+
 // Settings' own page on the Fold is its list of sections; on the desktop it
 // opens Budget Config beside the list (settings-budget)
 sharedPageTest("settings-list", { tag: "@settings" }, async ({ page }, testInfo) => {

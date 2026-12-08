@@ -2,19 +2,6 @@
   - link "Back to Settings":
     - /url: /settings
   - heading "Display and updates" [level=2]
-  - text: Theme
-  - combobox "Theme": System
-  - paragraph: System follows this device's light or dark setting. Saved on this device only.
-  - text: Row density
-  - combobox "Row density": Compact
-  - paragraph: The height of the rows in every table. Saved on this device only.
-  - switch "Hide amounts"
-  - text: Hide amounts
-  - paragraph: Shows every amount as $•••• for using the app in public or sharing your screen; the eye button in the top bar does the same. Fields you edit, copied cells and exports keep the real numbers, and so does the assistant's chat. Saved on this device only.
-  - region "Getting started checklist":
-    - heading "Getting started checklist" [level=3]
-    - paragraph: Every optional step is done or skipped.
-    - button "Show it again"
   - region "Colours":
     - heading "Colours" [level=3]
     - paragraph: Saved to your account, so they follow you to every device. Money stays green and red.
@@ -48,6 +35,19 @@
     - combobox "Top bar in dark mode": Grey
     - paragraph: In light mode the top bar is always the accent.
     - button "Reset colours" [disabled]
+  - text: Theme
+  - combobox "Theme": System
+  - paragraph: System follows this device's light or dark setting. Saved on this device only.
+  - text: Row density
+  - combobox "Row density": Compact
+  - paragraph: The height of the rows in every table. Saved on this device only.
+  - switch "Hide amounts"
+  - text: Hide amounts
+  - paragraph: Shows every amount as $•••• for using the app in public or sharing your screen; the eye button in the top bar does the same. Fields you edit, copied cells and exports keep the real numbers, and so does the assistant's chat. Saved on this device only.
+  - region "Getting started checklist":
+    - heading "Getting started checklist" [level=3]
+    - paragraph: Every optional step is done or skipped.
+    - button "Show it again"
   - region "Updates":
     - heading "Updates" [level=3]
     - switch "Check for updates" [checked]
