@@ -95,6 +95,9 @@ export default function MainLayout() {
     setThemeChoices(choices);
     try {
       await fetchWrapper({ method: "PATCH", url: "user/theme", body: choicesToBody(choices) });
+      // The loader's user row has the colours too: read it again, so the
+      // getting-started checklist ticks "Make it yours"
+      revalidatorRef.current.revalidate();
     } catch (error) {
       setThemeChoices(previous);
       setSnackbar({ children: `Your colours weren't saved: ${error.message}`, severity: "error" });

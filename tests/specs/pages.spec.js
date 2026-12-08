@@ -1928,6 +1928,24 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(stop(page, "Make it yours 🎨")).toContainText("3 of 3");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "colours");
     });
+
+    test("picking a colour ticks Make it yours", async ({ page }) => {
+      const state = await answerProgress(page, SET_UP);
+      // The save is faked (this project is read-only): the user row then
+      // answers the colour, as the real PATCH would make it
+      await page.route("**/api/user/theme", (route) => {
+        state.user.flags = { ...state.user.flags, ...route.request().postDataJSON() };
+        return route.fulfill({ json: {} });
+      });
+      await page.goto("/settings/display");
+      await optionalFab(page).click();
+      const list = setUpChecklist(page);
+      await expect(list.getByRole("checkbox", { name: "Cross off Make it yours" })).not.toBeChecked();
+      await page.getByRole("button", { name: "Teal" }).click();
+      // Done, it is ticked and can't be unticked
+      await expect(list.getByRole("checkbox", { name: "Make it yours (done)" })).toBeChecked();
+      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+    });
   });
 
   test("a set-up budget only gets the button; crossing off and bringing back are saved, and crossing off every step removes it", async ({
