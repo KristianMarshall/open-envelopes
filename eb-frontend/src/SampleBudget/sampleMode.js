@@ -37,9 +37,6 @@ function readFlag() {
 /** Whether this page shows the sample budget (fixed for the page's life) */
 export const isSampleBudget = readFlag();
 
-/** The banner's height with its margin (SampleBanner.jsx), which full-height tables take off */
-export const SAMPLE_BANNER_HEIGHT = 56; // 48px strip, 8px below it
-
 /** Reloads the app at `path` showing the sample budget */
 export function startSampleBudget(path = "/") {
   sessionStorage.setItem(KEY, "1");

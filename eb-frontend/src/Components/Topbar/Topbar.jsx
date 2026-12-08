@@ -25,6 +25,8 @@ import PrivacyButton from "../../Privacy/PrivacyButton";
 import { PRIVACY_IN_MENU } from "../../Privacy/privacyMode";
 import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import SampleBanner from "../../SampleBudget/SampleBanner";
+import { isSampleBudget } from "../../SampleBudget/sampleMode";
 
 function TopBar({ setSidebarOpen, sidebarOpen }) {
   const location = useLocation();
@@ -100,6 +102,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             )}
             <UpdateNotice />
           </Typography>
+          {isSampleBudget && <SampleBanner />}
           {!privacyInMenu && <PrivacyButton />}
           <UndoTopBarButtons />
           <AssistantButton />
