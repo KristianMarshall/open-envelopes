@@ -50,11 +50,13 @@ function setupSkippedFromBody(body) {
 }
 
 /**
- * @returns {Promise<{ hasAccount: boolean, hasBalance: boolean,
+ * @returns {Promise<{ hasAccount: boolean, budgetAccounts: number, hasBalance: boolean,
  *   hasEnvelopes: boolean, hasBudgets: boolean, hasPay: boolean,
  *   hasGotPaid: boolean, hasTransactions: boolean, hasNetWorth: boolean,
  *   hasPortfolio: boolean, hasHousehold: boolean, appInstalled: boolean,
- *   inviteToured: boolean, skipped: string[] }>} a budget account that isn't ended, and one with
+ *   inviteToured: boolean, skipped: string[] }>} a budget account that isn't ended (and how
+ *   many: the Portfolio's set-up tour notices a plain account added in place of
+ *   an investment one), and one with
  *   money in it (a starting balance or any transaction: the starter accounts
  *   are $0); an envelope of the budget's own, and one with an amount (the
  *   starter envelopes are $0); a budget on Available to Budget (the pay); a
@@ -68,6 +70,7 @@ async function getSetupProgress() {
   const [[row], hasEnvelopes] = await Promise.all([
     querySql(
       `SELECT EXISTS (SELECT 1 FROM account WHERE endTransactionID IS NULL) AS hasAccount,
+              (SELECT COUNT(*) FROM account WHERE endTransactionID IS NULL) AS budgetAccounts,
               EXISTS (SELECT 1 FROM transaction t JOIN account a ON a.accountID = t.accountID
                       WHERE a.endTransactionID IS NULL AND t.transactionAmt <> 0) AS hasBalance,
               EXISTS (SELECT 1 FROM category
@@ -89,6 +92,7 @@ async function getSetupProgress() {
   ]);
   return {
     hasAccount: Boolean(row.hasAccount),
+    budgetAccounts: Number(row.budgetAccounts),
     hasBalance: Boolean(row.hasBalance),
     hasEnvelopes,
     hasBudgets: Boolean(row.hasBudgets),

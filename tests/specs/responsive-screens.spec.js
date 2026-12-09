@@ -18,7 +18,7 @@ const { test, sharedPageTest, expect } = require("../support/test");
 const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 const { putDeviceCopies } = require("../support/deviceCopies");
-const { enterSampleBudget } = require("../support/sampleBudget");
+const { enterSampleBudget, RELOADED } = require("../support/sampleBudget");
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
@@ -634,10 +634,13 @@ test.describe("getting started demos", { tag: ["@getting-started", "@sample-budg
     await openTourAfterLoad(page, "around", "/");
     await tourPopoverShown(page, "A look around 👀");
     await page.getByRole("dialog", { name: "A look around 👀" }).getByRole("button", { name: "Next" }).click();
+    await tourPopoverShown(page, "Your envelopes");
+    await page.getByRole("dialog", { name: "Your envelopes" }).getByRole("button", { name: "Next" }).click();
     await tourPopoverShown(page, "Every envelope");
     await page.mouse.move(0, 0);
     await expectScreenshot(page, testInfo, "getting-started-demo-around");
-    await shootEachStop(page, testInfo, "around", "Ready for yours?");
+    // Got Paid waits for the user: shootEachStop chooses it
+    await shootEachStop(page, testInfo, "around", "That's the tour!");
   });
 
   test("net worth", async ({ page }, testInfo) => {
@@ -665,21 +668,16 @@ test.describe("getting started demos", { tag: ["@getting-started", "@sample-budg
     await expectScreenshot(page, testInfo, "getting-started-set-up-net-worth");
   });
 
+  // The seed has investment accounts and the progress an activity: every
+  // waiting stop is done, and waits for Next
   test("portfolio set-up", async ({ page }, testInfo) => {
     await page.route("**/api/setup-progress", (route) =>
-      route.fulfill({ json: { ...SET_UP_PROGRESS, hasPortfolio: false } }),
+      route.fulfill({ json: { ...SET_UP_PROGRESS, hasPortfolio: true } }),
     );
     await fakeGettingStartedUser(page);
     await openTourAfterLoad(page, "portfolioSetUp", "/settings/accounts");
-    await tourPopoverShown(page, "Add your investment account");
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: testInfo.outputPath("portfolio-set-up-1.png") });
-    const progress = page.locator(".driver-popover .driver-popover-progress-text");
-    const shown = await progress.textContent();
-    await page.getByRole("dialog", { name: "Add your investment account" }).getByRole("button", { name: "Skip this bit" }).click();
-    await expect(progress).not.toHaveText(shown);
-    // The seed has investment accounts: Portfolio is in the menu
-    await shootEachStop(page, testInfo, "portfolio-set-up-after", "What you bought");
+    await expect(page.locator(".driver-popover")).toBeVisible(RELOADED);
+    await shootEachStop(page, testInfo, "portfolio-set-up", "Link an envelope?");
   });
 });
 

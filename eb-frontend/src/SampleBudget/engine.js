@@ -126,6 +126,7 @@ const ROUTES = {
   ],
   "GET setup-progress": () => ({
     hasAccount: true,
+    budgetAccounts: answers.accountList(db, true).length,
     hasBalance: true,
     hasEnvelopes: true,
     hasBudgets: true,

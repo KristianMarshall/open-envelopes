@@ -341,7 +341,6 @@ function toStep(stops, index, actions) {
 // The install tour's popover can't point at the browser's own UI, so it points
 // at a 1px spot near where the browser shows it (tours.js: `browser-*`)
 const BROWSER_SPOTS = {
-  "browser-top": { top: 4, left: "50%" },
   "browser-menu": { top: 4, right: 4 },
   "browser-bottom": { bottom: 4, left: "50%" },
 };

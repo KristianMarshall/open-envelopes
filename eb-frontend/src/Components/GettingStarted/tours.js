@@ -1,5 +1,6 @@
 // The getting-started tours as data (plans: docs/features/getting-started-tour.md,
-// docs/plans/getting-started-round-2.md): for each checklist step, the stops
+// docs/features/getting-started-round-2.md, docs/plans/getting-started-round-3.md):
+// for each checklist step, the stops
 // that show how to get to its page (the menu, then a Settings section) and
 // what to do there. A set-up tour does it with the user: it waits while they
 // type their first account, their pay, an envelope, a transaction. A demo
@@ -16,12 +17,18 @@
 // marked table, and `popover` its title and text. The text may hold a little
 // HTML (`<code>` for a formula as typed), and may be a function of what the
 // tours read (tour.js: `{ progress, available }`), written when the stop
-// shows. Ours on top:
-//   goes   a link: Next taps it for the user, and tapping it moves on too
+// shows. The texts use words that fit any device ("choose", "select",
+// "open"; never "tap" or "click"), and name keys where they matter. Each
+// page's own stops show the page or its table before a part of it. Ours on top:
+//   goes   a link: tapping it moves on. It has no Next, so the user finds the
+//          real link
+//   explainsMenu  the stop says where every page is: once per browser (tour.js
+//          remembers it; `menuExplained` below)
 //   opens  the element opens something over the page (a dialog, a new row):
 //          it is the tour's last stop, and tapping it ends the tour
-//   waitsFor  the user's turn: `({ progress }) => boolean`, where `progress`
-//          is the main loader's `setupProgress` (GET /api/setup-progress).
+//   waitsFor  the user's turn: `({ progress, hasInvestments }) => boolean`,
+//          where `progress` is the main loader's `setupProgress` (GET
+//          /api/setup-progress) and `hasInvestments` its own.
 //          The stop shows "Your turn" and pulses its element, which stays
 //          usable (dialogs and their menus open above the tour, which steps
 //          aside meanwhile); Next makes way for Skip this bit. It is checked
@@ -29,7 +36,8 @@
 //          progress again) and when the page changes, so it may look at the
 //          page too; once true, a tick, and the tour moves on by itself (or
 //          finishes, on the last stop). A stop whose condition already holds
-//          moves on at once
+//          when it shows says "Done ✓" and waits for Next. Its text may be a
+//          function of the same, written again when it changes
 //   choices  `[{ label, onChoose }]`: buttons in place of Next and Done (the
 //          last is the main one). `onChoose({ tour, revalidate })` decides
 //          what follows: `tour.next()` moves on (or finishes), `tour.end()`
@@ -60,94 +68,80 @@ const stop = (element, title, description, side, marks) => ({
 /**
  * The stops that get to a page from wherever the user is: the menu's link
  * (on a phone the menu button first, since the menu is a drawer there), then,
- * for a Settings section, the section in Settings' list. None when the user
- * is already there; only the section when Settings' list is open.
+ * for a Settings section, the section in Settings' list, saying what it's for
+ * (`why`). None when the user is already there; only the section when
+ * Settings' list is open. Where every page is gets said on a browser's first
+ * menu stop only (`menuExplained`); the highlight shows which icon it is.
  */
-function goTo({ menu, name, section }, { menuIsDrawer, pathname }) {
+function goTo({ menu, section, why }, { menuIsDrawer, menuExplained, pathname }) {
   const path = section ? `/settings/${section.path}` : menu.path;
   if (pathname === path) return [];
 
   const stops = [];
   if (!(section && pathname === "/settings")) {
+    const explain = !menuExplained;
     // The menu is on every page (page null: wherever the user is)
     if (menuIsDrawer)
-      stops.push(stop('[data-tour="menu"]', "The menu", "Every page lives behind ☰. Tap it.", "bottom", { goes: true, page: null }));
-    // The docked menu may show icons only (the Fold's inner screen), so the
-    // text names the icon
-    const tap = section
-      ? `${name} is in ${menu.name}${menuIsDrawer ? "" : `, ${menu.icon}`}: tap it.`
-      : `Tap ${menu.name}${menuIsDrawer ? "" : `, ${menu.icon}`}.`;
+      stops.push(
+        stop('[data-tour="menu"]', "The menu", explain ? "Every page is in the menu. Open it." : "Open the menu.", "bottom", {
+          goes: true,
+          page: null,
+          ...(explain && { explainsMenu: true }),
+        }),
+      );
+    const explainHere = explain && !menuIsDrawer;
     stops.push(
       stop(
         `[data-tour="menu-${menu.tour}"]`,
         menu.name,
-        `Every page is in ${menuIsDrawer ? "this menu" : "the menu on the left"}. ${tap}`,
+        `${explainHere ? "Every page is in the menu on the left. " : ""}Choose ${menu.name}.`,
         "right",
-        { goes: true, page: null },
+        { goes: true, page: null, ...(explainHere && { explainsMenu: true }) },
       ),
     );
   }
   if (section)
     stops.push(
-      stop(
-        `[data-tour="settings-${section.path}"]`,
-        section.title,
-        `Settings has a list of its own. Tap ${section.title}, under ${section.group}.`,
-        "right",
-        { goes: true, page: "/settings" },
-      ),
+      stop(`[data-tour="settings-${section.path}"]`, section.title, `In Settings, choose ${section.title} ${why}.`, "right", {
+        goes: true,
+        page: "/settings",
+      }),
     );
   return stops;
 }
 
 // The menu's pages that tours go through (`tour` is the sidebar link's
-// `data-tour` name, `path` the address, `icon` what its icon looks like)
-const SETTINGS = { name: "Settings", tour: "settings", path: "/settings", icon: "the gear" };
-const TRANSACTIONS = {
-  name: "Transactions",
-  tour: "transactions",
-  path: "/transactions",
-  icon: "the two arrows",
-};
-const ENVELOPE_TRANSFER = {
-  name: "Envelope Transfer",
-  tour: "envelope-transfer",
-  path: "/envelope-transfer",
-  icon: "the envelope with an arrow",
-};
-const NET_WORTH = {
-  name: "Net Worth",
-  tour: "net-worth",
-  path: "/networth",
-  icon: "the stacked bars",
-};
-const PORTFOLIO = {
-  name: "Portfolio",
-  tour: "portfolio",
-  path: "/portfolio",
-  icon: "the rising line",
-};
+// `data-tour` name, `path` the address)
+const SETTINGS = { name: "Settings", tour: "settings", path: "/settings" };
+const TRANSACTIONS = { name: "Transactions", tour: "transactions", path: "/transactions" };
+const ENVELOPE_TRANSFER = { name: "Envelope Transfer", tour: "envelope-transfer", path: "/envelope-transfer" };
+const NET_WORTH = { name: "Net Worth", tour: "net-worth", path: "/networth" };
+const PORTFOLIO = { name: "Portfolio", tour: "portfolio", path: "/portfolio" };
 
-// Settings sections (the titles and groups of Pages/Settings/sections.jsx)
+// Settings sections (the titles of Pages/Settings/sections.jsx), each with
+// what the tour goes there for
 const ACCOUNTS_PAGE = {
   menu: SETTINGS,
   name: "Accounts",
-  section: { path: "accounts", title: "Accounts", group: "Budget" },
+  section: { path: "accounts", title: "Accounts" },
+  why: "to manage your accounts",
 };
 const BUDGET_PAGE = {
   menu: SETTINGS,
   name: "Budget Config",
-  section: { path: "budget", title: "Budget Config", group: "Budget" },
+  section: { path: "budget", title: "Budget Config" },
+  why: "to set your pay and envelopes",
 };
 const USERS_PAGE = {
   menu: SETTINGS,
   name: "Users and passkeys",
-  section: { path: "users", title: "Users and passkeys", group: "Household" },
+  section: { path: "users", title: "Users and passkeys" },
+  why: "to invite someone",
 };
 const DISPLAY_PAGE = {
   menu: SETTINGS,
   name: "Display and updates",
-  section: { path: "display", title: "Display and updates", group: "This app" },
+  section: { path: "display", title: "Display and updates" },
 };
 
 // Budget Config's table, and the Budget cell of its first envelope (a
@@ -158,6 +152,21 @@ const FIRST_BUDGET_CELL =
 const TO_ALLOCATE = '[data-tour="to-allocate"]';
 // The sample budget's banner (SampleBudget/SampleBanner.jsx), with Leave
 const SAMPLE_BANNER = '[data-tour="sample-banner"]';
+const ENVELOPE_TRANSFER_TABLE = '[data-tour="envelope-transfer-table"]';
+
+// A waiting stop's check that a table gained rows since the stop first
+// checked (the grid's row count): for the sample budget, whose progress is
+// always done
+function rowsAdded(table) {
+  let before = null;
+  return () => {
+    const grid = document.querySelector(`${table} [aria-rowcount]`);
+    if (!grid) return false;
+    const rows = Number(grid.getAttribute("aria-rowcount"));
+    before ??= rows;
+    return rows > before;
+  };
+}
 
 // The install tour has no page: its one popover sits where the browser shows
 // its own install UI, which a tour can't highlight, and shows at the same time
@@ -166,18 +175,19 @@ const SAMPLE_BANNER = '[data-tour="sample-banner"]';
 // easy to change here. Desktop: Chrome's "Install app" box at the top centre
 // just under the address bar, and the install icon at the right end of the
 // address bar. Phone: the sheet that slides up from the bottom (to match a
-// screenshot of Chrome's on the Fold).
+// screenshot of Chrome's on the Fold). On a desktop the popover sits at the
+// bottom centre, out from under Chrome's box.
 const INSTALL = {
   title: "Install the app",
   desktop: {
-    anchor: '[data-tour="browser-top"]',
-    side: "bottom",
-    text: "Chrome is asking now: choose Install in its box at the top of the window, and the app gets a window of its own. 📲 Later, the install icon at the right end of the address bar does the same.",
+    anchor: '[data-tour="browser-bottom"]',
+    side: "top",
+    text: "Chrome is asking now: choose Install in its box above, at the top of the window, and the app gets a window of its own. 📲 Later, the install icon at the right end of the address bar does the same.",
   },
   phone: {
     anchor: '[data-tour="browser-bottom"]',
     side: "top",
-    text: "Chrome is asking now: tap Install in the sheet at the bottom, and the app lands on your home screen. 📲",
+    text: "Chrome is asking now: choose Install in the sheet at the bottom, and the app lands on your home screen. 📲",
   },
   // The browser has no install prompt to show (it was used, or the browser
   // offers none): point at its menu instead
@@ -229,7 +239,7 @@ const TOURS = {
           '[data-tour="accounts-table"]',
           "Add your first account",
           listView
-            ? "Tap +, type its name (say, Chequing) and what's in it today, then tap Save."
+            ? "Choose +, type its name (say, Chequing) and what's in it today, then choose Save."
             : "Choose Add Account and type its name (say, Chequing). Press Tab, type what's in it today, and press Enter.",
           side,
           { waitsFor: ({ progress }) => Boolean(progress?.hasBalance) },
@@ -237,7 +247,7 @@ const TOURS = {
         stop(
           '[data-tour="accounts-table"]',
           "All set 🎉",
-          "Your first account is in, and its money is waiting in Available to Budget. Add the others the same way, whenever you like.",
+          "Your first account is in, and its money is waiting in the <strong>Available to Budget</strong> envelope, ready to give out. Add the others the same way, whenever you like.",
           side,
         ),
       ];
@@ -312,6 +322,12 @@ const TOURS = {
                   ],
                 },
               ),
+              stop(
+                BUDGET_TABLE,
+                "Here's what came in",
+                "Groups and envelopes, all at $0. Rename, add or take out any of them: they're yours now.",
+                listView ? "bottom" : "right",
+              ),
             ]
           : []),
         stop(
@@ -324,7 +340,7 @@ const TOURS = {
           ? stop(
               '[data-tour="card"]',
               "An envelope",
-              "Tap one to give it its amount. A formula works too: <code>=INCOME()*0.3</code> is 30% of your monthly income.",
+              "Choose one to give it its amount. A formula works too: <code>=INCOME()*0.3</code> is 30% of your monthly income.",
               "bottom",
               { fallback: '[data-tour="add-envelope"]' },
             )
@@ -338,7 +354,7 @@ const TOURS = {
           listView ? '[data-tour="add-envelope"]' : BUDGET_TABLE,
           "Make one of your own",
           listView
-            ? "Tap + to add an envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and tap Save."
+            ? "Choose + to add an envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and choose Save."
             : "Choose Add Envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and press Enter.",
           listView ? "bottom" : "right",
           { waitsFor: ({ progress }) => Boolean(progress?.hasBudgets) },
@@ -388,7 +404,7 @@ const TOURS = {
       const side = listView ? "bottom" : "right";
       return [
         stop(
-          '[data-tour="envelope-transfer-table"]',
+          ENVELOPE_TRANSFER_TABLE,
           "Envelope Transfer",
           "Every move of money between envelopes is a row here, so you can always see where it went.",
           side,
@@ -397,14 +413,14 @@ const TOURS = {
           '[data-tour="got-paid"]',
           "Got Paid",
           ({ available }) =>
-            `Here's the fun part. Tap Got Paid: it moves money from Available to Budget${available ? ` (${available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
+            `Here's the fun part. Choose Got Paid: it moves money from Available to Budget${available ? ` (${available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
           "bottom",
           { waitsFor: ({ progress }) => Boolean(progress?.hasGotPaid) },
         ),
         stop(
-          '[data-tour="envelope-transfer-table"]',
+          ENVELOPE_TRANSFER_TABLE,
           "Envelopes filled 🎉",
-          "Each new row is one envelope getting its share. Tap Got Paid every payday and your envelopes keep up with your bills.",
+          "Each new row is one envelope getting its share. Choose Got Paid every payday and your envelopes keep up with your bills.",
           side,
         ),
       ];
@@ -437,7 +453,7 @@ const TOURS = {
           listView ? '[data-tour="add-transaction"]' : '[data-tour="transactions-table"]',
           "Add your first transaction",
           listView
-            ? "Tap +, type 54.20 and tap ± to make it spending. Pick an envelope (say, 🛒 Groceries), your account and the store (say, Costco), then tap Save."
+            ? "Choose +, type 54.20 and choose ± to make it spending. Pick an envelope (say, 🛒 Groceries), your account and the store (say, Costco), then choose Save."
             : "Choose Add row and type -54.20 in Amount (spending is negative). Pick an envelope (say, 🛒 Groceries), your account and the store (say, Costco) as Vendor, and press Enter.",
           listView ? "bottom" : side,
           { waitsFor: ({ progress }) => Boolean(progress?.hasTransactions) },
@@ -452,12 +468,12 @@ const TOURS = {
     },
   },
   theme: {
-    page: DISPLAY_PAGE,
+    page: { ...DISPLAY_PAGE, why: "to pick your colours" },
     stops: ({ menuIsDrawer }) => [
       stop(
         '[data-tour="colours"]',
         "Make it yours 🎨",
-        "Tap a colour you like, or slide Hue and Depth to mix your own. The menu and the top bar wear it too. Play all you like: it saves as you go.",
+        "Choose a colour you like, or slide Hue and Depth to mix your own. The menu and the top bar wear it too. Play all you like: it saves as you go.",
         menuIsDrawer ? "top" : "right",
       ),
     ],
@@ -471,54 +487,80 @@ const TOURS = {
     },
   },
   // Demos on the sample budget (`sample`: the page it opens at; tour.js
-  // reloads into the sample first). A look around, from the welcome
+  // reloads into it first). A look around, from the welcome
   around: {
     sample: "/",
-    stops: ({ menuIsDrawer, listView }) => [
-      ...onPage("Dashboard", "/", [
-      stop(
-        SAMPLE_BANNER,
-        "A look around 👀",
-        "This is a sample household's budget: a year of paydays, bills and groceries. Tap around and try things. Nothing here is saved.",
-        "bottom",
-      ),
-      // The first envelope (after Available to Budget, ID 1, and its group's
-      // heading): the whole table is taller than the window, and driver.js
-      // would scroll to its middle, past the column headings
-      stop(
-        '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
-        "Every envelope",
-        listView
-          ? "Each card is an envelope: what's left to spend in it on the right (red if it went over), and this month's spending under its name."
-          : "Each row is an envelope. Balance is what's left to spend in it, and Activity is this month's spending. Red means it went over.",
-        "bottom",
-      ),
-      ]),
-      ...onPage("Transactions", "/transactions", [
-      ...goTo({ menu: TRANSACTIONS, name: "Transactions" }, { menuIsDrawer, pathname: "/" }),
-      stop(
-        '[data-tour="transactions-table"]',
-        "Every dollar in and out",
-        "Newest first, each one out of an envelope (or into one). The tinted ones are still pending at the bank.",
-        listView ? "bottom" : "right",
-      ),
-      ]),
-      ...onPage("Envelope Transfer", "/envelope-transfer", [
-      ...goTo({ menu: ENVELOPE_TRANSFER, name: "Envelope Transfer" }, { menuIsDrawer, pathname: "/transactions" }),
-      stop(
-        '[data-tour="got-paid"]',
-        "Payday 💸",
-        "On payday, Got Paid hands every envelope its share of the pay. Go on, tap it: nothing here is saved.",
-        "bottom",
-      ),
-      stop(
-        SAMPLE_BANNER,
-        "Ready for yours?",
-        "That's the tour! Leave takes you back to your own budget, where Getting started walks you through setting it up, a step at a time.",
-        "bottom",
-      ),
-      ]),
-    ],
+    stops: (screen) => {
+      const { menuIsDrawer, listView } = screen;
+      const side = listView ? "bottom" : "right";
+      return [
+        ...onPage("Dashboard", "/", [
+          stop(
+            SAMPLE_BANNER,
+            "A look around 👀",
+            "This is a sample household's budget: a year of paydays, bills and groceries. Try anything you like: nothing here is saved.",
+            "bottom",
+          ),
+          stop(
+            '[data-tour="dashboard-table"]',
+            "Your envelopes",
+            "Every envelope, and what's left in each this month.",
+            side,
+          ),
+          // The first envelope (after Available to Budget, ID 1, and its
+          // group's heading): the whole table is taller than the window, and
+          // driver.js would scroll to its middle, past the column headings
+          stop(
+            '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
+            "Every envelope",
+            listView
+              ? "Each card is an envelope: what's left to spend in it on the right (red if it went over), and this month's spending under its name."
+              : "Each row is an envelope. Balance is what's left to spend in it, and Activity is this month's spending. Red means it went over.",
+            "bottom",
+          ),
+        ]),
+        ...onPage("Transactions", "/transactions", [
+          ...goTo({ menu: TRANSACTIONS }, { ...screen, pathname: "/" }),
+          stop(
+            '[data-tour="transactions-table"]',
+            "Every dollar in and out",
+            "Newest first, each one out of an envelope (or into one). The tinted ones are still pending at the bank.",
+            side,
+          ),
+        ]),
+        ...onPage("Envelope Transfer", "/envelope-transfer", [
+          // The menu was explained on the way to Transactions
+          ...goTo({ menu: ENVELOPE_TRANSFER }, { menuIsDrawer, menuExplained: true, pathname: "/transactions" }),
+          stop(
+            ENVELOPE_TRANSFER_TABLE,
+            "Envelope Transfer",
+            "Every move of money between envelopes is a row here, so you can always see where it went.",
+            side,
+          ),
+          stop(
+            '[data-tour="got-paid"]',
+            "Payday 💸",
+            "On payday, Got Paid hands every envelope its share of the pay. Go on, choose it: nothing here is saved.",
+            "bottom",
+            // The sample has been paid before, so its progress can't tell:
+            // the table gaining rows can
+            { waitsFor: rowsAdded(ENVELOPE_TRANSFER_TABLE) },
+          ),
+          stop(
+            ENVELOPE_TRANSFER_TABLE,
+            "Envelopes filled",
+            "Each new row is an envelope getting its share of the pay.",
+            side,
+          ),
+          stop(
+            SAMPLE_BANNER,
+            "That's the tour!",
+            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it.",
+            "bottom",
+          ),
+        ]),
+      ];
+    },
   },
   // Net Worth on the sample, then setting up yours (or not)
   netWorth: {
@@ -578,7 +620,7 @@ const TOURS = {
         listView ? '[data-tour="net-worth-add"]' : '[data-tour="net-worth-table"]',
         "Add your first entry",
         listView
-          ? "Tap +, type what it's worth today, and under Item type its name (say, RRSP) and pick it as an asset. Then tap Save."
+          ? "Choose +, type what it's worth today, and under Item type its name (say, RRSP) and pick it as an asset. Then choose Save."
           : "Choose Add entry and type what it's worth today in Amount. Under Item, type its name (say, RRSP) and pick it as an asset, then press Enter.",
         listView ? "bottom" : "right",
         { waitsFor: ({ progress }) => Boolean(progress?.hasNetWorth) },
@@ -599,7 +641,7 @@ const TOURS = {
       stop(
         '[data-tour="portfolio-figures"]',
         "Your investments",
-        "This sample TFSA holds two funds, XEQT and VFV. Up here: what it's worth now, today's change, and the gain so far.",
+        "This sample household has three accounts: a TFSA, an RRSP and a non-registered one. Up here: what they're worth now, today's change, and the gain so far.",
         "bottom",
       ),
       stop(
@@ -633,32 +675,92 @@ const TOURS = {
       ),
     ],
   },
-  // Your investment account, after the demo, in Settings > Accounts; then
-  // the Portfolio, which shows in the menu once it exists
+  // Your investment account, after the demo, in Settings > Accounts (its
+  // kind can't change once saved, so Investment comes first, and a plain
+  // account added by mistake is noticed); then the Portfolio, which shows in
+  // the menu once it exists, and its first activity; then, if wanted, the
+  // account's funding envelope back in Settings > Accounts
   portfolioSetUp: {
-    stops: ({ menuIsDrawer, listView, pathname }) => [
-      ...onPage("Accounts", "/settings/accounts", [
-      ...goTo(ACCOUNTS_PAGE, { menuIsDrawer, pathname }),
-      stop(
-        listView ? '[data-tour="add-account"]' : '[data-tour="accounts-table"]',
-        "Add your investment account",
-        listView
-          ? "Tap +, name it (say, TFSA), turn on Investment and tap Save."
-          : "Choose Add Account and name it (say, TFSA). Tick Investment, then press Enter.",
-        listView ? "bottom" : "right",
-        { waitsFor: ({ progress }) => Boolean(progress?.hasPortfolio) },
-      ),
-      ]),
-      ...onPage("Portfolio", "/portfolio", [
-      ...goTo({ menu: PORTFOLIO, name: "Portfolio" }, { menuIsDrawer, pathname: "/settings/accounts" }),
-      stop(
-        '[data-tour="portfolio-activity"]',
-        "What you bought",
-        "Open Activity and choose Add activity for each deposit, buy or sale. The prices fill in by themselves every day. 📈",
-        "bottom",
-      ),
-      ]),
-    ],
+    stops: (screen) => {
+      const { menuIsDrawer, listView } = screen;
+      // The budget accounts there were when the tour started
+      const budgetAccounts = screen.progress?.budgetAccounts;
+      const howToAdd = listView
+        ? "Choose +, name it (say, TFSA), turn on Investment and choose Save."
+        : "Choose Add Account and name it (say, TFSA). Tick Investment, then press Enter.";
+      const portfolioLink = goTo({ menu: PORTFOLIO }, { menuIsDrawer, menuExplained: true, pathname: "/settings/accounts" });
+      return [
+        ...onPage("Accounts", "/settings/accounts", [
+          ...goTo(ACCOUNTS_PAGE, screen),
+          ...(listView
+            ? []
+            : [
+                stop(
+                  '[role="columnheader"][data-field="investment"]',
+                  "Investment first",
+                  "Tick Investment first. An account's kind can't change once it's saved.",
+                  "bottom",
+                ),
+              ]),
+          stop(
+            listView ? '[data-tour="add-account"]' : '[data-tour="accounts-table"]',
+            "Add your investment account",
+            ({ progress }) =>
+              budgetAccounts !== undefined && progress?.budgetAccounts > budgetAccounts
+                ? `That one went in as a plain account. Take it back with Undo at the top (or Delete on the account), then add it again: ${howToAdd}`
+                : howToAdd,
+            listView ? "bottom" : "right",
+            { waitsFor: ({ hasInvestments }) => Boolean(hasInvestments) },
+          ),
+        ]),
+        ...onPage("Portfolio", "/portfolio", [
+          ...portfolioLink.slice(0, -1),
+          {
+            ...portfolioLink.at(-1),
+            popover: {
+              ...portfolioLink.at(-1).popover,
+              description: "Your investment account added <strong>Portfolio</strong> to the menu. Choose it to set it up.",
+            },
+          },
+          stop(
+            '[data-tour="portfolio-activity"]',
+            "What you have in it",
+            "Choose Activity, then Add activity: a deposit first (the money you put in), then a buy (what you bought with it). The prices fill in by themselves every day. 📈",
+            "bottom",
+            { waitsFor: ({ progress }) => Boolean(progress?.hasPortfolio) },
+          ),
+          stop(
+            '[data-tour="portfolio-figures"]',
+            "Link an envelope?",
+            "Setting money aside for investing in a budget envelope? Make it this account's funding envelope: what goes in and out of it then counts as the account's deposits and withdrawals, so you don't type them twice.",
+            "bottom",
+            {
+              choices: [
+                { label: "I'm done for now", onChoose: ({ tour }) => tour.end() },
+                { label: "Show me", onChoose: ({ tour }) => tour.next() },
+              ],
+            },
+          ),
+        ]),
+        ...onPage("Funding envelope", "/settings/accounts", [
+          ...goTo(ACCOUNTS_PAGE, { menuIsDrawer, menuExplained: true, pathname: "/portfolio" }),
+          listView
+            ? stop(
+                '[data-tour="accounts-table"]',
+                "Funding envelope",
+                "Open your investment account and choose Funding envelope, then pick the envelope.",
+                "bottom",
+              )
+            : stop(
+                '[data-tour="accounts-table"] [aria-label="Funding envelope"]',
+                "Funding envelope",
+                "Choose Funding envelope on your investment account's row, then pick the envelope.",
+                "left",
+                { opens: true },
+              ),
+        ]),
+      ];
+    },
   },
   invite: {
     page: USERS_PAGE,
@@ -679,7 +781,7 @@ const TOURS = {
         stop(
           '[data-tour="invite"]',
           "What they'll see 👀",
-          `${INVITE_PREVIEW}Tap Invite someone when you're ready. The link works once, for a day.`,
+          `${INVITE_PREVIEW}Choose Invite someone when you're ready. The link works once, for a day.`,
           side,
           { opens: true },
         ),
@@ -687,7 +789,7 @@ const TOURS = {
     },
   },
   updates: {
-    page: DISPLAY_PAGE,
+    page: { ...DISPLAY_PAGE, why: "to turn on automatic updates" },
     stops: () => [
       stop(
         '[data-tour="auto-update"]',

@@ -305,6 +305,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   test("the seed is a set-up budget: every step is done", async ({ request }) => {
     expect(await getJson(request, "setup-progress")).toEqual({
       hasAccount: true,
+      // Chequing, Savings, Cash and Old Credit Card (hidden, not ended)
+      budgetAccounts: 4,
       hasBalance: true,
       hasEnvelopes: true,
       hasBudgets: true,

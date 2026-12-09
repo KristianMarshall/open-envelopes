@@ -73,14 +73,40 @@ test("on a phone the menu button comes first, and there's no column to show", ()
   ]);
 });
 
-test("the way to a page says what to tap, naming the icon beside a docked menu", () => {
+test("the way to a page says what to choose, and where every page is only once per browser", () => {
   const [settings, accounts] = tourStops("accounts", DESKTOP);
-  expect(settings.popover.description).toBe("Every page is in the menu on the left. Accounts is in Settings, the gear: tap it.");
-  expect(accounts.popover.description).toBe("Settings has a list of its own. Tap Accounts, under Budget.");
-  expect(tourStops("accounts", PHONE)[1].popover.description).toBe("Every page is in this menu. Accounts is in Settings: tap it.");
-  expect(tourStops("gotPaid", DESKTOP)[0].popover.description).toBe(
-    "Every page is in the menu on the left. Tap Envelope Transfer, the envelope with an arrow.",
+  expect(settings.popover.description).toBe("Every page is in the menu on the left. Choose Settings.");
+  expect(settings.explainsMenu).toBe(true);
+  expect(accounts.popover.description).toBe("In Settings, choose Accounts to manage your accounts.");
+  expect(accounts.explainsMenu).toBeUndefined();
+  // On a phone the menu button says it, and the link only names the page
+  const [button, link] = tourStops("accounts", PHONE);
+  expect(button.popover.description).toBe("Every page is in the menu. Open it.");
+  expect(button.explainsMenu).toBe(true);
+  expect(link.popover.description).toBe("Choose Settings.");
+  expect(link.explainsMenu).toBeUndefined();
+  // Once said in this browser, just the page
+  const explained = tourStops("gotPaid", { ...DESKTOP, menuExplained: true });
+  expect(explained[0].popover.description).toBe("Choose Envelope Transfer.");
+  expect(explained[0].explainsMenu).toBeUndefined();
+  expect(tourStops("accounts", { ...PHONE, menuExplained: true })[0].popover.description).toBe("Open the menu.");
+  // Each section says what it's there for
+  expect(tourStops("pay", DESKTOP)[1].popover.description).toBe("In Settings, choose Budget Config to set your pay and envelopes.");
+  expect(tourStops("theme", DESKTOP)[1].popover.description).toBe("In Settings, choose Display and updates to pick your colours.");
+  expect(tourStops("updates", DESKTOP)[1].popover.description).toBe(
+    "In Settings, choose Display and updates to turn on automatic updates.",
   );
+});
+
+test("the tours' words fit any device: no tap or click, and no icon described", () => {
+  const screens = ALL_SCREENS.flatMap((screen) => [screen, { ...screen, canInstall: true }]);
+  for (const stepId of [...[...STEPS, ...NEXT_STEPS].map((step) => step.id), "around", "netWorthSetUp", "portfolioSetUp"])
+    for (const screen of screens)
+      for (const stop of tourStops(stepId, { ...screen, assistantEnabled: true, progress: NEW_BUDGET })) {
+        const words = `${stop.popover.title} ${text(stop)}`;
+        expect(words, `${stepId}: ${stop.popover.title}`).not.toMatch(/\b(tap|taps|tapping|click|clicks|clicking)\b/i);
+        expect(words).not.toMatch(/\bthe (gear|two arrows|stacked bars|rising line)\b/);
+      }
 });
 
 test("the accounts tour waits for the first account with a balance, then says it's done", () => {
@@ -96,10 +122,10 @@ test("the accounts tour waits for the first account with a balance, then says it
   }
 });
 
-test("a narrow page beside a docked menu (the assistant open) says to tap Save in the dialog", () => {
+test("a narrow page beside a docked menu (the assistant open) says to choose Save in the dialog", () => {
   const stops = tourStops("accounts", { ...DESKTOP, listView: true });
   expect(elements(stops)[0]).toBe('[data-tour="menu-settings"]');
-  expect(stops.at(-2).popover.description).toContain("tap Save");
+  expect(stops.at(-2).popover.description).toContain("choose Save");
   expect(tourStops("accounts", DESKTOP).at(-2).popover.description).toContain("press Enter");
 });
 
@@ -160,8 +186,15 @@ test("the pay stops sit to the left of the fields on a wide screen, above them o
   expect(sides(PHONE)).toEqual(["top", "top"]);
 });
 
-test("the envelopes tour of a new budget: examples, To Allocate, a Budget cell, your own, To Allocate again, keep or start blank", () => {
-  const stops = tourStops("envelopes", { ...DESKTOP, pathname: BUDGET, progress: NEW_BUDGET });
+test("the envelopes tour of a new budget: examples and what came in, To Allocate, a Budget cell, your own, To Allocate again, keep or start blank", () => {
+  const stops = tourStops("envelopes", { ...DESKTOP, pathname: BUDGET, progress: NEW_BUDGET }).filter(
+    (stop) => stop.popover.title !== "Here's what came in",
+  );
+  const all = tourStops("envelopes", { ...DESKTOP, pathname: BUDGET, progress: NEW_BUDGET });
+  // After the examples, the whole table, before To Allocate
+  expect(all[1].popover.title).toBe("Here's what came in");
+  expect(all[1].element).toBe('[data-tour="budget-table"]');
+  expect(text(all[1])).toContain("all at $0");
   expect(titles(stops)).toEqual([
     "Envelopes",
     "To Allocate in Budget",
@@ -198,14 +231,15 @@ test("in list view the envelopes tour points at a card and at Add Envelope, whos
   const stops = tourStops("envelopes", { ...PHONE, pathname: BUDGET, progress: NEW_BUDGET });
   expect(elements(stops)).toEqual([
     '[data-tour="budget-table"]',
+    '[data-tour="budget-table"]',
     '[data-tour="to-allocate"]',
     '[data-tour="card"]',
     '[data-tour="add-envelope"]',
     '[data-tour="to-allocate"]',
     '[data-tour="card"]',
   ]);
-  expect(stops[2].fallback).toBe('[data-tour="add-envelope"]');
-  expect(stops[3].popover.description).toContain("tap Save");
+  expect(stops[3].fallback).toBe('[data-tour="add-envelope"]');
+  expect(stops[4].popover.description).toContain("choose Save");
 });
 
 test("Add examples adds the starter set on the page and moves on; Start blank takes out what it added", async () => {
@@ -281,7 +315,10 @@ test("the updates tour ends on its one control", () => {
 test("the install tour is one stop at the browser's own UI, and Done installs only with the prompt", () => {
   const desktop = tourStops("install", { ...DESKTOP, canInstall: true });
   expect(desktop).toHaveLength(1);
-  expect(desktop[0].element).toBe('[data-tour="browser-top"]');
+  // At the bottom centre, out from under Chrome's box at the top
+  expect(desktop[0].element).toBe('[data-tour="browser-bottom"]');
+  expect(desktop[0].popover.side).toBe("top");
+  expect(desktop[0].popover.description).toContain("its box above");
   expect(desktop[0].installs).toBe(true);
   expect(desktop[0].popover.description).toContain("install icon at the right end of the address bar");
 
@@ -337,20 +374,45 @@ test("a demo has no way to its page: it opens there", () => {
 });
 
 test("the look around goes from the Dashboard to Transactions and Envelope Transfer, and ends on Leave", () => {
-  expect(elements(tourStops("around", DESKTOP))).toEqual([
+  const stops = tourStops("around", DESKTOP);
+  expect(elements(stops)).toEqual([
     '[data-tour="sample-banner"]',
+    // The page as a whole before one row
+    '[data-tour="dashboard-table"]',
     '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
     '[data-tour="tour-button"]',
     '[data-tour="menu-transactions"]',
     '[data-tour="transactions-table"]',
     '[data-tour="tour-button"]',
     '[data-tour="menu-envelope-transfer"]',
+    '[data-tour="envelope-transfer-table"]',
     '[data-tour="got-paid"]',
+    '[data-tour="envelope-transfer-table"]',
     '[data-tour="sample-banner"]',
   ]);
+  // The menu is explained once, on the way to Transactions
+  expect(stops.filter((stop) => stop.explainsMenu).map((stop) => stop.element)).toEqual(['[data-tour="menu-transactions"]']);
+  expect(stops[7].popover.description).toBe("Choose Envelope Transfer.");
+  // Got Paid waits for the user to choose it
+  expect(stops[9].waitsFor).toBeTypeOf("function");
   // On a phone, the menu button before each page
   expect(elements(tourStops("around", PHONE)).filter((element) => element === '[data-tour="menu"]')).toHaveLength(2);
-  expect(text(tourStops("around", DESKTOP).at(-1))).toContain("Leave");
+  expect(text(stops.at(-1))).toContain("<strong>Leave</strong> (at the top)");
+});
+
+test("the look around's Got Paid waits for the table to gain rows", () => {
+  const grid = { getAttribute: () => String(rows) };
+  let rows = 10;
+  vi.stubGlobal("document", { querySelector: (selector) => (selector.includes("envelope-transfer-table") ? grid : null) });
+  try {
+    const waiting = tourStops("around", DESKTOP).find((stop) => stop.popover.title === "Payday 💸");
+    expect(waiting.waitsFor({})).toBe(false);
+    expect(waiting.waitsFor({})).toBe(false);
+    rows = 18;
+    expect(waiting.waitsFor({})).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("every stop knows its page: the page's own stops their page, the menu none, Settings' list /settings", () => {
@@ -369,8 +431,11 @@ test("every stop knows its page: the page's own stops their page, the menu none,
     "/",
     "/",
     "/",
+    "/",
     "/transactions",
     "/transactions",
+    "/envelope-transfer",
+    "/envelope-transfer",
     "/envelope-transfer",
     "/envelope-transfer",
   ]);
@@ -455,26 +520,61 @@ test("setting up Net Worth: items explained (not tappable), then it waits for th
     expect(waiting[0].waitsFor({ progress: { hasNetWorth: false } })).toBe(false);
     expect(waiting[0].waitsFor({ progress: { hasNetWorth: true } })).toBe(true);
     expect(waiting[0].element).toBe(screen.listView ? '[data-tour="net-worth-add"]' : '[data-tour="net-worth-table"]');
-    expect(text(waiting[0])).toContain(screen.listView ? "tap Save" : "press Enter");
+    expect(text(waiting[0])).toContain(screen.listView ? "choose Save" : "press Enter");
   }
 });
 
-test("setting up the Portfolio waits for the investment account, then goes to the Portfolio", () => {
-  const desktop = tourStops("portfolioSetUp", { ...DESKTOP, pathname: "/settings/accounts" });
+test("setting up the Portfolio: Investment first, the account, the Portfolio's first activity, then the funding envelope if wanted", async () => {
+  const start = { ...DESKTOP, pathname: "/settings/accounts", progress: { budgetAccounts: 2 } };
+  const desktop = tourStops("portfolioSetUp", start);
   expect(elements(desktop)).toEqual([
+    '[role="columnheader"][data-field="investment"]',
     '[data-tour="accounts-table"]',
     '[data-tour="menu-portfolio"]',
     '[data-tour="portfolio-activity"]',
+    '[data-tour="portfolio-figures"]',
+    '[data-tour="menu-settings"]',
+    '[data-tour="settings-accounts"]',
+    '[data-tour="accounts-table"] [aria-label="Funding envelope"]',
   ]);
-  expect(desktop[0].waitsFor({ progress: { hasPortfolio: false } })).toBe(false);
-  expect(desktop[0].waitsFor({ progress: { hasPortfolio: true } })).toBe(true);
-  expect(desktop[1].popover.description).toBe("Every page is in the menu on the left. Tap Portfolio, the rising line.");
-  expect(elements(tourStops("portfolioSetUp", { ...PHONE, pathname: "/settings/accounts" }))).toEqual([
+  expect(text(desktop[0])).toContain("can't change once it's saved");
+  // The account: an investment one, whatever the progress says
+  const account = desktop[1];
+  expect(account.waitsFor({ progress: { hasPortfolio: true }, hasInvestments: false })).toBe(false);
+  expect(account.waitsFor({ progress: { hasPortfolio: false }, hasInvestments: true })).toBe(true);
+  // A plain account added meanwhile: say so, and how to take it back
+  expect(text(account, { progress: { budgetAccounts: 2 } })).not.toContain("plain account");
+  expect(text(account, { progress: { budgetAccounts: 3 } })).toContain("went in as a plain account");
+  expect(text(account, { progress: { budgetAccounts: 3 } })).toContain("Undo");
+  expect(desktop[2].popover.description).toBe("Your investment account added <strong>Portfolio</strong> to the menu. Choose it to set it up.");
+  // The first activity: an investment account with an activity
+  expect(desktop[3].waitsFor({ progress: { hasPortfolio: false } })).toBe(false);
+  expect(desktop[3].waitsFor({ progress: { hasPortfolio: true } })).toBe(true);
+  expect(text(desktop[3])).toContain("a deposit first");
+  // Then the choice: done for now ends the tour, Show me goes on to the funding envelope
+  const choice = desktop[4];
+  expect(choice.choices.map((one) => one.label)).toEqual(["I'm done for now", "Show me"]);
+  expect((await choose(choice, "I'm done for now")).tour.end).toHaveBeenCalled();
+  expect((await choose(choice, "Show me")).tour.next).toHaveBeenCalled();
+  expect(desktop.at(-1).opens).toBe(true);
+  expect(new Set(desktop.map((stop) => stop.part))).toEqual(new Set(["Accounts", "Portfolio", "Funding envelope"]));
+
+  // On a phone: no column to show; the dialog's Investment switch
+  const phone = tourStops("portfolioSetUp", { ...PHONE, pathname: "/settings/accounts" });
+  expect(elements(phone)).toEqual([
     '[data-tour="add-account"]',
     '[data-tour="menu"]',
     '[data-tour="menu-portfolio"]',
     '[data-tour="portfolio-activity"]',
+    '[data-tour="portfolio-figures"]',
+    '[data-tour="menu"]',
+    '[data-tour="menu-settings"]',
+    '[data-tour="settings-accounts"]',
+    '[data-tour="accounts-table"]',
   ]);
+  expect(text(phone[0])).toContain("turn on Investment");
+  // Without the count at the start, no warning
+  expect(text(phone[0], { progress: { budgetAccounts: 9 } })).not.toContain("plain account");
 });
 
 test("an unknown step is refused", () => {

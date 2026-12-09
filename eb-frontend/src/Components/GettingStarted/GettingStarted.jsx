@@ -309,7 +309,7 @@ export default function GettingStarted({
           {closeButton}
         </Stack>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Tap a step&apos;s title and we&apos;ll walk you through it.
+          Choose a step&apos;s title and we&apos;ll walk you through it.
         </Typography>
         {setupStepper}
         {hideThis}
