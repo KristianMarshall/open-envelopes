@@ -1,16 +1,25 @@
 // Runs a getting-started tour with driver.js (plans:
-// docs/features/getting-started-tour.md, docs/plans/getting-started-round-2.md).
+// docs/features/getting-started-tour.md, docs/features/getting-started-round-2.md,
+// docs/plans/getting-started-round-3.md).
 // The one module that imports it: the checklist starts a step's tour with
-// `startStepTour`, the getting-started button and the menu drawer read
-// `useTourActive()` (the button hides, and the phone's drawer lets the focus
-// stay in the tour's popover). The tour lives here rather than in a
-// component, so it carries on while the user moves between pages. Its stops
-// are in tours.js; TourStyles.jsx themes its popover from the app's theme and
-// hands this module the setup progress that waiting stops check.
+// `startStepTour`, the tour's button (TourPanel.jsx) reads `useTour()` and
+// pauses, resumes, jumps and ends it, the getting-started button steps aside
+// while a tour is on, and the menu drawer reads `useTourActive()` (the
+// phone's drawer lets the focus stay in the tour's popover). The tour lives
+// here rather than in a component, so it carries on while the user moves
+// between pages. Its stops are in tours.js; TourStyles.jsx themes its popover
+// from the app's theme and hands this module what the stops read and the
+// router's `navigate`.
+// Each stop knows its page (tours.js `page`): Back, a jump and Resume go
+// there first. The popover's x pauses the tour (so do Escape, a tap on the
+// dimmed page and an element that never came); the button then resumes it.
+// A pause or a move to another page ends the driver.js tour, and showing a
+// stop starts a new one at that stop: driver.js has no pause of its own.
 // A demo runs on the sample budget (SampleBudget/sampleMode.js), and going
 // into or out of it reloads the page, so a tour can be left to start on the
 // next load: a one-time value in this tab's sessionStorage, which
-// TourStyles.jsx takes when the page loads (`takeTourAfterReload`).
+// TourStyles.jsx takes when the page loads (`takeTourAfterReload`). A reload
+// ends a tour, paused or not.
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
@@ -19,7 +28,7 @@ import { isSampleBudget, leaveSampleBudget, startSampleBudget } from "../../Samp
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
 import { installPromptWaiting, promptInstall } from "./installPrompt";
-import { tourSample, tourStops } from "./tours";
+import { backFrom, tourParts, tourSample, tourStops } from "./tours";
 
 // How long a stop waits for its element: the next page's loader and code
 const WAIT_FOR_ELEMENT = 8000;
@@ -32,22 +41,48 @@ const SUCCESS_BEAT = 600;
 const RECHECK_AFTER = 200;
 // MUI's dialogs and their popups (Select menus, Autocomplete lists, date
 // pickers) stay usable above the tour's overlay: driver.js raises them
-// (`allowedElements`). Not tooltips: raised, they would catch the pointer
-const DIALOGS_AND_POPUPS = ".MuiDialog-root, .MuiPopover-root, .MuiPopper-root:not(.MuiTooltip-popper)";
+// (`allowedElements`). Not tooltips: raised, they would catch the pointer.
+// And the tour's own button and list (TourPanel.jsx)
+const ABOVE_THE_TOUR =
+  ".MuiDialog-root, .MuiPopover-root, .MuiPopper-root:not(.MuiTooltip-popper), [data-tour-panel]";
+// The menu's first stop says where every page is once per browser (tours.js)
+const MENU_EXPLAINED = "tourMenuExplained";
 
+// The tour on now, running or paused: its stops, the stop it is at, the
+// stops seen, and the driver.js tour showing it (none while paused)
 let current = null;
+// What the tour's button reads (a new object on every change)
+let snapshot = null;
 const listeners = new Set();
-const setCurrent = (tour) => {
-  current = tour;
-  listeners.forEach((listener) => listener());
-};
 const subscribe = (listener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
+function changed() {
+  snapshot = current && {
+    index: current.index,
+    total: current.stops.length,
+    paused: current.paused,
+    // At the end of a page (a breather): the next part's name
+    next: current.stops[current.index].breather ? current.stops[current.index].next : null,
+    parts: current.parts.map((part) => ({
+      name: part.name,
+      seen: current.seen.has(part.last),
+      current: current.index >= part.start && current.index <= part.end,
+    })),
+  };
+  listeners.forEach((listener) => listener());
+}
 
-/** Whether a tour is running (it re-renders the caller when one starts or ends) */
-export const useTourActive = () => useSyncExternalStore(subscribe, () => current !== null);
+/**
+ * The tour on now, for its button: `{ index, total, paused, next, parts }`
+ * (`next` the next part's name at the end of a page, a breather; each part
+ * `{ name, seen, current }`), or null without one
+ */
+export const useTour = () => useSyncExternalStore(subscribe, () => snapshot);
+
+/** Whether a tour is showing (not paused): the phone's menu drawer leaves it the focus */
+export const useTourActive = () => useSyncExternalStore(subscribe, () => Boolean(snapshot && !snapshot.paused));
 
 // The step whose tour starts on the next page load
 const AFTER_RELOAD = "tourAfterReload";
@@ -74,11 +109,14 @@ function reloadWithTour(sample, path, stepId) {
 }
 
 // What the stops read (TourStyles.jsx hands it over): `progress`, the main
-// loader's setup progress (GET /api/setup-progress), and `available`,
-// Available to Budget's balance as shown (null off the pages that have it).
+// loader's setup progress (GET /api/setup-progress), `hasInvestments`, the
+// main loader's (an investment account exists), and `available`, Available
+// to Budget's balance as shown (null off the pages that have it).
 // And the waiting stop's check while one shows
-let context = { progress: null, available: null };
+let context = { progress: null, hasInvestments: false, available: null };
 let recheck = null;
+// The router's navigate (TourStyles.jsx), for a stop on another page
+let navigate = (path) => window.location.assign(path);
 
 /**
  * Hands the tours what their stops read (TourStyles.jsx does, whenever the
@@ -90,13 +128,29 @@ export function setTourContext(next) {
   recheck?.();
 }
 
-// A waiting stop (tours.js `waitsFor`): its condition is checked when the
-// stop shows, when the progress changes and when the page does (throttled),
-// until the stop ends. Once it holds, driver.js's own `advance()` shows the
-// stop done (its "Your turn" label turns into a tick) and moves on after the
-// step's `advanceDelay`, or finishes the tour on the last stop.
-function waitFor(waitsFor, tour, signal) {
+/** Hands the tours the router's navigate (TourStyles.jsx) */
+export function setTourNavigate(next) {
+  navigate = next;
+}
+
+// A waiting stop (tours.js `waitsFor`): already done when it shows, it says
+// "Done ✓" and waits for Next. Else its condition is checked when the
+// progress changes and when the page does (throttled), until the stop ends.
+// Once it holds, driver.js's own `advance()` shows the stop done (its "Your
+// turn" label turns into a tick) and moves on after the step's
+// `advanceDelay`, or finishes the tour on the last stop. A text that reads
+// the context or the page (`describe`) is written again when it changes.
+function waitFor({ waitsFor, describe }, tour, signal) {
+  if (waitsFor(context)) {
+    tour.updatePopover({
+      instruction: "Done ✓",
+      showButtons: ["next", "previous", "close"],
+      popoverClass: "app-tour app-tour-your-turn app-tour-done",
+    });
+    return;
+  }
   let timer;
+  let written = describe?.(context);
   const stop = () => {
     observer.disconnect();
     clearTimeout(timer);
@@ -104,10 +158,19 @@ function waitFor(waitsFor, tour, signal) {
   };
   const check = () => {
     timer = undefined;
-    if (signal.aborted || !waitsFor(context)) return;
-    stop();
-    tour.updatePopover({ instruction: "Nice one" });
-    tour.advance();
+    if (signal.aborted) return;
+    if (waitsFor(context)) {
+      stop();
+      tour.updatePopover({ instruction: "Nice one" });
+      tour.advance();
+      return;
+    }
+    const text = describe?.(context);
+    const element = tour.getState("popover")?.description;
+    if (text !== written && element) {
+      written = text;
+      element.innerHTML = text;
+    }
   };
   const observer = new MutationObserver(() => {
     timer ??= setTimeout(check, RECHECK_AFTER);
@@ -115,7 +178,6 @@ function waitFor(waitsFor, tour, signal) {
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
   recheck = check;
   signal.addEventListener("abort", stop);
-  check();
 }
 
 // A button of ours in the popover's footer, beside driver.js's own (it only
@@ -131,14 +193,14 @@ function footerButton(label, className, onClick) {
 
 // Our marks on a stop (tours.js) as driver.js options. A link: a tap on it
 // moves on (after a moment, so the next page, or the phone's menu drawer
-// sliding in, has settled), and Next is that tap. (driver.js's own
-// `advanceOn` runs the step's `onNextClick`, so it can't be both. The
-// listener goes on in `onHighlightStarted`, which has the step's abort
-// signal: `onHighlighted` waits for the highlight's animation.) A stop
-// that opens something ends the tour when tapped. `actions` are what a
-// choice may do besides moving on: `startStep` starts another step's tour,
-// `revalidate` reads the loaders again.
-function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...step }, actions) {
+// sliding in, has settled); it has no Next, so the user taps the real link.
+// (driver.js's own `advanceOn` would move on at once. The listener goes on
+// in `onHighlightStarted`, which has the step's abort signal:
+// `onHighlighted` waits for the highlight's animation.) A stop that opens
+// something ends the tour when tapped. A breather's Next pauses the tour.
+// `actions` are what a choice may do besides moving on: `startStep` starts
+// another step's tour, `revalidate` reads the loaders again.
+function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breather, ...step }, actions) {
   // The element is looked up when the stop is shown
   if (fallback)
     return markedStep(
@@ -160,21 +222,25 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...ste
     };
   // The user's turn: driver.js's `instruction` is the "Your turn" label (and
   // keeps Next from moving on: a tap on the overlay nudges the popover
-  // instead); Next makes way for Skip this bit
-  if (waitsFor)
+  // instead); Next makes way for Skip this bit. Next comes back when the
+  // stop was done before it showed ("Done ✓"), and moves on then
+  if (waitsFor) {
+    const describe = typeof step.popover.description === "function" ? step.popover.description : undefined;
     return {
       ...step,
       advanceDelay: SUCCESS_BEAT,
-      onHighlighted: (_element, _step, { driver: tour, signal }) => waitFor(waitsFor, tour, signal),
+      onHighlighted: (_element, _step, { driver: tour, signal }) => waitFor({ waitsFor, describe }, tour, signal),
       popover: {
         ...step.popover,
         instruction: "Your turn",
         showButtons: ["previous", "close"],
         popoverClass: "app-tour app-tour-your-turn",
+        onNextClick: (_element, _step, { driver: tour }) => tour.moveNext(),
         onPopoverRender: ({ footerButtons }, { driver: tour }) =>
           footerButtons.append(footerButton("Skip this bit", "app-tour-skip", () => tour.moveNext())),
       },
     };
+  }
   // The choices replace Next and Done; the last is the main one. While one
   // that saves something runs, none can be chosen again
   if (choices)
@@ -187,11 +253,11 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...ste
         onPopoverRender: ({ footerButtons }, { driver: tour }) => {
           const next = {
             next: () => tour.moveNext(),
-            end: () => tour.destroy(),
+            end: endTour,
             start: actions.startStep,
             // Out of the sample budget at `path`, then that step's tour (none: no tour)
             leaveSample: (path, stepId) => {
-              tour.destroy();
+              endTour();
               reloadWithTour(false, path, stepId);
             },
           };
@@ -209,6 +275,13 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...ste
         },
       },
     };
+  // The end of a page: the tour pauses, and its button offers the next page
+  if (breather)
+    return {
+      ...step,
+      // Above the button, at its right end
+      popover: { ...step.popover, align: "end", nextBtnText: "Look around", onNextClick: () => pauseTour() },
+    };
   if (goes)
     return {
       ...step,
@@ -222,7 +295,7 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...ste
             }, AFTER_TAP),
           { signal, once: true },
         ),
-      popover: { ...step.popover, onNextClick: (element) => element?.click() },
+      popover: { ...step.popover, showButtons: ["previous", "close"] },
     };
   if (opens) return { ...step, advanceOn: "click" };
   return step;
@@ -230,16 +303,31 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, ...ste
 
 // A stop as driver.js takes it. A text that reads the tours' context (a
 // function of it, tours.js) is written when the stop shows, since what it
-// reads may change on the way (Available to Budget, on the page that has it)
-function toStep(stop, actions) {
+// reads may change on the way (Available to Budget, on the page that has it).
+// Every stop records that it was reached (the button's count and ticks),
+// and Back is ours (`backFrom`): none where nothing but links comes before
+function toStep(stops, index, actions) {
+  const stop = stops[index];
   const step = markedStep(stop, actions);
-  const describe = stop.popover?.description;
-  if (typeof describe !== "function") return step;
-  const onPopoverRender = step.popover.onPopoverRender;
-  return {
+  const own = step.onHighlightStarted;
+  const withReached = {
     ...step,
+    onHighlightStarted: (element, driveStep, options) => {
+      reached(index);
+      own?.(element, driveStep, options);
+    },
     popover: {
       ...step.popover,
+      ...(backFrom(stops, index) === null && { disableButtons: ["previous"] }),
+    },
+  };
+  const describe = stop.popover?.description;
+  if (typeof describe !== "function") return withReached;
+  const onPopoverRender = withReached.popover.onPopoverRender;
+  return {
+    ...withReached,
+    popover: {
+      ...withReached.popover,
       // Not empty: driver.js leaves an empty text out
       description: " ",
       onPopoverRender: (popover, options) => {
@@ -270,15 +358,26 @@ function addBrowserSpots() {
   return () => spots.forEach((spot) => spot.remove());
 }
 
-/**
- * Starts a tour of these stops (tours.js), ending one that runs first.
- * `onDone` runs when the tour is finished: Done on the last stop, a tap on a
- * last stop that opens something, or a last waiting stop done or skipped;
- * closing it early (x, Escape) doesn't. `startStep(stepId)` is a choice's
- * `tour.start` and `revalidate` its `revalidate` (startStepTour passes them).
- */
-export function startTour(stops, { onDone, startStep, revalidate } = {}) {
-  current?.destroy();
+// A stop was shown: the tour is at it now, and its page part may be seen
+function reached(index) {
+  if (!current) return;
+  current.index = index;
+  current.seen.add(index);
+  if (current.stops[index].explainsMenu)
+    try {
+      localStorage.setItem(MENU_EXPLAINED, "1");
+    } catch {
+      // No storage: it says so again next time
+    }
+  changed();
+}
+
+// The driver.js tour that shows the current tour's stops, from `index`. It
+// ends one of three ways: we stop it (`stopDriver`: to pause, to show a stop
+// on another page, or to end the tour), it is done (Done on the last stop,
+// a tap that moves past it), or anything else (x, Escape, a tap on the
+// dimmed page, an element that never came), which pauses
+function drive(tour, index) {
   const removeSpots = addBrowserSpots();
   // driver.js keeps Tab among the popover and the stop's element, on the
   // window, even when the element moved the focus itself (the grid's row
@@ -287,37 +386,130 @@ export function startTour(stops, { onDone, startStep, revalidate } = {}) {
     if (event.key === "Tab" && event.defaultPrevented) event.stopPropagation();
   };
   document.addEventListener("keydown", keepHandledTab);
-  const tour = driver({
-    steps: stops.map((stop) => toStep(stop, { startStep, revalidate })),
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let stoppedBy = null;
+  const shown = driver({
+    steps: tour.stops.map((_stop, stopIndex) => toStep(tour.stops, stopIndex, tour.actions)),
     popoverClass: "app-tour",
     // Its moves from stop to stop are timed with Date.now(), which the e2e
     // tests freeze (they run with reduced motion, so they get none)
-    animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animate: !reducedMotion,
+    smoothScroll: !reducedMotion,
     showProgress: true,
     progressText: "{{current}} of {{total}}",
     nextBtnText: "Next",
     prevBtnText: "Back",
     doneBtnText: "Done",
-    closeBtnLabel: "Close tour",
-    overlayOpacity: 0.6,
+    closeBtnLabel: "Pause tour",
+    overlayOpacity: 0.35,
     stagePadding: 6,
     // Clear of the sticky top bar
     scrollIntoView: { block: "center" },
     waitForElement: WAIT_FOR_ELEMENT,
-    allowedElements: DIALOGS_AND_POPUPS,
-    // The element never came (the user went elsewhere): the tour ends
+    allowedElements: ABOVE_THE_TOUR,
+    // Back may go to another page first
+    onPrevClick: () => {
+      const before = backFrom(tour.stops, tour.index);
+      if (before !== null) showStop(before);
+    },
+    // The element never came (the user went elsewhere): the tour pauses
     onElementMissing: (_element, _step, { driver: missing }) => missing.destroy(),
     // driver.js says why it ended: "done" for Done on the last stop and for a
-    // tap that moves past it (an `opens` stop), "close" for x and Escape
+    // tap that moves past it (an `opens` stop); the rest pause, unless we
+    // stopped it ourselves
     onDestroyed: (_element, _step, { reason }) => {
       removeSpots();
       document.removeEventListener("keydown", keepHandledTab);
-      if (current === tour) setCurrent(null);
-      if (reason === "done") onDone?.();
+      if (current !== tour || tour.driver !== shown) return;
+      tour.driver = null;
+      if (stoppedBy) return;
+      if (reason === "done") {
+        setCurrent(null);
+        tour.actions.onDone?.();
+        return;
+      }
+      tour.paused = true;
+      changed();
     },
   });
-  setCurrent(tour);
-  tour.drive();
+  tour.driver = shown;
+  tour.stopDriver = (why) => {
+    stoppedBy = why;
+    shown.destroy();
+  };
+  tour.paused = false;
+  shown.drive(index);
+}
+
+function setCurrent(tour) {
+  if (current?.driver) current.stopDriver("replaced");
+  current = tour;
+  changed();
+}
+
+// Shows a stop of the current tour, going to its page first. A link stop
+// (on the way to a page) starts from the first link of its way
+function showStop(index) {
+  const tour = current;
+  if (!tour) return;
+  let at = index;
+  while (tour.stops[at].goes && at > 0 && tour.stops[at - 1].goes) at--;
+  if (tour.driver) tour.stopDriver("moving");
+  tour.index = at;
+  tour.paused = false;
+  changed();
+  const { page } = tour.stops[at];
+  if (page && page !== window.location.pathname)
+    Promise.resolve(navigate(page)).then(() => {
+      if (current === tour && !tour.driver) drive(tour, at);
+    });
+  else drive(tour, at);
+}
+
+/** Pauses the tour (its button resumes it) */
+export function pauseTour() {
+  if (!current?.driver) return;
+  current.stopDriver("pause");
+  current.paused = true;
+  changed();
+}
+
+/** Carries on from where the tour paused; at the end of a page, with the next one */
+export function resumeTour() {
+  if (!current) return;
+  showStop(current.stops[current.index].breather ? current.index + 1 : current.index);
+}
+
+/** Jumps to a part of the tour (its page's first stop, after the way there) */
+export function jumpToPart(partIndex) {
+  const part = current?.parts[partIndex];
+  if (part) showStop(part.first);
+}
+
+/** Ends the tour, running or paused */
+export function endTour() {
+  setCurrent(null);
+}
+
+/**
+ * Starts a tour of these stops (tours.js), ending one that is on first.
+ * `onDone` runs when the tour is finished: Done on the last stop, a tap on a
+ * last stop that opens something, or a last waiting stop done or skipped;
+ * pausing it or ending it from its button doesn't. `startStep(stepId)` is a
+ * choice's `tour.start` and `revalidate` its `revalidate` (startStepTour
+ * passes them).
+ */
+export function startTour(stops, { onDone, startStep, revalidate } = {}) {
+  setCurrent({
+    stops,
+    parts: tourParts(stops),
+    actions: { onDone, startStep, revalidate },
+    index: 0,
+    seen: new Set(),
+    paused: false,
+    driver: null,
+  });
+  showStop(0);
 }
 
 // Finishing the invite tour ticks off its step (the household's), since the
@@ -328,6 +520,14 @@ async function recordInviteToured(onSaved) {
     onSaved?.();
   } catch (error) {
     console.warn("Couldn't record the invite tour:", error);
+  }
+}
+
+function menuExplained() {
+  try {
+    return localStorage.getItem(MENU_EXPLAINED) === "1";
+  } catch {
+    return false;
   }
 }
 
@@ -366,6 +566,7 @@ export function startStepTour(stepId, options = {}) {
       canInstall: installPromptWaiting() && Boolean(navigator.userActivation?.isActive),
       assistantEnabled,
       progress: context.progress,
+      menuExplained: menuExplained(),
     }),
     {
       onDone: stepId === "invite" ? () => recordInviteToured(onSaved) : undefined,

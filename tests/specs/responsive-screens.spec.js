@@ -612,10 +612,15 @@ async function shootEachStop(page, testInfo, prefix, last) {
     await page.mouse.move(0, 0);
     await page.screenshot({ path: testInfo.outputPath(`${prefix}-${n}.png`) });
     if (title === last) return;
-    // A stop that opens the menu moves on once the drawer is open: wait for
-    // the next stop before reading its title
+    // A link stop has no Next: the user follows the link (one that opens
+    // the menu moves on once the drawer is open: wait for the next stop
+    // before reading its title). At the end of a page the tour's button
+    // goes on
     const shown = await progress.textContent();
-    await page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "Next" }).click();
+    const next = page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "Next", exact: true });
+    if (title === "Have a look around") await page.locator('[data-tour="tour-button"]').click();
+    else if (await next.count()) await next.click();
+    else await page.locator(".driver-active-element").click();
     await expect(progress).not.toHaveText(shown);
   }
 }
