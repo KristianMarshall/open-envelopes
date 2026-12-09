@@ -5,7 +5,8 @@
 // this tab's sessionStorage, so a reload stays in the sample until Leave.
 // utils/api.js answers every call from the sample engine while
 // `isSampleBudget` is true; MainLayout shows the banner and turns off what
-// talks to the server by itself.
+// talks to the server by itself. Leaving opens the getting-started checklist
+// once the page is back (`checklistAfterLeaving`, GettingStartedFab.jsx).
 
 import ApiError from "../utils/ApiError";
 
@@ -37,6 +38,22 @@ function readFlag() {
 /** Whether this page shows the sample budget (fixed for the page's life) */
 export const isSampleBudget = readFlag();
 
+const CHECKLIST_KEY = "checklistAfterSample";
+
+function takeChecklistFlag() {
+  try {
+    const left = sessionStorage.getItem(CHECKLIST_KEY) === "1";
+    sessionStorage.removeItem(CHECKLIST_KEY);
+    return left;
+  } catch {
+    // No storage: nothing to open
+    return false;
+  }
+}
+
+/** Whether this page load has just left the sample budget (once: it is taken) */
+export const checklistAfterLeaving = takeChecklistFlag();
+
 /** Reloads the app at `path` showing the sample budget */
 export function startSampleBudget(path = "/") {
   sessionStorage.setItem(KEY, "1");
@@ -46,5 +63,6 @@ export function startSampleBudget(path = "/") {
 /** Reloads the app at `path` showing the user's own budget */
 export function leaveSampleBudget(path = "/") {
   sessionStorage.removeItem(KEY);
+  sessionStorage.setItem(CHECKLIST_KEY, "1");
   globalThis.location.assign(path);
 }

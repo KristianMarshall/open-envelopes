@@ -1023,7 +1023,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setUpChecklist(page)).toBeVisible();
   });
 
-  test("the Portfolio demo's Maybe later goes back to your own budget, with no tour", async ({ page }) => {
+  test("the Portfolio demo's Maybe later goes back to your own budget, with no tour and the checklist open", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await answerProgress(page, SET_UP);
     await page.goto("/transactions");
@@ -1044,6 +1044,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(banner(page)).toHaveCount(0);
     await expect(optionalFab(page)).toBeVisible();
     await expect(page.locator(".driver-popover")).toHaveCount(0);
+    await expect(setUpChecklist(page)).toBeVisible();
   });
 
   test("the Portfolio demo's Show me how to add mine: Investment first, the account, the first activity, then the funding envelope", async ({ page }) => {
@@ -1741,7 +1742,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setUpChecklist(page)).toContainText("Your envelopes are filled.");
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
     await expect(optionalFab(page)).toContainText("Optional steps · 0 of 5");
-    // The setup steps are gone; every optional step has a title that starts
+    // The setup steps are folded away; every optional step has a title that starts
     // its tour and a checkbox to cross it off, and only the open one (the
     // first) has its buttons. No Skip: the circles do that
     await expect(setUpChecklist(page).getByText("Add your first account")).toHaveCount(0);
@@ -1751,6 +1752,16 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
     await expect(setUpChecklist(page).getByRole("button", { name: /^Skip /})).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("checkbox", { name: "Cross off Make it yours" })).not.toBeChecked();
+    // Setup steps opens the five again, each with its title and Show me, for a refresher
+    const setupSteps = setUpChecklist(page).getByRole("button", { name: "Setup steps ✓ 5 of 5" });
+    await expect(setupSteps).toHaveAttribute("aria-expanded", "false");
+    await setupSteps.click();
+    await expect(setupSteps).toHaveAttribute("aria-expanded", "true");
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(10);
+    await expect(setUpChecklist(page).getByRole("tab", { name: "Add your first account" })).toBeVisible();
+    await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(6);
+    await setupSteps.click();
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(5);
     await setUpChecklist(page).getByRole("button", { name: "Done for now" }).click();
     await expect(setUpChecklist(page)).toBeHidden();
     await expect(optionalFab(page)).toBeVisible();
@@ -1840,11 +1851,17 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
       await last.getByRole("button", { name: "Done" }).click();
 
-      // Leave: your own budget, with the checklist's button
+      // Leave: your own budget, with the checklist open
       await banner.getByRole("button", { name: "Leave" }).click();
       await expect(fab(page)).toBeVisible(RELOADED);
       await expect(banner).toHaveCount(0);
       await expect(welcome(page)).toBeHidden();
+      await expect(checklist(page)).toBeVisible();
+      await expect(fab(page)).toHaveAttribute("aria-expanded", "true");
+      // Only once: a reload has it closed
+      await page.reload();
+      await expect(fab(page)).toBeVisible(RELOADED);
+      await expect(checklist(page)).toHaveCount(0);
     });
 
     test("Nah hides the checklist, says where it comes back, and Settings brings it back", async ({ page }) => {
@@ -2009,8 +2026,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await box(page, "Install the app").hover();
       await expect(tooltip(page)).toHaveText("Not interested? Cross it off");
       await page.mouse.move(0, 0);
-      // Tab from the close button reaches the first circle
-      await setUpChecklist(page).getByRole("button", { name: "Close getting started" }).focus();
+      // Tab from the Setup steps row reaches the first circle
+      await setUpChecklist(page).getByRole("button", { name: "Setup steps ✓ 5 of 5" }).focus();
       await page.keyboard.press("Tab");
       await expect(box(page, "Make it yours")).toBeFocused();
       await expect(tooltip(page)).toHaveText("Not interested? Cross it off");

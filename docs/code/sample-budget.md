@@ -20,6 +20,10 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
   the tour to run after the reload in its own one-time `sessionStorage` value
   (`tourAfterReload`; see "Tours" in [getting-started.md](getting-started.md)).
   The banner carries `data-tour="sample-banner"` for the tours.
+- Leaving opens the getting-started checklist once the page is back:
+  `leaveSampleBudget` also sets `sessionStorage.checklistAfterSample`, which
+  `sampleMode.js` takes (reads and removes) as it loads, into the constant
+  `checklistAfterLeaving`; `GettingStartedFab.jsx` starts open with it.
 - Loading `/login`, `/link` or `/connect` clears the key: those pages always talk to
   the real server.
 - `SampleBanner.jsx` is a chip in the top bar (Topbar renders it between the title and

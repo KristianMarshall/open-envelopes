@@ -10,7 +10,7 @@
 // checklist starts its tour, which closes the checklist and puts the tour's
 // own button (TourPanel.jsx) in its place until it ends (tour.js), paused or
 // not; when the tour ends, however it ended, the checklist opens again with
-// the next step open.
+// the next step open. Leaving the sample budget opens it too.
 // The button pulses when a step ticks off. It sits left of the assistant's
 // drawer. On a phone, where pages scroll, it adds room at the end of the page
 // (it's mounted after the page, in MainLayout's <main>), so a page scrolled
@@ -44,6 +44,7 @@ import {
 } from "../../Assistant/assistantDrawerWidth";
 import { StateContext } from "../../Context";
 import { routeIds } from "../../Routes/routes";
+import { checklistAfterLeaving } from "../../SampleBudget/sampleMode";
 import GettingStarted from "./GettingStarted";
 import WelcomeDialog from "./WelcomeDialog";
 import { recordInstalled } from "./installPrompt";
@@ -74,7 +75,9 @@ export default function GettingStartedFab() {
   // Window width: it's chrome, like the top bar
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
+  // Open, growing out of the button, when the page has just left the
+  // sample budget (its banner's Leave, a demo's Maybe later)
+  const [open, setOpen] = useState(checklistAfterLeaving);
   // A tour (tour.js) shows the page, running or paused: the button and
   // checklist step aside for the tour's button. When it ends, however it
   // ended, the focus comes back to the button and the checklist opens again,

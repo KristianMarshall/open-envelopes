@@ -5,15 +5,18 @@
 // checklist. First the five setup steps in a Stepper, the first one not done
 // open with its text, Show me and, for the envelopes step, a starter set
 // (starterSets.js). Once they are done it says "You're set up" and lists the
-// optional next steps in the same Stepper: a title starts its tour, the first
+// optional next steps in the same Stepper, under a collapsed "Setup steps"
+// row that opens the five again, each with its Show me, for a refresher. In
+// it, a title starts its tour, the first
 // step neither done nor crossed off is open with its text and buttons, and
 // each step's circle is a checkbox that crosses it off for the household
 // (PATCH /api/setup-progress) or brings it back (CrossOff.jsx). The install
 // step's button is the browser's own prompt (installPrompt.js).
-import { Close } from "@mui/icons-material";
+import { Close, ExpandMore } from "@mui/icons-material";
 import {
   Box,
   Button,
+  Collapse,
   IconButton,
   Link,
   Stack,
@@ -96,6 +99,7 @@ export default function GettingStarted({
   onHide,
 }) {
   const titleId = useId();
+  const setupStepsId = useId();
   const navigate = useNavigate();
   const location = useLocation();
   const revalidator = useRevalidator();
@@ -103,6 +107,8 @@ export default function GettingStarted({
   const [busy, setBusy] = useState(false);
   // "Hide this" asks first, saying where to bring it back
   const [confirmingHide, setConfirmingHide] = useState(false);
+  // Once set up, the setup steps again (collapsed at first)
+  const [showSetupSteps, setShowSetupSteps] = useState(false);
   const canInstall = useInstallPrompt();
   const { steps, doneCount, openStep, phase, nextSteps, openNextStep } = gettingStartedSteps(
     progress,
@@ -205,6 +211,22 @@ export default function GettingStarted({
                 Show me
               </Button>
             </Stack>
+          </StepContent>
+        </Step>
+      ))}
+    </Stepper>
+  );
+
+  // Once set up: the setup steps, all done, each open with only its Show me
+  const doneSetupStepper = (
+    <Stepper orientation="vertical" nonLinear>
+      {steps.map((step) => (
+        <Step key={step.id} completed={step.done} expanded>
+          <StepButton onClick={() => onShowMe(step.id)}>{STEP_TEXT[step.id].title}</StepButton>
+          <StepContent>
+            <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+              Show me
+            </Button>
           </StepContent>
         </Step>
       ))}
@@ -331,6 +353,29 @@ export default function GettingStarted({
         </Stack>
         {closeButton}
       </Stack>
+      <Box>
+        <Button
+          size="small"
+          color="inherit"
+          aria-expanded={showSetupSteps}
+          aria-controls={setupStepsId}
+          onClick={() => setShowSetupSteps(!showSetupSteps)}
+          endIcon={
+            <ExpandMore
+              sx={{
+                transform: showSetupSteps ? "rotate(180deg)" : "none",
+                transition: (theme) => theme.transitions.create("transform"),
+              }}
+            />
+          }
+          sx={{ typography: "subtitle2", textTransform: "none", ml: -0.5 }}
+        >
+          Setup steps ✓ {doneCount} of {steps.length}
+        </Button>
+        <Collapse in={showSetupSteps} id={setupStepsId} unmountOnExit>
+          {doneSetupStepper}
+        </Collapse>
+      </Box>
       <Typography variant="subtitle2" component="h3">
         Optional steps
       </Typography>
