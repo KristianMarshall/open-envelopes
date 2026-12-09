@@ -142,11 +142,7 @@ export function setTourNavigate(next) {
 // the context or the page (`describe`) is written again when it changes.
 function waitFor({ waitsFor, describe }, tour, signal) {
   if (waitsFor(context)) {
-    tour.updatePopover({
-      instruction: "Done ✓",
-      showButtons: ["next", "previous", "close"],
-      popoverClass: "app-tour app-tour-your-turn app-tour-done",
-    });
+    tour.updatePopover({ instruction: "Done ✓", popoverClass: "app-tour app-tour-your-turn app-tour-done" });
     return;
   }
   let timer;
@@ -222,8 +218,9 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
     };
   // The user's turn: driver.js's `instruction` is the "Your turn" label (and
   // keeps Next from moving on: a tap on the overlay nudges the popover
-  // instead); Next makes way for Skip this bit. Next comes back when the
-  // stop was done before it showed ("Done ✓"), and moves on then
+  // instead); Next makes way for Skip this bit. A stop done before it showed
+  // ("Done ✓") has a Next of ours in Skip's place: driver.js keeps its own
+  // locked until the stop is done its way, which moves on
   if (waitsFor) {
     const describe = typeof step.popover.description === "function" ? step.popover.description : undefined;
     return {
@@ -235,9 +232,12 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
         instruction: "Your turn",
         showButtons: ["previous", "close"],
         popoverClass: "app-tour app-tour-your-turn",
-        onNextClick: (_element, _step, { driver: tour }) => tour.moveNext(),
         onPopoverRender: ({ footerButtons }, { driver: tour }) =>
-          footerButtons.append(footerButton("Skip this bit", "app-tour-skip", () => tour.moveNext())),
+          footerButtons.append(
+            waitsFor(context)
+              ? footerButton("Next", "driver-popover-next-btn", () => tour.moveNext())
+              : footerButton("Skip this bit", "app-tour-skip", () => tour.moveNext()),
+          ),
       },
     };
   }

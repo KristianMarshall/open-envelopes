@@ -526,6 +526,7 @@ test("getting started tour: envelopes", { tag: "@getting-started" }, async ({ pa
   await checklistOpened(checklist);
   await checklist.getByRole("button", { name: "Show me" }).click();
   await page.getByRole("dialog", { name: "Envelopes", exact: true }).getByRole("button", { name: "Add examples ✨" }).click();
+  await page.getByRole("dialog", { name: "Here's what came in" }).getByRole("button", { name: "Next" }).click();
   await page.getByRole("dialog", { name: "To Allocate in Budget" }).getByRole("button", { name: "Next" }).click();
   const formula = deviceOf(testInfo).width < LIST_VIEW_BELOW ? "An envelope" : "Budget";
   await tourPopoverShown(page, formula);

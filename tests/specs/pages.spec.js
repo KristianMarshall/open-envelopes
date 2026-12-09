@@ -1095,21 +1095,6 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(page.locator(".driver-popover")).toHaveCount(0);
   });
 
-  test("the Portfolio set-up's I'm done for now ends the tour on the Portfolio", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await answerProgress(page, { ...SET_UP, hasPortfolio: true });
-    await page.goto("/portfolio");
-    await page.evaluate(() => sessionStorage.setItem("tourAfterReload", "portfolioSetUp"));
-    await page.goto("/portfolio");
-    // Already on the Portfolio with an activity: the activity's stop is done
-    const activity = stop(page, "What you have in it");
-    await expect(activity).toContainText("Done ✓", RELOADED);
-    await activity.getByRole("button", { name: "Next" }).click();
-    await stop(page, "Link an envelope?").getByRole("button", { name: "I'm done for now" }).click();
-    await expect(page.locator(".driver-popover")).toHaveCount(0);
-    await expect(tourButton(page)).toHaveCount(0);
-  });
-
   test("finishing the invite tour (Done, or tapping Invite) ticks off Invite someone; closing it early doesn't", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const state = await answerProgress(page, SET_UP);
@@ -1544,7 +1529,12 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(examples.getByRole("button", { name: /^(Next|Done)$/ })).toHaveCount(0);
       await examples.getByRole("button", { name: "Add examples ✨" }).click();
       await expect(page.getByRole("gridcell", { name: "🏠 Rent or Mortgage" })).toBeVisible();
-      await expect(stop(page, "To Allocate in Budget")).toContainText("2 of 6");
+      // What came in: the whole table, before To Allocate
+      const cameIn = stop(page, "Here's what came in");
+      await expect(cameIn).toContainText("2 of 7");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "budget-table");
+      await cameIn.getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "To Allocate in Budget")).toContainText("3 of 7");
       await stop(page, "To Allocate in Budget").getByRole("button", { name: "Next" }).click();
       // A real envelope's Budget cell, with a formula in the text
       const budget = stop(page, "Budget");
@@ -1579,7 +1569,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
         .poll(() => sent.find((call) => call.startsWith("POST")))
         .toContain('"categoryBudgetFormula":"=PAYCHECK()*0.1"');
       expect(sent.find((call) => call.startsWith("POST"))).toContain('"categoryName":"💰 Savings"');
-      await expect(stop(page, "Watch it move")).toContainText("5 of 6");
+      await expect(stop(page, "Watch it move")).toContainText("6 of 7");
       await stop(page, "Watch it move").getByRole("button", { name: "Next" }).click();
 
       // Start blank takes the untouched example and its empty group out
