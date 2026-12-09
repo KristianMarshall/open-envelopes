@@ -51,9 +51,11 @@ const styles = (theme) => {
   const accent = theme.palette.primary.main;
   const success = dark ? theme.palette.success.light : theme.palette.success.dark;
   const popover = ".driver-popover.app-tour";
-  // Next, Done, and a stop's main choice (its last)
+  // Next, Done, a done waiting stop's Next (tour.js), and a stop's main
+  // choice (its last)
   const mainButton = [
     `${popover} .driver-popover-footer .driver-popover-next-btn`,
+    `${popover} .driver-popover-footer .app-tour-next`,
     `${popover} .driver-popover-footer .app-tour-choice:last-child`,
   ];
   return {
@@ -137,9 +139,12 @@ const styles = (theme) => {
       animation: `${tickPops} 300ms ease-out`,
       [NO_MOTION]: { animation: "none" },
     },
-    // Skip this bit: quieter than Next, and gone once the stop is done
+    // Skip this bit: quieter than Next; it (or our Next) is gone once the
+    // stop is done its way, while it moves on
     [`${popover} .driver-popover-footer .app-tour-skip`]: { color: theme.palette.text.secondary },
-    [`${popover}.driver-popover-instruction-done .app-tour-skip`]: { visibility: "hidden" },
+    [`${popover}.driver-popover-instruction-done :is(.app-tour-skip, .app-tour-next)`]: { visibility: "hidden" },
+    // Done before it showed: Next instead of Skip
+    [`${popover}:not(.app-tour-done) .app-tour-next`]: { display: "none" },
     [`${popover}.app-tour-done .app-tour-skip`]: { display: "none" },
     // Done before it showed ("Done ✓", tour.js): the label in the done
     // colours, without the dot, and Next to move on

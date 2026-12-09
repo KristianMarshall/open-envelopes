@@ -220,7 +220,8 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
   // keeps Next from moving on: a tap on the overlay nudges the popover
   // instead); Next makes way for Skip this bit. A stop done before it showed
   // ("Done ✓") has a Next of ours in Skip's place: driver.js keeps its own
-  // locked until the stop is done its way, which moves on
+  // locked until the stop is done its way, which moves on, and refuses a tap
+  // on anything with its Next class (so ours has its own)
   if (waitsFor) {
     const describe = typeof step.popover.description === "function" ? step.popover.description : undefined;
     return {
@@ -232,11 +233,12 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
         instruction: "Your turn",
         showButtons: ["previous", "close"],
         popoverClass: "app-tour app-tour-your-turn",
+        // Both: the done class (waitFor) shows Next in Skip's place, since the
+        // page may say it is done only after the popover is drawn
         onPopoverRender: ({ footerButtons }, { driver: tour }) =>
           footerButtons.append(
-            waitsFor(context)
-              ? footerButton("Next", "driver-popover-next-btn", () => tour.moveNext())
-              : footerButton("Skip this bit", "app-tour-skip", () => tour.moveNext()),
+            footerButton("Skip this bit", "app-tour-skip", () => tour.moveNext()),
+            footerButton("Next", "app-tour-next", () => tour.moveNext()),
           ),
       },
     };
