@@ -8,7 +8,7 @@ vi.mock("./starterSets", () => ({
 }));
 const { addStarterEnvelopes, removeUntouchedStarter } = await import("./starterSets");
 const { NEXT_STEPS, STEPS } = await import("./gettingStartedSteps");
-const { hasTour, tourSample, tourStops } = await import("./tours");
+const { backFrom, hasTour, tourParts, tourSample, tourStops } = await import("./tours");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -340,8 +340,10 @@ test("the look around goes from the Dashboard to Transactions and Envelope Trans
   expect(elements(tourStops("around", DESKTOP))).toEqual([
     '[data-tour="sample-banner"]',
     '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
+    '[data-tour="tour-button"]',
     '[data-tour="menu-transactions"]',
     '[data-tour="transactions-table"]',
+    '[data-tour="tour-button"]',
     '[data-tour="menu-envelope-transfer"]',
     '[data-tour="got-paid"]',
     '[data-tour="sample-banner"]',
@@ -349,6 +351,71 @@ test("the look around goes from the Dashboard to Transactions and Envelope Trans
   // On a phone, the menu button before each page
   expect(elements(tourStops("around", PHONE)).filter((element) => element === '[data-tour="menu"]')).toHaveLength(2);
   expect(text(tourStops("around", DESKTOP).at(-1))).toContain("Leave");
+});
+
+test("every stop knows its page: the page's own stops their page, the menu none, Settings' list /settings", () => {
+  const stops = tourStops("accounts", PHONE);
+  expect(stops.map((stop) => stop.page)).toEqual([
+    null,
+    null,
+    "/settings",
+    "/settings/accounts",
+    "/settings/accounts",
+    "/settings/accounts",
+  ]);
+  expect(new Set(stops.map((stop) => stop.part))).toEqual(new Set(["Accounts"]));
+  const around = tourStops("around", DESKTOP);
+  expect(around.filter((stop) => !stop.goes).map((stop) => stop.page)).toEqual([
+    "/",
+    "/",
+    "/",
+    "/transactions",
+    "/transactions",
+    "/envelope-transfer",
+    "/envelope-transfer",
+  ]);
+  for (const stepId of [...STEPS, ...NEXT_STEPS].map((step) => step.id).filter((id) => id !== "install"))
+    for (const screen of ALL_SCREENS)
+      for (const stop of tourStops(stepId, { ...screen, assistantEnabled: true, progress: NEW_BUDGET })) {
+        expect(stop.part).toBeTruthy();
+        expect(stop.page === null || stop.page.startsWith("/")).toBe(true);
+      }
+});
+
+test("a tour's parts are its pages, each with the way there, its own stops and a breather", () => {
+  const stops = tourStops("around", PHONE);
+  const parts = tourParts(stops);
+  expect(parts.map((part) => part.name)).toEqual(["Dashboard", "Transactions", "Envelope Transfer"]);
+  // The way to Transactions (the menu button, its link) is Transactions' own
+  const transactions = parts[1];
+  expect(stops.slice(transactions.start, transactions.first).every((stop) => stop.goes)).toBe(true);
+  expect(stops[transactions.first].element).toBe('[data-tour="transactions-table"]');
+  expect(stops[transactions.end].breather).toBe(true);
+  expect(stops[transactions.end].next).toBe("Envelope Transfer");
+  expect(text(stops[transactions.end])).toContain("Next: Envelope Transfer");
+  // A one-page tour is one part
+  expect(tourParts(tourStops("accounts", DESKTOP)).map((part) => part.name)).toEqual(["Accounts"]);
+});
+
+test("a breather ends each page, but not after a stop that waits for the user or offers a choice", () => {
+  // The Portfolio's set-up goes from Accounts' waiting stop straight to the way to the Portfolio
+  const setUp = tourStops("portfolioSetUp", { ...DESKTOP, pathname: "/settings/accounts" });
+  expect(setUp.some((stop) => stop.breather)).toBe(false);
+  for (const stepId of ["accounts", "pay", "envelopes", "netWorth", "portfolio"])
+    expect(tourStops(stepId, { ...DESKTOP, progress: NEW_BUDGET }).some((stop) => stop.breather)).toBe(false);
+});
+
+test("Back goes to the stop before, past the way to a page and its breather, to the page before", () => {
+  const stops = tourStops("around", PHONE);
+  const [dashboard, transactions] = tourParts(stops);
+  expect(backFrom(stops, transactions.first)).toBe(dashboard.last);
+  // On the way, a link goes back to the stop before it
+  expect(backFrom(stops, transactions.first - 1)).toBe(transactions.first - 2);
+  expect(backFrom(stops, 0)).toBeNull();
+  // Only links before a page's first stop: nowhere to go back to
+  const accounts = tourStops("accounts", DESKTOP);
+  expect(backFrom(accounts, 2)).toBeNull();
+  expect(backFrom(accounts, 3)).toBe(2);
 });
 
 test("the Net Worth demo ends on a choice: set up mine, or maybe later", async () => {

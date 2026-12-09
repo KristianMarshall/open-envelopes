@@ -9,16 +9,20 @@
 // main loader's setup progress, which waiting stops check, and Available to
 // Budget's balance on the pages that have it (the Got Paid tour says it).
 // And it starts the tour left for this page load (entering or leaving the
-// sample budget reloads the page, tour.js) once the user is known.
+// sample budget reloads the page, tour.js) once the user is known, hands
+// tour.js the router's navigate (a stop on another page goes there first),
+// and renders the tour's button (TourPanel.jsx), which shows in the sample
+// budget too.
 import { GlobalStyles } from "@mui/material";
 import { alpha, getOverlayAlpha, keyframes, lighten } from "@mui/material/styles";
 import { use, useEffect } from "react";
-import { useRevalidator, useRouteLoaderData } from "react-router";
+import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import { StateContext } from "../../Context";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { routeIds } from "../../Routes/routes";
 import { formatMoney } from "../../utils/common";
-import { setTourContext, startStepTour, takeTourAfterReload } from "./tour";
+import TourPanel from "./TourPanel";
+import { setTourContext, setTourNavigate, startStepTour, takeTourAfterReload } from "./tour";
 
 // Available to Budget's envelope
 const AVAILABLE_ID = 1;
@@ -136,6 +140,14 @@ const styles = (theme) => {
     // Skip this bit: quieter than Next, and gone once the stop is done
     [`${popover} .driver-popover-footer .app-tour-skip`]: { color: theme.palette.text.secondary },
     [`${popover}.driver-popover-instruction-done .app-tour-skip`]: { visibility: "hidden" },
+    [`${popover}.app-tour-done .app-tour-skip`]: { display: "none" },
+    // Done before it showed ("Done ✓", tour.js): the label in the done
+    // colours, without the dot, and Next to move on
+    [`${popover}.app-tour-done .driver-popover-instruction`]: {
+      backgroundColor: "var(--driver-instruction-done-background)",
+      color: "var(--driver-instruction-done-color)",
+    },
+    [`${popover}.app-tour-done .driver-popover-instruction-indicator`]: { display: "none" },
     // The element the user works in: an outline in the accent that pulses
     // (it stays put with reduced motion), green once the stop is done
     [`body:has(${popover}.app-tour-your-turn) .driver-active-element`]: {
@@ -144,7 +156,7 @@ const styles = (theme) => {
       animation: `${pulse} 1.6s ease-in-out infinite`,
       [NO_MOTION]: { animation: "none" },
     },
-    [`body:has(${popover}.app-tour-your-turn.driver-popover-instruction-done) .driver-active-element`]: {
+    [`body:has(${popover}.app-tour-your-turn.driver-popover-instruction-done) .driver-active-element, body:has(${popover}.app-tour-done) .driver-active-element`]: {
       outlineColor: theme.palette.success.main,
       animation: "none",
     },
@@ -209,7 +221,9 @@ const styles = (theme) => {
 
 export default function TourStyles() {
   // Every save and SSE burst reads them again, and a waiting stop checks
-  const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
+  const { setupProgress, hasInvestments, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
+  const navigate = useNavigate();
+  useEffect(() => setTourNavigate(navigate), [navigate]);
   const { assistantEnabled } = use(StateContext);
   const { revalidate } = useRevalidator();
   const signedIn = Boolean(user);
@@ -227,8 +241,13 @@ export default function TourStyles() {
   const balance = categoryBalances?.find((category) => category.categoryID === AVAILABLE_ID)?.Balance;
   const available = balance === undefined ? null : formatMoney(balance);
   useEffect(
-    () => setTourContext({ progress: setupProgress ?? null, available }),
-    [setupProgress, available],
+    () => setTourContext({ progress: setupProgress ?? null, hasInvestments: Boolean(hasInvestments), available }),
+    [setupProgress, hasInvestments, available],
   );
-  return <GlobalStyles styles={styles} />;
+  return (
+    <>
+      <GlobalStyles styles={styles} />
+      <TourPanel />
+    </>
+  );
 }

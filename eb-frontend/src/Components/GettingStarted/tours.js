@@ -69,8 +69,9 @@ function goTo({ menu, name, section }, { menuIsDrawer, pathname }) {
 
   const stops = [];
   if (!(section && pathname === "/settings")) {
+    // The menu is on every page (page null: wherever the user is)
     if (menuIsDrawer)
-      stops.push(stop('[data-tour="menu"]', "The menu", "Every page lives behind ☰. Tap it.", "bottom", { goes: true }));
+      stops.push(stop('[data-tour="menu"]', "The menu", "Every page lives behind ☰. Tap it.", "bottom", { goes: true, page: null }));
     // The docked menu may show icons only (the Fold's inner screen), so the
     // text names the icon
     const tap = section
@@ -82,7 +83,7 @@ function goTo({ menu, name, section }, { menuIsDrawer, pathname }) {
         menu.name,
         `Every page is in ${menuIsDrawer ? "this menu" : "the menu on the left"}. ${tap}`,
         "right",
-        { goes: true },
+        { goes: true, page: null },
       ),
     );
   }
@@ -93,7 +94,7 @@ function goTo({ menu, name, section }, { menuIsDrawer, pathname }) {
         section.title,
         `Settings has a list of its own. Tap ${section.title}, under ${section.group}.`,
         "right",
-        { goes: true },
+        { goes: true, page: "/settings" },
       ),
     );
   return stops;
@@ -474,6 +475,7 @@ const TOURS = {
   around: {
     sample: "/",
     stops: ({ menuIsDrawer, listView }) => [
+      ...onPage("Dashboard", "/", [
       stop(
         SAMPLE_BANNER,
         "A look around 👀",
@@ -491,6 +493,8 @@ const TOURS = {
           : "Each row is an envelope. Balance is what's left to spend in it, and Activity is this month's spending. Red means it went over.",
         "bottom",
       ),
+      ]),
+      ...onPage("Transactions", "/transactions", [
       ...goTo({ menu: TRANSACTIONS, name: "Transactions" }, { menuIsDrawer, pathname: "/" }),
       stop(
         '[data-tour="transactions-table"]',
@@ -498,6 +502,8 @@ const TOURS = {
         "Newest first, each one out of an envelope (or into one). The tinted ones are still pending at the bank.",
         listView ? "bottom" : "right",
       ),
+      ]),
+      ...onPage("Envelope Transfer", "/envelope-transfer", [
       ...goTo({ menu: ENVELOPE_TRANSFER, name: "Envelope Transfer" }, { menuIsDrawer, pathname: "/transactions" }),
       stop(
         '[data-tour="got-paid"]',
@@ -511,11 +517,13 @@ const TOURS = {
         "That's the tour! Leave takes you back to your own budget, where Getting started walks you through setting it up, a step at a time.",
         "bottom",
       ),
+      ]),
     ],
   },
   // Net Worth on the sample, then setting up yours (or not)
   netWorth: {
     sample: "/networth",
+    page: { menu: NET_WORTH, name: "Net Worth" },
     stops: ({ listView }) => [
       stop(
         '[data-tour="net-worth-figures"]',
@@ -586,6 +594,7 @@ const TOURS = {
   // The Portfolio on the sample, then setting up yours (or not)
   portfolio: {
     sample: "/portfolio",
+    page: { menu: PORTFOLIO, name: "Portfolio" },
     stops: () => [
       stop(
         '[data-tour="portfolio-figures"]',
@@ -627,8 +636,9 @@ const TOURS = {
   // Your investment account, after the demo, in Settings > Accounts; then
   // the Portfolio, which shows in the menu once it exists
   portfolioSetUp: {
-    page: ACCOUNTS_PAGE,
-    stops: ({ menuIsDrawer, listView }) => [
+    stops: ({ menuIsDrawer, listView, pathname }) => [
+      ...onPage("Accounts", "/settings/accounts", [
+      ...goTo(ACCOUNTS_PAGE, { menuIsDrawer, pathname }),
       stop(
         listView ? '[data-tour="add-account"]' : '[data-tour="accounts-table"]',
         "Add your investment account",
@@ -638,6 +648,8 @@ const TOURS = {
         listView ? "bottom" : "right",
         { waitsFor: ({ progress }) => Boolean(progress?.hasPortfolio) },
       ),
+      ]),
+      ...onPage("Portfolio", "/portfolio", [
       ...goTo({ menu: PORTFOLIO, name: "Portfolio" }, { menuIsDrawer, pathname: "/settings/accounts" }),
       stop(
         '[data-tour="portfolio-activity"]',
@@ -645,6 +657,7 @@ const TOURS = {
         "Open Activity and choose Add activity for each deposit, buy or sale. The prices fill in by themselves every day. 📈",
         "bottom",
       ),
+      ]),
     ],
   },
   invite: {
@@ -692,8 +705,80 @@ export const hasTour = (stepId) => stepId in TOURS;
 /** The page of the sample budget a step's tour runs on (a demo), or null */
 export const tourSample = (stepId) => TOURS[stepId]?.sample ?? null;
 
+// The address of a tour's page (`page` of TOURS)
+const pathOf = ({ menu, section }) => (section ? `/settings/${section.path}` : menu.path);
+
+// Stops on one page, a part of the tour named `name` (its button lists the
+// parts): the page's own stops are at `path`; the way there keeps its own
+// (the menu is on every page, Settings' list at /settings)
+const onPage = (name, path, stops) =>
+  stops.map((one) => ({ ...one, part: name, page: one.goes ? one.page : path }));
+
 /**
- * The stops of a step's tour.
+ * The parts of a tour, one per page, in order, for its button's list:
+ * `{ name, start, end, first, last }`: its stops from `start` to `end` (the
+ * way there and the breather included), and its page's own first and last.
+ */
+export function tourParts(stops) {
+  const parts = [];
+  stops.forEach((one, index) => {
+    if (!one.part) return;
+    let part = parts.at(-1);
+    if (part?.name !== one.part) {
+      part = { name: one.part, start: index, first: null, last: null };
+      parts.push(part);
+    }
+    part.end = index;
+    if (!one.goes && !one.breather) {
+      part.first ??= index;
+      part.last = index;
+    }
+  });
+  return parts;
+}
+
+/**
+ * Where Back goes from a stop (tour.js): the stop before it, but from a
+ * page's own stop past the links that got there and the breather before
+ * them, to the last stop of the page before (null: nowhere, the tour's first
+ * stop or only links before it).
+ */
+export function backFrom(stops, index) {
+  if (stops[index].goes || stops[index].breather) return index > 0 ? index - 1 : null;
+  for (let before = index - 1; before >= 0; before--)
+    if (!stops[before].goes && !stops[before].breather) return before;
+  return null;
+}
+
+// The tour's button (TourPanel.jsx), which a breather points at
+const TOUR_BUTTON = '[data-tour="tour-button"]';
+
+// A breather after a page's last stop, before the next page: the tour
+// pauses so the user can look around, and its button offers the next page.
+// Not after a stop that asked something of the user (a waiting stop, a
+// choice): they are in the middle of a task, and it carries on
+function withBreathers(stops) {
+  return stops.flatMap((one, index) => {
+    const next = stops[index + 1];
+    if (!next?.part || !one.part || next.part === one.part || one.waitsFor || one.choices) return [one];
+    return [
+      one,
+      stop(
+        TOUR_BUTTON,
+        "Have a look around",
+        `Take your time here. When you're ready, choose Next: ${next.part}, down here.`,
+        "top",
+        { breather: true, next: next.part, part: one.part, page: one.page },
+      ),
+    ];
+  });
+}
+
+/**
+ * The stops of a step's tour, each with its page (`page`, the address it
+ * shows at; null for the menu, which is on every page) and its part
+ * (`part`, the page's name in the tour's list), with a breather between
+ * pages.
  *
  * @param {string} stepId - a checklist step's ID (gettingStartedSteps.js), or one of
  *   the tours reached another way: `around` (the welcome), `netWorthSetUp`
@@ -715,5 +800,8 @@ export const tourSample = (stepId) => TOURS[stepId]?.sample ?? null;
 export function tourStops(stepId, screen) {
   const tour = TOURS[stepId];
   if (!tour) throw new Error(`No tour for "${stepId}".`);
-  return [...(tour.page ? goTo(tour.page, screen) : []), ...tour.stops(screen)];
+  const stops = tour.page
+    ? onPage(tour.page.name, pathOf(tour.page), [...goTo(tour.page, screen), ...tour.stops(screen)])
+    : tour.stops(screen);
+  return withBreathers(stops);
 }

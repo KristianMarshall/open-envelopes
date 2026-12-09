@@ -7,9 +7,10 @@
 // (GettingStarted.jsx) above it, growing out of the button, and closes it
 // again. It stays open while the user moves between pages; on a phone, where
 // it covers the page, moving to another page closes it. A step in the
-// checklist starts its tour, which closes the checklist and hides the button
-// until it ends (tour.js); when the tour ends, however it ended, the checklist
-// opens again with the next step open.
+// checklist starts its tour, which closes the checklist and puts the tour's
+// own button (TourPanel.jsx) in its place until it ends (tour.js), paused or
+// not; when the tour ends, however it ended, the checklist opens again with
+// the next step open.
 // The button pulses when a step ticks off. It sits left of the assistant's
 // drawer. On a phone, where pages scroll, it adds room at the end of the page
 // (it's mounted after the page, in MainLayout's <main>), so a page scrolled
@@ -46,7 +47,7 @@ import { routeIds } from "../../Routes/routes";
 import GettingStarted from "./GettingStarted";
 import WelcomeDialog from "./WelcomeDialog";
 import { recordInstalled } from "./installPrompt";
-import { startStepTour, useTourActive } from "./tour";
+import { startStepTour, useTour } from "./tour";
 import {
   deviceFlag,
   isHidden,
@@ -74,10 +75,11 @@ export default function GettingStartedFab() {
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  // A tour (tour.js) shows the page: the button and checklist step aside.
-  // When it ends, however it ended, the focus comes back to the button and
-  // the checklist opens again, with the next step open
-  const touring = useTourActive();
+  // A tour (tour.js) shows the page, running or paused: the button and
+  // checklist step aside for the tour's button. When it ends, however it
+  // ended, the focus comes back to the button and the checklist opens again,
+  // with the next step open
+  const touring = useTour() !== null;
   const fabRef = useRef(null);
   const wasTouringRef = useRef(false);
   useEffect(() => {
