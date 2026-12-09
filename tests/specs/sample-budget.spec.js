@@ -10,7 +10,7 @@ const { test, expect } = require("../support/test");
 const { enterSampleBudget, RELOADED } = require("../support/sampleBudget");
 const { FRONTEND_DIR, TEST_NOW } = require("../support/config.cjs");
 
-const banner = (page) => page.getByRole("alert").filter({ hasText: "You're looking at a sample budget" });
+const banner = (page) => page.getByRole("group", { name: "Sample budget. Nothing here is saved." });
 const sidebarItem = (page, name) =>
   page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
 const money = (text) => Number(text.match(/-?\$[\d,]+\.\d\d/)[0].replace(/[$,]/g, ""));

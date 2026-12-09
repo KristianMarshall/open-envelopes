@@ -21,12 +21,12 @@ function shifted(value, days) {
 
 /**
  * The recording as of `today` (yyyy-MM-dd): `{ snapshot, holdingHistory,
- * balances, accounts }`, the answers of GET portfolio, portfolio/holding-history
- * (its one account's and all accounts' are the same), portfolio/balances and
- * portfolio/accounts.
+ * accountHistories, balances, accounts }`, the answers of GET portfolio, portfolio/holding-history
+ * (all accounts'; `accountHistories` has each account's, by ID),
+ * portfolio/balances and portfolio/accounts.
  */
 export function samplePortfolio(today) {
   const days = DateTime.fromISO(today).diff(DateTime.fromISO(recording.recordedOn), "days").days;
-  const { snapshot, holdingHistory, balances, accounts } = recording;
-  return shifted({ snapshot, holdingHistory, balances, accounts }, Math.round(days));
+  const { snapshot, holdingHistory, accountHistories, balances, accounts } = recording;
+  return shifted({ snapshot, holdingHistory, accountHistories, balances, accounts }, Math.round(days));
 }

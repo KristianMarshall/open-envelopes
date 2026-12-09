@@ -22,14 +22,12 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
   The banner carries `data-tour="sample-banner"` for the tours.
 - Loading `/login`, `/link` or `/connect` clears the key: those pages always talk to
   the real server.
-- `SampleBanner.jsx` ("You're looking at a sample budget. Nothing here is saved.",
-  **Leave**) sits at the top of every page (MainLayout) and scrolls with it: an
-  outlined `Alert` tinted with the theme's primary, so it follows the user's accent in
-  light and dark. It is as wide as its text (two lines on a phone), so it never reaches
-  under the docked Accounts panel. Its height is fixed
-  (`SAMPLE_BANNER_HEIGHT`): MainLayout sets `--sample-banner` and `--page-header` to
-  it, and SettingsLayout adds it to its own `--page-header`, so full-height tables
-  still fit the window.
+- `SampleBanner.jsx` is a chip in the top bar (Topbar renders it between the title and
+  the icons): "Sample budget · **Leave**", "Sample · Leave" below `sm`. It is outlined in
+  the top bar's own text colour, so it follows the user's accent in light and dark; a
+  tooltip and its `aria-label` say "You're looking at a sample budget. Nothing here is
+  saved." Leave is a button. It takes no room from the page, so full-height tables
+  need no adjustment.
 
 ## The gate
 
@@ -64,8 +62,10 @@ the console error a refused loader causes, so add the page to its list.
   the backend's SQL (the views, `getDashboardTable`, `AutoCatTrans.sql`, the reports,
   the Net Worth report), in cents, with MySQL's rounding. Writes (below) change the
   rows, so every page shows them.
-- **The Portfolio** (`portfolio.json`): a TFSA with XEQT and VFV, recorded from the
-  backend's own `snapshot`, `holdingHistory`, `balances` and `readAccounts`.
+- **The Portfolio** (`portfolio.json`): a TFSA (XEQT, VFV), an RRSP (ZAG, RY, ENB) and a
+  Non-registered account (SHOP, CNR, TD), recorded from the backend's own `snapshot`,
+  `holdingHistory` (all accounts, and `accountHistories` by account ID, which
+  `portfolio/holding-history?account=` answers), `balances` and `readAccounts`.
   `portfolio.js` moves every date in it on by the days since it was recorded, so its
   last day is today. It is read-only, answers the same snapshot whatever date the page
   asks for, isn't linked to the sample's Net Worth, and `POST portfolio/refresh`

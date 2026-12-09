@@ -15,8 +15,7 @@ import { isSampleBudget } from "../SampleBudget/sampleMode";
 
 // A section's title takes a fixed height, which the frame gives its page as
 // --page-header: a table sized to the window (StripedDataGrid) takes it off,
-// so the page doesn't scroll by the title's height (nor by the sample
-// budget's banner, --sample-banner from MainLayout)
+// so the page doesn't scroll by the title's height
 const WIDE_HEADER = 48; // 32px title, 16px below it
 const NARROW_HEADER = 56; // 40px back arrow and title, 16px below
 
@@ -74,7 +73,7 @@ export default function SettingsLayout() {
         >
           <SettingsNav groups={groups} current={section.path} />
         </Box>
-        <Box sx={{ flex: 1, minWidth: 0, "--page-header": `calc(${WIDE_HEADER}px + var(--sample-banner, 0px))` }}>
+        <Box sx={{ flex: 1, minWidth: 0, "--page-header": `${WIDE_HEADER}px` }}>
           <Box sx={{ height: WIDE_HEADER - 16, mb: 2, display: "flex", alignItems: "center" }}>
             <Title>{section.title}</Title>
           </Box>
@@ -85,7 +84,7 @@ export default function SettingsLayout() {
   }
 
   return (
-    <Box sx={{ "--page-header": `calc(${NARROW_HEADER}px + var(--sample-banner, 0px))` }}>
+    <Box sx={{ "--page-header": `${NARROW_HEADER}px` }}>
       <Stack
         direction="row"
         spacing={1}

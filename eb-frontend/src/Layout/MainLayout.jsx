@@ -35,8 +35,7 @@ import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 import { checkForNewVersion } from "../serviceWorker";
 import AppCssBaseline from "../Theme/AppCssBaseline";
-import { SAMPLE_BANNER_HEIGHT, isSampleBudget } from "../SampleBudget/sampleMode";
-import SampleBanner from "../SampleBudget/SampleBanner";
+import { isSampleBudget } from "../SampleBudget/sampleMode";
 
 // How long after the last SSE event the loaders are refreshed (ms)
 const SSE_REVALIDATE_DELAY = 200;
@@ -274,15 +273,8 @@ export default function MainLayout() {
                   sx={{
                     pt: { xs: 1, sm: 2 },
                     pb: { xs: 2, sm: 3 },
-                    // Full-height tables take the sample's banner off
-                    // (StripedDataGrid, SettingsLayout)
-                    ...(isSampleBudget && {
-                      "--sample-banner": `${SAMPLE_BANNER_HEIGHT}px`,
-                      "--page-header": "var(--sample-banner)",
-                    }),
                   }}
                 >
-                  {isSampleBudget && <SampleBanner />}
                   {streamDown && signedIn && <StreamDownNotice />}
                   <Outlet />
                 </Box>
