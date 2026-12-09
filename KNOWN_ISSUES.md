@@ -98,6 +98,20 @@ edit cell's plain format is intended.
 
 ## Tests
 
+- **The login tests that sign in with the button race the screen's
+  autofill** (`signInWithButton` in `tests/support/passkey.js`). It waits for
+  the second `/api/login/passkey/options` request (the autofill's), then adds
+  the saved passkey; if the browser's autofill `credentials.get` hasn't
+  started yet, Chrome's virtual authenticator answers it at once and the
+  screen signs in by itself (verify 12 ms after the passkey was added, no
+  click), so the click on "Sign in with passkey" or "Continue" finds its
+  button gone and the test times out. The tests after it then fail too. In a
+  cloud container (2026-12-09) it failed in most runs on
+  `feature/getting-started-tour` and passed on `dev`, whose pages load a
+  little sooner; the app is right (choosing the passkey in autofill signs in).
+  Fix: add the passkey before the autofill starts and keep the autofill from
+  answering (e.g. `WebAuthn.setAutomaticPresenceSimulation` off until the
+  click), or check the button's sign-in without an autofill running.
 - **A frontend unit test depends on the machine's time zone.**
   `activityDateTime.test.js` "a changed time is saved in the device's zone
   with that date's offset" expects `-05:00` (Toronto) and fails on a UTC
