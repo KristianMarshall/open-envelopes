@@ -7190,7 +7190,6 @@ test("an MCP client connects through the consent page and is revoked in Settings
   await expect(page.getByText("Test MCP client wants to read and change your budget")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
-  callbackServer.close();
   const returned = new URL(page.url()).searchParams;
   expect(returned.get("state")).toBe(store.state);
   await transport.finishAuth(returned);
@@ -7209,6 +7208,9 @@ test("an MCP client connects through the consent page and is revoked in Settings
 
   // Connected apps lists it; Revoke removes it
   await page.goto("/settings/connected-apps");
+  // Closed only once the page has left it: a browser may still ask it for
+  // /favicon.ico, and a refused request is a console error
+  callbackServer.close();
   await expect(page.getByText("Test MCP client")).toBeVisible();
   await expect(page.getByText("Reads and changes the budget.")).toBeVisible();
   const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
