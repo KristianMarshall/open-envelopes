@@ -112,6 +112,14 @@ edit cell's plain format is intended.
   Fix: add the passkey before the autofill starts and keep the autofill from
   answering (e.g. `WebAuthn.setAutomaticPresenceSimulation` off until the
   click), or check the button's sign-in without an autofill running.
+- **"an MCP client connects through the consent page and is revoked in
+  Settings" fails in a cloud container** (`interactions.spec.js`, 2026-12-09,
+  on `dev` and on `feature/getting-started-tour` alike, every run). The test
+  closes its callback server as soon as the page reaches it, and the
+  container's Chromium (an older build than the tests' Playwright) then asks
+  that server for `/favicon.ico`, whose refused connection is a
+  `console.error` that `support/test.js` fails on. Fix: close the server
+  after the test, or allow that one message in the test's `allowedProblems`.
 - **A frontend unit test depends on the machine's time zone.**
   `activityDateTime.test.js` "a changed time is saved in the device's zone
   with that date's offset" expects `-05:00` (Toronto) and fails on a UTC
