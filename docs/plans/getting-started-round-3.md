@@ -1,6 +1,16 @@
 # Getting started, round 3: tours you can steer
 
-**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; being built (started 8 Dec 2026).**
+**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; being built (started 8 Dec 2026). Progress below ("Where it stands").**
+
+## Where it stands (9 Dec 2026)
+
+For picking up in a new session. Everything is on `feature/getting-started-tour` (pushed).
+
+- **Done and merged:** piece C (Settings in two columns), the orchestrator's 3c and section 5 fixes, piece B (the chip in the top bar, the sample Portfolio's three accounts) and piece A phase 1 (section 1: the tour's button and list, pause and resume, Back across pages, breathers, the lighter backdrop, smooth scrolling, "Done ✓"). The usage limit stopped A and B before they reported; their work was checked in a cloud session: lint, unit tests and their e2e tags green with screenshots ignored.
+- **Left:** piece A phase 2 (section 2, the wording and the new stops) and phase 3 (3a, 3b), built in the cloud session after the merge (see the commits after "Merge round 3 piece A, phase 1").
+- **Screenshots are not current.** The cloud container's fonts differ from the developer's machine, so nothing there re-records screenshots; its runs use `--ignore-snapshots`. The nine `getting-started-demo-*` baselines (cover, inner, desktop) kept piece B's copy in the merge, without A's lighter backdrop. At the end, on the developer's machine: run the full suite, sort the failing screenshots with `tests/scripts/side-by-side.py`, re-record them (`yarn test:update`), then the version bump (2.43.0), the status board, and the merge into `dev`.
+- **Running the e2e tests in a cloud session:** start Docker with `dockerd &`; the container's Chromium is older than the tests' Playwright, so use a local, uncommitted config that sets `launchOptions.executablePath: "/opt/pw-browsers/chromium"` on every project (`tests/playwright.cloud.config.js`, listed in `.git/info/exclude`); run the unit tests and e2e with `TZ=America/Toronto` (see KNOWN_ISSUES, "Tests"); the network needs `repo.yarnpkg.com` allowed for Yarn 4.
+
 
 Your second full test of round 2 (v2.42.0) went well: the welcome, the account
 set-up and the Portfolio demo work. What's left is mostly about **control** (go back,
