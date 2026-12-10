@@ -338,3 +338,24 @@ test("the browser tools reach the Portfolio's Activity tab and grid", () => {
   // The holdings grid stays out: its pinned total doesn't follow a filter
   assert.equal(view.safeParse({ grid: "portfolio_holdings" }).success, false);
 });
+
+test("refresh_portfolio_prices forces the fetch unless the MCP token is read-only", async () => {
+  const prices = require("../db/queries/PortfolioPrices.queries");
+  const refresh = mock.method(prices, "refreshPrices", async () => ({ failed: [] }));
+  mock.method(netWorthLink, "syncLinked", async () => {});
+  const tool = byName("refresh_portfolio_prices");
+  // MCP lets a budget:read token call it; every other change needs budget:write
+  assert.equal(tool.mcpScope, "budget:read");
+  assert.deepEqual(
+    tools.filter((other) => other.mcpScope).map((other) => other.name),
+    ["refresh_portfolio_prices"],
+  );
+
+  await tool.run({}, ctx); // the chat
+  await tool.run({}, { ...ctx, readOnly: false }); // MCP with budget:write
+  await tool.run({}, { ...ctx, readOnly: true }); // MCP, read only
+  assert.deepEqual(
+    refresh.mock.calls.map((call) => call.arguments[1]),
+    [true, true, false],
+  );
+});

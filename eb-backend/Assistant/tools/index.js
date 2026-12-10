@@ -7,7 +7,9 @@
 // false` (the memory notes only) is a change that runs without asking: it
 // touches no budget data, and has no summary. ctx also has userID and, in the
 // chat, conversationID. A tool with `browser: true` has no run(): the chat
-// panel does it on the open page.
+// panel does it on the open page. `mcpScope` (refresh_portfolio_prices only)
+// is the OAuth scope MCP asks of it instead of the one readOnly implies; MCP
+// sets ctx.readOnly for a token without budget:write.
 // See docs/features/assistant/plan.md.
 module.exports = [
   ...require("./accounts"),

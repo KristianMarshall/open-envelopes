@@ -31,8 +31,9 @@ const { SCOPES } = require("./oauth");
  * Registers every tool of the registry on an McpServer. A read-only tool is
  * annotated `readOnlyHint` and needs `budget:read`; any other needs
  * `budget:write` (a token without the scope gets 403 insufficient_scope) and
- * is annotated `destructiveHint`
- * when the tool says `destructive`. `today` is the server's local date, since
+ * is annotated `destructiveHint` when the tool says `destructive`. A tool's
+ * `mcpScope` overrides the scope it needs (refresh_portfolio_prices: read).
+ * ctx.readOnly says the token has no `budget:write`. `today` is the server's local date, since
  * an agent doesn't send one; a tool that takes dates takes them explicitly.
  * A write tool's `summary` argument (for the chat's approval card) stays in
  * its schema but is removed before run(), as in aiSdkTools.js.
@@ -52,14 +53,18 @@ const registerMcpTools = (server, toolList) => {
               readOnlyHint: false,
               destructiveHint: Boolean(tool.destructive),
             },
-        scopeChallenge: requireScopes(tool.readOnly ? "budget:read" : "budget:write"),
+        scopeChallenge: requireScopes(
+          tool.mcpScope ?? (tool.readOnly ? "budget:read" : "budget:write"),
+        ),
       },
       async ({ summary: _summary, ...args }, mcpCtx) => {
+        const authInfo = mcpCtx?.http?.authInfo;
         const ctx = {
           sourceID: "assistant",
           today: DateTime.now().toISODate(),
           // The SDK puts the verified token's info under ctx.http (v2)
-          userID: Number(mcpCtx?.http?.authInfo?.extra?.userID),
+          userID: Number(authInfo?.extra?.userID),
+          readOnly: !authInfo?.scopes?.includes("budget:write"),
         };
         try {
           const result = await tool.run(args, ctx);

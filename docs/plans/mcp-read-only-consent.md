@@ -109,7 +109,7 @@ No other tool changes.
   (the confirm route already needs the session and the interaction cookie)
   can't add any.
 - **The price exception:** a read-only token can make the server fetch from
-  Yahoo (forced, about one request per security) on every call. It is the
+  Yahoo, but not forced: within an hour of the last fetch it skips (decision 4). It is the
   user's own agent, the tokens last 10 minutes, and `/mcp` sits behind the
   global rate limit. It never replaces a manual close (`refreshPrices`
   already guarantees that) and refuses dates after tomorrow.
@@ -155,18 +155,13 @@ No other tool changes.
 
 About a day in all.
 
-## Open questions
+## Decisions (2026-12-10)
 
-1. **The flag's name and place:** `mcpScope: "budget:read"` on the tool
-   (recommended: says exactly what it changes and only MCP reads it), or a
-   boolean such as `allowedReadOnly: true`.
-2. **In-app approval for `refresh_portfolio_prices`:** keep the Approve card
-   (recommended, above), or drop it (`approval: false`) since it touches no
-   data the user typed.
-3. **Upgrading a read-only app:** revoke and connect again (recommended, no
-   code), or have the consent page ask again when a read-only client asks for
-   write (needs a custom consent check in the provider's policy).
-4. **Forced refresh over MCP:** keep `force: true` as in the chat
-   (recommended: the agent asks for prices because it wants new ones, and at
-   7 AM the last fetch is hours old anyway), or not force it over a read-only
-   token, so repeated calls within an hour skip Yahoo.
+1. The flag is `mcpScope: "budget:read"`.
+2. The in-app assistant keeps the Approve card for `refresh_portfolio_prices`.
+3. A read-only app gets write access by being revoked and connected again;
+   the consent page doesn't change for it.
+4. A token without `budget:write` doesn't force the refresh (so calls within
+   the hour of the last fetch skip Yahoo); a token with `budget:write` and the
+   chat still force it. MCP sets `ctx.readOnly` from the token's scopes and
+   the tool passes `force: !ctx.readOnly`.
