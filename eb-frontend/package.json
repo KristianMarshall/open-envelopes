@@ -27,7 +27,7 @@
     "@mui/x-data-grid-premium": "^9.17.0",
     "@mui/x-date-pickers": "^9.17.0",
     "@mui/x-date-pickers-pro": "^9.17.0",
-    "@mui/x-license-pro": "^6.10.2",
+    "@mui/x-license": "^9.17.0",
     "@simplewebauthn/browser": "^14",
     "ai": "7.0.173",
     "browser-image-compression": "2.0.2",
