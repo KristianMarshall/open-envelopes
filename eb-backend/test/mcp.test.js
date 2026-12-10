@@ -18,6 +18,7 @@ test("every tool is registered, with hints and a write scope challenge for chang
     { name: "who", description: "u", input: z.object({}), readOnly: true, run: (_args, ctx) => ctx.userID },
     { name: "page", description: "p", input: z.object({}), readOnly: true, browser: true },
     { name: "write", description: "w", input: z.object({}), run: () => ({ ok: true }) },
+    { name: "prices", description: "p", input: z.object({}), mcpScope: "budget:read", run: (_args, ctx) => ctx.readOnly },
     {
       name: "delete",
       description: "d",
@@ -47,6 +48,14 @@ test("every tool is registered, with hints and a write scope challenge for chang
   // Reads need budget:read (a token for another scope gets nothing)
   assert.deepEqual(challenge("read", []), { scopes: ["budget:read"] });
   assert.equal(challenge("read", ["budget:read"]), undefined);
+  // mcpScope overrides it: a change a read-only token may make, still not marked read-only
+  assert.deepEqual(challenge("prices", []), { scopes: ["budget:read"] });
+  assert.equal(challenge("prices", ["budget:read"]), undefined);
+  assert.equal(registered.prices.config.annotations.readOnlyHint, false);
+  // ctx.readOnly: the token has no budget:write
+  const asToken = (scopes) => ({ http: { authInfo: { scopes, extra: { userID: "1" } } } });
+  assert.equal((await registered.prices.run({}, asToken(["budget:read"]))).content[0].text, "true");
+  assert.equal((await registered.prices.run({}, asToken(["budget:read", "budget:write"]))).content[0].text, "false");
 
   assert.deepEqual(await registered.read.run({}), {
     content: [{ type: "text", text: "[1]" }],

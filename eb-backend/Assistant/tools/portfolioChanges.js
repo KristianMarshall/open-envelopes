@@ -6,10 +6,8 @@ const ApiError = require("../../utils/ApiError");
 const { localToday } = require("../../utils/common");
 const portfolio = require("../../db/queries/Portfolio.queries");
 const netWorthLink = require("../../db/queries/PortfolioNetWorth.queries");
-const {
-  refreshPrices,
-  saveManualPrice,
-} = require("../../db/queries/PortfolioPrices.queries");
+// As a module, so a unit test can replace refreshPrices
+const prices = require("../../db/queries/PortfolioPrices.queries");
 const { portfolioFunding } = require("../../db/queries");
 const { z, isoDate, rowID, summary } = require("./schemas");
 const { recorded } = require("./recorded");
@@ -311,7 +309,7 @@ module.exports = [
       const securities = await portfolio.readSecurities();
       if (!securities.some((security) => security.securityID === securityID))
         throw new ApiError(400, "That security isn't saved. See list_securities.");
-      return saveManualPrice(securityID, date, price, ctx.sourceID);
+      return prices.saveManualPrice(securityID, date, price, ctx.sourceID);
     }),
   },
   {
@@ -322,8 +320,12 @@ module.exports = [
       "the symbols that couldn't be fetched.",
     input: z.object({ summary }),
     readOnly: false,
+    // Over MCP a read-only token may call it: it only fetches public prices
+    // and never replaces a manual close. Such a token doesn't force the
+    // fetch, so repeated calls within the hour don't ask Yahoo again.
+    mcpScope: "budget:read",
     run: thenSyncNetWorth((_args, ctx, today) =>
-      refreshPrices(today, true, ctx.sourceID)
+      prices.refreshPrices(today, !ctx.readOnly, ctx.sourceID)
     ),
   },
   {
