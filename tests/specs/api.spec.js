@@ -1066,6 +1066,9 @@ test.describe("MCP server", { tag: "@mcp" }, () => {
     expect(await getJson(request, "oauth/grants")).toEqual([]);
     expect((await send(request, "GET", "oauth/interaction/nope")).status()).toBe(404);
     expect((await send(request, "DELETE", "oauth/grants/nope")).status()).toBe(404);
+    // Read only must be a boolean; checked before the request is looked up
+    expect((await send(request, "POST", "oauth/interaction/nope/confirm", { readOnly: "yes" })).status()).toBe(400);
+    expect((await send(request, "POST", "oauth/interaction/nope/confirm", { readOnly: true })).status()).toBe(404);
     // Without the session cookie
     const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
     expect((await anonymous.get("/api/oauth/grants")).status()).toBe(401);

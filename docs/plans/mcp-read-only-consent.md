@@ -90,9 +90,11 @@ No other tool changes.
 ## Security
 
 - **Escalation by the client:** the grant is stored server side and only the
-  consent page writes it. A refresh request asking for `scope=budget:write`
-  is refused by oidc-provider (`invalid_scope`, "refresh token missing
-  requested scope"), and the e2e test checks it. A new authorize request from
+  consent page writes it. A refresh request asking for `scope=budget:read
+  budget:write` is answered, but the provider filters the new access token
+  through the grant, so it carries `budget:read` only (checked in the e2e
+  test; the plan first expected an `invalid_scope` refusal, which is what
+  oidc-provider does only for a scope the refresh token itself lacks). A new authorize request from
   the same client with `budget:read budget:write` finds the grant through the
   provider's session, sees `budget:write` as encountered (rejected) and
   issues read-only tokens without asking again; to give it write access the
@@ -131,8 +133,8 @@ No other tool changes.
   `insufficient_scope` in `WWW-Authenticate`; `refresh_portfolio_prices`
   works (the mock answers the same closes an earlier test's forced refresh
   saved, so later `@portfolio` tests see nothing new; checked by running the
-  tag); a refresh gives a new token that is still read-only and one asking for
-  `budget:write` is refused; Connected apps says "(read only)"; revoke.
+  tag); a refresh gives a new token that is still read-only, also when it
+  asks for `budget:write`; Connected apps says "(read only)"; revoke.
 - Then lint and unit tests in both packages, and e2e tags `@mcp`,
   `@assistant`, `@portfolio`, `@settings`.
 - Screenshots affected: none expected (see Screens).
