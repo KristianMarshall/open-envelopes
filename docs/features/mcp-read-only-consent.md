@@ -1,6 +1,6 @@
 # MCP: a read-only choice on the consent page
 
-**Status: planned** (2026-12-10, branch `feature/mcp-read-only-consent`)
+**Status: shipped** (2.40.3, 2026-12-10)
 
 ## Why
 

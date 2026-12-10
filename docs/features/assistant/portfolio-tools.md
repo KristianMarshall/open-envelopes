@@ -74,7 +74,7 @@ as the routes, so it can't do what the API refuses. MCP gets the same tools
    button, except for an MCP token with `budget:read` only, which may call it
    (`mcpScope: "budget:read"`, for a morning brief from a read-only agent) but
    doesn't force it, so calls within the hour skip Yahoo
-   ([plan](../../plans/mcp-read-only-consent.md)).
+   ([plan](../mcp-read-only-consent.md)).
 8. **A failed Net Worth sync after a saved change is logged, not reported as a
    failure,** so the model doesn't retry and add the trade twice.
 
