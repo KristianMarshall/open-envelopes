@@ -1,6 +1,6 @@
 # Telling people about Open Envelopes
 
-**Status: plan, first draft (21 Dec 2026). Nothing here is decided yet; the open questions are at the end. It builds on what is decided in [monetization.md](monetization.md) (the promise, prices, votes, hosting) and [website.md](website.md) (the name, the site, the news list) and doesn't repeat it.**
+**Status: plan (21 Dec 2026). The six questions are answered; the decisions are at the end. Prices, ad offers and most rules were checked at the source on 21 Dec 2026; what couldn't be is marked "not confirmed". It builds on what is decided in [monetization.md](monetization.md) (the promise, prices, votes, hosting) and [website.md](website.md) (the name, the site, the news list) and doesn't repeat it.**
 
 ## In short
 
@@ -16,9 +16,11 @@
    agents: each will be the top comment if someone else finds it.
 5. **Free Google first, paid Google later.** Being found in search is free
    and can start the day the site is live. Paid ads wait until there is a
-   hosted plan to buy, then start as a small capped test.
-6. **Until then the spending is time:** about two hours a week, more in
-   launch week.
+   hosted plan to buy, then start as one capped $600 CAD test.
+6. **Until then the spending is time:** about two hours a week, more over
+   the 2026 holidays and in launch week.
+7. **A store listing comes with hosting,** not with the self-hosted launch
+   ("App stores" below).
 
 ## Who it's for
 
@@ -63,15 +65,16 @@ formulas, charts, colours, privacy mode.
 
 ## Where it stands beside the others
 
-Prices are from review sites and search results (Dec 2026), not the
-vendors' own pages. Check each one before publishing a comparison.
+Prices are from the vendors' own pages, read on 21 Dec 2026 (PikaPods'
+from Actual's docs, dated November 2025). Check again before publishing a
+comparison.
 
 | App | Price | What people pick it for | Us, honestly |
 | --- | ----- | ----------------------- | ------------ |
 | **Actual Budget** | Free, open source; about $1.50 USD a month hosted on PikaPods | The default answer for self-hosted envelope budgeting; bank sync through SimpleFIN and GoCardless | The one we'll be compared with. It has bank sync and a community; we show payday, the assistant and the self-updating install |
 | **YNAB** | $14.99 USD a month or $109 USD a year | The method, the teaching, bank sync, phone apps | Free, or about $5 CAD a month hosted; no bank sync, no app store app |
-| **Goodbudget** | A free plan with 20 envelopes; paid about $10 USD a month | Simple shared envelopes, typing purchases in | The nearest in spirit; we have no envelope limit |
-| **Monarch** | $14.99 USD a month or $99.99 USD a year | Everything synced in one view | A different job; not a target |
+| **Goodbudget** | A free plan with 10 regular and 10 annual or goal envelopes, 1 account and 2 phones; Premium $10 USD a month or $80 USD a year | Simple shared envelopes, typing purchases in | The nearest in spirit; we have no envelope limit. Premium has bank sync, for US banks only |
+| **Monarch** | $14.99 USD a month or $99.99 USD a year (Core); Plus $199.99 USD a year | Everything synced in one view | A different job; not a target |
 
 Two things follow:
 
@@ -87,8 +90,8 @@ Two things follow:
 | -------------------- | ---------- | ------ |
 | **The one-command install needs public images,** which wait for MUI's answer | Hold the launch until `docker run ...` works for a stranger. If MUI says no, decide then: build from source only, or go back to MUI's free packages | Launch |
 | **The website lets in only Canada and the US** (banIP), and runs at home. A post on Reddit or Hacker News is read everywhere | Link launch posts to the **GitHub repository**, not the site. No change to the hosting decision | Launch |
-| **The watermark** on tables and charts of a free install | Say it, and why, near the top of the README. Today it's far down | Public release |
-| **No bank sync, and no import without an AI model** | Say it in the README and on Features. If the beta keeps asking for it, a plain CSV import is worth more than any promotion | Public release |
+| **The watermark** on tables and charts of a free install | Launch with it (decided). Say it, and why, near the top of the README. Kristian may buy a key for the hosted plan and his own installs, but it isn't packaged for self-hosters, so theirs keep the watermark unless they add a key of their own | Public release |
+| **No bank sync, and no import without an AI model** | Say "no bank sync" in the README and on Features. **Build a plain CSV import before the launch:** people who don't use the assistant need a way to bring in their history. It gets its own plan first | Launch (the import); public release (the wording) |
 | **Built largely with AI agents,** which the public history and `AGENTS.md` will show | Say it in the first post, with what backs it up: a developer who uses it for their own money, the tests, the backups. r/selfhosted asks for this anyway | Launch |
 | **The repository has no description, topics, tags or releases** | Fill them in, and tag a release (below: a clock starts with it) | Public release |
 | **The README's screenshots** are from the old name and look (the Dashboard's shows v2.19.3) | Comes with the rename, already in progress | Public release |
@@ -139,14 +142,14 @@ the next. Stay at the keyboard for the first few hours and answer everyone.
 
 | Order | Where | What to know |
 | ----- | ----- | ------------ |
-| 1 | **r/selfhosted** | Reported to want an AI-use disclosure and a project at least 3 months old (younger ones go in its New Project Megathread); its bot is said to check the repository's age. Ours dates from October 2023, but read the rules on the day: we couldn't open them for this draft |
+| 1 | **r/selfhosted** | Not confirmed (Reddit couldn't be opened); two outside sources agree that a project must be 3 months old, counted from its first public presence, or go in the New Project Megathread. One of them says an AI disclosure is required; the other lists no such rule. Our repository dates from October 2023 but is still private, so **the 3 months may start when it goes public**; going public in February would then mean May. Read the rules on the day |
 | 2 | **Selfh.st** and other self-hosting newsletters and podcasts | A short, personal note. They look for new releases |
 | 3 | **Show HN** | The title starts with "Show HN"; something people can try, not a landing page or a fundraiser. Link to GitHub. The angle: an assistant that can only change your money with your approval, and undo |
-| 4 | **awesome-selfhosted** | Takes projects whose first *release* is more than 4 months old, so the tag in stage 2 starts this clock. Text written by an AI gets you banned: write this one yourself |
+| 4 | **awesome-selfhosted** | Takes projects whose first *release* is more than 4 months old, so the tag in stage 2 starts this clock. Text written by an AI gets you banned, and its guide tells agents not to draft entries: write and submit this one yourself |
 | 5 | **AlternativeTo** (YNAB, Actual, Goodbudget), MCP server lists | Listings that keep bringing a few people for years |
 
 **Skip:** r/opensource (since October 2026 it bans AI-assisted projects and
-wants several contributors), and Product Hunt and paid ads until there is a
+wants several contributors and a project a year old; second-hand), and Product Hunt and paid ads until there is a
 hosted plan to click on. In r/ynab and r/PersonalFinanceCanada answer
 questions as a person; don't post the app unless their rules allow it.
 
@@ -174,6 +177,24 @@ and questions you can keep up with.
   lists. If it opens in 2027, have it open before the end of December, for
   the New Year.
 
+## App stores
+
+A listing fits group 2, so it comes with hosting. It doesn't hold up the
+self-hosted launch, where people install the web app from their own address.
+
+| What | What it changes |
+| ---- | --------------- |
+| **One listing, many addresses** | A Trusted Web Activity (Android's wrapper for a web app) shows full screen only for a site that names the app in a file it serves. Hosted households are on addresses we control; every self-hosted install has its own. So a listing is much easier for hosting; a self-hosted app would need a screen that asks for the address. Our reading, not tested, passkeys included |
+| **Google Play: $25 USD once** | A personal account opened after 13 Nov 2023 needs 12 testers opted in for 14 days in a row before release. The beta's 3 to 5 households may be too few: recruit testers from the news list |
+| **Google Play: paying** | People may sign in to a plan bought on our site. The app may mention the site but not link to a way to pay there |
+| **Apple: $99 USD a year** | A repackaged website is refused, so it needs more than a wrapper. The reviewer needs a demo login, and people must be able to delete an account they made in the app |
+| **Apple: paying** | Licence keys may not unlock features, so the supporter key's field may have to be left out there. A plan bought on our site may be used in the app, but may then have to be sold as an in-app purchase too, which changes the price sums and Stripe's part |
+| **Advertising** | Google's app-install ads need a store listing. They aren't part of the $600 test |
+
+Android first: it's cheaper, and the app is used daily on Android already.
+Until there is a listing, say "installs from the browser", not "in the app
+store". Read both stores' rules again before building.
+
 ## Google and advertising
 
 ### Free, from the day the site is live
@@ -198,18 +219,20 @@ Search is slow: expect months, not days. That's the reason to start early.
 
 Google's offer for new advertisers in Canada has been **$600 CAD of credit
 after you spend $600 CAD** of your own. It matches your spending; it isn't a
-free start. From Google's help pages:
+free start. Today's amount is not confirmed: Google shows it only at
+sign-up. The amount and the 60-day limits are from a July 2025 copy of the
+Canadian terms:
 
-- You have 60 days to spend your part, and checking can take up to 35 more
-  before the credit arrives. It then expires after 60 days.
-- Only for an account new to Google Ads, once per advertiser, and the offer
-  must be on the account within 14 days of the first ad showing. So **don't
+- You have 60 days to spend your part, not counting tax. Checking can then
+  take up to 42 days (Google's help page) before the credit arrives. The
+  credit expires 60 days later.
+- Only for a business new to Google Ads, once per advertiser, and the
+  account must be under 14 days old when the offer is claimed. So **don't
   open an account to try it out:** that can use up the offer.
 - When the credit runs out, Google charges your card. Set an end date.
 
-Microsoft (Bing) advertises $500 of credit after spending $250, until 30
-June 2027. That's a cheaper test, if the offer covers Canada. The amounts
-change; go by what the sign-up page shows.
+Microsoft's (Bing's) $500 credit isn't for us: it's only for new customers
+in the United States who were emailed the offer.
 
 ### Is it worth it? Not yet
 
@@ -217,7 +240,7 @@ A rough sum, to be replaced by real numbers from Google's Keyword Planner:
 
 | | |
 | --- | --- |
-| A click in finance | about $5 to $15 CAD (benchmarks for all of finance; none found for budgeting apps) |
+| A click in finance | about $5 to $15 CAD (benchmarks for all of finance; WordStream's US average is $3.39 USD; none found for budgeting apps) |
 | $600 of yours plus $600 of credit | about 80 to 240 visits |
 | If 3 in 100 visitors subscribe (a guess) | 2 to 7 households |
 | What they pay in a year on Basic ($5 a month) | about $120 to $420 CAD, before fees and the server |
@@ -231,8 +254,9 @@ app won't install Docker.
 
 - **Start when** hosting is open, the site has run for a month without an
   outage, and at least 10 households pay. Then we know the page sells.
-- **Budget:** $10 CAD a day for 60 days, which is the $600 that earns the
-  credit. Stop after two weeks if nobody has signed up.
+- **Budget:** $600 CAD in all, an amount Kristian accepts losing. $12 a
+  day for 50 days: $10 a day would need all 60 days, and one slow day
+  would lose the credit. Stop after two weeks if nobody has signed up.
 - **Search ads only, Canada only.** Turn off the Display Network, search
   partners and Google's automatic suggestions. Canada only also fits
   banIP and "your data stays in Canada".
@@ -260,7 +284,7 @@ price first.
 
 ## Between launches: a small routine
 
-About two hours a week:
+About two hours a week. If there's less, drop the monthly page first:
 
 - **Release notes for people,** once a month at most: one screenshot, what
   changed for you, what's next. The same text goes on GitHub and the site.
@@ -298,46 +322,50 @@ says the app never *shows* ads; advertising the app itself doesn't break it.
 
 ## First steps
 
+Kristian has much more time than usual over the holidays, except 24 to 27
+December 2026, so the bigger pieces go there.
+
 | | What | Who |
 | --- | --- | --- |
 | 1 | Name the 3 to 5 beta households, one of them comfortable with Docker | You |
-| 2 | Answer the open questions below | You |
+| 2 | A plan for the CSV import (columns, duplicates, accounts, undo), then build it | Agent, with your go |
 | 3 | README: a "What it doesn't do" section near the top (no bank sync, the watermark, dollars only, how it's built) | Agent |
 | 4 | The beta's questions as a one-page form or email | Agent drafts, you send |
 | 5 | A shot list for the two clips and the video | Agent drafts, you record |
 | 6 | The website: a sitemap, and a title and description per page | Agent, in the site's repository |
 | 7 | Search Console and Bing Webmaster Tools, once the site is live | You (they need your Google and Namecheap accounts) |
 
-## Open questions
+## Decisions (21 Dec 2026)
 
-1. **Self-hosters first?** Recommended: yes, as above. The other choice is
-   to wait and launch once, with hosting, to everyone; it reaches more
-   people but puts off all feedback until after the costly part is built.
-2. **Launch with the watermark?** Recommended: yes, said plainly. The
-   other choice is moving to MUI's free packages first: no watermark and
-   no licence questions, but it gives up Premium features the app now uses
-   (formulas, list view), so it's a real project.
-3. **Your name on it?** Recommended: yes. "I built this for my household"
-   is the most believable thing we have, and the About page says who makes
-   it. Decide how much: first name, full name, a photo.
-4. **A plain CSV import before the launch?** Recommended: ask in the beta
-   first; build it if two households or more want it.
-5. **How much time a week can you give it?** The plan assumes two hours.
-   With less, drop the monthly page before anything else.
-6. **Is there money for ads, and how much could you lose without minding?**
-   Recommended: $0 until hosting opens, then the $600 test above.
+1. **Self-hosters first.** Households, and any store listing, come when
+   hosting opens.
+2. **Launch with the watermark,** said plainly. Kristian may get his own
+   MUI key, but it isn't packaged for self-hosters.
+3. **The name on it:** Kristian, first name only, with "I built this for
+   my household".
+4. **A plain CSV import before the launch,** for people who don't use the
+   assistant. It no longer waits for the beta to ask.
+5. **Time:** about two hours a week as the plan's normal pace, and much
+   more over the 2026 holidays.
+6. **Ads:** $0 until hosting opens, then one $600 CAD test. Losing about
+   that much is acceptable.
 
 ## Sources
 
-Search results and pages read on 21 Dec 2026. Reddit, Hacker News and the
-other apps' own sites couldn't be opened from this session, and Google's and
-Microsoft's pages were read only as search results, so check rules, prices
-and offers on the day.
+Read on 21 Dec 2026, some as copies saved up to two months earlier. Rules,
+prices and offers change: check on the day.
 
-- [awesome-selfhosted: contributing](https://raw.githubusercontent.com/awesome-selfhosted/awesome-selfhosted-data/master/CONTRIBUTING.md) (read directly)
-- [Show HN guidelines](https://news.ycombinator.com/showhn.html)
-- r/selfhosted and r/opensource: [Dan Brown on the r/opensource rules](https://danb.me/blog/opensource-sub-rules/), [Help Net Security](https://www.helpnetsecurity.com/2026/10/26/reddit-r-opensource-ai-ban/), [r/selfhosted removal rules](https://willitstay.com/r/selfhosted)
-- Prices: [YNAB](https://www.thepennyhoarder.com/budgeting/ynab-review/), [Actual on PikaPods](https://actualbudget.org/docs/install/pikapods), [Goodbudget and Monarch](https://costbench.com/compare/goodbudget-vs-monarch-money/)
-- Google: [the Canadian credit offer](https://ads.google.com/intl/all_ca/home/), [how the offers work](https://support.google.com/google-ads/answer/6388096), [Business Profile eligibility](https://support.google.com/business/answer/13763036), [sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+**Read at the source**
+
+- [awesome-selfhosted: contributing](https://raw.githubusercontent.com/awesome-selfhosted/awesome-selfhosted-data/master/CONTRIBUTING.md), [Show HN guidelines](https://news.ycombinator.com/showhn.html)
+- Prices: [YNAB](https://www.ynab.com/pricing), [Actual on PikaPods](https://actualbudget.org/docs/install/pikapods), [Goodbudget](https://goodbudget.com/?p=12285), [Monarch](https://www.monarch.com/pricing)
+- Google: [how the ad offers work](https://support.google.com/google-ads/answer/6388096), [Business Profile eligibility](https://support.google.com/business/answer/13763036)
 - [Microsoft Advertising's offer](https://ads.microsoft.com/)
-- Click prices: [WordStream](https://www.wordstream.com/blog/google-ads-cost), [Backlinko](https://backlinko.com/how-much-does-google-ads-cost)
+- Stores: [Play's testing rule](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), [Play's fee](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en), [Play's payments policy](https://support.google.com/googleplay/android-developer/answer/10281818?hl=en), [Apple's review guidelines](https://developer.apple.com/app-store/review/guidelines/), [Apple's fee](https://developer.apple.com/programs/whats-included/), [Trusted Web Activities](https://developer.android.com/develop/ui/views/layout/webapps/guide-trusted-web-activities-version2)
+
+**Second-hand or not confirmed**
+
+- r/selfhosted and r/opensource: [Dan Brown on the r/opensource rules](https://danb.me/blog/opensource-sub-rules/), [WillItStay's copy of r/selfhosted's rules](https://willitstay.com/r/selfhosted), [Help Net Security](https://www.helpnetsecurity.com/2026/10/26/reddit-r-opensource-ai-ban/) (from the first draft, not read again)
+- Google's Canadian credit: [a July 2025 copy of the terms](https://www.exactmetrics.com/docs/google-ads-credit-terms-and-conditions/); [Google's own page](https://business.google.com/ca-en/google-ads/) didn't show an amount
+- Click prices: [WordStream](https://www.wordstream.com/blog/google-ads-cost) (read again), [Backlinko](https://backlinko.com/how-much-does-google-ads-cost) (from the first draft, not read again)
+- From the first draft, not checked again: [sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), Google Ad Grants being for charities, and what Selfh.st and AlternativeTo accept
