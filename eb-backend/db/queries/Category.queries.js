@@ -51,6 +51,9 @@ const categoryColumns = {
   catGroupID: id,
 };
 
+// The built-in "No Group", for an envelope whose group was deleted
+const NO_GROUP_ID = 2;
+
 const categoryGroupColumns = {
   catGroupID: id,
   catGroupName: text(255, { allowEmpty: false }),
@@ -136,10 +139,16 @@ function getCategoryBalance(filterHidden = false) {
  * its old ID (undoing a delete), so transactions and transfers that reference
  * it stay valid. An envelope that was only marked deleted (they are used)
  * comes back with the given values; an ID in use by a live envelope is
- * refused.
+ * refused. One whose group was deleted meanwhile (in another tab) comes back
+ * in "No Group". Returns the group it is in as `catGroupID`.
  */
 async function createCategory(category, triggeringSessionID) {
   if (category.categoryID !== undefined) {
+    const [group] = await querySql(
+      `SELECT catGroupID FROM ${categoryGroupTableName} WHERE catGroupID = ?;`,
+      [category.catGroupID]
+    );
+    if (!group) category = { ...category, catGroupID: NO_GROUP_ID };
     const [existing] = await querySql(
       `SELECT categoryDeleted FROM ${categoryTableName} WHERE categoryID = ?;`,
       [category.categoryID]
@@ -151,10 +160,19 @@ async function createCategory(category, triggeringSessionID) {
         { ...category, categoryDeleted: false },
         triggeringSessionID
       );
-      return { ...result, insertId: category.categoryID };
+      return {
+        ...result,
+        insertId: category.categoryID,
+        catGroupID: category.catGroupID,
+      };
     }
   }
-  return tableInsert(categoryTableName, category, triggeringSessionID);
+  const result = await tableInsert(
+    categoryTableName,
+    category,
+    triggeringSessionID
+  );
+  return { ...result, catGroupID: category.catGroupID };
 }
 
 /**
@@ -288,13 +306,13 @@ function updateCategoryGroup(catGroup, triggeringSessionID) {
 
 /**
  * Deletes an envelope group. Only an empty one: envelopes that are only marked
- * deleted are taken out of it first (the foreign key would refuse otherwise).
+ * deleted are moved to "No Group" first (the foreign key would refuse otherwise).
  */
 async function deleteCategoryGroup(catGroupID, triggeringSessionID) {
   parseId(catGroupID, "Invalid category group ID provided.");
   // "Built-in" holds Available to Budget and Account Transfer; "No Group" is
   // where envelopes go without one
-  if (Number(catGroupID) <= 2)
+  if (Number(catGroupID) <= NO_GROUP_ID)
     throw new ApiError(400, "The built-in groups can't be deleted.");
   let result;
   await transactionWrapper(async (connection) => {
@@ -316,8 +334,8 @@ async function deleteCategoryGroup(catGroupID, triggeringSessionID) {
         "Move or delete the envelopes in this group first."
       );
     await querySql(
-      `UPDATE ${categoryTableName} SET catGroupID = NULL WHERE catGroupID = ?;`,
-      [catGroupID],
+      `UPDATE ${categoryTableName} SET catGroupID = ? WHERE catGroupID = ?;`,
+      [NO_GROUP_ID, catGroupID],
       connection
     );
     result = await tableDelete(
