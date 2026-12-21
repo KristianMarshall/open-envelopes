@@ -136,9 +136,16 @@ backup_now() {
 }
 
 # Replaces the database with a .sql.gz file: load_dump <path>
+# A dump names the database user that made each view and procedure (DEFINER).
+# Another install has another user, and loading or using them then fails, so
+# the names are dropped and they belong to the user loading them. Rows are
+# never touched: a dump writes a line break inside a value as \n, so no row
+# starts a line this way.
 load_dump() {
   mariadb "${connection[@]}" -e "DROP DATABASE IF EXISTS \`$DATABASE\`; CREATE DATABASE \`$DATABASE\`" \
-    && gunzip -c "$1" | mariadb "${connection[@]}" "$DATABASE"
+    && gunzip -c "$1" \
+      | LC_ALL=C sed -E 's/^(\/\*!50013 |CREATE )DEFINER=`[^`]*`@`[^`]*` /\1/' \
+      | mariadb "${connection[@]}" "$DATABASE"
 }
 
 # Replaces the database with a backup: restore <file in /backups>

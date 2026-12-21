@@ -7,7 +7,7 @@
 # setup image (setup/) runs it for the Docker-only install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# set_env, env_value, add_profile
+# set_env, env_value, add_profile, setup_code
 source scripts/env.sh
 
 # Whether a port on this machine is taken: Docker publishes it for a moment
@@ -19,15 +19,6 @@ port_taken() {
   image=$(sed -n 's/^ *image: \(mariadb:.*\)$/\1/p' docker-compose-localDb.yml)
   out=$(docker run --rm --quiet -p "$1:80" --entrypoint true "$image" 2>&1) && return 1
   grep -qiE 'allocated|in use|not available' <<<"$out"
-}
-
-# 12 characters without look-alikes (no 0/O, 1/I/L), in groups of four:
-# about 60 bits, e.g. K7QM-3XPD-9TWA
-setup_code() {
-  local code
-  # 128 random base64 characters, about 60 of them in the alphabet
-  code=$(openssl rand -base64 96 | LC_ALL=C tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' | head -c 12)
-  echo "${code:0:4}-${code:4:4}-${code:8:4}"
 }
 
 if [ -e .env ]; then
