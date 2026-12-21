@@ -1,19 +1,12 @@
-import { DateTime, Settings } from "luxon";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { DateTime } from "luxon";
+import { expect, test } from "vitest";
 import {
   activityDateTime,
   dateFieldsFrom,
   timeText,
 } from "./activityDateTime";
 
-const zone = Settings.defaultZone;
-beforeAll(() => {
-  Settings.defaultZone = "America/Toronto";
-});
-afterAll(() => {
-  Settings.defaultZone = zone;
-});
-
+// "The device's zone" is Toronto (`test.env.TZ` in vite.config.js)
 const timed = {
   activityDate: "2022-09-08",
   activityFillTime: "2022-09-08T10:31:15-04:00",

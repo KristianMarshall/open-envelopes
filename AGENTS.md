@@ -325,7 +325,7 @@ const response = await fetchWrapper({
 
 - Functional components with hooks only (no class components)
 - `useState` for local state, `useLoaderData` for route data
-- Routing is React Router 8 data mode: import hooks and components from `react-router` (`react-router-dom` no longer exists) and `RouterProvider` from `react-router/dom`; top-level routes set `HydrateFallback` for the initial load
+- Routing is React Router 8 data mode: import hooks and components from `react-router` (`react-router-dom` no longer exists) and `RouterProvider` from `react-router/dom`; top-level routes set `HydrateFallback` for the initial load, and every route with a `lazy` needs one of its own, or a page whose code fails to load is blank instead of showing its `errorElement`
 - `useEffect` for side effects (include dependency array)
 - `useRef` for DataGrid API refs and non-rendering values
 - Minimal `StateContext` for global UI state only; read it with React 19's `use(StateContext)` and render `<StateContext value={...}>` as the provider
