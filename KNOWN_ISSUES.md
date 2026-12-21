@@ -80,8 +80,6 @@ edit cell's plain format is intended.
   - `minimatch` 10: through `nodemon` (backend, its newest release still
     asks for 10) and `@typescript-eslint/typescript-estree` (frontend,
     pinned by `@eslint-react`); lint and the dev server only.
-  - `@mui/x-license-pro` (frontend): kept on purpose, see AGENTS.md
-    ("Staying on these versions" under DataGrid).
 
 ## Tests
 
