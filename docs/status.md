@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-10 (v2.40.3). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-21 (v2.41.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -14,6 +14,7 @@ Last updated 2026-12-10 (v2.40.3). One place for what is open; the history is in
 - **A friends-and-family beta at home** (about 1 day, after the tour): a script that adds a household on the home server (its own database and user on the shared MariaDB, `.env`, Compose project and setup link), and notes for your part (a SWAG subdomain, the Portainer stack). Then going public as open source: a history scan for secrets and personal data, the README's "Supporting the app", public images (once MUI's review allows them). [monetization](plans/monetization.md) ("Phase 3")
 - **Earning from the app, respectfully** ([plan](plans/monetization.md), decided 2026-12-04; MUI answered on 2026-12-07 apart from the public images): the app stays free and complete under AGPL-3.0; no outside pull requests for now; a one-time supporter licence (pay what you want from $25, tiers, roadmap votes at $5 each, subscribers a vote a month) through Stripe Managed Payments; then hosting (a free beta at home, then Basic about $5 and Plus with the assistant about $10 a month, on OVHcloud in Quebec). MUI answered on 2026-12-07: no discount (only non-profits, schools and volume), hosting is fine with one Single App licence, and public prebuilt images under AGPL are under their internal review. Building the supporter licence (1 to 2 days) can start; public images wait for the review.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
+- **A web page for Google Play's account deletion link,** on openenvelopes.ca (its own repository), before the Play listing is submitted. [account deletion](features/account-deletion.md) ("Not in this change")
 
 ## Ideas (not planned)
 
@@ -39,6 +40,7 @@ Last updated 2026-12-10 (v2.40.3). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.41.0       | Delete my account in Settings > Users, confirmed with a passkey: only the account when others share the budget, the whole budget for the last person; registration then stays closed until a new `SETUP_CODE`, and the server's backups go 30 days later (the App Store and Google Play both ask for this) | [account deletion](features/account-deletion.md) |
 | 2.40.3       | MCP: a read-only choice on the consent page: a switch (off by default) gives an app `budget:read` only, for every token from its grant (refresh tokens included; a refresh that asks for `budget:write` still gets a read-only token), so the server answers its changes with 403; Settings > Connected apps marks it "read only"; `refresh_portfolio_prices` works with `budget:read` (`mcpScope`), not forced for a read-only token, so a morning brief can refresh prices | [MCP read-only consent](features/mcp-read-only-consent.md) |
 | 2.40.1       | The full e2e suite green on this machine again: privacy mode's and the server-unreachable screen's screenshots (recorded in a cloud session) re-recorded here, sorted by a Haiku agent and checked; `AGENTS.md` cut from 212 KB to 54 KB (each area's how-it-works moved to `docs/code/`), agents may run their pages' e2e tags, and `docs/agents-log.md` records how each model did; the Dependabot alerts that reach nothing that runs dismissed; the monetisation plan decided apart from MUI's answers | [agents log](agents-log.md), [monetization](plans/monetization.md) |
 | 2.40.0       | Privacy mode: an eye button in the top bar (the account menu below 400px) and a switch in Settings > Display show every dollar amount as `$••••`, per device; percentages, names and dates stay, edits, copy, paste and exports keep the real numbers, and the assistant's chat is left alone | [privacy mode](features/privacy-mode.md) |

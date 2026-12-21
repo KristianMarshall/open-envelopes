@@ -33,6 +33,13 @@ function userEmailFrom(body) {
   return email;
 }
 
+/** 401 unless registrationState's answer is "open" */
+function assertRegistrationOpen(state, closedMessage = "Registration is closed. Ask for an invite link.") {
+  if (state === "deleted")
+    throw new ApiError(401, "This budget was deleted. Set a new SETUP_CODE on the server to start another.");
+  if (state !== "open") throw new ApiError(401, closedMessage);
+}
+
 // Without an email the browser offers every passkey it has for this site.
 // With one, only that user's (an unknown email gets the same as none).
 router.post(
@@ -74,8 +81,9 @@ router.post(
 router.get(
   "/api/register/open",
   asyncHandler(async (req, res) => {
-    const open = await userTable.isRegistrationOpen();
-    res.json({ open, needsCode: open && SETUP_CODE !== null });
+    const state = await userTable.registrationState();
+    const open = state === "open";
+    res.json({ open, needsCode: open && SETUP_CODE !== null, deleted: state === "deleted" });
   }),
 );
 
@@ -88,8 +96,10 @@ router.post(
   "/api/register/restore",
   express.raw({ type: "application/octet-stream", limit: MAX_BACKUP_BYTES }),
   asyncHandler(async (req, res) => {
-    if (!(await userTable.isRegistrationOpen()))
-      throw new ApiError(401, "This budget is set up already. Restore from Settings > Backups.");
+    assertRegistrationOpen(
+      await userTable.registrationState(),
+      "This budget is set up already. Restore from Settings > Backups.",
+    );
     const header = (name) => {
       try {
         return decodeURIComponent(req.get(name) ?? "");
@@ -110,8 +120,7 @@ router.post(
 router.post(
   "/api/register/passkey/options",
   asyncHandler(async (req, res) => {
-    if (!(await userTable.isRegistrationOpen()))
-      throw new ApiError(401, "Registration is closed. Ask for an invite link.");
+    assertRegistrationOpen(await userTable.registrationState());
     if (SETUP_CODE !== null && !setupCodeMatches(req.body?.setupCode, SETUP_CODE))
       throw new ApiError(401, "Wrong setup code. It's in the .env file as SETUP_CODE.");
     const userEmail = userEmailFrom(req.body);
@@ -135,8 +144,8 @@ router.post(
     let passkeyID;
     await transactionWrapper(async (connection) => {
       // Locks the (empty) table, so two first registrations can't both pass
-      if (!(await userTable.isRegistrationOpen(connection, { lock: true })))
-        throw new ApiError(401, "Registration is closed. Ask for an invite link.");
+      assertRegistrationOpen(await userTable.registrationState(connection, { lock: true }));
+      await userTable.clearBudgetDeleted(connection);
       user = await userTable.insertUser(pending.userEmail, connection);
       passkeyID = await passkeyTable.insertPasskey(
         user.userID,
