@@ -363,6 +363,36 @@ Running the backend and frontend without Docker, the tests, and how the code
 is organized: [AGENTS.md](AGENTS.md). The `.env.example` files in
 `eb-backend/` and `eb-frontend/` list their settings.
 
+## Supporting the app
+
+The app is free and complete, and it stays that way:
+
+- **Nothing that is free today becomes paid.** The self-hosted app has every
+  feature, with nothing locked.
+- **Supporting it will never unlock something you need.** At most you get a
+  badge and a thank-you.
+- **No ads, no selling data, no referral fees** from banks, cards or brokers.
+  A budgeting app that earns from your money choices can't be trusted with
+  them.
+
+There's no way to pay for it yet. When there is, it will be optional, and
+this section will link to it. Until then, what helps most is telling someone
+who might like it, starring the repository, and
+[reporting what doesn't work](#bug-reports-and-ideas).
+
+## Bug reports and ideas
+
+Both are welcome: [open an issue](https://github.com/KristianMarshall/ReactEnvelopeBudget/issues).
+For a bug, say what you did, what happened, and the version (in the top bar,
+for example **v2.28.0**). Issues are public, so hide your real names and
+amounts in screenshots.
+
+**Pull requests aren't accepted for now.** One person holds the copyright to
+all of the code, which keeps its licensing simple, and taking in other
+people's code needs a contributor agreement that isn't set up yet. If you'd
+like to change something, open an issue about it. You're also free to change
+your own copy under the licence below.
+
 ## Licence
 
 The app is free software under the [GNU Affero General Public License,
