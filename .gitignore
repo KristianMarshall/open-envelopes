@@ -58,3 +58,6 @@ dist-ssr
 
 # Self-hosting: the backup service's files (scripts/backup.sh)
 /backups/
+
+# Hosted households' settings and secrets (scripts/add-household.sh)
+/households/*.env
