@@ -341,8 +341,8 @@ December 2026, so the bigger pieces go there.
    hosting opens.
 2. **Launch with the watermark,** said plainly. Kristian may get his own
    MUI key, but it isn't packaged for self-hosters.
-3. **The name on it:** Kristian, first name only, with "I built this for
-   my household".
+3. **The name on it:** Kristian Marshall, the full name, with "I built
+   this for my household".
 4. **A plain CSV import before the launch,** for people who don't use the
    assistant. It no longer waits for the beta to ask.
 5. **Time:** about two hours a week as the plan's normal pace, and much
