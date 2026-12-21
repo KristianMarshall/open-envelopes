@@ -1,6 +1,6 @@
 # Open Envelopes in the App Store and on Google Play
 
-**Status: plan (21 Dec 2026). The phase 0 trial passed on the Fold; phase 2 is proposed next. Decisions 2, 4 and 5 at the end are open.**
+**Status: plan (21 Dec 2026). The phase 0 trial passed on the Fold. Phase 2, the Android app, is built and waiting to be tried (Kristian's go, 21 Dec 2026).**
 
 ## Recommendation
 
@@ -266,8 +266,7 @@ it is US$99 a year.
 ## Decisions for you
 
 1. **The phase 0 trial:** decided 21 Dec 2026, go ahead.
-2. **Android first, or both together?** Recommended: Android first. You use a
-   Fold every day, and Google's test needs the beta group anyway.
+2. **Android first, or both together?** Decided 21 Dec 2026: Android first.
 3. **Your legal name on both store pages:** decided 21 Dec 2026, fine.
 4. **How should iPhone users pay for the hosted plan?** Recommended:
    the website only, with nothing about buying in the app. Add in-app
@@ -284,8 +283,8 @@ it is US$99 a year.
 - Apple's guidelines were read as published. The Google, MUI and Apple terms
   pages were read through a summarising tool, so check the exact wording
   before relying on it.
-- Nothing had been run on a phone when this was written. The web view
-  behaviour comes from documentation until the trial has been tried.
+- The phase 0 trial was run on a Fold (21 Dec 2026, above). Nothing has been
+  run on an iPhone: what is said about it comes from documentation.
 - Google's rule for apps installed outside Play is changing too:
   [developer verification](https://developer.android.com/developer-verification)
   goes worldwide in 2027. It matters only if we also offer a direct download.

@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Open Envelopes",
+    "slug": "open-envelopes",
+    "version": "0.2.0",
+    "scheme": "openenvelopes",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ca.openenvelopes.app"
+    },
+    "android": {
+      "package": "ca.openenvelopes.app",
+      "versionCode": 2,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#05080d",
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser",
+      ["expo-local-authentication", { "faceIDPermission": "Unlocks the app when you turn on the app lock." }],
+      ["expo-splash-screen", { "image": "./assets/logo.png", "imageWidth": 180, "backgroundColor": "#05080d" }]
+    ]
+  }
+}

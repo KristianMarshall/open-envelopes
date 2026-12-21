@@ -23,6 +23,7 @@ import { Key } from "@mui/icons-material";
 import { fetchWrapper } from "../../utils/api";
 import { createPasskey, signalAcceptedPasskeys } from "../Login/passkeyCeremonies";
 import { passkeyErrorText } from "../Login/passkeyErrorText";
+import { STORE_APP_PASSKEYS, inStoreApp } from "../../utils/storeApp";
 import { passkeyDetails } from "./userText";
 import { SettingsList, SettingsRow } from "./SettingsList";
 
@@ -150,9 +151,15 @@ export function PasskeySettings({ passkeys }) {
         </Typography>
       )}
       <Box>
-        <Button variant="outlined" startIcon={<Key />} onClick={() => setAdding(true)}>
-          Add a passkey
-        </Button>
+        {inStoreApp() ? (
+          <Button variant="outlined" startIcon={<Key />} href={STORE_APP_PASSKEYS}>
+            Add a passkey in your browser
+          </Button>
+        ) : (
+          <Button variant="outlined" startIcon={<Key />} onClick={() => setAdding(true)}>
+            Add a passkey
+          </Button>
+        )}
       </Box>
 
       {adding && (

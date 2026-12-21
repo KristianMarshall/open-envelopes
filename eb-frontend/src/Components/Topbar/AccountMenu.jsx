@@ -4,6 +4,7 @@ import {
   Key,
   Logout,
   Settings,
+  SwapHoriz,
   Visibility,
   VisibilityOff,
 } from "@mui/icons-material";
@@ -20,6 +21,7 @@ import { Link } from "react-router";
 import { routes } from "../../Routes/routes";
 import { StateContext } from "../../Context";
 import { PRIVACY_IN_MENU, setPrivate, usePrivacyMode } from "../../Privacy/privacyMode";
+import { STORE_APP_BUDGETS, inStoreApp } from "../../utils/storeApp";
 
 export default function AccountMenu({ anchorEl, setAnchorEl }) {
   const { setLoginOpen, setSnackbar } = use(StateContext);
@@ -101,6 +103,14 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
         </ListItemIcon>
         Settings
       </MenuItem>
+      {inStoreApp() && (
+        <MenuItem component="a" nativeButton={false} href={STORE_APP_BUDGETS} onClick={handleClose}>
+          <ListItemIcon>
+            <SwapHoriz fontSize="small" />
+          </ListItemIcon>
+          Switch budget
+        </MenuItem>
+      )}
       <MenuItem onClick={logout}>
         <ListItemIcon>
           <Logout fontSize="small" />

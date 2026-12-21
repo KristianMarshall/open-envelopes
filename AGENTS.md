@@ -256,6 +256,7 @@ How each part of the app works now is in `docs/code/`, one file per area. Read t
 | [user-colours.md](docs/code/user-colours.md) | Each user's accent, panels and top bar |
 | [saved-layouts.md](docs/code/saved-layouts.md) | Tables and charts remembering their layout |
 | [privacy-mode.md](docs/code/privacy-mode.md) | Hiding amounts |
+| [store-app.md](docs/code/store-app.md) | The Android and iPhone app (`store-app/`) and what it agrees on with the site |
 | [self-hosting.md](docs/code/self-hosting.md) | Install, Tailscale, images, update notice and Update now, the new-version snackbar, backups and restore, device copies, server unreachable, health checks |
 
 Rules from the guides that apply everywhere:

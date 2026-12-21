@@ -369,3 +369,6 @@ The app is free software under the [GNU Affero General Public License,
 version 3](LICENSE) (AGPL-3.0): you may use it, change it and run it for
 yourself or others. If you run a changed copy for other people over a
 network, you must offer them its source code under the same licence.
+
+The phone app in [`store-app/`](store-app/) is separate, under the
+[MIT licence](store-app/LICENSE).

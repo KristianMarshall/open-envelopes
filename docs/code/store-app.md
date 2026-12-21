@@ -1,0 +1,14 @@
+# The store app
+
+`store-app/`: an Expo app (npm, its own MIT licence) that shows a household's own site in a web view. Plan, store rules and reasons: [plans/app-stores.md](../plans/app-stores.md). The server images don't include it, and `eslint` and the e2e tests don't cover it; `npm test` runs its helpers' tests, and `.github/workflows/store-app.yml` builds an Android file for trying out.
+
+- **What the app and the site agree on** is in two files, changed together: `store-app/src/siteLinks.js` and `eb-frontend/src/utils/storeApp.js`. An app from the store meets servers of any version, so add links and messages; don't change or remove one.
+  - The user agent contains `OpenEnvelopesApp` (`inStoreApp()` on the site).
+  - The site opens `openenvelopes://` links, which `BudgetScreen` catches: `sign-in`, `budgets` (the list), `passkeys` (Settings > Users in the browser) and `set-up` (the first account, in the browser). A passkey can't be made or used in the web view.
+  - The site posts `{ type: "colours", topBar, page, lightText }` (`Topbar.jsx`) for the strips behind the phone's status and navigation bars.
+- **Signing in** (`signIn.js`): see "The store app's sign-in" in [auth.md](auth.md). The web view keeps the session cookie.
+- **Budgets** (`BudgetsScreen.jsx`): the first screen, and where **Switch budget** leads (account menu, sign-in screen, both can't-reach screens). Adding an address asks `/api/health` first, and whether the server knows the app's sign-in (2.40.4 or later). `storage.js` keeps only addresses and settings.
+- **Files** (`pageScript.js`, `shareFile.js`): a web view ignores download links to files made in the page, so a script put into the page reads the file and the app opens the phone's share sheet. This needs nothing from the site: any link with `download` works.
+- **App lock** (`LockScreen.jsx`): the phone's fingerprint, face or PIN on opening and after a minute away; off until turned on.
+- **Can't reach the server**: the app's own screen when the page doesn't load (or a proxy answers 502 to 504), asking `/api/health` every 10 seconds. A site that is already open shows its own.
+- The app's id is `ca.openenvelopes.app`. It can't change once it is in a store. Raise `version` and `android.versionCode` in `app.json` for each build given to anyone.
