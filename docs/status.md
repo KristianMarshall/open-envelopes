@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-21 (v2.40.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-21 (v2.40.5). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -40,7 +40,7 @@ Last updated 2026-12-21 (v2.40.4). One place for what is open; the history is in
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 2.40.4       | Hosting households at home: `scripts/add-household.sh` makes a household's database, user, stack variables and setup link, on a MariaDB of the households' own (`docker-compose-households-db.yml`); a backup restores into an install with another database user (hosted to self-hosted and back), which failed before | [hosting households](ops/hosting-households.md) |
+| 2.40.5       | Hosting households at home: `scripts/add-household.sh` makes a household's database, user, stack variables and setup link, on a MariaDB of the households' own (`docker-compose-households-db.yml`); a backup restores into an install with another database user (hosted to self-hosted and back), which failed before | [hosting households](ops/hosting-households.md) |
 | 2.40.3       | MCP: a read-only choice on the consent page: a switch (off by default) gives an app `budget:read` only, for every token from its grant (refresh tokens included; a refresh that asks for `budget:write` still gets a read-only token), so the server answers its changes with 403; Settings > Connected apps marks it "read only"; `refresh_portfolio_prices` works with `budget:read` (`mcpScope`), not forced for a read-only token, so a morning brief can refresh prices | [MCP read-only consent](features/mcp-read-only-consent.md) |
 | 2.40.1       | The full e2e suite green on this machine again: privacy mode's and the server-unreachable screen's screenshots (recorded in a cloud session) re-recorded here, sorted by a Haiku agent and checked; `AGENTS.md` cut from 212 KB to 54 KB (each area's how-it-works moved to `docs/code/`), agents may run their pages' e2e tags, and `docs/agents-log.md` records how each model did; the Dependabot alerts that reach nothing that runs dismissed; the monetisation plan decided apart from MUI's answers | [agents log](agents-log.md), [monetization](plans/monetization.md) |
 | 2.40.0       | Privacy mode: an eye button in the top bar (the account menu below 400px) and a switch in Settings > Display show every dollar amount as `$••••`, per device; percentages, names and dates stay, edits, copy, paste and exports keep the real numbers, and the assistant's chat is left alone | [privacy mode](features/privacy-mode.md) |
