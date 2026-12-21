@@ -2,6 +2,7 @@
 // with the test user's saved passkey. Starts logged out, so 401s are expected.
 // The sign-in screen tries a passkey prompt by itself when it opens: see
 // support/passkey.js for how the tests keep that deterministic.
+const crypto = require("crypto");
 const { test, expect } = require("../support/test");
 const {
   SIGN_IN_HEADING,
@@ -124,6 +125,37 @@ test("an expired session opens the sign-in dialog, closes the stream and signing
     await otherSession.close();
   }
   await expect.poll(() => loaderRequests.length).toBeGreaterThan(before);
+});
+
+test("the store app signs in through the browser and its web view gets a session", { tag: "@login" }, async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const verifier = crypto.randomBytes(32).toString("base64url");
+  const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+
+  // The browser: the passkey, then a link back to the app with a code
+  const authenticator = await addSavedPasskey(page);
+  await page.goto(`/app-sign-in?challenge=${challenge}`);
+  const link = await page.getByRole("link", { name: "Return to the app" }).getAttribute("href");
+  expect(link).toMatch(/^openenvelopes:\/\/signed-in\?code=/);
+  await savePasskey(authenticator);
+
+  // The app's web view: another browser with no session and no passkey
+  const context = await browser.newContext({ baseURL, userAgent: "Test OpenEnvelopesApp/0.1", serviceWorkers: "block" });
+  const webView = await context.newPage();
+  await webView.goto("/");
+  await expect(webView.getByRole("link", { name: "Sign in with your browser" })).toHaveAttribute(
+    "href",
+    "openenvelopes://sign-in",
+  );
+  const code = new URL(link).searchParams.get("code");
+  await webView.goto(`/app-sign-in#code=${code}&verifier=${verifier}`);
+  await webView.waitForURL((url) => url.pathname === "/");
+  await expect(webView.getByRole("link", { name: "Dashboard" }).first()).toBeVisible();
+  expect((await context.request.get("/api/user")).status()).toBe(200);
+  await context.close();
 });
 
 test("registration is closed once an account exists", { tag: "@login" }, async ({ page }) => {
