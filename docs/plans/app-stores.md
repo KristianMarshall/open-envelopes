@@ -176,7 +176,7 @@ which clashes with the GPL family's ban on
 [further restrictions](https://www.fsf.org/blogs/licensing/more-about-the-app-store-gpl-enforcement).
 It doesn't bite here, for two reasons:
 
-- The store app is new code in its own repository, under a licence you pick.
+- The store app is new code in its own folder, under a licence of its own.
   The AGPL front end stays on the server.
 - You hold the copyright, so you can license your own code to the stores on
   other terms. The git history shows only you and Claude as authors.
@@ -201,7 +201,7 @@ The build times are guesses at my own working time, test runs included.
 | --- | --- | --- | --- |
 | **0. Trial** | A bare app on your Fold that opens two addresses (dev and a Tailscale one), signs in through the browser window and keeps the session. Check live updates, backups, file upload and the inner screen | 1 to 2 hours | You, to try it |
 | **1. Server side** | The app sign-in, hiding prices and the supporter key inside the app, deleting your own account, the assistant's permission and report button, demo mode. Useful on the web too | 3 to 5 hours | Your review: it touches auth |
-| **2. The app** | Its own repository: budgets list, app lock, offline screen, saving files, icons | 2 to 4 hours | |
+| **2. The app** | The `store-app/` folder: budgets list, app lock, offline screen, saving files, icons | 2 to 4 hours | |
 | **3. Android** | Developer account, store page, privacy policy, closed test with 12 beta people; public release when hosting opens | 1 hour | At least 14 days of testing, then up to about 7 for review |
 | **4. iPhone** | Apple account, TestFlight, store page, review | 1 to 2 hours | Apple's review, with a rejection or two likely |
 | **5. In-app purchase** | Only if Apple insists on it for the hosted plan | 2 to 4 hours if needed | Apple's answer |
@@ -228,6 +228,19 @@ the app didn't look great. For phase 2:
   and on the app's "can't reach your budget" screen, since the menu can't be
   reached from those.
 - **The Open Envelopes icon and opening screen** instead of Expo's.
+
+**Where the code lives** (Kristian's question, 21 Dec 2026): a folder here,
+`store-app/`, not a repository of its own.
+
+- It has its own `package.json`, tests and MIT `LICENSE`, and the README says
+  which licence covers what. No AGPL code is copied into it.
+- The server images don't include it: each one copies named files or its own
+  folder. Its Android build is a workflow of its own that runs only when
+  `store-app/` changes.
+- `deploy.yml` redeploys on every push to `dev`, so a push that changes only
+  `store-app/` should be left out (`paths-ignore`).
+- The store signing keys and passwords never go in the repository, which may
+  become public. They stay in GitHub's secrets or outside it.
 
 The order changes: phase 2 comes before the rest of phase 1. Account deletion
 is PR 342. What is left of phase 1 (demo mode, the assistant's permission and
@@ -259,9 +272,9 @@ it is US$99 a year.
 4. **How should iPhone users pay for the hosted plan?** Recommended:
    the website only, with nothing about buying in the app. Add in-app
    purchase if Apple refuses.
-5. **Which licence for the store app's own code?** Recommended: MIT, in a
-   public repository. It is a thin shell, and MIT has no conflict with the
-   stores.
+5. **Which licence for the store app's own code?** Recommended: MIT, for
+   the `store-app/` folder only. It is a thin shell, and MIT has no conflict
+   with the stores.
 
 ## How this was checked
 
