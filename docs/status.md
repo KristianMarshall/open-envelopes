@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-10 (v2.40.3). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-21 (v2.40.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## In progress
 
@@ -8,6 +8,7 @@ Last updated 2026-12-10 (v2.40.3). One place for what is open; the history is in
 - **The app's website** (about 9.5 to 10.5 days in five phases; phase 1, the public pages, being built in `~/Repos/open-envelopes`, dark and glassy in green): about, features, pricing and the guide for people who don't know GitHub (running it yourself links to GitHub); the roadmap and voting (accounts with passkeys, a vote ledger, quarterly rounds); selling the supporter licence and vote top-ups, and later hosted sign-up, through Stripe. Decided: the name Open Envelopes (`openenvelopes.ca` and `.com`, registered at Namecheap), its own private repository, the app's stack, at home on the TrueNAS until OVH, passkeys, Resend. [plan](plans/website.md)
 - **Getting started: an optional guided tour** (driver.js; being built on `feature/getting-started-tour`, about 3.75 days): each checklist step gets a short summary and a "Show me" tour that points at where things are (the menu, the page, the button) instead of a link, so the checklist stays out of the way of what it explains; the checklist and button get simpler; optional steps start their tour from their heading. Before the beta. [plan](plans/getting-started-tour.md)
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
+- **The app in the stores** (trial): a small Expo app that opens a household's own address in a web view and signs in through the phone's browser; the server side is in 2.40.4, the app is being tried on the Fold. [plan](plans/app-stores.md)
 
 ## Next (agreed or obvious, not started)
 
