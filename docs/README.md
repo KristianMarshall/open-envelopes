@@ -38,6 +38,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 ## Plans
 
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
+- [Telling people about Open Envelopes](plans/marketing.md): marketing plan, first draft, waiting for decisions.
 
 ## Archive
 
