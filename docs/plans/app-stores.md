@@ -1,6 +1,6 @@
 # Open Envelopes in the App Store and on Google Play
 
-**Status: plan (21 Dec 2026). The phase 0 trial is built and waiting to be tried on the Fold. Decisions 2, 4 and 5 at the end are open.**
+**Status: plan (21 Dec 2026). The phase 0 trial passed on the Fold; phase 2 is proposed next. Decisions 2, 4 and 5 at the end are open.**
 
 ## Recommendation
 
@@ -209,6 +209,29 @@ The build times are guesses at my own working time, test runs included.
 **Stop after phase 0** if the browser sign-in can't hand its session to the
 web view on both systems. Then the choice is separate native apps or staying
 on the web.
+
+### Phase 0's result (21 Dec 2026)
+
+Kristian tried the trial app on the Fold's inner screen against the dev site
+(v2.40.5): it "works e2e", signed in through the browser and back in the app.
+So the approach holds on Android. Not reported either way: staying signed in
+after closing the app, live updates, the keyboard, folding, file upload and a
+second address. Phase 2 checks them. iPhone is untested.
+
+Feedback: the strip at the top with the address and **Change** has to go, and
+the app didn't look great. For phase 2:
+
+- **No strip.** The budget fills the screen, and the area behind the phone's
+  status bar takes the colour of the budget's own top bar.
+- **Changing the address** moves to **Switch budget** in the account menu (top
+  right), shown only inside the app. The same link is on the sign-in screen
+  and on the app's "can't reach your budget" screen, since the menu can't be
+  reached from those.
+- **The Open Envelopes icon and opening screen** instead of Expo's.
+
+The order changes: phase 2 comes before the rest of phase 1. Account deletion
+is PR 342. What is left of phase 1 (demo mode, the assistant's permission and
+report button, hiding prices) is needed for the store review, not for testers.
 
 Phase 3's closed test fits just after the friends-and-family beta starts. It needs 12
 people with Android phones, which may be more than the beta has.
