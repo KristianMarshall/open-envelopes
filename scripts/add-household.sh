@@ -3,7 +3,7 @@
 #
 #   scripts/add-household.sh <name> <port>     e.g. add-household.sh smith 3101
 #
-# Makes its own database and user on the shared MariaDB, writes the variables
+# Makes its own database and user on the households' MariaDB, writes the variables
 # for its Portainer stack (docker-compose-server.yml) to households/<name>.env,
 # and prints its setup link. It starts nothing: the stack and the subdomain are
 # made by hand. Run it anywhere with Docker that reaches the MariaDB; the

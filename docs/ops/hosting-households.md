@@ -3,16 +3,29 @@
 **Status: ready for the first household; not yet tried on the real server.** The friends-and-family beta of [monetization.md](../plans/monetization.md) (phase 3).
 
 Each household gets a stack of its own (`budget-<name>`, from
-`docker-compose-server.yml`, like dev and prod), with its own database and user
-on the shared MariaDB, at `https://<name>.openenvelopes.ca`.
+`docker-compose-server.yml`, like dev and prod), with its own database and
+user, at `https://<name>.openenvelopes.ca`.
+
+**Kept apart from prod** (decided 2026-12-21), which holds our own budget:
+
+- **Households run the `release` branch.** `master` stays prod's own, and a push
+  to `release` redeploys nothing by itself.
+- **They have a MariaDB of their own** (`docker-compose-households-db.yml`).
+- **Still shared:** the server, SWAG and the internet connection.
 
 ## Once
 
-1. **Settings:** copy `households/server.env.example` to
+1. **The households' MariaDB:** in Portainer, a Git stack named
+   `households-db`, reference `refs/heads/release`, compose path
+   `docker-compose-households-db.yml`, with `MARIADB_ROOT_PASSWORD` (a long
+   random one, kept in your password manager) and, if 3307 is taken, `DB_PORT`.
+   Don't forward the port in the router. Its data is in the stack's
+   `mysql_data` volume: removing that volume deletes every household's budget.
+2. **Settings:** copy `households/server.env.example` to
    `households/server.env` and fill it in. Git ignores it.
-2. **Backups folder:** make the folder you set as `BACKUP_ROOT` on the server.
+3. **Backups folder:** make the folder you set as `BACKUP_ROOT` on the server.
    Docker makes each household's folder in it, owned by root.
-3. **DNS and certificate:** `*.openenvelopes.ca` has to reach the server, and
+4. **DNS and certificate:** `*.openenvelopes.ca` has to reach the server, and
    SWAG's certificate has to cover it. SWAG gets a wildcard certificate only
    with `VALIDATION=dns` (and a `DNSPLUGIN`): add `*.openenvelopes.ca` to
    `EXTRA_DOMAINS`. With `VALIDATION=http`, add each household's full name
@@ -29,13 +42,13 @@ on the shared MariaDB, at `https://<name>.openenvelopes.ca`.
 
    The name becomes the web address. The port must be free on the server; the
    script only knows the ports of the households in `households/`. It asks for
-   the MariaDB admin password, writes `households/smith.env` and prints the
+   the households' MariaDB root password, writes `households/smith.env` and prints the
    setup link. It never changes a household that exists.
 
 2. **Portainer:** Stacks > Add stack.
    - Name: `budget-smith`
    - Git Repository, with the same repository and sign-in as the prod stack
-   - Repository reference: `refs/heads/master`
+   - Repository reference: `refs/heads/release`
    - Compose path: `docker-compose-server.yml`
    - Environment variables: Load variables from .env file, `households/smith.env`
 
@@ -67,7 +80,12 @@ on the shared MariaDB, at `https://<name>.openenvelopes.ca`.
    }
    ```
 
-   Then `docker exec swag nginx -t` and `docker exec swag nginx -s reload`.
+   Then test it, and reload only if the test passes, since SWAG also serves
+   prod:
+
+   ```bash
+   docker exec swag nginx -t && docker exec swag nginx -s reload
+   ```
 
 4. **Check** that `https://smith.openenvelopes.ca` asks for a setup code. Don't
    register: the first person to do so owns the budget.
@@ -82,8 +100,10 @@ Keep `households/smith.env` private. Portainer has the same values.
 
 ## Update the households
 
-A push to `master` redeploys prod only. Once prod runs well, use Pull and
-redeploy on each `budget-` stack.
+1. Try the version on the dev site.
+2. Merge `dev` into `release` and push it.
+3. Use Pull and redeploy on your own test household's stack first, then on each
+   other `budget-` stack.
 
 ## Remove a household
 
@@ -92,7 +112,7 @@ Backups), which restores into a self-hosted install.
 
 1. Portainer: remove the stack `budget-smith` and its `status` volume.
 2. SWAG: delete its conf and reload.
-3. MariaDB, as the admin, checking the name twice:
+3. The households' MariaDB, as root, checking the name twice:
 
    ```sql
    DROP DATABASE budget_smith;
