@@ -9,6 +9,7 @@ import { Avatar, Box, Button, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { fetchWrapper } from "../../utils/api";
+import { STORE_APP_SIGN_IN, inStoreApp } from "../../utils/storeApp";
 import { isUnreachable } from "../../utils/unreachable";
 import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
 import SignInForm from "./SignInForm";
@@ -119,7 +120,13 @@ export default function Login({ open = true, setOpen }) {
             <Typography component="h1" variant="h5">
               Sign in to Envelope Budget
             </Typography>
-            <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
+            {inStoreApp() ? (
+              <Button variant="contained" size="large" href={STORE_APP_SIGN_IN}>
+                Sign in with your browser
+              </Button>
+            ) : (
+              <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
+            )}
           </Stack>
         )}
       </Box>

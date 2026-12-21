@@ -88,6 +88,11 @@ never sees them, and deletes the folder 30 days later.
 - **Google's web page.** It belongs on openenvelopes.ca, in the site's own
   repository: how to delete from a browser, and an address to write to. It must
   be live before the Play listing is submitted.
+- **A button in the store app.** Passkeys don't work in its web view
+  ([app stores](../plans/app-stores.md)), so there the page says to open the
+  budget in the phone's browser. Before the stores' review the app should open
+  this page in its browser window itself, as it does for signing in: both
+  stores want deletion to start in the app.
 - The privacy policy, and removing a hosted household's stack after its budget
   is deleted.
 

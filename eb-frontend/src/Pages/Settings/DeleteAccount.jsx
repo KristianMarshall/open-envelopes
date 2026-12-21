@@ -3,7 +3,8 @@
 // signed-in user's account goes; the last person's takes the whole budget
 // with it, so the dialog says which it is before asking for a passkey. The
 // server refuses when that changed meanwhile (someone joined or left).
-// Afterwards the app starts over at the sign-in screen. Not undoable.
+// Afterwards the app starts over at the sign-in screen. Passkeys don't work in
+// the store app's web view, which says to use the browser. Not undoable.
 import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@mui/material";
 import { deleteInstallCopies, heldCopies, copiesSupported } from "../../Backups/deviceCopies";
 import { routes } from "../../Routes/routes";
+import { inStoreApp } from "../../utils/storeApp";
 import { confirmWithPasskey, signalAcceptedPasskeys } from "../Login/passkeyCeremonies";
 import { passkeyErrorText } from "../Login/passkeyErrorText";
 import { forgetSignInName } from "../Login/lastSignInName";
@@ -64,11 +66,18 @@ export function DeleteAccount({ isLastUser }) {
           ? "You are the only one here, so deleting your account deletes the whole budget too."
           : "The budget stays with the rest of your household."}
       </Typography>
-      <Box>
-        <Button color="error" variant="outlined" onClick={() => setOpen(true)}>
-          Delete my account
-        </Button>
-      </Box>
+      {inStoreApp() ? (
+        <Typography>
+          This needs your passkey, which works only in your phone's browser. Open{" "}
+          {window.location.host} there, then Settings &gt; Users and passkeys.
+        </Typography>
+      ) : (
+        <Box>
+          <Button color="error" variant="outlined" onClick={() => setOpen(true)}>
+            Delete my account
+          </Button>
+        </Box>
+      )}
 
       <Dialog open={open} onClose={() => !busy && setOpen(false)}>
         <DialogTitle>{isLastUser ? "Delete your account and the whole budget?" : "Delete your account?"}</DialogTitle>

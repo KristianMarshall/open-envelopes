@@ -13,6 +13,7 @@ const {
   MYSQL_PASSWORD,
   MYSQL_DATABASE,
   STATUS_DIR,
+  STORAGE_STATE,
   TEST_NOW,
   TEST_SETUP_CODE,
   TEST_USER_EMAIL,
@@ -85,6 +86,18 @@ test.describe("deleting your account", { tag: ["@settings", "@login"] }, () => {
     expect(sql("SELECT COUNT(*) FROM assistantMemory WHERE memoryText IN ('shared note', 'own note')")).toBe("0");
     expect(sql("SELECT COUNT(*) FROM transaction")).toBe(transactions);
     expect((await page.request.get(`${API}/user`)).ok()).toBe(true);
+  });
+
+  test("the store app, where passkeys don't work, says to use the browser", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: STORAGE_STATE, userAgent: "Mozilla/5.0 OpenEnvelopesApp" });
+    try {
+      const page = await context.newPage();
+      await page.goto("/settings/users");
+      await expect(page.getByText("works only in your phone's browser")).toBeVisible();
+      await expect(deleteButton(page)).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
   });
 
   test("another person's passkey doesn't confirm it", async ({ page, browser }) => {
