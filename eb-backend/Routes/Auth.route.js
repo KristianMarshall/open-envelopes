@@ -11,6 +11,7 @@ const { text } = require("../utils/pickColumns");
 const { transactionWrapper } = require("../db/db");
 const { userTable, passkeyTable, passkeyLinkTable } = require("../db/queries");
 const passkeys = require("../Services/passkey.service");
+const appSignIn = require("../Services/appSignIn.service");
 const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
 const { setupCodeMatches } = require("../utils/setupCode");
 const { closeUserStreams } = require("./Events.route");
@@ -24,7 +25,7 @@ const LINK = "pendingPasskeyLink";
 // When set, the first account's registration needs it (utils/setupCode.js)
 const SETUP_CODE = process.env.SETUP_CODE || null;
 
-router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/link"], authRateLimiter);
+router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/link", "/api/app-sign-in"], authRateLimiter);
 
 /** The email or username a form sent: trimmed text; 400 when empty */
 function userEmailFrom(body) {
@@ -241,6 +242,28 @@ router.post(
     }
     await passkeys.signInSession(req, user, passkeyID);
     res.json({ success: true, userEmail: user.userEmail });
+  }),
+);
+
+// --- The store app's sign-in (trial) -------------------------------------
+// The browser, just signed in, gets a code for the app; the app's web view
+// trades it for a session of its own (Services/appSignIn.service.js).
+
+router.post("/api/app-sign-in/code", (req, res) => {
+  if (!req.isAuthenticated()) throw new ApiError(401, "Sign in first.");
+  const { userID } = req.user;
+  const { passkeyID } = req.session;
+  res.json({ code: appSignIn.createCode(req.body?.challenge, { userID, passkeyID }) });
+});
+
+router.post(
+  "/api/app-sign-in/session",
+  asyncHandler(async (req, res) => {
+    const { userID, passkeyID } = appSignIn.takeCode(req.body?.code, req.body?.verifier);
+    const [user] = await userTable.getUser(userID);
+    if (!user) throw new ApiError(400, "This account was removed.");
+    await passkeys.signInSession(req, user, passkeyID);
+    res.json({ success: true });
   }),
 );
 

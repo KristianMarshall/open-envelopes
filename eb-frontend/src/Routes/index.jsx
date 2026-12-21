@@ -35,6 +35,15 @@ export const mainRoutes = [
     },
   },
   {
+    path: routes.appSignIn,
+    errorElement: <Error root />,
+    HydrateFallback: LoadingSpinner,
+    async lazy() {
+      const module = await import("../Pages/AppSignIn");
+      return { Component: module.default };
+    },
+  },
+  {
     path: routes.root,
     id: routeIds.main,
     element: <MainLayout />,
