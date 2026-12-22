@@ -427,14 +427,22 @@ test("hovering a pending row shades it and keeps its orange, in either position"
   await expect(pending).toHaveClass(/\bstripe\b/);
   await expectHoverShades();
 
-  // A new row goes on top (green), which makes the pending row the second
-  await page.getByRole("button", { name: "add row" }).click();
-  const added = page.locator(".MuiDataGrid-row--editing");
-  await expect(added).toHaveClass(/\btint-success\b/);
-  expect((await layers(added)).tint).toBe("rgba(46, 125, 50, 0.2)");
+  // The last of four, oldest first, so not striped
+  await page.getByRole("textbox", { name: "Search transactions" }).fill("Lakeside");
+  await expect(page.getByText(/of 4$/)).toBeVisible();
+  await page.getByRole("columnheader", { name: "Date" }).click();
+  await expect(page.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "ascending");
   await expect(pending).not.toHaveClass(/\bstripe\b/);
   await expectHoverShades();
 
+  // A new row is green, over an opaque background: the table scrolls under it
+  await page.getByRole("button", { name: "add row" }).click();
+  const added = page.locator(".MuiDataGrid-row--editing");
+  await expect(added).toHaveClass(/\btint-success\b/);
+  expect(await layers(added)).toMatchObject({
+    tint: "rgb(255, 255, 255)",
+    shade: expect.stringContaining("rgba(46, 125, 50, 0.2)"),
+  });
   await page.keyboard.press("Escape");
   await expect(added).toHaveCount(0);
 });
@@ -892,7 +900,8 @@ test("undoing an added transaction deletes it and redoing creates it again", { t
   const created = waitForApi(page, "POST", "transaction");
   await saveRowByClickingAway(page);
   await created;
-  await expect(page.getByText(/of 36$/)).toBeVisible();
+  // The footer counts the table's own rows, not the ones held at its top
+  await expect(page.getByText("Just added · 1")).toBeVisible();
   const added = page.getByRole("row", { name: /Undo me/ });
   await expect(added).toHaveCount(1);
 
@@ -900,7 +909,6 @@ test("undoing an added transaction deletes it and redoing creates it again", { t
   await expect(page.getByText(/of 35$/)).toBeVisible();
   await expect(added).toHaveCount(0);
   await undoRedo(page, "Redo", "POST");
-  await expect(page.getByText(/of 36$/)).toBeVisible();
   await expect(added).toHaveCount(1);
   await page.reload();
   await expect(page.getByText(/of 36$/)).toBeVisible();
@@ -1114,30 +1122,6 @@ test.describe("deleting selected transactions", { tag: "@transactions" }, () => 
     const visible = await dataRows(page).count();
     expect(visible).toBeLessThan(34);
     await expect(deleteSelected(page, visible)).toBeVisible();
-  });
-
-  test("an unsaved new row in the selection is just dropped", async ({ page }) => {
-    await openTransactions(page, 34);
-    await page.getByRole("button", { name: "add row" }).click();
-    await expect(page.getByText(/of 35$/)).toBeVisible();
-    // The new row is first; select it and two saved rows
-    const rows = dataRows(page);
-    await rows.nth(0).getByRole("checkbox", { name: "Select row" }).check();
-    const ids = [];
-    for (const i of [1, 2]) {
-      ids.push(Number(await rows.nth(i).getAttribute("data-id")));
-      await rows.nth(i).getByRole("checkbox", { name: "Select row" }).check();
-    }
-    await deleteSelected(page, 3).click();
-    const request = deleteRequest(page);
-    await confirmDelete(page);
-    expect((await request).postDataJSON()).toEqual({ ids });
-    await expect(page.getByText(/of 32$/)).toBeVisible();
-
-    // Undo brings back the two saved rows only
-    await undoRedo(page, "Undo", "POST");
-    await expect(page.getByText(/of 34$/)).toBeVisible();
-    for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
   });
 
   test("Delete and Backspace on a cell open the dialog for the selection", async ({ page }) => {
@@ -1645,21 +1629,15 @@ test.describe("bulk editing with the fill handle and paste", { tag: "@transactio
       await expect(undoButton(page)).toBeDisabled();
     });
 
-    test("a new row that isn't saved yet is skipped, with a message", async ({ page }) => {
+    test("a paste onto a row held at the top of the table is refused with a message", async ({ page }) => {
       await openTransactions(page, 34);
       const patches = onPatches(page);
-      await page.getByRole("button", { name: "add row" }).click();
-      await expect(page.getByText(/of 35$/)).toBeVisible();
-      const [newRow, second] = await rowIds(page);
-      expect(newRow).toBeLessThanOrEqual(0);
-      // The new row stays in edit mode (Escape would remove it)
-      await selectRange(page, second, newRow, "transactionMemo");
-      await paste(page, "for all");
-      await expect(alertOf(page)).toContainText("not saved");
-      await page.waitForTimeout(300);
-      expect(patches.map((p) => p.transactionID)).toEqual([second]);
-      await stepRecorded(page);
-      await undoRedo(page, "Undo");
+      await page.getByRole("button", { name: /1 pending/ }).click();
+      await expect(page.getByText(/of 33$/)).toBeVisible();
+      await cell(page, 31, "transactionMemo").click();
+      await paste(page, "pasted at the top");
+      await expect(alertOf(page)).toContainText("doesn't take a paste");
+      expect(patches).toEqual([]);
     });
 
     test("checked rows don't take a paste: it is refused with a message", async ({ page }) => {
@@ -9108,5 +9086,241 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     expect(await balances(page)).toMatchObject({ count: 5, account: 1485, start: 1000 });
     await undoRedo(page, "Undo", "POST");
     expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+  });
+});
+
+// Just added and pending transactions are held at the top of the table
+// (Pages/Transactions/useTopRows.js), whatever its page, sort or search is.
+test.describe("the top of the Transactions table", { tag: "@transactions" }, () => {
+  // Pinned rows are outside the table's own rows
+  const topRows = (page) => page.locator(".MuiDataGrid-pinnedRows--top [role=row]");
+  const topRow = (page, id) => page.locator(`.MuiDataGrid-pinnedRows--top [role="row"][data-id="${id}"]`);
+  const tableRow = (page, id) => page.locator(`.MuiDataGrid-virtualScrollerRenderZone [role="row"][data-id="${id}"]`);
+  const pendingLine = (page) => page.getByRole("button", { name: /\d+ pending/ });
+  const stored = async (page) => (await page.request.get("/api/transaction")).json();
+  const open = async (page) => {
+    await page.goto("/transactions");
+    await expect(page.getByRole("button", { name: "add row" })).toBeVisible();
+    await expect(tableRow(page, 31)).toBeVisible();
+  };
+  // Made over the API: a transaction for one test, removed after it
+  const made = [];
+  const make = async (page, values) => {
+    const response = await page.request.post("/api/transaction", {
+      data: { transactionAmt: -20, categoryID: 6, accountID: 1, vendorID: 2, transactionPending: 0, ...values },
+    });
+    const { insertId } = await response.json();
+    made.push(insertId);
+    return insertId;
+  };
+  test.afterEach(async ({ page }) => {
+    for (const row of await stored(page))
+      if (made.includes(row.transactionID) || row.transactionMemo === "Top row")
+        await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+    made.length = 0;
+  });
+
+  // Fills in the row being added, dated long before the page's own rows
+  const fillNewRow = async (page) => {
+    const editing = page.locator(".MuiDataGrid-row--editing");
+    await expect(editing).toHaveCount(1);
+    await expect(editing).toBeInViewport();
+    const field = (name) => editing.locator(`[data-field="${name}"]`);
+    await field("transactionAmt").getByRole("textbox").fill("-12.34");
+    await field("categoryID").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Dining Out", exact: true }).click();
+    await field("accountID").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Chequing", exact: true }).click();
+    await field("transactionMemo").getByRole("textbox").fill("Top row");
+    const day = field("transactionDate").getByRole("spinbutton", { name: "Day" });
+    await day.click();
+    await page.keyboard.type("02");
+    const saved = waitForApi(page, "POST", "transaction");
+    await page.waitForTimeout(500); // the text editor debounces input
+    await page.keyboard.press("Enter");
+    await saved;
+  };
+
+  test("a new transaction stays at the top on another page, sorted or searching, until Done", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Go to next page" }).click();
+    await page.getByRole("columnheader", { name: "Amount" }).click();
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("rent");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "add row" }).click();
+    await fillNewRow(page);
+    await expect(page.getByText("Just added · 1")).toBeVisible();
+    await expect(topRows(page)).toHaveCount(1);
+    await expect(topRows(page)).toContainText("Dec 02, 2022");
+    await expect(topRows(page)).toContainText("-$12.34");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Clear transaction search" }).click();
+    await page.getByRole("button", { name: "Reset view" }).click();
+    await expect(topRows(page)).toHaveCount(1);
+    await page.getByRole("button", { name: "Done with just added" }).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(page.getByText("Just added")).toHaveCount(0);
+    // Its own place: below Dec 3's shop, above Dec 1's rent
+    const placed = page.locator(".MuiDataGrid-virtualScrollerRenderZone [role=row]").filter({ hasText: "Top row" });
+    await expect(placed).toHaveCount(1);
+    const dates = await page
+      .locator('.MuiDataGrid-virtualScrollerRenderZone [role=row] [data-field="transactionDate"]')
+      .allTextContents();
+    const index = dates.findIndex((date) => date.includes("Dec 02,"));
+    expect(dates[index - 1]).toContain("Dec 03,");
+    expect(dates[index + 1]).toContain("Dec 01,");
+  });
+
+  test("undo and redo take a just added transaction away and bring it back to the top", async ({ page }) => {
+    await open(page);
+    const before = (await stored(page)).length;
+    await page.getByRole("button", { name: "add row" }).click();
+    await fillNewRow(page);
+    await expect(topRows(page)).toHaveCount(1);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(topRows(page)).toHaveCount(0);
+    expect(await stored(page)).toHaveLength(before);
+    await undoRedo(page, "Redo", "POST");
+    await expect(topRows(page)).toHaveCount(1);
+    await expect(topRows(page)).toContainText("Top row");
+
+    // Deleting it from the top, and back
+    await topRows(page).getByRole("button", { name: "more" }).click();
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await deleted;
+    await expect(topRows(page)).toHaveCount(0);
+    await undoRedo(page, "Undo", "POST");
+    await expect(topRows(page)).toHaveCount(1);
+  });
+
+  test("Escape removes a new row from the top while a search is on", async ({ page }) => {
+    await open(page);
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("rent");
+    await page.getByRole("button", { name: "add row" }).click();
+    await expect(topRows(page)).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(page.getByText("Just added")).toHaveCount(0);
+  });
+
+  test("the pending line opens the oldest first, and clearing one puts it back in its place", async ({ page }) => {
+    await open(page);
+    const old = await make(page, { transactionDate: "2022-11-20", transactionPending: 1 });
+    await expect(pendingLine(page)).toHaveText("2 pending · -$62.18 · oldest 30 days");
+    await expect(pendingLine(page)).toHaveAttribute("aria-expanded", "false");
+    // Folded, a pending row is where its date puts it
+    await expect(tableRow(page, 31)).toBeVisible();
+
+    await pendingLine(page).click();
+    await expect(pendingLine(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(topRows(page)).toHaveCount(2);
+    await expect(topRows(page).first()).toHaveAttribute("data-id", String(old));
+    await expect(tableRow(page, 31)).toHaveCount(0);
+
+    const cleared = waitForApi(page, "PATCH", "transaction");
+    await topRow(page, old).getByRole("button", { name: "Mark cleared" }).click();
+    await cleared;
+    await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
+    await expect(topRows(page)).toHaveCount(1);
+    expect((await stored(page)).find((row) => row.transactionID === old).transactionPending).toBe(0);
+
+    await undoRedo(page, "Undo");
+    await expect(topRow(page, old)).toBeVisible();
+
+    // A search is answered by the table alone
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("Pending card");
+    await expect(tableRow(page, 31)).toBeVisible();
+    await expect(topRows(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear transaction search" }).click();
+    await expect(topRows(page)).toHaveCount(2);
+
+    await pendingLine(page).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(tableRow(page, 31)).toBeVisible();
+  });
+
+  test("another session's edit and delete reach a row at the top", async ({ page }) => {
+    await open(page);
+    const old = await make(page, { transactionDate: "2022-12-10", transactionPending: 1 });
+    await pendingLine(page).click();
+    await expect(topRow(page, old)).toContainText("-$20.00");
+    await page.request.patch("/api/transaction", {
+      data: { ...(await stored(page)).find((row) => row.transactionID === old), transactionAmt: -21 },
+    });
+    await expect(topRow(page, old)).toContainText("-$21.00");
+    await page.request.delete("/api/transaction", { data: { id: old } });
+    await expect(topRow(page, old)).toHaveCount(0);
+    await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
+  });
+
+  test("more pending ones than fit have pages, and none is hidden", async ({ page }) => {
+    await open(page);
+    for (let day = 1; day <= 6; day++)
+      await make(page, { transactionDate: `2022-12-0${day}`, transactionPending: 1 });
+    await expect(pendingLine(page)).toContainText("7 pending");
+    await pendingLine(page).click();
+    await expect(page.getByText("1–5 of 7")).toBeVisible();
+    await expect(topRows(page)).toHaveCount(5);
+    // The newest isn't on this page of the section, so it is in the table
+    await expect(tableRow(page, 31)).toBeVisible();
+    await page.getByRole("button", { name: "Next pending" }).click();
+    await expect(page.getByText("6–7 of 7")).toBeVisible();
+    await expect(topRow(page, 31)).toBeVisible();
+    await expect(tableRow(page, 31)).toHaveCount(0);
+  });
+
+  test("grouping the table puts the rows at the top back, so its groups are whole", async ({ page }) => {
+    await open(page);
+    await pendingLine(page).click();
+    await expect(topRow(page, 31)).toBeVisible();
+    await page.getByRole("columnheader", { name: "Envelope" }).hover();
+    await page.getByRole("columnheader", { name: "Envelope" }).getByRole("button", { name: /menu/i }).click();
+    await page.getByRole("menuitem", { name: "Group by Envelope" }).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(pendingLine(page)).toHaveCount(0);
+    const count = (await stored(page)).filter((row) => row.categoryID === 6).length;
+    await expect(page.getByText(`Dining Out (${count})`)).toBeVisible();
+    await page.getByRole("button", { name: "Reset view" }).click();
+    await expect(topRow(page, 31)).toBeVisible();
+  });
+
+  test.describe("on a phone", () => {
+    const { DEVICES } = require("../support/devices.cjs");
+    const cover = DEVICES.find((device) => device.name === "cover");
+    test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+    test("a new transaction is the first card, and a pending card is marked cleared with one tap", async ({ page }) => {
+      await open(page);
+      await page.getByRole("button", { name: "add row" }).tap();
+      const dialog = page.getByRole("dialog", { name: "Add transaction" });
+      await dialog.getByRole("textbox", { name: "Amount" }).fill("-12.34");
+      await dialog.getByRole("combobox", { name: "Envelope" }).tap();
+      await page.getByRole("option", { name: "Dining Out", exact: true }).tap();
+      await dialog.getByRole("combobox", { name: "Account" }).tap();
+      await page.getByRole("option", { name: "Chequing", exact: true }).tap();
+      await dialog.getByRole("textbox", { name: "Memo" }).fill("Top row");
+      await dialog.getByRole("switch", { name: "Pending" }).check();
+      const saved = waitForApi(page, "POST", "transaction");
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      const { insertId: transactionID } = await (await saved).json();
+      await expect(topRow(page, transactionID)).toContainText("Top row");
+      await expect(page.getByText("Just added · 1")).toBeVisible();
+      // Not in the pending line until it leaves Just added
+      await expect(pendingLine(page)).toContainText("1 pending");
+      await page.getByRole("button", { name: "Done with just added" }).tap();
+      await expect(pendingLine(page)).toContainText("2 pending");
+
+      await pendingLine(page).tap();
+      await expect(topRows(page)).toHaveCount(2);
+      const cleared = waitForApi(page, "PATCH", "transaction");
+      await topRow(page, transactionID).getByRole("button", { name: "Mark cleared" }).tap();
+      await cleared;
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(topRows(page)).toHaveCount(1);
+      await expect(tableRow(page, transactionID)).not.toContainText("Pending");
+    });
   });
 });

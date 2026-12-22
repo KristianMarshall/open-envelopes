@@ -41,7 +41,8 @@ const vendorGroup = (option) => {
  * `row` is the transaction to edit, or null for a new one. The dialog saves
  * through `saveRow` (the page's save), updates the grid with `updateRows`,
  * records the undo step and calls `onChange` once (balances). `deleteRow(row)`
- * is the page's own delete.
+ * is the page's own delete; `onAdded(gridRowID)` runs once a new one is in the
+ * grid.
  */
 export default function TransactionEditDialog({
   row,
@@ -49,6 +50,7 @@ export default function TransactionEditDialog({
   history,
   saveRow,
   deleteRow,
+  onAdded,
   onChange,
   onClose,
 }) {
@@ -145,6 +147,7 @@ export default function TransactionEditDialog({
         newRow: false,
       };
       apiRef.current.updateRows([gridRow]);
+      onAdded(gridRow.gridRowID);
       history.recordSave(gridRow, { newRow: true });
     } else {
       const updated = { ...row, ...values };

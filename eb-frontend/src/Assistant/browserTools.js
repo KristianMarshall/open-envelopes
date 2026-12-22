@@ -143,7 +143,10 @@ const readScreen = (page) => {
   if (!open) return describeScreen(page, null);
   const { name, apiRef } = open;
   const columns = gridVisibleColumnDefinitionsSelector(apiRef);
-  const rows = gridPaginatedVisibleSortedGridRowEntriesSelector(apiRef).map(({ id }) => {
+  // Rows held at the top (Transactions: just added, pending) come before the page's
+  const top = apiRef.current.state.rows.additionalRowGroups?.pinnedRows?.top ?? [];
+  const paged = gridPaginatedVisibleSortedGridRowEntriesSelector(apiRef);
+  const rows = [...top, ...paged].map(({ id }) => {
     const row = apiRef.current.getRow(id);
     const node = apiRef.current.getRowNode(id);
     return {
@@ -166,9 +169,11 @@ const readScreen = (page) => {
     sortModel: gridSortModelSelector(apiRef),
     rowGrouping: gridRowGroupingSanitizedModelSelector(apiRef),
     aggregation: gridAggregationModelSelector(apiRef),
-    matchingRows: gridFilteredSortedRowEntriesSelector(apiRef).filter(
-      ({ id }) => apiRef.current.getRowNode(id)?.type === "leaf",
-    ).length,
+    matchingRows:
+      top.length +
+      gridFilteredSortedRowEntriesSelector(apiRef).filter(
+        ({ id }) => apiRef.current.getRowNode(id)?.type === "leaf",
+      ).length,
     columns,
     rows,
   });

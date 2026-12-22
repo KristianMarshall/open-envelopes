@@ -44,9 +44,10 @@ export const rowClassName = (index, tint) => {
   return classes.join(" ");
 };
 
-// The styles for the grid's root. Only the rows of the grid's body: the
-// pinned rows (the Portfolio's total) keep MUI's own opaque background, since
-// rows scroll behind them. Rows being edited keep MUI's edit background on
+// The styles for the grid's root. The shades are for the rows of the grid's
+// body: the pinned rows (the Portfolio's total, Transactions' just added) keep
+// MUI's own opaque background, since rows scroll behind them, with their tint
+// over it. Rows being edited keep MUI's edit background on
 // their cells, with the tint and shade around them.
 export const rowColourStyles = (theme) => {
   const row = `& .${gridClasses.virtualScrollerRenderZone} .${gridClasses.row}`;
@@ -68,6 +69,27 @@ export const rowColourStyles = (theme) => {
       tint(theme),
     ]),
   );
+  // A pinned row, and a pinned column's cell in any row, is opaque: the same
+  // layers go over MUI's background
+  const layers =
+    "linear-gradient(var(--row-shade, transparent), var(--row-shade, transparent)), " +
+    "linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent))";
+  const pinnedRow = `& .${gridClasses.pinnedRows} .${gridClasses.row}`;
+  const pinnedCells = [
+    gridClasses["cell--pinnedLeft"],
+    gridClasses["cell--pinnedRight"],
+  ]
+    .map((cell) => `& .${gridClasses.row} .${cell}`)
+    .join(", ");
+  const pinnedStyles = {
+    ...Object.fromEntries(
+      Object.entries(ROW_TINTS).map(([name, tint]) => [
+        `${pinnedRow}.tint-${name}`,
+        { ...tint(theme), backgroundImage: layers },
+      ]),
+    ),
+    [pinnedCells]: { backgroundImage: layers },
+  };
   return {
     // The defaults only here, the least specific rule, so every rule below
     // overrides them
@@ -101,5 +123,6 @@ export const rowColourStyles = (theme) => {
       },
     },
     ...tints,
+    ...pinnedStyles,
   };
 };

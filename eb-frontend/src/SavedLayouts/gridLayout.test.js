@@ -209,7 +209,7 @@ describe("the changes to store", () => {
     );
   });
 
-  test("withPinned leaves out MUI's columns, and an empty model", () => {
+  test("withPinned leaves out MUI's columns, and keeps an empty model", () => {
     expect(
       withPinned(null, { left: ["__formula_row_number__", "date"] }),
     ).toEqual({ pinned: { left: ["date"], right: [] } });
@@ -218,6 +218,7 @@ describe("the changes to store", () => {
         { pinned: { left: ["date"], right: [] } },
         { left: ["__formula_row_number__"] },
       ),
-    ).toEqual({});
+      // so unpinning a column the page pins by default is remembered
+    ).toEqual({ pinned: { left: [], right: [] } });
   });
 });
