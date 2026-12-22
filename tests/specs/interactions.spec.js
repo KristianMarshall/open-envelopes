@@ -7255,8 +7255,12 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   await expect(page.getByText(/It can still fetch the newest market prices/)).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
+  const callbackParams = new URL(page.url()).searchParams;
+  // Closed only once the page has left it: a browser may still ask it for
+  // /favicon.ico, and a refused request is a console error
+  await page.goto("/settings/connected-apps");
   callbackServer.close();
-  await transport.finishAuth(new URL(page.url()).searchParams);
+  await transport.finishAuth(callbackParams);
 
   // Its token carries budget:read, not budget:write
   expect(jwtScopes(store.tokens.access_token)).toContain("budget:read");

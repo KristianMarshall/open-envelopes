@@ -307,6 +307,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasAccount: true,
       // Chequing, Savings, Cash and Old Credit Card (hidden, not ended)
       budgetAccounts: 4,
+      budgetedEnvelopes: 6,
       hasBalance: true,
       hasEnvelopes: true,
       hasBudgets: true,
