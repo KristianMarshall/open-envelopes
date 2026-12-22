@@ -44,10 +44,12 @@ same total; the envelopes only say what the money is *for*.
    account, your pay, an envelope, a transaction, tapping Got Paid) it says
    **Your turn** and waits, then moves on by itself once it's saved (**Skip
    this bit** moves on without it). **Next** and **Back** move between the
-   stops; **Close**, or Escape, stops the tour. Any step can be toured again, done or
-   not. A tour closes the checklist and hides its button while it runs; when
-   the tour ends, however it ended, the checklist opens again with the next
-   step open. Close the checklist with its **×**; the button opens it again.
+   stops. The **×**, or Escape, pauses the tour, and **Resume tour** in the
+   bottom-right corner carries on where you were. While a tour runs, that
+   button shows how far along you are ("Tour · 3 of 9"); its list jumps to
+   another part of the tour or ends it with **End tour**. Any step can be
+   toured again, done or not. When the tour ends, the checklist opens again
+   with the next step open. Close the checklist with its **×**; the button opens it again.
    **Hide this** puts it away for you, on every device, after asking
    (Settings › Display and updates has **Show it again**). Each person in the
    household hides it for themselves.
@@ -56,7 +58,8 @@ same total; the envelopes only say what the money is *for*.
    **optional steps** that people usually take next: make it yours (pick your
    colours), install the app, track your net worth, track your investments,
    invite someone, and, on an install that updates itself, turn on automatic
-   updates. The button then reads "Optional steps · 1 of 5". Do them in any
+   updates. The five setup steps fold into **Setup steps**; open it to tour any
+   of them again. The button then reads "Optional steps · 1 of 5". Do them in any
    order. Each step's circle is a checkbox: tick it to cross the step off
    when you're not interested (hover it to see; the title gets a line through
    it), and tick it again to bring the step back. A step that is really done
@@ -416,13 +419,15 @@ System (follows the device), and **Row density** the height of the rows in
 every table, both on this device only, as is **Hide amounts** (see Hiding
 amounts, above). **Colours** are saved to your
 account, so they follow you to every device and each person in the household
-has their own: an **Accent** (green to start with; six swatches, or a **Custom colour**, which has
-to be dark enough to read as text on white), **Side panels** (neutral, or
+has their own: an **Accent** (green to start with; pick a
+swatch, or mix **Your own colour** with the **Hue** and **Depth** sliders; a
+colour too light to read is adjusted a little), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
 accent). The app changes as you choose; **Reset colours** puts back the
 green. Money stays green and red whatever you choose. Tables and charts remember what you changed (a column's
 width, order, whether it's hidden or pinned; a chart's switches such as its
-legend), per device, so the Fold's two screens don't overwrite each other.
+legend), per device, so your phone and your computer
+each keep their own.
 Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
 selected**. **Updates** turns the check for new versions on or off (the
@@ -514,8 +519,8 @@ and it gives them their own account, sharing the budget with you. Someone
 who lost their passkey gets a
 **Reset link** (it works once, for an hour); using it replaces their old
 passkeys and signs them out elsewhere. **Remove** takes someone out of the
-household; the budget itself doesn't change. **Your passkeys**, at the end
-of the page, lists your own: add one for another device or a security key,
+household; the budget itself doesn't change. **Your passkeys**, further down the
+page, lists your own: add one for another device or a security key,
 give them names, and remove one you no longer use (not your only one);
 devices that signed in with a removed passkey are signed out. None of this
 can be undone.
