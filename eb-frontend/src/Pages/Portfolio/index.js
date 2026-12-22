@@ -3,7 +3,6 @@ import { fetchWrapper } from "../../utils/api";
 import { onlyViewChanged } from "./portfolioData";
 
 export { default } from "./Portfolio";
-export { default as PortfolioLoading } from "./PortfolioLoading";
 
 // The page's snapshot, as of the user's own date (the server runs in UTC):
 // accounts with their totals, securities, activities, holdings, value

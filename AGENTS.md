@@ -356,7 +356,7 @@ const response = await fetchWrapper({
 
 - Functional components with hooks only (no class components)
 - `useState` for local state, `useLoaderData` for route data
-- Routing is React Router 8 data mode: import hooks and components from `react-router` (`react-router-dom` no longer exists) and `RouterProvider` from `react-router/dom`; top-level routes set `HydrateFallback` for the initial load
+- Routing is React Router 8 data mode: import hooks and components from `react-router` (`react-router-dom` no longer exists) and `RouterProvider` from `react-router/dom`; top-level routes set `HydrateFallback` for the initial load, and every route with a `lazy` needs one of its own, or a page whose code fails to load is blank instead of showing its `errorElement`
 - `useEffect` for side effects (include dependency array)
 - `useRef` for DataGrid API refs and non-rendering values
 - Minimal `StateContext` for global UI state only; read it with React 19's `use(StateContext)` and render `<StateContext value={...}>` as the provider
@@ -381,7 +381,7 @@ const response = await fetchWrapper({
 ### DataGrid
 
 - Current UI dependencies are Material UI 9.5.0 and MUI X 9.17.0 (confirm `package.json` and `yarn.lock` before applying version-specific guidance). All `@mui/x-*` packages must resolve to the same version (check `yarn why @mui/x-internals`); two copies of the grid break its context, so bump them together.
-- **Staying on these versions (decided 2026-12-02):** leave the Material UI and MUI X packages and the license import (`src/MuiX/license.js` imports `LicenseInfo` from `@mui/x-license-pro` 6.10.2) as they are unless the user asks for a change; don't bump them as part of dependency or security clean-ups. The old license package is deprecated (renamed `@mui/x-license` in v7) and Dependabot flags it, but it keeps the key in the same global (`__MUI_LICENSE_INFO__`) that v9's `@mui/x-license` reads, so the key works; that alert is accepted.
+- **Staying on these versions (decided 2026-12-02):** leave the Material UI and MUI X packages as they are unless the user asks for a change; don't bump them as part of dependency or security clean-ups. `src/MuiX/license.js` imports `LicenseInfo` from `@mui/x-license`, at the same version as the other `@mui/x-*` packages (it replaced the deprecated `@mui/x-license-pro` on 2026-12-10).
 - **MUI X plan:** the app uses MUI X Premium (Data Grid Premium, Date Pickers Pro and Charts Premium) only. Community support was removed; the `mui-x-community` branch keeps the last version where the app could switch to the free packages (`VITE_MUI_X_PLAN`, `yarn test:community`, `-community` baselines), so start from it if the app ever has to go back. Use Premium-only features (formulas, aggregation, row grouping, list view, `ChartsDataProviderPremium`, ...) directly.
   - `vite.config.js` aliases `#mui-x` to `src/MuiX/` (`dataGrid.js`, `datePickers.js`, `charts.js`, `gridBulkEdit.js`, `license.js`). Import everything from those modules (`import { useGridApiRef } from "#mui-x/dataGrid"`), never from `@mui/x-*` directly; each re-exports its whole package.
   - Premium's `DataGrid` export is a stub that throws; `#mui-x/dataGrid` exports `DataGridPremium` under the name `DataGrid`, which `StripedDataGrid` renders.

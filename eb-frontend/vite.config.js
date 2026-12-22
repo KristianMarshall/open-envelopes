@@ -77,6 +77,8 @@ export default defineConfig(({ command, mode }) => {
     test: {
       include: ["src/**/*.test.{js,jsx}"],
       environment: "node",
+      // The user's zone, whatever the machine's (a cloud container runs in UTC)
+      env: { TZ: "America/Toronto" },
     },
     build: {
       sourcemap: command === "serve", //TODO not working for mui in prod?
