@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-21 (v2.40.7). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-21 (v2.41.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (21 Dec 2026)
 
@@ -9,7 +9,6 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
 | Hosting households at home | `release` (created from `dev` at 2.40.7) | What the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. No household yet; tested with stand-in images, not on the real server | Kristian sets up the households' MariaDB and a first test household ([notes](ops/hosting-households.md)) |
-| Delete my account | [PR 342](https://github.com/KristianMarshall/ReactEnvelopeBudget/pull/342), `claude/project-thread-e1t9jb`, takes 2.41.0 | Built and tested, with migration 035; ready for review | Kristian tries the passkey prompt on a phone, `settings-users-linux.png` is re-recorded on the developer's machine, then merge. The stores also need two follow-ups, listed in the PR |
 | Four bug fixes (a page that fails to load, deleted accounts' Portfolio activity, undo after a group's delete, the time zone test) | `claude/great-ramanujan-6awjbn`, no pull request | Built and tested, screenshots not compared. Its version, 2.40.4, is taken | Merge `dev` in, take the next free version, copy `docs/user/guide.md` to `eb-backend/Assistant/guides/user-guide.md` (a backend unit test fails on `dev` until then), then Kristian's OK to put it on `dev` |
 | Marketing plan | `claude/project-thread-nx5de7`, `docs/plans/marketing.md`, no pull request (replaces `claude/friendly-johnson-rdd2om`) | Decided: self-hosters first, households and any store listing when hosting opens | Merge it into `dev` (docs only); its "First steps" lists the work, the CSV import first |
 | Guided tours and the Open Envelopes name | `feature/getting-started-tour` | On hold (see below) | Leave it until Kristian picks it up again |
@@ -31,6 +30,8 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 - **Making this repository public** (Kristian is considering it soon): it opens as it is, with its history (decided 2026-12-21). The history scan is done and pull requests are limited to collaborators. **Next:** Kristian finishes the last checks, kept in the claude.ai project's notes, and switches it; no agent changes the visibility. The README's "Supporting the app" and a first release can follow.
 - **A plain CSV import** (not started): needed before the launch, for people who don't use the assistant. **Next:** a plan (columns, duplicates, accounts, undo), once Kristian says go.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
+- **The store app opens Settings > Users in its browser window to delete an account,** before the stores' review: passkeys don't work in its web view, so the page there only says to use the phone's browser. [account deletion](features/account-deletion.md) ("Not in this change")
+- **A web page for Google Play's account deletion link,** on openenvelopes.ca (its own repository), before the Play listing is submitted. [account deletion](features/account-deletion.md) ("Not in this change")
 
 ## Ideas (not planned)
 
@@ -56,6 +57,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.41.0       | Delete my account in Settings > Users, confirmed with a passkey: only the account when others share the budget, the whole budget for the last person; registration then stays closed until a new `SETUP_CODE`, and the server's backups go 30 days later (the App Store and Google Play both ask for this) | [account deletion](features/account-deletion.md) |
 | 2.40.6       | Hosting households at home: `scripts/add-household.sh` makes a household's database, user, stack variables and setup link, on a MariaDB of the households' own (`docker-compose-households-db.yml`); a backup restores into an install with another database user (hosted to self-hosted and back), which failed before | [hosting households](ops/hosting-households.md) |
 | 2.40.3       | MCP: a read-only choice on the consent page: a switch (off by default) gives an app `budget:read` only, for every token from its grant (refresh tokens included; a refresh that asks for `budget:write` still gets a read-only token), so the server answers its changes with 403; Settings > Connected apps marks it "read only"; `refresh_portfolio_prices` works with `budget:read` (`mcpScope`), not forced for a read-only token, so a morning brief can refresh prices | [MCP read-only consent](features/mcp-read-only-consent.md) |
 | 2.40.1       | The full e2e suite green on this machine again: privacy mode's and the server-unreachable screen's screenshots (recorded in a cloud session) re-recorded here, sorted by a Haiku agent and checked; `AGENTS.md` cut from 212 KB to 54 KB (each area's how-it-works moved to `docs/code/`), agents may run their pages' e2e tags, and `docs/agents-log.md` records how each model did; the Dependabot alerts that reach nothing that runs dismissed; the monetisation plan decided apart from MUI's answers | [agents log](agents-log.md), [monetization](plans/monetization.md) |

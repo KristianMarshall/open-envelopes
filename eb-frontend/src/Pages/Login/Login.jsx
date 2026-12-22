@@ -2,7 +2,8 @@
 // revalidates the page the user was on), and the /login route shows it alone
 // (signing in goes to the Dashboard). While no account exists it shows the
 // first account's registration instead (PasskeySetup), or restoring a backup
-// (RestoreOnSetup).
+// (RestoreOnSetup). After the last person deleted the budget it says so
+// (BudgetDeleted) until the server has a new setup code.
 import { useCallback, useEffect, useState } from "react";
 import { Avatar, Box, Button, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
@@ -14,6 +15,7 @@ import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreacha
 import SignInForm from "./SignInForm";
 import PasskeySetup from "./PasskeySetup";
 import RestoreOnSetup from "./RestoreOnSetup";
+import BudgetDeleted from "./BudgetDeleted";
 import { createPasskey } from "./passkeyCeremonies";
 import { rememberSignInName } from "./lastSignInName";
 import { setupCodeFromHash } from "./setupCodeLink";
@@ -35,7 +37,8 @@ const style = {
 export default function Login({ open = true, setOpen }) {
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  // "unknown" while asking, "open" while no account exists, "unreachable"
+  // "unknown" while asking, "open" while no account exists, "deleted"
+  // after the last person deleted the budget, "unreachable"
   // when the server can't be reached, else "closed" (also when asking fails
   // otherwise). Asked each time the screen opens (MainLayout keeps it
   // mounted, and the answer changes once the first account exists) and on
@@ -63,7 +66,7 @@ export default function Login({ open = true, setOpen }) {
       .then((answer) => {
         if (ignore) return;
         setNeedsCode(answer.needsCode === true);
-        setRegistration(answer.open ? "open" : "closed");
+        setRegistration(answer.deleted ? "deleted" : answer.open ? "open" : "closed");
       })
       .catch((error) => !ignore && setRegistration(isUnreachable(error) ? "unreachable" : "closed"));
     return () => {
@@ -90,6 +93,8 @@ export default function Login({ open = true, setOpen }) {
       <Box sx={style}>
         {registration === "unreachable" ? (
           <ServerUnreachable onRetry={() => setAsked((count) => count + 1)} />
+        ) : registration === "deleted" ? (
+          <BudgetDeleted />
         ) : registration === "open" && restoring ? (
           <RestoreOnSetup askCode={needsCode} initialCode={linkCode} onBack={() => setRestoring(false)} />
         ) : registration === "open" ? (

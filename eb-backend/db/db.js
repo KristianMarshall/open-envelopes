@@ -6,7 +6,7 @@ const { sendEvent } = require("../Routes/Events.route");
 const { tablePrimaryKeys } = require("./constants");
 const ApiError = require("../utils/ApiError");
 
-const schemaVersion = 35;
+const schemaVersion = 36;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -14,6 +14,10 @@ const autoCatTransferSQL = fs
 
 const setupDatabaseSQL = fs
   .readFileSync(path.join(__dirname, "setupDatabase.sql"))
+  .toString();
+
+const startingRowsSQL = fs
+  .readFileSync(path.join(__dirname, "startingRows.sql"))
   .toString();
 
 const createViewsSQL = fs
@@ -147,6 +151,7 @@ async function setupDatabase(schemaCreated) {
 
   try {
     await runSqlScript(setupDatabaseSQL);
+    await runSqlScript(startingRowsSQL);
     await runSqlScript(createViewsSQL);
     await runSqlScript(createProcsSQL);
 

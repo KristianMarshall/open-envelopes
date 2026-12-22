@@ -406,8 +406,12 @@ terminal, with your site's address:
     claude mcp add --transport http budget https://<your site>/mcp
 
 Then type `/mcp` in Claude Code, choose the budget and sign in: your browser
-asks you to approve the connection. The section then lists
-the app and whether it reads or also changes the budget. **Revoke** ends its
+asks you to approve the connection. To let an app look but not touch, turn
+on **Read only** there before **Allow**: it can then read your budget and
+fetch the newest market prices for your Portfolio, but the server refuses
+any change. To give it more later, revoke it and connect again. The section
+then lists the app and whether it reads (read only) or also changes the
+budget. **Revoke** ends its
 access (a token it already holds stops working within 10 minutes). Claude
 Code asks you before it makes a change, by its own permission settings.
 
@@ -478,6 +482,15 @@ of the page, lists your own: add one for another device or a security key,
 give them names, and remove one you no longer use (not your only one);
 devices that signed in with a removed passkey are signed out. None of this
 can be undone.
+
+**Delete my account**, at the end of the page, removes you, after your passkey
+confirms it. If others share the budget, only your account goes, with your
+passkeys, assistant chats, the notes you wrote and your connected apps; the
+budget stays, and the server's older backups hold your account until they
+expire (up to 13 months). If you are the only one, **the whole budget is
+deleted**, and the server's backups of it 30 days later; save a backup to a
+file first (Settings > Backups) if you may want it back. Nobody can start a new
+budget on that server until whoever runs it sets a new setup code.
 
 ## The budget assistant
 

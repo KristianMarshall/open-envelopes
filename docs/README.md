@@ -15,6 +15,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 - Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [slicing large screenshots](features/assistant/image-slicing.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md), [Portfolio tools](features/assistant/portfolio-tools.md), [household memory](features/assistant/household-memory.md), [MCP read-only consent](features/mcp-read-only-consent.md)
 - [Sign-in rework, users and one-time links](features/login-and-users.md)
+- [Deleting your own account](features/account-deletion.md)
 - [Global undo and redo](features/global-undo.md)
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
 - [List view on phones](features/list-view.md)
