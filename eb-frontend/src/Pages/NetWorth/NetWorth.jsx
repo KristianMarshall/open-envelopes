@@ -39,6 +39,7 @@ import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
 import NetWorthBrush from "./NetWorthBrush";
 import { visibleMonths } from "./netWorthSpan";
+import rowsToShow from "./rowsToShow";
 import {
   BarPlot,
   ChartsAxisHighlight,
@@ -284,21 +285,22 @@ export default function NetWorth() {
   // would replace them with a response that can be older than an undo, and the
   // grid's undo history would discard its steps. Only when the items change
   // (a new type re-signs entries without an event per entry) are the loader's
-  // rows applied, leaving rows being added alone.
+  // rows applied, keeping rows added here that they don't have (rowsToShow).
   const [tableData] = useState(netWorthTransactions);
   const categoriesKey = JSON.stringify(netWorthCategories);
   const appliedCategoriesKeyRef = useRef(categoriesKey);
   useEffect(() => {
     if (appliedCategoriesKeyRef.current === categoriesKey) return;
     appliedCategoriesKeyRef.current = categoriesKey;
-    // setRows (not updateRows) also drops the entries of a deleted item; rows
-    // being added are kept
-    const unsavedRows = apiRef.current
+    // setRows (not updateRows) also drops the entries of a deleted item
+    const gridRows = apiRef.current
       .getAllRowIds()
       .map((id) => apiRef.current.getRow(id))
-      .filter((row) => row?.newRow);
-    apiRef.current.setRows([...netWorthTransactions, ...unsavedRows]);
-  }, [apiRef, categoriesKey, netWorthTransactions]);
+      .filter(Boolean);
+    apiRef.current.setRows(
+      rowsToShow(netWorthTransactions, gridRows, netWorthCategoryMap),
+    );
+  }, [apiRef, categoriesKey, netWorthTransactions, netWorthCategoryMap]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // A shared link's switches win over the ones saved on this device.
   // Phone-width and wider screens keep their own legend choice (the Fold's

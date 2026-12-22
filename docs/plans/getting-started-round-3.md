@@ -4,7 +4,7 @@
 
 ## Where it stands (22 Dec 2026)
 
-`dev` (v2.42.1) is merged in on `claude/project-thread-w76ntu`, which has a pull request into `dev` and replaces `feature/getting-started-tour`. An end-to-end review with a new install (desktop and phone) led to: three envelopes given amounts before Got Paid, a stop on what's left in Available to Budget, and a reason when a card's starting balance is below zero. The migrations are now 036 and 037. Left: re-recording the screenshots on the developer's machine.
+`dev` (v2.42.2) is merged in on `claude/project-thread-w76ntu`, which has a pull request into `dev` and replaces `feature/getting-started-tour`. An end-to-end review with a new install (desktop and phone) led to: three envelopes given amounts before Got Paid, a stop on what's left in Available to Budget, and a reason when a card's starting balance is below zero. The migrations are now 036 and 037. Left: re-recording the screenshots on the developer's machine.
 
 ## Where it stood (9 Dec 2026)
 
