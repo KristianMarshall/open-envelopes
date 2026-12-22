@@ -161,7 +161,14 @@ Cash) is two rows in the **Account Transfer** envelope, one negative and one
 positive, so no envelope changes.
 
 - **Import CSV** adds the transactions in a file from your bank; see below.
-- **Pending** marks a purchase that hasn't cleared the bank yet (orange).
+- **Just added:** a transaction you add stays at the top of the table, whatever
+  page you are on and whatever you searched for, so you can check it. **Done**
+  sends it to its place by date, and so does leaving the page.
+- **Pending** marks a purchase that hasn't cleared the bank yet (orange). The
+  line above the table says how many there are, what they add up to and how old
+  the oldest is, and is outlined in orange once one is more than two weeks old.
+  Tap it to bring them to the top, oldest first, and tap the tick on one when it
+  has cleared. It closes while you search, so the results have them all.
 - **Split** (the row's menu) halves the amount and adds the other half as a
   new row just below, with "(split)" added to both memos. Both halves start
   in the same envelope; change one to the envelope it really belongs to. It

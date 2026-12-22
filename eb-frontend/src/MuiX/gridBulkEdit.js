@@ -34,6 +34,9 @@
 //   `autoPageSize` the page is as tall as the window).
 // - Rows that are being edited or haven't been saved yet are skipped with a
 //   message, not saved half-way.
+// - A row pinned to the top (Transactions' just added and pending ones) isn't
+//   on the page: the grid would drop a paste onto it, so it is refused with a
+//   message.
 // - Checked rows (`checkboxSelection`, used for bulk delete) are not a paste
 //   target: a paste of several values with rows checked and no cell range is
 //   refused with a message (the grid would give them to the checked rows in an
@@ -154,6 +157,18 @@ export function useGridBulkEdit(apiRef, history, options) {
             cellSelection: true,
             cellSelectionFillHandle: true,
             onBeforeClipboardPasteStart: ({ data }) => {
+              const focused = gridFocusCellSelector(apiRef);
+              if (
+                focused &&
+                apiRef.current.getRowNode(focused.id)?.type === "pinnedRow"
+              ) {
+                optionsRef.current.onMessage?.({
+                  children:
+                    "A row held at the top of the table doesn't take a paste. Edit it, or put it back in its place first.",
+                  severity: "warning",
+                });
+                throw new Error("Paste cancelled: the row is pinned");
+              }
               const isSingleValue = data.length === 1 && data[0].length === 1;
               if (
                 !isSingleValue &&
