@@ -1,4 +1,5 @@
 const transactionTable = require("./Transaction.queries");
+const { followStartDate } = require("./StartingBalance.queries");
 const ApiError = require("../../utils/ApiError");
 const { toBoolean, parseISODate, localToday } = require("../../utils/common");
 const {
@@ -244,7 +245,12 @@ async function insertAccount(validated, triggeringSessionID, connection) {
     startTransactionID = startTransactionResult.insertId;
     await tableUpdate(
       accountTableName,
-      { accountID: insertResult.insertId, startTransactionID },
+      {
+        accountID: insertResult.insertId,
+        startTransactionID,
+        // Older transactions are history (see StartingBalance.queries.js)
+        accountBalanceDate: startingDate ?? today,
+      },
       "accountID",
       triggeringSessionID,
       connection
@@ -347,7 +353,7 @@ async function updateAccount(body, triggeringSessionID) {
     if (balance !== undefined || startingDate !== undefined) {
       // The client's row can be stale, so look the start transaction up
       const [current] = await querySql(
-        `SELECT startTransactionID FROM ${accountTableName}
+        `SELECT startTransactionID, accountBalanceDate FROM ${accountTableName}
          WHERE accountID = ? FOR UPDATE;`,
         [account.accountID],
         connection
@@ -363,6 +369,8 @@ async function updateAccount(body, triggeringSessionID) {
           startTransactionID = null;
         }
       } else if (startTransactionID) {
+        if (startingDate !== undefined)
+          await followStartDate(startTransactionID, startingDate, connection);
         await transactionTable.updateTransaction(
           {
             transactionID: startTransactionID,
@@ -389,6 +397,10 @@ async function updateAccount(body, triggeringSessionID) {
           connection
         );
         account.startTransactionID = startTransaction.insertId;
+        // An undo that brings a starting balance back sends its date, which
+        // history may have moved: the day it was entered is still known then
+        if (startingDate === undefined || !current?.accountBalanceDate)
+          account.accountBalanceDate = startingDate ?? today;
         startTransactionID = startTransaction.insertId;
       }
     }

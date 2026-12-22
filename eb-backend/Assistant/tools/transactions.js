@@ -16,6 +16,12 @@ const filters = {
   vendorID: rowID("vendorID").optional(),
 };
 
+const OLDER =
+  "A transaction from before the day an account's starting balance was " +
+  "entered is already in that balance, so the starting balance is corrected " +
+  "the other way and the account's balance stays the same (corrections says " +
+  "by how much). ";
+
 // The tool's friendly argument names as the table's columns (undefined is
 // dropped by transactionFromBody; null clears a value)
 const toBody = (args) => ({
@@ -79,7 +85,9 @@ module.exports = [
       "accountID, categoryID (the envelope) and vendorID come from " +
       "list_accounts, list_envelopes and list_vendors; a vendor that doesn't " +
       "exist yet is added first with create_vendor. Income goes in " +
-      "'Available to Budget' (ID 1). Returns the new transactionID.",
+      "'Available to Budget' (ID 1). " +
+      OLDER +
+      "Returns the new transactionID.",
     input: z.object({
       summary,
       date: isoDate("date"),
@@ -100,7 +108,10 @@ module.exports = [
           transactionTable.transactionFromBody(toBody(args), true),
           ctx.sourceID
         );
-        return { transactionID: result.insertId };
+        return {
+          transactionID: result.insertId,
+          ...(result.corrections.length && { corrections: result.corrections }),
+        };
       }
     ),
   },
@@ -114,7 +125,9 @@ module.exports = [
       "Each row has date, amount, accountID, categoryID (the envelope, from " +
       "list_envelopes) and optionally vendorName (matched to an existing " +
       "vendor ignoring case, otherwise a new vendor is created), memo and " +
-      "pending. Income goes in 'Available to Budget' (ID 1). Returns " +
+      "pending. Income goes in 'Available to Budget' (ID 1). " +
+      OLDER +
+      "Returns " +
       "transactionIDs (in the order sent) and newVendors (the vendor names " +
       "created).",
     input: z.object({

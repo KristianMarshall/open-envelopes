@@ -37,7 +37,8 @@ CREATE TABLE account
 	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
 	accountInNetWorth	BOOLEAN 		NOT NULL 	DEFAULT 1,
 	startTransactionID 	MEDIUMINT,
-	endTransactionID 	MEDIUMINT -- constraint added after transaction table
+	endTransactionID 	MEDIUMINT, -- constraint added after transaction table
+	accountBalanceDate	DATE			NULL -- the day the balance was entered (migration 038)
 );
 
 CREATE TABLE vendor
@@ -133,6 +134,18 @@ ALTER TABLE account
     ADD CONSTRAINT accountEnd_fk_transaction
     FOREIGN KEY(endTransactionID)                
     REFERENCES transaction(transactionID);
+
+-- What a bank's CSV file looked like and how it was read (migration 038)
+CREATE TABLE importFile
+(
+	accountID			MEDIUMINT		NOT NULL,
+		CONSTRAINT	importFile_fk_account
+		FOREIGN KEY(accountID)
+		REFERENCES account(accountID) ON DELETE CASCADE,
+	importFileShape		VARCHAR(500)	NOT NULL,
+	importFileChoices	VARCHAR(2000)	NOT NULL,
+	PRIMARY KEY (accountID, importFileShape)
+);
 
 CREATE TABLE categoryTransfer
 (
