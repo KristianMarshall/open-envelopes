@@ -11,12 +11,14 @@ import { fetchWrapper } from "../../utils/api";
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, FileDownload } from "@mui/icons-material";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
-import { dataGridCurrency } from "../../utils/common";
+import { dataGridCurrency, formatMoney, leftText } from "../../utils/common";
+import { StateContext } from "../../Context";
 import { MoneyCell } from "../../Components/CustomColumns";
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
+import Typography from "@mui/material/Typography";
 import AddTransactionButton from "../Transactions/AddTransactionButton";
 import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
@@ -26,6 +28,10 @@ import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { dashboardListViewColumn } from "./dashboardListViewColumn";
 import EnvelopeEditDialog from "./EnvelopeEditDialog";
 import TransferEditDialog from "../CatTransfer/TransferEditDialog";
+import CoverButton from "./CoverButton";
+import { CoverContext } from "./coverContext";
+import WhatsLeftBar from "./WhatsLeftBar";
+import { isThisMonth } from "./envelopeCardText";
 import { moveMoneyDefaults } from "./moveMoney";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { push } from "../../Undo/undoStack";
@@ -93,7 +99,9 @@ export default function Dashboard() {
     /* dates, */ dashboard = NO_ROWS,
     categoryGroups = [],
     categoryGroupMap,
+    endDate,
   } = useLoaderData();
+  const { setSnackbar } = use(StateContext);
 
   const revalidator = useRevalidator();
   const [rowModesModel, setRowModesModel] = useState({});
@@ -125,21 +133,18 @@ export default function Dashboard() {
     if (!row.header && row.categoryID !== AVAILABLE_TO_BUDGET)
       setDialogRow(row);
   };
-  const { gridProps: listViewProps } = useListView(
-    dashboardListViewColumn,
-    {
-      getRowHeight: listViewRowHeight,
-      sx: listViewSx,
-      onRowClick: (params) => openDialogFor(params.row),
-      onCellKeyDown: (params, event) => {
-        if (event.key === "Enter") openDialogFor(params.row);
-      },
-      slots: LIST_VIEW_SLOTS,
-      slotProps: { toolbar: { onAdd: () => setDialogRow(null) } },
+  const { gridProps: listViewProps } = useListView(dashboardListViewColumn, {
+    getRowHeight: listViewRowHeight,
+    sx: listViewSx,
+    onRowClick: (params) => openDialogFor(params.row),
+    onCellKeyDown: (params, event) => {
+      if (event.key === "Enter") openDialogFor(params.row);
     },
-  );
+    slots: LIST_VIEW_SLOTS,
+    slotProps: { toolbar: { onAdd: () => setDialogRow(null) } },
+  });
 
-  // "Move money here": the envelope dialog hands over to the transfer dialog
+  // "Cover" and "Move money here": the envelope hands over to the transfer dialog
   // (undefined = closed), which saves one transfer; the grid takes the new
   // balances from the revalidated loader
   const [transferInitial, setTransferInitial] = useState();
@@ -167,6 +172,13 @@ export default function Dashboard() {
       resource: "categoryTransfer",
       kind: "create",
       data: { entries: [{ id: saved.catTranID, index: AT_END, row: saved }] },
+    });
+    // The envelope as it will be: its balance here is from before the move
+    const to = tableData.find((one) => one.categoryID === row.toCategoryID);
+    const balance = Math.round((to.Balance + row.catTranAmt) * 100) / 100;
+    setSnackbar({
+      children: `Moved ${formatMoney(row.catTranAmt)}. ${to.Envelope} ${balance < 0 ? "is" : "has"} ${leftText(balance)}.`,
+      severity: "success",
     });
     return saved;
   }
@@ -282,8 +294,23 @@ export default function Dashboard() {
       field: "Envelope",
       headerName: "Envelope",
       type: "string",
-      width: 170,
+      width: 200,
       editable: true,
+      renderCell: ({ row, formattedValue }) => (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+          }}
+        >
+          <Typography variant="inherit" component="span" noWrap>
+            {formattedValue}
+          </Typography>
+          <CoverButton row={row} />
+        </Box>
+      ),
     },
     {
       field: "Balance",
@@ -292,7 +319,15 @@ export default function Dashboard() {
       width: 130,
       editable: false,
       valueFormatter: dataGridCurrency,
-      renderCell: (params) => <MoneyCell {...params} />,
+      renderCell: (params) => (
+        <Box sx={{ position: "relative", height: "100%" }}>
+          <MoneyCell {...params} />
+          <WhatsLeftBar
+            row={params.row}
+            sx={{ position: "absolute", left: 0, right: 0, bottom: 3 }}
+          />
+        </Box>
+      ),
       cellClassName: (params) => {
         if (params.value == null || params.value === 0) {
           return "";
@@ -385,40 +420,42 @@ export default function Dashboard() {
         <MonthSelector />
         <AddTransactionButton />
       </Box>
-      <StripedDataGrid
-        layoutId="dashboard"
-        getRowTint={headingTint}
-        apiRef={apiRef}
-        rows={tableData}
-        columns={columns}
-        showToolbar
-        //autoPageSize
-        autoHeight
-        editMode="row"
-        //checkboxSelection
-        disableRowSelectionOnClick
-        {...listViewProps}
-        rowModesModel={rowModesModel}
-        onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
-        getRowId={getDashboardRowId}
-        processRowUpdate={async (updatedRow, originalRow) => {
-          if (updatedRow.header) {
-            const savedHeader = await saveHeader(updatedRow);
-            groupHistory.recordSave(savedHeader, originalRow);
-            return savedHeader;
-          }
-          const savedRow = await saveCategory(updatedRow);
-          history.recordSave(savedRow, originalRow);
-          return savedRow;
-        }}
-        initialState={{
-          columns: {
-            columnVisibilityModel: {
-              catGroupID: false,
+      <CoverContext value={isThisMonth(endDate) ? moveMoneyHere : null}>
+        <StripedDataGrid
+          layoutId="dashboard"
+          getRowTint={headingTint}
+          apiRef={apiRef}
+          rows={tableData}
+          columns={columns}
+          showToolbar
+          //autoPageSize
+          autoHeight
+          editMode="row"
+          //checkboxSelection
+          disableRowSelectionOnClick
+          {...listViewProps}
+          rowModesModel={rowModesModel}
+          onRowModesModelChange={(newModel) => setRowModesModel(newModel)}
+          getRowId={getDashboardRowId}
+          processRowUpdate={async (updatedRow, originalRow) => {
+            if (updatedRow.header) {
+              const savedHeader = await saveHeader(updatedRow);
+              groupHistory.recordSave(savedHeader, originalRow);
+              return savedHeader;
+            }
+            const savedRow = await saveCategory(updatedRow);
+            history.recordSave(savedRow, originalRow);
+            return savedRow;
+          }}
+          initialState={{
+            columns: {
+              columnVisibilityModel: {
+                catGroupID: false,
+              },
             },
-          },
-        }}
-      />
+          }}
+        />
+      </CoverContext>
       {dialogRow !== undefined && (
         <EnvelopeEditDialog
           apiRef={apiRef}
@@ -435,6 +472,7 @@ export default function Dashboard() {
       {transferInitial !== undefined && (
         <TransferEditDialog
           row={null}
+          title="Move money"
           initial={transferInitial}
           saveRow={saveTransfer}
           onChange={() => revalidator.revalidate()}

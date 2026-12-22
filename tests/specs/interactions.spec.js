@@ -6486,8 +6486,8 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
   // envelope, so the tests read its balance instead of the seed's
   const balanceOf = async (card) => {
     await expect(card).toContainText("$");
-    const [amount] = (await card.textContent()).match(/-?\$[\d,]+\.\d\d/);
-    return Number(amount.replace(/[$,]/g, ""));
+    const [, amount, side] = (await card.textContent()).match(/\$([\d,]+\.\d\d)( over)?/);
+    return Number(amount.replace(/,/g, "")) * (side ? -1 : 1);
   };
   const money = (value) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
@@ -6496,7 +6496,9 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
     const balance = money(await balanceOf(groceries));
-    await expect(groceries).toContainText(/Spent \$300\.00 · Budgeted \$[\d,]+\.\d\d of \$450\.00/);
+    await expect(groceries).toContainText(`${balance} left`);
+    await expect(groceries).toContainText("Spent $300.00 this month");
+    await expect(groceries.getByRole("progressbar", { name: /^\d+% left$/ })).toBeVisible();
     // The group's balance (Got Paid earlier fills the seed's -$640.00)
     await expect(cardNamed(page, "Housing")).toContainText(/-?\$[\d,]+\.\d\d/);
     await expect(cardNamed(page, "Available to Budget")).toContainText("Income $2,100.00");
@@ -6519,7 +6521,6 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await editDialog.getByRole("button", { name: "Save" }).tap();
     await saved;
     await expect(editDialog).toBeHidden();
-    await expect(groceries).toContainText("of $500.00");
     expect((await apiEnvelope(page, "Groceries")).categoryBudget).toBe(500);
     await page.request.patch("/api/category", { data: { categoryID: original.categoryID, categoryBudget: original.categoryBudget } });
 
@@ -6538,7 +6539,7 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await created;
     await expect(addDialog).toBeHidden();
     const gifts = cardNamed(page, "Phone Gifts");
-    await expect(gifts).toContainText("of $25.00");
+    await expect(gifts).toContainText("Nothing spent this month");
     expect(await apiEnvelope(page, "Phone Gifts")).toMatchObject({ categoryBudget: 25, catGroupID: 4 });
 
     // Delete: offered for an envelope with no balance
@@ -6566,7 +6567,7 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await editDialog.getByRole("button", { name: "Move money here" }).tap();
 
     // To is this envelope, From is Available to Budget; a full envelope has no amount
-    const transferDialog = page.getByRole("dialog", { name: "Add transfer" });
+    const transferDialog = page.getByRole("dialog", { name: "Move money" });
     await expect(editDialog).toBeHidden();
     await expect(transferDialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Groceries");
     await expect(transferDialog.getByRole("combobox", { name: "From envelope" })).toHaveValue("Available to Budget");
@@ -6602,17 +6603,13 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const saved = waitForApi(page, "PATCH", "category");
     await editDialog.getByRole("button", { name: "Save" }).tap();
     await saved;
-    await expect(groceries).toContainText("of $500.00");
 
     await undoRedo(page, "Undo", "PATCH", "category");
     await expect(alert).toHaveText("Undid: edit envelope");
     expect(await apiEnvelope(page, "Groceries")).toEqual(original);
-    await expect(groceries).toContainText("of $450.00");
     await undoRedo(page, "Redo", "PATCH", "category");
     await expect(alert).toHaveText("Redid: edit envelope");
-    await expect(groceries).toContainText("of $500.00");
     await undoRedo(page, "Undo", "PATCH", "category");
-    await expect(groceries).toContainText("of $450.00");
 
     // An added envelope, then deleted: undo brings it back under its ID
     await page.getByRole("button", { name: "Add envelope" }).tap();
@@ -6646,6 +6643,42 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await expect(scratch).toHaveCount(0);
   });
 
+  test("an overspent envelope says how much it is over, and Cover moves that in", async ({ page }) => {
+    // Overspend Dining Out by exactly 6.88
+    const [, envelopes] = await getJson(page, "dashboard?endDate=2022-12-20");
+    const { Balance, categoryID } = envelopes.find((row) => row.Envelope === "Dining Out");
+    const response = await page.request.post("/api/transaction", {
+      data: { transactionDate: "2022-12-20", transactionAmt: -(Balance + 6.88).toFixed(2), categoryID, accountID: 1 },
+    });
+    const { insertId } = await response.json();
+    await page.goto("/");
+    const dining = cardNamed(page, "Dining Out");
+    await expect(dining).toContainText("$6.88 over");
+    await expect(dining.getByRole("progressbar")).toHaveCount(0);
+
+    // Last month isn't covered from here: a move is dated today
+    await page.getByRole("button", { name: "Previous month" }).tap();
+    await expect(dining).toContainText("in November 2022");
+    await expect(page.getByRole("button", { name: /^Cover/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Next month" }).tap();
+
+    await page.getByRole("button", { name: "Cover $6.88 in Dining Out" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Move money" });
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("6.88");
+    await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Dining Out");
+    await expect(dialog.getByText(/^\$[\d,.]+ left$/).first()).toBeVisible();
+    const created = waitForApi(page, "POST", "envelope-transfer");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const transfer = await (await created).json();
+    await expect(page.getByRole("alert")).toHaveText("Moved $6.88. Dining Out has $0.00 left.");
+    await expect(dining).toContainText("$0.00 left");
+    await expect(dining.getByRole("button", { name: /^Cover/ })).toHaveCount(0);
+
+    // Leave the data as it was
+    await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
+    await page.request.delete("/api/transaction", { data: { id: insertId } });
+  });
+
   test("Move money here is undone and redone from the top bar", async ({ page }) => {
     test.slow();
     await page.goto("/");
@@ -6653,7 +6686,7 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const before = await balanceOf(groceries);
     await groceries.tap();
     await page.getByRole("dialog", { name: "Edit envelope" }).getByRole("button", { name: "Move money here" }).tap();
-    const transferDialog = page.getByRole("dialog", { name: "Add transfer" });
+    const transferDialog = page.getByRole("dialog", { name: "Move money" });
     await transferDialog.getByRole("textbox", { name: "Amount" }).fill("40");
     const created = waitForApi(page, "POST", "envelope-transfer");
     await transferDialog.getByRole("button", { name: "Save" }).tap();
@@ -6674,6 +6707,29 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
     expect(await transfers()).toHaveLength(0);
   });
+});
+
+// The Dashboard's table has the same bar and Cover button as the cards
+test("the Dashboard table shows what is left, and covers an overspent envelope", { tag: "@dashboard" }, async ({ page }) => {
+  const [, envelopes] = await getJson(page, "dashboard?endDate=2022-12-20");
+  const dining = envelopes.find((row) => row.Envelope === "Dining Out");
+  const response = await page.request.post("/api/transaction", {
+    data: { transactionDate: "2022-12-20", transactionAmt: -(dining.Balance + 20).toFixed(2), categoryID: dining.categoryID, accountID: 1 },
+  });
+  const { insertId } = await response.json();
+  await page.goto("/");
+  const row = (name) => page.getByRole("row").filter({ has: page.getByRole("gridcell", { name }) });
+  await expect(row("Groceries").getByRole("progressbar", { name: /% left$/ })).toBeVisible();
+  await expect(row("Dining Out")).toContainText("-$20.00");
+  await page.getByRole("button", { name: "Cover $20.00 in Dining Out" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move money" });
+  await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("20");
+  const created = waitForApi(page, "POST", "envelope-transfer");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const transfer = await (await created).json();
+  await expect(page.getByRole("alert")).toHaveText("Moved $20.00. Dining Out has $0.00 left.");
+  await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
+  await page.request.delete("/api/transaction", { data: { id: insertId } });
 });
 
 // The Net Worth entries' list view below 600px: item and amount cards, edited

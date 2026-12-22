@@ -1,43 +1,63 @@
-import { formatMoney, monthlyBudget } from "../../utils/common";
+import { DateTime } from "luxon";
+import { formatMoney, leftText } from "../../utils/common";
 
 const AVAILABLE_TO_BUDGET = 1;
 const money = (value) => formatMoney(value || 0);
 
 /**
- * What an envelope's list view card says for the month on the Dashboard.
+ * What an envelope's list view card says for the month on the Dashboard:
  *
- * - `details`: what was spent (or received) and what was budgeted (moved in),
- *   "of" the monthly budget when the envelope has one. Available to Budget
- *   has no budget of its own: it shows the month's income and what was
- *   budgeted out of it.
- * - `progress`: how much of the monthly budget was moved in, 0 to 1, or null
- *   without a budget.
+ * - `amount`: what is left, or how much it is over. Available to Budget has
+ *   just its balance.
+ * - `details`: what was spent (or received). Available to Budget shows the
+ *   month's income and what was budgeted out of it.
  *
  * @param {object} row - A row of the dashboard loader
- * @returns {{ title: string, details: string, progress: number|null }}
+ * @param {string} when - The month in words (see `monthInWords`)
+ * @returns {{ title: string, amount: string, details: string }}
  */
-export function envelopeCardText(row) {
+export function envelopeCardText(row, when) {
   const activity = row.Activity || 0;
-  const budgeted = row["Total Budgeted"] || 0;
 
   if (row.categoryID === AVAILABLE_TO_BUDGET)
     return {
       title: row.Envelope,
-      details: `Income ${money(activity)} · Budgeted ${money(-budgeted)}`,
-      progress: null,
+      amount: money(row.Balance),
+      details: `Income ${money(activity)} · Budgeted ${money(-(row["Total Budgeted"] || 0))}`,
     };
 
-  const monthly = monthlyBudget(row.categoryBudget, row.timeOpLength);
-  const flow =
-    activity > 0 ? `Received ${money(activity)}` : `Spent ${money(-activity)}`;
   return {
     title: row.Envelope,
+    amount: leftText(row.Balance || 0),
     details:
-      monthly > 0
-        ? `${flow} · Budgeted ${money(budgeted)} of ${money(monthly)}`
-        : `${flow} · Budgeted ${money(budgeted)}`,
-    progress: monthly > 0 ? Math.min(Math.max(budgeted / monthly, 0), 1) : null,
+      activity > 0
+        ? `Received ${money(activity)} ${when}`
+        : activity < 0
+          ? `Spent ${money(-activity)} ${when}`
+          : `Nothing spent ${when}`,
   };
+}
+
+/**
+ * How much of the money an envelope had this month is still there, 0 to 1.
+ * Null when that says nothing: a heading, Available to Budget, an overspent
+ * envelope, and one with no money and nothing spent.
+ */
+export function shareLeft(row) {
+  const left = row.Balance || 0;
+  const had = left + Math.max(-(row.Activity || 0), 0);
+  if (row.header || !(row.categoryID > AVAILABLE_TO_BUDGET)) return null;
+  return left < 0 || had <= 0 ? null : left / had;
+}
+
+/** Whether the Dashboard's month (its `endDate`) is the one today is in */
+export const isThisMonth = (endDate) =>
+  DateTime.fromISO(endDate).hasSame(DateTime.now(), "month");
+
+/** The Dashboard's month in a sentence: "this month", "in November 2022" */
+export function monthInWords(endDate) {
+  if (isThisMonth(endDate)) return "this month";
+  return `in ${DateTime.fromISO(endDate).toLocaleString({ month: "long", year: "numeric" })}`;
 }
 
 /**

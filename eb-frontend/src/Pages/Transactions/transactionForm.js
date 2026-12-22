@@ -1,6 +1,6 @@
 // What the transaction dialog fills in by itself, and what it saves. Pure.
 import { DateTime } from "luxon";
-import { formatMoney } from "../../utils/common";
+import { leftText } from "../../utils/common";
 
 export const AVAILABLE_TO_BUDGET = 1;
 export const ACCOUNT_TRANSFER = 2;
@@ -46,12 +46,6 @@ export function lastAccount(transactions, accounts) {
   if (last) return last.accountID;
   return accounts.length === 1 ? accounts[0].accountID : null;
 }
-
-/** "$934.40 left", or "$6.88 over" for an overspent envelope */
-export const leftText = (balance) =>
-  balance < 0
-    ? `${formatMoney(-balance)} over`
-    : `${formatMoney(balance)} left`;
 
 /** What the message says once a transaction is saved */
 export function savedText({ envelope, balance, amount }) {

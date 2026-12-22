@@ -95,7 +95,14 @@ One month of your budget: each envelope's **Balance** (what's left),
 **Activity** (what was spent from it this month), **Total Budgeted** (what was
 moved into it this month) and its monthly budget. Change the month with the
 arrows at the top, and add a purchase, a paycheque or a move between accounts
-with **Add** beside it. Envelopes can be renamed, added and deleted right in the
+with **Add** beside it.
+
+The green bar is how much of an envelope's money is left this month: full
+before you spend anything, empty once it is gone. An overspent envelope is red
+and has a **Cover** button, which moves what is missing in from Available to
+Budget, or from another envelope you pick.
+
+Envelopes can be renamed, added and deleted right in the
 table (on a phone, tap one: its form also has "Move money here"). The
 **Accounts** panel on the right shows your account balances; its clock button
 adds purchases still marked pending.

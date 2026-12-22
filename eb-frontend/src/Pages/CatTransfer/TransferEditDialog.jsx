@@ -1,69 +1,18 @@
 import { useState } from "react";
-import {
-  Autocomplete,
-  FormControlLabel,
-  Switch,
-  TextField,
-} from "@mui/material";
+import { FormControlLabel, Switch, TextField } from "@mui/material";
 import { DatePicker } from "#mui-x/datePickers";
 import { useLoaderData } from "react-router";
 import { DateTime } from "luxon";
 import RowEditDialog from "../../Components/RowEditDialog";
 import AmountField from "../../Components/AmountField";
-import useStableOption from "../../Hooks/useStableOption";
+import EnvelopeField from "../../Components/EnvelopeField";
 import { parseAmount } from "../../utils/amount";
-import {
-  GroupHeader,
-  GroupItems,
-} from "../../Components/CustomEditCells/AutocompleteGroups";
 import { equalRow } from "../../utils/common";
 
 const AVAILABLE_TO_BUDGET = 1;
 
 const toDateTime = (value) =>
   DateTime.isDateTime(value) ? value : DateTime.fromISO(value);
-
-// One of the dialog's two envelope pickers
-function EnvelopeField({ label, value, onChange, options, error }) {
-  const { categoryGroupMap } = useLoaderData();
-  const selected = useStableOption(
-    options.find((option) => option.categoryID === value),
-    "categoryID",
-    "categoryName",
-  );
-  return (
-    <Autocomplete
-      autoHighlight
-      disableClearable
-      openOnFocus
-      value={selected}
-      onChange={(_event, option) => onChange(option.categoryID)}
-      options={options}
-      isOptionEqualToValue={(option, current) =>
-        option.categoryID === current?.categoryID
-      }
-      groupBy={(option) => option.catGroupID}
-      getOptionLabel={(option) => option.categoryName}
-      getOptionKey={(option) => option.categoryID}
-      renderGroup={(params) => (
-        <li key={params.key}>
-          <GroupHeader>
-            {categoryGroupMap[params.group]?.catGroupName}
-          </GroupHeader>
-          <GroupItems>{params.children}</GroupItems>
-        </li>
-      )}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label={label}
-          error={Boolean(error)}
-          helperText={error || undefined}
-        />
-      )}
-    />
-  );
-}
 
 /**
  * Adds or edits one envelope transfer in a full-screen dialog (the grid's
@@ -79,6 +28,7 @@ function EnvelopeField({ label, value, onChange, options, error }) {
  * Without a grid (the Dashboard's "Move money here") leave out `apiRef` and
  * `history`: the dialog then only saves and calls `onChange`. `initial` presets
  * a new transfer: `{ toCategoryID, fromCategoryID, amount }` (amount as text).
+ * `title` is what a new one is called there.
  */
 export default function TransferEditDialog({
   row,
@@ -89,8 +39,9 @@ export default function TransferEditDialog({
   onChange,
   onClose,
   initial,
+  title = "Add transfer",
 }) {
-  const { categories } = useLoaderData();
+  const { categories, categoryGroupMap } = useLoaderData();
   const isNew = row === null;
   const [date, setDate] = useState(() =>
     isNew ? DateTime.now() : toDateTime(row.catTranDate),
@@ -175,7 +126,7 @@ export default function TransferEditDialog({
 
   return (
     <RowEditDialog
-      title={isNew ? "Add transfer" : "Edit transfer"}
+      title={isNew ? title : "Edit transfer"}
       onClose={onClose}
       onSave={handleSave}
       onDelete={isNew ? undefined : () => deleteRow(row)}
@@ -183,6 +134,29 @@ export default function TransferEditDialog({
       apiRef={apiRef}
       gridRow={row}
     >
+      <AmountField
+        value={amount}
+        onChange={setAmount}
+        unsigned
+        error={showErrors && Boolean(errors.amount)}
+        helperText={showErrors ? errors.amount : undefined}
+      />
+      <EnvelopeField
+        label="From envelope"
+        value={fromID}
+        onChange={setFromID}
+        options={envelopeOptions}
+        categoryGroupMap={categoryGroupMap}
+        error={showErrors && errors.from}
+      />
+      <EnvelopeField
+        label="To envelope"
+        value={toID}
+        onChange={setToID}
+        options={envelopeOptions}
+        categoryGroupMap={categoryGroupMap}
+        error={showErrors && errors.to}
+      />
       <DatePicker
         label="Date"
         value={date}
@@ -194,26 +168,6 @@ export default function TransferEditDialog({
             helperText: showErrors ? errors.date : undefined,
           },
         }}
-      />
-      <AmountField
-        value={amount}
-        onChange={setAmount}
-        error={showErrors && Boolean(errors.amount)}
-        helperText={showErrors ? errors.amount : undefined}
-      />
-      <EnvelopeField
-        label="From envelope"
-        value={fromID}
-        onChange={setFromID}
-        options={envelopeOptions}
-        error={showErrors && errors.from}
-      />
-      <EnvelopeField
-        label="To envelope"
-        value={toID}
-        onChange={setToID}
-        options={envelopeOptions}
-        error={showErrors && errors.to}
       />
       <TextField
         label="Memo"

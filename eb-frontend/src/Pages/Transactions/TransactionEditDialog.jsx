@@ -6,7 +6,6 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Typography,
   createFilterOptions,
 } from "@mui/material";
 import { DatePicker } from "#mui-x/datePickers";
@@ -15,14 +14,14 @@ import { DateTime } from "luxon";
 import RowEditDialog from "../../Components/RowEditDialog";
 import useStableOption from "../../Hooks/useStableOption";
 import AmountField from "../../Components/AmountField";
+import EnvelopeField from "../../Components/EnvelopeField";
 import { parseAmount } from "../../utils/amount";
 import {
   GroupHeader,
   GroupItems,
 } from "../../Components/CustomEditCells/AutocompleteGroups";
 import { fetchWrapper } from "../../utils/api";
-import { equalRow, formatMoney, getCurrencyColour } from "../../utils/common";
-import { usePrivacyMode } from "../../Privacy/privacyMode";
+import { equalRow, formatMoney } from "../../utils/common";
 import { StateContext } from "../../Context";
 import {
   deleteTransaction,
@@ -38,14 +37,12 @@ import {
   accountMove,
   kindOf,
   lastAccount,
-  leftText,
   savedText,
   signedAmount,
   usualEnvelope,
 } from "./transactionForm";
 
 const filterVendors = createFilterOptions({ trim: true });
-const filterOptions = createFilterOptions();
 
 const toDateTime = (value) =>
   DateTime.isDateTime(value) ? value : DateTime.fromISO(value);
@@ -119,8 +116,6 @@ export default function TransactionEditDialog({
   onChange,
   onClose,
 }) {
-  // Re-renders when privacy mode flips: it shows balances
-  usePrivacyMode();
   const { setSnackbar } = use(StateContext);
   const { categories, categoryGroupMap, accounts, vendors } = lookups;
   const { categoryBalances } = useRouteLoaderData("sidebar");
@@ -184,11 +179,6 @@ export default function TransactionEditDialog({
     accounts.find((account) => account.accountID === id)?.accountName;
   const balanceOf = (id) =>
     categoryBalances.find((balance) => balance.categoryID === id)?.Balance;
-  const categoryValue = useStableOption(
-    categoryOptions.find((option) => option.categoryID === categoryID),
-    "categoryID",
-    "categoryName",
-  );
   const vendorValue = useStableOption(
     allVendors.find((vendor) => vendor.vendorID === vendorID),
     "vendorID",
@@ -279,7 +269,8 @@ export default function TransactionEditDialog({
     } else if (isNew) {
       await saveNew([{ ...values, newRow: true }], onCorrected);
       message = savedText({
-        envelope: categoryValue.categoryName,
+        envelope: categories.find((one) => one.categoryID === categoryID)
+          .categoryName,
         balance: balanceOf(categoryID),
         amount: values.transactionAmt,
       });
@@ -296,14 +287,7 @@ export default function TransactionEditDialog({
     onChange();
   };
 
-  const balance = categoryID ? balanceOf(categoryID) : undefined;
   const isUsual = !pickedCategoryID && categoryID && kind === SPENT;
-  const envelopeHint = [
-    balance !== undefined && leftText(balance),
-    isUsual && `Usual for ${vendorValue?.vendorName}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const handleDelete = async () => {
     await deleteRow(row);
@@ -408,63 +392,13 @@ export default function TransactionEditDialog({
             }}
             renderInput={(params) => <TextField {...params} label="Vendor" />}
           />
-          <Autocomplete
-            autoHighlight
-            disableClearable
-            openOnFocus
-            value={categoryValue}
-            onChange={(_event, option) =>
-              setPickedCategoryID(option.categoryID)
-            }
+          <EnvelopeField
             options={categoryOptions}
-            isOptionEqualToValue={(option, value) =>
-              option.categoryID === value?.categoryID
-            }
-            groupBy={(option) => option.catGroupID}
-            getOptionLabel={(option) => option.categoryName}
-            getOptionKey={(option) => option.categoryID}
-            filterOptions={filterOptions}
-            renderGroup={(params) => (
-              <li key={params.key}>
-                <GroupHeader>
-                  {categoryGroupMap[params.group]?.catGroupName}
-                </GroupHeader>
-                <GroupItems>{params.children}</GroupItems>
-              </li>
-            )}
-            renderOption={(props, option) => {
-              const { key, ...optionProps } = props;
-              const balance = balanceOf(option.categoryID);
-              return (
-                <li key={key} {...optionProps}>
-                  <Typography noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-                    {option.categoryName}
-                  </Typography>
-                  {balance !== undefined && (
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        flexShrink: 0,
-                        ml: 1,
-                        color: getCurrencyColour(balance),
-                      }}
-                    >
-                      {leftText(balance)}
-                    </Typography>
-                  )}
-                </li>
-              );
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Envelope"
-                error={showErrors && Boolean(errors.category)}
-                helperText={
-                  (showErrors && errors.category) || envelopeHint || undefined
-                }
-              />
-            )}
+            categoryGroupMap={categoryGroupMap}
+            value={categoryID}
+            onChange={setPickedCategoryID}
+            error={showErrors && errors.category}
+            note={isUsual && `Usual for ${vendorValue?.vendorName}`}
           />
         </>
       )}
