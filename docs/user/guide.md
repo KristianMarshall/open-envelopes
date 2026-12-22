@@ -18,9 +18,12 @@ same total; the envelopes only say what the money is *for*.
 ## First steps
 
 1. **Register.** The first visit asks for an email or username and creates a
-   passkey on your device. Later the sign-in screen asks for that passkey by
-   itself; if you dismiss the prompt, use **Sign in with passkey**, or type
-   your email or username and choose **Continue**.
+   passkey on your device. It also asks for the **setup code** that the
+   install printed at the end, so nobody else can register first. The code is
+   in the install folder's `.env` file too, as `SETUP_CODE`. Later the sign-in
+   screen asks for your passkey by itself; if you dismiss the prompt, use
+   **Sign in with passkey**, or type your email or username and choose
+   **Continue**.
 
    ![Registering on a new install](images/register.png)
 
