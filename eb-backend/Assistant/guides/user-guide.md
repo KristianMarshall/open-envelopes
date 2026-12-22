@@ -20,7 +20,8 @@ same total; the envelopes only say what the money is *for*.
 1. **Register.** The first visit asks for an email or username and creates a
    passkey on your device. It also asks for the **setup code** that the
    install printed at the end, so nobody else can register first. The code is
-   in the install folder's `.env` file too, as `SETUP_CODE`. Later the sign-in
+   in the install folder's `.env` file too, as `SETUP_CODE`. (An install without
+   one, like the one pictured, doesn't ask.) Later the sign-in
    screen asks for your passkey by itself; if you dismiss the prompt, use
    **Sign in with passkey**, or type your email or username and choose
    **Continue**.
@@ -415,7 +416,7 @@ System (follows the device), and **Row density** the height of the rows in
 every table, both on this device only, as is **Hide amounts** (see Hiding
 amounts, above). **Colours** are saved to your
 account, so they follow you to every device and each person in the household
-has their own: an **Accent** (six swatches, or a **Custom colour**, which has
+has their own: an **Accent** (green to start with; six swatches, or a **Custom colour**, which has
 to be dark enough to read as text on white), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
 accent). The app changes as you choose; **Reset colours** puts back the
