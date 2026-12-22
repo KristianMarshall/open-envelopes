@@ -39,6 +39,7 @@ import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
 import NetWorthBrush from "./NetWorthBrush";
 import { visibleMonths } from "./netWorthSpan";
+import rowsToShow from "./rowsToShow";
 import {
   BarPlot,
   ChartsAxisHighlight,
@@ -184,11 +185,13 @@ function TableToolbar({
     >
       <ToolbarActionButton
         label="Settings"
+        tour="net-worth-items"
         Icon={Settings}
         onClick={openSettings}
       />
       <ToolbarActionButton
         label="Add entry"
+        tour="net-worth-add"
         Icon={Add}
         onClick={isListView ? onAddInDialog : addTransaction}
       />
@@ -282,21 +285,22 @@ export default function NetWorth() {
   // would replace them with a response that can be older than an undo, and the
   // grid's undo history would discard its steps. Only when the items change
   // (a new type re-signs entries without an event per entry) are the loader's
-  // rows applied, leaving rows being added alone.
+  // rows applied, keeping rows added here that they don't have (rowsToShow).
   const [tableData] = useState(netWorthTransactions);
   const categoriesKey = JSON.stringify(netWorthCategories);
   const appliedCategoriesKeyRef = useRef(categoriesKey);
   useEffect(() => {
     if (appliedCategoriesKeyRef.current === categoriesKey) return;
     appliedCategoriesKeyRef.current = categoriesKey;
-    // setRows (not updateRows) also drops the entries of a deleted item; rows
-    // being added are kept
-    const unsavedRows = apiRef.current
+    // setRows (not updateRows) also drops the entries of a deleted item
+    const gridRows = apiRef.current
       .getAllRowIds()
       .map((id) => apiRef.current.getRow(id))
-      .filter((row) => row?.newRow);
-    apiRef.current.setRows([...netWorthTransactions, ...unsavedRows]);
-  }, [apiRef, categoriesKey, netWorthTransactions]);
+      .filter(Boolean);
+    apiRef.current.setRows(
+      rowsToShow(netWorthTransactions, gridRows, netWorthCategoryMap),
+    );
+  }, [apiRef, categoriesKey, netWorthTransactions, netWorthCategoryMap]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // A shared link's switches win over the ones saved on this device.
   // Phone-width and wider screens keep their own legend choice (the Fold's
@@ -614,6 +618,8 @@ export default function NetWorth() {
   const onAddInDialog = useCallback(() => setDialogRow(null), [setDialogRow]);
   const gridSlotProps = useMemo(
     () => ({
+      // The getting-started tours point at the table (tours.js)
+      root: { "data-tour": "net-worth-table" },
       toolbar: {
         addTransaction,
         openSettings,
@@ -669,6 +675,7 @@ export default function NetWorth() {
       >
         <Stack
           direction="row"
+          data-tour="net-worth-figures"
           sx={{
             flexWrap: { sm: "wrap" },
             columnGap: { xs: 2, sm: 4 },
@@ -733,48 +740,51 @@ export default function NetWorth() {
       >
         <Typography variant="body2">{explanation}</Typography>
       </Popover>
-      <ChartsDataProvider
-        dataset={dataset}
-        hiddenItems={hiddenItems}
-        height={isSmall ? smallChartHeight : chartHeight}
-        xAxis={xAxis}
-        yAxis={chartYAxis}
-        series={series}
-        brushConfig={{ enabled: true }}
-      >
-        <ChartsWrapper
-          legendDirection={isSmall ? "horizontal" : "vertical"}
-          legendPosition={
-            isSmall
-              ? { horizontal: "center", vertical: "bottom" }
-              : { horizontal: "end", vertical: "top" }
-          }
-          hideLegend={!legendSwitch}
+      {/* The getting-started tours point at the chart (tours.js) */}
+      <Box data-tour="net-worth-chart">
+        <ChartsDataProvider
+          dataset={dataset}
+          hiddenItems={hiddenItems}
+          height={isSmall ? smallChartHeight : chartHeight}
+          xAxis={xAxis}
+          yAxis={chartYAxis}
+          series={series}
+          brushConfig={{ enabled: true }}
         >
-          {/* hideLegend only changes the layout; the legend must also go */}
-          {legendSwitch && (
-            <ChartsLegend
-              direction={isSmall ? "horizontal" : "vertical"}
-              onItemClick={handleLegendItemClick}
-            />
-          )}
-          <ChartsSurface>
-            <BarPlot />
-            <LinePlot />
-            <MarkPlot />
-            <ChartsXAxis label="Month" position="bottom" axisId="months" />
-            <ChartsYAxis position="left" axisId="dollars" />
-            <ChartsTooltip trigger="item" />
-            <ChartsAxisHighlight x="band" />
-            <ChartsBrushOverlay />
-            <NetWorthBrush months={brushMonths} />
-            <ChartsReferenceLine
-              y={0}
-              lineStyle={{ stroke: theme.palette.grey[700] }}
-            />
-          </ChartsSurface>
-        </ChartsWrapper>
-      </ChartsDataProvider>
+          <ChartsWrapper
+            legendDirection={isSmall ? "horizontal" : "vertical"}
+            legendPosition={
+              isSmall
+                ? { horizontal: "center", vertical: "bottom" }
+                : { horizontal: "end", vertical: "top" }
+            }
+            hideLegend={!legendSwitch}
+          >
+            {/* hideLegend only changes the layout; the legend must also go */}
+            {legendSwitch && (
+              <ChartsLegend
+                direction={isSmall ? "horizontal" : "vertical"}
+                onItemClick={handleLegendItemClick}
+              />
+            )}
+            <ChartsSurface>
+              <BarPlot />
+              <LinePlot />
+              <MarkPlot />
+              <ChartsXAxis label="Month" position="bottom" axisId="months" />
+              <ChartsYAxis position="left" axisId="dollars" />
+              <ChartsTooltip trigger="item" />
+              <ChartsAxisHighlight x="band" />
+              <ChartsBrushOverlay />
+              <NetWorthBrush months={brushMonths} />
+              <ChartsReferenceLine
+                y={0}
+                lineStyle={{ stroke: theme.palette.grey[700] }}
+              />
+            </ChartsSurface>
+          </ChartsWrapper>
+        </ChartsDataProvider>
+      </Box>
       {!isSmall && (
         <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
           {explanation}

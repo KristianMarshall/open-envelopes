@@ -22,30 +22,37 @@ import { usePrivacyMode } from "../../Privacy/privacyMode";
 
 // The pay fields start from the saved pay (Available to Budget's budget and
 // frequency). A change saved elsewhere (the assistant, another tab, an undo)
-// revalidates the loader, and the new key starts the fields again from it.
-export default function BudgetSettingsSidebar(props) {
-  const { paycheque } = useLoaderData();
-  return (
-    <PaySettings
-      key={`${paycheque.categoryBudget}|${paycheque.timeOpID}`}
-      {...props}
-    />
-  );
-}
-
-function PaySettings({ tableData, savePay, inline }) {
+// revalidates the loader, and a field whose saved value changed starts again
+// from it. The fields stay mounted: rebuilding them (a `key` on the saved pay)
+// closed the Frequency list when it was opened while the pay was saving.
+export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
   const { timeOptions, paycheque } = useLoaderData();
   // To Allocate and Monthly Income follow privacy mode; the paycheque field
   // keeps the real amount, like every field being edited
   usePrivacyMode();
 
-  const [frequencyInput, setFrequencyInput] = useState(
-    timeOptions.find((option) => option.timeOpID === paycheque.timeOpID)
-      ?.timeOpLength || "",
+  const lengthOf = (timeOpID) =>
+    timeOptions.find((option) => option.timeOpID === timeOpID)?.timeOpLength ||
+    "";
+  const [frequencyInput, setFrequencyInput] = useState(() =>
+    lengthOf(paycheque.timeOpID),
   );
   const [paychequeInput, setPaychequeInput] = useState(
     paycheque.categoryBudget || "",
   );
+  // The saved pay the fields last started from (React's way of following a
+  // prop: set state while rendering, only when it changed)
+  const [saved, setSaved] = useState(paycheque);
+  if (
+    paycheque.categoryBudget !== saved.categoryBudget ||
+    paycheque.timeOpID !== saved.timeOpID
+  ) {
+    setSaved(paycheque);
+    if (paycheque.categoryBudget !== saved.categoryBudget)
+      setPaychequeInput(paycheque.categoryBudget || "");
+    if (paycheque.timeOpID !== saved.timeOpID)
+      setFrequencyInput(lengthOf(paycheque.timeOpID));
+  }
 
   const monthlyIncome = (frequencyInput / 12) * paychequeInput;
   // Each envelope's budget as a monthly amount
@@ -83,12 +90,12 @@ function PaySettings({ tableData, savePay, inline }) {
       {inline && <ToAllocateBar>{toAllocateAmount}</ToAllocateBar>}
       <Panel>
         {!inline && (
-          <Box>
+          <Box data-tour="to-allocate">
             <Typography variant="h5">To Allocate in Budget</Typography>
             {toAllocateAmount}
           </Box>
         )}
-        <Box sx={{ gridRow: { sm: "span 2" } }}>
+        <Box data-tour="monthly-income" sx={{ gridRow: { sm: "span 2" } }}>
           <Typography variant="h5">Monthly Income</Typography>
           <Typography
             variant="h6"
@@ -104,6 +111,7 @@ function PaySettings({ tableData, savePay, inline }) {
 
         <TextField
           id="pay-amount"
+          data-tour="pay"
           label="Avg Paycheque"
           variant="filled"
           onMouseDown={insertOnMouseDown("PAYCHECK()")}
@@ -111,6 +119,10 @@ function PaySettings({ tableData, savePay, inline }) {
           value={paychequeInput}
           onChange={(e) => setPaychequeInput(e.target.value)}
           onBlur={(e) => savePay({ categoryBudget: e.target.value })}
+          // Enter saves it too (it leaves the field), as in a table's cell
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.target.blur();
+          }}
           slotProps={{
             input: {
               startAdornment: (
@@ -123,7 +135,7 @@ function PaySettings({ tableData, savePay, inline }) {
             },
           }}
         />
-        <FormControl variant="filled" fullWidth>
+        <FormControl data-tour="frequency" variant="filled" fullWidth>
           <InputLabel id="frequency-select-label">Frequency</InputLabel>
           <Select
             labelId="frequency-select-label"
@@ -159,6 +171,7 @@ function PaySettings({ tableData, savePay, inline }) {
 function ToAllocateBar({ children }) {
   return (
     <Box
+      data-tour="to-allocate"
       sx={{
         position: "sticky",
         top: { xs: 56, sm: 64 },

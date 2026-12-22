@@ -12,9 +12,10 @@
 // - to use the button or the email path, the authenticator must have no
 //   passkey while the screen opens (`addVirtualAuthenticator`, or
 //   `hidePasskey` before logging out), so the automatic try fails; then
-//   `signInWithButton` waits for that try to end (the screen then starts its
-//   autofill request, a second options request), adds the saved passkey and
-//   clicks.
+//   `signInWithButton` waits for that try to end and the screen's autofill
+//   request to reach the browser, adds the saved passkey and clicks. A
+//   passkey added before the autofill's `navigator.credentials.get` would
+//   answer it at once, signing in without the click.
 // Each authenticator holds at most one passkey: credentials[0] is the one
 // savePasskey saves. Tests that make other passkeys use another
 // authenticator, in their own context, and never save it.
@@ -25,7 +26,7 @@ const { expect } = require("@playwright/test");
 const { AUTH_DIR, TEST_SETUP_CODE } = require("./config.cjs");
 
 const CREDENTIAL_FILE = path.join(AUTH_DIR, "passkey.json");
-const SIGN_IN_HEADING = "Sign in to Envelope Budget";
+const SIGN_IN_HEADING = "Sign in to Open Envelopes";
 
 const isApi = (pathname) => (response) => new URL(response.url()).pathname === pathname;
 
@@ -85,24 +86,33 @@ async function signIn(page, open) {
   await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor({ state: "detached" });
 }
 
+// Counts the page's autofill requests (`navigator.credentials.get` with
+// conditional mediation) in `window.autofillRequests`
+function countAutofillRequests() {
+  // about:blank has no navigator.credentials
+  if (window.autofillRequests !== undefined || !navigator.credentials) return;
+  window.autofillRequests = 0;
+  const get = navigator.credentials.get.bind(navigator.credentials);
+  navigator.credentials.get = (options) => {
+    if (options?.mediation === "conditional") window.autofillRequests++;
+    return get(options);
+  };
+}
+
 // Opens the sign-in screen with `open` while the authenticator is empty,
 // then signs in with the button (or, given `email`, the email path)
 async function signInWithButton(page, authenticator, open, { email } = {}) {
-  let optionsRequests = 0;
-  const countOptions = (request) => {
-    if (new URL(request.url()).pathname === "/api/login/passkey/options") optionsRequests++;
-  };
-  page.on("request", countOptions);
-  try {
-    await open();
-    await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor();
-    // The automatic try failed and autofill started
-    await expect
-      .poll(() => optionsRequests, { message: "the sign-in screen starts its autofill request" })
-      .toBeGreaterThanOrEqual(2);
-  } finally {
-    page.off("request", countOptions);
-  }
+  // In this document and any `open` loads
+  await page.addInitScript(countAutofillRequests);
+  await page.evaluate(countAutofillRequests);
+  const autofillRequests = () => page.evaluate(() => window.autofillRequests ?? 0);
+  const before = await autofillRequests();
+  await open();
+  await page.getByRole("heading", { name: SIGN_IN_HEADING }).waitFor();
+  // The automatic try failed and the autofill request is waiting in the browser
+  await expect
+    .poll(autofillRequests, { message: "the sign-in screen starts its autofill request" })
+    .toBeGreaterThan(before);
   await addSavedCredential(authenticator);
   const verified = page.waitForResponse(isApi("/api/login/passkey/verify"));
   if (email) {
@@ -121,7 +131,7 @@ async function signInWithButton(page, authenticator, open, { email } = {}) {
 // might (lower case, no dashes).
 async function registerFirstUser(page, email) {
   await page.goto(`/#setup=${TEST_SETUP_CODE}`);
-  await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor();
+  await page.getByRole("heading", { name: "Set up Open Envelopes" }).waitFor();
   if ((await page.getByLabel("Setup code").inputValue()) !== TEST_SETUP_CODE)
     throw new Error("The link's setup code didn't fill the field");
   await page.waitForURL((url) => url.hash === "");
@@ -133,7 +143,7 @@ async function registerFirstUser(page, email) {
   const verified = page.waitForResponse(isApi("/api/register/passkey/verify"));
   await page.getByRole("button", { name: "Create passkey" }).click();
   if (!(await verified).ok()) throw new Error("Registration failed");
-  await page.getByRole("heading", { name: "Set up Envelope Budget" }).waitFor({ state: "detached" });
+  await page.getByRole("heading", { name: "Set up Open Envelopes" }).waitFor({ state: "detached" });
 }
 
 module.exports = {

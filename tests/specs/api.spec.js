@@ -305,6 +305,9 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   test("the seed is a set-up budget: every step is done", async ({ request }) => {
     expect(await getJson(request, "setup-progress")).toEqual({
       hasAccount: true,
+      // Chequing, Savings, Cash and Old Credit Card (hidden, not ended)
+      budgetAccounts: 4,
+      budgetedEnvelopes: 6,
       hasBalance: true,
       hasEnvelopes: true,
       hasBudgets: true,
@@ -315,7 +318,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasPortfolio: true,
       hasHousehold: false,
       appInstalled: false,
-      skipped: ["invite", "install", "updates"],
+      inviteToured: false,
+      skipped: ["theme", "invite", "install", "updates"],
     });
   });
 
@@ -324,6 +328,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     const before = await getJson(request, "setup-progress");
     for (const [body, message] of [
       [{ step: "bogus", skipped: true }, /Unknown step/],
+      // Transactions is a setup step: it can't be crossed off
+      [{ step: "transactions", skipped: true }, /Unknown step/],
       [{ step: "invite", skipped: "yes" }, /true or false/],
       [{ skipped: ["invite"] }, /step, skipped/],
       [{}, /step, skipped/],
@@ -337,34 +343,26 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     for (const [body, message] of [
       [{ userGettingStartedHidden: "yes" }, /true or false/],
       [{ userGettingStartedOpened: null }, /true or false/],
-      [{}, /Send userGettingStartedOpened or userGettingStartedHidden/],
+      [{ userWelcomed: "yes" }, /true or false/],
+      [{}, /Send userGettingStartedOpened, userGettingStartedHidden or userWelcomed/],
     ]) {
       await expectRefused(await send(request, "PATCH", "user/getting-started", body), message, JSON.stringify(body));
     }
     const [user] = await getJson(request, "user");
-    expect(user).toMatchObject({ userGettingStartedOpened: 0, userGettingStartedHidden: 0 });
+    // The welcome's flag is on the row too: not answered yet
+    expect(user).toMatchObject({ userGettingStartedOpened: 0, userGettingStartedHidden: 0, userWelcomed: 0 });
   });
 
-  // The seed has envelopes and accounts, so both are refused before any
-  // insert; the inserts themselves are the backend's unit tests
+  // The seed has envelopes, so they are refused before any insert; the
+  // insert itself is the backend's unit test
   test("the starter envelopes are refused once the budget has envelopes", async ({ request }) => {
     const before = await getJson(request, "category");
     await expectRefused(await send(request, "POST", "category/starter", {}), /already has envelopes/);
     expect(await getJson(request, "category")).toEqual(before);
   });
 
-  test("the starter accounts need today's date and are refused once the budget has accounts", async ({ request }) => {
-    const before = await getJson(request, "account");
-    await expectRefused(await send(request, "POST", "account/starter", {}), /today's local date/);
-    await expectRefused(
-      await send(request, "POST", "account/starter", { today: "2099-01-01" }),
-      /today's local date/,
-    );
-    await expectRefused(
-      await send(request, "POST", "account/starter", { today: "2022-12-20" }),
-      /already has accounts/,
-    );
-    expect(await getJson(request, "account")).toEqual(before);
+  test("there are no starter accounts any more", async ({ request }) => {
+    expect((await send(request, "POST", "account/starter", { today: "2022-12-20" })).status()).toBe(404);
   });
 });
 

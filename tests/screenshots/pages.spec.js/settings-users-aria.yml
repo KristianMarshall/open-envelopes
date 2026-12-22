@@ -8,7 +8,6 @@
     - listitem:
       - text: tester@example.com (you)
       - paragraph: Joined Dec 20, 2022 · 1 passkey · last sign-in Dec 20, 2022
-  - separator
   - heading "Open links" [level=3]
   - paragraph: No open links.
   - separator

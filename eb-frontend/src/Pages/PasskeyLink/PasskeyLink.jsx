@@ -69,7 +69,7 @@ function LinkScreen({ token }) {
   return info.kind === "invite" ? (
     <PasskeySetup
       title="Join the household's budget"
-      intro={`${info.createdBy} invited you. Create a passkey for ${info.email} to join.`}
+      intro={`${info.createdBy} invited you. Make your own account as ${info.email} to join.`}
       lastStep="The shared budget opens, signed in as you."
       onCreate={create}
     >

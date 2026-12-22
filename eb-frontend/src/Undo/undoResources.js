@@ -144,7 +144,7 @@ export const AT_END = Number.MAX_SAFE_INTEGER;
 
 /**
  * Shows rows that were saved without the open grid of `name` (the
- * getting-started checklist's starter sets, a CSV import) in that grid, if one is open, at
+ * getting-started checklist's starter envelopes, a CSV import) in that grid, if one is open, at
  * their entries' indexes, in order. The grid keeps its own rows, so a page
  * already open wouldn't show them otherwise (its tab gets no SSE event).
  */

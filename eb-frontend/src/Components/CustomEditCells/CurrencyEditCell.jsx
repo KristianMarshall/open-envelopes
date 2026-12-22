@@ -5,6 +5,7 @@ import {
   TextField,
   Tooltip,
   tooltipClasses,
+  Typography,
 } from "@mui/material";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { hasSign, parseSpending } from "../../utils/amount";
@@ -20,7 +21,8 @@ const CurrencyTooltip = styled(({ className, ...props }) => (
   [`& .${tooltipClasses.tooltip}`]: {
     fontSize: theme.typography.pxToRem(16),
     fontWeight: theme.typography.fontWeightBold,
-    color: title.includes("-")
+    // (an error's text brings its own colour)
+    color: typeof title === "string" && title.includes("-")
       ? theme.palette.error.light
       : theme.palette.success.light,
   },
@@ -44,7 +46,8 @@ function getInputColour(value) {
  * spent, and "+" makes it money in. The tooltip says which while typing.
  */
 export function CurrencyEditCell(props) {
-  const { id, value, field, error, hasFocus, isSpending } = props;
+  // `errorText` (from the column's preProcessEditCellProps) says what is wrong
+  const { id, value, field, error, errorText, hasFocus, isSpending } = props;
   // const [inputMode, setInputMode] = useState("numeric"); // ["text", "numeric"]
   // 0 is a value (e.g. a paid-off balance), unlike null or ""
   const [currentValue, setCurrentValue] = useState(
@@ -126,8 +129,16 @@ export function CurrencyEditCell(props) {
       {/* TextField doesn't put the Tooltip's props on the element its ref
           reaches, so wrap it in an element that does */}
       <CurrencyTooltip
-        open={hint !== null && hasFocus}
-        title={hint ?? ""}
+        open={Boolean(errorText || hint !== null) && hasFocus}
+        title={
+          errorText ? (
+            <Typography variant="body2" role="alert" sx={{ color: "common.white" }}>
+              {errorText}
+            </Typography>
+          ) : (
+            (hint ?? "")
+          )
+        }
         placement="top"
         arrow
       >

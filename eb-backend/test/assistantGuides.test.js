@@ -30,7 +30,7 @@ test("read_user_guide is read-only and returns the guide without its images", as
   assert.equal(tool.browser, undefined);
   assert.equal(tool.input.safeParse({}).success, true);
   const { guide } = await tool.run({}, {});
-  assert.match(guide, /^# How to use Envelope Budget/);
+  assert.match(guide, /^# How to use Open Envelopes/);
   assert.match(guide, /## Transactions/);
   assert.doesNotMatch(guide, /!\[/);
   assert.doesNotMatch(guide, /\n\n\n/);
