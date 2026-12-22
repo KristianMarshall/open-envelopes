@@ -86,12 +86,13 @@ build it yourself (on Windows, type these in **Git Bash**, which comes with
 [Git for Windows](https://git-scm.com/downloads/win)):
 
 ```bash
-git clone https://github.com/KristianMarshall/ReactEnvelopeBudget.git envelope-budget
+git clone --branch master https://github.com/KristianMarshall/ReactEnvelopeBudget.git envelope-budget
 cd envelope-budget
 ./scripts/setup.sh
 ```
 
-The first build takes a few minutes. To update: `git pull`, then
+`master` is the released version; `dev`, which GitHub shows first, is still being
+worked on. The first build takes a few minutes. To update: `git pull`, then
 `./scripts/setup.sh` again.
 
 ---
