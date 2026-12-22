@@ -9502,11 +9502,84 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await dialog.getByRole("textbox", { name: "Memo" }).fill("Birthday money");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
+    // Asks to fill the envelopes unless they are full already
+    const notNow = page.getByRole("button", { name: "Not now" });
+    await notNow.click({ timeout: 2000 }).catch(() => {});
     expect(await added(page, before)).toMatchObject([
       { transactionAmt: 100, categoryID: 1, transactionMemo: "Birthday money" },
     ]);
     await undoRedo(page, "Undo", "DELETE");
     expect(await stored(page)).toEqual(before);
+  });
+
+  // Earlier tests may have filled every envelope: a bigger budget needs more
+  const setGroceriesBudget = (page, categoryBudget) =>
+    page.request.patch("/api/category", { data: { categoryID: 5, categoryBudget } });
+
+  test("a paycheque asks to fill the envelopes, and filling them is one step to undo", async ({ page }) => {
+    await setGroceriesBudget(page, 2000);
+    const before = await stored(page);
+    const transfers = async () => getJson(page, "envelope-transfer");
+    const transfersBefore = await transfers();
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("2100");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    await expect(fill).toContainText("$2,100.00 received");
+    await expect(fill.getByRole("list", { name: "Envelopes" }).getByRole("listitem").filter({ hasText: "Groceries" })).toContainText(/\$[\d,]+\.\d\d/);
+    const count = await fill.getByRole("list", { name: "Envelopes" }).getByRole("listitem").count();
+    const [after] = (await fill.getByRole("listitem").filter({ hasText: "Available to Budget after" }).textContent()).match(/\$.*/);
+
+    await fill.getByRole("button", { name: "Fill them" }).click();
+    await expect(fill).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveText(
+      `${count} ${count === 1 ? "envelope" : "envelopes"} filled. Available to Budget has ${after} left.`,
+    );
+    expect(await transfers()).toHaveLength(transfersBefore.length + count);
+
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
+    await expect.poll(async () => (await transfers()).length).toBe(transfersBefore.length);
+    await undoRedo(page, "Undo", "DELETE");
+    expect(await stored(page)).toEqual(before);
+    await setGroceriesBudget(page, 450);
+  });
+
+  test("a paycheque typed in the table asks too, and one from an earlier month doesn't", async ({ page }) => {
+    await setGroceriesBudget(page, 2000);
+    const before = await stored(page);
+    await page.goto("/transactions");
+    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    const addRow = async () => {
+      await page.getByRole("button", { name: "add row" }).click();
+      const editing = page.locator(".MuiDataGrid-row--editing");
+      await editing.getByRole("textbox", { name: "Amount" }).fill("+500");
+      await chooseOption(page, editing, "Envelope", "Available to Budget");
+      await chooseOption(page, editing, "Account", "Chequing");
+      const created = waitForApi(page, "POST", "transaction");
+      await page.keyboard.press("Enter");
+      await created;
+    };
+    await addRow();
+    await expect(fill).toContainText("$500.00 received");
+    await fill.getByRole("button", { name: "Not now" }).click();
+    await expect(fill).toBeHidden();
+    for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+
+    await page.goto("/");
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("500");
+    await dialog.getByRole("button", { name: /Choose date/ }).click();
+    await page.getByRole("button", { name: "Previous month" }).last().click();
+    await page.getByRole("gridcell", { name: "25", exact: true }).first().click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("alert")).toContainText("Saved.");
+    await page.waitForTimeout(500);
+    await expect(fill).toHaveCount(0);
+    for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+    await setGroceriesBudget(page, 450);
   });
 
   test("a move between accounts saves both halves, changes no envelope and is one step to undo", async ({ page }) => {

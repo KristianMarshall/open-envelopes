@@ -172,8 +172,10 @@ a memo.
 
 - **Spent:** picking a vendor fills in the envelope its purchases usually come
   from. The envelope list shows what each has left.
-- **Received:** a paycheque goes into **Available to Budget**. Pick another
-  envelope for a refund.
+- **Received:** a paycheque goes into **Available to Budget**, and the app then
+  asks **Fill your envelopes?** It lists what each would get and what you have
+  left after; **Fill them** is the same as Got Paid below. Pick another envelope
+  for a refund.
 - **Between accounts:** an ATM withdrawal from Chequing to Cash, or paying a
   card. No envelope changes. It is saved as two rows in the **Account
   Transfer** envelope.

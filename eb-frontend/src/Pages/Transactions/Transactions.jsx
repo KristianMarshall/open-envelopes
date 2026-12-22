@@ -68,6 +68,7 @@ import useListView, {
 } from "../../Hooks/useListView";
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import { transactionListViewColumn } from "./transactionListViewColumn";
+import useFillEnvelopes from "../CatTransfer/useFillEnvelopes";
 import TransactionEditDialog from "./TransactionEditDialog";
 import ResetViewButton from "./ResetViewButton";
 import TransactionsChart from "./TransactionsChart";
@@ -387,6 +388,8 @@ function TransactionsGrid() {
   // Lets the budget assistant set this grid's view (filters, grouping, ...)
   const assistantGridProps = useAssistantGrid("transactions", apiRef);
   const lookups = useLoaderData();
+  // A paycheque asks whether to fill the envelopes
+  const { offerFill, fillDialog } = useFillEnvelopes();
   const { accounts, categories, vendors } = lookups;
   const transactions = useRouteLoaderData(routeIds.transactionRows);
   const [tableData] = useState(transactions || []);
@@ -424,6 +427,7 @@ function TransactionsGrid() {
     apiRef.current.updateRows(rows);
     rows.forEach((row) => topRows.add(row.gridRowID));
     history.recordAdd(rows);
+    offerFill(rows);
   };
 
   const handleImported = (data, accountName) => {
@@ -761,7 +765,10 @@ function TransactionsGrid() {
                   !equalRow(updatedRow, originalRow)
                 ) {
                   delete updatedRow.skipRowEqualCheck;
-                  return saveRow(updatedRow);
+                  const isNew = updatedRow.newRow === true;
+                  const saved = await saveRow(updatedRow);
+                  if (isNew) offerFill([saved]);
+                  return saved;
                 } else return originalRow;
               },
             )}
@@ -793,6 +800,7 @@ function TransactionsGrid() {
           onClose={() => setDialogRow(undefined)}
         />
       )}
+      {fillDialog}
       {draggingFile && <DropOverlay />}
       {importFile && (
         <Suspense fallback={null}>

@@ -46,6 +46,7 @@ export default function RowEditDialog({
   onDelete,
   deleteLabel = "Delete",
   saveLabel = "Save",
+  cancelLabel = "Cancel",
   error,
   apiRef,
   gridRow,
@@ -163,7 +164,7 @@ export default function RowEditDialog({
           onClick={onClose}
           sx={{ flex: 1 }}
         >
-          {removed ? "Close" : "Cancel"}
+          {removed ? "Close" : cancelLabel}
         </Button>
         {!removed && (
           <Button

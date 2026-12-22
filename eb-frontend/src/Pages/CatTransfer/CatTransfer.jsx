@@ -12,7 +12,6 @@ import {
   saveCatTransferRow,
 } from "../../Undo/resources/categoryTransfer";
 import useUndoGrid from "../../Undo/useUndoGrid";
-import { fetchWrapper } from "../../utils/api";
 import {
   useLoaderData,
   useRevalidator,
@@ -50,6 +49,7 @@ import useListView, {
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import { transferListViewColumn } from "./transferListViewColumn";
 import TransferEditDialog from "./TransferEditDialog";
+import { autoCatTrans, previewAutoCatTrans } from "./gotPaid";
 
 // The list view's sort menu: it has no column headers to sort by
 const LIST_VIEW_SORTS = [
@@ -94,27 +94,6 @@ function addNewTransfers(apiRef, transfers) {
   const added = transfers.filter((transfer) => !shown.has(transfer.catTranID));
   apiRef.current.updateRows(added);
   return added;
-}
-
-// The date on the user's own clock: the server runs in UTC, so its "today"
-// can be a day ahead of the user's in the evening
-const localDate = () => DateTime.now().toISODate();
-
-// The transfers Got Paid would make now
-function previewAutoCatTrans() {
-  return fetchWrapper({
-    url: "envelope-transfer/autoTransfer",
-    searchParams: { date: localDate() },
-  });
-}
-
-// Makes this month's transfers; returns the created rows with their IDs
-function autoCatTrans() {
-  return fetchWrapper({
-    method: "POST",
-    url: "envelope-transfer/autoTransfer",
-    body: { date: localDate() },
-  });
 }
 
 async function insertCatTransferRow(

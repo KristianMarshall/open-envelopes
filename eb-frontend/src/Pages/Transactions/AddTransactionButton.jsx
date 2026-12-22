@@ -7,6 +7,7 @@ import { useRevalidator } from "react-router";
 import { StateContext } from "../../Context";
 import { AT_END } from "../../Undo/undoResources";
 import { push } from "../../Undo/undoStack";
+import useFillEnvelopes from "../CatTransfer/useFillEnvelopes";
 import TransactionEditDialog from "./TransactionEditDialog";
 import { loader, rowsLoader } from "./loaders";
 
@@ -21,6 +22,8 @@ export default function AddTransactionButton({
 }) {
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
+  // A paycheque asks whether to fill the envelopes
+  const { offerFill, fillDialog } = useFillEnvelopes();
   const [loading, setLoading] = useState(false);
   // What the dialog needs, fetched when it is opened; null = closed
   const [data, setData] = useState(null);
@@ -41,7 +44,7 @@ export default function AddTransactionButton({
   };
 
   // No grid shows the rows here, so the step goes to the history directly
-  const recordAdded = (rows) =>
+  const recordAdded = (rows) => {
     push({
       resource: "transaction",
       kind: "create",
@@ -49,6 +52,8 @@ export default function AddTransactionButton({
         entries: rows.map((row) => ({ id: row.gridRowID, index: AT_END, row })),
       },
     });
+    offerFill(rows);
+  };
 
   return (
     <>
@@ -73,6 +78,7 @@ export default function AddTransactionButton({
           onClose={() => setData(null)}
         />
       )}
+      {fillDialog}
     </>
   );
 }
