@@ -1,3 +1,4 @@
+import SettingsColumns, { SettingsBlock } from "./SettingsColumns";
 import { useState } from "react";
 import { useLoaderData, useRevalidator } from "react-router";
 import {
@@ -52,59 +53,63 @@ export function AssistantSettings() {
   }
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: "40rem" }}>
-      <Typography sx={{ color: "text.secondary" }}>
-        The providers and models the budget assistant can use. Keys are stored
-        encrypted and never shown again.
-      </Typography>
-      {error && <Alert severity="error">{error}</Alert>}
-      <Button variant="outlined" sx={{ alignSelf: "flex-start" }} onClick={() => setDialogProvider(null)}>
-        Add provider
-      </Button>
-      {providers.length === 0 ? (
-        <Typography>No providers are set up.</Typography>
-      ) : (
-        <List>
-          {providers.map((provider) => (
-            <ListItem
-              key={provider.providerID}
-              sx={{ alignItems: "flex-start", gap: 1 }}
-              secondaryAction={
-                provider.readOnly ? null : (
-                  <Stack direction="row">
-                    <Button aria-label={`Edit ${provider.providerName}`} onClick={() => setDialogProvider(provider)}>
-                      Edit
-                    </Button>
-                    <Button color="error" aria-label={`Delete ${provider.providerName}`} onClick={() => setDeleting(provider)}>
-                      Delete
-                    </Button>
-                  </Stack>
-                )
-              }
-            >
-              <ListItemText
-                primary={provider.providerName}
-                secondary={
-                  <>
-                    {provider.providerKind === "anthropic" ? "Anthropic" : "OpenAI-compatible"}
-                    {provider.providerBaseURL && ` · ${provider.providerBaseURL}`}
-                    {` · ${provider.hasKey ? (provider.providerKeyLast4 ? `Key •••• ${provider.providerKeyLast4}` : "Key set") : "No key"}`}
-                    <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5, mt: 0.5 }} component="span">
-                      {provider.models.map((model) => (
-                        <Chip key={model.modelID} size="small" label={model.modelLabel} />
-                      ))}
+    <SettingsColumns width="40rem">
+      <SettingsBlock column="left">
+        <Typography sx={{ color: "text.secondary" }}>
+          The providers and models the budget assistant can use. Keys are stored
+          encrypted and never shown again.
+        </Typography>
+        {error && <Alert severity="error">{error}</Alert>}
+        <Button variant="outlined" sx={{ alignSelf: "flex-start" }} onClick={() => setDialogProvider(null)}>
+          Add provider
+        </Button>
+        {providers.length === 0 ? (
+          <Typography>No providers are set up.</Typography>
+        ) : (
+          <List>
+            {providers.map((provider) => (
+              <ListItem
+                key={provider.providerID}
+                sx={{ alignItems: "flex-start", gap: 1 }}
+                secondaryAction={
+                  provider.readOnly ? null : (
+                    <Stack direction="row">
+                      <Button aria-label={`Edit ${provider.providerName}`} onClick={() => setDialogProvider(provider)}>
+                        Edit
+                      </Button>
+                      <Button color="error" aria-label={`Delete ${provider.providerName}`} onClick={() => setDeleting(provider)}>
+                        Delete
+                      </Button>
                     </Stack>
-                  </>
+                  )
                 }
-                slotProps={{ secondary: { component: "div" } }}
-                sx={{ pr: provider.readOnly ? 0 : 14 }}
-              />
-            </ListItem>
-          ))}
-        </List>
-      )}
-      <WebSearchSettings enabled={webSearch} />
-      <MemorySettings memory={memory} />
+              >
+                <ListItemText
+                  primary={provider.providerName}
+                  secondary={
+                    <>
+                      {provider.providerKind === "anthropic" ? "Anthropic" : "OpenAI-compatible"}
+                      {provider.providerBaseURL && ` · ${provider.providerBaseURL}`}
+                      {` · ${provider.hasKey ? (provider.providerKeyLast4 ? `Key •••• ${provider.providerKeyLast4}` : "Key set") : "No key"}`}
+                      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5, mt: 0.5 }} component="span">
+                        {provider.models.map((model) => (
+                          <Chip key={model.modelID} size="small" label={model.modelLabel} />
+                        ))}
+                      </Stack>
+                    </>
+                  }
+                  slotProps={{ secondary: { component: "div" } }}
+                  sx={{ pr: provider.readOnly ? 0 : 14 }}
+                />
+              </ListItem>
+            ))}
+          </List>
+        )}
+      </SettingsBlock>
+      <SettingsBlock column="right">
+          <WebSearchSettings enabled={webSearch} />
+          <MemorySettings memory={memory} />
+      </SettingsBlock>
       {dialogProvider !== undefined && (
         <ProviderDialog
           provider={dialogProvider}
@@ -127,6 +132,6 @@ export function AssistantSettings() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Stack>
+    </SettingsColumns>
   );
 }

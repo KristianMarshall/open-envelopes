@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
+import { NameEditCell } from "../../Components/CustomEditCells";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
 import {
   Box,
@@ -80,6 +81,7 @@ function TableToolbar({ addCategoryToFirstGroup, addHeader, isListView }) {
       />
       <ToolbarActionButton
         label="Add Envelope"
+        tour="add-envelope"
         Icon={Add}
         onClick={addCategoryToFirstGroup}
       />
@@ -719,6 +721,8 @@ export function BudgetSettings() {
       width: 170,
       editable: true,
       sortable: false,
+      // A new envelope's or group's name is selected, so typing replaces it
+      renderEditCell: (params) => <NameEditCell {...params} />,
     },
     {
       field: BUDGET_FIELD,
@@ -877,6 +881,8 @@ export function BudgetSettings() {
             showToolbar
             slots={{ toolbar: TableToolbar }}
             slotProps={{
+              // The getting-started envelopes tour points at the table
+              root: { "data-tour": "budget-table" },
               toolbar: isListView
                 ? {
                     addCategoryToFirstGroup: () => setEnvelopeDialogRow(null),

@@ -1,5 +1,6 @@
-// The getting-started checklist's two flags, per user: whether it has opened
-// by itself once, and whether "Hide this" hid it. They are on the user row
+// The getting-started checklist's flags, per user: whether "Hide this" hid it
+// and whether the welcome was answered (and, from before the welcome, whether
+// it had opened by itself once). They are on the user row
 // (the main layout loader's `user`, GET /api/user) and saved with PATCH
 // /api/user/getting-started, so hiding it on the phone hides it on the
 // desktop too. The getting-started button (GettingStartedFab.jsx) and
@@ -14,10 +15,10 @@ const rowOf = (user) => (Array.isArray(user) ? user[0] : user);
 /** Whether the user hid the checklist ("Hide this"). */
 export const isHidden = (user) => Boolean(rowOf(user)?.userGettingStartedHidden);
 
-/** Whether the checklist has opened by itself for the user once. */
-export const openedBefore = (user) => Boolean(rowOf(user)?.userGettingStartedOpened);
+/** Whether the user has answered the welcome (WelcomeDialog.jsx). */
+export const isWelcomed = (user) => Boolean(rowOf(user)?.userWelcomed);
 
-/** Saves one or both flags, e.g. `{ userGettingStartedHidden: true }`. */
+/** Saves one or more flags, e.g. `{ userGettingStartedHidden: true }`. */
 export const saveFlags = (body) =>
   fetchWrapper({ method: "PATCH", url: "user/getting-started", body });
 

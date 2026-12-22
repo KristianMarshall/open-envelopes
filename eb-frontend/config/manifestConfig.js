@@ -1,6 +1,11 @@
+// The icons in public/ (android-chrome, maskable, favicons, apple-touch-icon, mstile)
+// are made from src/Assets/logoNight.png (the night logo); regenerate them from it.
+// public/logo-day-192x192.png, the top bar's logo on the light scheme, is made from
+// src/Assets/logoDay.png. Both come from the website repository's
+// design/logo-colours.py, which recolours the original moneyEnvelope.png.
 export const manifestConfig = {
-  name: "Envelope Budget",
-  short_name: "Envelope Budget",
+  name: "Open Envelopes",
+  short_name: "Open Envelopes",
   icons: [
     {
       src: "/android-chrome-192x192.png",

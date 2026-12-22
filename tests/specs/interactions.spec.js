@@ -94,7 +94,9 @@ test("editing a transaction's memo saves it", { tag: "@transactions" }, async ({
   await expect(transaction).toContainText("Weekly shop and snacks");
 });
 
-test.describe("a save that can't reach the server", { tag: ["@transactions", "@layout"] }, () => {
+// Only @transactions: it edits the row the test above renamed, so it needs
+// that test to have run (TEST_TAGS=@layout alone would skip it)
+test.describe("a save that can't reach the server", { tag: "@transactions" }, () => {
   // Chromium logs the aborted request as a console error
   test.use({ allowedProblems: /Failed to load resource/ });
 
@@ -3086,6 +3088,40 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
   });
 });
 
+// Settings > Net Worth is the Net Worth page's settings dialog as a section
+// (one component, NetWorthItems): an item added in one shows in the other.
+test.describe("Net Worth items in Settings", { tag: ["@settings", "@net-worth"] }, () => {
+  test("an item added in Settings shows in the Net Worth dialog and is deleted there", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: /^Net Worth/ }).click();
+    await expect(page.getByRole("heading", { name: "Net Worth", level: 2, exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/net-worth$/);
+    const item = (root, name) => root.getByRole("group", { name, exact: true });
+    await expect(item(page, "Home")).toBeVisible();
+
+    await page.getByRole("textbox", { name: "New name" }).fill("Sunroom");
+    const added = waitForApi(page, "POST", "networth/category");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await added;
+    await expect(item(page, "Sunroom")).toBeVisible();
+
+    await openNetWorth(page);
+    await toolbarButton(page, "Settings").click();
+    const dialog = page.getByRole("dialog", { name: "Net worth settings" });
+    await expect(item(dialog, "Sunroom")).toBeVisible();
+    await dialog.getByRole("button", { name: "Delete Sunroom" }).click();
+    const deleted = waitForApi(page, "DELETE", "networth/category");
+    await page.getByRole("dialog", { name: "Delete Sunroom?" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(item(dialog, "Sunroom")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close" }).click();
+
+    await page.goto("/settings/net-worth");
+    await expect(item(page, "Home")).toBeVisible();
+    await expect(item(page, "Sunroom")).toHaveCount(0);
+  });
+});
+
 // The portfolio's ledger and its Net Worth link, through the API: a new
 // account with a CAD deposit, a USD buy and a partial sale of the seeded
 // AAPL (security 2), linked to a new Net Worth item. Each test builds on the
@@ -5181,6 +5217,41 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     // the refusal), so Available to Budget is always first from the API
   });
 
+  // Typing the pay, then opening Frequency, saves the pay (the field loses
+  // the focus). The fields used to be rebuilt when that save came back, which
+  // closed the list just opened.
+  test("the Frequency list stays open while the pay saves", async ({ page }) => {
+    await openBudgetConfig(page);
+    const pay = page.getByLabel("Avg Paycheque");
+    await expect(pay).toHaveValue("2100");
+
+    // Hold the save until the list is open, as a slow network would
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/category", async (route) => {
+      if (route.request().method() === "PATCH") await held;
+      await route.continue();
+    });
+    await pay.fill("2200");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.getByRole("combobox", { name: "Frequency" }).click();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    const reloaded = waitForApi(page, "GET", "category");
+    release();
+    await saved;
+    await reloaded;
+    // The page renders the reloaded pay a moment after its answer
+    await page.waitForTimeout(500);
+    await expect(list).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await page.unroute("**/api/category");
+    await pay.fill("2100");
+    await saveByClickingAway(page);
+    await expect(pay).toHaveValue("2100");
+  });
+
   test("undo and redo cover every field of an edited envelope", async ({ page }) => {
     await openBudgetConfig(page);
     const before = await envelope(page, 4);
@@ -7006,7 +7077,7 @@ test("an invite link adds a member, a reset link replaces their passkey and remo
   try {
     await laptop.page.goto(inviteUrl);
     await expect(laptop.page.getByRole("heading", { name: "Join the household's budget" })).toBeVisible();
-    await expect(laptop.page.getByText(`invited you. Create a passkey for ${SAM}`)).toBeVisible();
+    await expect(laptop.page.getByText(`invited you. Make your own account as ${SAM}`)).toBeVisible();
     // The token left the address bar
     await expect(laptop.page).toHaveURL(/\/link$/);
     await laptop.page.getByRole("button", { name: "Create passkey" }).click();
@@ -7163,7 +7234,6 @@ test("an MCP client connects through the consent page and is revoked in Settings
   await expect(page.getByText("Test MCP client wants to read and change your budget")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
-  callbackServer.close();
   const returned = new URL(page.url()).searchParams;
   expect(returned.get("state")).toBe(store.state);
   await transport.finishAuth(returned);
@@ -7182,6 +7252,9 @@ test("an MCP client connects through the consent page and is revoked in Settings
 
   // Connected apps lists it; Revoke removes it
   await page.goto("/settings/connected-apps");
+  // Closed only once the page has left it: a browser may still ask it for
+  // /favicon.ico, and a refused request is a console error
+  callbackServer.close();
   await expect(page.getByText("Test MCP client")).toBeVisible();
   await expect(page.getByText("Reads and changes the budget.")).toBeVisible();
   const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
@@ -7221,8 +7294,12 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   await expect(page.getByText(/It can still fetch the newest market prices/)).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
+  const callbackParams = new URL(page.url()).searchParams;
+  // Closed only once the page has left it: a browser may still ask it for
+  // /favicon.ico, and a refused request is a console error
+  await page.goto("/settings/connected-apps");
   callbackServer.close();
-  await transport.finishAuth(new URL(page.url()).searchParams);
+  await transport.finishAuth(callbackParams);
 
   // Its token carries budget:read, not budget:write
   expect(jwtScopes(store.tokens.access_token)).toContain("budget:read");
@@ -7889,6 +7966,25 @@ test("the assistant opens a page and sets its table's filter", { tag: "@assistan
   await expect(page.getByRole("gridcell", { name: "September rent" })).toHaveCount(0);
 });
 
+// start_tour: the tour runs on the page, the panel stays (beside the page) or,
+// on a phone, closes. Tours run without animation (see pages.spec.js).
+test("the assistant starts a tour, which Escape ends", { tag: "@assistant" }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("show me how to add an account");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.locator(".driver-active-element")).toHaveAttribute("data-tour", "menu-settings");
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".driver-popover")).toHaveCount(0);
+});
+
 test("the Set up my budget suggestion makes the assistant read the setup guide", { tag: "@assistant" }, async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Assistant" });
   await page.goto("/settings/vendors");
@@ -8103,6 +8199,21 @@ test.describe("the assistant on a phone", { tag: "@assistant" }, () => {
     await expect(panel.getByText("That did not work.")).toBeVisible();
     await panel.getByRole("button", { name: "Close assistant" }).tap();
     await expect(page.getByRole("region", { name: "Chart" })).toBeHidden();
+  });
+
+  test("starts a tour and closes the chat", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/transactions");
+    await expect(page.locator('[role="row"][data-id="31"]')).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).tap();
+    const panel = page.getByRole("dialog", { name: "Assistant" });
+    await panel.getByRole("textbox").fill("show me how to add an account");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel).toBeHidden();
+    await expect(page.locator(".driver-popover")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".driver-popover")).toHaveCount(0);
+    await expect(panel).toBeHidden();
   });
 
   test("says the chat covers the page", async ({ page }) => {
@@ -8683,7 +8794,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
 
   await page.goto("/settings/display");
   const colours = page.getByRole("region", { name: "Colours" });
-  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect(colours.getByRole("button", { name: "Reset colours" })).toBeDisabled();
 
   let save = saved();
@@ -8692,9 +8803,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
 
-  save = saved();
-  await choose("Side panels", "Tinted with the accent");
-  expect((await save).ok()).toBe(true);
+  // Picking an accent also tinted the panels (this user never chose them)
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
   // From the account, not this browser's copy
@@ -8703,34 +8812,94 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
-  // A custom colour too light to read on white is refused, a darker one used
-  const custom = colours.getByLabel("Custom colour");
-  await custom.fill("#ffeb3b");
-  await expect(colours.getByText(/too light/)).toBeVisible();
-  await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
+  // The sliders make a colour of their own, saved as the colour the app uses
   save = saved();
-  await custom.fill("#8e24aa");
+  await colours.getByRole("slider", { name: "Hue" }).press("Home");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
-  await expect(colours.getByText(/^In use\./)).toBeVisible();
+  const [{ userThemeAccent: own }] = await getJson(page, "user");
+  expect(own).toMatch(/^#[0-9a-f]{6}$/);
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(own.slice(start, start + 2), 16));
+  await expect.poll(() => background(topBar)).toBe(`rgba(${red}, ${green}, ${blue}, 0.75)`);
 
-  // The dark scheme's top bar: grey, or the accent when chosen
+  // The dark scheme's top bar is the accent too, until the user picks grey
   await choose("Theme", "Dark");
-  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
+  await expect.poll(() => background(topBar)).toBe(`rgba(${red}, ${green}, ${blue}, 0.75)`);
   save = saved();
-  await choose("Top bar in dark mode", "Accent");
+  await choose("Top bar in dark mode", "Grey");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
 
   save = saved();
   await colours.getByRole("button", { name: "Reset colours" }).click();
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
   await choose("Theme", "System");
-  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(245, 246, 248)");
   const [user] = await getJson(page, "user");
   expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });
+});
+
+// The colour picker: sliders, a light colour adjusted instead of refused, and
+// the panels and dark top bar tinted only for a user who never chose them
+test.describe("colour picker", { tag: "@settings" }, () => {
+  const saved = (page) =>
+    page.waitForResponse((response) => response.url().endsWith("/api/user/theme") && response.request().method() === "PATCH");
+  const sidebarColour = (page) =>
+    page.locator(".MuiDrawer-docked > .MuiDrawer-paper").first().evaluate((element) => getComputedStyle(element).backgroundColor);
+  const reset = async (page) => {
+    const save = saved(page);
+    await page.getByRole("region", { name: "Colours" }).getByRole("button", { name: "Reset colours" }).click();
+    await save;
+  };
+
+  test("a light colour is adjusted, not refused, and the adjusted colour is saved", async ({ page }) => {
+    await page.goto("/settings/display");
+    const colours = page.getByRole("region", { name: "Colours" });
+    // Yellow (hue 60) at the lightest depth
+    const hue = colours.getByRole("slider", { name: "Hue" });
+    await hue.press("Home");
+    for (let step = 0; step < 6; step++) await hue.press("Shift+ArrowRight");
+    const save = saved(page);
+    await colours.getByRole("slider", { name: "Depth, from light to dark" }).press("Home");
+    expect((await save).ok()).toBe(true);
+    await expect(colours.getByText("Adjusted a little so text stays readable.")).toBeVisible();
+    const [user] = await getJson(page, "user");
+    // Darkened, not the light yellow the sliders were on, with its hue kept (red above green, blue lowest)
+    expect(user.userThemeAccent).toMatch(/^#[0-9a-f]{6}$/);
+    const [red, green, blue] = [1, 3, 5].map((start) => parseInt(user.userThemeAccent.slice(start, start + 2), 16));
+    expect(red).toBeLessThan(0xe0);
+    expect(blue).toBeLessThan(green);
+    await reset(page);
+  });
+
+  test("picking a colour tints the panels for a user who never chose, not for one who chose neutral", async ({ page }) => {
+    await page.goto("/settings/display");
+    const colours = page.getByRole("region", { name: "Colours" });
+    await expect.poll(() => sidebarColour(page)).toBe("rgb(245, 246, 248)");
+    let save = saved(page);
+    await colours.getByRole("button", { name: "Indigo" }).click();
+    expect((await save).ok()).toBe(true);
+    let [user] = await getJson(page, "user");
+    expect(user).toMatchObject({ userThemeAccent: "indigo", userThemePanels: "tinted", userThemeTopBar: "accent" });
+    await expect.poll(() => sidebarColour(page)).not.toBe("rgb(245, 246, 248)");
+    await reset(page);
+
+    // Neutral chosen on purpose is kept
+    save = saved(page);
+    await page.getByRole("combobox", { name: "Side panels" }).click();
+    await page.getByRole("option", { name: "Tinted with the accent" }).click();
+    await save;
+    save = saved(page);
+    await page.getByRole("combobox", { name: "Side panels" }).click();
+    await page.getByRole("option", { name: "Neutral" }).click();
+    await save;
+    save = saved(page);
+    await colours.getByRole("button", { name: "Red" }).click();
+    await save;
+    [user] = await getJson(page, "user");
+    expect(user).toMatchObject({ userThemeAccent: "red", userThemePanels: "neutral", userThemeTopBar: "accent" });
+    await reset(page);
+  });
 });
 
 test("Settings shows what the updater and the backups reported: updates in Display, backups in Backups", { tag: "@settings" }, async ({ page }) => {

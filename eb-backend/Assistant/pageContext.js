@@ -34,6 +34,7 @@ const SETTINGS_SECTIONS = {
   budget: { title: "Budget Config", section: "Budget Config" },
   accounts: { title: "Accounts" },
   vendors: { title: "Vendors" },
+  "net-worth": { title: "Net Worth", section: "Net Worth" },
   users: { title: "Users and passkeys", section: "Users and passkeys" },
   "connected-apps": { title: "Connected apps" },
   assistant: { title: "Assistant", section: "The budget assistant" },

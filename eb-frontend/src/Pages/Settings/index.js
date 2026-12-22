@@ -67,6 +67,14 @@ export async function vendorLoader() {
   return { vendors };
 }
 
+export async function netWorthItemsLoader() {
+  const [netWorthCategories, accounts] = await Promise.all([
+    fetchWrapper({ url: "networth/category" }),
+    fetchWrapper({ url: "account" }),
+  ]);
+  return { netWorthCategories, accounts };
+}
+
 export async function usersLoader() {
   const [users, links, passkeys] = await Promise.all([
     fetchWrapper({ url: "users" }),
@@ -96,6 +104,7 @@ export async function backupsLoader() {
 export { BudgetSettings } from "./BudgetSettings";
 export { AccountSettings } from "./AccountSettings";
 export { VendorSettings } from "./VendorSettings";
+export { NetWorthItemsSettings } from "./NetWorthItemsSettings";
 export { DisplaySettings } from "./DisplaySettings";
 export { ConnectedApps } from "./ConnectedApps";
 export { UserSettings } from "./UserSettings";

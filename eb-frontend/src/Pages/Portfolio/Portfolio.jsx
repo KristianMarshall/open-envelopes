@@ -279,6 +279,7 @@ export default function Portfolio() {
         }}
       >
         <Box
+          data-tour="portfolio-figures"
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(5, auto)" },
@@ -437,7 +438,7 @@ export default function Portfolio() {
               alignItems: "start",
             }}
           >
-            <Box sx={{ minWidth: 0 }}>
+            <Box data-tour="portfolio-chart" sx={{ minWidth: 0 }}>
               <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
                 <Typography
                   variant="subtitle1"
@@ -534,7 +535,7 @@ export default function Portfolio() {
             </Box>
           </Box>
 
-          <Box sx={{ minWidth: 0 }}>
+          <Box data-tour="portfolio-details" sx={{ minWidth: 0 }}>
             <Tabs
               value={tab}
               onChange={changeTab}
@@ -549,6 +550,7 @@ export default function Portfolio() {
               />
               <Tab
                 value="activity"
+                data-tour="portfolio-activity"
                 label={`Activity (${shownActivities.length})`}
               />
             </Tabs>

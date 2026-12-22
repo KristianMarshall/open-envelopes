@@ -32,6 +32,8 @@ export default function SidebarLink({
           component={NavLink}
           nativeButton={false}
           to={sidebarRoute.path}
+          // The getting-started tour points at it (tours.js): menu-settings
+          data-tour={`menu-${sidebarRoute.name.toLowerCase().replaceAll(" ", "-")}`}
           onClick={() => {
             if (isSmall) setSidebarOpen(false);
           }}
