@@ -31,14 +31,6 @@ edit cell's plain format is intended.
   place.** Undoing an envelope's delete after another tab deleted its group
   puts it in "No Group", but this tab's grid shows it where it was until a
   reload.
-- **Net Worth: an entry saved right after creating its item can vanish until a
-  reload.** The entry is saved. (The e2e test "a new liability can be created
-  from the item list" fails on it: once on 2026-12-21, and in most runs in a
-  cloud session on 2026-12-22, `dev` at 2.42.0 included. The cause is from
-  reading the code.) A new item changes the list of items, so `NetWorth.jsx`
-  puts the loader's rows in the grid and keeps only rows still being added. A
-  loader response from before the entry was saved then drops the entry just
-  saved. Fix: also keep saved rows that the response is too old to hold.
 - **An open event stream doesn't notice an expired session.** A tab left open
   keeps its stream after the session expires; the app signs out on the next
   401 (an API call, or the stream reconnecting).

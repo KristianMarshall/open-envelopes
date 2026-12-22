@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-22 (v2.42.1). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-22 (v2.42.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (21 Dec 2026)
 
@@ -55,6 +55,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.42.2       | Net Worth: an entry saved right after creating its item stays in the table; a refresh from before the save replaced the table's rows, and the entry (saved all along) was gone until a reload | |
 | 2.42.1       | Known-issues batch: a page whose code fails to load shows the error page instead of staying blank; the Portfolio's activity list leaves out deleted accounts' rows; undoing an envelope's delete works after its group was deleted (it comes back in "No Group"); the frontend's unit tests pass in any time zone; the assistant's copy of the user guide has MCP's Read only choice again | [KNOWN_ISSUES](../KNOWN_ISSUES.md) |
 | 2.42.0       | The Android app, 0.2.0 (`store-app/`), and the site's half of it: Switch budget, its colours behind the phone's bars, and the browser for setting up, adding a passkey and deleting the account; a push that only changes the app doesn't redeploy | [the store app](code/store-app.md) |
 | 2.41.0       | Delete my account in Settings > Users, confirmed with a passkey: only the account when others share the budget, the whole budget for the last person; registration then stays closed until a new `SETUP_CODE`, and the server's backups go 30 days later (the App Store and Google Play both ask for this) | [account deletion](features/account-deletion.md) |
