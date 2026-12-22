@@ -100,3 +100,8 @@ edit cell's plain format is intended.
   stopped `interactions`; it passed four times alone and in the next full
   run. A grid on the page is measured for a moment while its box has no
   width; the cause isn't found yet. Watch for it under load.
+- **"more pending ones than fit have pages" logged a missing row once.**
+  MUI's actions cell (`GridActionsCell`) threw "No row with id #50 found"
+  while React was drawing the grid at the moment a row left it (2026-12-22,
+  a run with four browsers at once); React drew it again and the page was
+  right. It passed alone. Watch for it under load.

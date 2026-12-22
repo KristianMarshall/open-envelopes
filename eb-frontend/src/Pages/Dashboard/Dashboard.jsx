@@ -15,7 +15,9 @@ import { useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
 import { dataGridCurrency } from "../../utils/common";
 import { MoneyCell } from "../../Components/CustomColumns";
+import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
+import AddTransactionButton from "../Transactions/AddTransactionButton";
 import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
 } from "../../Hooks/useListView";
@@ -369,7 +371,20 @@ export default function Dashboard() {
 
   return (
     <Grid container>
-      <MonthSelector />
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "flex-end",
+          // In reach of a thumb on a phone, beside the month on a wide page
+          justifyContent: { xs: "space-between", sm: "flex-start" },
+          width: "100%",
+          gap: 2,
+          pb: 0.5,
+        }}
+      >
+        <MonthSelector />
+        <AddTransactionButton />
+      </Box>
       <StripedDataGrid
         layoutId="dashboard"
         getRowTint={headingTint}

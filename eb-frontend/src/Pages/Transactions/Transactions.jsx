@@ -58,6 +58,7 @@ import {
 } from "../../Components/CustomColumns";
 import {
   AccountEditCell,
+  CurrencyEditCell,
   VendorEditCell,
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
@@ -344,6 +345,8 @@ function TransactionsGrid() {
   // On a phone the grid shows cards, and adding and editing use a dialog.
   // dialogRow: undefined = closed, null = a new transaction, else the row
   const [dialogRow, setDialogRow] = useState();
+  // Every transaction when a new one's dialog opened: what it starts with
+  const [dialogTransactions, setDialogTransactions] = useState([]);
   const { isListView, gridProps: listViewProps } = useListView(
     transactionListViewColumn,
     {
@@ -383,7 +386,8 @@ function TransactionsGrid() {
   useSSEvents(rowsApiRef, "transaction", "transactionID");
   // Lets the budget assistant set this grid's view (filters, grouping, ...)
   const assistantGridProps = useAssistantGrid("transactions", apiRef);
-  const { accounts, categories, vendors } = useLoaderData();
+  const lookups = useLoaderData();
+  const { accounts, categories, vendors } = lookups;
   const transactions = useRouteLoaderData(routeIds.transactionRows);
   const [tableData] = useState(transactions || []);
   const draggingFile = useFileDrop(
@@ -413,6 +417,13 @@ function TransactionsGrid() {
     } catch (error) {
       setSnackbar({ children: error.message, severity: "error" });
     }
+  };
+
+  // New transactions saved by the dialog
+  const showAdded = (rows) => {
+    apiRef.current.updateRows(rows);
+    rows.forEach((row) => topRows.add(row.gridRowID));
+    history.recordAdd(rows);
   };
 
   const handleImported = (data, accountName) => {
@@ -472,6 +483,8 @@ function TransactionsGrid() {
 
   const handleAddRow = () => {
     if (isListView) {
+      const api = rowsApiRef.current;
+      setDialogTransactions(api.getAllRowIds().map((id) => api.getRow(id)));
       setDialogRow(null);
       return;
     }
@@ -504,6 +517,9 @@ function TransactionsGrid() {
       field: "transactionAmt",
       headerName: "Amount",
       ...currencyColumn,
+      renderEditCell: (params) => (
+        <CurrencyEditCell {...params} isSpending={params.row.newRow === true} />
+      ),
     },
     {
       field: "categoryID",
@@ -767,10 +783,11 @@ function TransactionsGrid() {
       {dialogRow !== undefined && (
         <TransactionEditDialog
           row={dialogRow}
+          lookups={lookups}
+          transactions={dialogTransactions}
           apiRef={rowsApiRef}
           history={history}
-          onAdded={topRows.add}
-          saveRow={saveRow}
+          onAdded={showAdded}
           deleteRow={removeRow}
           onChange={() => revalidator.revalidate()}
           onClose={() => setDialogRow(undefined)}

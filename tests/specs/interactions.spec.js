@@ -66,7 +66,9 @@ async function startEditingShopRow(page) {
 
 async function chooseOption(page, scope, field, option) {
   await scope.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
-  await page.getByRole("option", { name: option, exact: true }).click();
+  // An envelope in the transaction form also says what it has left
+  const name = option.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await page.getByRole("option", { name: new RegExp(`^${name}( ?\\$\\S+ (left|over))?$`) }).click();
 }
 
 // Clicks Undo or Redo (or presses the shortcut) and waits for the API call it makes
@@ -771,7 +773,7 @@ test("adding a transaction updates account and envelope balances", { tag: "@tran
   // Amounts accept formulas (fast-formula-parser); the tooltip previews the result
   await newRow.getByRole("textbox", { name: "Amount" }).click();
   await page.keyboard.type("=-20-5.5");
-  await expect(page.getByRole("tooltip")).toHaveText("-$25.50");
+  await expect(page.getByRole("tooltip")).toHaveText("-$25.50 spent");
   // Without an envelope and an account the row isn't saved, and both cells
   // are outlined in red
   const posts = [];
@@ -6028,7 +6030,8 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await card(page, 27).tap();
     const dialog = editDialog(page);
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("-161.12");
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("161.12");
+    await expect(dialog.getByRole("button", { name: "Spent" })).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
     await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
     await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("FreshMart");
@@ -6044,7 +6047,7 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog.getByRole("spinbutton", { name: "Day" })).toHaveText("18");
     // Amounts take formulas, with the result as a hint
     await dialog.getByRole("textbox", { name: "Amount" }).fill("=-161.12-10");
-    await expect(dialog.getByText("-$171.12")).toBeVisible();
+    await expect(dialog.getByText("$171.12", { exact: true })).toBeVisible();
     await chooseOption(page, dialog, "Envelope", "Dining Out");
     await chooseOption(page, dialog, "Account", "Cash");
     await chooseOption(page, dialog, "Vendor", "Lakeside Bistro");
@@ -6252,7 +6255,8 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Enter an amount that is not 0")).toBeVisible();
     await expect(dialog.getByText("Pick an envelope")).toBeVisible();
-    await expect(dialog.getByText("Pick an account")).toBeVisible();
+    // The account is the last one used
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
 
     // A 0, a broken formula and plain text are no amount either
     for (const text of ["0", "=1+", "abc"]) {
@@ -6264,14 +6268,14 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog.getByText("Enter an amount that is not 0")).toBeHidden();
     await chooseOption(page, dialog, "Envelope", "Dining Out");
     await expect(dialog.getByText("Pick an envelope")).toBeHidden();
-    await dialog.getByRole("button", { name: "Save" }).tap();
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("Pick an account")).toBeVisible();
     expect(writes).toEqual([]);
 
-    // The sign button flips the amount's sign
-    await dialog.getByRole("button", { name: "Flip sign" }).tap();
+    // The amount has no sign: what happened says it, and a typed minus is spent
     await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("5");
+    await dialog.getByRole("button", { name: "Received" }).tap();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("-6");
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("6");
+    await expect(dialog.getByRole("button", { name: "Spent" })).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "Cancel" }).tap();
     await expect(dialog).toBeHidden();
     expect(writes).toEqual([]);
@@ -9298,7 +9302,7 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
       const dialog = page.getByRole("dialog", { name: "Add transaction" });
       await dialog.getByRole("textbox", { name: "Amount" }).fill("-12.34");
       await dialog.getByRole("combobox", { name: "Envelope" }).tap();
-      await page.getByRole("option", { name: "Dining Out", exact: true }).tap();
+      await page.getByRole("option", { name: /^Dining Out/ }).tap();
       await dialog.getByRole("combobox", { name: "Account" }).tap();
       await page.getByRole("option", { name: "Chequing", exact: true }).tap();
       await dialog.getByRole("textbox", { name: "Memo" }).fill("Top row");
@@ -9322,5 +9326,105 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
       await expect(topRows(page)).toHaveCount(1);
       await expect(tableRow(page, transactionID)).not.toContainText("Pending");
     });
+  });
+});
+
+// The form asks what happened instead of for a sign (TransactionEditDialog.jsx)
+test.describe("adding a transaction by what happened", { tag: ["@transactions", "@dashboard"] }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  const stored = async (page) => (await page.request.get("/api/transaction")).json();
+  const openAdd = async (page) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Add transaction" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add transaction" });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const added = async (page, before) => {
+    const known = new Set(before.map((row) => row.transactionID));
+    return (await stored(page)).filter((row) => !known.has(row.transactionID));
+  };
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+    test("a purchase from the Dashboard: the vendor brings its envelope, and the account is the last one", async ({ page }) => {
+      const before = await stored(page);
+      const dialog = await openAdd(page);
+      await expect(dialog.getByRole("textbox", { name: "Amount" })).toBeFocused();
+      await dialog.getByRole("textbox", { name: "Amount" }).fill("45");
+      await chooseOption(page, dialog, "Vendor", "FreshMart");
+      await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
+      await expect(dialog.getByText(/left · Usual for FreshMart$/)).toBeVisible();
+      await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("alert")).toHaveText(/^Saved\. Groceries has \$[\d.,]+ left\.$/);
+      expect(await added(page, before)).toMatchObject([
+        { transactionAmt: -45, categoryID: 5, accountID: 1, vendorID: 1, transactionDate: "2022-12-20" },
+      ]);
+      await undoRedo(page, "Undo", "DELETE");
+      expect(await stored(page)).toEqual(before);
+    });
+  });
+
+  test("money received goes to Available to Budget unless another envelope is picked", async ({ page }) => {
+    const before = await stored(page);
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("100");
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Available to Budget");
+    await dialog.getByRole("textbox", { name: "Memo" }).fill("Birthday money");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await added(page, before)).toMatchObject([
+      { transactionAmt: 100, categoryID: 1, transactionMemo: "Birthday money" },
+    ]);
+    await undoRedo(page, "Undo", "DELETE");
+    expect(await stored(page)).toEqual(before);
+  });
+
+  test("a move between accounts saves both halves, changes no envelope and is one step to undo", async ({ page }) => {
+    const before = await stored(page);
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Between accounts" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("60");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText("Pick an account")).toBeVisible();
+    await chooseOption(page, dialog, "To", "Chequing");
+    await expect(dialog.getByText("Pick a different account")).toBeVisible();
+    await chooseOption(page, dialog, "To", "Cash");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveText("Saved. $60.00 moved from Chequing to Cash.");
+    const rows = (await added(page, before)).sort((a, b) => a.transactionAmt - b.transactionAmt);
+    expect(rows).toMatchObject([
+      { transactionAmt: -60, accountID: 1, categoryID: 2 },
+      { transactionAmt: 60, accountID: 3, categoryID: 2 },
+    ]);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect.poll(async () => (await stored(page)).length).toBe(before.length);
+  });
+
+  test("in the table, a new row's plain amount is spent and a plus is money in", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: "add row" }).click();
+    const editing = page.locator(".MuiDataGrid-row--editing");
+    const amount = editing.getByRole("textbox", { name: "Amount" });
+    await amount.fill("45");
+    await expect(page.getByRole("tooltip")).toHaveText("-$45.00 spent. Type + for money in");
+    await editing.locator('[data-field="transactionMemo"]').getByRole("textbox").click();
+    await expect(amount).toHaveValue("-45");
+    await amount.fill("+45");
+    await expect(page.getByRole("tooltip")).toHaveText("$45.00 received");
+    await editing.locator('[data-field="transactionMemo"]').getByRole("textbox").click();
+    // Left twice, it stays what it was
+    await amount.click();
+    await editing.locator('[data-field="transactionMemo"]').getByRole("textbox").click();
+    await expect(amount).toHaveValue("+45");
+    await page.keyboard.press("Escape");
+    await expect(editing).toHaveCount(0);
   });
 });

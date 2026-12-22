@@ -94,7 +94,8 @@ that date.
 One month of your budget: each envelope's **Balance** (what's left),
 **Activity** (what was spent from it this month), **Total Budgeted** (what was
 moved into it this month) and its monthly budget. Change the month with the
-arrows at the top. Envelopes can be renamed, added and deleted right in the
+arrows at the top, and add a purchase, a paycheque or a move between accounts
+with **Add** beside it. Envelopes can be renamed, added and deleted right in the
 table (on a phone, tap one: its form also has "Move money here"). The
 **Accounts** panel on the right shows your account balances; its clock button
 adds purchases still marked pending.
@@ -153,12 +154,26 @@ those on a computer.
 
 ## Transactions
 
-Every purchase, bill and paycheque: date, amount (negative for spending),
-envelope, account, vendor and a memo. **Add Row** adds one; click a cell to
-change it. A paycheque is a positive amount into **Available to Budget**.
-Moving money between your own accounts (an ATM withdrawal from Chequing to
-Cash) is two rows in the **Account Transfer** envelope, one negative and one
-positive, so no envelope changes.
+Every purchase, bill and paycheque: date, amount, envelope, account, vendor and
+a memo.
+
+**Add one from the Dashboard** with its **Add** button, or on a phone with the
+**+** on Transactions. Say what happened, and type the amount without a sign:
+
+- **Spent:** picking a vendor fills in the envelope its purchases usually come
+  from. The envelope list shows what each has left.
+- **Received:** a paycheque goes into **Available to Budget**. Pick another
+  envelope for a refund.
+- **Between accounts:** an ATM withdrawal from Chequing to Cash, or paying a
+  card. No envelope changes. It is saved as two rows in the **Account
+  Transfer** envelope.
+
+The account starts as the one your newest transaction used.
+
+**In the table on a computer,** **Add Row** adds one; click a cell to change it.
+In a new row an amount without a sign is money spent, and `+` in front makes it
+money in: `45` for groceries, `+2100` for a paycheque. A row that is already
+saved keeps the sign you type.
 
 - **Import CSV** adds the transactions in a file from your bank; see below.
 - **Just added:** a transaction you add stays at the top of the table, whatever
@@ -181,7 +196,8 @@ positive, so no envelope changes.
   the table shows, and **Export CSV** saves the table as a file.
   **Reset view** clears the filters, search, grouping, sort and chart in one
   go.
-- Amounts take a formula, as in a spreadsheet: `=12.50*3` or `=-20-5.50`.
+- Amounts take a formula, as in a spreadsheet: `=12.50*3` or `=20+5.50` (a
+  phone's number pad may not have the `=`).
 - The right panel lists every envelope's balance as you go.
 
 **Import a file from your bank.** Download a CSV file of an account's
@@ -578,8 +594,8 @@ Settings > Assistant turns it off for everyone in the household.
 ## On a phone
 
 The same app, with one card per row. Tap a card to edit it in a full-screen
-form, or **+** to add one. The amount field there has a button to flip the
-sign. Install it from the browser's menu ("Add to Home
+form, or **+** to add one. In most forms the amount has a button to flip the
+sign; a transaction's form asks what happened instead. Install it from the browser's menu ("Add to Home
 screen") to open it like an app. Remember that passkeys need the app to be
 on HTTPS for a phone to sign in (README, "Using it from other devices").
 

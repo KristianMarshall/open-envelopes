@@ -10,13 +10,14 @@ import {
   DialogContent,
   Toolbar,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
 import useBackCloses from "../Hooks/useBackCloses";
 
 /**
- * A full-screen dialog to edit or add one row, for grids in list view (which
- * has no inline editing). The fields are `children`; the owner keeps their
+ * A dialog to edit or add one row, for grids in list view (which has no inline
+ * editing). It fills a phone's screen and is a small window on a wider one. The fields are `children`; the owner keeps their
  * values and validates them. The title is at the top; Cancel and Save are in
  * a bar at the bottom (above the on-screen keyboard while it is open).
  *
@@ -54,6 +55,7 @@ export default function RowEditDialog({
   const removed = useRowRemoved(apiRef, gridRow);
 
   useBackCloses(onClose);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
 
   const run = async (action) => {
     setBusy(true);
@@ -75,7 +77,9 @@ export default function RowEditDialog({
   return (
     <Dialog
       open
-      fullScreen
+      fullScreen={isPhone}
+      fullWidth
+      maxWidth="xs"
       onClose={busy ? undefined : onClose}
       aria-labelledby={titleId}
       slotProps={{

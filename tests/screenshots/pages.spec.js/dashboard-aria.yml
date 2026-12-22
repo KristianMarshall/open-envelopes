@@ -4,6 +4,7 @@
     - button "Previous month"
     - button "Choose month"
     - button "Next month"
+  - button "Add transaction": Add
   - toolbar:
     - button "Columns"
     - button "Filters"

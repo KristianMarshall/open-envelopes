@@ -3,6 +3,22 @@ import FormulaParser from "fast-formula-parser";
 const parser = new FormulaParser();
 
 /**
+ * An amount typed in a new transaction's cell: money spent unless it has a
+ * sign ("45" and "=12.5*2" are spent, "+45" and "=+20*2" are money in, "-45"
+ * is spent too). NaN when it isn't an amount.
+ *
+ * @param {string} text
+ * @returns {number}
+ */
+export function parseSpending(text) {
+  const amount = parseAmount(text);
+  return hasSign(text) ? amount : -Math.abs(amount);
+}
+
+/** Whether a typed amount starts with a plus or minus, before or after "=" */
+export const hasSign = (text) => /^\s*=?\s*[+-]/.test(String(text));
+
+/**
  * The number an amount typed outside a grid holds, rounded to cents: a plain
  * number ("-12.5", "$1,200") or a formula ("=-20-5.5", as the grid's amount
  * cell takes). NaN when it is neither.
