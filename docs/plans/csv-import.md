@@ -1,13 +1,13 @@
 # Import transactions from a CSV file
 
-**Status: planned (21 Dec 2026). Nothing is built. Waits for the four decisions at the end.**
+**Status: planned (22 Dec 2026). The approach is agreed; mock screens are made and wait for Kristian's OK. Nothing is built.**
 
 ## Recommendation
 
 Build an **Import CSV** button on the Transactions page that reads **one bank
 file into one account**: match the columns, look over the rows, import, undo
 in one step. Most of it runs in the browser on helpers the app already has.
-There is no migration and one small dependency (Papa Parse).
+It takes one small migration and one small dependency (Papa Parse).
 
 Bringing in a whole budget from YNAB (several accounts, their categories as
 envelopes) comes second, on top of the same screen.
@@ -115,34 +115,54 @@ one goes red. The assistant avoids both by asking for the opening balance and
 running Got Paid for each past payday; that is a lot to ask of someone doing
 it by hand.
 
-**The rule.** The third step has one line: "The balance of **$2,340.00** was
-right on **1 Dec 2026**", set to the account's starting date. An account
-with no money yet asks for the balance too. Then:
+**The rule** (Kristian, 22 Dec 2026: it should fix itself). An account
+remembers **the day its balance was entered**. A transaction dated before that
+day is history, however it gets in, and the starting balance is corrected by
+the same amount the other way, so the account's balance stays as it was. Its
+starting balance is dated back to the oldest transaction. Nothing is asked;
+the third step says what will happen ("128 rows are from before Dec 1...").
+Transactions from that day on count as usual.
 
-- rows **after** that day are ordinary transactions;
-- rows **up to** that day are history, and change nothing you see today:
-  - the starting balance moves back to the first row's date, and becomes what
-    the account held then (the balance less what the rows add up to);
-  - each envelope's spending is covered by one transfer a month from
-    Available to Budget, dated in that month, with the memo "Imported
-    history". They are ordinary transfers, not Extra, so Got Paid counts them
-    towards the current month.
+**On import** each envelope's history is also covered: one transfer a month
+from Available to Budget, dated in that month, with the memo "Imported
+history". They are ordinary transfers, not Extra, so Got Paid counts them
+towards the current month. Reports and past months then show real spending,
+and today's account and envelope balances stay as they were.
 
-Reports and past months on the Dashboard then show real spending, and today's
-account and envelope balances stay as they were.
+**Typed by hand.** Today nothing stops this from counting twice: adding a
+transaction only inserts it (`createTransaction`), and an account's balance is
+the sum of all its transactions (the `AccountBalance` view), whatever their
+dates. So a $50 purchase from before the balance was entered takes $50 off an
+account that already had it taken off. The same rule should apply to adding,
+changing, deleting and splitting one, with a message ("Chequing's starting
+balance went up by $50.00"). The one difference: no covering transfer. The
+$50 leaves its envelope and comes back to Available to Budget, to be moved by
+hand if wanted. A hidden transfer behind a single typed row would surprise.
 
-Checked on paper and with a throwaway script over 20,000 random budgets.
-**One exception:** a transfer between two of the user's accounts moves
-Available to Budget until the other account's file is imported too. The step
-says by how much.
+The assistant gets it too, since it uses the same functions. Its first-time
+setup isn't affected: it dates the opening balance on the first day of the
+statement, so nothing is older.
 
-**A second file of history.** Once the starting date has moved back, the
-line's date must be set by hand for a file of later months. The balance shown
-beside it is how a wrong date is noticed.
+**Where the day is kept:** a new nullable date on `account`
+(`accountBalanceDate`), filled by a migration from each account's starting
+transaction and set when a starting balance is entered. The starting
+transaction's own date can't be used, since it moves back. With the day kept,
+a second file of history needs nothing from the user either. An account with
+no starting balance has no such day, so its transactions simply add up; the
+import asks an empty account for its balance today.
+
+**One day is unclear:** a transaction from the very day the balance was
+entered may or may not be in it. It counts as new, and the balance shown
+before importing is how a double is noticed.
+
+Checked with a throwaway script over 20,000 random budgets (an import's
+balances and covering transfers). **One exception:** a transfer between two of
+the user's accounts moves Available to Budget until the other account's file
+is imported too. The step says by how much.
 
 **Cards.** A card that was owed money on the first day gets a starting
-balance below zero. Settings doesn't allow typing one (decided 7 Nov 2026),
-so this needs decision 3.
+balance below zero. Import may do this; typing one in Settings stays refused
+(decision 3).
 
 ## Undo
 
@@ -172,9 +192,12 @@ All but the components are pure and unit-tested. Amounts go through
 `formatMoney` and `MoneyCell`, for privacy mode.
 
 **Server:** `POST /api/transaction/import` with
-`{ accountID, balanceDate, balance?, rows }`, where a row has a date, amount,
+`{ accountID, balance?, rows }`, where a row has a date, amount,
 envelope, and optionally a vendor name and memo.
 
+- **The history rule** is one function in `Account.queries.js`, called by the
+  import and by adding, changing and deleting a transaction, inside the same
+  database transaction. Undo works by the same calls, so it reverses itself.
 - One `transactionWrapper`: the transactions (`createTransactions`' code,
   taking the connection), then the starting balance, then the transfers. All
   or nothing. The server works out the last two, so the money rule lives in
@@ -203,7 +226,8 @@ wrong, and `AGENTS.md` prefers the usual library to our own.
   envelope suggestions.
 - **Unit, server:** the starting balance and covering transfers, with a fake
   `db/db.js`: rows before, on and after the day, a refund, both sides of a
-  transfer.
+  transfer; the same by hand: add, change the date across the day, delete,
+  undo.
 - **API:** refusals only (501 rows, a bad row, an unknown account), no
   inserts.
 - **Page:** a file imported, balances unchanged for history, one undo;
@@ -242,32 +266,38 @@ This is what the marketing plan's "Moving from YNAB" page waits for.
 | Phase | What | Size |
 | --- | --- | --- |
 | 1 | Reading files, columns, duplicates, suggestions (pure code and tests) | medium |
-| 2 | The import and undo routes, the history rule | medium |
+| 2 | The history rule (migration, also by hand), the import and undo routes | medium to large |
 | 3 | The dialog, undo step, checklist button | medium |
 | 4 | Page tests, screenshots, user guide and its copy for the assistant, area guide | small |
 
-Roughly 1,500 lines, about a third of them tests (a guess from similar
-features). An agent needs an hour or two for all four, half an hour of it the
+Roughly 1,800 lines, about a third of them tests (a guess from similar
+features). An agent needs about two hours for all four, half an hour of it the
 full test suite. The rest is Kristian's: trying it with real bank files, which
 is what will find the surprises. The YNAB version is about half as much again.
 
-One minor version, no migration, so going back to an older version is safe.
+One minor version, with a migration that only adds a column.
 
-## Decisions for Kristian
+## Decisions
 
-1. **Bank files first, YNAB second?** Recommended: yes. The bank version
-   serves everyone and YNAB's builds on it. The other way delays both.
-2. **Old transactions leave today's balances alone,** as described above?
-   Recommended: yes. The other way is to ask for the opening balance and
-   leave the envelopes red for the user to fill.
-3. **May an import give a card a starting balance below zero?** Recommended:
-   yes, by import only, since a card that was owed money can't match the bank
-   without it. Settings keeps refusing one typed by hand. Without it, a card
-   can only be imported from a day it was paid off.
-4. **Add Papa Parse?** Recommended: yes, for the reasons above.
+Kristian, 22 Dec 2026:
 
-Useful to have, whatever the answers: a CSV from each bank and card Kristian
-uses, tried on their own machine and never committed.
+1. **Bank files first, YNAB second.** Yes.
+2. **Old transactions leave today's balances alone.** Yes, and by themselves:
+   the starting balance is corrected as they are added.
+3. **An import may give a card a starting balance below zero.** Yes; typing one
+   stays refused.
+4. **Papa Parse.** Yes.
+5. **Mock screens before any building.** Made: a clickable canvas in the
+   claude.ai project ("CSV import mock screens").
+
+Open:
+
+- **The screens**, and whether to build.
+- **The same rule for transactions typed by hand?** Recommended: yes, as
+  above, in the same change.
+
+Useful to have: a CSV from each bank and card Kristian uses, tried on their
+own machine and never committed.
 
 ## Sources
 
