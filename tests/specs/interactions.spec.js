@@ -6489,6 +6489,16 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const [, amount, side] = (await card.textContent()).match(/\$([\d,]+\.\d\d)( over)?/);
     return Number(amount.replace(/,/g, "")) * (side ? -1 : 1);
   };
+  // An envelope's own dialog, and its Edit
+  const envelopeDialog = (page, name) => page.getByRole("dialog", { name, exact: true });
+  const openEdit = async (page, name) => {
+    await cardNamed(page, name).tap();
+    await envelopeDialog(page, name).getByRole("button", { name: "Edit" }).tap();
+  };
+  const close = async (page, name) => {
+    await envelopeDialog(page, name).getByRole("button", { name: "Close" }).tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
   const money = (value) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
   test("cards show the month, and the dialog edits, adds and deletes envelopes", async ({ page }) => {
@@ -6510,10 +6520,9 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
 
     // Edit: the budget saves and the card follows
     const original = await apiEnvelope(page, "Groceries");
-    await groceries.tap();
+    await openEdit(page, "Groceries");
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
     await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Groceries");
-    await expect(editDialog).toContainText(balance);
     // An envelope with a balance can't be deleted
     await expect(editDialog.getByRole("button", { name: "Delete envelope" })).toHaveCount(0);
     await editDialog.getByRole("textbox", { name: "Budget" }).fill("=400+100");
@@ -6521,6 +6530,8 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await editDialog.getByRole("button", { name: "Save" }).tap();
     await saved;
     await expect(editDialog).toBeHidden();
+    await expect(envelopeDialog(page, "Groceries")).toContainText("of its $500.00 budget moved in");
+    await close(page, "Groceries");
     expect((await apiEnvelope(page, "Groceries")).categoryBudget).toBe(500);
     await page.request.patch("/api/category", { data: { categoryID: original.categoryID, categoryBudget: original.categoryBudget } });
 
@@ -6546,10 +6557,12 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     // The cards can still move as the refreshed rows arrive, and a tap then
     // opens a neighbour: close it and tap again
     await expect(async () => {
-      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      const other = page.getByRole("dialog").getByRole("button", { name: "Close" });
+      if (await other.isVisible()) await other.tap();
       await gifts.tap();
-      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Phone Gifts", { timeout: 1000 });
+      await expect(envelopeDialog(page, "Phone Gifts")).toBeVisible({ timeout: 1000 });
     }).toPass();
+    await envelopeDialog(page, "Phone Gifts").getByRole("button", { name: "Edit" }).tap();
     const deleted = waitForApi(page, "DELETE", "category");
     await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
     await deleted;
@@ -6557,18 +6570,16 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     expect(await apiEnvelope(page, "Phone Gifts")).toBeUndefined();
   });
 
-  test("Move money here opens the transfer dialog for the envelope and saves it", async ({ page }) => {
+  test("Move money opens the transfer dialog for the envelope and saves it", async ({ page }) => {
     test.slow();
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
     const before = await balanceOf(groceries);
     await groceries.tap();
-    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
-    await editDialog.getByRole("button", { name: "Move money here" }).tap();
+    await envelopeDialog(page, "Groceries").getByRole("button", { name: "Move money" }).tap();
 
     // To is this envelope, From is Available to Budget; a full envelope has no amount
     const transferDialog = page.getByRole("dialog", { name: "Move money" });
-    await expect(editDialog).toBeHidden();
     await expect(transferDialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Groceries");
     await expect(transferDialog.getByRole("combobox", { name: "From envelope" })).toHaveValue("Available to Budget");
     await expect(transferDialog.getByRole("textbox", { name: "Amount" })).toHaveValue("");
@@ -6581,7 +6592,9 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const { insertId } = await (await created).json();
     await expect(transferDialog).toBeHidden();
 
-    // The Dashboard's balances follow
+    // The envelope's balance follows, and the Dashboard's
+    await expect(envelopeDialog(page, "Groceries")).toContainText(`${money(before + 40)} left`);
+    await close(page, "Groceries");
     await expect(groceries).toContainText(money(before + 40));
     const transfer = (await (await page.request.get("/api/envelope-transfer")).json()).find((row) => row.catTranID === insertId);
     expect(transfer).toMatchObject({ catTranDate: "2022-12-20", catTranAmt: 40, fromCategoryID: 1 });
@@ -6598,11 +6611,12 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
     const alert = page.getByRole("alert");
 
-    await groceries.tap();
+    await openEdit(page, "Groceries");
     await editDialog.getByRole("textbox", { name: "Budget" }).fill("500");
     const saved = waitForApi(page, "PATCH", "category");
     await editDialog.getByRole("button", { name: "Save" }).tap();
     await saved;
+    await close(page, "Groceries");
 
     await undoRedo(page, "Undo", "PATCH", "category");
     await expect(alert).toHaveText("Undid: edit envelope");
@@ -6623,10 +6637,12 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const scratch = cardNamed(page, "Scratch Envelope");
     await expect(scratch).toHaveCount(1);
     await expect(async () => {
-      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      const other = page.getByRole("dialog").getByRole("button", { name: "Close" });
+      if (await other.isVisible()) await other.tap();
       await scratch.tap();
-      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Scratch Envelope", { timeout: 1000 });
+      await expect(envelopeDialog(page, "Scratch Envelope")).toBeVisible({ timeout: 1000 });
     }).toPass();
+    await envelopeDialog(page, "Scratch Envelope").getByRole("button", { name: "Edit" }).tap();
     const deleted = waitForApi(page, "DELETE", "category");
     await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
     await deleted;
@@ -6641,6 +6657,47 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await expect(alert).toHaveText("Undid: add envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toBeUndefined();
     await expect(scratch).toHaveCount(0);
+  });
+
+  test("a tapped envelope opens with its transactions, takes a purchase, and back closes one dialog at a time", async ({ page }) => {
+    await page.goto("/");
+    await cardNamed(page, "Groceries").tap();
+    const dialog = envelopeDialog(page, "Groceries");
+    await expect(dialog).toContainText(/\$[\d,]+\.\d\d left/);
+    await expect(dialog).toContainText("Spent $300.00 this month");
+    const items = dialog.getByRole("list", { name: "Transactions" }).getByRole("listitem");
+    await expect(items).toHaveCount(2);
+    await expect(items.first()).toContainText("FreshMart");
+    await expect(items.first()).toContainText("Dec 17 · Holiday baking");
+    await expect(items.first()).toContainText("-$161.12");
+
+    // The purchase starts with this envelope, and the list has it once saved
+    await dialog.getByRole("button", { name: "Add purchase" }).tap();
+    const form = page.getByRole("dialog", { name: "Add transaction" });
+    await expect(form.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
+    await form.getByRole("textbox", { name: "Amount" }).fill("12.34");
+    await form.getByRole("textbox", { name: "Memo" }).fill("Corner shop");
+    const created = waitForApi(page, "POST", "transaction");
+    await form.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(form).toBeHidden();
+    await expect(items).toHaveCount(3);
+    await expect(items.first()).toContainText("Corner shop");
+    await expect(dialog).toContainText("Spent $312.34 this month");
+
+    // The phone's back button closes the dialog on top, then the envelope
+    await dialog.getByRole("button", { name: "Edit" }).tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    await expect(editDialog).toBeVisible();
+    await page.waitForTimeout(200);
+    await page.goBack();
+    await expect(editDialog).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await page.goBack();
+    await expect(dialog).toBeHidden();
+    await expect(cardNamed(page, "Groceries")).toBeVisible();
+
+    await page.request.delete("/api/transaction", { data: { id: insertId } });
   });
 
   test("an overspent envelope says how much it is over, and Cover moves that in", async ({ page }) => {
@@ -6679,18 +6736,20 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await page.request.delete("/api/transaction", { data: { id: insertId } });
   });
 
-  test("Move money here is undone and redone from the top bar", async ({ page }) => {
+  test("Move money is undone and redone from the top bar", async ({ page }) => {
     test.slow();
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
     const before = await balanceOf(groceries);
     await groceries.tap();
-    await page.getByRole("dialog", { name: "Edit envelope" }).getByRole("button", { name: "Move money here" }).tap();
+    await envelopeDialog(page, "Groceries").getByRole("button", { name: "Move money" }).tap();
     const transferDialog = page.getByRole("dialog", { name: "Move money" });
     await transferDialog.getByRole("textbox", { name: "Amount" }).fill("40");
     const created = waitForApi(page, "POST", "envelope-transfer");
     await transferDialog.getByRole("button", { name: "Save" }).tap();
     const { insertId } = await (await created).json();
+    await expect(transferDialog).toBeHidden();
+    await close(page, "Groceries");
     await expect(groceries).toContainText(money(before + 40));
     const transfers = async () => (await getJson(page, "envelope-transfer")).filter((row) => row.catTranID === insertId);
 
@@ -6728,6 +6787,15 @@ test("the Dashboard table shows what is left, and covers an overspent envelope",
   await dialog.getByRole("button", { name: "Save" }).click();
   const transfer = await (await created).json();
   await expect(page.getByRole("alert")).toHaveText("Moved $20.00. Dining Out has $0.00 left.");
+
+  // Its name opens it here too, in a window over the table
+  await page.getByRole("button", { name: "Dining Out", exact: true }).click();
+  const envelope = page.getByRole("dialog", { name: "Dining Out" });
+  await expect(envelope).toContainText("$0.00 left");
+  await envelope.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit envelope" }).getByRole("textbox", { name: "Name" })).toHaveValue("Dining Out");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await envelope.getByRole("button", { name: "Close" }).click();
   await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
   await page.request.delete("/api/transaction", { data: { id: insertId } });
 });

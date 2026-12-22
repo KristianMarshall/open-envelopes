@@ -17,9 +17,10 @@ import useBackCloses from "../Hooks/useBackCloses";
 
 /**
  * A dialog to edit or add one row, for grids in list view (which has no inline
- * editing). It fills a phone's screen and is a small window on a wider one. The fields are `children`; the owner keeps their
- * values and validates them. The title is at the top; Cancel and Save are in
- * a bar at the bottom (above the on-screen keyboard while it is open).
+ * editing). It fills a phone's screen and is a small window on a wider one.
+ * The fields are `children`; the owner keeps their values and validates them.
+ * The title is at the top; Cancel and Save are in a bar at the bottom (above
+ * the on-screen keyboard while it is open).
  *
  * - `onSave()` runs on Save (and Enter in a text field). When it resolves the
  *   dialog closes through `onClose`, unless it returns `false` (the owner

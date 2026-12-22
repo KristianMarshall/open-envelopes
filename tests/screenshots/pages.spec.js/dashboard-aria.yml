@@ -40,7 +40,7 @@
         - gridcell
       - row "Rent Cover $600.00 in Rent -$600.00 -$1,200.00 $600.00 $1,200.00 more":
         - gridcell "Rent Cover $600.00 in Rent":
-          - text: Rent
+          - button "Rent"
           - button "Cover $600.00 in Rent": Cover
         - gridcell "-$600.00"
         - gridcell "-$1,200.00"
@@ -50,7 +50,7 @@
           - button "more"
       - row "Internet Cover $40.00 in Internet -$40.00 -$80.00 $40.00 $80.00 more":
         - gridcell "Internet Cover $40.00 in Internet":
-          - text: Internet
+          - button "Internet"
           - button "Cover $40.00 in Internet": Cover
         - gridcell "-$40.00"
         - gridcell "-$80.00"
@@ -67,7 +67,8 @@
         - gridcell "more":
           - button "more"
       - row "Groceries $461.41 61 -$300.00 $225.00 $450.00 more":
-        - gridcell "Groceries"
+        - gridcell "Groceries":
+          - button "Groceries"
         - gridcell "$461.41 61":
           - text: $461.41
           - progressbar "61% left"
@@ -77,7 +78,8 @@
         - gridcell "more":
           - button "more"
       - row "Dining Out $253.37 86 -$42.18 $60.00 $120.00 more":
-        - gridcell "Dining Out"
+        - gridcell "Dining Out":
+          - button "Dining Out"
         - gridcell "$253.37 86":
           - text: $253.37
           - progressbar "86% left"
@@ -95,7 +97,8 @@
         - gridcell "more":
           - button "more"
       - row "Vacation $525.00 100 $75.00 $150.00 more":
-        - gridcell "Vacation"
+        - gridcell "Vacation":
+          - button "Vacation"
         - gridcell "$525.00 100":
           - text: $525.00
           - progressbar "100% left"
@@ -105,7 +108,8 @@
         - gridcell "more":
           - button "more"
       - row "Emergency Fund $350.00 100 $50.00 $100.00 more":
-        - gridcell "Emergency Fund"
+        - gridcell "Emergency Fund":
+          - button "Emergency Fund"
         - gridcell "$350.00 100":
           - text: $350.00
           - progressbar "100% left"

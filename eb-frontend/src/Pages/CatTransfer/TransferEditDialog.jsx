@@ -25,7 +25,7 @@ const toDateTime = (value) =>
  * records the undo step and calls `onChange` once (balances). `deleteRow(row)`
  * is the page's own delete.
  *
- * Without a grid (the Dashboard's "Move money here") leave out `apiRef` and
+ * Without a grid (the Dashboard's "Move money") leave out `apiRef` and
  * `history`: the dialog then only saves and calls `onChange`. `initial` presets
  * a new transfer: `{ toCategoryID, fromCategoryID, amount }` (amount as text).
  * `title` is what a new one is called there.

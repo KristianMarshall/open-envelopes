@@ -1,38 +1,19 @@
 import { useState } from "react";
-import { Box, Button, MenuItem, TextField, Typography } from "@mui/material";
+import { MenuItem, TextField } from "@mui/material";
 import RowEditDialog from "../../Components/RowEditDialog";
 import AmountField from "../../Components/AmountField";
 import { parseAmount } from "../../utils/amount";
-import {
-  currencyFormatter,
-  formatMoney,
-  monthlyBudget,
-} from "../../utils/common";
-
-function Stat({ label, value }) {
-  return (
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        {label}
-      </Typography>
-      <Typography noWrap sx={{ fontWeight: "bold" }}>
-        {formatMoney(value || 0)}
-      </Typography>
-    </Box>
-  );
-}
+import { currencyFormatter, monthlyBudget } from "../../utils/common";
 
 /**
- * Adds or edits one envelope in a full-screen dialog (the Dashboard's list
- * view on a phone has no inline editing): its name and its budget, which is
+ * Adds an envelope (on a phone, whose list view has no inline editing) or edits
+ * one (from its own dialog, `EnvelopeDialog`): its name and its budget, which is
  * for the period of its frequency (set in Budget Config). A new envelope also
  * picks its group; moving one to another group stays in Budget Config.
  *
  * `row` is the Dashboard row to edit, or null for a new one. `onSave(values)`
  * gets `{ Envelope, categoryBudget, catGroupID }` and saves; `onDelete(row)`
  * deletes, and is only offered for an envelope with no balance.
- * `onMoveMoney(row)`, when given, adds a "Move money here" button to an
- * existing envelope.
  */
 export default function EnvelopeEditDialog({
   row,
@@ -40,7 +21,6 @@ export default function EnvelopeEditDialog({
   groups,
   onSave,
   onDelete,
-  onMoveMoney,
   onClose,
 }) {
   const isNew = row === null;
@@ -116,7 +96,7 @@ export default function EnvelopeEditDialog({
         error={showErrors && Boolean(errors.budget)}
         helperText={(showErrors && errors.budget) || budgetHelp}
       />
-      {isNew ? (
+      {isNew && (
         <TextField
           select
           label="Group"
@@ -132,19 +112,6 @@ export default function EnvelopeEditDialog({
             </MenuItem>
           ))}
         </TextField>
-      ) : (
-        <>
-          <Box sx={{ display: "flex", gap: 2 }}>
-            <Stat label="Balance" value={row.Balance} />
-            <Stat label="Activity" value={row.Activity} />
-            <Stat label="Budgeted" value={row["Total Budgeted"]} />
-          </Box>
-          {onMoveMoney && (
-            <Button variant="outlined" onClick={() => onMoveMoney(row)}>
-              Move money here
-            </Button>
-          )}
-        </>
       )}
     </RowEditDialog>
   );

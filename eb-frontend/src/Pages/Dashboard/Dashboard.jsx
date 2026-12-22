@@ -18,6 +18,7 @@ import { StateContext } from "../../Context";
 import { MoneyCell } from "../../Components/CustomColumns";
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
+import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import AddTransactionButton from "../Transactions/AddTransactionButton";
 import useListView, {
@@ -26,6 +27,7 @@ import useListView, {
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { dashboardListViewColumn } from "./dashboardListViewColumn";
+import EnvelopeDialog from "./EnvelopeDialog";
 import EnvelopeEditDialog from "./EnvelopeEditDialog";
 import TransferEditDialog from "../CatTransfer/TransferEditDialog";
 import CoverButton from "./CoverButton";
@@ -108,7 +110,7 @@ export default function Dashboard() {
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryIDRef = useRef(dashboard.length);
   // Undo and redo (the top bar): envelope edits, adds and deletes, group
-  // renames, and "Move money here"
+  // renames, and moved money
   const history = useUndoGrid("category", apiRef, {
     getRowId: getDashboardRowId,
     isNewRow: isNewDashboardRow,
@@ -125,33 +127,35 @@ export default function Dashboard() {
     setTableData(dashboard);
   }
 
-  // On a phone the grid shows cards, and adding and editing use a dialog.
-  // dialogRow: undefined = closed, null = a new envelope, else the row.
-  // Group headings and Available to Budget have nothing to edit there
-  const [dialogRow, setDialogRow] = useState();
-  const openDialogFor = (row) => {
-    if (!row.header && row.categoryID !== AVAILABLE_TO_BUDGET)
-      setDialogRow(row);
+  // A tapped envelope opens (its categoryID; null = none). Group headings and
+  // Available to Budget have nothing to open
+  const [openEnvelopeID, setOpenEnvelopeID] = useState(null);
+  const openEnvelope = tableData.find(
+    (row) => !row.header && row.categoryID === openEnvelopeID,
+  );
+  const canOpen = (row) => row.categoryID > AVAILABLE_TO_BUDGET && !row.newRow;
+  const openEnvelopeOf = (row) => {
+    if (canOpen(row)) setOpenEnvelopeID(row.categoryID);
   };
+  // The dialog to add or edit one: undefined = closed, null = a new envelope,
+  // else the row
+  const [dialogRow, setDialogRow] = useState();
   const { gridProps: listViewProps } = useListView(dashboardListViewColumn, {
     getRowHeight: listViewRowHeight,
     sx: listViewSx,
-    onRowClick: (params) => openDialogFor(params.row),
+    onRowClick: (params) => openEnvelopeOf(params.row),
     onCellKeyDown: (params, event) => {
-      if (event.key === "Enter") openDialogFor(params.row);
+      if (event.key === "Enter") openEnvelopeOf(params.row);
     },
     slots: LIST_VIEW_SLOTS,
     slotProps: { toolbar: { onAdd: () => setDialogRow(null) } },
   });
 
-  // "Cover" and "Move money here": the envelope hands over to the transfer dialog
+  // "Cover" and "Move money": the envelope hands over to the transfer dialog
   // (undefined = closed), which saves one transfer; the grid takes the new
   // balances from the revalidated loader
   const [transferInitial, setTransferInitial] = useState();
-  const moveMoneyHere = (row) => {
-    setDialogRow(undefined);
-    setTransferInitial(moveMoneyDefaults(row));
-  };
+  const moveMoney = (row) => setTransferInitial(moveMoneyDefaults(row));
   async function saveTransfer(row) {
     const response = await fetchWrapper({
       method: "POST",
@@ -296,7 +300,7 @@ export default function Dashboard() {
       type: "string",
       width: 200,
       editable: true,
-      renderCell: ({ row, formattedValue }) => (
+      renderCell: ({ row, formattedValue, tabIndex }) => (
         <Box
           sx={{
             display: "flex",
@@ -305,9 +309,24 @@ export default function Dashboard() {
             gap: 1,
           }}
         >
-          <Typography variant="inherit" component="span" noWrap>
-            {formattedValue}
-          </Typography>
+          {canOpen(row) ? (
+            <Link
+              component="button"
+              type="button"
+              color="inherit"
+              underline="hover"
+              noWrap
+              tabIndex={tabIndex}
+              onClick={() => openEnvelopeOf(row)}
+              sx={{ font: "inherit", minWidth: 0 }}
+            >
+              {formattedValue}
+            </Link>
+          ) : (
+            <Typography variant="inherit" component="span" noWrap>
+              {formattedValue}
+            </Typography>
+          )}
           <CoverButton row={row} />
         </Box>
       ),
@@ -420,7 +439,7 @@ export default function Dashboard() {
         <MonthSelector />
         <AddTransactionButton />
       </Box>
-      <CoverContext value={isThisMonth(endDate) ? moveMoneyHere : null}>
+      <CoverContext value={isThisMonth(endDate) ? moveMoney : null}>
         <StripedDataGrid
           layoutId="dashboard"
           getRowTint={headingTint}
@@ -456,6 +475,14 @@ export default function Dashboard() {
           }}
         />
       </CoverContext>
+      {openEnvelope && (
+        <EnvelopeDialog
+          row={openEnvelope}
+          onEdit={() => setDialogRow(openEnvelope)}
+          onMoveMoney={() => moveMoney(openEnvelope)}
+          onClose={() => setOpenEnvelopeID(null)}
+        />
+      )}
       {dialogRow !== undefined && (
         <EnvelopeEditDialog
           apiRef={apiRef}
@@ -465,7 +492,6 @@ export default function Dashboard() {
           )}
           onSave={saveFromDialog}
           onDelete={deleteFromDialog}
-          onMoveMoney={moveMoneyHere}
           onClose={() => setDialogRow(undefined)}
         />
       )}

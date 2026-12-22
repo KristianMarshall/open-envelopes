@@ -97,6 +97,7 @@ function AccountField({ label, options, value, onChange, error }) {
  * that have them, new vendors from "Add".
  *
  * - `row`: the transaction to edit, or null for a new one
+ * - `initialCategoryID`: the envelope a new one starts with
  * - `lookups`: the Transactions loader's data (accounts, categories, vendors, ...)
  * - `transactions`: every transaction, for what a new one starts with: the last
  *   account, and the envelope a vendor's purchases usually come out of
@@ -107,6 +108,7 @@ function AccountField({ label, options, value, onChange, error }) {
  */
 export default function TransactionEditDialog({
   row,
+  initialCategoryID = null,
   lookups,
   transactions,
   apiRef,
@@ -136,7 +138,7 @@ export default function TransactionEditDialog({
   );
   // The envelope picked by hand; until then a new transaction has a suggested one
   const [pickedCategoryID, setPickedCategoryID] = useState(
-    row?.categoryID ?? null,
+    row?.categoryID ?? initialCategoryID,
   );
   const [accountID, setAccountID] = useState(() =>
     isNew ? lastAccount(transactions, accountOptions) : row.accountID,

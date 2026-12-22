@@ -12,7 +12,7 @@ export async function loader({ request }) {
 
   const [[dates, dashboard, categoryGroups], allCategories] = await Promise.all([
     fetchWrapper({ url: "dashboard", searchParams: { endDate } }),
-    // The envelope pickers of the phone's "Move money here" dialog
+    // The envelope pickers of the phone's "Move money" dialog
     fetchWrapper({ url: "category" }),
   ]);
   // Like Envelope Transfer, leave out Account Transfer (by its ID, not its

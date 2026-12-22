@@ -10,7 +10,15 @@ import { push } from "../../Undo/undoStack";
 import TransactionEditDialog from "./TransactionEditDialog";
 import { loader, rowsLoader } from "./loaders";
 
-export default function AddTransactionButton() {
+/**
+ * `label` is the button's text, and `initialCategoryID` the envelope the new
+ * transaction starts with (an envelope's own dialog).
+ */
+export default function AddTransactionButton({
+  label = "Add",
+  initialCategoryID,
+  sx,
+}) {
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
   const [loading, setLoading] = useState(false);
@@ -47,16 +55,18 @@ export default function AddTransactionButton() {
       <Button
         variant="contained"
         startIcon={<Add />}
-        aria-label="Add transaction"
+        aria-label={label === "Add" ? "Add transaction" : undefined}
+        sx={sx}
         loading={loading}
         loadingPosition="start"
         onClick={open}
       >
-        Add
+        {label}
       </Button>
       {data && (
         <TransactionEditDialog
           row={null}
+          initialCategoryID={initialCategoryID}
           {...data}
           onAdded={recordAdded}
           onChange={() => revalidator.revalidate()}

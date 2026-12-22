@@ -102,8 +102,11 @@ before you spend anything, empty once it is gone. An overspent envelope is red
 and has a **Cover** button, which moves what is missing in from Available to
 Budget, or from another envelope you pick.
 
-Envelopes can be renamed, added and deleted right in the
-table (on a phone, tap one: its form also has "Move money here"). The
+Tap an envelope (on a computer, click its name) to open it: what is left, what
+was spent and moved in this month, and its transactions. **Move money** and
+**Add purchase** start from there, and **Edit** renames it or changes its
+budget. In the table on a computer you can also double-click a row to edit it,
+and add or delete an envelope from the menu at its end. The
 **Accounts** panel on the right shows your account balances; its clock button
 adds purchases still marked pending.
 
