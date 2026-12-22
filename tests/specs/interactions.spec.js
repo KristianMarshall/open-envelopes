@@ -8988,3 +8988,124 @@ test("names with an emoji are saved and shown as typed", { tag: "@getting-starte
     await rename("account", { accountID: 3, accountName: account.accountName });
   }
 });
+
+test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
+  const NAME = "Import Chequing";
+  let accountID;
+  const csv = (name, lines) => ({ name, mimeType: "text/csv", buffer: Buffer.from(lines.join("\n")) });
+  // Date, description, money out, money in, balance; newest first
+  const NOVEMBER = "11/20/2022,FRESHMART #12 DOWNTOWN,50.00,,1000.00";
+  const FIRST = csv("first.csv", [
+    "12/17/2022,PAYROLL,,520.00,1490.00",
+    "12/17/2022,CORNER KIOSK #22,10.00,,970.00",
+    "12/16/2022,CORNER KIOSK #7,20.00,,980.00",
+    NOVEMBER,
+  ]);
+  const SECOND = csv("second.csv", [
+    "12/19/2022,CORNER KIOSK #3,5.00,,1485.00",
+    "12/17/2022,PAYROLL,,520.00,1490.00",
+    "12/17/2022,CORNER KIOSK #22,10.00,,970.00",
+  ]);
+  const openImport = async (page, file) => {
+    await page.getByLabel("CSV file to import").setInputFiles(file);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const balances = async (page) => {
+    const [accounts, transactions, transfers] = await Promise.all(
+      ["account", "transaction", "envelope-transfer"].map((url) => getJson(page, url)),
+    );
+    const cents = (value) => Math.round(value * 100) / 100;
+    const own = transactions.filter((row) => row.accountID === accountID);
+    const groceries = [
+      ...transactions.filter((row) => row.categoryID === 5).map((row) => row.transactionAmt),
+      ...transfers.filter((row) => row.toCategoryID === 5).map((row) => row.catTranAmt),
+      ...transfers.filter((row) => row.fromCategoryID === 5).map((row) => -row.catTranAmt),
+    ];
+    const { startTransactionID } = accounts.find((row) => row.accountID === accountID);
+    return {
+      count: own.length,
+      account: cents(own.reduce((sum, row) => sum + row.transactionAmt, 0)),
+      start: own.find((row) => row.transactionID === startTransactionID).transactionAmt,
+      groceries: cents(groceries.reduce((sum, amount) => sum + amount, 0)),
+    };
+  };
+
+  test("the first file asks for its account and new places, and undoes in one step", async ({ page }) => {
+    const created = await page.request.post("/api/account", {
+      data: { accountName: NAME, accountHidden: 0, startingBalance: 1000, startingDate: "2022-12-15" },
+    });
+    expect(created.ok()).toBe(true);
+    accountID = (await created.json()).insertId;
+    const before = await balances(page);
+    expect(before).toMatchObject({ count: 1, account: 1000, start: 1000 });
+
+    await page.goto("/transactions");
+    const dialog = await openImport(page, FIRST);
+    await expect(dialog.getByText("4 transactions", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: NAME }).click();
+    await expect(dialog.getByText("$1,490.00", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Matches your bank’s file")).toBeVisible();
+    await expect(dialog.getByText(/1 is history: it happened before Dec 15/)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Choose 1 more envelope" })).toBeDisabled();
+    // One choice for both visits
+    await dialog.getByRole("button", { name: "CORNER KIOSK: more envelopes" }).click();
+    await page.getByRole("menuitem", { name: "Dining Out" }).click();
+    const saved = waitForApi(page, "POST", "transaction/import");
+    await dialog.getByRole("button", { name: "Add 4 transactions" }).click();
+    await saved;
+    await expect(dialog).toBeHidden();
+
+    // November is history: neither balance moves for it
+    const after = await balances(page);
+    expect(after).toEqual({ count: 5, account: 1490, start: 1050, groceries: before.groceries });
+
+    const undone = waitForApi(page, "DELETE", "transaction/import");
+    await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
+    await undone;
+    await expect(page.getByRole("alert")).toContainText("Undid: import 4 transactions");
+    expect(await balances(page)).toEqual(before);
+    await undoRedo(page, "Redo", "POST", "transaction/import");
+    expect(await balances(page)).toEqual(after);
+  });
+
+  test("the next file goes straight to its account, without what is there", async ({ page }) => {
+    await page.goto("/transactions");
+    await expect(page.getByRole("button", { name: "import CSV" })).toBeVisible();
+    // Dropped on the page this time
+    const dataTransfer = await page.evaluateHandle((text) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([text], "second.csv", { type: "text/csv" }));
+      return transfer;
+    }, SECOND.buffer.toString());
+    await page.dispatchEvent("body", "dragover", { dataTransfer });
+    await expect(page.getByText("Drop to import")).toBeVisible();
+    await page.dispatchEvent("body", "drop", { dataTransfer });
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveText(NAME);
+    await expect(dialog.getByText("2 are already here, so they are left out.")).toBeVisible();
+    await expect(dialog.getByText("Matches your bank’s file")).toBeVisible();
+    // The kiosk went to Dining Out last time
+    await dialog.getByRole("button", { name: "See every transaction" }).click();
+    await expect(dialog.getByRole("button", { name: "Dining Out" })).toBeVisible();
+    const saved = waitForApi(page, "POST", "transaction/import");
+    await dialog.getByRole("button", { name: "Add 1 transaction" }).click();
+    await saved;
+    expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+  });
+
+  test("deleting an old transaction by hand says the starting balance changed", async ({ page }) => {
+    await page.goto("/transactions");
+    // The starting balance moved to that day too
+    const old = row(page, "Sun, Nov 20, 2022").filter({ hasText: "-$50.00" });
+    await old.getByRole("button", { name: "more" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      `${NAME}'s starting balance went down by $50.00, so its balance today stays the same`,
+    );
+    expect(await balances(page)).toMatchObject({ count: 5, account: 1485, start: 1000 });
+    await undoRedo(page, "Undo", "POST");
+    expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+  });
+});

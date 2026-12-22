@@ -250,6 +250,7 @@ How each part of the app works now is in `docs/code/`, one file per area. Read t
 | [assistant.md](docs/code/assistant.md) | The budget assistant: tools, approval, undo, views and charts, web search, memory, images, providers |
 | [mcp.md](docs/code/mcp.md) | The MCP server and its OAuth |
 | [data-grid-features.md](docs/code/data-grid-features.md) | Grid charts, bulk delete, fill handle and paste, list view on phones, layout by the page's width |
+| [csv-import.md](docs/code/csv-import.md) | Importing a bank's CSV file; anything that writes transactions (older ones correct the starting balance) |
 | [undo.md](docs/code/undo.md) | Undo and redo: resources, step kinds, adding a page |
 | [auth.md](docs/code/auth.md) | Passkeys, sign-in, registration, setup code, users and one-time links |
 | [settings.md](docs/code/settings.md) | Settings' sections and navigation |

@@ -11,7 +11,8 @@ Nothing open.
 Decided (2026-11-07): deleting an account with a balance takes it out of
 Available to Budget, after the "Account Has Balance" dialog warns about it
 (move or unbudget the money first); accounts aren't meant to carry debt, so a
-negative starting balance stays blocked (debts belong on Net Worth); the date
+negative starting balance stays blocked (debts belong on Net Worth), except
+one that a CSV import worked out (2026-12-22); the date
 edit cell's plain format is intended.
 
 ## Functional

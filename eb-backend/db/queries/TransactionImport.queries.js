@@ -46,6 +46,9 @@ const file = (value) => {
   return { shape, choices: json };
 };
 
+const optionalIDs = (value) =>
+  value?.length ? parseIdList(value, "Invalid transaction IDs.") : [];
+
 const balance = (value) =>
   pickColumns(
     value,
@@ -54,10 +57,12 @@ const balance = (value) =>
   );
 
 /**
- * Reads and checks an import's body: `{ accountID, rows, balance?, file? }`.
+ * Reads and checks an import's body: `{ accountID, rows, balance?, postedIDs?,
+ * file? }`.
  * A row is a transaction body without its account, with an optional
  * `vendorName` instead of a vendorID. `balance` is for an account that has no
  * starting balance: `{ amount, date }`, what was in it when `date` began.
+ * `postedIDs` are the account's pending transactions that the file has too.
  * `file` is what to remember: `{ shape, choices }`.
  */
 function importFromBody(body) {
@@ -67,6 +72,7 @@ function importFromBody(body) {
       accountID: id,
       balance: nullable(balance),
       file: nullable(file),
+      postedIDs: optionalIDs,
       rows: (rows) => rows,
     },
     { required: ["accountID", "rows"] }
@@ -151,16 +157,38 @@ async function addStartingBalance(
   return insertId;
 }
 
+// Marks the account's transactions as posted (0) or pending (1) again, and
+// returns the IDs it changed. To every tab: the own one doesn't know which.
+async function setPending(accountID, ids, pending, connection) {
+  if (ids.length === 0) return [];
+  const rows = await querySql(
+    `SELECT transactionID FROM transaction
+     WHERE transactionID IN (?) AND accountID = ? AND transactionPending <> ?;`,
+    [ids, accountID, pending],
+    connection
+  );
+  for (const { transactionID } of rows)
+    await tableUpdate(
+      "transaction",
+      { transactionID, transactionPending: pending },
+      "transactionID",
+      undefined,
+      connection
+    );
+  return rows.map((row) => row.transactionID);
+}
+
 /**
  * Imports the rows of `importFromBody`, all or nothing.
  *
  * @returns {Promise<{ transactions: object[], transferIDs: number[],
- *   startTransactionID: number|null, newVendors: string[] }>} the saved
+ *   startTransactionID: number|null, postedIDs: number[],
+ *   newVendors: string[] }>} the saved
  *   transactions, and what `undoImport` needs besides them
  *   (`startTransactionID` only when the import added it)
  */
 async function importTransactions(
-  { accountID, rows, vendorNames, balance, file },
+  { accountID, rows, vendorNames, balance, postedIDs = [], file },
   triggeringSessionID
 ) {
   let result;
@@ -207,6 +235,8 @@ async function importTransactions(
       transferIDs.push(insertId);
     }
 
+    const posted = await setPending(accountID, postedIDs, 0, connection);
+
     if (file)
       await querySql(
         `INSERT INTO importFile (accountID, importFileShape, importFileChoices)
@@ -226,6 +256,7 @@ async function importTransactions(
       transactions,
       transferIDs,
       startTransactionID,
+      postedIDs: posted,
       newVendors: inserted.newVendors,
     };
   });
@@ -235,15 +266,15 @@ async function importTransactions(
 
 /**
  * Takes an import back, all or nothing (400 when one of its rows is gone):
- * its transactions, its transfers and the starting balance it added. Vendors
- * it added stay, and so does the remembered file.
+ * its transactions, its transfers and the starting balance it added, and what
+ * it marked as posted is pending again. Vendors it added stay, and so does the
+ * remembered file.
  */
 async function undoImport(body, triggeringSessionID) {
   const accountID = parseId(body?.accountID);
   const ids = parseIdList(body.transactionIDs, "Invalid transaction IDs.");
-  const transferIDs = body.transferIDs?.length
-    ? parseIdList(body.transferIDs, "Invalid transfer IDs.")
-    : [];
+  const transferIDs = optionalIDs(body.transferIDs);
+  const postedIDs = optionalIDs(body.postedIDs);
   const startTransactionID = nullable(id)(
     body.startTransactionID ?? null,
     "startTransactionID"
@@ -273,6 +304,7 @@ async function undoImport(body, triggeringSessionID) {
         connection
       );
     });
+    await setPending(accountID, postedIDs, 1, connection);
     if (transferIDs.length)
       await tableDeleteMany(
         "categoryTransfer",

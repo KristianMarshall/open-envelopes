@@ -38,7 +38,7 @@ same total; the envelopes only say what the money is *for*.
 
    Once the last step is done it opens to say **You're set up**, folds the
    four steps into one line and lists **optional steps** that people usually
-   take next: add your transactions, install the app, track your net worth,
+   take next: add your transactions (by hand or from your bank's file), install the app, track your net worth,
    track your investments, invite someone, and, on an install that updates
    itself, turn on automatic updates. The button then reads
    "Optional steps · 1 of 5". Do them in any order: click a step's title to
@@ -160,6 +160,7 @@ Moving money between your own accounts (an ATM withdrawal from Chequing to
 Cash) is two rows in the **Account Transfer** envelope, one negative and one
 positive, so no envelope changes.
 
+- **Import CSV** adds the transactions in a file from your bank; see below.
 - **Pending** marks a purchase that hasn't cleared the bank yet (orange).
 - **Split** (the row's menu) halves the amount and adds the other half as a
   new row just below, with "(split)" added to both memos. Both halves start
@@ -175,6 +176,35 @@ positive, so no envelope changes.
   go.
 - Amounts take a formula, as in a spreadsheet: `=12.50*3` or `=-20-5.50`.
 - The right panel lists every envelope's balance as you go.
+
+**Import a file from your bank.** Download a CSV file of an account's
+transactions from your bank's site, then drop it on this page or choose it
+with **Import CSV** (also on a phone).
+
+1. The first time, tap the account it is for. If the three transactions shown
+   look wrong, **Fix the columns** says which column is which, how dates are
+   written, and swaps money in and out for cards that list purchases as
+   positive.
+2. Check the last screen. It says what the account's balance will be, and
+   whether that matches your bank when the file has balances. Tap an envelope
+   for each place the app doesn't know. If something may be here already, say
+   whether it's the same one. **See every transaction** lets you change an
+   envelope or leave one out.
+3. Press **Add**. **Undo** takes the whole import back.
+
+The app remembers each bank's file and where things went, so the next one goes
+straight to the last screen. What is already here is left out, so
+overlapping files are fine, and a pending transaction that the file has
+stops being pending. At most 500 transactions at a time. The file itself
+isn't kept.
+
+**Older transactions don't change today's balance.** Your starting balance
+already includes everything from before the day you entered it. When you add,
+change or delete a transaction from before that day, the starting balance is
+corrected to match, and a message says so. For imported ones the envelopes stay as
+they are too: a transfer called "Imported history" covers each month's
+spending from Available to Budget. One typed by hand still comes out of its
+envelope.
 
 **Fill and paste** work like a spreadsheet, on a computer with a mouse (not a
 touch screen or phone). Drag across cells to select a range, then drag the

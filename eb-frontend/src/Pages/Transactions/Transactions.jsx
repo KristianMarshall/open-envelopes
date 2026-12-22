@@ -5,9 +5,10 @@ import {
   ViewColumn,
   FilterList,
   FileDownload,
+  UploadFile,
   BarChart,
 } from "@mui/icons-material";
-import { Box } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import {
   useGridApiRef,
   GridActionsCell,
@@ -29,7 +30,8 @@ import {
   saveTransactionRow,
 } from "../../Undo/resources/transaction";
 import { changesOf } from "../../Undo/undoResources";
-import { push } from "../../Undo/undoStack";
+import { isLatest, push } from "../../Undo/undoStack";
+import usePerformUndo from "../../Undo/usePerformUndo";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import {
   useLoaderData,
@@ -37,7 +39,7 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import { routeIds } from "../../Routes/routes";
-import { use, useRef, useState } from "react";
+import { lazy, Suspense, use, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { useAssistantGrid } from "../../Assistant/assistantGrids";
 import { equalRow } from "../../utils/common";
@@ -74,6 +76,12 @@ import {
 } from "./transactionChart";
 import { StateContext } from "../../Context";
 import { setAutoColumnVisibility } from "../../SavedLayouts/autoColumns";
+import { correctionText } from "./correctionText";
+import DropOverlay from "./Import/DropOverlay";
+import useFileDrop from "./Import/useFileDrop";
+
+// Loaded with the first file: most visits don't import
+const ImportDialog = lazy(() => import("./Import/ImportDialog"));
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
 
@@ -114,8 +122,14 @@ const compareTransactions = (_a, _b, paramsA, paramsB) => {
 const pendingTint = (row) =>
   row.transactionPending === 1 ? "warning" : undefined;
 
-async function deleteTransactionRow(row, apiRef, revalidator, history) {
-  if (!row.newRow) await deleteTransaction(row);
+async function deleteTransactionRow(
+  row,
+  { apiRef, revalidator, history, onCorrected },
+) {
+  if (!row.newRow) {
+    const { corrections } = await deleteTransaction(row);
+    if (corrections?.length) onCorrected(corrections);
+  }
   history.recordDelete(row);
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
   // Refreshes the balances and lookups (not the rows)
@@ -205,11 +219,13 @@ const LIST_VIEW_SORT = [{ field: "transactionDate", sort: "desc" }];
 
 function TransactionsToolbar({
   onAddRow,
+  onImportFile,
   onDeleteSelected,
   onDeleteError,
   onCloseChart,
   isListView,
 }) {
+  const fileInputRef = useRef(null);
   return (
     <Toolbar sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}>
       <ToolbarActionButton
@@ -217,6 +233,25 @@ function TransactionsToolbar({
         Icon={Add}
         size="small"
         onClick={onAddRow}
+      />
+      <ToolbarActionButton
+        label="import CSV"
+        Icon={UploadFile}
+        size="small"
+        description="add the transactions in a file from your bank"
+        onClick={() => fileInputRef.current.click()}
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel"
+        aria-label="CSV file to import"
+        hidden
+        onChange={(event) => {
+          const [file] = event.target.files;
+          event.target.value = ""; // so the same file can be chosen again
+          if (file) onImportFile(file);
+        }}
       />
       {isListView ? (
         <ListViewSortControl options={LIST_VIEW_SORTS} />
@@ -303,6 +338,9 @@ function TransactionsGrid() {
     onMessage: setSnackbar,
   });
   const nextTransactionIDRef = useRef(0);
+  const performUndo = usePerformUndo();
+  // The bank file being imported, chosen in the toolbar or dropped on the page
+  const [importFile, setImportFile] = useState(null);
   useSSEvents(apiRef, "transaction", "transactionID");
   // Lets the budget assistant set this grid's view (filters, grouping, ...)
   const assistantGridProps = useAssistantGrid("transactions", apiRef);
@@ -321,6 +359,53 @@ function TransactionsGrid() {
       },
     },
   );
+
+  const draggingFile = useFileDrop(
+    importFile === null && dialogRow === undefined,
+    setImportFile,
+  );
+
+  // An old transaction corrects the starting balance: say so, since the
+  // account's balance then doesn't move
+  const showCorrections = (corrections) =>
+    setSnackbar({ children: correctionText(corrections), severity: "info" });
+  const saveRow = (row) => saveTransactionRow(row, showCorrections);
+  const removeRow = (row) =>
+    deleteTransactionRow(row, {
+      apiRef,
+      revalidator,
+      history,
+      onCorrected: showCorrections,
+    });
+
+  const handleImported = (data, accountName) => {
+    const step = { resource: "transaction", kind: "import", data };
+    push(step);
+    setImportFile(null);
+    revalidator.revalidate();
+    const count = data.result.transactions.length;
+    setSnackbar({
+      severity: "success",
+      children: `${count} transaction${count === 1 ? "" : "s"} added to ${accountName}. Next time, just drop the file here.`,
+      action: (
+        <Button
+          color="inherit"
+          size="small"
+          onClick={() =>
+            isLatest(step)
+              ? performUndo("undo")
+              : setSnackbar({
+                  severity: "info",
+                  children:
+                    "Something else changed since: use Undo in the top bar, step by step.",
+                })
+          }
+        >
+          Undo
+        </Button>
+      ),
+    });
+  };
 
   // The chart strip shows once a chart type is chosen; not in list view.
   // TransactionsChart reads the charts context and reports it: the grid
@@ -502,7 +587,7 @@ function TransactionsGrid() {
             icon={<Delete />}
             label="Delete"
             onClick={() => {
-              deleteTransactionRow(params.row, apiRef, revalidator, history);
+              removeRow(params.row);
             }}
             showInMenu
           />
@@ -575,13 +660,17 @@ function TransactionsGrid() {
               isListView,
               onCloseChart: closeChart,
               onAddRow: handleAddRow,
+              onImportFile: setImportFile,
               onDeleteSelected: (rows) =>
                 deleteGridRows(rows, {
                   apiRef,
                   history,
                   getRowId: getTransactionGridRowId,
                   isNewRow: isNewTransaction,
-                  removeMany: deleteTransactions,
+                  removeMany: async (saved) => {
+                    const { corrections } = await deleteTransactions(saved);
+                    if (corrections?.length) showCorrections(corrections);
+                  },
                   // Refreshes the balances and lookups (not the rows)
                   onChange: () => revalidator.revalidate(),
                 }),
@@ -598,7 +687,7 @@ function TransactionsGrid() {
                 !equalRow(updatedRow, originalRow)
               ) {
                 delete updatedRow.skipRowEqualCheck;
-                return saveTransactionRow(updatedRow);
+                return saveRow(updatedRow);
               } else return originalRow;
             },
           )}
@@ -619,13 +708,21 @@ function TransactionsGrid() {
           row={dialogRow}
           apiRef={apiRef}
           history={history}
-          saveRow={saveTransactionRow}
-          deleteRow={(row) =>
-            deleteTransactionRow(row, apiRef, revalidator, history)
-          }
+          saveRow={saveRow}
+          deleteRow={removeRow}
           onChange={() => revalidator.revalidate()}
           onClose={() => setDialogRow(undefined)}
         />
+      )}
+      {draggingFile && <DropOverlay />}
+      {importFile && (
+        <Suspense fallback={null}>
+          <ImportDialog
+            file={importFile}
+            onImported={handleImported}
+            onClose={() => setImportFile(null)}
+          />
+        </Suspense>
       )}
     </Box>
   );

@@ -335,8 +335,10 @@ export function AccountSettings() {
           <MoneyCell {...params} />
         ),
       preProcessEditCellProps: (params) => {
+        // A CSV import can start a card below zero; typing one stays refused
         const hasError =
           Boolean(params.props.value) &&
+          params.props.value !== params.row.startingBalance &&
           (isNaN(parseFloat(params.props.value)) || params.props.value <= 0);
         return { ...params.props, error: hasError };
       },

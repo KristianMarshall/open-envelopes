@@ -458,6 +458,48 @@ test("transactions row in edit mode", { tag: "@transactions" }, async ({ page },
   await expectScreenshot(page, testInfo, "transactions-add-row");
 });
 
+// Nothing is imported: each file is opened and closed again
+test("importing a CSV file", { tag: "@transactions" }, async ({ page }, testInfo) => {
+  const device = deviceOf(testInfo);
+  // Chequing's file: November is in the budget already, mostly
+  const lines = [
+    "12/19/2022,CORNER COFFEE #1234,4.75,,",
+    "12/18/2022,ONLINE TRANSFER 88213,85.00,,",
+    "12/18/2022,FRESHMART #12 DOWNTOWN,64.10,,",
+    "12/17/2022,PAPER AND PENS 4410,23.40,,",
+    "12/16/2022,CORNER COFFEE #1234,5.25,,",
+    "12/15/2022,LAKESIDE BISTRO,42.18,,",
+    "12/14/2022,PET PALACE 0092,31.99,,",
+    "12/13/2022,MAPLE HARDWARE,18.60,,",
+    "12/12/2022,CITY PARKING 5521,12.00,,",
+    "12/12/2022,THE BOOK NOOK,27.15,,",
+    "12/09/2022,PAYROLL DEPOSIT,,2100.00,",
+  ];
+  const openFile = (rows) =>
+    page.getByLabel("CSV file to import").setInputFiles({
+      name: "chequing.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(rows.join("\n")),
+    });
+  await openPage(page, pageDef("transactions"));
+  await openFile(lines);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: /^Chequing/ })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "import-account");
+  await press(dialog.getByRole("button", { name: "Fix the columns" }), device);
+  await expect(dialog.getByText("Swap money in and out")).toBeVisible();
+  await expectScreenshot(page, testInfo, "import-columns");
+  await press(dialog.getByRole("button", { name: "Done" }), device);
+  await press(dialog.getByRole("button", { name: /^Chequing/ }), device);
+  await expect(dialog.getByRole("button", { name: /^Choose \d more envelopes$/ })).toBeDisabled();
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "import-check");
+  await press(dialog.getByRole("button", { name: "See every transaction" }), device);
+  await dialog.getByRole("button", { name: "Hide the transactions" }).scrollIntoViewIfNeeded();
+  await expectScreenshot(page, testInfo, "import-every-transaction");
+});
+
 test("portfolio activity row in edit mode", { tag: "@portfolio" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("portfolio"));

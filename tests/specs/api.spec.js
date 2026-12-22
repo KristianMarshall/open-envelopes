@@ -1381,3 +1381,22 @@ test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
   expect((await request.get("/api/logout")).status()).toBe(404);
   expect((await request.get("/api/user")).status()).toBe(200);
 });
+
+// Refusals only: an import inserts rows (the page tests are in
+// interactions.spec.js)
+test("importing refuses a bad row, too many rows and an account that isn't there", { tag: "@transactions" }, async ({ request }) => {
+  const line = { transactionDate: "2022-12-01", transactionAmt: -5, categoryID: 5, transactionMemo: "Shop" };
+  const post = (data) => send(request, "POST", "transaction/import", { accountID: 1, rows: [line], ...data });
+  await expectRefused(await post({ rows: [] }), /Send 1 to 500 transactions/, "no rows");
+  await expectRefused(await post({ rows: Array(501).fill(line) }), /Send 1 to 500 transactions/, "too many rows");
+  await expectRefused(await post({ rows: [line, { ...line, transactionDate: "12/01/2022" }] }), /transactionDate/, "date");
+  await expectRefused(await post({ rows: [{ ...line, categoryID: null }] }), /categoryID/, "envelope");
+  await expectRefused(await post({ accountID: 999 }), /no longer exists/, "account");
+  await expectRefused(await post({ file: { shape: "s", choices: "x".repeat(2001) } }), /file choices/, "remembered file");
+  await expectRefused(
+    await send(request, "DELETE", "transaction/import", { accountID: 1, transactionIDs: [] }),
+    /Invalid transaction IDs/,
+    "nothing to undo",
+  );
+  expect(await getJson(request, "transaction/import")).toEqual([]);
+});

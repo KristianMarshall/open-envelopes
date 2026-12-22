@@ -1,6 +1,6 @@
 # Import transactions from a CSV file
 
-**Status: planned (22 Dec 2026). The approach is agreed; the second mock screens, with an effortless repeat import, wait for Kristian's OK. Nothing is built.**
+**Status: shipped (22 Dec 2026). How it works now: [the area guide](../code/csv-import.md). Moving from YNAB is a second version, not started.**
 
 ## Recommendation
 
@@ -105,7 +105,7 @@ The file's first rows, with a field above each column:
 
 A date or amount that can't be read is listed with its line number. Amounts
 with a decimal comma are refused with a message, not guessed at. Rows with a
-zero amount are left out and counted.
+zero amount are left out.
 
 ### Check and add
 
@@ -120,8 +120,8 @@ One screen that every import ends on. Nothing is saved until
    four, the rest are one line, which opens or takes one choice for all.
 3. **"Did you already type these?"**, only for possible duplicates.
 4. What was left out or is history, in a line each.
-5. **See every transaction**: the whole list, to change an envelope or vendor
-   or leave a row out.
+5. **See every transaction**: the whole list, to change an envelope or leave
+   a row out.
 
 **Envelopes** are filled in this order:
 
@@ -137,6 +137,10 @@ One screen that every import ends on. Nothing is saved until
 Past transactions are the memory, so there are no rules to store or manage.
 How many places the word list gets right is a guess until real files are
 tried; the mock's 20 of 31 is made up.
+
+**Pending.** A pending transaction that the file has too went through, so the
+import takes its pending mark off (undo puts it back). Without that the result
+couldn't match the bank's balance, which has it.
 
 **Duplicates.** A row is compared with the account's transactions of the
 same amount, and each existing transaction can match only one row:
@@ -175,12 +179,12 @@ history". They are ordinary transfers, not Extra, so Got Paid counts them
 towards the current month. Reports and past months then show real spending,
 and today's account and envelope balances stay as they were.
 
-**Typed by hand.** Today nothing stops this from counting twice: adding a
-transaction only inserts it (`createTransaction`), and an account's balance is
+**Typed by hand.** Before, nothing stopped this from counting twice: adding a
+transaction only inserted it (`createTransaction`), and an account's balance is
 the sum of all its transactions (the `AccountBalance` view), whatever their
 dates. So a $50 purchase from before the balance was entered takes $50 off an
-account that already had it taken off. The same rule should apply to adding,
-changing, deleting and splitting one, with a message ("Chequing's starting
+account that already had it taken off. The same rule applies to adding,
+changing, deleting and splitting one (Kristian: yes, 22 Dec 2026), with a message ("Chequing's starting
 balance went up by $50.00"). The one difference: no covering transfer. The
 $50 leaves its envelope and comes back to Available to Budget, to be moved by
 hand if wanted. A hidden transfer behind a single typed row would surprise.
@@ -242,7 +246,7 @@ All but the components are pure and unit-tested. Amounts go through
 `{ accountID, balance?, file, rows }`, where `file` is what to remember and a row has a date, amount,
 envelope, and optionally a vendor name and memo.
 
-- **The history rule** is one function in `Account.queries.js`, called by the
+- **The history rule** is one function in `StartingBalance.queries.js`, called by the
   import and by adding, changing and deleting a transaction, inside the same
   database transaction. Undo works by the same calls, so it reverses itself.
 - One `transactionWrapper`: the transactions (`createTransactions`' code,
@@ -294,8 +298,6 @@ wrong, and `AGENTS.md` prefers the usual library to our own.
   good next step for the store app.
 - **A list of remembered files** in Settings. Each is replaced from the import
   itself.
-- **Clearing a pending transaction** when its bank row turns up. It is shown
-  as already here and stays pending.
 - **OFX, QFX, QIF, Excel and PDF**, bank sync, other currencies, and
   broker files for the Portfolio.
 - **Rules** ("always put this in Groceries"): past transactions do the job.

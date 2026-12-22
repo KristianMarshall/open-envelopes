@@ -32,7 +32,7 @@ export const NEXT_STEPS = [
     id: "transactions",
     isDone: (progress) => progress?.hasTransactions,
     title: "Add your transactions",
-    text: "Record what you spend, by hand or from a statement, so each envelope shows what's left.",
+    text: "Record what you spend, or drop a CSV file from your bank on the page, so each envelope shows what's left.",
     link: { label: "Open Transactions", path: "/transactions" },
   },
   {
