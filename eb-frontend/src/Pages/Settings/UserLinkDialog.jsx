@@ -70,7 +70,7 @@ export default function UserLinkDialog({ kind, email, create, onClose }) {
           {!link && isInvite && (
             <>
               <DialogContentText>
-                They open the link and create a passkey, and then share this budget with you.
+                The link gives them their own account, and they share this budget with you.
               </DialogContentText>
               <TextField
                 label="Their email or username"

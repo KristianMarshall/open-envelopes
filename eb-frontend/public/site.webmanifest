@@ -1,6 +1,6 @@
 {
-    "name": "Envelope Budget",
-    "short_name": "Envelope Budget",
+    "name": "Open Envelopes",
+    "short_name": "Open Envelopes",
     "icons": [
         {
             "src": "/android-chrome-192x192.png",
@@ -13,7 +13,7 @@
             "type": "image/png"
         }
     ],
-    "theme_color": "#ffffff",
+    "theme_color": "#2E7D32",
     "background_color": "#ffffff",
     "display": "standalone"
 }

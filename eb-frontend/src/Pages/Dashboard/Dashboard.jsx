@@ -59,6 +59,8 @@ const listViewRowHeight = ({ model }) =>
 const headingTint = (row) => (row.header ? "heading" : undefined);
 
 const LIST_VIEW_SLOTS = { toolbar: ListViewToolbar };
+// The getting-started tours point at the table (tours.js), in either view
+const TABLE_ROOT = { "data-tour": "dashboard-table" };
 
 // Available to Budget, the first row, stands out from the envelopes below it
 const listViewSx = {
@@ -148,7 +150,10 @@ export default function Dashboard() {
       if (event.key === "Enter") openEnvelopeOf(params.row);
     },
     slots: LIST_VIEW_SLOTS,
-    slotProps: { toolbar: { onAdd: () => setDialogRow(null) } },
+    slotProps: {
+      root: TABLE_ROOT,
+      toolbar: { onAdd: () => setDialogRow(null) },
+    },
   });
 
   // "Cover" and "Move money": the envelope hands over to the transfer dialog
@@ -452,6 +457,7 @@ export default function Dashboard() {
           editMode="row"
           //checkboxSelection
           disableRowSelectionOnClick
+          slotProps={{ root: TABLE_ROOT }}
           {...listViewProps}
           rowModesModel={rowModesModel}
           onRowModesModelChange={(newModel) => setRowModesModel(newModel)}

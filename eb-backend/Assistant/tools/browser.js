@@ -15,6 +15,21 @@ const PAGES = [
   "account_reports",
   "settings",
 ];
+// The getting-started checklist's step IDs (the frontend's tours.js; a test
+// fails when the two lists differ)
+const TOURS = [
+  "accounts",
+  "pay",
+  "envelopes",
+  "gotPaid",
+  "transactions",
+  "theme",
+  "install",
+  "netWorth",
+  "portfolio",
+  "invite",
+  "updates",
+];
 const GRIDS = [
   "transactions",
   "envelope_transfers",
@@ -40,6 +55,21 @@ module.exports = [
       "Use it before set_grid_view when the table you need is on another page. " +
       "portfolio shows the holdings; portfolio_activity the Portfolio's Activity tab.",
     input: z.object({ page: z.enum(PAGES) }),
+    readOnly: true,
+    browser: true,
+  },
+  {
+    name: "start_tour",
+    description:
+      "Starts a guided tour on the user's screen: highlights where to click, page by page, " +
+      "and the user steps through it. It needs no approval and the call answers as soon as the " +
+      "tour starts. Tours: accounts (Settings > Accounts, add a bank account or card), pay " +
+      "(set the pay on Budget Config), envelopes (Budget Config's envelopes and their budgets), " +
+      "gotPaid (the Got Paid button), transactions (adding transactions), theme (choosing the app's " +
+      "colours), install (installing the app), netWorth (adding net worth entries), portfolio (adding an investment account), " +
+      "invite (inviting someone to the household), updates (automatic updates; only where " +
+      "the install updates itself).",
+    input: z.object({ tour: z.enum(TOURS) }),
     readOnly: true,
     browser: true,
   },

@@ -1,4 +1,4 @@
-# Envelope Budget
+# Open Envelopes
 
 A self-hosted envelope budget. When you're paid, the money is split into
 envelopes (rent, groceries, savings...), and every purchase comes out of

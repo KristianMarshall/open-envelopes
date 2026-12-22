@@ -1,16 +1,20 @@
 // The getting-started checklist, opened from the button in the bottom-right
 // corner (GettingStartedFab.jsx). Its steps tick themselves off from the data
-// (gettingStartedSteps.js), the first one not done open with its text and
-// buttons. First the four setup steps: under every step's title, where it is
-// done ("Settings › Accounts") links there, and the accounts and envelopes
-// steps can add a starter set (starterSets.js). Once they are done it says
-// "You're set up", folds them into one line and lists the optional next
-// steps, in any order (a click on a title opens it), each with a button to
-// its page and Skip (PATCH /api/setup-progress, the household's); a skipped
-// step greys out and, opened, has Undo. The install
+// (gettingStartedSteps.js). It links to no page: a click on any step's title,
+// done or not, starts that step's tour (onShowMe, tour.js), which closes the
+// checklist. First the five setup steps in a Stepper, the first one not done
+// open with its text, Show me and, for the envelopes step, a starter set
+// (starterSets.js). Once they are done it says "You're set up" and lists the
+// optional next steps in the same Stepper, under a collapsed "Setup steps"
+// row that opens the five again, each with its Show me, for a refresher. In
+// it, a title starts its tour, the first
+// step neither done nor crossed off is open with its text and buttons, and
+// each step's circle is a checkbox that crosses it off for the household
+// (PATCH /api/setup-progress) or brings it back (CrossOff.jsx). The install
 // step's button is the browser's own prompt (installPrompt.js).
-import { Close, ExpandLess, ExpandMore } from "@mui/icons-material";
+import { Close, ExpandMore } from "@mui/icons-material";
 import {
+  Box,
   Button,
   Collapse,
   IconButton,
@@ -19,57 +23,52 @@ import {
   Step,
   StepButton,
   StepContent,
-  StepLabel,
   Stepper,
   Typography,
 } from "@mui/material";
 import { use, useId, useState } from "react";
-import { Link as RouterLink, useLocation, useNavigate, useRevalidator } from "react-router";
+import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { StateContext } from "../../Context";
-import { routes } from "../../Routes/routes";
 import { fetchWrapper } from "../../utils/api";
+import { CrossedOut, CrossOffBox } from "./CrossOff";
 import { gettingStartedSteps, NEXT_STEPS } from "./gettingStartedSteps";
 import { promptInstall, useInstallPrompt } from "./installPrompt";
-import { addStarterAccounts, addStarterEnvelopes } from "./starterSets";
+import { addStarterEnvelopes } from "./starterSets";
 
-const ACCOUNTS_PATH = "/settings/accounts";
 const BUDGET_PATH = "/settings/budget";
 
-// Each step's title, its line of text and where it is done: `place` shows
-// under the title of every step as a link there
+// Each setup step's title and its line of text
 const STEP_TEXT = {
   accounts: {
-    title: "Add your accounts",
-    place: { label: "Settings › Accounts", path: ACCOUNTS_PATH },
-    text: "Add each bank account and card with today's balance.",
-    // Its accounts exist, but none has money in it yet (the starter ones are $0)
+    title: "Add your first account",
+    text: "Add your first account with today's balance.",
+    // Its account exists, but has no money in it yet
     startedText:
-      "Type each account's balance today in Starting Balance (that money goes to Available to Budget), and rename or delete the ones you don't need.",
+      "Your account is in. Type its balance today in Starting Balance; that money goes to Available to Budget.",
   },
   pay: {
     title: "Set your pay",
-    place: { label: "Settings › Budget Config", path: BUDGET_PATH },
-    text: "Your average paycheque and how often it comes, in Budget Config's sidebar: what you have to budget each month.",
+    text: "Your average paycheque and how often it comes, in Budget Config: what you have to budget each month.",
   },
   envelopes: {
     title: "Set up your envelopes",
-    place: { label: "Settings › Budget Config", path: BUDGET_PATH },
     text: "Envelopes are where your money goes; To Allocate in Budget shows what's left to give them. Start from a list to edit, or build your own.",
-    // Its envelopes exist, but none has an amount yet (the starter ones are $0)
+    // Its envelopes exist, but fewer than three have an amount (the starter ones are $0)
     startedText:
-      "Give each envelope its amount in the Budget column; To Allocate in Budget shows what's left. Rename, hide or delete the ones you don't need.",
+      "Give your envelopes their amounts in the Budget column, at least three to go on; To Allocate in Budget shows what's left. Rename, hide or delete the ones you don't need.",
   },
   gotPaid: {
     title: "Fill your envelopes",
-    place: { label: "Envelope Transfer", path: routes.catTran },
-    text: "Got Paid on Envelope Transfer moves your pay into every envelope.",
+    text: "Got Paid on Envelope Transfer gives every envelope its share of one paycheque. The rest stays in Available to Budget.",
+  },
+  transactions: {
+    title: "Add your first transaction",
+    text: "Record something you spent, or drop your bank's CSV file on the page, so each envelope shows what's left.",
   },
 };
 
-// What to do with a starter set once it is in, said in a snackbar (the step
-// then says it too, with `startedText`)
-const ACCOUNTS_NOTE =
-  "Added 3 accounts at $0. Type each one's balance today in Starting Balance.";
+// What to do with the starter envelopes once they are in, said in a snackbar
+// (the step then says it too, with `startedText`)
 const ENVELOPES_NOTE =
   "Added the starter envelopes at $0. Give each one its amount in the Budget column.";
 
@@ -81,15 +80,26 @@ const INSTALL_ELSEWHERE = ' Look for "Install app" or "Add to Home screen" in yo
  * @param {object} props.progress - GET /api/setup-progress's answer
  * @param {object} props.updates - GET /api/updates's answer (the updates
  *   step shows while the updater reports)
- * @param {(note: string) => void} props.onAdded - a starter set went in, with
- *   what to do next
- * @param {() => void} props.onFollow - a link or the assistant is being opened
+ * @param {object} props.user - GET /api/user's answer (the colours step is
+ *   done once the user chose one)
+ * @param {(note: string) => void} props.onAdded - the starter envelopes went
+ *   in, with what to do next
  * @param {() => void} props.onClose
+ * @param {(stepId: string) => void} props.onShowMe - starts the step's tour
  * @param {() => void} props.onHide - "Hide this", once confirmed: hidden for
  *   the user, on every device (Settings > Display brings it back)
  */
-export default function GettingStarted({ progress, updates, onAdded, onFollow, onClose, onHide }) {
+export default function GettingStarted({
+  progress,
+  updates,
+  user,
+  onAdded,
+  onClose,
+  onShowMe,
+  onHide,
+}) {
   const titleId = useId();
+  const setupStepsId = useId();
   const navigate = useNavigate();
   const location = useLocation();
   const revalidator = useRevalidator();
@@ -97,27 +107,23 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
   const [busy, setBusy] = useState(false);
   // "Hide this" asks first, saying where to bring it back
   const [confirmingHide, setConfirmingHide] = useState(false);
-  // Once set up, the setup steps fold into one line that opens them
-  const [setupOpen, setSetupOpen] = useState(false);
+  // Once set up, the setup steps again (collapsed at first)
+  const [showSetupSteps, setShowSetupSteps] = useState(false);
   const canInstall = useInstallPrompt();
   const { steps, doneCount, openStep, phase, nextSteps, openNextStep } = gettingStartedSteps(
     progress,
     updates,
+    user,
   );
-  // The optional step the user opened by its title (null: they closed it);
-  // until then the first one neither done nor skipped is open
-  const [chosenStep, setChosenStep] = useState();
-  const shownNextStep = chosenStep === undefined ? openNextStep : chosenStep;
 
-  // Adds a starter set, then opens the page to edit it on; the loaders run
-  // again, which ticks the step off
-  async function addStarter(add, path, nextNote) {
+  // Adds the starter envelopes, then opens Budget Config to edit them; the
+  // loaders run again, which ticks the step off
+  async function addStarterEnvelopeSet() {
     setBusy(true);
     try {
-      await add({ showRows: location.pathname === path });
-      onAdded(nextNote);
-      onFollow();
-      await navigate(path);
+      await addStarterEnvelopes({ showRows: location.pathname === BUDGET_PATH });
+      onAdded(ENVELOPES_NOTE);
+      await navigate(BUDGET_PATH);
       revalidator.revalidate();
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });
@@ -126,17 +132,14 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
     }
   }
 
-  // Skips a next step for the household, or brings it back; this tab gets no
-  // event for its own change, so it reads the progress again itself
+  // Crosses a next step off for the household, or brings it back; this tab
+  // gets no event for its own change, so it reads the progress again itself
   async function setSkipped(step, skipped) {
-    setBusy(true);
     try {
       await fetchWrapper({ method: "PATCH", url: "setup-progress", body: { step, skipped } });
       await revalidator.revalidate();
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -156,33 +159,23 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
     setAssistantOpen(true);
   };
 
-  const linkButton = (path, label, variant = "outlined") => (
-    <Button component={RouterLink} to={path} nativeButton={false} variant={variant} size="small" onClick={onFollow}>
-      {label}
-    </Button>
-  );
+  // The next steps' own buttons
+  const nextActions = {
+    install: canInstall && (
+      <Button variant="contained" size="small" onClick={install}>
+        Install
+      </Button>
+    ),
+  };
 
   const actions = {
-    accounts: (
-      <>
-        <Button
-          variant="contained"
-          size="small"
-          disabled={busy}
-          onClick={() => addStarter(addStarterAccounts, ACCOUNTS_PATH, ACCOUNTS_NOTE)}
-        >
-          Add starter accounts
-        </Button>
-        {linkButton(ACCOUNTS_PATH, "Add my own")}
-      </>
-    ),
     envelopes: (
       <>
         <Button
           variant="contained"
           size="small"
           disabled={busy}
-          onClick={() => addStarter(addStarterEnvelopes, BUDGET_PATH, ENVELOPES_NOTE)}
+          onClick={addStarterEnvelopeSet}
         >
           Add starter envelopes
         </Button>
@@ -192,123 +185,98 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
             Set up with the assistant
           </Button>
         )}
-        {linkButton(BUDGET_PATH, "Start from scratch")}
       </>
     ),
-    // The pay and Got Paid have nothing to add here: their place's link
-    // under the title opens the page
-  };
-
-  // The next steps' own buttons, after the one that opens their page
-  const nextActions = {
     transactions: assistantEnabled && (
       <Button variant="outlined" size="small" onClick={openAssistant}>
         Import with the assistant
       </Button>
     ),
-    install: canInstall && (
-      <Button variant="contained" size="small" onClick={install}>
-        Install
-      </Button>
-    ),
+    // The accounts, pay and Got Paid have nothing to add here: Show me is their button
   };
 
   const setupStepper = (
     <Stepper orientation="vertical" nonLinear activeStep={steps.findIndex((step) => step.id === openStep)}>
       {steps.map((step) => (
         <Step key={step.id} completed={step.done}>
-          <StepLabel
-            optional={
-              <Link
-                component={RouterLink}
-                to={STEP_TEXT[step.id].place.path}
-                variant="caption"
-                underline="hover"
-                sx={{ color: "text.secondary" }}
-                onClick={onFollow}
-              >
-                {STEP_TEXT[step.id].place.label}
-              </Link>
-            }
-          >
-            {STEP_TEXT[step.id].title}
-          </StepLabel>
+          <StepButton onClick={() => onShowMe(step.id)}>{STEP_TEXT[step.id].title}</StepButton>
           <StepContent>
-            <Typography variant="body2" sx={{ mb: actions[step.id] && !step.started ? 1 : 0 }}>
+            <Typography variant="body2" sx={{ mb: 1 }}>
               {step.started ? STEP_TEXT[step.id].startedText : STEP_TEXT[step.id].text}
             </Typography>
-            {/* A started step needs the page, not a starter set */}
-            {actions[step.id] && !step.started && (
-              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                {actions[step.id]}
-              </Stack>
-            )}
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+              {/* A started step needs its page, not a starter set */}
+              {!step.started && actions[step.id]}
+              <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+                Show me
+              </Button>
+            </Stack>
           </StepContent>
         </Step>
       ))}
     </Stepper>
   );
 
-  // The optional steps can be done in any order: a click on a title opens
-  // that step (and on the open one closes it). One step is open at a time,
-  // so its Skip or Undo is the only one in the checklist
+  // Once set up: the setup steps, all done, each open with only its Show me
+  const doneSetupStepper = (
+    <Stepper orientation="vertical" nonLinear>
+      {steps.map((step) => (
+        <Step key={step.id} completed={step.done} expanded>
+          <StepButton onClick={() => onShowMe(step.id)}>{STEP_TEXT[step.id].title}</StepButton>
+          <StepContent>
+            <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+              Show me
+            </Button>
+          </StepContent>
+        </Step>
+      ))}
+    </Stepper>
+  );
+
+  // The optional steps in the same Stepper look. Any title starts its tour;
+  // the first step neither done nor crossed off is open, with its text and
+  // buttons. Each step's circle is a checkbox that crosses it off (or brings
+  // it back); a done step's tick can't be clicked. The title's button has an
+  // empty icon spot that the checkbox sits over, since a checkbox can't be
+  // inside a button
   const nextStepper = (
     <Stepper
       orientation="vertical"
       nonLinear
-      activeStep={nextSteps.findIndex((step) => step.id === shownNextStep)}
+      activeStep={nextSteps.findIndex((step) => step.id === openNextStep)}
     >
       {nextSteps.map((step) => {
-        const { title, text, link } = NEXT_STEPS.find((next) => next.id === step.id);
+        const { title, text } = NEXT_STEPS.find((next) => next.id === step.id);
         return (
           <Step key={step.id} completed={step.done}>
-            <StepButton
-              aria-expanded={step.id === shownNextStep}
-              onClick={() => setChosenStep(step.id === shownNextStep ? null : step.id)}
-              optional={
-                step.skipped && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    Skipped
-                  </Typography>
-                )
-              }
-              // A skipped step greys out, but can still be opened
-              sx={step.skipped ? { "& .MuiStepLabel-label": { color: "text.disabled" } } : undefined}
-            >
-              {title}
-            </StepButton>
+            {/* The checkbox sits over the title's icon spot: MUI puts the
+                step's connector above this row, so it is positioned within it */}
+            <Box sx={{ position: "relative" }}>
+              <CrossOffBox
+                title={title}
+                done={step.done}
+                crossedOff={step.skipped}
+                onChange={(crossedOff) => setSkipped(step.id, crossedOff)}
+              />
+              <StepButton
+                onClick={() => onShowMe(step.id)}
+                icon={<Box sx={{ width: 24, height: 24 }} />}
+                // Nothing is greyed: every title reads as text
+                sx={{ "& .MuiStepLabel-label": { color: "text.primary" } }}
+              >
+                <CrossedOut crossedOff={step.done || step.skipped}>{title}</CrossedOut>
+              </StepButton>
+            </Box>
             <StepContent>
               <Typography variant="body2" sx={{ mb: 1 }}>
                 {text}
                 {step.id === "install" && !canInstall && INSTALL_ELSEWHERE}
               </Typography>
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                {link && linkButton(link.path, link.label, "contained")}
+                <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+                  Show me
+                </Button>
                 {nextActions[step.id]}
-                {step.skipped ? (
-                  <Button
-                    size="small"
-                    aria-label={`Undo skipping ${title}`}
-                    disabled={busy}
-                    onClick={() => setSkipped(step.id, false)}
-                  >
-                    Undo skip
-                  </Button>
-                ) : (
-                  !step.done && (
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      onClick={async () => {
-                        await setSkipped(step.id, true);
-                        // On to the next step left
-                        setChosenStep(undefined);
-                      }}
-                    >
-                      Skip
-                    </Button>
-                  )
-                )}
               </Stack>
             </StepContent>
           </Step>
@@ -362,6 +330,9 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
           </Stack>
           {closeButton}
         </Stack>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Choose a step&apos;s title and we&apos;ll walk you through it.
+        </Typography>
         {setupStepper}
         {hideThis}
       </Stack>
@@ -377,27 +348,34 @@ export default function GettingStarted({ progress, updates, onAdded, onFollow, o
             You&apos;re set up 🎉
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Your envelopes are filled. Here&apos;s what people usually do next.
+            Your money is in its envelopes. Add your other accounts and amounts whenever you like. Here&apos;s what people usually do next.
           </Typography>
         </Stack>
         {closeButton}
       </Stack>
-      <Stack>
+      <Box>
         <Button
           size="small"
           color="inherit"
-          aria-expanded={setupOpen}
-          endIcon={setupOpen ? <ExpandLess /> : <ExpandMore />}
-          onClick={() => setSetupOpen(!setupOpen)}
-          // A line of the checklist rather than an action: as written
-          sx={{ alignSelf: "flex-start", textTransform: "none" }}
+          aria-expanded={showSetupSteps}
+          aria-controls={setupStepsId}
+          onClick={() => setShowSetupSteps(!showSetupSteps)}
+          endIcon={
+            <ExpandMore
+              sx={{
+                transform: showSetupSteps ? "rotate(180deg)" : "none",
+                transition: (theme) => theme.transitions.create("transform"),
+              }}
+            />
+          }
+          sx={{ typography: "subtitle2", textTransform: "none", ml: -0.5 }}
         >
-          Setup · {doneCount} of {steps.length} done
+          Setup steps ✓ {doneCount} of {steps.length}
         </Button>
-        <Collapse in={setupOpen} unmountOnExit>
-          {setupStepper}
+        <Collapse in={showSetupSteps} id={setupStepsId} unmountOnExit>
+          {doneSetupStepper}
         </Collapse>
-      </Stack>
+      </Box>
       <Typography variant="subtitle2" component="h3">
         Optional steps
       </Typography>
