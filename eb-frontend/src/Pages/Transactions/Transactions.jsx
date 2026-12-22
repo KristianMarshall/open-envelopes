@@ -241,6 +241,7 @@ function TransactionsToolbar({
       <Toolbar sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}>
         <ToolbarActionButton
           label="add row"
+          tour="add-transaction"
           Icon={Add}
           size="small"
           onClick={onAddRow}
@@ -697,6 +698,8 @@ function TransactionsGrid() {
               chartsPanel: GridChartsPanel,
             }}
             slotProps={{
+              // The getting-started tour points at the table (tours.js)
+              root: { "data-tour": "transactions-table" },
               chartsPanel: CHARTS_PANEL_PROPS,
               toolbar: {
                 isListView,

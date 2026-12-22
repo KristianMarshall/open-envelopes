@@ -18,6 +18,7 @@ const { test, sharedPageTest, expect } = require("../support/test");
 const { PAGES, row, openPage, press, openNavigation } = require("../support/responsive");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 const { putDeviceCopies } = require("../support/deviceCopies");
+const { enterSampleBudget, RELOADED } = require("../support/sampleBudget");
 
 const deviceOf = (testInfo) => testInfo.project.metadata.device;
 const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
@@ -30,6 +31,18 @@ const pageDef = (name) => PAGES.find((candidate) => candidate.name === name);
 async function checklistOpened(checklist) {
   const grown = checklist.locator("xpath=ancestor::*[contains(@style, 'transform')][1]");
   await expect.poll(() => grown.evaluate((element) => element.style.transform)).toBe("none");
+}
+
+// A tour's popover fades in with a CSS animation (driver.js's
+// animate-fade-in, which reduced motion doesn't stop); wait for it to end
+async function tourPopoverShown(page, title) {
+  const popover = page.getByRole("dialog", { name: title, exact: true });
+  await expect(popover).toBeVisible();
+  await expect
+    .poll(() =>
+      popover.evaluate((element) => element.getAnimations().filter((a) => a.playState !== "finished").length),
+    )
+    .toBe(0);
 }
 
 function expectScreenshot(page, testInfo, name, options) {
@@ -175,10 +188,32 @@ sharedPageTest("settings-vendors", { tag: "@settings" }, async ({ page }, testIn
   await expectScreenshot(page, testInfo, "settings-vendors", { fullPage: true });
 });
 
+sharedPageTest("settings-net-worth", { tag: ["@settings", "@net-worth"] }, async ({ page }, testInfo) => {
+  await openPage(page, pageDef("settings-net-worth"));
+  await expectScreenshot(page, testInfo, "settings-net-worth", { fullPage: true });
+});
+
 sharedPageTest("settings-display", { tag: "@settings" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("settings-display"));
   await expectScreenshot(page, testInfo, "settings-display", { fullPage: true });
 });
+
+// The form sections that lay their blocks out in two columns on a wide page:
+// a desktop baseline each (Display and updates has one above, on every device)
+for (const [name, path, title] of [
+  ["settings-users", "/settings/users", "Users and passkeys"],
+  ["settings-assistant", "/settings/assistant", "Assistant"],
+  ["settings-backups", "/settings/backups", "Backups"],
+]) {
+  sharedPageTest(`${name}-two-columns`, { tag: "@settings" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name !== "desktop", "a baseline for the two-column layout");
+    await openPage(page, {
+      path,
+      ready: (page) => expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible(),
+    });
+    await expectScreenshot(page, testInfo, `${name}-columns`, { fullPage: true });
+  });
+}
 
 // Settings' own page on the Fold is its list of sections; on the desktop it
 // opens Budget Config beside the list (settings-budget)
@@ -228,6 +263,7 @@ test.describe("dark mode, default colours", () => {
     await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
     await fakeGettingStartedUser(page);
     await openPage(page, pageDef("dashboard"));
+    await press(page.getByRole("button", { name: "Getting started, 1 of 5 done" }), deviceOf(testInfo));
     await expect(page.getByRole("dialog", { name: "Getting started" })).toBeVisible();
     await checklistOpened(page.getByRole("dialog", { name: "Getting started" }));
     await page.mouse.move(0, 0);
@@ -251,6 +287,25 @@ test.describe("privacy mode", { tag: "@layout" }, () => {
     await openPage(page, pageDef("portfolio"));
     await expect(page.getByRole("button", { name: "Show amounts" })).toBeVisible();
     await expectScreenshot(page, testInfo, "privacy-portfolio", { fullPage: true });
+  });
+});
+
+// The sample budget's banner above a page, and a full-height table that
+// makes room for it
+test.describe("sample budget", { tag: "@sample-budget" }, () => {
+  test.beforeEach(({ page }) => enterSampleBudget(page));
+
+  test("dashboard", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    await expect(row(page, "Groceries")).toBeVisible();
+    await expectScreenshot(page, testInfo, "sample-dashboard", { fullPage: true });
+  });
+
+  test("transactions", async ({ page }, testInfo) => {
+    await page.goto("/transactions");
+    await expect(page.getByText(/of \d+$/)).toBeVisible();
+    await expectScreenshot(page, testInfo, "sample-transactions");
   });
 });
 
@@ -349,10 +404,10 @@ test("assistant panel", { tag: "@assistant" }, async ({ page }, testInfo) => {
   await expect(panel).toBeHidden();
 });
 
-// The getting-started checklist, opened by itself on an unfinished budget's
-// first visit (the seed is set up, so the progress is answered as a budget
-// with accounts and its pay and nothing else: the envelopes step, with its
-// three buttons)
+// The getting-started checklist, opened from its button on an unfinished
+// budget (the seed is set up, so the progress is answered as a budget with
+// accounts and its pay and nothing else: the envelopes step, with its three
+// buttons)
 test("getting started checklist", { tag: "@getting-started" }, async ({ page }, testInfo) => {
   const progress = {
     hasAccount: true,
@@ -365,15 +420,16 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await fakeGettingStartedUser(page);
   await openPage(page, pageDef("dashboard"));
+  await press(page.getByRole("button", { name: "Getting started, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: "Getting started" });
   await expect(checklist.getByRole("button", { name: "Add starter envelopes" })).toBeVisible();
   await checklistOpened(checklist);
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started");
 
-  // Its link to Budget Config: it stays open in its corner, clear of the
-  // pay fields; on a phone it closes, leaving its round button
-  await checklist.getByRole("link", { name: "Settings › Budget Config" }).first().click();
+  // Another page (the checklist has no links): it stays open in its corner,
+  // clear of the pay fields; on a phone it closes, leaving its round button
+  await openPage(page, pageDef("settings-budget"));
   await expect(page).toHaveURL(/\/settings\/budget$/);
   await expect(page.getByRole("heading", { name: "Budget Config" })).toBeVisible();
   if (deviceOf(testInfo).width >= LIST_VIEW_BELOW) await expect(checklist).toBeVisible();
@@ -395,13 +451,241 @@ test("getting started checklist", { tag: "@getting-started" }, async ({ page }, 
     );
     expect(scrolls).toBe(false);
   }
+});
+
+// The pay tour's pay stop on Budget Config (where the tour ends up from the
+// Dashboard), in the light scheme on each screen and in the dark one on the
+// inner screen. Reduced motion, since driver.js times its moves with
+// Date.now(), which the fixed clock stops.
+async function payTourScreenshot(page, testInfo, name) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: false,
+    hasEnvelopes: false,
+    hasBudgets: false,
+    hasGotPaid: false,
+  };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-budget"));
+  await press(page.getByRole("button", { name: "Getting started, 1 of 5 done" }), deviceOf(testInfo));
+  const checklist = page.getByRole("dialog", { name: "Getting started" });
+  await checklistOpened(checklist);
+  await checklist.getByRole("button", { name: "Show me" }).click();
+  await tourPopoverShown(page, "Your pay");
   await page.mouse.move(0, 0);
-  await expectScreenshot(page, testInfo, "getting-started-budget-config");
+  await expectScreenshot(page, testInfo, name);
+}
+
+test("getting started tour", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  await payTourScreenshot(page, testInfo, "getting-started-tour");
+});
+
+test.describe("dark mode, tour", () => {
+  test.use({ colorScheme: "dark" });
+  test("getting started tour", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+    test.skip(deviceOf(testInfo).name !== "inner", "the popover's colours, once");
+    await payTourScreenshot(page, testInfo, "getting-started-tour-dark");
+  });
+});
+
+// The envelopes tour of a new budget on Budget Config: a real envelope's
+// Budget cell with a formula in the text (a card on a phone), and the choice
+// to keep the examples or start blank at its end. The examples are faked
+// (one envelope in a group of its own); the user's own envelope is skipped.
+test("getting started tour: envelopes", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = { hasAccount: true, hasBalance: true, hasPay: true, hasEnvelopes: false, hasBudgets: false, hasGotPaid: false };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await page.route("**/api/category/starter", (route) => {
+    progress.hasEnvelopes = true;
+    return route.fulfill({
+      json: {
+        groups: [{ catGroupID: 901, catGroupName: "Housing" }],
+        envelopes: [
+          {
+            categoryID: 901,
+            categoryName: "🏠 Rent or Mortgage",
+            catGroupID: 901,
+            categoryBudget: 0,
+            categoryBudgetFormula: null,
+            categoryHidden: false,
+            timeOpID: 2,
+          },
+        ],
+      },
+    });
+  });
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-budget"));
+  await press(page.getByRole("button", { name: "Getting started, 2 of 5 done" }), deviceOf(testInfo));
+  const checklist = page.getByRole("dialog", { name: "Getting started" });
+  await checklistOpened(checklist);
+  await checklist.getByRole("button", { name: "Show me" }).click();
+  await page.getByRole("dialog", { name: "Envelopes", exact: true }).getByRole("button", { name: "Add examples ✨" }).click();
+  await page.getByRole("dialog", { name: "Here's what came in" }).getByRole("button", { name: "Next" }).click();
+  await page.getByRole("dialog", { name: "To Allocate in Budget" }).getByRole("button", { name: "Next" }).click();
+  const formula = deviceOf(testInfo).width < LIST_VIEW_BELOW ? "An envelope" : "Budget";
+  await tourPopoverShown(page, formula);
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-tour-formula");
+
+  await page.getByRole("dialog", { name: formula, exact: true }).getByRole("button", { name: "Next" }).click();
+  await page.getByRole("dialog", { name: "Give three their amounts" }).getByRole("button", { name: "Skip this bit" }).click();
+  await page.getByRole("dialog", { name: "Make one of your own" }).getByRole("button", { name: "Skip this bit" }).click();
+  await page.getByRole("dialog", { name: "Watch it move" }).getByRole("button", { name: "Next" }).click();
+  await tourPopoverShown(page, "Keep the examples?");
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-tour-keep-examples");
+  // Leave nothing behind: Keep ends the tour, and nothing was saved
+  await page.getByRole("dialog", { name: "Keep the examples?" }).getByRole("button", { name: "Keep these examples to fill in" }).click();
+});
+
+// The invite tour's second stop on Settings > Users: a small picture of the
+// page the link opens, beside the Invite button
+test("getting started tour: invite", { tag: "@getting-started" }, async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const progress = {
+    hasAccount: true,
+    hasBalance: true,
+    hasPay: true,
+    hasEnvelopes: true,
+    hasBudgets: true,
+    hasGotPaid: true,
+    hasTransactions: true,
+    hasNetWorth: true,
+    hasPortfolio: true,
+    hasHousehold: false,
+    appInstalled: true,
+    inviteToured: false,
+    skipped: [],
+  };
+  await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+  await fakeGettingStartedUser(page);
+  await openPage(page, pageDef("settings-users"));
+  await press(page.getByRole("button", { name: /^Optional steps, \d of \d done$/ }), deviceOf(testInfo));
+  const checklist = page.getByRole("dialog", { name: /^You're set up/ });
+  await checklistOpened(checklist);
+  await checklist.getByRole("tab", { name: "Invite someone" }).click();
+  await page.getByRole("dialog", { name: "Invite someone", exact: true }).getByRole("button", { name: "Next" }).click();
+  await tourPopoverShown(page, "What they'll see 👀");
+  await page.mouse.move(0, 0);
+  await expectScreenshot(page, testInfo, "getting-started-tour-invite");
+  await page.keyboard.press("Escape");
+});
+
+// The demos on the sample budget, and the set-up tours that follow them,
+// started as the checklist leaves them for the page load (tour.js). Each
+// stop is saved for review in the test's output (`<prefix>-<n>.png`); one
+// key stop per tour is a baseline
+const SET_UP_PROGRESS = {
+  hasAccount: true,
+  hasBalance: true,
+  hasPay: true,
+  hasEnvelopes: true,
+  hasBudgets: true,
+  hasGotPaid: true,
+  hasTransactions: true,
+  hasNetWorth: true,
+  hasPortfolio: true,
+  hasHousehold: true,
+  appInstalled: true,
+  inviteToured: true,
+  skipped: [],
+};
+async function openTourAfterLoad(page, stepId, path) {
+  await page.addInitScript((id) => {
+    if (sessionStorage.getItem("tourAfterReloadTest")) return;
+    sessionStorage.setItem("tourAfterReloadTest", "1");
+    sessionStorage.setItem("tourAfterReload", id);
+  }, stepId);
+  await page.goto(path);
+}
+
+// Every stop up to the one titled `last`, each saved for review
+async function shootEachStop(page, testInfo, prefix, last) {
+  const progress = page.locator(".driver-popover .driver-popover-progress-text");
+  for (let n = 1; ; n++) {
+    const title = await page.locator(".driver-popover .driver-popover-title").textContent();
+    await tourPopoverShown(page, title);
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath(`${prefix}-${n}.png`) });
+    if (title === last) return;
+    // A link stop has no Next: the user follows the link (one that opens
+    // the menu moves on once the drawer is open: wait for the next stop
+    // before reading its title). At the end of a page the tour's button
+    // goes on
+    const shown = await progress.textContent();
+    const next = page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "Next", exact: true });
+    if (title === "Have a look around") await page.locator('[data-tour="tour-button"]').click();
+    else if (await next.count()) await next.click();
+    else await page.locator(".driver-active-element").click();
+    await expect(progress).not.toHaveText(shown);
+  }
+}
+
+test.describe("getting started demos", { tag: ["@getting-started", "@sample-budget"] }, () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("look around", async ({ page }, testInfo) => {
+    test.slow();
+    await enterSampleBudget(page);
+    await openTourAfterLoad(page, "around", "/");
+    await tourPopoverShown(page, "A look around 👀");
+    await page.getByRole("dialog", { name: "A look around 👀" }).getByRole("button", { name: "Next" }).click();
+    await tourPopoverShown(page, "Your envelopes");
+    await page.getByRole("dialog", { name: "Your envelopes" }).getByRole("button", { name: "Next" }).click();
+    await tourPopoverShown(page, "Every envelope");
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, "getting-started-demo-around");
+    // Got Paid waits for the user: shootEachStop chooses it
+    await shootEachStop(page, testInfo, "around", "That's the tour!");
+  });
+
+  test("net worth", async ({ page }, testInfo) => {
+    await enterSampleBudget(page);
+    await openTourAfterLoad(page, "netWorth", "/networth");
+    await shootEachStop(page, testInfo, "net-worth", "Track yours?");
+    await expectScreenshot(page, testInfo, "getting-started-demo-net-worth");
+  });
+
+  test("portfolio", async ({ page }, testInfo) => {
+    await enterSampleBudget(page);
+    await openTourAfterLoad(page, "portfolio", "/portfolio");
+    await shootEachStop(page, testInfo, "portfolio", "Track yours?");
+    await expectScreenshot(page, testInfo, "getting-started-demo-portfolio");
+  });
+
+  // Back in the user's own budget (the seed's), with the step not done yet
+  test("net worth set-up", async ({ page }, testInfo) => {
+    await page.route("**/api/setup-progress", (route) =>
+      route.fulfill({ json: { ...SET_UP_PROGRESS, hasNetWorth: false } }),
+    );
+    await fakeGettingStartedUser(page);
+    await openTourAfterLoad(page, "netWorthSetUp", "/networth");
+    await shootEachStop(page, testInfo, "net-worth-set-up", "Add your first entry");
+    await expectScreenshot(page, testInfo, "getting-started-set-up-net-worth");
+  });
+
+  // The seed has investment accounts and the progress an activity: every
+  // waiting stop is done, and waits for Next
+  test("portfolio set-up", async ({ page }, testInfo) => {
+    await page.route("**/api/setup-progress", (route) =>
+      route.fulfill({ json: { ...SET_UP_PROGRESS, hasPortfolio: true } }),
+    );
+    await fakeGettingStartedUser(page);
+    await openTourAfterLoad(page, "portfolioSetUp", "/settings/accounts");
+    await expect(page.locator(".driver-popover")).toBeVisible(RELOADED);
+    await shootEachStop(page, testInfo, "portfolio-set-up", "Link an envelope?");
+  });
 });
 
 // The checklist once set up, opened from its button (the seed's set-up
 // budget has every optional step done or skipped, so the progress is
-// answered: Net Worth done, the invite skipped, the transactions step open)
+// answered: Net Worth done, the invite crossed off, the colours step open)
 test("getting started: you're set up", { tag: "@getting-started" }, async ({ page }, testInfo) => {
   const progress = {
     hasAccount: true,
@@ -410,11 +694,12 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
     hasEnvelopes: true,
     hasBudgets: true,
     hasGotPaid: true,
-    hasTransactions: false,
+    hasTransactions: true,
     hasNetWorth: true,
     hasPortfolio: false,
     hasHousehold: false,
     appInstalled: false,
+    inviteToured: false,
     skipped: ["invite"],
   };
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
@@ -422,12 +707,48 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await openPage(page, pageDef("dashboard"));
   await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
-  await expect(checklist.getByRole("link", { name: "Open Transactions" })).toBeVisible();
-  await expect(checklist.getByText("Skipped", { exact: true })).toBeVisible();
+  await expect(checklist.getByRole("tab", { name: "Make it yours" })).toBeVisible();
+  await expect(checklist.getByRole("checkbox", { name: "Cross off Invite someone" })).toBeChecked();
+  await expect(checklist.getByRole("checkbox", { name: "Track your net worth (done)" })).toBeDisabled();
   await checklistOpened(checklist);
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "getting-started-set-up");
 });
+
+// The welcome, before the checklist first opens (a budget with nothing done,
+// for a user who hasn't answered it), and for someone invited into a budget
+// that's already set up (two buttons, not three)
+for (const [name, progress] of [
+  ["getting-started-welcome", { hasAccount: false, hasBalance: false, hasPay: false, hasEnvelopes: false, hasBudgets: false, hasGotPaid: false }],
+  [
+    "getting-started-welcome-invited",
+    {
+      hasAccount: true,
+      hasBalance: true,
+      hasPay: true,
+      hasEnvelopes: true,
+      hasBudgets: true,
+      hasGotPaid: true,
+      hasTransactions: true,
+      skipped: [],
+    },
+  ],
+]) {
+  test(name, { tag: "@getting-started" }, async ({ page }, testInfo) => {
+    await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
+    await fakeGettingStartedUser(page, { userWelcomed: false });
+    // Not openPage: it waits for the page's heading, which the dialog hides
+    await page.goto("/");
+    const welcome = page.getByRole("dialog", { name: /^Welcome to Open Envelopes/ });
+    await expect(welcome).toBeVisible();
+    // The dialog fades in
+    await expect
+      .poll(() => welcome.evaluate((element) => element.closest(".MuiDialog-root").getAnimations({ subtree: true }).length))
+      .toBe(0);
+    await page.mouse.move(0, 0);
+    await expectScreenshot(page, testInfo, name);
+  });
+}
 
 test("transactions row in edit mode", { tag: "@transactions" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
@@ -593,7 +914,7 @@ test.describe("signed out", { tag: "@login" }, () => {
     await page.goto("/");
     // No virtual authenticator: the screen's own passkey try can't sign in,
     // and it changes nothing on screen while it is pending
-    await expect(page.getByRole("heading", { name: "Sign in to Envelope Budget" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to Open Envelopes" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeFocused();
     await expectScreenshot(page, testInfo, "sign-in");
   });

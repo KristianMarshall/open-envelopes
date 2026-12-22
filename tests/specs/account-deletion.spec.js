@@ -76,7 +76,7 @@ test.describe("deleting your account", { tag: ["@settings", "@login"] }, () => {
       await deleteButton(sam.page).click();
       await expect(sam.page.getByText("The budget stays, with the transactions you entered.")).toBeVisible();
       await confirmButton(sam.page).click();
-      await expect(sam.page.getByRole("heading", { name: "Sign in to Envelope Budget" })).toBeVisible();
+      await expect(sam.page.getByRole("heading", { name: "Sign in to Open Envelopes" })).toBeVisible();
       expect((await sam.context.request.get(`${API}/user`)).status()).toBe(401);
     } finally {
       await sam.context.close();

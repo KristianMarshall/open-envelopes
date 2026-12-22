@@ -1,16 +1,16 @@
 import { expect, test } from "vitest";
 import { getContrastRatio } from "@mui/material/styles";
-import appTheme, { ACCENTS, customAccentProblem, makeAppTheme } from "./MainTheme";
+import appTheme, { ACCENTS, makeAppTheme } from "./MainTheme";
 
 const schemes = (theme) => theme.colorSchemes;
 
-test("the default theme is Material UI's blue with our panel and top bar colours", () => {
+test("the default theme is Material UI's green 800 with our panel and top bar colours", () => {
   const { light, dark } = schemes(appTheme);
-  expect(light.palette.primary).toMatchObject({ main: "#1976d2", light: "#42a5f5", dark: "#1565c0" });
-  expect(dark.palette.primary).toMatchObject({ main: "#90caf9", light: "#e3f2fd", dark: "#42a5f5" });
+  expect(light.palette.primary).toMatchObject({ main: "#2e7d32", light: "#66bb6a", dark: "#1b5e20" });
+  expect(dark.palette.primary).toMatchObject({ main: "#a5d6a7", light: "#e8f5e9", dark: "#66bb6a" });
   expect(light.palette.background).toMatchObject({ sidebar: "#f5f6f8", default: "#fff" });
   expect(dark.palette.background).toMatchObject({ sidebar: "#1e1e1e", default: "#121212" });
-  expect(light.palette.topBar).toEqual({ main: "#1976d2", contrastText: "#fff" });
+  expect(light.palette.topBar).toEqual({ main: "#2e7d32", contrastText: "#fff" });
   expect(dark.palette.topBar).toEqual({ main: "#212121", contrastText: "#fff" });
 });
 
@@ -45,15 +45,24 @@ test("a custom accent is used on white and lightened for the dark page", () => {
   expect(dark.palette.primary.main).toBe("rgb(198, 145, 212)");
 });
 
-test("a custom accent too light for white text is refused", () => {
-  expect(customAccentProblem("#8e24aa")).toBeNull();
-  expect(customAccentProblem("#ffeb3b")).toMatch(/too light/);
-  expect(customAccentProblem("blue")).toBe("Pick a colour.");
+test("a custom accent too light for white text is darkened, not refused", () => {
+  const { light } = schemes(makeAppTheme({ accent: "#ffeb3b" }));
+  expect(getContrastRatio(light.palette.primary.main, "#fff")).toBeGreaterThanOrEqual(4.5);
+  expect(light.palette.topBar.contrastText).toBe("#fff");
+});
+
+test("any custom accent reads on white and, lightened, on the dark page", () => {
+  const colours = ["#000000", "#ffffff", "#808080", "#ffeb3b", "#00ff00", "#0000ff", "#ff0000", "#123456", "#fefefe", "#010101"];
+  for (const accent of colours) {
+    const { light, dark } = schemes(makeAppTheme({ accent }));
+    expect(getContrastRatio(light.palette.primary.main, "#fff"), accent).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(dark.palette.primary.main, "#121212"), accent).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 test("choices that aren't valid fall back to the default", () => {
-  const theme = makeAppTheme({ accent: "#ffeb3b", panels: "loud", darkTopBar: null });
-  expect(schemes(theme).light.palette.primary.main).toBe("#1976d2");
+  const theme = makeAppTheme({ accent: "#ffeb3b99", panels: "loud", darkTopBar: null });
+  expect(schemes(theme).light.palette.primary.main).toBe("#2e7d32");
   expect(schemes(theme).light.palette.background.sidebar).toBe("#f5f6f8");
-  expect(schemes(makeAppTheme({ accent: "magenta" })).light.palette.primary.main).toBe("#1976d2");
+  expect(schemes(makeAppTheme({ accent: "magenta" })).light.palette.primary.main).toBe("#2e7d32");
 });

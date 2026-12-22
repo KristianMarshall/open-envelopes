@@ -190,6 +190,7 @@ function TableToolbar({
         {isListView && <ListViewSortControl options={LIST_VIEW_SORTS} />}
         <ToolbarActionButton
           label="Got Paid"
+          tour="got-paid"
           Icon={Paid}
           size="small"
           description={
@@ -402,6 +403,8 @@ export default function CatTransfer() {
         pageSizeOptions={[5]}
         slots={{ toolbar: TableToolbar }}
         slotProps={{
+          // The getting-started tour points at the table (tours.js)
+          root: { "data-tour": "envelope-transfer-table" },
           toolbar: {
             apiRef,
             autoTransferTotal,

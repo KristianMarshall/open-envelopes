@@ -31,7 +31,8 @@ export default function AppUpdateSnackbar() {
         // An action replaces the Alert's own close button, so both are here
         action={
           <>
-            <Button color="inherit" size="small" onClick={reloadToUpdate}>
+            {/* Outlined, so it reads as a button on the filled alert */}
+            <Button color="inherit" variant="outlined" size="small" onClick={reloadToUpdate}>
               Reload
             </Button>
             <IconButton color="inherit" size="small" aria-label="Close" onClick={() => setClosed(true)}>

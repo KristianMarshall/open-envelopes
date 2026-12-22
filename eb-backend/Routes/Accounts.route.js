@@ -2,7 +2,6 @@ const express = require("express");
 const router = express.Router();
 const { accountTable } = require("../db/queries/index.js");
 const { asyncHandler } = require("../Middleware");
-const { localToday } = require("../utils/common");
 
 router.use("/account", router);
 
@@ -44,19 +43,6 @@ router
       res.send(deletedAccount);
     })
   );
-
-// The getting-started checklist's starter accounts, into a budget with none;
-// `today` is the user's local date, the accounts' start
-router.post(
-  "/starter",
-  asyncHandler(async (req, res) => {
-    const accounts = await accountTable.createStarterAccounts(
-      localToday(req.body?.today),
-      req.eventSourceID
-    );
-    res.send(accounts);
-  })
-);
 
 router.get(
   "/balance",

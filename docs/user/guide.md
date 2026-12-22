@@ -1,4 +1,4 @@
-# How to use Envelope Budget
+# How to use Open Envelopes
 
 A short tour of the app. Setting it up: [README](../../README.md).
 
@@ -18,49 +18,68 @@ same total; the envelopes only say what the money is *for*.
 ## First steps
 
 1. **Register.** The first visit asks for an email or username and creates a
-   passkey on your device. Later the sign-in screen asks for that passkey by
-   itself; if you dismiss the prompt, use **Sign in with passkey**, or type
-   your email or username and choose **Continue**.
+   passkey on your device. It also asks for the **setup code** that the
+   install printed at the end, so nobody else can register first. The code is
+   in the install folder's `.env` file too, as `SETUP_CODE`. (An install without
+   one, like the one pictured, doesn't ask.) Later the sign-in
+   screen asks for your passkey by itself; if you dismiss the prompt, use
+   **Sign in with passkey**, or type your email or username and choose
+   **Continue**.
 
    ![Registering on a new install](images/register.png)
 
-   Your budget then opens with a **Getting started** checklist above a
-   button in the bottom-right corner ("Getting started · 1 of 4"; round, with
-   the steps left, on a phone). It lists the steps below, ticks each one off
-   by itself once it's done (the button pulses), and opens the next one with
-   its buttons. Under each step, where it's done (Settings › Accounts, ...)
-   is a link that takes you there. The checklist stays open while you move
-   between pages; close it with its **×** or the button, which opens it
-   again (on a phone it closes when you follow a link). It opens by itself
-   the first time you sign in; **Hide this** puts it away for you, on every
-   device, after asking (Settings › Display and updates has **Show it
-   again**). Each person in the household hides it for themselves.
+   Your budget then greets you once with a welcome and three choices: **Show
+   me around** (a short walk around a sample household's budget, where you can
+   tap and try anything and nothing is saved; **Leave**, at the top of the
+   page, brings you back to yours), **I get it, help me set up** (opens the
+   checklist) and **Nah, I've got this** (hides the checklist). Someone
+   invited into a budget that's already set up gets only the first and the
+   last. The **Getting started**
+   checklist sits above a button in the bottom-right corner ("Getting started
+   · 1 of 5"; round, with the steps left, on a phone). It lists the steps below
+   and ticks each one off by itself once it's done (the button pulses). The
+   first step not done is open, with its buttons. Tap a step's title, or
+   **Show me** on the open step, for a short guided tour that takes you to the
+   page and does the step with you: when it's your turn (typing your first
+   account, your pay, an envelope, a transaction, tapping Got Paid) it says
+   **Your turn** and waits, then moves on by itself once it's saved (**Skip
+   this bit** moves on without it). **Next** and **Back** move between the
+   stops; **Close**, or Escape, stops the tour. Any step can be toured again, done or
+   not. A tour closes the checklist and hides its button while it runs; when
+   the tour ends, however it ended, the checklist opens again with the next
+   step open. Close the checklist with its **×**; the button opens it again.
+   **Hide this** puts it away for you, on every device, after asking
+   (Settings › Display and updates has **Show it again**). Each person in the
+   household hides it for themselves.
 
-   Once the last step is done it opens to say **You're set up**, folds the
-   four steps into one line and lists **optional steps** that people usually
-   take next: add your transactions (by hand or from your bank's file), install the app, track your net worth,
-   track your investments, invite someone, and, on an install that updates
-   itself, turn on automatic updates. The button then reads
-   "Optional steps · 1 of 5". Do them in any order: click a step's title to
-   open it. Each step ticks itself off, opens its page from its button, or can
-   be skipped with **Skip** (open a skipped step and **Undo skip** brings it
-   back).
-   Skipping is for the whole household: it's skipped on every device and for
-   everyone. Once every optional step is done or skipped the button goes
-   away; **Show it again** in Settings › Display and updates brings the
-   skipped ones back, for everyone.
+   Once the last step is done it opens to say **You're set up** and lists
+   **optional steps** that people usually take next: make it yours (pick your
+   colours), install the app, track your net worth, track your investments,
+   invite someone, and, on an install that updates itself, turn on automatic
+   updates. The button then reads "Optional steps · 1 of 5". Do them in any
+   order. Each step's circle is a checkbox: tick it to cross the step off
+   when you're not interested (hover it to see; the title gets a line through
+   it), and tick it again to bring the step back. A step that is really done
+   has a filled tick you can't click. Tap a step's title for its tour (any
+   step works, to see where things are). Net worth and investments show you
+   the page on the sample budget first, then ask: **Show me how to add mine**
+   takes you back to your budget and walks you through adding yours, **Maybe
+   later** just takes you back. Crossing off is for the whole
+   household: it's crossed off on every device and for everyone. Once every
+   optional step is done or crossed off the button goes away; **Show it
+   again** in Settings › Display and updates brings the crossed-off ones back,
+   for everyone.
 
-2. **Add your accounts** in Settings > Accounts, each with its balance today
-   as the starting balance. That money goes to Available to Budget. The
-   checklist's **Add starter accounts** adds three to start from, 💳 Spending,
-   💰 Savings and 📈 Investing, at $0: type each one's balance today in
-   Starting Balance, and rename or delete them. The step ticks off once an
-   account has money in it.
+2. **Add your first account** in Settings > Accounts, with its balance today
+   as the starting balance. That money goes to Available to Budget. Add the
+   rest of your accounts the same way. The step ticks off once an account has
+   money in it. A starting balance can't be below zero: for a card you owe
+   money on, start at $0 and add what you owe on Net Worth.
 
    ![Settings > Accounts](images/accounts.png)
 
 3. **Set your pay** in Settings > Budget Config, on the right: your average
-   paycheque and how often you're paid. The app then shows your monthly
+   paycheque (Enter saves it) and how often you're paid. The app then shows your monthly
    income and how much of it is still not budgeted ("To Allocate in Budget"),
    which is what you have to give your envelopes next.
 
@@ -71,23 +90,37 @@ same total; the envelopes only say what the money is *for*.
    envelope you no longer use. The checklist's **Add starter envelopes** adds
    a set most households use, from 🏠 Rent or Mortgage to ✈️ Vacation, at $0,
    to rename, hide, delete and give amounts (the emoji is part of the name;
-   delete it if you'd rather not have it). The step ticks off once an
-   envelope has an amount. More in "Budget Config" below.
+   delete it if you'd rather not have it). The step's tour offers the same
+   examples (**Add examples**), has you give three envelopes their amounts and
+   make one of your own, and at its end asks whether to keep the examples or **Start
+   blank** (the examples you haven't changed go; yours stay). The step ticks
+   off once three envelopes have an amount (or one, if you've already used Got
+   Paid). More in "Budget Config" below.
 
    ![Settings > Budget Config](images/budget-config.png)
 
 5. **Fill the envelopes** with what's in Available to Budget: the
-   **Got Paid** button on Envelope Transfer (below) does it for every envelope
-   at once.
+   **Got Paid** button on Envelope Transfer (below) gives every envelope its
+   share of one paycheque. The rest stays in Available to Budget: if you're
+   paid more than once a month, choose Got Paid again to fill them the rest of
+   the way, or keep it for next payday.
 
-Each starter set is one step of Undo in the top bar.
+6. **Add your first transaction** on Transactions: something you spent, so its
+   envelope shows what's left, or your bank's file (**Import CSV**, below).
+   The step ticks off once there is a transaction that isn't an account's
+   starting balance.
 
-With an AI model connected (Settings > Assistant), you can skip steps 2 to 5:
+The starter envelopes are one step of Undo in the top bar.
+
+With an AI model connected (Settings > Assistant), you can skip steps 2 to 6:
 open the assistant and choose **Set up my budget**. It asks for your accounts
 and statements (photos or CSV files), proposes envelopes from your spending
 and, once you agree, adds them and the transactions. Have ready the statements
 since the date you want to start from, and each account's opening balance on
 that date.
+
+The assistant can start a step's tour too: ask it, for example, "show me how
+to add an account". On a phone the chat closes while the tour runs.
 
 ## Dashboard
 
@@ -273,7 +306,7 @@ Budget then goes negative. The whole Got Paid is one step to undo.
 
 Everything you own and owe, month by month. Your budget accounts are counted
 automatically. Add other things (an RRSP, a car, a loan) under **Settings**
-on this page, then **Add Entry** with their value now and then; each keeps
+on this page (the same list is in Settings > Net Worth), then **Add Entry** with their value now and then; each keeps
 its latest value until you enter a new one (enter 0 when something is sold or
 paid off). Debts count against your net worth with or without a minus sign.
 Drag across the chart to see how much your net worth changed between two
@@ -389,7 +422,7 @@ covered: its answers and charts show real amounts.
 ## Settings
 
 Settings is a list of sections in three groups: Budget (Budget Config, above,
-Accounts and Vendors), Household (Users and passkeys, below, and Connected
+Accounts, Vendors and Net Worth), Household (Users and passkeys, below, and Connected
 apps) and This app (Assistant, below, Display and updates, and Backups,
 below). On a computer
 the list sits beside the open section; on a phone Settings opens on the list,
@@ -412,16 +445,20 @@ account that is linked to Net Worth must be unlinked first.
 **Vendors** is the list the Vendor column of Transactions offers. **Add
 Vendor**, rename one in place, or delete one.
 
+**Net Worth** is the list of what you own and owe that the Net Worth page's
+**Settings** button opens: which budget accounts count, and your assets and
+liabilities, which you can add, rename, hide or delete.
+
 **Display and updates** sets how the app looks. **Theme** is Light, Dark or
 System (follows the device), and **Row density** the height of the rows in
 every table, both on this device only, as is **Hide amounts** (see Hiding
 amounts, above). **Colours** are saved to your
 account, so they follow you to every device and each person in the household
-has their own: an **Accent** (six swatches, or a **Custom colour**, which has
+has their own: an **Accent** (green to start with; six swatches, or a **Custom colour**, which has
 to be dark enough to read as text on white), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
 accent). The app changes as you choose; **Reset colours** puts back the
-blue. Money stays green and red whatever you choose. Tables and charts remember what you changed (a column's
+green. Money stays green and red whatever you choose. Tables and charts remember what you changed (a column's
 width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so the Fold's two screens don't overwrite each other.
 Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
@@ -511,7 +548,8 @@ says so after a few seconds; changes made then aren't saved.
 
 Everyone in your household can share the budget. In Settings > Users and passkeys,
 **Invite someone** makes a link (it works once, for a day): send it to them,
-and opening it creates their passkey. Someone who lost their passkey gets a
+and it gives them their own account, sharing the budget with you. Someone
+who lost their passkey gets a
 **Reset link** (it works once, for an hour); using it replaces their old
 passkeys and signs them out elsewhere. **Remove** takes someone out of the
 household; the budget itself doesn't change. **Your passkeys**, at the end

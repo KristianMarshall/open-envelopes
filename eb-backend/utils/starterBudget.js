@@ -1,11 +1,7 @@
-// The starter accounts and envelopes the getting-started checklist offers
+// The starter envelopes the getting-started checklist offers
 // (docs/features/starter-budget.md), and the request bodies they become. Pure:
-// `POST /api/account/starter` and `POST /api/category/starter` insert them
-// (Account.queries.js, Category.queries.js). Every name starts with an emoji,
-// plain text the user can remove; groups keep plain names.
-
-// Budget accounts at $0, to rename and give their balance today
-const STARTER_ACCOUNTS = ["💳 Spending", "💰 Savings", "📈 Investing"];
+// `POST /api/category/starter` inserts them (Category.queries.js). Every name
+// starts with an emoji, plain text the user can remove; groups keep plain names.
 
 // $0 envelopes, monthly unless they say otherwise
 const STARTER_GROUPS = [
@@ -35,14 +31,6 @@ const STARTER_GROUPS = [
   },
 ];
 
-/** The starter accounts as `POST /api/account` bodies, starting on `today`. */
-const starterAccountBodies = (today) =>
-  STARTER_ACCOUNTS.map((accountName) => ({
-    accountName,
-    startingBalance: 0,
-    startingDate: today,
-  }));
-
 /**
  * One starter group's envelopes as `POST /api/category` bodies.
  *
@@ -60,8 +48,6 @@ const starterEnvelopeBodies = (group, catGroupID, frequencyIDs) =>
   }));
 
 module.exports = {
-  STARTER_ACCOUNTS,
   STARTER_GROUPS,
-  starterAccountBodies,
   starterEnvelopeBodies,
 };

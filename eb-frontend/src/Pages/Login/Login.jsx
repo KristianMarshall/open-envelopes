@@ -42,7 +42,7 @@ function InStoreApp({ firstAccount }) {
         <LockOutlined />
       </Avatar>
       <Typography component="h1" variant="h5">
-        {firstAccount ? "Set up Envelope Budget" : "Sign in to Envelope Budget"}
+        {firstAccount ? "Set up Open Envelopes" : "Sign in to Open Envelopes"}
       </Typography>
       {firstAccount && (
         <Typography>
@@ -137,7 +137,7 @@ export default function Login({ open = true, setOpen }) {
         ) : registration === "open" ? (
           <>
             <PasskeySetup
-              title="Set up Envelope Budget"
+              title="Set up Open Envelopes"
               intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users and passkeys."
               askCode={needsCode}
               initialCode={linkCode}
@@ -155,7 +155,7 @@ export default function Login({ open = true, setOpen }) {
               <LockOutlined />
             </Avatar>
             <Typography component="h1" variant="h5">
-              Sign in to Envelope Budget
+              Sign in to Open Envelopes
             </Typography>
             <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
           </Stack>

@@ -65,3 +65,14 @@ export function accountCardText(row, netWorthName) {
     details: details.join(" · "),
   };
 }
+
+/**
+ * Why a typed starting balance can't be saved (undefined: it can). Accounts
+ * don't carry debt: what is owed on a card belongs on Net Worth.
+ */
+export function startingBalanceError(amount) {
+  if (Number.isNaN(amount)) return "Enter an amount";
+  if (amount < 0)
+    return "This can't be below zero. For a card you owe money on, start at $0 and add what you owe on Net Worth.";
+  return undefined;
+}
