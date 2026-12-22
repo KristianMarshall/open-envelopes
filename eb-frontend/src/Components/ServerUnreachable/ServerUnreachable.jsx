@@ -11,6 +11,7 @@ import { Box, Button, Stack, Typography } from "@mui/material";
 import { CloudOffOutlined } from "@mui/icons-material";
 import { apiUrl } from "../../utils/api";
 import useOnline from "../../Hooks/useOnline";
+import { STORE_APP_BUDGETS, inStoreApp } from "../../utils/storeApp";
 import OfflineCopies from "./OfflineCopies";
 
 // How often the screen asks whether the server is back (ms)
@@ -96,11 +97,12 @@ export default function ServerUnreachable({ onRetry }) {
           This page checks again every few seconds and comes back by itself.
         </Typography>
       </Box>
-      <Box>
+      <Stack direction="row" spacing={1}>
         <Button variant="contained" onClick={tryAgain} loading={retrying}>
           Try again
         </Button>
-      </Box>
+        {inStoreApp() && <Button href={STORE_APP_BUDGETS}>Switch budget</Button>}
+      </Stack>
       <OfflineCopies />
     </Stack>
   );

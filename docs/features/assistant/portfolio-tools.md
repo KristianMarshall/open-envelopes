@@ -70,8 +70,11 @@ as the routes, so it can't do what the API refuses. MCP gets the same tools
    date, a day's buys before its sales, unless fill times say otherwise. So a
    same-day sale and rebuy with no fill times gets its average cost worked out
    as buy first; the tool asks the model to send fill times when order matters.
-7. **`refresh_portfolio_prices` always forces a fetch,** like the page's Refresh
-   button.
+7. **`refresh_portfolio_prices` forces a fetch,** like the page's Refresh
+   button, except for an MCP token with `budget:read` only, which may call it
+   (`mcpScope: "budget:read"`, for a morning brief from a read-only agent) but
+   doesn't force it, so calls within the hour skip Yahoo
+   ([plan](../mcp-read-only-consent.md)).
 8. **A failed Net Worth sync after a saved change is logged, not reported as a
    failure,** so the model doesn't retry and add the trade twice.
 

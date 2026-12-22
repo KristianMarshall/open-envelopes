@@ -7147,20 +7147,19 @@ test("a passkey added under Your passkeys signs in, is renamed, and removing it 
   }
 });
 
-test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
-  const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import("@modelcontextprotocol/client");
+// An MCP client's side of OAuth (the SDK's OAuthClientProvider), kept in
+// memory, with a local server as its redirect URI. Used by the MCP tests below.
+const mcpOAuthClient = async (clientName) => {
+  const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/client");
   const baseUrl = `http://localhost:${FRONTEND_PORT}`;
-  // The client's redirect URI: a local server the page ends up at
   const callbackServer = http.createServer((_req, res) => res.end("connected"));
   await new Promise((resolve) => callbackServer.listen(0, resolve));
   const redirectUrl = `http://localhost:${callbackServer.address().port}/callback`;
-
-  // The client's side of OAuth (the SDK's OAuthClientProvider), kept in memory
   const store = {};
   const authProvider = {
     redirectUrl,
     clientMetadata: {
-      client_name: "Test MCP client",
+      client_name: clientName,
       redirect_uris: [redirectUrl],
       // What a connect asks for since the 401 names no scope (see docs/features/assistant/plan.md)
       scope: "budget:read budget:write",
@@ -7180,6 +7179,12 @@ test("an MCP client connects through the consent page and is revoked in Settings
     codeVerifier: () => store.verifier,
   };
   const newTransport = () => new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), { authProvider });
+  return { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId: () => store.info[`${baseUrl}/oauth`].client_id };
+};
+
+test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
+  const { Client, UnauthorizedError } = await import("@modelcontextprotocol/client");
+  const { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId } = await mcpOAuthClient("Test MCP client");
 
   // No token yet: the client is told to authorize and gets its authorize URL
   const transport = newTransport();
@@ -7222,12 +7227,92 @@ test("an MCP client connects through the consent page and is revoked in Settings
   const refresh = await request.post(`${baseUrl}/oauth/token`, {
     form: {
       grant_type: "refresh_token",
-      client_id: store.info[`${baseUrl}/oauth`].client_id,
+      client_id: clientId(),
       refresh_token: store.tokens.refresh_token,
     },
   });
   expect(refresh.status()).toBe(400);
   expect((await refresh.json()).error).toBe("invalid_grant");
+});
+
+// Read only on the consent page: the grant refuses budget:write, so every token
+// from it (refresh tokens too) can read, and refresh prices, but not change
+const jwtScopes = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url")).scope.split(" ");
+
+test("an MCP client allowed read only can't change the budget", { tag: "@mcp" }, async ({ page, request }) => {
+  const { Client, UnauthorizedError } = await import("@modelcontextprotocol/client");
+  const { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId } = await mcpOAuthClient("Brief MCP client");
+  const transport = newTransport();
+  await expect(new Client({ name: "e2e", version: "1" }).connect(transport)).rejects.toBeInstanceOf(UnauthorizedError);
+
+  // The switch is off by default; on, the page says what the app can't do
+  await page.goto(store.authUrl.href);
+  await expect(page.getByText("Brief MCP client wants to read and change your budget")).toBeVisible();
+  const readOnly = page.getByLabel("Read only: this app can't change your budget");
+  await expect(readOnly).not.toBeChecked();
+  await readOnly.check();
+  await expect(page.getByText("Brief MCP client wants to read your budget")).toBeVisible();
+  await expect(page.getByText(/It can still fetch the newest market prices/)).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await page.waitForURL(`${redirectUrl}?**`);
+  callbackServer.close();
+  await transport.finishAuth(new URL(page.url()).searchParams);
+
+  // Its token carries budget:read, not budget:write
+  expect(jwtScopes(store.tokens.access_token)).toContain("budget:read");
+  expect(jwtScopes(store.tokens.access_token)).not.toContain("budget:write");
+
+  // Reads work, and so does refreshing the prices (the mock's closes, which an
+  // earlier forced refresh already saved)
+  const client = new Client({ name: "e2e", version: "1" });
+  await client.connect(newTransport());
+  const read = await client.callTool({ name: "find_transactions", arguments: { limit: 1 } });
+  expect(read.isError).toBeFalsy();
+  const prices = await client.callTool({ name: "refresh_portfolio_prices", arguments: { summary: "Refresh prices" } });
+  expect(prices.isError).toBeFalsy();
+  expect(JSON.parse(prices.content[0].text)).toEqual({ failed: [] });
+  await client.close();
+
+  // A change answers 403 insufficient_scope, before the tool runs
+  const change = await request.post(`${baseUrl}/mcp`, {
+    headers: {
+      Authorization: `Bearer ${store.tokens.access_token}`,
+      Accept: "application/json, text/event-stream",
+    },
+    data: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "create_vendor", arguments: { summary: "Add a vendor", vendorName: "Read Only Vendor" } },
+    },
+  });
+  expect(change.status()).toBe(403);
+  expect(change.headers()["www-authenticate"]).toContain('error="insufficient_scope"');
+  expect((await getJson(page, "vendor")).some((vendor) => vendor.vendorName === "Read Only Vendor")).toBe(false);
+
+  // A refresh stays read only, even one that asks for budget:write: the
+  // provider gives a refreshed token only what the grant allows
+  const refresh = (refreshToken, scope) =>
+    request.post(`${baseUrl}/oauth/token`, {
+      form: { grant_type: "refresh_token", client_id: clientId(), refresh_token: refreshToken, ...(scope && { scope }) },
+    });
+  const refreshed = await refresh(store.tokens.refresh_token);
+  expect(refreshed.status()).toBe(200);
+  const tokens = await refreshed.json();
+  expect(jwtScopes(tokens.access_token)).toEqual(["budget:read"]);
+  const escalated = await refresh(tokens.refresh_token, "budget:read budget:write");
+  expect(escalated.status()).toBe(200);
+  const escalatedTokens = await escalated.json();
+  expect(escalatedTokens.scope).toBe("budget:read");
+  expect(jwtScopes(escalatedTokens.access_token)).toEqual(["budget:read"]);
+
+  // Connected apps says so; revoke it
+  await page.goto("/settings/connected-apps");
+  await expect(page.getByText("Reads the budget (read only).")).toBeVisible();
+  const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
+  await page.getByRole("button", { name: "Revoke Brief MCP client" }).click();
+  await revoked;
+  await expect(page.getByText("No apps are connected.")).toBeVisible();
 });
 
 // The assistant's changes are steps of the global undo history, like the

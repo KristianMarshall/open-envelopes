@@ -5,8 +5,10 @@ import {
   Box,
   Button,
   CircularProgress,
+  FormControlLabel,
   Paper,
   Stack,
+  Switch,
   Typography,
 } from "@mui/material";
 import { fetchWrapper } from "../../utils/api";
@@ -14,12 +16,15 @@ import { fetchWrapper } from "../../utils/api";
 // The consent screen of the MCP server's OAuth flow: an agent (Claude Code,
 // ...) sent the browser here to ask for access to the budget. Allow and Deny
 // are answered by the backend with the address to continue at, which ends at
-// the agent's own redirect URI.
+// the agent's own redirect URI. When the agent asks to change the budget,
+// a switch lets the user allow reads only: the server then gives it no
+// budget:write (it may still fetch market prices, refresh_portfolio_prices).
 export default function Connect() {
   const { uid } = useParams();
   const { clientName, scopes, redirectTo, expired } = useLoaderData();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [readOnly, setReadOnly] = useState(false);
   const continuedRef = useRef(false);
 
   // The sign-in step was answered by the session: carry on at the provider,
@@ -40,6 +45,7 @@ export default function Connect() {
       const response = await fetchWrapper({
         method: "POST",
         url: `oauth/interaction/${uid}/${action}`,
+        body: action === "confirm" ? { readOnly } : undefined,
       });
       window.location.assign(response.redirectTo);
     } catch (answerError) {
@@ -62,7 +68,8 @@ export default function Connect() {
       </Alert>
     );
 
-  const canChange = scopes.includes("budget:write");
+  const asksToChange = scopes.includes("budget:write");
+  const canChange = asksToChange && !readOnly;
 
   return (
     <Paper sx={{ maxWidth: "32rem", mx: "auto", p: 3 }}>
@@ -74,9 +81,21 @@ export default function Connect() {
         <Typography sx={{ color: "text.secondary" }}>
           {canChange
             ? "It will be able to look up your transactions, envelopes and accounts, and to change them."
-            : "It will be able to look up your transactions, envelopes and accounts, but not change anything."}{" "}
+            : "It will be able to look up your transactions, envelopes and accounts, but not change anything. It can still fetch the newest market prices for your Portfolio."}{" "}
           You can remove its access later in Settings, under Connected apps.
         </Typography>
+        {asksToChange && (
+          <FormControlLabel
+            control={
+              <Switch
+                checked={readOnly}
+                onChange={(event) => setReadOnly(event.target.checked)}
+                disabled={busy}
+              />
+            }
+            label="Read only: this app can't change your budget"
+          />
+        )}
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
           <Button disabled={busy} onClick={() => answer("abort")}>

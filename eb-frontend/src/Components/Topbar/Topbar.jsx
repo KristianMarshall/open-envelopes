@@ -14,7 +14,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useLocation } from "react-router";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
@@ -27,6 +27,7 @@ import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import SampleBanner from "../../SampleBudget/SampleBanner";
 import { isSampleBudget } from "../../SampleBudget/sampleMode";
+import { TOP_BAR_OPACITY, sendColoursToStoreApp } from "../../utils/storeApp";
 
 function TopBar({ setSidebarOpen, sidebarOpen }) {
   const location = useLocation();
@@ -39,6 +40,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
 
   const [anchorEl, setAnchorEl] = useState(null);
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
+  useEffect(() => sendColoursToStoreApp(theme.palette), [theme.palette]);
 
   return (
     <>
@@ -49,7 +51,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
           // grey in the dark scheme unless the user chose the accent there too.
           // Only the background is see-through, with the page blurred behind it
           // (an opacity on the bar would fade its icons and the blur as well)
-          backgroundColor: alpha(theme.palette.topBar.main, 0.75),
+          backgroundColor: alpha(theme.palette.topBar.main, TOP_BAR_OPACITY),
           color: theme.palette.topBar.contrastText,
           backdropFilter: "blur(4px) saturate(1.5)",
         })}

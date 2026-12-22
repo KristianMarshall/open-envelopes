@@ -2,7 +2,7 @@
 // invite someone, make a reset link for someone who lost their passkey,
 // cancel an open link, or remove someone else (not themselves). Links are
 // made and shown by UserLinkDialog; the signed-in user's own passkeys are
-// PasskeySettings. Nothing here is undoable: a removed user's passkeys can't
+// PasskeySettings, and deleting their own account DeleteAccount. Nothing here is undoable: a removed user's passkeys can't
 // be brought back.
 import SettingsColumns, { SettingsBlock } from "./SettingsColumns";
 import { useState } from "react";
@@ -25,6 +25,7 @@ import UserLinkDialog from "./UserLinkDialog";
 import { userDetails } from "./userText";
 import { SettingsList as List, SettingsRow as Row } from "./SettingsList";
 import { PasskeySettings } from "./PasskeySettings";
+import { DeleteAccount } from "./DeleteAccount";
 
 const dateTime = (iso) => DateTime.fromISO(iso).toLocaleString(DateTime.DATETIME_MED);
 
@@ -133,6 +134,9 @@ export function UserSettings() {
       <SettingsBlock column="right" divider>
         <PasskeySettings passkeys={passkeys} />
       </SettingsBlock>
+
+      <Divider />
+      <DeleteAccount isLastUser={users.length === 1} />
 
       {linkDialog && (
         <UserLinkDialog

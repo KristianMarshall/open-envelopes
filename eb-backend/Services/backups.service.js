@@ -12,10 +12,40 @@ const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 
 const backupsDir = () => process.env.BACKUPS_DIR || null;
 
+// Asks backup.sh to put a deleted budget's backups away (`{ "time": ... }`)
+const ARCHIVE_REQUEST = "deleted-budget.json";
+const archiveRequest = () => path.join(process.env.STATUS_DIR, ARCHIVE_REQUEST);
+
+/**
+ * After the last person deleted the budget: asks the backup container, through
+ * the status folder like a restore, to move its backups to a deleted-<time>
+ * folder, which it deletes 30 days later (this folder is read-only here).
+ * Also called at each start while no new budget has begun, in case the first
+ * request was never written; asking twice is harmless.
+ * @param {Date|null} deletedAt - Nothing to do when null
+ */
+async function archiveDeletedBackups(deletedAt) {
+  if (!deletedAt || !process.env.STATUS_DIR) return;
+  const target = archiveRequest();
+  await fs.writeFile(`${target}.tmp`, JSON.stringify({ time: deletedAt.toISOString() }));
+  await fs.rename(`${target}.tmp`, target);
+}
+
+// Until backup.sh has moved them, the files still belong to the deleted
+// budget: whoever starts the next one must not see them
+async function archivePending() {
+  if (!process.env.STATUS_DIR) return false;
+  return fs.access(archiveRequest()).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The backups, newest first ({ name, size, time }), or null when the folder can't be read */
 async function listBackups() {
   const dir = backupsDir();
   if (!dir) return null;
+  if (await archivePending()) return [];
   try {
     const names = (await fs.readdir(dir)).filter(isBackupName);
     const entries = await Promise.all(
@@ -34,7 +64,7 @@ async function listBackups() {
 /** One backup's bytes; 404 for a name that isn't a backup in the folder */
 async function readBackup(name) {
   const dir = backupsDir();
-  if (!dir || !isBackupName(name)) throw new ApiError(404, "No such backup.");
+  if (!dir || !isBackupName(name) || (await archivePending())) throw new ApiError(404, "No such backup.");
   const file = path.join(dir, name);
   let stat;
   try {
@@ -47,4 +77,4 @@ async function readBackup(name) {
   return fs.readFile(file);
 }
 
-module.exports = { listBackups, readBackup };
+module.exports = { listBackups, readBackup, archiveDeletedBackups };

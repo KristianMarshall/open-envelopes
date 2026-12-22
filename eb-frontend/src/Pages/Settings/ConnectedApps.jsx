@@ -14,7 +14,8 @@ import { fetchWrapper } from "../../utils/api";
 
 // Agents (Claude Code, ...) the user allowed to use the MCP server, with a
 // way to take their access back. Revoking ends the refresh token at once; an
-// access token already issued works until it expires (10 minutes).
+// access token already issued works until it expires (10 minutes). "Read
+// only" marks an app whose changes were turned down on the consent page.
 export function ConnectedApps() {
   const { grants } = useLoaderData();
   const revalidator = useRevalidator();
@@ -62,9 +63,11 @@ export function ConnectedApps() {
                 primary={grant.clientName}
                 secondary={`${
                   grant.scopes.includes("budget:write")
-                    ? "Reads and changes"
-                    : "Reads"
-                } the budget. Connected ${DateTime.fromISO(
+                    ? "Reads and changes the budget"
+                    : grant.readOnly
+                      ? "Reads the budget (read only)"
+                      : "Reads the budget"
+                }. Connected ${DateTime.fromISO(
                   grant.createdAt,
                 ).toLocaleString(DateTime.DATE_MED)}.`}
               />

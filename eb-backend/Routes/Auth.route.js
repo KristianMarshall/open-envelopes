@@ -11,6 +11,7 @@ const { text } = require("../utils/pickColumns");
 const { transactionWrapper } = require("../db/db");
 const { userTable, passkeyTable, passkeyLinkTable } = require("../db/queries");
 const passkeys = require("../Services/passkey.service");
+const appSignIn = require("../Services/appSignIn.service");
 const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
 const { setupCodeMatches } = require("../utils/setupCode");
 const { closeUserStreams } = require("./Events.route");
@@ -24,13 +25,20 @@ const LINK = "pendingPasskeyLink";
 // When set, the first account's registration needs it (utils/setupCode.js)
 const SETUP_CODE = process.env.SETUP_CODE || null;
 
-router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/link"], authRateLimiter);
+router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/link", "/api/app-sign-in"], authRateLimiter);
 
 /** The email or username a form sent: trimmed text; 400 when empty */
 function userEmailFrom(body) {
   const email = text(255)(body?.email ?? "", "email").trim();
   if (!email) throw new ApiError(400, "Email or username is required");
   return email;
+}
+
+/** 401 unless registrationState's answer is "open" */
+function assertRegistrationOpen(state, closedMessage = "Registration is closed. Ask for an invite link.") {
+  if (state === "deleted")
+    throw new ApiError(401, "This budget was deleted. Set a new SETUP_CODE on the server to start another.");
+  if (state !== "open") throw new ApiError(401, closedMessage);
 }
 
 // Without an email the browser offers every passkey it has for this site.
@@ -74,8 +82,9 @@ router.post(
 router.get(
   "/api/register/open",
   asyncHandler(async (req, res) => {
-    const open = await userTable.isRegistrationOpen();
-    res.json({ open, needsCode: open && SETUP_CODE !== null });
+    const state = await userTable.registrationState();
+    const open = state === "open";
+    res.json({ open, needsCode: open && SETUP_CODE !== null, deleted: state === "deleted" });
   }),
 );
 
@@ -88,8 +97,10 @@ router.post(
   "/api/register/restore",
   express.raw({ type: "application/octet-stream", limit: MAX_BACKUP_BYTES }),
   asyncHandler(async (req, res) => {
-    if (!(await userTable.isRegistrationOpen()))
-      throw new ApiError(401, "This budget is set up already. Restore from Settings > Backups.");
+    assertRegistrationOpen(
+      await userTable.registrationState(),
+      "This budget is set up already. Restore from Settings > Backups.",
+    );
     const header = (name) => {
       try {
         return decodeURIComponent(req.get(name) ?? "");
@@ -110,8 +121,7 @@ router.post(
 router.post(
   "/api/register/passkey/options",
   asyncHandler(async (req, res) => {
-    if (!(await userTable.isRegistrationOpen()))
-      throw new ApiError(401, "Registration is closed. Ask for an invite link.");
+    assertRegistrationOpen(await userTable.registrationState());
     if (SETUP_CODE !== null && !setupCodeMatches(req.body?.setupCode, SETUP_CODE))
       throw new ApiError(401, "Wrong setup code. It's in the .env file as SETUP_CODE.");
     const userEmail = userEmailFrom(req.body);
@@ -135,8 +145,8 @@ router.post(
     let passkeyID;
     await transactionWrapper(async (connection) => {
       // Locks the (empty) table, so two first registrations can't both pass
-      if (!(await userTable.isRegistrationOpen(connection, { lock: true })))
-        throw new ApiError(401, "Registration is closed. Ask for an invite link.");
+      assertRegistrationOpen(await userTable.registrationState(connection, { lock: true }));
+      await userTable.clearBudgetDeleted(connection);
       user = await userTable.insertUser(pending.userEmail, connection);
       passkeyID = await passkeyTable.insertPasskey(
         user.userID,
@@ -241,6 +251,28 @@ router.post(
     }
     await passkeys.signInSession(req, user, passkeyID);
     res.json({ success: true, userEmail: user.userEmail });
+  }),
+);
+
+// --- The store app's sign-in (trial) -------------------------------------
+// The browser, just signed in, gets a code for the app; the app's web view
+// trades it for a session of its own (Services/appSignIn.service.js).
+
+router.post("/api/app-sign-in/code", (req, res) => {
+  if (!req.isAuthenticated()) throw new ApiError(401, "Sign in first.");
+  const { userID } = req.user;
+  const { passkeyID } = req.session;
+  res.json({ code: appSignIn.createCode(req.body?.challenge, { userID, passkeyID }) });
+});
+
+router.post(
+  "/api/app-sign-in/session",
+  asyncHandler(async (req, res) => {
+    const { userID, passkeyID } = appSignIn.takeCode(req.body?.code, req.body?.verifier);
+    const [user] = await userTable.getUser(userID);
+    if (!user) throw new ApiError(400, "This account was removed.");
+    await passkeys.signInSession(req, user, passkeyID);
+    res.json({ success: true });
   }),
 );
 

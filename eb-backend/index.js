@@ -15,6 +15,8 @@ const { router: healthRoute } = require("./Routes/Health.route.js");
 const { router: restoreStatusRoute } = require("./Routes/RestoreStatus.route.js");
 const { initRestore, restoreGate } = require("./Services/restore.service.js");
 const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
+const { archiveDeletedBackups } = require("./Services/backups.service.js");
+const { userTable } = require("./db/queries");
 const { checkForUpdate } = require("./Services/updateCheck.service.js");
 
 const routes = require("./Routes/index.js");
@@ -142,6 +144,7 @@ async function startServer() {
   await initRestore();
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
+  await archiveDeletedBackups(await userTable.getBudgetDeletedAt());
   await startMcp(mcp);
   // Not awaited: the server starts without waiting for GitHub
   checkForUpdate().catch(console.error);

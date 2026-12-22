@@ -516,7 +516,7 @@ test("the health check answers without a session and makes none", { tag: "@layou
 });
 
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
-  expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false });
+  expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false, deleted: false });
 });
 
 test.describe("passkey sign-in", { tag: "@login" }, () => {
@@ -594,6 +594,14 @@ test.describe("users and links", { tag: "@settings" }, () => {
     await expectRefused(await send(request, "DELETE", "users/abc"), /Invalid user ID/, "user ID");
     await expectRefused(await send(request, "DELETE", "users/links/0"), /Invalid link ID/, "link ID");
     expect((await send(request, "DELETE", "users/links/99999")).status()).toBe(404);
+  });
+
+  test("deleting your account needs a passkey's answer to a fresh challenge", async ({ request }) => {
+    await expectRefused(await send(request, "POST", "user/delete/verify", { id: "x", deleteBudget: true }), /request expired/, "no challenge");
+    expect((await send(request, "POST", "user/delete/options")).ok()).toBe(true);
+    await expectRefused(await send(request, "POST", "user/delete/verify", { id: "x" }), /deleteBudget/, "no deleteBudget");
+    expect((await send(request, "POST", "user/delete/options")).ok()).toBe(true);
+    await expectRefused(await send(request, "POST", "user/delete/verify", { id: "x", deleteBudget: true }), /not recognised/, "unknown passkey");
   });
 
   test("an invite needs a name nobody has", async ({ request }) => {
@@ -1063,6 +1071,9 @@ test.describe("MCP server", { tag: "@mcp" }, () => {
     expect(await getJson(request, "oauth/grants")).toEqual([]);
     expect((await send(request, "GET", "oauth/interaction/nope")).status()).toBe(404);
     expect((await send(request, "DELETE", "oauth/grants/nope")).status()).toBe(404);
+    // Read only must be a boolean; checked before the request is looked up
+    expect((await send(request, "POST", "oauth/interaction/nope/confirm", { readOnly: "yes" })).status()).toBe(400);
+    expect((await send(request, "POST", "oauth/interaction/nope/confirm", { readOnly: true })).status()).toBe(404);
     // Without the session cookie
     const anonymous = await playwright.request.newContext({ baseURL: `http://localhost:${BACKEND_PORT}`, storageState: { cookies: [], origins: [] } });
     expect((await anonymous.get("/api/oauth/grants")).status()).toBe(401);
