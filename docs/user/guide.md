@@ -69,7 +69,8 @@ same total; the envelopes only say what the money is *for*.
 2. **Add your first account** in Settings > Accounts, with its balance today
    as the starting balance. That money goes to Available to Budget. Add the
    rest of your accounts the same way. The step ticks off once an account has
-   money in it.
+   money in it. A starting balance can't be below zero: for a card you owe
+   money on, start at $0 and add what you owe on Net Worth.
 
    ![Settings > Accounts](images/accounts.png)
 
@@ -86,16 +87,19 @@ same total; the envelopes only say what the money is *for*.
    a set most households use, from 🏠 Rent or Mortgage to ✈️ Vacation, at $0,
    to rename, hide, delete and give amounts (the emoji is part of the name;
    delete it if you'd rather not have it). The step's tour offers the same
-   examples (**Add examples**), has you make one envelope of your own with a
-   formula, and at its end asks whether to keep the examples or **Start
+   examples (**Add examples**), has you give three envelopes their amounts and
+   make one of your own, and at its end asks whether to keep the examples or **Start
    blank** (the examples you haven't changed go; yours stay). The step ticks
-   off once an envelope has an amount. More in "Budget Config" below.
+   off once three envelopes have an amount (or one, if you've already used Got
+   Paid). More in "Budget Config" below.
 
    ![Settings > Budget Config](images/budget-config.png)
 
 5. **Fill the envelopes** with what's in Available to Budget: the
-   **Got Paid** button on Envelope Transfer (below) does it for every envelope
-   at once.
+   **Got Paid** button on Envelope Transfer (below) gives every envelope its
+   share of one paycheque. The rest stays in Available to Budget: if you're
+   paid more than once a month, choose Got Paid again to fill them the rest of
+   the way, or keep it for next payday.
 
 6. **Add your first transaction** on Transactions: something you spent, so its
    envelope shows what's left. The step ticks off once there is a transaction

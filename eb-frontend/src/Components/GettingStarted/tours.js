@@ -168,6 +168,17 @@ function rowsAdded(table) {
   };
 }
 
+// A waiting stop's check that one more envelope has an amount than when the
+// stop first checked
+function oneMoreBudgeted() {
+  let before = null;
+  return ({ progress }) => {
+    const now = progress?.budgetedEnvelopes ?? 0;
+    before ??= now;
+    return now > before;
+  };
+}
+
 // The install tour has no page: its one popover sits where the browser shows
 // its own install UI, which a tour can't highlight, and shows at the same time
 // as the browser's install prompt (tour.js). tour.js puts a 1px anchor
@@ -272,7 +283,7 @@ const TOURS = {
         stop(
           '[data-tour="frequency"]',
           "How often",
-          "And how often it comes: weekly, every two weeks, twice a month or monthly.",
+          "And how often it comes. Bi-Weekly is every two weeks, Semi-Monthly is twice a month.",
           side,
         ),
         stop(
@@ -340,7 +351,7 @@ const TOURS = {
           ? stop(
               '[data-tour="card"]',
               "An envelope",
-              "Choose one to give it its amount. A formula works too: <code>=INCOME()*0.3</code> is 30% of your monthly income.",
+              "What it gets each time it's due is on the right. It can be an amount or a formula: <code>=INCOME()*0.3</code> is 30% of your monthly income.",
               "bottom",
               { fallback: '[data-tour="add-envelope"]' },
             )
@@ -351,18 +362,25 @@ const TOURS = {
               "bottom",
             ),
         stop(
-          listView ? '[data-tour="add-envelope"]' : BUDGET_TABLE,
-          "Make one of your own",
-          listView
-            ? "Choose + to add an envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and choose Save."
-            : "Choose Add Envelope and name it (say, 💰 Savings). In Budget type <code>=PAYCHECK()*0.1</code>, a tenth of every paycheque, set Frequency to how often you're paid, and press Enter.",
+          BUDGET_TABLE,
+          "Give three their amounts",
+          `${listView ? "Choose an envelope, type its amount in Budget and choose Save." : "Choose an envelope's Budget, type its amount and press Enter."} Start with three you're sure of${withExamples ? ": 🏠 Rent, 🛒 Groceries and 📱 Phone, say" : ""}. A good guess will do.`,
           listView ? "bottom" : "right",
           { waitsFor: ({ progress }) => Boolean(progress?.hasBudgets) },
         ),
         stop(
+          listView ? '[data-tour="add-envelope"]' : BUDGET_TABLE,
+          "Make one of your own",
+          listView
+            ? "Choose + to add an envelope, name it (say, 💰 Savings), pick its Group and type its amount in Budget, then choose Save. Want a tenth of every paycheque? Type <code>=PAYCHECK()*0.1</code> and set Frequency to how often you're paid."
+            : "Choose Add Envelope, name it (say, 💰 Savings), type its amount in Budget and press Enter. Want a tenth of every paycheque? Type <code>=PAYCHECK()*0.1</code> and set Frequency to how often you're paid.",
+          listView ? "bottom" : "right",
+          { waitsFor: oneMoreBudgeted() },
+        ),
+        stop(
           TO_ALLOCATE,
           "Watch it move",
-          "To Allocate just dropped by what your new envelope takes each month. Give the others their amounts the same way, now or later.",
+          "To Allocate drops by what each envelope takes a month. Give the others their amounts the same way, now or later: an envelope at $0 gets nothing on payday.",
           toAllocateSide,
         ),
         ...(withExamples
@@ -420,8 +438,17 @@ const TOURS = {
         stop(
           ENVELOPE_TRANSFER_TABLE,
           "Envelopes filled 🎉",
-          "Each new row is one envelope getting its share. Choose Got Paid every payday and your envelopes keep up with your bills.",
+          "Each new row is one envelope getting its share of one paycheque. Choose Got Paid every payday and your envelopes keep up with your bills.",
           side,
+        ),
+        stop(
+          '[data-tour="got-paid"]',
+          "What's left over",
+          ({ available }) =>
+            `The rest stays in Available to Budget${available ? ` (${available})` : ""} until you give it a job. If you're paid more than once a month, choosing Got Paid again now fills the envelopes the rest of the way. Or keep it for next payday.`,
+          "bottom",
+          // A second Got Paid is the user's choice, after the tour
+          { disableActiveInteraction: true },
         ),
       ];
     },

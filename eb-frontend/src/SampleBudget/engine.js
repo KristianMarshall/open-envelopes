@@ -129,6 +129,7 @@ const ROUTES = {
     budgetAccounts: answers.accountList(db, true).length,
     hasBalance: true,
     hasEnvelopes: true,
+    budgetedEnvelopes: 20,
     hasBudgets: true,
     hasPay: true,
     hasGotPaid: true,

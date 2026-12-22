@@ -1,5 +1,11 @@
 import { afterEach, expect, test } from "vitest";
-import { accountCardText, accountGridRows, toGridAccount, toGridInvestment } from "./accountRows";
+import {
+  accountCardText,
+  accountGridRows,
+  startingBalanceError,
+  toGridAccount,
+  toGridInvestment,
+} from "./accountRows";
 import { setPrivate } from "../../Privacy/privacyMode";
 
 afterEach(() => setPrivate(false));
@@ -77,4 +83,11 @@ test("in privacy mode a card's starting balance is hidden", () => {
   expect(
     accountCardText({ accountName: "Chequing", investment: false, startingBalance: 1000 }).amount,
   ).toBe("$••••");
+});
+
+test("a starting balance can be zero but not below, and says where a card's debt goes", () => {
+  expect(startingBalanceError(0)).toBeUndefined();
+  expect(startingBalanceError(250)).toBeUndefined();
+  expect(startingBalanceError(-350)).toContain("Net Worth");
+  expect(startingBalanceError(NaN)).toBe("Enter an amount");
 });

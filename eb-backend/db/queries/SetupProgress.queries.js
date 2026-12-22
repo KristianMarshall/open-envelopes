@@ -49,17 +49,29 @@ function setupSkippedFromBody(body) {
   return { step: body.step, skipped: body.skipped };
 }
 
+// One envelope with an amount isn't a budget yet: Got Paid would fill that one
+// and leave the rest empty
+const ENOUGH_BUDGETS = 3;
+
+/**
+ * Whether the envelopes step is done: enough envelopes have an amount, or any
+ * has and Got Paid was used (a household may want only one or two).
+ * @param {{ budgetedEnvelopes: number, hasGotPaid: number }} row
+ */
+const hasEnoughBudgets = ({ budgetedEnvelopes, hasGotPaid }) =>
+  Number(budgetedEnvelopes) >= (hasGotPaid ? 1 : ENOUGH_BUDGETS);
+
 /**
  * @returns {Promise<{ hasAccount: boolean, budgetAccounts: number, hasBalance: boolean,
- *   hasEnvelopes: boolean, hasBudgets: boolean, hasPay: boolean,
+ *   hasEnvelopes: boolean, budgetedEnvelopes: number, hasBudgets: boolean, hasPay: boolean,
  *   hasGotPaid: boolean, hasTransactions: boolean, hasNetWorth: boolean,
  *   hasPortfolio: boolean, hasHousehold: boolean, appInstalled: boolean,
  *   inviteToured: boolean, skipped: string[] }>} a budget account that isn't ended (and how
  *   many: the Portfolio's set-up tour notices a plain account added in place of
  *   an investment one), and one with
  *   money in it (a starting balance or any transaction: the starter accounts
- *   are $0); an envelope of the budget's own, and one with an amount (the
- *   starter envelopes are $0); a budget on Available to Budget (the pay); a
+ *   are $0); an envelope of the budget's own, how many have an amount
+ *   (the starter envelopes are $0) and whether that's enough (hasEnoughBudgets); a budget on Available to Budget (the pay); a
  *   Got Paid transfer;
  *   then a transaction that isn't an account's starting balance, a Net Worth
  *   entry, an investment account with an activity, a second user, whether the
@@ -73,8 +85,8 @@ async function getSetupProgress() {
               (SELECT COUNT(*) FROM account WHERE endTransactionID IS NULL) AS budgetAccounts,
               EXISTS (SELECT 1 FROM transaction t JOIN account a ON a.accountID = t.accountID
                       WHERE a.endTransactionID IS NULL AND t.transactionAmt <> 0) AS hasBalance,
-              EXISTS (SELECT 1 FROM category
-                      WHERE categoryDeleted = 0 AND categoryID NOT IN (1, 2) AND categoryBudget > 0) AS hasBudgets,
+              (SELECT COUNT(*) FROM category
+                      WHERE categoryDeleted = 0 AND categoryID NOT IN (1, 2) AND categoryBudget > 0) AS budgetedEnvelopes,
               EXISTS (SELECT 1 FROM category WHERE categoryID = 1 AND categoryBudget > 0) AS hasPay,
               -- Got Paid numbers its transfers by the month's paycheque
               EXISTS (SELECT 1 FROM categoryTransfer WHERE catTranAutoTran IS NOT NULL) AS hasGotPaid,
@@ -95,7 +107,8 @@ async function getSetupProgress() {
     budgetAccounts: Number(row.budgetAccounts),
     hasBalance: Boolean(row.hasBalance),
     hasEnvelopes,
-    hasBudgets: Boolean(row.hasBudgets),
+    budgetedEnvelopes: Number(row.budgetedEnvelopes),
+    hasBudgets: hasEnoughBudgets(row),
     hasPay: Boolean(row.hasPay),
     hasGotPaid: Boolean(row.hasGotPaid),
     hasTransactions: Boolean(row.hasTransactions),
@@ -160,6 +173,7 @@ async function markInviteToured(eventSourceID) {
 
 module.exports = {
   getSetupProgress,
+  hasEnoughBudgets,
   parseSkipped,
   skippedText,
   setupSkippedFromBody,

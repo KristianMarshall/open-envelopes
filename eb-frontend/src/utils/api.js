@@ -129,7 +129,9 @@ export const fetchWrapper = async ({
         break;
       case 401:
         // The auth gate sends no message; passkey errors explain themselves
-        message += json.error || "Unauthorized";
+        // and are read on the sign-in form, where a number means nothing
+        if (json.error && isAuthFormUrl(url)) message = json.error;
+        else message += json.error || "Unauthorized";
         break;
       default:
         break;

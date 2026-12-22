@@ -534,6 +534,7 @@ test("getting started tour: envelopes", { tag: "@getting-started" }, async ({ pa
   await expectScreenshot(page, testInfo, "getting-started-tour-formula");
 
   await page.getByRole("dialog", { name: formula, exact: true }).getByRole("button", { name: "Next" }).click();
+  await page.getByRole("dialog", { name: "Give three their amounts" }).getByRole("button", { name: "Skip this bit" }).click();
   await page.getByRole("dialog", { name: "Make one of your own" }).getByRole("button", { name: "Skip this bit" }).click();
   await page.getByRole("dialog", { name: "Watch it move" }).getByRole("button", { name: "Next" }).click();
   await tourPopoverShown(page, "Keep the examples?");

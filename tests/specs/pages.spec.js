@@ -1739,7 +1739,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     state.progress = SET_UP;
     await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
     await expect(setUpChecklist(page)).toBeVisible();
-    await expect(setUpChecklist(page)).toContainText("Your envelopes are filled.");
+    await expect(setUpChecklist(page)).toContainText("Your money is in its envelopes.");
     await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
     await expect(optionalFab(page)).toContainText("Optional steps · 0 of 5");
     // The setup steps are folded away; every optional step has a title that starts

@@ -186,7 +186,7 @@ test("the pay stops sit to the left of the fields on a wide screen, above them o
   expect(sides(PHONE)).toEqual(["top", "top"]);
 });
 
-test("the envelopes tour of a new budget: examples and what came in, To Allocate, a Budget cell, your own, To Allocate again, keep or start blank", () => {
+test("the envelopes tour of a new budget: examples and what came in, To Allocate, a Budget cell, three amounts, your own, To Allocate again, keep or start blank", () => {
   const stops = tourStops("envelopes", { ...DESKTOP, pathname: BUDGET, progress: NEW_BUDGET }).filter(
     (stop) => stop.popover.title !== "Here's what came in",
   );
@@ -199,6 +199,7 @@ test("the envelopes tour of a new budget: examples and what came in, To Allocate
     "Envelopes",
     "To Allocate in Budget",
     "Budget",
+    "Give three their amounts",
     "Make one of your own",
     "Watch it move",
     "Keep the examples?",
@@ -207,8 +208,12 @@ test("the envelopes tour of a new budget: examples and what came in, To Allocate
   // A real envelope's Budget cell, not a group's heading
   expect(stops[2].element).toContain(".MuiDataGrid-row:not(.tint-heading)");
   expect(stops[2].popover.description).toContain("<code>=INCOME()*0.3</code>");
-  expect(stops[3].popover.description).toContain("<code>=PAYCHECK()*0.1</code>");
-  expect(stops[3].popover.description).toContain("Frequency");
+  expect(stops[3].popover.description).toContain("Groceries");
+  expect(stops[4].popover.description).toContain("<code>=PAYCHECK()*0.1</code>");
+  expect(stops[4].popover.description).toContain("Frequency");
+  // Your own: one more with an amount than when the stop showed
+  expect(stops[4].waitsFor({ progress: { budgetedEnvelopes: 3 } })).toBe(false);
+  expect(stops[4].waitsFor({ progress: { budgetedEnvelopes: 4 } })).toBe(true);
   expect(stops[3].waitsFor({ progress: { hasBudgets: false } })).toBe(false);
   expect(stops[3].waitsFor({ progress: { hasBudgets: true } })).toBe(true);
   expect(stops.at(-1).choices.map((choice) => choice.label)).toEqual(["Start blank", "Keep these examples to fill in"]);
@@ -223,7 +228,7 @@ test("a budget that has envelopes gets no examples, and no choice at the end", (
     pathname: BUDGET,
     progress: { ...NEW_BUDGET, hasEnvelopes: true },
   });
-  expect(titles(stops)).toEqual(["To Allocate in Budget", "Budget", "Make one of your own", "Watch it move"]);
+  expect(titles(stops)).toEqual(["To Allocate in Budget", "Budget", "Give three their amounts", "Make one of your own", "Watch it move"]);
   expect(stops.some((stop) => stop.choices)).toBe(false);
 });
 
@@ -234,12 +239,14 @@ test("in list view the envelopes tour points at a card and at Add Envelope, whos
     '[data-tour="budget-table"]',
     '[data-tour="to-allocate"]',
     '[data-tour="card"]',
+    '[data-tour="budget-table"]',
     '[data-tour="add-envelope"]',
     '[data-tour="to-allocate"]',
     '[data-tour="card"]',
   ]);
   expect(stops[3].fallback).toBe('[data-tour="add-envelope"]');
   expect(stops[4].popover.description).toContain("choose Save");
+  expect(stops[5].popover.description).toContain("choose Save");
 });
 
 test("Add examples adds the starter set on the page and moves on; Start blank takes out what it added", async () => {
@@ -266,7 +273,11 @@ test("Keep the examples leaves them, and Start blank without examples added take
 
 test("the Got Paid tour waits for Got Paid, saying what's in Available to Budget when it's known", () => {
   const stops = tourStops("gotPaid", { ...DESKTOP, pathname: "/envelope-transfer" });
-  expect(titles(stops)).toEqual(["Envelope Transfer", "Got Paid", "Envelopes filled 🎉"]);
+  expect(titles(stops)).toEqual(["Envelope Transfer", "Got Paid", "Envelopes filled 🎉", "What's left over"]);
+  // The button is only shown: a second Got Paid is the user's choice
+  expect(stops[3].disableActiveInteraction).toBe(true);
+  expect(text(stops[3], { progress: null, available: "$1,200.00" })).toContain("Available to Budget ($1,200.00) until");
+  expect(text(stops[3])).toContain("Available to Budget until");
   const gotPaid = stops[1];
   expect(gotPaid.element).toBe('[data-tour="got-paid"]');
   expect(text(gotPaid, { progress: null, available: "$2,450.00" })).toContain("Available to Budget ($2,450.00 right now) into");

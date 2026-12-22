@@ -52,6 +52,7 @@ import {
   accountGridRows,
   toGridAccount,
   toGridInvestment,
+  startingBalanceError,
 } from "./accountRows";
 import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
@@ -351,10 +352,9 @@ export function AccountSettings() {
           <MoneyCell {...params} />
         ),
       preProcessEditCellProps: (params) => {
-        const hasError =
-          Boolean(params.props.value) &&
-          (isNaN(parseFloat(params.props.value)) || params.props.value <= 0);
-        return { ...params.props, error: hasError };
+        const { value } = params.props;
+        const errorText = value ? startingBalanceError(parseFloat(value)) : undefined;
+        return { ...params.props, error: Boolean(errorText), errorText };
       },
     },
     {

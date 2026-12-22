@@ -135,8 +135,9 @@ export function UserSettings() {
         <PasskeySettings passkeys={passkeys} />
       </SettingsBlock>
 
-      <Divider />
-      <DeleteAccount isLastUser={users.length === 1} />
+      <SettingsBlock column="right" divider>
+        <DeleteAccount isLastUser={users.length === 1} />
+      </SettingsBlock>
 
       {linkDialog && (
         <UserLinkDialog

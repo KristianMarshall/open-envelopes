@@ -48,18 +48,18 @@ const STEP_TEXT = {
   },
   pay: {
     title: "Set your pay",
-    text: "Your average paycheque and how often it comes, in Budget Config's sidebar: what you have to budget each month.",
+    text: "Your average paycheque and how often it comes, in Budget Config: what you have to budget each month.",
   },
   envelopes: {
     title: "Set up your envelopes",
     text: "Envelopes are where your money goes; To Allocate in Budget shows what's left to give them. Start from a list to edit, or build your own.",
-    // Its envelopes exist, but none has an amount yet (the starter ones are $0)
+    // Its envelopes exist, but fewer than three have an amount (the starter ones are $0)
     startedText:
-      "Give each envelope its amount in the Budget column; To Allocate in Budget shows what's left. Rename, hide or delete the ones you don't need.",
+      "Give your envelopes their amounts in the Budget column, at least three to go on; To Allocate in Budget shows what's left. Rename, hide or delete the ones you don't need.",
   },
   gotPaid: {
     title: "Fill your envelopes",
-    text: "Got Paid on Envelope Transfer moves your pay into every envelope.",
+    text: "Got Paid on Envelope Transfer gives every envelope its share of one paycheque. The rest stays in Available to Budget.",
   },
   transactions: {
     title: "Add your first transaction",
@@ -348,7 +348,7 @@ export default function GettingStarted({
             You&apos;re set up 🎉
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Your envelopes are filled. Here&apos;s what people usually do next.
+            Your money is in its envelopes. Add your other accounts and amounts whenever you like. Here&apos;s what people usually do next.
           </Typography>
         </Stack>
         {closeButton}

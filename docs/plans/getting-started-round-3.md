@@ -1,8 +1,12 @@
 # Getting started, round 3: tours you can steer
 
-**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; being built (started 8 Dec 2026). Progress below ("Where it stands").**
+**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; built (8 to 22 Dec 2026), in a pull request. Progress below ("Where it stands").**
 
-## Where it stands (9 Dec 2026)
+## Where it stands (22 Dec 2026)
+
+`dev` (v2.42.0) is merged in on `claude/project-thread-w76ntu`, which has a pull request into `dev` and replaces `feature/getting-started-tour`. An end-to-end review with a new install (desktop and phone) led to: three envelopes given amounts before Got Paid, a stop on what's left in Available to Budget, and a reason when a card's starting balance is below zero. The migrations are now 036 and 037. Left: re-recording the screenshots on the developer's machine.
+
+## Where it stood (9 Dec 2026)
 
 For picking up in a new session. Everything is on `feature/getting-started-tour` (pushed).
 

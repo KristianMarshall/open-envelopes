@@ -33,6 +33,7 @@ const {
   skippedText,
   setupSkippedFromBody,
   updateSkipped,
+  hasEnoughBudgets,
 } = require("../db/queries/SetupProgress.queries");
 
 beforeEach(reset);
@@ -102,4 +103,12 @@ test("skipping a step twice stores it once, and clearing empties the column", as
   assert.equal(state.stored, "invite");
   assert.deepEqual(await updateSkipped({ clear: true }), []);
   assert.equal(state.stored, null);
+});
+
+test("the envelopes step needs three amounts, or any one once Got Paid was used", () => {
+  assert.equal(hasEnoughBudgets({ budgetedEnvelopes: 0, hasGotPaid: 0 }), false);
+  assert.equal(hasEnoughBudgets({ budgetedEnvelopes: 2, hasGotPaid: 0 }), false);
+  assert.equal(hasEnoughBudgets({ budgetedEnvelopes: 3, hasGotPaid: 0 }), true);
+  assert.equal(hasEnoughBudgets({ budgetedEnvelopes: 1, hasGotPaid: 1 }), true);
+  assert.equal(hasEnoughBudgets({ budgetedEnvelopes: 0, hasGotPaid: 1 }), false);
 });
