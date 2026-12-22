@@ -150,11 +150,20 @@ test("the store app signs in through the browser and its web view gets a session
     "href",
     "openenvelopes://sign-in",
   );
+  await expect(webView.getByRole("link", { name: "Switch budget" })).toHaveAttribute("href", "openenvelopes://budgets");
+  await expect(webView.getByRole("button", { name: "Sign in with passkey" })).toHaveCount(0);
   const code = new URL(link).searchParams.get("code");
   await webView.goto(`/app-sign-in#code=${code}&verifier=${verifier}`);
   await webView.waitForURL((url) => url.pathname === "/");
   await expect(webView.getByRole("link", { name: "Dashboard" }).first()).toBeVisible();
   expect((await context.request.get("/api/user")).status()).toBe(200);
+
+  // The account menu leads back to the app's list of budgets
+  await webView.getByRole("button", { name: "account of current user" }).click();
+  await expect(webView.getByRole("menuitem", { name: "Switch budget" })).toHaveAttribute(
+    "href",
+    "openenvelopes://budgets",
+  );
   await context.close();
 });
 

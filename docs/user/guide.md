@@ -483,6 +483,15 @@ give them names, and remove one you no longer use (not your only one);
 devices that signed in with a removed passkey are signed out. None of this
 can be undone.
 
+**Delete my account**, at the end of the page, removes you, after your passkey
+confirms it. If others share the budget, only your account goes, with your
+passkeys, assistant chats, the notes you wrote and your connected apps; the
+budget stays, and the server's older backups hold your account until they
+expire (up to 13 months). If you are the only one, **the whole budget is
+deleted**, and the server's backups of it 30 days later; save a backup to a
+file first (Settings > Backups) if you may want it back. Nobody can start a new
+budget on that server until whoever runs it sets a new setup code.
+
 ## The budget assistant
 
 Once a model is set up (README, "The budget assistant"), the robot button in

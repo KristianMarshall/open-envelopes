@@ -5,7 +5,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 | Folder | What it holds |
 | --- | --- |
 | [user/](user/) | The user guide and its screenshots (`guide.md`). |
-| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md). |
+| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md). |
 | [features/](features/) | Design docs of what is built, kept for the reasons behind the choices. How it works now lives in `code/` (the area guides; `AGENTS.md` lists them). |
 | [code/](code/) | Area guides: how each part of the code works now, read by agents when a task touches it ([agents log](agents-log.md): how agents did). |
 | [plans/](plans/) | Ideas and plans not built yet (or parked). |
@@ -15,6 +15,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 - Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [slicing large screenshots](features/assistant/image-slicing.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md), [Portfolio tools](features/assistant/portfolio-tools.md), [household memory](features/assistant/household-memory.md), [MCP read-only consent](features/mcp-read-only-consent.md)
 - [Sign-in rework, users and one-time links](features/login-and-users.md)
+- [Deleting your own account](features/account-deletion.md)
 - [Global undo and redo](features/global-undo.md)
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
 - [List view on phones](features/list-view.md)
@@ -37,7 +38,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 ## Plans
 
-- [The app in the App Store and on Google Play](plans/app-stores.md): a trial is being tried.
+- [The app in the App Store and on Google Play](plans/app-stores.md): the Android app is being tried.
 - [Import transactions from a CSV file](plans/csv-import.md): planned, waiting for decisions.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 

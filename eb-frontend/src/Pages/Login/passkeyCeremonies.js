@@ -56,6 +56,18 @@ export async function signInWithPasskey({ email, autofill = false } = {}) {
   return answer.userEmail;
 }
 
+/**
+ * Asks the signed-in user for one of their passkeys before something that
+ * can't be undone: `${path}/options`, the browser's prompt, then
+ * `${path}/verify` with the answer plus `extra`. Resolves to the verify answer.
+ */
+export async function confirmWithPasskey(path, extra) {
+  const attempt = ++latestAttempt;
+  const optionsJSON = await post(attempt, `${path}/options`);
+  const credential = await startAuthentication({ optionsJSON });
+  return post(attempt, `${path}/verify`, { ...credential, ...extra });
+}
+
 /** Whether the browser can offer passkeys in a field's autofill list */
 export const autofillSupported = () => browserSupportsWebAuthnAutofill();
 

@@ -13,6 +13,10 @@ name: Deploy
 on:
   push:
     branches: [dev, master]
+    # The phone app isn't part of the site
+    paths-ignore:
+      - store-app/**
+      - .github/workflows/store-app.yml
   workflow_dispatch: # "Run workflow" button; pick dev or master
 
 # If two pushes to a branch land close together, only the newest deploy runs

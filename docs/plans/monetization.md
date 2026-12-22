@@ -173,7 +173,8 @@ The app is one household per install, and making it hold many households
 (every query scoped by household) would be a big rework. Instead, run a
 stack per household, with no code change:
 
-- **One MariaDB server** with a database and its own user per household
+- **One MariaDB server** for the households (not the one our own dev and prod
+  use, decided 2026-12-21) with a database and its own user per household
   (not a MariaDB per household, which wastes memory).
 - **Per household:** the backend and frontend containers, a Compose
   project named after it (`budget-<slug>`), its own `.env` (secrets,
