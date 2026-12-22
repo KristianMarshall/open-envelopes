@@ -1,5 +1,5 @@
 // Handing a sign-in from the phone's browser to the store app's web view
-// (trial). Passkeys don't work in the web view, so the app opens /app-sign-in
+// (store-app/). Passkeys don't work in the web view, so the app opens /app-sign-in
 // in the browser with a challenge (the SHA-256 of a secret it keeps, PKCE);
 // after the passkey the page gets a one-time code for that challenge, and the
 // web view trades the code and the secret for its own session. A code alone,

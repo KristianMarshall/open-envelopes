@@ -107,6 +107,13 @@ Keep `households/smith.env` private. Portainer has the same values.
 
 ## Remove a household
 
+When the last person deletes their account in the app, their budget is already
+gone: the site says so, nobody can register, and the backups wait in
+`deleted-<time>` in the household's backups folder until the `backup` container
+deletes them 30 days later. Leave the stack running until then, or delete that
+folder yourself on time, then follow the steps below. To let the household
+start over instead, set a new `SETUP_CODE` in the stack and redeploy it.
+
 This deletes their budget, so first have them download a backup (Settings >
 Backups), which restores into a self-hosted install.
 

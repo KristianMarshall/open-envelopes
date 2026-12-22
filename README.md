@@ -338,6 +338,12 @@ docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/bud
 With `restore` alone it lists the backups. Built from the source:
 `./scripts/restore.sh budget-2026-11-27-0302.sql.gz`.
 
+**After the last person deleted their account,** the budget is gone and nobody
+can register until you change `SETUP_CODE` in `.env` and start the containers
+again (`docker compose up -d`). Its backups are in the backups folder under
+`deleted-<time>` for 30 days, then deleted. To bring the budget back, move one
+of those files up into the backups folder and restore it as above.
+
 A backup is an ordinary SQL file (compressed with gzip), so it also takes
 your data to any other MariaDB or MySQL database.
 
@@ -369,3 +375,6 @@ The app is free software under the [GNU Affero General Public License,
 version 3](LICENSE) (AGPL-3.0): you may use it, change it and run it for
 yourself or others. If you run a changed copy for other people over a
 network, you must offer them its source code under the same licence.
+
+The phone app in [`store-app/`](store-app/) is separate, under the
+[MIT licence](store-app/LICENSE).
