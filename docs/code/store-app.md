@@ -4,7 +4,7 @@
 
 - **What the app and the site agree on** is in two files, changed together: `store-app/src/siteLinks.js` and `eb-frontend/src/utils/storeApp.js`. An app from the store meets servers of any version, so add links and messages; don't change or remove one.
   - The user agent contains `OpenEnvelopesApp` (`inStoreApp()` on the site).
-  - The site opens `openenvelopes://` links, which `BudgetScreen` catches: `sign-in`, `budgets` (the list), `passkeys` (Settings > Users in the browser) and `set-up` (the first account, in the browser). A passkey can't be made or used in the web view.
+  - The site opens `openenvelopes://` links, which `BudgetScreen` catches: `sign-in`, `budgets` (the list), `passkeys` (Settings > Users in the browser, to add a passkey or delete the account) and `set-up` (the first account, in the browser). A passkey can't be made or used in the web view.
   - The site posts `{ type: "colours", topBar, page, lightText }` (`Topbar.jsx`) for the strips behind the phone's status and navigation bars.
 - **Signing in** (`signIn.js`): see "The store app's sign-in" in [auth.md](auth.md). The web view keeps the session cookie.
 - **Budgets** (`BudgetsScreen.jsx`): the first screen, and where **Switch budget** leads (account menu, sign-in screen, both can't-reach screens). Adding an address asks `/api/health` first, and whether the server knows the app's sign-in (2.40.4 or later). `storage.js` keeps only addresses and settings.

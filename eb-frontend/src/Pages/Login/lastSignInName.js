@@ -10,6 +10,14 @@ export const lastSignInName = () => {
   }
 };
 
+export const forgetSignInName = () => {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // nothing was remembered
+  }
+};
+
 export const rememberSignInName = (name) => {
   try {
     if (name) localStorage.setItem(STORAGE_KEY, name);

@@ -1,6 +1,8 @@
 const ApiError = require("../../utils/ApiError");
 const { querySql, transactionWrapper } = require("../db");
 const { pickColumns, nullable, flag } = require("../../utils/pickColumns");
+const { spentCode, closedByDeletion } = require("../../utils/setupCode");
+const { emptyBudget } = require("../emptyBudget");
 
 const approvalModes = ["ask", "allow"];
 
@@ -91,16 +93,39 @@ async function findUserByEmail(userEmail, connection) {
 }
 
 /**
- * Registration (of the first account) is open only while no user exists.
+ * Registration (of the first account): "open" only while no user exists,
+ * "deleted" while none does because the last one deleted the budget and
+ * SETUP_CODE hasn't been changed since, else "closed".
  * `lock` (inside a transactionWrapper) holds the table until the commit.
  */
-async function isRegistrationOpen(connection, { lock = false } = {}) {
+async function registrationState(connection, { lock = false } = {}) {
   const rows = await querySql(
     `SELECT userID FROM user LIMIT 1${lock ? " FOR UPDATE" : ""};`,
     [],
     connection,
   );
-  return rows.length === 0;
+  if (rows.length > 0) return "closed";
+  const [settings] = await querySql(
+    "SELECT budgetDeletedAt, spentSetupCode FROM appSettings WHERE appSettingsID = 1;",
+    [],
+    connection,
+  );
+  return settings && closedByDeletion(settings, process.env.SETUP_CODE) ? "deleted" : "open";
+}
+
+/** The first account of a new budget: an earlier one's deletion no longer counts */
+function clearBudgetDeleted(connection) {
+  return querySql(
+    "UPDATE appSettings SET budgetDeletedAt = NULL, spentSetupCode = NULL WHERE appSettingsID = 1;",
+    [],
+    connection,
+  );
+}
+
+/** When the last person deleted the budget, or null (also once a new one started) */
+async function getBudgetDeletedAt() {
+  const [settings] = await querySql("SELECT budgetDeletedAt FROM appSettings WHERE appSettingsID = 1;");
+  return settings?.budgetDeletedAt ?? null;
 }
 
 /** Whether a user with this ID exists (the MCP token checks) */
@@ -142,7 +167,7 @@ async function removeUser(callerID, userID) {
     const ids = users.map((user) => Number(user.userID));
     if (!ids.includes(Number(callerID))) throw new ApiError(401, "Unauthorized");
     if (Number(userID) === Number(callerID))
-      throw new ApiError(400, "You can't remove yourself. Ask someone else in your household to remove you.");
+      throw new ApiError(400, "You can't remove yourself here. Use Delete my account, at the end of the page.");
     if (!ids.includes(Number(userID))) throw new ApiError(404, "User not found");
     await deleteOAuthRows(userID, connection);
     await querySql(
@@ -150,6 +175,36 @@ async function removeUser(callerID, userID) {
       [userID],
       connection,
     );
+    await querySql("DELETE FROM user WHERE userID = ?;", [userID], connection);
+  });
+}
+
+/**
+ * Deletes your own account. With others in the household only the account
+ * goes, with everything kept under its name (household notes too, which
+ * removeUser keeps); the last person takes the whole budget with them, and
+ * registration stays closed (registrationState). `deleteBudget` is what the
+ * person was told would happen: 400 when someone joined or left since. The
+ * caller ends the sessions and event streams after the commit.
+ */
+async function deleteOwnAccount(userID, deleteBudget) {
+  await transactionWrapper(async (connection) => {
+    const users = await querySql("SELECT userID FROM user FOR UPDATE;", [], connection);
+    if (!users.some((user) => Number(user.userID) === Number(userID)))
+      throw new ApiError(401, "Unauthorized");
+    if (deleteBudget !== (users.length === 1))
+      throw new ApiError(400, "Someone joined or left your household just now. Nothing was deleted; check what would be and try again.");
+    if (deleteBudget) {
+      await emptyBudget(connection);
+      await querySql(
+        "UPDATE appSettings SET budgetDeletedAt = NOW(), spentSetupCode = ? WHERE appSettingsID = 1;",
+        [spentCode(process.env.SETUP_CODE)],
+        connection,
+      );
+      return;
+    }
+    await deleteOAuthRows(userID, connection);
+    await querySql("DELETE FROM assistantMemory WHERE userID = ?;", [userID], connection);
     await querySql("DELETE FROM user WHERE userID = ?;", [userID], connection);
   });
 }
@@ -221,11 +276,14 @@ async function setAssistantApproval(userID, approval) {
 module.exports = {
   getUser,
   findUserByEmail,
-  isRegistrationOpen,
+  registrationState,
+  clearBudgetDeleted,
+  getBudgetDeletedAt,
   insertUser,
   userExists,
   listUsers,
   removeUser,
+  deleteOwnAccount,
   deleteOAuthRows,
   endSessions,
   endPasskeySessions,
