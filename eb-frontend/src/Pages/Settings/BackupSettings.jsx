@@ -1,3 +1,4 @@
+import SettingsColumns, { SettingsBlock } from "./SettingsColumns";
 import { useState } from "react";
 import { useLoaderData, useRevalidator, useRouteLoaderData } from "react-router";
 import {
@@ -39,72 +40,76 @@ export function BackupSettings() {
   const lastBackup = useRouteLoaderData(routeIds.main)?.updates?.backup ?? null;
 
   return (
-    <Stack spacing={3} sx={{ maxWidth: "40rem" }}>
-      <Typography sx={{ color: "text.secondary" }}>
-        The server makes a backup of the budget every night. Copies that leave the server are encrypted
-        with the household&apos;s passphrase, so a lost phone or a downloaded file gives nothing away.
-      </Typography>
-
-      <Stack spacing={1} component="section" aria-label="Passphrase">
-        <Typography variant="h6" component="h3">
-          Passphrase
+    <SettingsColumns width="40rem" gap={3}>
+      <SettingsBlock column="left">
+        <Typography sx={{ color: "text.secondary" }}>
+          The server makes a backup of the budget every night. Copies that leave the server are encrypted
+          with the household&apos;s passphrase, so a lost phone or a downloaded file gives nothing away.
         </Typography>
-        {passphraseSetAt ? (
-          <Typography>
-            Set {whenText(passphraseSetAt)}. Files downloaded before a change still need the passphrase they
-            were made with.
+
+        <Stack spacing={1} component="section" aria-label="Passphrase">
+          <Typography variant="h6" component="h3">
+            Passphrase
           </Typography>
-        ) : (
-          <Alert severity="info">Set a passphrase to download backups.</Alert>
-        )}
-        <div>
-          <Button variant="outlined" onClick={() => setDialogOpen(true)}>
-            {passphraseSetAt ? "Change passphrase" : "Set a passphrase"}
-          </Button>
-        </div>
-      </Stack>
+          {passphraseSetAt ? (
+            <Typography>
+              Set {whenText(passphraseSetAt)}. Files downloaded before a change still need the passphrase they
+              were made with.
+            </Typography>
+          ) : (
+            <Alert severity="info">Set a passphrase to download backups.</Alert>
+          )}
+          <div>
+            <Button variant="outlined" onClick={() => setDialogOpen(true)}>
+              {passphraseSetAt ? "Change passphrase" : "Set a passphrase"}
+            </Button>
+          </div>
+        </Stack>
 
-      <DeviceCopiesSections
-        installID={installID}
-        passphraseSetAt={passphraseSetAt}
-        backups={backups}
-        devices={devices}
-        onRestore={setRestoring}
-      />
+        <DeviceCopiesSections
+          installID={installID}
+          passphraseSetAt={passphraseSetAt}
+          backups={backups}
+          devices={devices}
+          onRestore={setRestoring}
+        />
+      </SettingsBlock>
 
-      <Stack spacing={1} component="section" aria-label="Backups on the server">
-        <Typography variant="h6" component="h3">
-          Backups on the server
-        </Typography>
-        {lastBackup && <LastBackup backup={lastBackup} />}
-        {lastRestore && <LastRestore restore={lastRestore} />}
-        {!available ? (
-          <Alert severity="info">
-            The app can&apos;t see the server&apos;s backups folder. It needs the backups folder mounted
-            into the backend as BACKUPS_DIR (the README&apos;s compose files do this).
-          </Alert>
-        ) : backups.length === 0 ? (
-          <Typography>No backups yet. The first is made within an hour of the server starting.</Typography>
-        ) : (
-          <List dense disablePadding>
-            {backups.map((backup) => (
-              <BackupRow
-                key={backup.name}
-                backup={backup}
-                hasPassphrase={Boolean(passphraseSetAt)}
-                onRestore={setRestoring}
-              />
-            ))}
-          </List>
-        )}
-        <div>
-          <Button onClick={() => setRestoring({ kind: "file" })}>Restore from a file…</Button>
-        </div>
-      </Stack>
+      <SettingsBlock column="right">
+        <Stack spacing={1} component="section" aria-label="Backups on the server">
+          <Typography variant="h6" component="h3">
+            Backups on the server
+          </Typography>
+          {lastBackup && <LastBackup backup={lastBackup} />}
+          {lastRestore && <LastRestore restore={lastRestore} />}
+          {!available ? (
+            <Alert severity="info">
+              The app can&apos;t see the server&apos;s backups folder. It needs the backups folder mounted
+              into the backend as BACKUPS_DIR (the README&apos;s compose files do this).
+            </Alert>
+          ) : backups.length === 0 ? (
+            <Typography>No backups yet. The first is made within an hour of the server starting.</Typography>
+          ) : (
+            <List dense disablePadding>
+              {backups.map((backup) => (
+                <BackupRow
+                  key={backup.name}
+                  backup={backup}
+                  hasPassphrase={Boolean(passphraseSetAt)}
+                  onRestore={setRestoring}
+                />
+              ))}
+            </List>
+          )}
+          <div>
+            <Button onClick={() => setRestoring({ kind: "file" })}>Restore from a file…</Button>
+          </div>
+        </Stack>
+      </SettingsBlock>
 
       {dialogOpen && <PassphraseDialog changing={Boolean(passphraseSetAt)} onClose={() => setDialogOpen(false)} />}
       {restoring && <RestoreDialog source={restoring} onClose={() => setRestoring(null)} />}
-    </Stack>
+    </SettingsColumns>
   );
 }
 

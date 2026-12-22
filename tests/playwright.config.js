@@ -144,9 +144,10 @@ module.exports = defineConfig({
       // which would revalidate their pages) and before "interactions"
       apiProject(readOnlyProjects),
       {
-        // Read-only checks and screenshots run before anything edits the data
+        // Read-only checks and screenshots run before anything edits the data,
+        // and the sample budget, which never reaches the server
         name: "pages",
-        testMatch: /pages\.spec\.js/,
+        testMatch: /(pages|sample-budget)\.spec\.js/,
         // Each test has its own context and nothing is written
         fullyParallel: true,
         dependencies: ["setup"],

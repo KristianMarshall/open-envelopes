@@ -9,6 +9,7 @@ import {
 import RowEditDialog from "../../Components/RowEditDialog";
 import AmountField from "../../Components/AmountField";
 import { parseAmount } from "../../utils/amount";
+import { startingBalanceError } from "./accountRows";
 
 // A blank balance clears the saved one; with none saved there is nothing to
 // send
@@ -47,10 +48,8 @@ export default function AccountEditDialog({
   const showBalance = !investment || isNew;
   // A CSV import can start a card below zero; typing one stays refused
   const balanceError =
-    showBalance &&
-    balance.trim() !== "" &&
-    balance !== savedBalance && !(parseAmount(balance) > 0)
-      ? "Enter an amount above zero"
+    showBalance && balance.trim() !== "" && balance !== savedBalance
+      ? startingBalanceError(parseAmount(balance))
       : undefined;
   const nameError = name.trim() === "" ? "Enter a name" : undefined;
 
@@ -64,7 +63,7 @@ export default function AccountEditDialog({
       accountHidden: hidden,
       investment,
       startingBalance:
-        !showBalance || balance.trim() === ""
+        !showBalance || !parseAmount(balance)
           ? blankBalance(row)
           : parseAmount(balance),
     });

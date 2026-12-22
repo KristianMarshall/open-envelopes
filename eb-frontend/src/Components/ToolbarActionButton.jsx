@@ -15,6 +15,9 @@ import usePageMediaQuery from "../Hooks/usePageMediaQuery";
  *
  * `compactIcon` replaces `Icon` in the icon-only form, for actions whose
  * labels are what tell them apart.
+ *
+ * `tour` names the button for the getting-started tour (`data-tour`,
+ * Components/GettingStarted/tours.js).
  */
 export default function ToolbarActionButton({
   label,
@@ -24,12 +27,14 @@ export default function ToolbarActionButton({
   description,
   size,
   disabled = false,
+  tour,
 }) {
   const iconOnly = usePageMediaQuery("down", "sm");
 
   const button = iconOnly ? (
     <ToolbarButton
       aria-label={label}
+      data-tour={tour}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onClick}
     >
@@ -40,6 +45,7 @@ export default function ToolbarActionButton({
       render={(props) => (
         <Button
           {...props}
+          data-tour={tour}
           startIcon={<Icon />}
           size={size}
           disabled={disabled}

@@ -11,6 +11,7 @@ import { routeIds } from "../Routes/routes";
 import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import SettingsNav from "../Pages/Settings/SettingsNav";
 import { SETTINGS_SECTIONS, visibleGroups } from "../Pages/Settings/sections";
+import { isSampleBudget } from "../SampleBudget/sampleMode";
 
 // A section's title takes a fixed height, which the frame gives its page as
 // --page-header: a table sized to the window (StripedDataGrid) takes it off,
@@ -26,7 +27,11 @@ const Title = ({ children }) => (
 
 export default function SettingsLayout() {
   const wide = usePageMediaQuery("up", "xl");
-  const groups = visibleGroups(useRouteLoaderData(routeIds.main));
+  // The sample budget lists only the Budget group: the others act on the
+  // server or the household (their loaders are refused if typed as a URL)
+  const groups = visibleGroups(useRouteLoaderData(routeIds.main)).filter(
+    (group) => !isSampleBudget || group.title === "Budget",
+  );
   // /settings/<path>: the open section, none on /settings itself
   const path = useLocation().pathname.split("/")[2];
   const section = SETTINGS_SECTIONS.find((entry) => entry.path === path);

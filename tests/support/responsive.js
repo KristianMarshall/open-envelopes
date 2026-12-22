@@ -89,6 +89,14 @@ const PAGES = [
     },
   },
   {
+    name: "settings-net-worth",
+    path: "/settings/net-worth",
+    ready: async (page) => {
+      await expect(settingsTitle(page, "Net Worth")).toBeVisible();
+      await expect(page.getByRole("group", { name: "Mortgage", exact: true })).toBeVisible();
+    },
+  },
+  {
     name: "settings-users",
     path: "/settings/users",
     ready: async (page) => {

@@ -17,6 +17,28 @@ edit cell's plain format is intended.
 
 ## Functional
 
+- **Settings > Display: a second colour choice right after the first can jump
+  back for a moment.** Each save reads the user's row again (`saveThemeChoices`
+  in `MainLayout.jsx`, since the tour); when the first save's answer arrives
+  after the second choice, the app shows the first colours until the second
+  save's answer comes. Nothing wrong is saved. The e2e test "picking a colour
+  tints the panels for a user who never chose, not for one who chose neutral"
+  fails on it now and then (1 of 12 runs, 2026-12-22): it picks "Tinted" while
+  the panels are still shown as tinted, so nothing is saved. Read from the
+  code and the failed run's screenshot, not yet proven by a fix.
+- **An account's kind can't change once it's saved.** A budget account and an
+  investment account live in different tables (transactions on one side, the
+  Portfolio's ledger on the other), so Settings > Accounts locks Investment
+  after the first save. Someone who forgets to tick it must delete the account
+  and add it again. Found in the user's test of the Portfolio set-up tour
+  (2026-12-08); round 3's tour points at Investment first and says how to undo
+  it. A real fix would move the account and its history between the tables.
+- **Escape within a moment of typing in a new grid row throws "No row with
+  id".** The grid's text editor applies typing about 200 ms late (MUI's
+  debounce); an Escape sooner removes the unsaved row first, and the late
+  value then looks for it ("MUI X: No row with id #-1 found"). Found by the
+  round-2 tour agent (2026-12-06) on a new envelope or account row; a person
+  would have to be very quick. Tests pause before Escape, as before Enter.
 - **A grid can log "No row with id" while a row is removed.** MUI X's
   `GridActionsCell` renders once more for a row that was just taken out
   (`MissingRowIdError` from `getRowParams`, logged with `console.error`).
@@ -32,14 +54,6 @@ edit cell's plain format is intended.
   place.** Undoing an envelope's delete after another tab deleted its group
   puts it in "No Group", but this tab's grid shows it where it was until a
   reload.
-- **Net Worth: an entry saved right after creating its item can vanish until a
-  reload.** The entry is saved. (The e2e test "a new liability can be created
-  from the item list" fails on it: once on 2026-12-21, and in most runs in a
-  cloud session on 2026-12-22, `dev` at 2.42.0 included. The cause is from
-  reading the code.) A new item changes the list of items, so `NetWorth.jsx`
-  puts the loader's rows in the grid and keeps only rows still being added. A
-  loader response from before the entry was saved then drops the entry just
-  saved. Fix: also keep saved rows that the response is too old to hold.
 - **An open event stream doesn't notice an expired session.** A tab left open
   keeps its stream after the session expires; the app signs out on the next
   401 (an API call, or the stream reconnecting).

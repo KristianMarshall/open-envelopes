@@ -21,7 +21,7 @@ export default function GettingStartedSection() {
   const { revalidate } = useRevalidator();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { phase, nextSteps } = gettingStartedSteps(setupProgress, updates);
+  const { phase, nextSteps } = gettingStartedSteps(setupProgress, updates, user);
   const skippedAndNoneLeft = phase === "finished" && nextSteps.some((step) => step.skipped);
   // Skips of steps not shown here (the updates step) count too: they come
   // back as well

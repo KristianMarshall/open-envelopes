@@ -2,6 +2,39 @@
   - link "Back to Settings":
     - /url: /settings
   - heading "Display and updates" [level=2]
+  - region "Colours":
+    - heading "Colours" [level=3]
+    - paragraph: Saved to your account, so they follow you to every device. Money stays green and red.
+    - paragraph: Accent
+    - group "Accent":
+      - button "Blue"
+      - button "Teal"
+      - button "Purple"
+      - button "Green" [pressed]
+      - button "Orange"
+      - button "Pink"
+      - button "Indigo"
+      - button "Deep purple"
+      - button "Red"
+      - button "Cyan"
+      - button "Light green"
+      - button "Brown"
+      - button "Blue grey"
+    - group "Your own colour":
+      - paragraph: Your own colour
+      - text: Hue
+      - slider "Hue": "123"
+      - text: Depth, from light to dark
+      - slider "Depth, from light to dark": "81"
+      - 'img "In use: #2e7d32"'
+      - button "Sample button"
+    - text: Side panels
+    - combobox "Side panels": Neutral
+    - paragraph: The menu and the Accounts panel beside the page.
+    - text: Top bar in dark mode
+    - combobox "Top bar in dark mode": Grey
+    - paragraph: In light mode the top bar is always the accent.
+    - button "Reset colours" [disabled]
   - text: Theme
   - combobox "Theme": System
   - paragraph: System follows this device's light or dark setting. Saved on this device only.
@@ -15,27 +48,6 @@
     - heading "Getting started checklist" [level=3]
     - paragraph: Every optional step is done or skipped.
     - button "Show it again"
-  - region "Colours":
-    - heading "Colours" [level=3]
-    - paragraph: Saved to your account, so they follow you to every device. Money stays green and red.
-    - paragraph: Accent
-    - group "Accent":
-      - button "Blue" [pressed]
-      - button "Teal"
-      - button "Purple"
-      - button "Green"
-      - button "Orange"
-      - button "Pink"
-    - text: Custom colour
-    - textbox "Custom colour": "#1976d2"
-    - paragraph: Your own colour, dark enough to read as text on white.
-    - text: Side panels
-    - combobox "Side panels": Neutral
-    - paragraph: The menu and the Accounts panel beside the page.
-    - text: Top bar in dark mode
-    - combobox "Top bar in dark mode": Grey
-    - paragraph: In light mode the top bar is always the accent.
-    - button "Reset colours" [disabled]
   - region "Updates":
     - heading "Updates" [level=3]
     - switch "Check for updates" [checked]
