@@ -651,6 +651,21 @@ test("unknown routes show the error page in the app layout",{ tag: "@layout" }, 
   ).toBeHidden();
 });
 
+// A page's code that can't be fetched, e.g. an old chunk after an update
+test.describe("when a page's code fails to load", { tag: "@layout" }, () => {
+  test.use({ allowedProblems: /Failed to load resource|Failed to fetch dynamically imported module/ });
+
+  for (const from of ["a link", "its address"])
+    test(`the error page shows, opened from ${from}`, async ({ page }) => {
+      await page.route("**/src/Pages/Portfolio/index.js*", (route) => route.abort());
+      if (from === "a link") {
+        await page.goto("/reports/account");
+        await page.getByRole("link", { name: "Portfolio" }).click();
+      } else await page.goto("/portfolio");
+      await expect(page.getByRole("heading", { name: "Oops!" })).toBeVisible();
+    });
+});
+
 // "Can't reach the server" (docs/features/server-unreachable.md): requests that
 // get no answer, or a proxy's page, instead of the backend's. Chromium logs
 // each failed request, and the stream's, as a console error.

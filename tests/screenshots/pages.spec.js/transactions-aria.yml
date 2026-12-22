@@ -1,6 +1,7 @@
 - main:
   - toolbar:
     - button "add row"
+    - button "import CSV"
     - button "Columns"
     - button "Filters"
     - button "Chart"

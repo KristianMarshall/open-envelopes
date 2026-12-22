@@ -9,6 +9,7 @@ import SettingsLayout from "../Layout/SettingsLayout";
 import { SETTINGS_SECTIONS } from "../Pages/Settings/sections";
 // Pages
 import Error from "../Pages/Error/Error";
+import PortfolioLoading from "../Pages/Portfolio/PortfolioLoading";
 import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
 
 // A grid that keeps its own rows loads them on a parent route with this as
@@ -18,6 +19,9 @@ import LoadingSpinner from "../Components/LoadingSpinner/LoadingSpinner";
 // loader when the route has no data yet, e.g. after signing in again.
 const keepRows = () => false;
 
+// Every route with a `lazy` needs its own HydrateFallback. Without one, React
+// Router 8.5 leaves a route whose code failed to load out of the page, and its
+// errorElement with it, so the page is blank.
 export const mainRoutes = [
   {
     path: routes.login,
@@ -61,6 +65,7 @@ export const mainRoutes = [
           {
             index: true,
             errorElement: <Error />,
+            HydrateFallback: LoadingSpinner,
             async lazy() {
               const module = await import("../Pages/Dashboard");
               return { Component: module.default, loader: module.loader };
@@ -71,6 +76,7 @@ export const mainRoutes = [
             id: routeIds.transactionRows,
             path: routes.Transactions,
             errorElement: <Error />,
+            HydrateFallback: LoadingSpinner,
             async lazy() {
               const module = await import("../Pages/Transactions");
               return { loader: module.rowsLoader, shouldRevalidate: keepRows };
@@ -79,6 +85,7 @@ export const mainRoutes = [
               {
                 index: true,
                 errorElement: <Error />,
+                HydrateFallback: LoadingSpinner,
                 async lazy() {
                   const module = await import("../Pages/Transactions");
                   return { Component: module.default, loader: module.loader };
@@ -90,6 +97,7 @@ export const mainRoutes = [
             id: routeIds.catTransferRows,
             path: routes.catTran,
             errorElement: <Error />,
+            HydrateFallback: LoadingSpinner,
             async lazy() {
               const module = await import("../Pages/CatTransfer");
               return { loader: module.rowsLoader, shouldRevalidate: keepRows };
@@ -98,6 +106,7 @@ export const mainRoutes = [
               {
                 index: true,
                 errorElement: <Error />,
+                HydrateFallback: LoadingSpinner,
                 async lazy() {
                   const module = await import("../Pages/CatTransfer");
                   return { Component: module.default, loader: module.loader };
@@ -110,6 +119,7 @@ export const mainRoutes = [
       {
         path: routes.NetWorth,
         errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
         async lazy() {
           const module = await import("../Pages/NetWorth");
           return { Component: module.default, loader: module.loader };
@@ -118,19 +128,20 @@ export const mainRoutes = [
       {
         path: routes.portfolio,
         errorElement: <Error />,
+        HydrateFallback: PortfolioLoading,
         async lazy() {
           const module = await import("../Pages/Portfolio");
           return {
             Component: module.default,
             loader: module.loader,
             shouldRevalidate: module.shouldRevalidate,
-            HydrateFallback: module.PortfolioLoading,
           };
         },
       },
       {
         path: routes.accountReports,
         errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
         async lazy() {
           const module = await import("../Pages/AccountReports");
           return { Component: module.default, loader: module.loader };
@@ -149,12 +160,14 @@ export const mainRoutes = [
           path,
           lazy,
           errorElement: <Error />,
+          HydrateFallback: LoadingSpinner,
         })),
       },
       {
         // The consent screen of the MCP server's OAuth flow
         path: routes.connect,
         errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
         async lazy() {
           const module = await import("../Pages/Connect");
           return { Component: module.default, loader: module.loader };

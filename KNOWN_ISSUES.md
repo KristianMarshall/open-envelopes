@@ -24,16 +24,22 @@ edit cell's plain format is intended.
   back with its ID, and goes again on redo" (Settings > Vendors, the redo
   removing the row again), which then failed on the console error; it passed
   in the runs before and after. Not yet traced to a cause in our code.
-- **Deleting a group leaves its deleted envelopes with no group.**
-  `deleteCategoryGroup` sets `catGroupID = NULL` on the envelopes in it that
-  were only marked deleted. Since every envelope now needs a group (an
-  envelope without one broke the envelope pickers on prod, 2026-11-25), undoing
-  the delete of such an envelope is refused with a 400. Fix: move them to
-  group 2 instead, or bring the group back on undo.
 - **Budget Config: a group another session restores shows at the end.** An
   undo in another tab brings a deleted group back under its old ID, and this
   tab's grid appends its heading after the last group until a reload (envelopes
   moved under their group's heading since 2026-11-30, headings aren't).
+- **Budget Config: an envelope restored into "No Group" shows in its old
+  place.** Undoing an envelope's delete after another tab deleted its group
+  puts it in "No Group", but this tab's grid shows it where it was until a
+  reload.
+- **Net Worth: an entry saved right after creating its item can vanish until a
+  reload.** The entry is saved. (The e2e test "a new liability can be created
+  from the item list" fails on it: once on 2026-12-21, and in most runs in a
+  cloud session on 2026-12-22, `dev` at 2.42.0 included. The cause is from
+  reading the code.) A new item changes the list of items, so `NetWorth.jsx`
+  puts the loader's rows in the grid and keeps only rows still being added. A
+  loader response from before the entry was saved then drops the entry just
+  saved. Fix: also keep saved rows that the response is too old to hold.
 - **An open event stream doesn't notice an expired session.** A tab left open
   keeps its stream after the session expires; the app signs out on the next
   401 (an API call, or the stream reconnecting).
@@ -45,16 +51,6 @@ edit cell's plain format is intended.
   has a `timeOpID`. An envelope whose `timeOpID` isn't monthly (or empty) now has
   its budget read as that period's amount. Check Budget Config's Frequency
   column after upgrading.
-- **The Portfolio's activity list may include deleted accounts' rows.** (From
-  reading the code, not reproduced.) `snapshot()` reads every account's
-  activities, so with "All accounts" the Activity tab can show a soft-deleted
-  account's rows. The assistant's `list_portfolio_activity` leaves them out.
-- **A page whose code fails to load is blank, not the error page.** Seen in
-  the dev server (2026-12-01): an import of an icon that doesn't exist made
-  `import("../Pages/Portfolio")` reject, and the page stayed empty with no
-  error page and nothing in the console; the route's `lazy()` rejection
-  doesn't seem to reach its `errorElement`. The same may happen when a
-  chunk fails to download in production (a flaky network after an update).
 
 ## Display and accessibility
 
@@ -81,16 +77,9 @@ edit cell's plain format is intended.
   - `minimatch` 10: through `nodemon` (backend, its newest release still
     asks for 10) and `@typescript-eslint/typescript-estree` (frontend,
     pinned by `@eslint-react`); lint and the dev server only.
-  - `@mui/x-license-pro` (frontend): kept on purpose, see AGENTS.md
-    ("Staying on these versions" under DataGrid).
 
 ## Tests
 
-- **A frontend unit test depends on the machine's time zone.**
-  `activityDateTime.test.js` "a changed time is saved in the device's zone
-  with that date's offset" expects `-05:00` (Toronto) and fails on a UTC
-  machine (a cloud container, 2026-11-27). Fix: set `TZ` for Vitest
-  (`process.env.TZ` in its config, or `TZ=America/Toronto` in the script).
 - **"dragging the fill handle fills several columns down" sometimes stops a
   row short** (bulk edit, `interactions.spec.js`). In a cloud container
   (2026-12-02) it failed in 2 of 6 runs of the `interactions` project: the

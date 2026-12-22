@@ -3925,7 +3925,8 @@ test("an investment account's starting balance becomes a deposit", { tag: ["@por
   expect(await deposits(accountID)).toHaveLength(1);
   await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
   await expect(account).toHaveCount(0);
-  expect(await deposits(accountID)).toHaveLength(1);
+  // The Portfolio leaves out a deleted account's activities
+  expect(await deposits(accountID)).toHaveLength(0);
 
   // A restore ignores a starting balance sent with it
   const restored = await page.request.post("/api/portfolio/accounts", {
