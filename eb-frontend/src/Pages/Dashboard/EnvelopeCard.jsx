@@ -76,7 +76,11 @@ export function EnvelopeCard({ row }) {
         </Typography>
         <CoverButton row={row} showAmount />
       </Box>
-      <WhatsLeftBar row={row} sx={{ mt: 0.25 }} />
+      {/* Along the bottom of the whole card, as in the table (Dashboard.jsx) */}
+      <WhatsLeftBar
+        row={row}
+        sx={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
+      />
     </Box>
   );
 }

@@ -1,4 +1,4 @@
-import { LinearProgress } from "@mui/material";
+import { LinearProgress, alpha } from "@mui/material";
 import { shareLeft } from "./envelopeCardText";
 
 /**
@@ -16,7 +16,12 @@ export default function WhatsLeftBar({ row, sx }) {
       value={percent}
       color="success"
       aria-label={`${percent}% left`}
-      sx={{ height: 3, borderRadius: 2, ...sx }}
+      sx={{
+        height: 5,
+        // Paler than MUI's, so many full-width bars stay calm
+        bgcolor: (theme) => alpha(theme.palette.success.main, 0.2),
+        ...sx,
+      }}
     />
   );
 }

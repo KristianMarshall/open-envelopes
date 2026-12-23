@@ -400,12 +400,25 @@ test.describe("top bar and toolbars", () => {
   test("Settings' tables have the same width", { tag: "@settings" }, async ({ page }, testInfo) => {
     test.skip(deviceOf(testInfo).width < 1536, "the tables shrink with a narrower page");
     const widths = [];
+    const hidden = [];
     for (const name of ["settings-budget", "settings-accounts", "settings-vendors"]) {
       await openPage(page, PAGES.find((pageDef) => pageDef.name === name));
       widths.push(Math.round((await page.getByRole("grid").boundingBox()).width));
+      hidden.push(
+        await page.locator(".MuiDataGrid-virtualScroller").evaluate((element) => element.scrollWidth - element.clientWidth),
+      );
     }
-    // 830px less the table's 1px border on each side
-    expect(widths).toEqual([828, 828, 828]);
+    // 886px less the table's 1px border on each side
+    expect(widths).toEqual([884, 884, 884]);
+    expect(hidden, "columns past the table's edge, which it scrolls sideways to").toEqual([0, 0, 0]);
+  });
+
+  test("the Dashboard's Add button lines up with the month's buttons", { tag: "@dashboard" }, async ({ page }) => {
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
+    const month = await page.getByRole("button", { name: "Choose month" }).boundingBox();
+    const add = await page.getByRole("button", { name: "Add transaction" }).boundingBox();
+    expect(Math.abs(add.y - month.y)).toBeLessThan(1);
+    expect(Math.abs(add.y + add.height - (month.y + month.height))).toBeLessThan(1);
   });
 
   // With the pay above the table, To Allocate sticks under the top bar, so it
