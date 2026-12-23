@@ -10,6 +10,7 @@ const {
   transactionWrapper,
 } = require("../db");
 const { vendorIDsByName } = require("./Vendor.queries");
+const { keepBalances, followStartDate } = require("./StartingBalance.queries");
 const { syncLinked } = require("./PortfolioNetWorth.queries");
 const {
   pickColumns,
@@ -174,13 +175,20 @@ async function summarizeTransactions({ groupBy, ...filters }) {
     : rows;
 }
 
-/** The envelopes the transactions are in, read before a change moves them. */
-async function envelopesOf(ids) {
+/**
+ * The envelopes and accounts the transactions are in, read before a change
+ * moves them.
+ */
+async function placesOf(ids) {
   const rows = await querySql(
-    `SELECT DISTINCT categoryID FROM ${tableName} WHERE transactionID IN (?);`,
+    `SELECT DISTINCT categoryID, accountID FROM ${tableName}
+     WHERE transactionID IN (?);`,
     [ids]
   );
-  return rows.map((row) => row.categoryID);
+  return {
+    envelopes: rows.map((row) => row.categoryID),
+    accounts: rows.map((row) => row.accountID),
+  };
 }
 
 /**
@@ -202,15 +210,19 @@ async function syncFundedNetWorth(categoryIDs) {
   }
 }
 
-// A call given an outer `connection` isn't committed yet, so it doesn't sync
+// The three changes of one transaction below keep an account's balance when the
+// transaction is from before the balance was entered (see
+// StartingBalance.queries.js); their result's `corrections` says which
+// starting balances they corrected. A call given an outer `connection` is part
+// of a bigger change: it isn't committed yet, so it doesn't sync, and its
+// caller keeps the balances.
 async function createTransaction(transaction, triggeringSessionID, connection) {
-  const result = await tableInsert(
-    tableName,
-    transaction,
-    triggeringSessionID,
-    connection
-  );
-  if (!connection) await syncFundedNetWorth([transaction.categoryID]);
+  const insert = (connection) =>
+    tableInsert(tableName, transaction, triggeringSessionID, connection);
+  if (connection) return insert(connection);
+
+  const result = await inOneChange([transaction.accountID], insert);
+  await syncFundedNetWorth([transaction.categoryID]);
   return result;
 }
 
@@ -219,29 +231,41 @@ async function updateTransaction(transaction, triggeringSessionID, connection) {
     transaction?.transactionID,
     "Invalid transaction ID provided."
   );
-  const envelopes = connection ? [] : await envelopesOf([transactionID]);
-  const result = await tableUpdate(
-    tableName,
-    transaction,
-    "transactionID",
-    triggeringSessionID,
-    connection
-  );
-  if (!connection && transaction.categoryID)
-    envelopes.push(transaction.categoryID);
+  const { transactionDate, accountID, categoryID } = transaction;
+  const update = (connection) =>
+    tableUpdate(
+      tableName,
+      transaction,
+      "transactionID",
+      triggeringSessionID,
+      connection
+    );
+  if (connection) return update(connection);
+
+  const { envelopes, accounts } = await placesOf([transactionID]);
+  if (accountID) accounts.push(accountID);
+  const result = await inOneChange(accounts, update, async (connection) => {
+    if (transactionDate)
+      await followStartDate(transactionID, transactionDate, connection);
+  });
+  if (categoryID) envelopes.push(categoryID);
   await syncFundedNetWorth(envelopes);
   return result;
 }
 
 async function deleteTransaction(id, triggeringSessionID, connection) {
-  const envelopes = connection ? [] : await envelopesOf([id]);
-  const result = await tableDelete(
-    tableName,
-    "transactionID",
-    id,
-    triggeringSessionID,
-    connection
-  );
+  const remove = (connection) =>
+    tableDelete(
+      tableName,
+      "transactionID",
+      id,
+      triggeringSessionID,
+      connection
+    );
+  if (connection) return remove(connection);
+
+  const { envelopes, accounts } = await placesOf([id]);
+  const result = await inOneChange(accounts, remove);
   await syncFundedNetWorth(envelopes);
   return result;
 }
@@ -254,16 +278,66 @@ async function deleteTransaction(id, triggeringSessionID, connection) {
  * @param {string} triggeringSessionID
  */
 async function deleteTransactions(ids, triggeringSessionID) {
-  const envelopes = await envelopesOf(ids);
-  const result = await tableDeleteMany(
-    tableName,
-    "transactionID",
-    ids,
-    triggeringSessionID,
-    "Transaction not found."
+  const { envelopes, accounts } = await placesOf(ids);
+  const result = await inOneChange(accounts, (connection) =>
+    tableDeleteMany(
+      tableName,
+      "transactionID",
+      ids,
+      triggeringSessionID,
+      "Transaction not found.",
+      connection
+    )
   );
   await syncFundedNetWorth(envelopes);
   return result;
+}
+
+// Runs `change(connection)` in a database transaction that keeps the accounts'
+// balances, and adds the corrections to its result. `prepare(connection)` runs
+// first, for what mustn't correct anything.
+async function inOneChange(accountIDs, change, prepare) {
+  let result;
+  await transactionWrapper(async (connection) => {
+    await prepare?.(connection);
+    const corrections = await keepBalances(accountIDs, connection, async () => {
+      result = await change(connection);
+    });
+    result = { ...result, corrections };
+  });
+  return result;
+}
+
+/**
+ * Inserts checked transactions on a transactionWrapper's connection, giving
+ * each the vendor of its name in `vendorNames` ("" for none; a missing vendor
+ * is created).
+ *
+ * @returns {Promise<{ transactionIDs: number[], newVendors: string[] }>}
+ */
+async function insertTransactions(
+  transactions,
+  vendorNames,
+  triggeringSessionID,
+  connection
+) {
+  const { ids, newVendors } = await vendorIDsByName(
+    vendorNames.filter(Boolean),
+    triggeringSessionID,
+    connection
+  );
+  const transactionIDs = [];
+  for (const [index, transaction] of transactions.entries()) {
+    if (vendorNames[index])
+      transaction.vendorID = ids.get(vendorNames[index].toLowerCase());
+    const result = await createTransaction(
+      transaction,
+      triggeringSessionID,
+      connection
+    );
+    transactionIDs.push(result.insertId);
+  }
+  return { transactionIDs, newVendors };
 }
 
 const MAX_IMPORT = 100;
@@ -275,7 +349,8 @@ const MAX_IMPORT = 100;
  * case-insensitively, and a missing vendor is created.
  *
  * @param {Object[]} rows - 1 to 100 rows
- * @returns {Promise<{ transactionIDs: number[], newVendors: string[] }>}
+ * @returns {Promise<{ transactionIDs: number[], newVendors: string[],
+ *   corrections: object[] }>} `corrections` as from keepBalances
  */
 async function createTransactions(rows, triggeringSessionID) {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_IMPORT)
@@ -284,32 +359,27 @@ async function createTransactions(rows, triggeringSessionID) {
   const transactions = rows.map((row) => transactionFromBody(row, true));
   const names = rows.map((row) => row.vendorName?.trim() ?? "");
 
-  const transactionIDs = [];
-  let newVendors;
+  let result;
   await transactionWrapper(async (connection) => {
-    const vendors = await vendorIDsByName(
-      names.filter(Boolean),
-      triggeringSessionID,
-      connection
-    );
-    newVendors = vendors.newVendors;
-    for (const [index, transaction] of transactions.entries()) {
-      if (names[index])
-        transaction.vendorID = vendors.ids.get(names[index].toLowerCase());
-      const result = await createTransaction(
-        transaction,
+    const accountIDs = transactions.map((row) => row.accountID);
+    const corrections = await keepBalances(accountIDs, connection, async () => {
+      result = await insertTransactions(
+        transactions,
+        names,
         triggeringSessionID,
         connection
       );
-      transactionIDs.push(result.insertId);
-    }
+    });
+    result.corrections = corrections;
   });
   await syncFundedNetWorth(transactions.map((row) => row.categoryID));
-  return { transactionIDs, newVendors };
+  return result;
 }
 
 module.exports = {
   createTransactions,
+  insertTransactions,
+  syncFundedNetWorth,
   transactionFromBody,
   deleteTransactions,
   getTransactions,

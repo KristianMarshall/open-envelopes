@@ -185,11 +185,13 @@ function TableToolbar({
     >
       <ToolbarActionButton
         label="Settings"
+        tour="net-worth-items"
         Icon={Settings}
         onClick={openSettings}
       />
       <ToolbarActionButton
         label="Add entry"
+        tour="net-worth-add"
         Icon={Add}
         onClick={isListView ? onAddInDialog : addTransaction}
       />
@@ -616,6 +618,8 @@ export default function NetWorth() {
   const onAddInDialog = useCallback(() => setDialogRow(null), [setDialogRow]);
   const gridSlotProps = useMemo(
     () => ({
+      // The getting-started tours point at the table (tours.js)
+      root: { "data-tour": "net-worth-table" },
       toolbar: {
         addTransaction,
         openSettings,
@@ -671,6 +675,7 @@ export default function NetWorth() {
       >
         <Stack
           direction="row"
+          data-tour="net-worth-figures"
           sx={{
             flexWrap: { sm: "wrap" },
             columnGap: { xs: 2, sm: 4 },
@@ -735,48 +740,51 @@ export default function NetWorth() {
       >
         <Typography variant="body2">{explanation}</Typography>
       </Popover>
-      <ChartsDataProvider
-        dataset={dataset}
-        hiddenItems={hiddenItems}
-        height={isSmall ? smallChartHeight : chartHeight}
-        xAxis={xAxis}
-        yAxis={chartYAxis}
-        series={series}
-        brushConfig={{ enabled: true }}
-      >
-        <ChartsWrapper
-          legendDirection={isSmall ? "horizontal" : "vertical"}
-          legendPosition={
-            isSmall
-              ? { horizontal: "center", vertical: "bottom" }
-              : { horizontal: "end", vertical: "top" }
-          }
-          hideLegend={!legendSwitch}
+      {/* The getting-started tours point at the chart (tours.js) */}
+      <Box data-tour="net-worth-chart">
+        <ChartsDataProvider
+          dataset={dataset}
+          hiddenItems={hiddenItems}
+          height={isSmall ? smallChartHeight : chartHeight}
+          xAxis={xAxis}
+          yAxis={chartYAxis}
+          series={series}
+          brushConfig={{ enabled: true }}
         >
-          {/* hideLegend only changes the layout; the legend must also go */}
-          {legendSwitch && (
-            <ChartsLegend
-              direction={isSmall ? "horizontal" : "vertical"}
-              onItemClick={handleLegendItemClick}
-            />
-          )}
-          <ChartsSurface>
-            <BarPlot />
-            <LinePlot />
-            <MarkPlot />
-            <ChartsXAxis label="Month" position="bottom" axisId="months" />
-            <ChartsYAxis position="left" axisId="dollars" />
-            <ChartsTooltip trigger="item" />
-            <ChartsAxisHighlight x="band" />
-            <ChartsBrushOverlay />
-            <NetWorthBrush months={brushMonths} />
-            <ChartsReferenceLine
-              y={0}
-              lineStyle={{ stroke: theme.palette.grey[700] }}
-            />
-          </ChartsSurface>
-        </ChartsWrapper>
-      </ChartsDataProvider>
+          <ChartsWrapper
+            legendDirection={isSmall ? "horizontal" : "vertical"}
+            legendPosition={
+              isSmall
+                ? { horizontal: "center", vertical: "bottom" }
+                : { horizontal: "end", vertical: "top" }
+            }
+            hideLegend={!legendSwitch}
+          >
+            {/* hideLegend only changes the layout; the legend must also go */}
+            {legendSwitch && (
+              <ChartsLegend
+                direction={isSmall ? "horizontal" : "vertical"}
+                onItemClick={handleLegendItemClick}
+              />
+            )}
+            <ChartsSurface>
+              <BarPlot />
+              <LinePlot />
+              <MarkPlot />
+              <ChartsXAxis label="Month" position="bottom" axisId="months" />
+              <ChartsYAxis position="left" axisId="dollars" />
+              <ChartsTooltip trigger="item" />
+              <ChartsAxisHighlight x="band" />
+              <ChartsBrushOverlay />
+              <NetWorthBrush months={brushMonths} />
+              <ChartsReferenceLine
+                y={0}
+                lineStyle={{ stroke: theme.palette.grey[700] }}
+              />
+            </ChartsSurface>
+          </ChartsWrapper>
+        </ChartsDataProvider>
+      </Box>
       {!isSmall && (
         <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
           {explanation}

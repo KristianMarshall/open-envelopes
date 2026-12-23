@@ -44,6 +44,8 @@ export function BudgetCard({ row }) {
   });
   return (
     <Box
+      // The getting-started tour points at the first card (tours.js)
+      data-tour="card"
       sx={{
         width: "100%",
         height: "100%",

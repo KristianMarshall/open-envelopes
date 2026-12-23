@@ -11,11 +11,34 @@ Nothing open.
 Decided (2026-11-07): deleting an account with a balance takes it out of
 Available to Budget, after the "Account Has Balance" dialog warns about it
 (move or unbudget the money first); accounts aren't meant to carry debt, so a
-negative starting balance stays blocked (debts belong on Net Worth); the date
+negative starting balance stays blocked (debts belong on Net Worth), except
+one that a CSV import worked out (2026-12-22); the date
 edit cell's plain format is intended.
 
 ## Functional
 
+- **Settings > Display: a second colour choice right after the first can jump
+  back for a moment.** Each save reads the user's row again (`saveThemeChoices`
+  in `MainLayout.jsx`, since the tour); when the first save's answer arrives
+  after the second choice, the app shows the first colours until the second
+  save's answer comes. Nothing wrong is saved. The e2e test "picking a colour
+  tints the panels for a user who never chose, not for one who chose neutral"
+  fails on it now and then (1 of 12 runs, 2026-12-22): it picks "Tinted" while
+  the panels are still shown as tinted, so nothing is saved. Read from the
+  code and the failed run's screenshot, not yet proven by a fix.
+- **An account's kind can't change once it's saved.** A budget account and an
+  investment account live in different tables (transactions on one side, the
+  Portfolio's ledger on the other), so Settings > Accounts locks Investment
+  after the first save. Someone who forgets to tick it must delete the account
+  and add it again. Found in the user's test of the Portfolio set-up tour
+  (2026-12-08); round 3's tour points at Investment first and says how to undo
+  it. A real fix would move the account and its history between the tables.
+- **Escape within a moment of typing in a new grid row throws "No row with
+  id".** The grid's text editor applies typing about 200 ms late (MUI's
+  debounce); an Escape sooner removes the unsaved row first, and the late
+  value then looks for it ("MUI X: No row with id #-1 found"). Found by the
+  round-2 tour agent (2026-12-06) on a new envelope or account row; a person
+  would have to be very quick. Tests pause before Escape, as before Enter.
 - **A grid can log "No row with id" while a row is removed.** MUI X's
   `GridActionsCell` renders once more for a row that was just taken out
   (`MissingRowIdError` from `getRowParams`, logged with `console.error`).
@@ -91,3 +114,8 @@ edit cell's plain format is intended.
   stopped `interactions`; it passed four times alone and in the next full
   run. A grid on the page is measured for a moment while its box has no
   width; the cause isn't found yet. Watch for it under load.
+- **"more pending ones than fit have pages" logged a missing row once.**
+  MUI's actions cell (`GridActionsCell`) threw "No row with id #50 found"
+  while React was drawing the grid at the moment a row left it (2026-12-22,
+  a run with four browsers at once); React drew it again and the page was
+  right. It passed alone. Watch for it under load.

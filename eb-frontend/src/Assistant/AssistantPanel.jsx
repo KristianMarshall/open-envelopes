@@ -51,7 +51,7 @@ import {
 } from "ai";
 import { DateTime } from "luxon";
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useRevalidator } from "react-router";
+import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import {
   ChatBox,
   chatComposerClasses,
@@ -62,6 +62,7 @@ import {
 } from "#mui-x/chat";
 import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
+import { routeIds } from "../Routes/routes";
 import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import { apiUrl, fetchOrUnreachable, fetchWrapper, notifySignedOut, unreachableError } from "../utils/api";
 import { isUnreachableAnswer } from "../utils/unreachable";
@@ -302,9 +303,14 @@ export default function AssistantPanel({ open, onClose }) {
   const navigateRef = useRef(navigate);
   const revalidator = useRevalidator();
   const revalidatorRef = useRef(revalidator);
+  const { updates } = useRouteLoaderData(routeIds.main) ?? {};
+  const closeRef = useRef(onClose);
+  const updatesRef = useRef(updates);
   useEffect(() => {
     navigateRef.current = navigate;
     revalidatorRef.current = revalidator;
+    closeRef.current = onClose;
+    updatesRef.current = updates;
   });
   const chat = useChat({
     id: conversation.id,
@@ -321,6 +327,9 @@ export default function AssistantPanel({ open, onClose }) {
       runBrowserTool(toolCall.toolName, toolCall.input, {
         navigate: (path) => navigateRef.current(path),
         currentPage,
+        closeChat: () => screen.chatCovers && closeRef.current(),
+        updates: updatesRef.current,
+        revalidate: () => revalidatorRef.current.revalidate(),
       }).then(
         (output) => chatRef.current.addToolOutput({ ...answer, output }),
         (error) =>

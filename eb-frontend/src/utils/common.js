@@ -82,6 +82,12 @@ export const dataGridCurrency =(value) => {
   return currencyFormatter.format(value);
 };
 
+/** "$934.40 left", or "$6.88 over" for an overspent envelope */
+export const leftText = (balance) =>
+  balance < 0
+    ? `${formatMoney(-balance)} over`
+    : `${formatMoney(balance)} left`;
+
 export const getCurrencyColour = (value) => {
   switch (true) {
     case value > 0:

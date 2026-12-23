@@ -15,7 +15,7 @@ const allowedOrigins = process.env.CORS_ORIGIN.split(",").map((origin) =>
   origin.trim()
 );
 const rpID = process.env.WEBAUTHN_RP_ID || new URL(allowedOrigins[0]).hostname;
-const rpName = process.env.WEBAUTHN_RP_NAME || "Envelope Budget";
+const rpName = process.env.WEBAUTHN_RP_NAME || "Open Envelopes";
 
 // A ceremony's second request must come within this long of its first
 const PENDING_MS = 5 * 60 * 1000;

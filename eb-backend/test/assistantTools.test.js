@@ -78,6 +78,7 @@ test("inputs accept valid examples", () => {
       chart: { type: "column", dimensions: ["month"], values: ["spent"] },
     },
     read_screen: {},
+    start_tour: { tour: "accounts" },
     show_chart: {
       kind: "pie",
       labels: ["Groceries", "Rent"],
@@ -130,6 +131,7 @@ test("browser tools are read-only, so they never ask for approval", () => {
     "read_screen",
     "set_grid_view",
     "show_chart",
+    "start_tour",
   ]);
   for (const tool of browserTools) assert.equal(tool.readOnly, true, tool.name);
 });

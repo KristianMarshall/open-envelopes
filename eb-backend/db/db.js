@@ -6,7 +6,7 @@ const { sendEvent } = require("../Routes/Events.route");
 const { tablePrimaryKeys } = require("./constants");
 const ApiError = require("../utils/ApiError");
 
-const schemaVersion = 36;
+const schemaVersion = 39;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -448,6 +448,7 @@ async function tableDelete(
  * @param {number[]} ids - Validated IDs (see parseIdList in utils/common.js).
  * @param {string} triggeringSessionID
  * @param {string} notFoundMessage - The 400 message when an ID doesn't exist.
+ * @param {Object} [connection] - A connection of a transactionWrapper to run in, else it gets its own transaction.
  * @returns {Promise<{affectedRows: number}>}
  * @throws {ApiError} 400 when one of the rows doesn't exist
  */
@@ -456,10 +457,11 @@ async function tableDeleteMany(
   idColumnName,
   ids,
   triggeringSessionID,
-  notFoundMessage
+  notFoundMessage,
+  connection
 ) {
   let affectedRows = 0;
-  await transactionWrapper(async (connection) => {
+  const deleteAll = async (connection) => {
     for (const id of ids) {
       const result = await tableDelete(
         table,
@@ -471,7 +473,8 @@ async function tableDeleteMany(
       if (result.affectedRows === 0) throw new ApiError(400, notFoundMessage);
       affectedRows += result.affectedRows;
     }
-  });
+  };
+  await (connection ? deleteAll(connection) : transactionWrapper(deleteAll));
   return { affectedRows };
 }
 
