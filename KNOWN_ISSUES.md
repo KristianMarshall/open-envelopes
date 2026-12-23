@@ -78,19 +78,22 @@ edit cell's plain format is intended.
 
 ## Dependencies
 
-- **Dependabot alerts left open on purpose (2026-12-02, v2.38.3).** None
-  reaches the running app; dismiss them on GitHub as "vulnerable code not
-  used", and look again when the packages that pull them in release new
-  versions:
-  - `tar` 7 (about 20 alerts, backend and frontend): through `node-gyp` 13,
-    through `fsevents`, a macOS-only optional package never installed on
-    Linux or in the images. node-gyp's newest release still asks for tar 7;
-    forcing tar 8 with a resolution could break native builds.
+- **Dependabot alerts left on purpose (2026-12-23, v2.49.6; first list
+  2026-12-02).** None reaches the running app; dismiss them on GitHub, and
+  look again when the packages that pull them in release new versions:
+  - `koa` 3 (backend, no fixed version yet): through `oidc-provider`, the MCP
+    server's sign-in, so only with `MCP_ENABLED`. The alert is about apps
+    that allow or refuse by `ctx.hostname`; neither the app nor
+    `oidc-provider` does. Update it once a fix is out.
+  - `plist` 3 (store app): through `xcode`, when Expo generates the iPhone
+    project. The alert is in the binary parser, which 3.x doesn't have; the
+    fix is plist 5, outside `simple-plist`'s range.
+  - `minimatch` 10: through `nodemon` (backend, its newest release still
+    asks for 10), `@typescript-eslint/typescript-estree` (frontend, pinned
+    by `@eslint-react`) and `@expo/fingerprint` (store app); lint, the dev
+    server and Expo's build tools only.
   - `glob` 11 (frontend): through `workbox-build` 7.4, at build time only;
     the fix is glob 13, outside workbox's range.
-  - `minimatch` 10: through `nodemon` (backend, its newest release still
-    asks for 10) and `@typescript-eslint/typescript-estree` (frontend,
-    pinned by `@eslint-react`); lint and the dev server only.
 
 ## Tests
 
