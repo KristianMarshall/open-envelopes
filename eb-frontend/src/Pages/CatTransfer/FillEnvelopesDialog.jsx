@@ -22,7 +22,7 @@ function Line({ name, amount, color, bold = false }) {
 
 /**
  * Asks whether to fill the envelopes from a paycheque that was just added:
- * what each gets, the total, and what Available to Budget has after it.
+ * the total, what Available to Budget has after it, and what each gets.
  */
 export default function FillEnvelopesDialog({
   received,
@@ -46,16 +46,8 @@ export default function FillEnvelopesDialog({
       <Typography sx={{ textAlign: "center", color: "text.secondary" }}>
         {formatMoney(received)} received
       </Typography>
-      <Box component="ul" aria-label="Envelopes" sx={listSx}>
-        {envelopes.map((envelope) => (
-          <Line key={envelope.categoryID} {...envelope} />
-        ))}
-      </Box>
-      <Box
-        component="ul"
-        aria-label="Total"
-        sx={{ ...listSx, pt: 1, borderTop: 1, borderColor: "divider" }}
-      >
+      {/* Above the list, so it is in view however many envelopes there are */}
+      <Box component="ul" aria-label="Total" sx={listSx}>
         <Line name="Total" amount={total} bold />
         <Line
           name="Available to Budget after"
@@ -69,6 +61,15 @@ export default function FillEnvelopesDialog({
           anyway, or move money yourself from an envelope.
         </Alert>
       )}
+      <Box
+        component="ul"
+        aria-label="Envelopes"
+        sx={{ ...listSx, pt: 1, borderTop: 1, borderColor: "divider" }}
+      >
+        {envelopes.map((envelope) => (
+          <Line key={envelope.categoryID} {...envelope} />
+        ))}
+      </Box>
     </RowEditDialog>
   );
 }
