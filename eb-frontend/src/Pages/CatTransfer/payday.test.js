@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DateTime } from "luxon";
-import { fillPlan, receivedNow } from "./payday";
+import { fillPlan, isLikePay, moneyInNow, usualPay } from "./payday";
 
 beforeEach(() => vi.useFakeTimers({ now: new Date(2022, 11, 20) }));
 afterEach(() => vi.useRealTimers());
@@ -11,21 +11,63 @@ const paycheque = {
   transactionDate: "2022-12-20",
 };
 
-test("money into Available to Budget this month is a paycheque", () => {
-  expect(receivedNow([paycheque])).toBe(2100);
-  expect(receivedNow([{ ...paycheque, transactionDate: DateTime.now() }])).toBe(
-    2100,
-  );
-});
-
-test("other transactions aren't", () => {
+test("money into Available to Budget this month may be a paycheque", () => {
+  const typed = { ...paycheque, transactionDate: DateTime.now() };
   expect(
-    receivedNow([
+    moneyInNow([
+      paycheque,
+      typed,
       { ...paycheque, transactionAmt: -20 },
       { ...paycheque, categoryID: 5 },
       { ...paycheque, transactionDate: "2022-11-25" },
     ]),
-  ).toBe(0);
+  ).toEqual([paycheque, typed]);
+});
+
+const paid = (transactionDate, transactionAmt, transactionID = null) => ({
+  ...paycheque,
+  transactionDate,
+  transactionAmt,
+  transactionID,
+});
+
+test("gifts and one big month don't move the usual pay", () => {
+  const history = [
+    paid("2022-10-07", 2100),
+    paid("2022-10-21", 2050),
+    paid("2022-10-22", 40),
+    paid("2022-11-04", 9000),
+    paid("2022-12-02", 2150),
+    paid("2022-12-20", 50),
+  ];
+  expect(usualPay(history, [])).toBe(2150);
+});
+
+test("a first month with only a gift doesn't make it the usual pay", () => {
+  expect(usualPay([paid("2022-11-20", 50), paid("2022-12-02", 2100)], [])).toBe(
+    2100,
+  );
+});
+
+test("balances accounts started or ended with, and older money, aren't pay", () => {
+  const history = [
+    paid("2022-12-01", 17300, 1),
+    paid("2022-12-03", 800, 2),
+    paid("2022-06-30", 5000, 3),
+  ];
+  const accounts = [
+    { startTransactionID: 1, endTransactionID: null },
+    { startTransactionID: null, endTransactionID: 2 },
+  ];
+  expect(usualPay(history, accounts)).toBeNull();
+});
+
+test("like pay is half to double the usual one, or anything without a history", () => {
+  expect(isLikePay(1050, 2100)).toBe(true);
+  expect(isLikePay(4200, 2100)).toBe(true);
+  expect(isLikePay(1049, 2100)).toBe(false);
+  expect(isLikePay(4201, 2100)).toBe(false);
+  expect(isLikePay(50, null)).toBe(true);
 });
 
 test("the plan names the envelopes and says what is left after", () => {

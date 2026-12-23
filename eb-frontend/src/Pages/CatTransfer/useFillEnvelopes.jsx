@@ -10,7 +10,7 @@ import { fetchWrapper } from "../../utils/api";
 import { leftText } from "../../utils/common";
 import FillEnvelopesDialog from "./FillEnvelopesDialog";
 import { autoCatTrans, previewAutoCatTrans } from "./gotPaid";
-import { fillPlan, receivedNow } from "./payday";
+import { fillPlan, isLikePay, moneyInNow, usualPay } from "./payday";
 
 export default function useFillEnvelopes() {
   const revalidator = useRevalidator();
@@ -18,19 +18,31 @@ export default function useFillEnvelopes() {
   // What the dialog asks about; null = closed
   const [offer, setOffer] = useState(null);
 
-  const offerFill = async (transactions) => {
-    const received = receivedNow(transactions);
-    if (received === 0) return;
+  /**
+   * Asks once for these new transactions, when a paycheque is among them.
+   * `message` is the page's own snackbar about them, shown again after
+   * "Not now".
+   */
+  const offerFill = async (transactions, message = null) => {
+    const moneyIn = moneyInNow(transactions);
+    if (moneyIn.length === 0) return;
     try {
-      const [transfers, balances] = await Promise.all([
+      const [all, accounts, transfers, balances] = await Promise.all([
+        fetchWrapper({ url: "transaction" }),
+        fetchWrapper({ url: "account" }),
         previewAutoCatTrans(),
         fetchWrapper({ url: "category/balance" }),
       ]);
+      const usual = usualPay(all, accounts);
+      const received = moneyIn
+        .map((one) => one.transactionAmt)
+        .filter((amount) => isLikePay(amount, usual))
+        .reduce((sum, amount) => sum + amount, 0);
       // Nothing to ask when every envelope has its budget
-      if (transfers.length === 0) return;
-      // "Saved." would lie over the dialog, which says more
+      if (received === 0 || transfers.length === 0) return;
+      // The page's message would lie over the dialog, which says more
       setSnackbar(null);
-      setOffer({ received, ...fillPlan(transfers, balances) });
+      setOffer({ received, message, ...fillPlan(transfers, balances) });
     } catch (error) {
       // The paycheque is saved; Got Paid is still on Envelope Transfer
       setSnackbar({ children: error.message, severity: "error" });
@@ -52,14 +64,18 @@ export default function useFillEnvelopes() {
       severity: "success",
     });
     revalidator.revalidate();
+    // Closes here: the dialog's own close is "Not now"
+    setOffer(null);
+    return false;
+  };
+
+  const notNow = () => {
+    setOffer(null);
+    if (offer.message) setSnackbar(offer.message);
   };
 
   const fillDialog = offer && (
-    <FillEnvelopesDialog
-      {...offer}
-      onFill={fill}
-      onClose={() => setOffer(null)}
-    />
+    <FillEnvelopesDialog {...offer} onFill={fill} onClose={notNow} />
   );
   return { offerFill, fillDialog };
 }
