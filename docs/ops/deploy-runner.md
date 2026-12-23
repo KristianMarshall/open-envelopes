@@ -82,7 +82,12 @@ Run the `docker` commands in a TrueNAS shell (with `sudo`).
   runner. The image gives `runner` passwordless `sudo` inside the container,
   so `RUN_AS_ROOT: "false"` keeps jobs off root by default rather than
   isolating them; the container boundary is what protects TrueNAS.
-- The runner only runs workflows from this private repo. `deploy.yml` runs on
-  pushes to `dev` and `master` and on manual runs, never on pull requests.
+- The repository is public, and a pull request from a fork can bring its own
+  workflow that asks for this runner. So pull requests are limited to
+  collaborators (Settings > General > Features), and workflows from outside
+  contributors should need approval (Settings > Actions > General, "Require
+  approval for all external contributors"). Keep both while this runner
+  exists. `deploy.yml` itself runs on pushes to `dev` and `master` and on
+  manual runs, never on pull requests.
 - The image updates the runner software itself; update the image like any other
   app.
