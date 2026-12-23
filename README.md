@@ -13,7 +13,7 @@ assistant sends your questions, and the parts of the budget it needs to
 answer them, to the AI provider you choose (or to none, with a model on your
 own computer through Ollama); the Portfolio looks up prices on Yahoo Finance
 by stock symbol; and Tailscale, if you use it for a web address, passes your
-encrypted connection along without being able to read it. Once a day it
+encrypted connection along without being able to read it. Once an hour it
 also asks GitHub whether a newer version is out. Nothing about you or your
 budget is sent, and you can turn the check off in Settings > Display and updates.
 

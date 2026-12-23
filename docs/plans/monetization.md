@@ -60,9 +60,9 @@ so (bug reports and ideas welcome). When someone wants to contribute, turn
 on the free CLA Assistant bot first, so their code can be relicensed with
 the rest. A DCO sign-off alone wouldn't allow that.
 
-Still to do: a "Supporting the app" section in the README (the promise
-above, GitHub Sponsors or Ko-fi), and the "pull requests not accepted yet"
-line.
+The README has both since 2.49.1: "Supporting the app" (the promise above) and
+"Bug reports and ideas" (pull requests not accepted yet). Still to do: a link
+to pay, once there is one.
 
 ## Phase 2: a supporter licence and one yearly ask (1 to 2 days)
 
