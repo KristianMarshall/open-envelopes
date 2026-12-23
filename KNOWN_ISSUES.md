@@ -78,7 +78,7 @@ edit cell's plain format is intended.
 
 ## Dependencies
 
-- **Dependabot alerts left on purpose (2026-12-23, v2.49.5; first list
+- **Dependabot alerts left on purpose (2026-12-23, v2.49.6; first list
   2026-12-02).** None reaches the running app; dismiss them on GitHub, and
   look again when the packages that pull them in release new versions:
   - `koa` 3 (backend, no fixed version yet): through `oidc-provider`, the MCP

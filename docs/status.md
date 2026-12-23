@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-23 (v2.49.5). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-23 (v2.49.6). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (22 Dec 2026)
 
@@ -10,7 +10,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | --- | --- | --- | --- |
 | Hosting households at home | `release` (created from `dev` at 2.40.7) | What the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. No household yet; tested with stand-in images, not on the real server | Kristian sets up the households' MariaDB and a first test household ([notes](ops/hosting-households.md)) |
 | Tour, CSV import and the everyday-use changes (v2.43.0 to v2.49.2) | On `dev`: pull requests 344 to 350, and 2.49.2 | Tested on made-up data. `dev` before them is 2.42.2 (`455b76c`), which can still be released to prod alone | Kristian tries it all on the dev site, and re-records the screenshots on the developer's machine |
-| Dependency updates for the Dependabot alerts (v2.49.5) | `claude/project-thread-xoep58`, a pull request against `dev` | `vite`, `mysql2`, `hono`, `semver` and `tar` updated; the ones left are in [KNOWN_ISSUES](../KNOWN_ISSUES.md) | Merge it once Kristian says so |
+| Dependency updates for the Dependabot alerts (v2.49.6) | `claude/project-thread-xoep58`, a pull request against `dev` | `vite`, `mysql2`, `hono`, `semver` and `tar` updated; the ones left are in [KNOWN_ISSUES](../KNOWN_ISSUES.md) | Merge it once Kristian says so |
 | Marketing plan | `claude/project-thread-nx5de7`, `docs/plans/marketing.md`, no pull request (replaces `claude/friendly-johnson-rdd2om`) | Decided: self-hosters first, households and any store listing when hosting opens | Merge it into `dev` (docs only); its "First steps" lists the work, the CSV import first |
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.

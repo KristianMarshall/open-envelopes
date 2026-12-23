@@ -73,6 +73,9 @@ Run the `docker` commands in a TrueNAS shell (with `sudo`).
 
 ## Notes
 
+- Running Deploy again on a commit that is already deployed succeeds but
+  changes nothing: the webhook is accepted and the site keeps running (seen on
+  dev, 23 Dec 2026). To test a whole deploy, push a new commit.
 - If the runner is offline, deploy jobs wait in the queue (up to 24 hours) and
   start when it is back.
 - A deploy depends on DNS, the router's NAT loopback and SWAG. If SWAG is down,
