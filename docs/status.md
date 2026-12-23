@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-23 (v2.49.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-23 (v2.49.5). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (22 Dec 2026)
 
