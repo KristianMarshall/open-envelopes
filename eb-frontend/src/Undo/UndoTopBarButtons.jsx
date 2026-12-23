@@ -1,40 +1,18 @@
 // The top bar's Undo and Redo buttons and the keyboard shortcuts (Ctrl+Z,
 // Ctrl+Shift+Z, Ctrl+Y) for the app's one undo history (`undoStack.js`).
-// Mounted once, in the top bar. After a step it refreshes the loaders once and
-// says what happened in the snackbar; the page doesn't change.
+// Mounted once, in the top bar.
 import { Redo, Undo } from "@mui/icons-material";
 import { IconButton, Tooltip } from "@mui/material";
-import { use, useEffect, useRef, useSyncExternalStore } from "react";
-import { useRevalidator } from "react-router";
-import { StateContext } from "../Context";
-import { getState, redo, subscribe, undo } from "./undoStack";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { getState, subscribe } from "./undoStack";
+import usePerformUndo from "./usePerformUndo";
 
 export default function UndoTopBarButtons() {
   const { canUndo, canRedo, undoLabel, redoLabel } = useSyncExternalStore(
     subscribe,
     getState,
   );
-  const revalidator = useRevalidator();
-  const { setSnackbar } = use(StateContext);
-
-  const perform = async (direction) => {
-    const result = await (direction === "undo" ? undo() : redo());
-    if (!result) return;
-    if (result.ok) {
-      revalidator.revalidate();
-      setSnackbar({
-        children: `${direction === "undo" ? "Undid" : "Redid"}: ${result.label}`,
-        severity: "success",
-      });
-    } else {
-      setSnackbar({
-        children: `Couldn't ${direction} ${result.label}: ${result.message}${
-          result.dropped ? " (removed from the history)" : ""
-        }`,
-        severity: "error",
-      });
-    }
-  };
+  const perform = usePerformUndo();
 
   // The listener is added once and calls the latest `perform`
   const performRef = useRef(perform);

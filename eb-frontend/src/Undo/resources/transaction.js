@@ -4,17 +4,25 @@
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import {
+  AT_END,
   defineUndoResource,
   editRows,
+  hideRemovedRows,
   removeRows,
   restoreRows,
+  showAddedRows,
 } from "../undoResources";
 
 const toISODate = (date) =>
   date instanceof DateTime ? date.toISODate() : date;
 
-/** Saves a row: a POST for a new one (`newRow`), else a PATCH. */
-export async function saveTransactionRow(updatedRow) {
+/**
+ * Saves a row: a POST for a new one (`newRow`), else a PATCH.
+ * `onCorrected(corrections)` hears which starting balances the server
+ * corrected, for a transaction from before its account's balance was entered.
+ */
+export async function saveTransactionRow(updatedRow, onCorrected) {
+  let corrections;
   //newRow true = newly created row. newRow false = existing row but updated
   if (updatedRow.newRow) {
     const response = await fetchWrapper({
@@ -33,8 +41,9 @@ export async function saveTransactionRow(updatedRow) {
 
     updatedRow.newRow = false;
     updatedRow.transactionID = response.insertId;
+    corrections = response.corrections;
   } else {
-    await fetchWrapper({
+    ({ corrections } = await fetchWrapper({
       method: "PATCH",
       url: "transaction",
       body: {
@@ -46,8 +55,9 @@ export async function saveTransactionRow(updatedRow) {
         newRow: undefined,
         gridRowID: undefined,
       },
-    });
+    }));
   }
+  if (corrections?.length) onCorrected?.(corrections);
 
   return updatedRow;
 }
@@ -83,6 +93,27 @@ export const deleteTransactions = (rows) =>
     body: { ids: rows.map((row) => row.transactionID) },
   });
 
+/**
+ * Imports a CSV file's transactions (`body` from Import/reviewImport.js), shows
+ * them in the open grid and returns the undo step's data: `{ body, result }`,
+ * the request and the server's answer.
+ */
+export async function importTransactions(body) {
+  const result = await fetchWrapper({
+    method: "POST",
+    url: "transaction/import",
+    body,
+  });
+  await showAddedRows(
+    "transaction",
+    result.transactions.map((row) => ({
+      row: { ...row, newRow: false }, // the tint of a row just added
+      index: AT_END,
+    })),
+  );
+  return { body, result };
+}
+
 defineUndoResource("transaction", {
   idField: "transactionID",
   ignoreFields: ["newRow", "skipRowEqualCheck", "gridRowID", "id"],
@@ -92,6 +123,41 @@ defineUndoResource("transaction", {
   removeMany: deleteTransactions,
   labels: { one: "transaction", many: "transactions" },
   kinds: {
+    // A CSV import: its transactions, the transfers that cover history and the
+    // starting balance, which the server adds and takes back together
+    import: {
+      describe: ({ result }) =>
+        result.transactions.length === 1
+          ? "import 1 transaction"
+          : `import ${result.transactions.length} transactions`,
+      undo: async (_resource, { body, result }) => {
+        await fetchWrapper({
+          method: "DELETE",
+          url: "transaction/import",
+          body: {
+            accountID: body.accountID,
+            transactionIDs: result.transactions.map((row) => row.transactionID),
+            transferIDs: result.transferIDs,
+            startTransactionID: result.startTransactionID,
+            postedIDs: result.postedIDs,
+          },
+        });
+        hideRemovedRows("transaction", result.transactions);
+      },
+      // The same transactions come back under their old IDs
+      redo: async (_resource, data) => {
+        const { result } = await importTransactions({
+          ...data.body,
+          rows: data.result.transactions,
+        });
+        data.result = result;
+      },
+      touches: ({ result }) =>
+        result.transactions.map((row) => ({
+          table: "transaction",
+          id: row.transactionID,
+        })),
+    },
     // Split: the original with its amount halved (`edit`) and the new row
     // (`create`), each an entry as in the row kinds. All or nothing.
     split: {

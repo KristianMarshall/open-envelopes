@@ -13,6 +13,7 @@
 //   "set up my budget"       -> calls read_setup_guide, then "Let's set up your budget."
 //   "where am i"             -> says the page and layout of the page line
 //                               ("You're on transactions, beside the page.")
+//   "show me how to add an account" -> calls start_tour (accounts), then the browser tools' "Here it is."
 //   "what's on screen"       -> calls read_screen, then says how many rows came back
 //   "how does got paid work" -> calls read_user_guide, then "The user guide explains it: ..."
 //   "search the web for <text>" -> with the web_search tool: a search the
@@ -84,7 +85,7 @@ const callChunks = (calls) => [
 ];
 const toolChunks = (toolName, input = {}) => callChunks([[toolName, input]]);
 
-const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart"];
+const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart", "start_tour"];
 
 // A web search as Anthropic's streams it: the provider runs it, so its call,
 // result (the page text encrypted) and the sources come in one step
@@ -181,6 +182,8 @@ const script = (prompt, tools = []) => {
   if (csvFiles > 0) return textChunks(`I see ${csvFiles} file(s).`);
   if (/boom/i.test(text)) throw new Error("mock model failure");
   if (/set up my budget/i.test(text)) return toolChunks("read_setup_guide");
+  if (/show me how to add an? account/i.test(text))
+    return toolChunks("start_tour", { tour: "accounts" });
   if (/what'?s on (my |the )?screen/i.test(text)) return toolChunks("read_screen");
   if (/where am i/i.test(text)) return textChunks(whereFrom(pageText));
   if (/how does got paid work/i.test(text)) return toolChunks("read_user_guide");

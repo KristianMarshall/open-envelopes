@@ -66,7 +66,9 @@ async function startEditingShopRow(page) {
 
 async function chooseOption(page, scope, field, option) {
   await scope.getByRole("combobox", { name: field }).fill(option.slice(0, 4));
-  await page.getByRole("option", { name: option, exact: true }).click();
+  // An envelope in the transaction form also says what it has left
+  const name = option.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await page.getByRole("option", { name: new RegExp(`^${name}( ?\\$\\S+ (left|over))?$`) }).click();
 }
 
 // Clicks Undo or Redo (or presses the shortcut) and waits for the API call it makes
@@ -92,7 +94,9 @@ test("editing a transaction's memo saves it", { tag: "@transactions" }, async ({
   await expect(transaction).toContainText("Weekly shop and snacks");
 });
 
-test.describe("a save that can't reach the server", { tag: ["@transactions", "@layout"] }, () => {
+// Only @transactions: it edits the row the test above renamed, so it needs
+// that test to have run (TEST_TAGS=@layout alone would skip it)
+test.describe("a save that can't reach the server", { tag: "@transactions" }, () => {
   // Chromium logs the aborted request as a console error
   test.use({ allowedProblems: /Failed to load resource/ });
 
@@ -427,14 +431,22 @@ test("hovering a pending row shades it and keeps its orange, in either position"
   await expect(pending).toHaveClass(/\bstripe\b/);
   await expectHoverShades();
 
-  // A new row goes on top (green), which makes the pending row the second
-  await page.getByRole("button", { name: "add row" }).click();
-  const added = page.locator(".MuiDataGrid-row--editing");
-  await expect(added).toHaveClass(/\btint-success\b/);
-  expect((await layers(added)).tint).toBe("rgba(46, 125, 50, 0.2)");
+  // The last of four, oldest first, so not striped
+  await page.getByRole("textbox", { name: "Search transactions" }).fill("Lakeside");
+  await expect(page.getByText(/of 4$/)).toBeVisible();
+  await page.getByRole("columnheader", { name: "Date" }).click();
+  await expect(page.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "ascending");
   await expect(pending).not.toHaveClass(/\bstripe\b/);
   await expectHoverShades();
 
+  // A new row is green, over an opaque background: the table scrolls under it
+  await page.getByRole("button", { name: "add row" }).click();
+  const added = page.locator(".MuiDataGrid-row--editing");
+  await expect(added).toHaveClass(/\btint-success\b/);
+  expect(await layers(added)).toMatchObject({
+    tint: "rgb(255, 255, 255)",
+    shade: expect.stringContaining("rgba(46, 125, 50, 0.2)"),
+  });
   await page.keyboard.press("Escape");
   await expect(added).toHaveCount(0);
 });
@@ -763,7 +775,7 @@ test("adding a transaction updates account and envelope balances", { tag: "@tran
   // Amounts accept formulas (fast-formula-parser); the tooltip previews the result
   await newRow.getByRole("textbox", { name: "Amount" }).click();
   await page.keyboard.type("=-20-5.5");
-  await expect(page.getByRole("tooltip")).toHaveText("-$25.50");
+  await expect(page.getByRole("tooltip")).toHaveText("-$25.50 spent");
   // Without an envelope and an account the row isn't saved, and both cells
   // are outlined in red
   const posts = [];
@@ -892,7 +904,8 @@ test("undoing an added transaction deletes it and redoing creates it again", { t
   const created = waitForApi(page, "POST", "transaction");
   await saveRowByClickingAway(page);
   await created;
-  await expect(page.getByText(/of 36$/)).toBeVisible();
+  // The footer counts the table's own rows, not the ones held at its top
+  await expect(page.getByText("Just added · 1")).toBeVisible();
   const added = page.getByRole("row", { name: /Undo me/ });
   await expect(added).toHaveCount(1);
 
@@ -900,7 +913,6 @@ test("undoing an added transaction deletes it and redoing creates it again", { t
   await expect(page.getByText(/of 35$/)).toBeVisible();
   await expect(added).toHaveCount(0);
   await undoRedo(page, "Redo", "POST");
-  await expect(page.getByText(/of 36$/)).toBeVisible();
   await expect(added).toHaveCount(1);
   await page.reload();
   await expect(page.getByText(/of 36$/)).toBeVisible();
@@ -1114,30 +1126,6 @@ test.describe("deleting selected transactions", { tag: "@transactions" }, () => 
     const visible = await dataRows(page).count();
     expect(visible).toBeLessThan(34);
     await expect(deleteSelected(page, visible)).toBeVisible();
-  });
-
-  test("an unsaved new row in the selection is just dropped", async ({ page }) => {
-    await openTransactions(page, 34);
-    await page.getByRole("button", { name: "add row" }).click();
-    await expect(page.getByText(/of 35$/)).toBeVisible();
-    // The new row is first; select it and two saved rows
-    const rows = dataRows(page);
-    await rows.nth(0).getByRole("checkbox", { name: "Select row" }).check();
-    const ids = [];
-    for (const i of [1, 2]) {
-      ids.push(Number(await rows.nth(i).getAttribute("data-id")));
-      await rows.nth(i).getByRole("checkbox", { name: "Select row" }).check();
-    }
-    await deleteSelected(page, 3).click();
-    const request = deleteRequest(page);
-    await confirmDelete(page);
-    expect((await request).postDataJSON()).toEqual({ ids });
-    await expect(page.getByText(/of 32$/)).toBeVisible();
-
-    // Undo brings back the two saved rows only
-    await undoRedo(page, "Undo", "POST");
-    await expect(page.getByText(/of 34$/)).toBeVisible();
-    for (const id of ids) await expect(byId(page, id)).toHaveCount(1);
   });
 
   test("Delete and Backspace on a cell open the dialog for the selection", async ({ page }) => {
@@ -1645,21 +1633,15 @@ test.describe("bulk editing with the fill handle and paste", { tag: "@transactio
       await expect(undoButton(page)).toBeDisabled();
     });
 
-    test("a new row that isn't saved yet is skipped, with a message", async ({ page }) => {
+    test("a paste onto a row held at the top of the table is refused with a message", async ({ page }) => {
       await openTransactions(page, 34);
       const patches = onPatches(page);
-      await page.getByRole("button", { name: "add row" }).click();
-      await expect(page.getByText(/of 35$/)).toBeVisible();
-      const [newRow, second] = await rowIds(page);
-      expect(newRow).toBeLessThanOrEqual(0);
-      // The new row stays in edit mode (Escape would remove it)
-      await selectRange(page, second, newRow, "transactionMemo");
-      await paste(page, "for all");
-      await expect(alertOf(page)).toContainText("not saved");
-      await page.waitForTimeout(300);
-      expect(patches.map((p) => p.transactionID)).toEqual([second]);
-      await stepRecorded(page);
-      await undoRedo(page, "Undo");
+      await page.getByRole("button", { name: /1 pending/ }).click();
+      await expect(page.getByText(/of 33$/)).toBeVisible();
+      await cell(page, 31, "transactionMemo").click();
+      await paste(page, "pasted at the top");
+      await expect(alertOf(page)).toContainText("doesn't take a paste");
+      expect(patches).toEqual([]);
     });
 
     test("checked rows don't take a paste: it is refused with a message", async ({ page }) => {
@@ -3106,6 +3088,40 @@ test.describe("Net Worth settings undo and redo", { tag: "@net-worth" }, () => {
   });
 });
 
+// Settings > Net Worth is the Net Worth page's settings dialog as a section
+// (one component, NetWorthItems): an item added in one shows in the other.
+test.describe("Net Worth items in Settings", { tag: ["@settings", "@net-worth"] }, () => {
+  test("an item added in Settings shows in the Net Worth dialog and is deleted there", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: /^Net Worth/ }).click();
+    await expect(page.getByRole("heading", { name: "Net Worth", level: 2, exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/net-worth$/);
+    const item = (root, name) => root.getByRole("group", { name, exact: true });
+    await expect(item(page, "Home")).toBeVisible();
+
+    await page.getByRole("textbox", { name: "New name" }).fill("Sunroom");
+    const added = waitForApi(page, "POST", "networth/category");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await added;
+    await expect(item(page, "Sunroom")).toBeVisible();
+
+    await openNetWorth(page);
+    await toolbarButton(page, "Settings").click();
+    const dialog = page.getByRole("dialog", { name: "Net worth settings" });
+    await expect(item(dialog, "Sunroom")).toBeVisible();
+    await dialog.getByRole("button", { name: "Delete Sunroom" }).click();
+    const deleted = waitForApi(page, "DELETE", "networth/category");
+    await page.getByRole("dialog", { name: "Delete Sunroom?" }).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect(item(dialog, "Sunroom")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close" }).click();
+
+    await page.goto("/settings/net-worth");
+    await expect(item(page, "Home")).toBeVisible();
+    await expect(item(page, "Sunroom")).toHaveCount(0);
+  });
+});
+
 // The portfolio's ledger and its Net Worth link, through the API: a new
 // account with a CAD deposit, a USD buy and a partial sale of the seeded
 // AAPL (security 2), linked to a new Net Worth item. Each test builds on the
@@ -3925,7 +3941,8 @@ test("an investment account's starting balance becomes a deposit", { tag: ["@por
   expect(await deposits(accountID)).toHaveLength(1);
   await undoRedo(page, "Redo", "DELETE", "portfolio/accounts");
   await expect(account).toHaveCount(0);
-  expect(await deposits(accountID)).toHaveLength(1);
+  // The Portfolio leaves out a deleted account's activities
+  expect(await deposits(accountID)).toHaveLength(0);
 
   // A restore ignores a starting balance sent with it
   const restored = await page.request.post("/api/portfolio/accounts", {
@@ -5200,6 +5217,41 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     // the refusal), so Available to Budget is always first from the API
   });
 
+  // Typing the pay, then opening Frequency, saves the pay (the field loses
+  // the focus). The fields used to be rebuilt when that save came back, which
+  // closed the list just opened.
+  test("the Frequency list stays open while the pay saves", async ({ page }) => {
+    await openBudgetConfig(page);
+    const pay = page.getByLabel("Avg Paycheque");
+    await expect(pay).toHaveValue("2100");
+
+    // Hold the save until the list is open, as a slow network would
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/category", async (route) => {
+      if (route.request().method() === "PATCH") await held;
+      await route.continue();
+    });
+    await pay.fill("2200");
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.getByRole("combobox", { name: "Frequency" }).click();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    const reloaded = waitForApi(page, "GET", "category");
+    release();
+    await saved;
+    await reloaded;
+    // The page renders the reloaded pay a moment after its answer
+    await page.waitForTimeout(500);
+    await expect(list).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await page.unroute("**/api/category");
+    await pay.fill("2100");
+    await saveByClickingAway(page);
+    await expect(pay).toHaveValue("2100");
+  });
+
   test("undo and redo cover every field of an edited envelope", async ({ page }) => {
     await openBudgetConfig(page);
     const before = await envelope(page, 4);
@@ -6049,7 +6101,8 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await card(page, 27).tap();
     const dialog = editDialog(page);
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("-161.12");
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("161.12");
+    await expect(dialog.getByRole("button", { name: "Spent" })).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
     await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
     await expect(dialog.getByRole("combobox", { name: "Vendor" })).toHaveValue("FreshMart");
@@ -6065,7 +6118,7 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog.getByRole("spinbutton", { name: "Day" })).toHaveText("18");
     // Amounts take formulas, with the result as a hint
     await dialog.getByRole("textbox", { name: "Amount" }).fill("=-161.12-10");
-    await expect(dialog.getByText("-$171.12")).toBeVisible();
+    await expect(dialog.getByText("$171.12", { exact: true })).toBeVisible();
     await chooseOption(page, dialog, "Envelope", "Dining Out");
     await chooseOption(page, dialog, "Account", "Cash");
     await chooseOption(page, dialog, "Vendor", "Lakeside Bistro");
@@ -6273,7 +6326,8 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Enter an amount that is not 0")).toBeVisible();
     await expect(dialog.getByText("Pick an envelope")).toBeVisible();
-    await expect(dialog.getByText("Pick an account")).toBeVisible();
+    // The account is the last one used
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
 
     // A 0, a broken formula and plain text are no amount either
     for (const text of ["0", "=1+", "abc"]) {
@@ -6285,14 +6339,14 @@ test.describe("Transactions list view on a phone", { tag: "@transactions" }, () 
     await expect(dialog.getByText("Enter an amount that is not 0")).toBeHidden();
     await chooseOption(page, dialog, "Envelope", "Dining Out");
     await expect(dialog.getByText("Pick an envelope")).toBeHidden();
-    await dialog.getByRole("button", { name: "Save" }).tap();
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("Pick an account")).toBeVisible();
     expect(writes).toEqual([]);
 
-    // The sign button flips the amount's sign
-    await dialog.getByRole("button", { name: "Flip sign" }).tap();
+    // The amount has no sign: what happened says it, and a typed minus is spent
     await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("5");
+    await dialog.getByRole("button", { name: "Received" }).tap();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("-6");
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("6");
+    await expect(dialog.getByRole("button", { name: "Spent" })).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "Cancel" }).tap();
     await expect(dialog).toBeHidden();
     expect(writes).toEqual([]);
@@ -6503,8 +6557,18 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
   // envelope, so the tests read its balance instead of the seed's
   const balanceOf = async (card) => {
     await expect(card).toContainText("$");
-    const [amount] = (await card.textContent()).match(/-?\$[\d,]+\.\d\d/);
-    return Number(amount.replace(/[$,]/g, ""));
+    const [, amount, side] = (await card.textContent()).match(/\$([\d,]+\.\d\d)( over)?/);
+    return Number(amount.replace(/,/g, "")) * (side ? -1 : 1);
+  };
+  // An envelope's own dialog, and its Edit
+  const envelopeDialog = (page, name) => page.getByRole("dialog", { name, exact: true });
+  const openEdit = async (page, name) => {
+    await cardNamed(page, name).tap();
+    await envelopeDialog(page, name).getByRole("button", { name: "Edit" }).tap();
+  };
+  const close = async (page, name) => {
+    await envelopeDialog(page, name).getByRole("button", { name: "Close" }).tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   const money = (value) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
@@ -6513,7 +6577,9 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
     const balance = money(await balanceOf(groceries));
-    await expect(groceries).toContainText(/Spent \$300\.00 · Budgeted \$[\d,]+\.\d\d of \$450\.00/);
+    await expect(groceries).toContainText(`${balance} left`);
+    await expect(groceries).toContainText("Spent $300.00 this month");
+    await expect(groceries.getByRole("progressbar", { name: /^\d+% left$/ })).toBeVisible();
     // The group's balance (Got Paid earlier fills the seed's -$640.00)
     await expect(cardNamed(page, "Housing")).toContainText(/-?\$[\d,]+\.\d\d/);
     await expect(cardNamed(page, "Available to Budget")).toContainText("Income $2,100.00");
@@ -6525,10 +6591,9 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
 
     // Edit: the budget saves and the card follows
     const original = await apiEnvelope(page, "Groceries");
-    await groceries.tap();
+    await openEdit(page, "Groceries");
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
     await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Groceries");
-    await expect(editDialog).toContainText(balance);
     // An envelope with a balance can't be deleted
     await expect(editDialog.getByRole("button", { name: "Delete envelope" })).toHaveCount(0);
     await editDialog.getByRole("textbox", { name: "Budget" }).fill("=400+100");
@@ -6536,7 +6601,8 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await editDialog.getByRole("button", { name: "Save" }).tap();
     await saved;
     await expect(editDialog).toBeHidden();
-    await expect(groceries).toContainText("of $500.00");
+    await expect(envelopeDialog(page, "Groceries")).toContainText("of its $500.00 budget moved in");
+    await close(page, "Groceries");
     expect((await apiEnvelope(page, "Groceries")).categoryBudget).toBe(500);
     await page.request.patch("/api/category", { data: { categoryID: original.categoryID, categoryBudget: original.categoryBudget } });
 
@@ -6555,17 +6621,19 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await created;
     await expect(addDialog).toBeHidden();
     const gifts = cardNamed(page, "Phone Gifts");
-    await expect(gifts).toContainText("of $25.00");
+    await expect(gifts).toContainText("Nothing spent this month");
     expect(await apiEnvelope(page, "Phone Gifts")).toMatchObject({ categoryBudget: 25, catGroupID: 4 });
 
     // Delete: offered for an envelope with no balance
     // The cards can still move as the refreshed rows arrive, and a tap then
     // opens a neighbour: close it and tap again
     await expect(async () => {
-      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      const other = page.getByRole("dialog").getByRole("button", { name: "Close" });
+      if (await other.isVisible()) await other.tap();
       await gifts.tap();
-      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Phone Gifts", { timeout: 1000 });
+      await expect(envelopeDialog(page, "Phone Gifts")).toBeVisible({ timeout: 1000 });
     }).toPass();
+    await envelopeDialog(page, "Phone Gifts").getByRole("button", { name: "Edit" }).tap();
     const deleted = waitForApi(page, "DELETE", "category");
     await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
     await deleted;
@@ -6573,18 +6641,16 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     expect(await apiEnvelope(page, "Phone Gifts")).toBeUndefined();
   });
 
-  test("Move money here opens the transfer dialog for the envelope and saves it", async ({ page }) => {
+  test("Move money opens the transfer dialog for the envelope and saves it", async ({ page }) => {
     test.slow();
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
     const before = await balanceOf(groceries);
     await groceries.tap();
-    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
-    await editDialog.getByRole("button", { name: "Move money here" }).tap();
+    await envelopeDialog(page, "Groceries").getByRole("button", { name: "Move money" }).tap();
 
     // To is this envelope, From is Available to Budget; a full envelope has no amount
-    const transferDialog = page.getByRole("dialog", { name: "Add transfer" });
-    await expect(editDialog).toBeHidden();
+    const transferDialog = page.getByRole("dialog", { name: "Move money" });
     await expect(transferDialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Groceries");
     await expect(transferDialog.getByRole("combobox", { name: "From envelope" })).toHaveValue("Available to Budget");
     await expect(transferDialog.getByRole("textbox", { name: "Amount" })).toHaveValue("");
@@ -6597,7 +6663,9 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const { insertId } = await (await created).json();
     await expect(transferDialog).toBeHidden();
 
-    // The Dashboard's balances follow
+    // The envelope's balance follows, and the Dashboard's
+    await expect(envelopeDialog(page, "Groceries")).toContainText(`${money(before + 40)} left`);
+    await close(page, "Groceries");
     await expect(groceries).toContainText(money(before + 40));
     const transfer = (await (await page.request.get("/api/envelope-transfer")).json()).find((row) => row.catTranID === insertId);
     expect(transfer).toMatchObject({ catTranDate: "2022-12-20", catTranAmt: 40, fromCategoryID: 1 });
@@ -6614,22 +6682,19 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
     const alert = page.getByRole("alert");
 
-    await groceries.tap();
+    await openEdit(page, "Groceries");
     await editDialog.getByRole("textbox", { name: "Budget" }).fill("500");
     const saved = waitForApi(page, "PATCH", "category");
     await editDialog.getByRole("button", { name: "Save" }).tap();
     await saved;
-    await expect(groceries).toContainText("of $500.00");
+    await close(page, "Groceries");
 
     await undoRedo(page, "Undo", "PATCH", "category");
     await expect(alert).toHaveText("Undid: edit envelope");
     expect(await apiEnvelope(page, "Groceries")).toEqual(original);
-    await expect(groceries).toContainText("of $450.00");
     await undoRedo(page, "Redo", "PATCH", "category");
     await expect(alert).toHaveText("Redid: edit envelope");
-    await expect(groceries).toContainText("of $500.00");
     await undoRedo(page, "Undo", "PATCH", "category");
-    await expect(groceries).toContainText("of $450.00");
 
     // An added envelope, then deleted: undo brings it back under its ID
     await page.getByRole("button", { name: "Add envelope" }).tap();
@@ -6643,10 +6708,12 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     const scratch = cardNamed(page, "Scratch Envelope");
     await expect(scratch).toHaveCount(1);
     await expect(async () => {
-      if (await editDialog.isVisible()) await editDialog.getByRole("button", { name: "Cancel" }).tap();
+      const other = page.getByRole("dialog").getByRole("button", { name: "Close" });
+      if (await other.isVisible()) await other.tap();
       await scratch.tap();
-      await expect(editDialog.getByRole("textbox", { name: "Name" })).toHaveValue("Scratch Envelope", { timeout: 1000 });
+      await expect(envelopeDialog(page, "Scratch Envelope")).toBeVisible({ timeout: 1000 });
     }).toPass();
+    await envelopeDialog(page, "Scratch Envelope").getByRole("button", { name: "Edit" }).tap();
     const deleted = waitForApi(page, "DELETE", "category");
     await editDialog.getByRole("button", { name: "Delete envelope" }).tap();
     await deleted;
@@ -6663,18 +6730,97 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await expect(scratch).toHaveCount(0);
   });
 
-  test("Move money here is undone and redone from the top bar", async ({ page }) => {
+  test("a tapped envelope opens with its transactions, takes a purchase, and back closes one dialog at a time", async ({ page }) => {
+    await page.goto("/");
+    await cardNamed(page, "Groceries").tap();
+    const dialog = envelopeDialog(page, "Groceries");
+    await expect(dialog).toContainText(/\$[\d,]+\.\d\d left/);
+    await expect(dialog).toContainText("Spent $300.00 this month");
+    const items = dialog.getByRole("list", { name: "Transactions" }).getByRole("listitem");
+    await expect(items).toHaveCount(2);
+    await expect(items.first()).toContainText("FreshMart");
+    await expect(items.first()).toContainText("Dec 17 · Holiday baking");
+    await expect(items.first()).toContainText("-$161.12");
+
+    // The purchase starts with this envelope, and the list has it once saved
+    await dialog.getByRole("button", { name: "Add purchase" }).tap();
+    const form = page.getByRole("dialog", { name: "Add transaction" });
+    await expect(form.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
+    await form.getByRole("textbox", { name: "Amount" }).fill("12.34");
+    await form.getByRole("textbox", { name: "Memo" }).fill("Corner shop");
+    const created = waitForApi(page, "POST", "transaction");
+    await form.getByRole("button", { name: "Save" }).tap();
+    const { insertId } = await (await created).json();
+    await expect(form).toBeHidden();
+    await expect(items).toHaveCount(3);
+    await expect(items.first()).toContainText("Corner shop");
+    await expect(dialog).toContainText("Spent $312.34 this month");
+
+    // The phone's back button closes the dialog on top, then the envelope
+    await dialog.getByRole("button", { name: "Edit" }).tap();
+    const editDialog = page.getByRole("dialog", { name: "Edit envelope" });
+    await expect(editDialog).toBeVisible();
+    await page.waitForTimeout(200);
+    await page.goBack();
+    await expect(editDialog).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await page.goBack();
+    await expect(dialog).toBeHidden();
+    await expect(cardNamed(page, "Groceries")).toBeVisible();
+
+    await page.request.delete("/api/transaction", { data: { id: insertId } });
+  });
+
+  test("an overspent envelope says how much it is over, and Cover moves that in", async ({ page }) => {
+    // Overspend Dining Out by exactly 6.88
+    const [, envelopes] = await getJson(page, "dashboard?endDate=2022-12-20");
+    const { Balance, categoryID } = envelopes.find((row) => row.Envelope === "Dining Out");
+    const response = await page.request.post("/api/transaction", {
+      data: { transactionDate: "2022-12-20", transactionAmt: -(Balance + 6.88).toFixed(2), categoryID, accountID: 1 },
+    });
+    const { insertId } = await response.json();
+    await page.goto("/");
+    const dining = cardNamed(page, "Dining Out");
+    await expect(dining).toContainText("$6.88 over");
+    await expect(dining.getByRole("progressbar")).toHaveCount(0);
+
+    // Last month isn't covered from here: a move is dated today
+    await page.getByRole("button", { name: "Previous month" }).tap();
+    await expect(dining).toContainText("in November 2022");
+    await expect(page.getByRole("button", { name: /^Cover/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Next month" }).tap();
+
+    await page.getByRole("button", { name: "Cover $6.88 in Dining Out" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Move money" });
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("6.88");
+    await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Dining Out");
+    await expect(dialog.getByText(/^\$[\d,.]+ left$/).first()).toBeVisible();
+    const created = waitForApi(page, "POST", "envelope-transfer");
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    const transfer = await (await created).json();
+    await expect(page.getByRole("alert")).toHaveText("Moved $6.88. Dining Out has $0.00 left.");
+    await expect(dining).toContainText("$0.00 left");
+    await expect(dining.getByRole("button", { name: /^Cover/ })).toHaveCount(0);
+
+    // Leave the data as it was
+    await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
+    await page.request.delete("/api/transaction", { data: { id: insertId } });
+  });
+
+  test("Move money is undone and redone from the top bar", async ({ page }) => {
     test.slow();
     await page.goto("/");
     const groceries = cardNamed(page, "Groceries");
     const before = await balanceOf(groceries);
     await groceries.tap();
-    await page.getByRole("dialog", { name: "Edit envelope" }).getByRole("button", { name: "Move money here" }).tap();
-    const transferDialog = page.getByRole("dialog", { name: "Add transfer" });
+    await envelopeDialog(page, "Groceries").getByRole("button", { name: "Move money" }).tap();
+    const transferDialog = page.getByRole("dialog", { name: "Move money" });
     await transferDialog.getByRole("textbox", { name: "Amount" }).fill("40");
     const created = waitForApi(page, "POST", "envelope-transfer");
     await transferDialog.getByRole("button", { name: "Save" }).tap();
     const { insertId } = await (await created).json();
+    await expect(transferDialog).toBeHidden();
+    await close(page, "Groceries");
     await expect(groceries).toContainText(money(before + 40));
     const transfers = async () => (await getJson(page, "envelope-transfer")).filter((row) => row.catTranID === insertId);
 
@@ -6691,6 +6837,38 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
     expect(await transfers()).toHaveLength(0);
   });
+});
+
+// The Dashboard's table has the same bar and Cover button as the cards
+test("the Dashboard table shows what is left, and covers an overspent envelope", { tag: "@dashboard" }, async ({ page }) => {
+  const [, envelopes] = await getJson(page, "dashboard?endDate=2022-12-20");
+  const dining = envelopes.find((row) => row.Envelope === "Dining Out");
+  const response = await page.request.post("/api/transaction", {
+    data: { transactionDate: "2022-12-20", transactionAmt: -(dining.Balance + 20).toFixed(2), categoryID: dining.categoryID, accountID: 1 },
+  });
+  const { insertId } = await response.json();
+  await page.goto("/");
+  const row = (name) => page.getByRole("row").filter({ has: page.getByRole("gridcell", { name }) });
+  await expect(row("Groceries").getByRole("progressbar", { name: /% left$/ })).toBeVisible();
+  await expect(row("Dining Out")).toContainText("-$20.00");
+  await page.getByRole("button", { name: "Cover $20.00 in Dining Out" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move money" });
+  await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("20");
+  const created = waitForApi(page, "POST", "envelope-transfer");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const transfer = await (await created).json();
+  await expect(page.getByRole("alert")).toHaveText("Moved $20.00. Dining Out has $0.00 left.");
+
+  // Its name opens it here too, in a window over the table
+  await page.getByRole("button", { name: "Dining Out", exact: true }).click();
+  const envelope = page.getByRole("dialog", { name: "Dining Out" });
+  await expect(envelope).toContainText("$0.00 left");
+  await envelope.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit envelope" }).getByRole("textbox", { name: "Name" })).toHaveValue("Dining Out");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await envelope.getByRole("button", { name: "Close" }).click();
+  await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
+  await page.request.delete("/api/transaction", { data: { id: insertId } });
 });
 
 // The Net Worth entries' list view below 600px: item and amount cards, edited
@@ -6967,7 +7145,7 @@ test("an invite link adds a member, a reset link replaces their passkey and remo
   try {
     await laptop.page.goto(inviteUrl);
     await expect(laptop.page.getByRole("heading", { name: "Join the household's budget" })).toBeVisible();
-    await expect(laptop.page.getByText(`invited you. Create a passkey for ${SAM}`)).toBeVisible();
+    await expect(laptop.page.getByText(`invited you. Make your own account as ${SAM}`)).toBeVisible();
     // The token left the address bar
     await expect(laptop.page).toHaveURL(/\/link$/);
     await laptop.page.getByRole("button", { name: "Create passkey" }).click();
@@ -7124,7 +7302,6 @@ test("an MCP client connects through the consent page and is revoked in Settings
   await expect(page.getByText("Test MCP client wants to read and change your budget")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
-  callbackServer.close();
   const returned = new URL(page.url()).searchParams;
   expect(returned.get("state")).toBe(store.state);
   await transport.finishAuth(returned);
@@ -7143,6 +7320,9 @@ test("an MCP client connects through the consent page and is revoked in Settings
 
   // Connected apps lists it; Revoke removes it
   await page.goto("/settings/connected-apps");
+  // Closed only once the page has left it: a browser may still ask it for
+  // /favicon.ico, and a refused request is a console error
+  callbackServer.close();
   await expect(page.getByText("Test MCP client")).toBeVisible();
   await expect(page.getByText("Reads and changes the budget.")).toBeVisible();
   const revoked = page.waitForResponse((response) => response.request().method() === "DELETE" && response.ok());
@@ -7182,8 +7362,12 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   await expect(page.getByText(/It can still fetch the newest market prices/)).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(`${redirectUrl}?**`);
+  const callbackParams = new URL(page.url()).searchParams;
+  // Closed only once the page has left it: a browser may still ask it for
+  // /favicon.ico, and a refused request is a console error
+  await page.goto("/settings/connected-apps");
   callbackServer.close();
-  await transport.finishAuth(new URL(page.url()).searchParams);
+  await transport.finishAuth(callbackParams);
 
   // Its token carries budget:read, not budget:write
   expect(jwtScopes(store.tokens.access_token)).toContain("budget:read");
@@ -7850,6 +8034,25 @@ test("the assistant opens a page and sets its table's filter", { tag: "@assistan
   await expect(page.getByRole("gridcell", { name: "September rent" })).toHaveCount(0);
 });
 
+// start_tour: the tour runs on the page, the panel stays (beside the page) or,
+// on a phone, closes. Tours run without animation (see pages.spec.js).
+test("the assistant starts a tour, which Escape ends", { tag: "@assistant" }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  await page.goto("/settings/vendors");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("textbox").fill("show me how to add an account");
+  await panel.getByRole("textbox").press("Enter");
+
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.locator(".driver-active-element")).toHaveAttribute("data-tour", "menu-settings");
+  await expect(panel.getByText("Here it is.")).toBeVisible();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".driver-popover")).toHaveCount(0);
+});
+
 test("the Set up my budget suggestion makes the assistant read the setup guide", { tag: "@assistant" }, async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Assistant" });
   await page.goto("/settings/vendors");
@@ -8064,6 +8267,21 @@ test.describe("the assistant on a phone", { tag: "@assistant" }, () => {
     await expect(panel.getByText("That did not work.")).toBeVisible();
     await panel.getByRole("button", { name: "Close assistant" }).tap();
     await expect(page.getByRole("region", { name: "Chart" })).toBeHidden();
+  });
+
+  test("starts a tour and closes the chat", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/transactions");
+    await expect(page.locator('[role="row"][data-id="31"]')).toBeVisible();
+    await page.getByRole("button", { name: "Open assistant" }).tap();
+    const panel = page.getByRole("dialog", { name: "Assistant" });
+    await panel.getByRole("textbox").fill("show me how to add an account");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel).toBeHidden();
+    await expect(page.locator(".driver-popover")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".driver-popover")).toHaveCount(0);
+    await expect(panel).toBeHidden();
   });
 
   test("says the chat covers the page", async ({ page }) => {
@@ -8644,7 +8862,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
 
   await page.goto("/settings/display");
   const colours = page.getByRole("region", { name: "Colours" });
-  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect(colours.getByRole("button", { name: "Reset colours" })).toBeDisabled();
 
   let save = saved();
@@ -8653,9 +8871,7 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
 
-  save = saved();
-  await choose("Side panels", "Tinted with the accent");
-  expect((await save).ok()).toBe(true);
+  // Picking an accent also tinted the panels (this user never chose them)
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
   // From the account, not this browser's copy
@@ -8664,34 +8880,94 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
 
-  // A custom colour too light to read on white is refused, a darker one used
-  const custom = colours.getByLabel("Custom colour");
-  await custom.fill("#ffeb3b");
-  await expect(colours.getByText(/too light/)).toBeVisible();
-  await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
+  // The sliders make a colour of their own, saved as the colour the app uses
   save = saved();
-  await custom.fill("#8e24aa");
+  await colours.getByRole("slider", { name: "Hue" }).press("Home");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
-  await expect(colours.getByText(/^In use\./)).toBeVisible();
+  const [{ userThemeAccent: own }] = await getJson(page, "user");
+  expect(own).toMatch(/^#[0-9a-f]{6}$/);
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(own.slice(start, start + 2), 16));
+  await expect.poll(() => background(topBar)).toBe(`rgba(${red}, ${green}, ${blue}, 0.75)`);
 
-  // The dark scheme's top bar: grey, or the accent when chosen
+  // The dark scheme's top bar is the accent too, until the user picks grey
   await choose("Theme", "Dark");
-  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
+  await expect.poll(() => background(topBar)).toBe(`rgba(${red}, ${green}, ${blue}, 0.75)`);
   save = saved();
-  await choose("Top bar in dark mode", "Accent");
+  await choose("Top bar in dark mode", "Grey");
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(142, 36, 170, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
 
   save = saved();
   await colours.getByRole("button", { name: "Reset colours" }).click();
   expect((await save).ok()).toBe(true);
-  await expect.poll(() => background(topBar)).toBe("rgba(33, 33, 33, 0.75)");
   await choose("Theme", "System");
-  await expect.poll(() => background(topBar)).toBe("rgba(25, 118, 210, 0.75)");
+  await expect.poll(() => background(topBar)).toBe("rgba(46, 125, 50, 0.75)");
   await expect.poll(() => background(sidebar)).toBe("rgb(245, 246, 248)");
   const [user] = await getJson(page, "user");
   expect(user).toMatchObject({ userThemeAccent: null, userThemePanels: null, userThemeTopBar: null });
+});
+
+// The colour picker: sliders, a light colour adjusted instead of refused, and
+// the panels and dark top bar tinted only for a user who never chose them
+test.describe("colour picker", { tag: "@settings" }, () => {
+  const saved = (page) =>
+    page.waitForResponse((response) => response.url().endsWith("/api/user/theme") && response.request().method() === "PATCH");
+  const sidebarColour = (page) =>
+    page.locator(".MuiDrawer-docked > .MuiDrawer-paper").first().evaluate((element) => getComputedStyle(element).backgroundColor);
+  const reset = async (page) => {
+    const save = saved(page);
+    await page.getByRole("region", { name: "Colours" }).getByRole("button", { name: "Reset colours" }).click();
+    await save;
+  };
+
+  test("a light colour is adjusted, not refused, and the adjusted colour is saved", async ({ page }) => {
+    await page.goto("/settings/display");
+    const colours = page.getByRole("region", { name: "Colours" });
+    // Yellow (hue 60) at the lightest depth
+    const hue = colours.getByRole("slider", { name: "Hue" });
+    await hue.press("Home");
+    for (let step = 0; step < 6; step++) await hue.press("Shift+ArrowRight");
+    const save = saved(page);
+    await colours.getByRole("slider", { name: "Depth, from light to dark" }).press("Home");
+    expect((await save).ok()).toBe(true);
+    await expect(colours.getByText("Adjusted a little so text stays readable.")).toBeVisible();
+    const [user] = await getJson(page, "user");
+    // Darkened, not the light yellow the sliders were on, with its hue kept (red above green, blue lowest)
+    expect(user.userThemeAccent).toMatch(/^#[0-9a-f]{6}$/);
+    const [red, green, blue] = [1, 3, 5].map((start) => parseInt(user.userThemeAccent.slice(start, start + 2), 16));
+    expect(red).toBeLessThan(0xe0);
+    expect(blue).toBeLessThan(green);
+    await reset(page);
+  });
+
+  test("picking a colour tints the panels for a user who never chose, not for one who chose neutral", async ({ page }) => {
+    await page.goto("/settings/display");
+    const colours = page.getByRole("region", { name: "Colours" });
+    await expect.poll(() => sidebarColour(page)).toBe("rgb(245, 246, 248)");
+    let save = saved(page);
+    await colours.getByRole("button", { name: "Indigo" }).click();
+    expect((await save).ok()).toBe(true);
+    let [user] = await getJson(page, "user");
+    expect(user).toMatchObject({ userThemeAccent: "indigo", userThemePanels: "tinted", userThemeTopBar: "accent" });
+    await expect.poll(() => sidebarColour(page)).not.toBe("rgb(245, 246, 248)");
+    await reset(page);
+
+    // Neutral chosen on purpose is kept
+    save = saved(page);
+    await page.getByRole("combobox", { name: "Side panels" }).click();
+    await page.getByRole("option", { name: "Tinted with the accent" }).click();
+    await save;
+    save = saved(page);
+    await page.getByRole("combobox", { name: "Side panels" }).click();
+    await page.getByRole("option", { name: "Neutral" }).click();
+    await save;
+    save = saved(page);
+    await colours.getByRole("button", { name: "Red" }).click();
+    await save;
+    [user] = await getJson(page, "user");
+    expect(user).toMatchObject({ userThemeAccent: "red", userThemePanels: "neutral", userThemeTopBar: "accent" });
+    await reset(page);
+  });
 });
 
 test("Settings shows what the updater and the backups reported: updates in Display, backups in Backups", { tag: "@settings" }, async ({ page }) => {
@@ -8987,4 +9263,534 @@ test("names with an emoji are saved and shown as typed", { tag: "@getting-starte
     await rename("category", { categoryID: 5, categoryName: envelope.categoryName });
     await rename("account", { accountID: 3, accountName: account.accountName });
   }
+});
+
+test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
+  const NAME = "Import Chequing";
+  let accountID;
+  const csv = (name, lines) => ({ name, mimeType: "text/csv", buffer: Buffer.from(lines.join("\n")) });
+  // Date, description, money out, money in, balance; newest first
+  const NOVEMBER = "11/20/2022,FRESHMART #12 DOWNTOWN,50.00,,1000.00";
+  const FIRST = csv("first.csv", [
+    "12/17/2022,PAYROLL,,520.00,1490.00",
+    "12/17/2022,CORNER KIOSK #22,10.00,,970.00",
+    "12/16/2022,CORNER KIOSK #7,20.00,,980.00",
+    NOVEMBER,
+  ]);
+  const SECOND = csv("second.csv", [
+    "12/19/2022,CORNER KIOSK #3,5.00,,1485.00",
+    "12/17/2022,PAYROLL,,520.00,1490.00",
+    "12/17/2022,CORNER KIOSK #22,10.00,,970.00",
+  ]);
+  const openImport = async (page, file) => {
+    await page.getByLabel("CSV file to import").setInputFiles(file);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const balances = async (page) => {
+    const [accounts, transactions, transfers] = await Promise.all(
+      ["account", "transaction", "envelope-transfer"].map((url) => getJson(page, url)),
+    );
+    const cents = (value) => Math.round(value * 100) / 100;
+    const own = transactions.filter((row) => row.accountID === accountID);
+    const groceries = [
+      ...transactions.filter((row) => row.categoryID === 5).map((row) => row.transactionAmt),
+      ...transfers.filter((row) => row.toCategoryID === 5).map((row) => row.catTranAmt),
+      ...transfers.filter((row) => row.fromCategoryID === 5).map((row) => -row.catTranAmt),
+    ];
+    const { startTransactionID } = accounts.find((row) => row.accountID === accountID);
+    return {
+      count: own.length,
+      account: cents(own.reduce((sum, row) => sum + row.transactionAmt, 0)),
+      start: own.find((row) => row.transactionID === startTransactionID).transactionAmt,
+      groceries: cents(groceries.reduce((sum, amount) => sum + amount, 0)),
+    };
+  };
+
+  test("the first file asks for its account and new places, and undoes in one step", async ({ page }) => {
+    const created = await page.request.post("/api/account", {
+      data: { accountName: NAME, accountHidden: 0, startingBalance: 1000, startingDate: "2022-12-15" },
+    });
+    expect(created.ok()).toBe(true);
+    accountID = (await created.json()).insertId;
+    const before = await balances(page);
+    expect(before).toMatchObject({ count: 1, account: 1000, start: 1000 });
+
+    await page.goto("/transactions");
+    const dialog = await openImport(page, FIRST);
+    await expect(dialog.getByText("4 transactions", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: NAME }).click();
+    await expect(dialog.getByText("$1,490.00", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Matches your bank’s file")).toBeVisible();
+    await expect(dialog.getByText(/1 is history: it happened before Dec 15/)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Choose 1 more envelope" })).toBeDisabled();
+    // One choice for both visits
+    await dialog.getByRole("button", { name: "CORNER KIOSK: more envelopes" }).click();
+    await page.getByRole("menuitem", { name: "Dining Out" }).click();
+    const saved = waitForApi(page, "POST", "transaction/import");
+    await dialog.getByRole("button", { name: "Add 4 transactions" }).click();
+    await saved;
+    await expect(dialog).toBeHidden();
+
+    // November is history: neither balance moves for it
+    const after = await balances(page);
+    expect(after).toEqual({ count: 5, account: 1490, start: 1050, groceries: before.groceries });
+
+    const undone = waitForApi(page, "DELETE", "transaction/import");
+    await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
+    await undone;
+    await expect(page.getByRole("alert")).toContainText("Undid: import 4 transactions");
+    expect(await balances(page)).toEqual(before);
+    await undoRedo(page, "Redo", "POST", "transaction/import");
+    expect(await balances(page)).toEqual(after);
+  });
+
+  test("the next file goes straight to its account, without what is there", async ({ page }) => {
+    await page.goto("/transactions");
+    await expect(page.getByRole("button", { name: "import CSV" })).toBeVisible();
+    // Dropped on the page this time
+    const dataTransfer = await page.evaluateHandle((text) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([text], "second.csv", { type: "text/csv" }));
+      return transfer;
+    }, SECOND.buffer.toString());
+    await page.dispatchEvent("body", "dragover", { dataTransfer });
+    await expect(page.getByText("Drop to import")).toBeVisible();
+    await page.dispatchEvent("body", "drop", { dataTransfer });
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveText(NAME);
+    await expect(dialog.getByText("2 are already here, so they are left out.")).toBeVisible();
+    await expect(dialog.getByText("Matches your bank’s file")).toBeVisible();
+    // The kiosk went to Dining Out last time
+    await dialog.getByRole("button", { name: "See every transaction" }).click();
+    await expect(dialog.getByRole("button", { name: "Dining Out" })).toBeVisible();
+    const saved = waitForApi(page, "POST", "transaction/import");
+    await dialog.getByRole("button", { name: "Add 1 transaction" }).click();
+    await saved;
+    expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+  });
+
+  test("deleting an old transaction by hand says the starting balance changed", async ({ page }) => {
+    await page.goto("/transactions");
+    // The starting balance moved to that day too
+    const old = row(page, "Sun, Nov 20, 2022").filter({ hasText: "-$50.00" });
+    await old.getByRole("button", { name: "more" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      `${NAME}'s starting balance went down by $50.00, so its balance today stays the same`,
+    );
+    expect(await balances(page)).toMatchObject({ count: 5, account: 1485, start: 1000 });
+    await undoRedo(page, "Undo", "POST");
+    expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+  });
+});
+
+// Just added and pending transactions are held at the top of the table
+// (Pages/Transactions/useTopRows.js), whatever its page, sort or search is.
+test.describe("the top of the Transactions table", { tag: "@transactions" }, () => {
+  // Pinned rows are outside the table's own rows
+  const topRows = (page) => page.locator(".MuiDataGrid-pinnedRows--top [role=row]");
+  const topRow = (page, id) => page.locator(`.MuiDataGrid-pinnedRows--top [role="row"][data-id="${id}"]`);
+  const tableRow = (page, id) => page.locator(`.MuiDataGrid-virtualScrollerRenderZone [role="row"][data-id="${id}"]`);
+  const pendingLine = (page) => page.getByRole("button", { name: /\d+ pending/ });
+  const stored = async (page) => (await page.request.get("/api/transaction")).json();
+  const open = async (page) => {
+    await page.goto("/transactions");
+    await expect(page.getByRole("button", { name: "add row" })).toBeVisible();
+    await expect(tableRow(page, 31)).toBeVisible();
+  };
+  // Made over the API: a transaction for one test, removed after it
+  const made = [];
+  const make = async (page, values) => {
+    const response = await page.request.post("/api/transaction", {
+      data: { transactionAmt: -20, categoryID: 6, accountID: 1, vendorID: 2, transactionPending: 0, ...values },
+    });
+    const { insertId } = await response.json();
+    made.push(insertId);
+    return insertId;
+  };
+  test.afterEach(async ({ page }) => {
+    for (const row of await stored(page))
+      if (made.includes(row.transactionID) || row.transactionMemo === "Top row")
+        await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+    made.length = 0;
+  });
+
+  // Fills in the row being added, dated long before the page's own rows
+  const fillNewRow = async (page) => {
+    const editing = page.locator(".MuiDataGrid-row--editing");
+    await expect(editing).toHaveCount(1);
+    await expect(editing).toBeInViewport();
+    const field = (name) => editing.locator(`[data-field="${name}"]`);
+    await field("transactionAmt").getByRole("textbox").fill("-12.34");
+    await field("categoryID").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Dining Out", exact: true }).click();
+    await field("accountID").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Chequing", exact: true }).click();
+    await field("transactionMemo").getByRole("textbox").fill("Top row");
+    const day = field("transactionDate").getByRole("spinbutton", { name: "Day" });
+    await day.click();
+    await page.keyboard.type("02");
+    const saved = waitForApi(page, "POST", "transaction");
+    await page.waitForTimeout(500); // the text editor debounces input
+    await page.keyboard.press("Enter");
+    await saved;
+  };
+
+  test("a new transaction stays at the top on another page, sorted or searching, until Done", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Go to next page" }).click();
+    await page.getByRole("columnheader", { name: "Amount" }).click();
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("rent");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "add row" }).click();
+    await fillNewRow(page);
+    await expect(page.getByText("Just added · 1")).toBeVisible();
+    await expect(topRows(page)).toHaveCount(1);
+    await expect(topRows(page)).toContainText("Dec 02, 2022");
+    await expect(topRows(page)).toContainText("-$12.34");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Clear transaction search" }).click();
+    await page.getByRole("button", { name: "Reset view" }).click();
+    await expect(topRows(page)).toHaveCount(1);
+    await page.getByRole("button", { name: "Done with just added" }).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(page.getByText("Just added")).toHaveCount(0);
+    // Its own place: below Dec 3's shop, above Dec 1's rent
+    const placed = page.locator(".MuiDataGrid-virtualScrollerRenderZone [role=row]").filter({ hasText: "Top row" });
+    await expect(placed).toHaveCount(1);
+    const dates = await page
+      .locator('.MuiDataGrid-virtualScrollerRenderZone [role=row] [data-field="transactionDate"]')
+      .allTextContents();
+    const index = dates.findIndex((date) => date.includes("Dec 02,"));
+    expect(dates[index - 1]).toContain("Dec 03,");
+    expect(dates[index + 1]).toContain("Dec 01,");
+  });
+
+  test("undo and redo take a just added transaction away and bring it back to the top", async ({ page }) => {
+    await open(page);
+    const before = (await stored(page)).length;
+    await page.getByRole("button", { name: "add row" }).click();
+    await fillNewRow(page);
+    await expect(topRows(page)).toHaveCount(1);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(topRows(page)).toHaveCount(0);
+    expect(await stored(page)).toHaveLength(before);
+    await undoRedo(page, "Redo", "POST");
+    await expect(topRows(page)).toHaveCount(1);
+    await expect(topRows(page)).toContainText("Top row");
+
+    // Deleting it from the top, and back
+    await topRows(page).getByRole("button", { name: "more" }).click();
+    const deleted = waitForApi(page, "DELETE", "transaction");
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await deleted;
+    await expect(topRows(page)).toHaveCount(0);
+    await undoRedo(page, "Undo", "POST");
+    await expect(topRows(page)).toHaveCount(1);
+  });
+
+  test("Escape removes a new row from the top while a search is on", async ({ page }) => {
+    await open(page);
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("rent");
+    await page.getByRole("button", { name: "add row" }).click();
+    await expect(topRows(page)).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(page.getByText("Just added")).toHaveCount(0);
+  });
+
+  test("the pending line opens the oldest first, and clearing one puts it back in its place", async ({ page }) => {
+    await open(page);
+    const old = await make(page, { transactionDate: "2022-11-20", transactionPending: 1 });
+    await expect(pendingLine(page)).toHaveText("2 pending · -$62.18 · oldest 30 days");
+    await expect(pendingLine(page)).toHaveAttribute("aria-expanded", "false");
+    // Folded, a pending row is where its date puts it
+    await expect(tableRow(page, 31)).toBeVisible();
+
+    await pendingLine(page).click();
+    await expect(pendingLine(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(topRows(page)).toHaveCount(2);
+    await expect(topRows(page).first()).toHaveAttribute("data-id", String(old));
+    await expect(tableRow(page, 31)).toHaveCount(0);
+
+    const cleared = waitForApi(page, "PATCH", "transaction");
+    await topRow(page, old).getByRole("button", { name: "Mark cleared" }).click();
+    await cleared;
+    await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
+    await expect(topRows(page)).toHaveCount(1);
+    expect((await stored(page)).find((row) => row.transactionID === old).transactionPending).toBe(0);
+
+    await undoRedo(page, "Undo");
+    await expect(topRow(page, old)).toBeVisible();
+
+    // A search is answered by the table alone
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("Pending card");
+    await expect(tableRow(page, 31)).toBeVisible();
+    await expect(topRows(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear transaction search" }).click();
+    await expect(topRows(page)).toHaveCount(2);
+
+    await pendingLine(page).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(tableRow(page, 31)).toBeVisible();
+  });
+
+  test("another session's edit and delete reach a row at the top", async ({ page }) => {
+    await open(page);
+    const old = await make(page, { transactionDate: "2022-12-10", transactionPending: 1 });
+    await pendingLine(page).click();
+    await expect(topRow(page, old)).toContainText("-$20.00");
+    await page.request.patch("/api/transaction", {
+      data: { ...(await stored(page)).find((row) => row.transactionID === old), transactionAmt: -21 },
+    });
+    await expect(topRow(page, old)).toContainText("-$21.00");
+    await page.request.delete("/api/transaction", { data: { id: old } });
+    await expect(topRow(page, old)).toHaveCount(0);
+    await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
+  });
+
+  test("more pending ones than fit have pages, and none is hidden", async ({ page }) => {
+    await open(page);
+    for (let day = 1; day <= 6; day++)
+      await make(page, { transactionDate: `2022-12-0${day}`, transactionPending: 1 });
+    await expect(pendingLine(page)).toContainText("7 pending");
+    await pendingLine(page).click();
+    await expect(page.getByText("1–5 of 7")).toBeVisible();
+    await expect(topRows(page)).toHaveCount(5);
+    // The newest isn't on this page of the section, so it is in the table
+    await expect(tableRow(page, 31)).toBeVisible();
+    await page.getByRole("button", { name: "Next pending" }).click();
+    await expect(page.getByText("6–7 of 7")).toBeVisible();
+    await expect(topRow(page, 31)).toBeVisible();
+    await expect(tableRow(page, 31)).toHaveCount(0);
+  });
+
+  test("grouping the table puts the rows at the top back, so its groups are whole", async ({ page }) => {
+    await open(page);
+    await pendingLine(page).click();
+    await expect(topRow(page, 31)).toBeVisible();
+    await page.getByRole("columnheader", { name: "Envelope" }).hover();
+    await page.getByRole("columnheader", { name: "Envelope" }).getByRole("button", { name: /menu/i }).click();
+    await page.getByRole("menuitem", { name: "Group by Envelope" }).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(pendingLine(page)).toHaveCount(0);
+    const count = (await stored(page)).filter((row) => row.categoryID === 6).length;
+    await expect(page.getByText(`Dining Out (${count})`)).toBeVisible();
+    await page.getByRole("button", { name: "Reset view" }).click();
+    await expect(topRow(page, 31)).toBeVisible();
+  });
+
+  test.describe("on a phone", () => {
+    const { DEVICES } = require("../support/devices.cjs");
+    const cover = DEVICES.find((device) => device.name === "cover");
+    test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+    test("a new transaction is the first card, and a pending card is marked cleared with one tap", async ({ page }) => {
+      await open(page);
+      await page.getByRole("button", { name: "add row" }).tap();
+      const dialog = page.getByRole("dialog", { name: "Add transaction" });
+      await dialog.getByRole("textbox", { name: "Amount" }).fill("-12.34");
+      await dialog.getByRole("combobox", { name: "Envelope" }).tap();
+      await page.getByRole("option", { name: /^Dining Out/ }).tap();
+      await dialog.getByRole("combobox", { name: "Account" }).tap();
+      await page.getByRole("option", { name: "Chequing", exact: true }).tap();
+      await dialog.getByRole("textbox", { name: "Memo" }).fill("Top row");
+      await dialog.getByRole("switch", { name: "Pending" }).check();
+      const saved = waitForApi(page, "POST", "transaction");
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      const { insertId: transactionID } = await (await saved).json();
+      await expect(topRow(page, transactionID)).toContainText("Top row");
+      await expect(page.getByText("Just added · 1")).toBeVisible();
+      // Not in the pending line until it leaves Just added
+      await expect(pendingLine(page)).toContainText("1 pending");
+      await page.getByRole("button", { name: "Done with just added" }).tap();
+      await expect(pendingLine(page)).toContainText("2 pending");
+
+      await pendingLine(page).tap();
+      await expect(topRows(page)).toHaveCount(2);
+      const cleared = waitForApi(page, "PATCH", "transaction");
+      await topRow(page, transactionID).getByRole("button", { name: "Mark cleared" }).tap();
+      await cleared;
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(topRows(page)).toHaveCount(1);
+      await expect(tableRow(page, transactionID)).not.toContainText("Pending");
+    });
+  });
+});
+
+// The form asks what happened instead of for a sign (TransactionEditDialog.jsx)
+test.describe("adding a transaction by what happened", { tag: ["@transactions", "@dashboard"] }, () => {
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  const stored = async (page) => (await page.request.get("/api/transaction")).json();
+  const openAdd = async (page) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Add transaction" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add transaction" });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const added = async (page, before) => {
+    const known = new Set(before.map((row) => row.transactionID));
+    return (await stored(page)).filter((row) => !known.has(row.transactionID));
+  };
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+    test("a purchase from the Dashboard: the vendor brings its envelope, and the account is the last one", async ({ page }) => {
+      const before = await stored(page);
+      const dialog = await openAdd(page);
+      await expect(dialog.getByRole("textbox", { name: "Amount" })).toBeFocused();
+      await dialog.getByRole("textbox", { name: "Amount" }).fill("45");
+      await chooseOption(page, dialog, "Vendor", "FreshMart");
+      await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Groceries");
+      await expect(dialog.getByText(/left · Usual for FreshMart$/)).toBeVisible();
+      await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("alert")).toHaveText(/^Saved\. Groceries has \$[\d.,]+ left\.$/);
+      expect(await added(page, before)).toMatchObject([
+        { transactionAmt: -45, categoryID: 5, accountID: 1, vendorID: 1, transactionDate: "2022-12-20" },
+      ]);
+      await undoRedo(page, "Undo", "DELETE");
+      expect(await stored(page)).toEqual(before);
+    });
+  });
+
+  test("money received goes to Available to Budget unless another envelope is picked", async ({ page }) => {
+    const before = await stored(page);
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("100");
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Available to Budget");
+    await dialog.getByRole("textbox", { name: "Memo" }).fill("Birthday money");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    // Asks to fill the envelopes unless they are full already
+    const notNow = page.getByRole("button", { name: "Not now" });
+    await notNow.click({ timeout: 2000 }).catch(() => {});
+    expect(await added(page, before)).toMatchObject([
+      { transactionAmt: 100, categoryID: 1, transactionMemo: "Birthday money" },
+    ]);
+    await undoRedo(page, "Undo", "DELETE");
+    expect(await stored(page)).toEqual(before);
+  });
+
+  // Earlier tests may have filled every envelope: a bigger budget needs more
+  const setGroceriesBudget = (page, categoryBudget) =>
+    page.request.patch("/api/category", { data: { categoryID: 5, categoryBudget } });
+
+  test("a paycheque asks to fill the envelopes, and filling them is one step to undo", async ({ page }) => {
+    await setGroceriesBudget(page, 2000);
+    const before = await stored(page);
+    const transfers = async () => getJson(page, "envelope-transfer");
+    const transfersBefore = await transfers();
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("2100");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    await expect(fill).toContainText("$2,100.00 received");
+    await expect(fill.getByRole("list", { name: "Envelopes" }).getByRole("listitem").filter({ hasText: "Groceries" })).toContainText(/\$[\d,]+\.\d\d/);
+    const count = await fill.getByRole("list", { name: "Envelopes" }).getByRole("listitem").count();
+    const [after] = (await fill.getByRole("listitem").filter({ hasText: "Available to Budget after" }).textContent()).match(/\$.*/);
+
+    await fill.getByRole("button", { name: "Fill them" }).click();
+    await expect(fill).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveText(
+      `${count} ${count === 1 ? "envelope" : "envelopes"} filled. Available to Budget has ${after} left.`,
+    );
+    expect(await transfers()).toHaveLength(transfersBefore.length + count);
+
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
+    await expect.poll(async () => (await transfers()).length).toBe(transfersBefore.length);
+    await undoRedo(page, "Undo", "DELETE");
+    expect(await stored(page)).toEqual(before);
+    await setGroceriesBudget(page, 450);
+  });
+
+  test("a paycheque typed in the table asks too, and one from an earlier month doesn't", async ({ page }) => {
+    await setGroceriesBudget(page, 2000);
+    const before = await stored(page);
+    await page.goto("/transactions");
+    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    const addRow = async () => {
+      await page.getByRole("button", { name: "add row" }).click();
+      const editing = page.locator(".MuiDataGrid-row--editing");
+      await editing.getByRole("textbox", { name: "Amount" }).fill("+500");
+      await chooseOption(page, editing, "Envelope", "Available to Budget");
+      await chooseOption(page, editing, "Account", "Chequing");
+      const created = waitForApi(page, "POST", "transaction");
+      await page.keyboard.press("Enter");
+      await created;
+    };
+    await addRow();
+    await expect(fill).toContainText("$500.00 received");
+    await fill.getByRole("button", { name: "Not now" }).click();
+    await expect(fill).toBeHidden();
+    for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+
+    await page.goto("/");
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("500");
+    await dialog.getByRole("button", { name: /Choose date/ }).click();
+    await page.getByRole("button", { name: "Previous month" }).last().click();
+    await page.getByRole("gridcell", { name: "25", exact: true }).first().click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("alert")).toContainText("Saved.");
+    await page.waitForTimeout(500);
+    await expect(fill).toHaveCount(0);
+    for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+    await setGroceriesBudget(page, 450);
+  });
+
+  test("a move between accounts saves both halves, changes no envelope and is one step to undo", async ({ page }) => {
+    const before = await stored(page);
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Between accounts" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("60");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText("Pick an account")).toBeVisible();
+    await chooseOption(page, dialog, "To", "Chequing");
+    await expect(dialog.getByText("Pick a different account")).toBeVisible();
+    await chooseOption(page, dialog, "To", "Cash");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveText("Saved. $60.00 moved from Chequing to Cash.");
+    const rows = (await added(page, before)).sort((a, b) => a.transactionAmt - b.transactionAmt);
+    expect(rows).toMatchObject([
+      { transactionAmt: -60, accountID: 1, categoryID: 2 },
+      { transactionAmt: 60, accountID: 3, categoryID: 2 },
+    ]);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect.poll(async () => (await stored(page)).length).toBe(before.length);
+  });
+
+  test("in the table, a new row's plain amount is spent and a plus is money in", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: "add row" }).click();
+    const editing = page.locator(".MuiDataGrid-row--editing");
+    const amount = editing.getByRole("textbox", { name: "Amount" });
+    await amount.fill("45");
+    await expect(page.getByRole("tooltip")).toHaveText("-$45.00 spent. Type + for money in");
+    await editing.locator('[data-field="transactionMemo"]').getByRole("textbox").click();
+    await expect(amount).toHaveValue("-45");
+    await amount.fill("+45");
+    await expect(page.getByRole("tooltip")).toHaveText("$45.00 received");
+    await editing.locator('[data-field="transactionMemo"]').getByRole("textbox").click();
+    // Left twice, it stays what it was
+    await amount.click();
+    await editing.locator('[data-field="transactionMemo"]').getByRole("textbox").click();
+    await expect(amount).toHaveValue("+45");
+    await page.keyboard.press("Escape");
+    await expect(editing).toHaveCount(0);
+  });
 });

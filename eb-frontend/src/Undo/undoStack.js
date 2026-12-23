@@ -53,6 +53,9 @@ export function push(step) {
   changed();
 }
 
+/** Whether undoing now would undo this step */
+export const isLatest = (step) => past.at(-1) === step;
+
 export function clear() {
   past = [];
   future = [];

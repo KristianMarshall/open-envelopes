@@ -39,13 +39,16 @@ export const apiCallUpdateCategory = (updatedRow) =>
   });
 
 // A deleted envelope comes back under its old ID, which transactions and
-// transfers reference
-const restoreCategory = (row) =>
-  fetchWrapper({
+// transfers reference. If its group is gone the server puts it in "No Group",
+// so the row takes the group from the answer
+const restoreCategory = async (row) => {
+  const response = await fetchWrapper({
     method: "POST",
     url: "category",
     body: categoryBody({ ...row, newRow: false }),
   });
+  row.catGroupID = response.catGroupID;
+};
 
 // With `row.moveBalance` the server also moves the balance to Available to
 // Budget with a transfer, and its ID is left on the row (see `deleteMoved`)

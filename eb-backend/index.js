@@ -15,6 +15,8 @@ const { router: healthRoute } = require("./Routes/Health.route.js");
 const { router: restoreStatusRoute } = require("./Routes/RestoreStatus.route.js");
 const { initRestore, restoreGate } = require("./Services/restore.service.js");
 const { createMcpRouters, startMcp } = require("./Assistant/mount.js");
+const { archiveDeletedBackups } = require("./Services/backups.service.js");
+const { userTable } = require("./db/queries");
 const { checkForUpdate } = require("./Services/updateCheck.service.js");
 
 const routes = require("./Routes/index.js");
@@ -32,6 +34,7 @@ const port = process.env.PORT;
 const corsOrigin = process.env.CORS_ORIGIN.split(",");
 const jsonParser = express.json();
 const assistantChatJsonParser = express.json({ limit: "5mb" });
+const importJsonParser = express.json({ limit: "1mb" });
 
 // The proxies in front of the backend whose X-Forwarded-* headers count: 1 is
 // the frontend's nginx; 2 when another proxy forwards to it (Tailscale, SWAG),
@@ -57,7 +60,12 @@ app.use(rateLimiter);
 // without a CORS preflight, and the frontend never sends them
 app.use((req, res, next) => {
   // Chat sends the whole conversation; defer its larger parser until after auth.
-  if (req.method === "POST" && req.path === "/api/assistant/chat") return next();
+  // So does a CSV import (up to 500 transactions).
+  if (
+    req.method === "POST" &&
+    ["/api/assistant/chat", "/api/transaction/import"].includes(req.path)
+  )
+    return next();
   jsonParser(req, res, next);
 });
 
@@ -121,6 +129,10 @@ app.use("/api/assistant/chat", (req, res, next) => {
   if (req.method !== "POST") return next();
   assistantChatJsonParser(req, res, next);
 });
+app.use("/api/transaction/import", (req, res, next) => {
+  if (req.method !== "POST") return next();
+  importJsonParser(req, res, next);
+});
 
 app.use("/api", mcp.api);
 
@@ -142,6 +154,7 @@ async function startServer() {
   await initRestore();
   await db.connectDatabase();
   await sessionStore.createDatabaseTable();
+  await archiveDeletedBackups(await userTable.getBudgetDeletedAt());
   await startMcp(mcp);
   // Not awaited: the server starts without waiting for GitHub
   checkForUpdate().catch(console.error);

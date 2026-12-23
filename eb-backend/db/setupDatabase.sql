@@ -37,7 +37,8 @@ CREATE TABLE account
 	accountHidden		BOOLEAN 		NOT NULL 	DEFAULT 0,
 	accountInNetWorth	BOOLEAN 		NOT NULL 	DEFAULT 1,
 	startTransactionID 	MEDIUMINT,
-	endTransactionID 	MEDIUMINT -- constraint added after transaction table
+	endTransactionID 	MEDIUMINT, -- constraint added after transaction table
+	accountBalanceDate	DATE			NULL -- the day the balance was entered (migration 038)
 );
 
 CREATE TABLE vendor
@@ -62,6 +63,8 @@ CREATE TABLE user
 	-- The getting-started checklist opened by itself once, and hidden (migration 031)
 	userGettingStartedOpened	BOOLEAN	NOT NULL	DEFAULT 0,
 	userGettingStartedHidden	BOOLEAN	NOT NULL	DEFAULT 0,
+	-- The user has answered the getting-started welcome (migration 037)
+	userWelcomed	BOOLEAN	NOT NULL	DEFAULT 0,
 	createdAt		    TIMESTAMP		NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -134,6 +137,18 @@ ALTER TABLE account
     FOREIGN KEY(endTransactionID)                
     REFERENCES transaction(transactionID);
 
+-- What a bank's CSV file looked like and how it was read (migration 038)
+CREATE TABLE importFile
+(
+	accountID			MEDIUMINT		NOT NULL,
+		CONSTRAINT	importFile_fk_account
+		FOREIGN KEY(accountID)
+		REFERENCES account(accountID) ON DELETE CASCADE,
+	importFileShape		VARCHAR(500)	NOT NULL,
+	importFileChoices	VARCHAR(2000)	NOT NULL,
+	PRIMARY KEY (accountID, importFileShape)
+);
+
 CREATE TABLE categoryTransfer
 (
 	catTranID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,
@@ -192,7 +207,7 @@ CREATE TABLE oauthStore
 	INDEX oauthStore_expiresAt (expiresAt)
 );
 
--- The install's own settings, one row (migrations 027, 028 and 030)
+-- The install's own settings, one row (migrations 027, 028, 030, 035 and 036)
 CREATE TABLE appSettings (
 	appSettingsID	TINYINT		NOT NULL	DEFAULT 1	PRIMARY KEY,
 	updateCheck		BOOLEAN		NOT NULL	DEFAULT 1,
@@ -200,15 +215,16 @@ CREATE TABLE appSettings (
 	timeZone		VARCHAR(64)	NULL,
 	setupSkipped	VARCHAR(200)	NULL,
 	appInstalledAt	DATETIME	NULL,
+	inviteTouredAt	DATETIME	NULL,
 	assistantWebSearch	BOOLEAN	NOT NULL	DEFAULT 1,
 	backupKeySalt	VARBINARY(16)	NULL,
 	backupKey		VARBINARY(32)	NULL,
 	backupKeySetAt	DATETIME	NULL,
 	installID		CHAR(36)	NOT NULL	DEFAULT (UUID()),
+	budgetDeletedAt	DATETIME	NULL,
+	spentSetupCode	CHAR(64)	NULL,
 	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
 );
-
-INSERT INTO appSettings () VALUES ();
 
 CREATE TABLE backupDevice
 (
@@ -234,23 +250,7 @@ CREATE TABLE schemaVersion (
   versionDate 	TIMESTAMP 	NOT NULL	DEFAULT CURRENT_TIMESTAMP
 );
 
--- catGroupID, catGroupName
-INSERT INTO catGroup VALUES 
-(0, 'Built-in'),
-(0, 'No Group');
-
--- timeOpID, timeOpName, timeOpLength
-INSERT INTO timeOptions VALUES
-(0, 'Yearly', 		1),
-(0, 'Monthly', 		12),
-(0, 'Bi-Weekly',	26),
-(0, 'Weekly', 		52),
-(0, 'Daily', 		365),
-(0, 'Semi-Monthly',	24);
-
-INSERT INTO category (categoryID, categoryName, categoryHidden, categoryDeleted, categoryBudget, timeOpID, categoryDate, catGroupID) VALUES 
-(0, 'Available to Budget', 	DEFAULT, DEFAULT, 0,	 	 2, NULL, 1),
-(0, 'Account Transfer', 	DEFAULT, DEFAULT, NULL,	   NULL, NULL, 1);-- The budget assistant's providers and models, chosen in Settings. A key is
+-- The budget assistant's providers and models, chosen in Settings. A key is
 -- stored encrypted (AES-256-GCM, see Assistant/secrets.js): the ciphertext, its
 -- IV and auth tag are base64 text, and only the last four characters of the
 -- key are kept readable. Prices are per million tokens, in dollars.

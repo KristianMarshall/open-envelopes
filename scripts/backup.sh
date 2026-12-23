@@ -23,6 +23,12 @@
 # /status/restore.json ({ time, request, result: restored | failed, error }),
 # which the backend waits for.
 #
+# When the last person deletes their account (docs/features/account-deletion.md),
+# the backend writes /status/deleted-budget.json ({ "time": ... }). The loop
+# moves every backup to /backups/deleted-<time>, where the app doesn't look,
+# and deletes that folder 30 days later. Until then a file moved back out of it
+# can be restored as usual.
+#
 # The database comes from MYSQL_HOST, MYSQL_PORT, MYSQL_USER and
 # MYSQL_DATABASE; the password from MYSQL_PWD, which the MariaDB tools read
 # themselves, so it never shows on a command line.
@@ -38,6 +44,8 @@ DATABASE=${MYSQL_DATABASE:-envelopebudget}
 connection=(-h "${MYSQL_HOST:-mysql}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-root}" --skip-ssl-verify-server-cert)
 RESTORE_REQUEST=$STATUS/restore-request.json
 RESTORE_FILE=$STATUS/restore/incoming.sql.gz
+DELETED_BUDGET=$STATUS/deleted-budget.json
+KEEP_DELETED_DAYS=30
 # Sign-in cookies, MCP tokens and the OAuth signing key: anyone with a copy
 # of a backup could use them, so only these tables' structure is kept
 SECRET_TABLES=(sessions oauthStore)
@@ -136,9 +144,16 @@ backup_now() {
 }
 
 # Replaces the database with a .sql.gz file: load_dump <path>
+# A dump names the database user that made each view and procedure (DEFINER).
+# Another install has another user, and loading or using them then fails, so
+# the names are dropped and they belong to the user loading them. Rows are
+# never touched: a dump writes a line break inside a value as \n, so no row
+# starts a line this way.
 load_dump() {
   mariadb "${connection[@]}" -e "DROP DATABASE IF EXISTS \`$DATABASE\`; CREATE DATABASE \`$DATABASE\`" \
-    && gunzip -c "$1" | mariadb "${connection[@]}" "$DATABASE"
+    && gunzip -c "$1" \
+      | LC_ALL=C sed -E 's/^(\/\*!50013 |CREATE )DEFINER=`[^`]*`@`[^`]*` /\1/' \
+      | mariadb "${connection[@]}" "$DATABASE"
 }
 
 # Replaces the database with a backup: restore <file in /backups>
@@ -186,13 +201,44 @@ restore_request() {
   fi
 }
 
+# Puts a deleted budget's backups away: one folder per deletion, named by its
+# time (20261221T201612Z), so asking twice moves what is left into the same one
+archive_deleted() {
+  local time folder
+  time=$(sed -n 's/.*"time" *: *"\([0-9TZ:.-]*\)".*/\1/p' "$DELETED_BUDGET" | head -n 1)
+  if [[ $time =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$ ]]; then
+    time=${time%%[.Z]*}
+    folder="$BACKUPS/deleted-${time//[:-]/}Z"
+    mkdir -p "$folder"
+    find "$BACKUPS" -maxdepth 1 -type f -name 'budget-*.sql.gz' -exec mv {} "$folder/" \;
+    chown "$(stat -c %u:%g "$BACKUPS")" "$folder" 2>/dev/null || true
+    echo "The budget was deleted; its backups are in ${folder##*/} for $KEEP_DELETED_DAYS days."
+  fi
+  rm -f "$DELETED_BUDGET"
+}
+
+# Deletes the deleted budgets' backups whose time is up
+expire_deleted() {
+  local folder time
+  for folder in "$BACKUPS"/deleted-*; do
+    [[ -d $folder && ${folder##*/} =~ ^deleted-([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})Z$ ]] || continue
+    time=$(date -ud "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}:${BASH_REMATCH[3]}:${BASH_REMATCH[4]}" +%s)
+    if (( $(date +%s) - time >= KEEP_DELETED_DAYS * 86400 )); then
+      rm -rf "$folder"
+      echo "Deleted ${folder##*/}, the backups of a budget deleted $KEEP_DELETED_DAYS days ago."
+    fi
+  done
+}
+
 case "${1:-}" in
   loop)
     echo "Backups go to the backups folder; checking every hour, and for restores from the app every 10 seconds."
     next_check=0
     while true; do
       [ -f "$RESTORE_REQUEST" ] && { restore_request || true; }
+      [ -f "$DELETED_BUDGET" ] && { archive_deleted || true; }
       if (( $(date +%s) >= next_check )); then
+        expire_deleted || true
         if database_ready; then
           # A backup when none of the last 24 hours exists
           if [ -z "$(find "$BACKUPS" -maxdepth 1 -name 'budget-*.sql.gz' -mmin -1440 | head -n 1)" ]; then

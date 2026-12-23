@@ -989,7 +989,7 @@ function historyRows(accounts, activities, date, market) {
  * and has no Split activity for (see splitHints in utils/portfolio.js).
  */
 async function snapshot(date) {
-  const [accounts, activities, market, securities, splits] = await Promise.all(
+  const [accounts, allActivities, market, securities, splits] = await Promise.all(
     [
       readAccounts(),
       readActivities(null),
@@ -997,6 +997,11 @@ async function snapshot(date) {
       readSecurities(),
       readSplits(date),
     ]
+  );
+  // A deleted account keeps its activities, but they aren't shown
+  const accountIDs = new Set(accounts.map((row) => row.portfolioAccountID));
+  const activities = allActivities.filter((row) =>
+    accountIDs.has(row.portfolioAccountID)
   );
   const byAccount = Map.groupBy(activities, (row) => row.portfolioAccountID);
   const bySecurity = new Map(securities.map((row) => [row.securityID, row]));

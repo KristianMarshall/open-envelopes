@@ -2,18 +2,20 @@
 // revalidates the page the user was on), and the /login route shows it alone
 // (signing in goes to the Dashboard). While no account exists it shows the
 // first account's registration instead (PasskeySetup), or restoring a backup
-// (RestoreOnSetup).
+// (RestoreOnSetup). After the last person deleted the budget it says so
+// (BudgetDeleted) until the server has a new setup code.
 import { useCallback, useEffect, useState } from "react";
 import { Avatar, Box, Button, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { fetchWrapper } from "../../utils/api";
-import { STORE_APP_SIGN_IN, inStoreApp } from "../../utils/storeApp";
+import { STORE_APP_BUDGETS, STORE_APP_SET_UP, STORE_APP_SIGN_IN, inStoreApp } from "../../utils/storeApp";
 import { isUnreachable } from "../../utils/unreachable";
 import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
 import SignInForm from "./SignInForm";
 import PasskeySetup from "./PasskeySetup";
 import RestoreOnSetup from "./RestoreOnSetup";
+import BudgetDeleted from "./BudgetDeleted";
 import { createPasskey } from "./passkeyCeremonies";
 import { rememberSignInName } from "./lastSignInName";
 import { setupCodeFromHash } from "./setupCodeLink";
@@ -32,10 +34,39 @@ const style = {
   p: { xs: 3, sm: 4 },
 };
 
+// In the store app, where passkeys don't work: the app opens the browser
+function InStoreApp({ firstAccount }) {
+  return (
+    <Stack sx={{ alignItems: "center", gap: 2, textAlign: "center" }}>
+      <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
+        <LockOutlined />
+      </Avatar>
+      <Typography component="h1" variant="h5">
+        {firstAccount ? "Set up Open Envelopes" : "Sign in to Open Envelopes"}
+      </Typography>
+      {firstAccount && (
+        <Typography>
+          Nobody has an account here yet. Make the first one in your browser, then come back and sign in.
+        </Typography>
+      )}
+      {firstAccount && (
+        <Button variant="contained" size="large" href={STORE_APP_SET_UP}>
+          Set up in your browser
+        </Button>
+      )}
+      <Button variant={firstAccount ? "text" : "contained"} size="large" href={STORE_APP_SIGN_IN}>
+        Sign in with your browser
+      </Button>
+      <Button href={STORE_APP_BUDGETS}>Switch budget</Button>
+    </Stack>
+  );
+}
+
 export default function Login({ open = true, setOpen }) {
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  // "unknown" while asking, "open" while no account exists, "unreachable"
+  // "unknown" while asking, "open" while no account exists, "deleted"
+  // after the last person deleted the budget, "unreachable"
   // when the server can't be reached, else "closed" (also when asking fails
   // otherwise). Asked each time the screen opens (MainLayout keeps it
   // mounted, and the answer changes once the first account exists) and on
@@ -63,7 +94,7 @@ export default function Login({ open = true, setOpen }) {
       .then((answer) => {
         if (ignore) return;
         setNeedsCode(answer.needsCode === true);
-        setRegistration(answer.open ? "open" : "closed");
+        setRegistration(answer.deleted ? "deleted" : answer.open ? "open" : "closed");
       })
       .catch((error) => !ignore && setRegistration(isUnreachable(error) ? "unreachable" : "closed"));
     return () => {
@@ -90,12 +121,23 @@ export default function Login({ open = true, setOpen }) {
       <Box sx={style}>
         {registration === "unreachable" ? (
           <ServerUnreachable onRetry={() => setAsked((count) => count + 1)} />
+        ) : registration === "deleted" ? (
+          <>
+            <BudgetDeleted />
+            {inStoreApp() && (
+              <Button sx={{ mt: 1 }} href={STORE_APP_BUDGETS}>
+                Switch budget
+              </Button>
+            )}
+          </>
+        ) : inStoreApp() ? (
+          <InStoreApp firstAccount={registration === "open"} />
         ) : registration === "open" && restoring ? (
           <RestoreOnSetup askCode={needsCode} initialCode={linkCode} onBack={() => setRestoring(false)} />
         ) : registration === "open" ? (
           <>
             <PasskeySetup
-              title="Set up Envelope Budget"
+              title="Set up Open Envelopes"
               intro="Nobody has an account yet. The first account starts the budget; you can invite the rest of your household later from Settings > Users and passkeys."
               askCode={needsCode}
               initialCode={linkCode}
@@ -113,15 +155,9 @@ export default function Login({ open = true, setOpen }) {
               <LockOutlined />
             </Avatar>
             <Typography component="h1" variant="h5">
-              Sign in to Envelope Budget
+              Sign in to Open Envelopes
             </Typography>
-            {inStoreApp() ? (
-              <Button variant="contained" size="large" href={STORE_APP_SIGN_IN}>
-                Sign in with your browser
-              </Button>
-            ) : (
-              <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
-            )}
+            <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
           </Stack>
         )}
       </Box>

@@ -169,8 +169,6 @@ export function withMovedColumn(
 export function withPinned(layout, model) {
   const left = (model.left ?? []).filter(isPageColumn);
   const right = (model.right ?? []).filter(isPageColumn);
-  const next = { ...layout };
-  if (left.length > 0 || right.length > 0) next.pinned = { left, right };
-  else delete next.pinned;
-  return next;
+  // Also when nothing is pinned any more: the page may pin some by default
+  return { ...layout, pinned: { left, right } };
 }

@@ -1,18 +1,22 @@
-import { Box, Chip, Typography } from "@mui/material";
+import { use } from "react";
+import { CheckCircleOutlined } from "@mui/icons-material";
+import { Box, Chip, IconButton, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { formatMoney, getCurrencyColour } from "../../utils/common";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
+import { ClearPendingContext } from "./clearPending";
 import { transactionCardText } from "./transactionCardText";
 
 /**
  * A transaction in the grid's list view (phones): its title and the amount,
  * then its details (see transactionCardText). A pending one gets a
- * chip; the grid itself tints its row.
+ * chip and a button that marks it cleared; the grid itself tints its row.
  */
 export function TransactionCard({ row }) {
   // Re-renders when privacy mode flips: it shows amounts
   usePrivacyMode();
+  const clearPending = use(ClearPendingContext);
   const maps = useLoaderData();
   const { title, details } = transactionCardText(row, maps);
 
@@ -54,12 +58,26 @@ export function TransactionCard({ row }) {
           {details}
         </Typography>
         {row.transactionPending === 1 && (
-          <Chip
-            label="Pending"
-            size="small"
-            color="warning"
-            variant="outlined"
-          />
+          <>
+            <Chip
+              label="Pending"
+              size="small"
+              color="warning"
+              variant="outlined"
+            />
+            <IconButton
+              aria-label="Mark cleared"
+              // A finger's size without making the card taller
+              sx={{ my: -1.5, mr: -1 }}
+              onClick={(event) => {
+                // Not a tap on the card, which opens it
+                event.stopPropagation();
+                clearPending(row);
+              }}
+            >
+              <CheckCircleOutlined />
+            </IconButton>
+          </>
         )}
       </Box>
     </Box>

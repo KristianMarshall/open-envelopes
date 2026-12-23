@@ -1,4 +1,5 @@
 const transactionTable = require("./Transaction.queries");
+const { followStartDate } = require("./StartingBalance.queries");
 const ApiError = require("../../utils/ApiError");
 const { toBoolean, parseISODate, localToday } = require("../../utils/common");
 const {
@@ -9,7 +10,6 @@ const {
   transactionWrapper,
 } = require("../db");
 const { DateTime } = require("luxon");
-const { starterAccountBodies } = require("../../utils/starterBudget");
 
 const accountTableName = "account";
 
@@ -244,7 +244,12 @@ async function insertAccount(validated, triggeringSessionID, connection) {
     startTransactionID = startTransactionResult.insertId;
     await tableUpdate(
       accountTableName,
-      { accountID: insertResult.insertId, startTransactionID },
+      {
+        accountID: insertResult.insertId,
+        startTransactionID,
+        // Older transactions are history (see StartingBalance.queries.js)
+        accountBalanceDate: startingDate ?? today,
+      },
       "accountID",
       triggeringSessionID,
       connection
@@ -287,45 +292,6 @@ async function createAccount(body, triggeringSessionID) {
   return result;
 }
 
-/**
- * Adds the starter accounts (utils/starterBudget.js) as `POST /api/account`
- * would, all in one transaction. Only into a budget with no account (an
- * ended one doesn't count).
- *
- * @param {string} today - the user's local date (`localToday`), their start
- * @returns {Promise<object[]>} the accounts as saved
- * @throws {ApiError} 400 when the budget already has an account
- */
-async function createStarterAccounts(today, triggeringSessionID) {
-  const accounts = starterAccountBodies(today).map(validateAccountPost);
-  let saved;
-  await transactionWrapper(async (connection) => {
-    const [{ found }] = await querySql(
-      `SELECT EXISTS (
-         SELECT 1 FROM ${accountTableName} WHERE endTransactionID IS NULL
-       ) AS found;`,
-      [],
-      connection
-    );
-    if (found) throw new ApiError(400, "The budget already has accounts.");
-    const ids = [];
-    for (const account of accounts) {
-      const { insertId } = await insertAccount(
-        account,
-        triggeringSessionID,
-        connection
-      );
-      ids.push(insertId);
-    }
-    saved = await querySql(
-      `SELECT * FROM ${accountTableName} WHERE accountID IN (?) ORDER BY accountID;`,
-      [ids],
-      connection
-    );
-  });
-  return saved;
-}
-
 // What the PATCH route calls: only whitelisted, validated fields get through
 async function updateAccount(body, triggeringSessionID) {
   const account = validateAccountPatch(body);
@@ -347,7 +313,7 @@ async function updateAccount(body, triggeringSessionID) {
     if (balance !== undefined || startingDate !== undefined) {
       // The client's row can be stale, so look the start transaction up
       const [current] = await querySql(
-        `SELECT startTransactionID FROM ${accountTableName}
+        `SELECT startTransactionID, accountBalanceDate FROM ${accountTableName}
          WHERE accountID = ? FOR UPDATE;`,
         [account.accountID],
         connection
@@ -363,6 +329,8 @@ async function updateAccount(body, triggeringSessionID) {
           startTransactionID = null;
         }
       } else if (startTransactionID) {
+        if (startingDate !== undefined)
+          await followStartDate(startTransactionID, startingDate, connection);
         await transactionTable.updateTransaction(
           {
             transactionID: startTransactionID,
@@ -389,6 +357,10 @@ async function updateAccount(body, triggeringSessionID) {
           connection
         );
         account.startTransactionID = startTransaction.insertId;
+        // An undo that brings a starting balance back sends its date, which
+        // history may have moved: the day it was entered is still known then
+        if (startingDate === undefined || !current?.accountBalanceDate)
+          account.accountBalanceDate = startingDate ?? today;
         startTransactionID = startTransaction.insertId;
       }
     }
@@ -522,7 +494,6 @@ module.exports = {
   getAccountBalance,
   getSettings,
   createAccount,
-  createStarterAccounts,
   updateAccount,
   deleteAccount,
 };

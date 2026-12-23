@@ -31,6 +31,7 @@ import {
   Savings,
 } from "@mui/icons-material";
 import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
+import { NameEditCell } from "../../Components/CustomEditCells";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { accountBody, removeAccount } from "../../Undo/resources/account";
 import {
@@ -51,6 +52,7 @@ import {
   accountGridRows,
   toGridAccount,
   toGridInvestment,
+  startingBalanceError,
 } from "./accountRows";
 import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
 
@@ -84,6 +86,7 @@ function TableToolbar({ addAccount, isListView }) {
     >
       <ToolbarActionButton
         label="Add Account"
+        tour="add-account"
         Icon={Add}
         onClick={addAccount}
       />
@@ -96,6 +99,18 @@ const KIND_TOOLTIP = "An account's kind can't change once it has history.";
 
 const STARTING_BALANCE_TOOLTIP =
   "An investment account's starting balance is a Deposit; edit it in the Portfolio.";
+
+// A row button with a tooltip saying what it does (its icon alone doesn't).
+// GridActionsCell passes its focus and click props to each child, and this
+// hands them on, so it takes the child with suppressChildrenValidation. The
+// tooltip describes the button and its label stays its name
+function ActionWithTooltip({ title, ...props }) {
+  return (
+    <Tooltip title={title} describeChild>
+      <GridActionsCellItem {...props} />
+    </Tooltip>
+  );
+}
 
 // A saved account's kind can't change, and a saved investment account's
 // starting balance is a Deposit. (MUI reads this from the grid, not a column.)
@@ -313,6 +328,8 @@ export function AccountSettings() {
       minWidth: 150,
       editable: true,
       sortable: false,
+      // A new account's name is selected, so typing replaces it
+      renderEditCell: (params) => <NameEditCell {...params} />,
       preProcessEditCellProps: (params) => {
         const hasError = params.props.value === "";
         return { ...params.props, error: hasError };
@@ -335,10 +352,13 @@ export function AccountSettings() {
           <MoneyCell {...params} />
         ),
       preProcessEditCellProps: (params) => {
-        const hasError =
-          Boolean(params.props.value) &&
-          (isNaN(parseFloat(params.props.value)) || params.props.value <= 0);
-        return { ...params.props, error: hasError };
+        // A CSV import can start a card below zero; typing one stays refused
+        const { value } = params.props;
+        const errorText =
+          value && value !== params.row.startingBalance
+            ? startingBalanceError(parseFloat(value))
+            : undefined;
+        return { ...params.props, error: Boolean(errorText), errorText };
       },
     },
     {
@@ -383,22 +403,25 @@ export function AccountSettings() {
       type: "actions",
       width: 135,
       renderCell: (params) => (
-        <GridActionsCell {...params}>
+        <GridActionsCell {...params} suppressChildrenValidation>
           {params.row.investment && !params.row.newRow && (
-            <GridActionsCellItem
+            <ActionWithTooltip
+              title="Net Worth link: show this account's value on Net Worth"
               icon={<LinkIcon />}
               label="Net Worth link"
               onClick={() => setLinkRow(params.row)}
             />
           )}
           {params.row.investment && !params.row.newRow && (
-            <GridActionsCellItem
+            <ActionWithTooltip
+              title="Funding envelope: the budget envelope this account's deposits come from"
               icon={<Savings />}
               label="Funding envelope"
               onClick={() => setFundingRow(params.row)}
             />
           )}
-          <GridActionsCellItem
+          <ActionWithTooltip
+            title="Delete"
             icon={<Delete />}
             label="Delete"
             onClick={() => {
@@ -425,7 +448,11 @@ export function AccountSettings() {
         disableRowSelectionOnClick
         showToolbar
         slots={{ toolbar: TableToolbar }}
-        slotProps={{ toolbar: { addAccount, isListView } }}
+        slotProps={{
+          toolbar: { addAccount, isListView },
+          // The getting-started tour points at the table (tours.js)
+          root: { "data-tour": "accounts-table" },
+        }}
         {...listViewProps}
         processRowUpdate={async (updatedRow, originalRow) => {
           if (JSON.stringify(updatedRow) === JSON.stringify(originalRow))

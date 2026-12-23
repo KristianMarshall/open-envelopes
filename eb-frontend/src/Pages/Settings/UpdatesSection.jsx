@@ -23,7 +23,7 @@ const captionSx = { color: "text.secondary" };
 // matches: the router applies revalidated data in a transition, after this
 // component's own state, so clearing it when the save ends showed the old
 // value for a moment (a click then could turn it back)
-function SettingSwitch({ label, saved, disabled, bodyFor, children }) {
+function SettingSwitch({ label, saved, disabled, bodyFor, tour, children }) {
   const revalidator = useRevalidator();
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(null);
@@ -45,6 +45,7 @@ function SettingSwitch({ label, saved, disabled, bodyFor, children }) {
     <Stack spacing={0.5}>
       {error && <Alert severity="error">{error}</Alert>}
       <FormControlLabel
+        data-tour={tour}
         label={label}
         disabled={disabled}
         control={<Switch checked={pending ?? saved} onChange={(event) => change(event.target.checked)} />}
@@ -146,6 +147,8 @@ export default function UpdatesSection() {
       {autoUpdate && (
         <SettingSwitch
           label="Install updates automatically at night"
+          // The getting-started tour points at it (tours.js)
+          tour="auto-update"
           saved={autoUpdate.enabled}
           disabled={!enabled}
           // The household's time zone decides when night is

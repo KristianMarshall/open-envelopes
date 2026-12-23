@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+
+# Made from app.json by `npx expo prebuild`
+/android
+/ios
+
+# Signing keys never go in the repository
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision

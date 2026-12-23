@@ -38,6 +38,9 @@ const subscribe = (listener) => {
   return () => listeners.delete(listener);
 };
 
+/** The page's width as last measured, null before MainLayout has measured it */
+export const getPageWidth = () => pageWidth;
+
 // Material UI's `down` is below the breakpoint, `up` from it
 export const pageMatches = (direction, breakpointPx, width) =>
   direction === "down" ? width < breakpointPx : width >= breakpointPx;

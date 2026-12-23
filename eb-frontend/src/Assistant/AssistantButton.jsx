@@ -15,6 +15,8 @@ export default function AssistantButton() {
     <Tooltip title="Assistant" describeChild disableInteractive>
       <IconButton
         color="inherit"
+        // The getting-started tour points at it (tours.js)
+        data-tour="assistant"
         // Slimmer on phones, where the title and the other buttons need the room
         sx={{ p: { xs: 0.5, sm: 1 } }}
         aria-label={assistantOpen ? "Close assistant" : "Open assistant"}

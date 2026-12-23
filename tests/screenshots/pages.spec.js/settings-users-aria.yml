@@ -8,7 +8,6 @@
     - listitem:
       - text: tester@example.com (you)
       - paragraph: Joined Dec 20, 2022 · 1 passkey · last sign-in Dec 20, 2022
-  - separator
   - heading "Open links" [level=3]
   - paragraph: No open links.
   - separator
@@ -22,3 +21,7 @@
       - button "Remove Passkey" [disabled]: Remove
   - paragraph: Your only passkey can't be removed. Add another one first.
   - button "Add a passkey"
+  - separator
+  - heading "Delete your account" [level=3]
+  - paragraph: You are the only one here, so deleting your account deletes the whole budget too.
+  - button "Delete my account"

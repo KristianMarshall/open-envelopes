@@ -14,7 +14,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useLocation } from "react-router";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { StateContext } from "../../Context";
 import { routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
@@ -25,6 +25,9 @@ import PrivacyButton from "../../Privacy/PrivacyButton";
 import { PRIVACY_IN_MENU } from "../../Privacy/privacyMode";
 import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
+import SampleBanner from "../../SampleBudget/SampleBanner";
+import { isSampleBudget } from "../../SampleBudget/sampleMode";
+import { TOP_BAR_OPACITY, sendColoursToStoreApp } from "../../utils/storeApp";
 
 function TopBar({ setSidebarOpen, sidebarOpen }) {
   const location = useLocation();
@@ -37,6 +40,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
 
   const [anchorEl, setAnchorEl] = useState(null);
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
+  useEffect(() => sendColoursToStoreApp(theme.palette), [theme.palette]);
 
   return (
     <>
@@ -47,7 +51,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
           // grey in the dark scheme unless the user chose the accent there too.
           // Only the background is see-through, with the page blurred behind it
           // (an opacity on the bar would fade its icons and the blur as well)
-          backgroundColor: alpha(theme.palette.topBar.main, 0.75),
+          backgroundColor: alpha(theme.palette.topBar.main, TOP_BAR_OPACITY),
           color: theme.palette.topBar.contrastText,
           backdropFilter: "blur(4px) saturate(1.5)",
         })}
@@ -57,6 +61,8 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
           <IconButton
             color="inherit"
             aria-label="toggle sidebar"
+            // The getting-started tour points at it (tours.js)
+            data-tour="menu"
             onClick={() => {
               setSidebarOpen(!sidebarOpen);
               if (isSmall) setRightSidebarOpen(false);
@@ -67,11 +73,14 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             <MenuIcon />
           </IconButton>
 
+          {/* The logo in the light envelope on the light scheme's green bar. On
+              the dark scheme's grey bar the app icon's night envelope was too
+              dark to see, so the bar has the same logo in a lighter envelope */}
           <img
-            src="/android-chrome-192x192.png"
+            src={theme.palette.mode === "dark" ? "/logo-dusk-192x192.png" : "/logo-day-192x192.png"}
             alt="logo"
-            width="30"
-            height="30"
+            width="36"
+            height="36"
             style={{
               // Longhands only: mixing `margin` with `marginBottom` makes React
               // log an error when the breakpoint changes on a re-render
@@ -84,15 +93,18 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
 
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
             {/* Short name below sm: the full one doesn't fit beside the icons */}
-            {isSmall ? "EB" : "Envelope Budget"}
+            {isSmall ? "OE" : "Open Envelopes"}
             {import.meta.env.MODE === "development" && (
               <>
                 {!isSmall && " - Development "}
-                <DeveloperMode sx={{ ml: isSmall ? 0.5 : 0 }} />
+                {/* Smaller below sm, so OE, the version and the 36px logo
+                    still fit a 360px phone in the development build */}
+                <DeveloperMode fontSize={isSmall ? "small" : "medium"} />
               </>
             )}
             <UpdateNotice />
           </Typography>
+          {isSampleBudget && <SampleBanner />}
           {!privacyInMenu && <PrivacyButton />}
           <UndoTopBarButtons />
           <AssistantButton />

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { transactionTable } = require("../db/queries");
+const { transactionTable, transactionImport } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
 const { parseId, parseIdList } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
@@ -59,6 +59,33 @@ router
         throw new ApiError(400, "Transaction not found.");
 
       res.send(result);
+    })
+  );
+
+// A CSV import (Transactions > Import CSV): what earlier ones remembered of
+// their files, an import, and taking one back
+router
+  .route("/transaction/import")
+  .get(
+    asyncHandler(async (req, res) => {
+      res.send(await transactionImport.getImportFiles());
+    })
+  )
+  .post(
+    asyncHandler(async (req, res) => {
+      res.send(
+        await transactionImport.importTransactions(
+          transactionImport.importFromBody(req.body),
+          req.eventSourceID
+        )
+      );
+    })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      res.send(
+        await transactionImport.undoImport(req.body, req.eventSourceID)
+      );
     })
   );
 

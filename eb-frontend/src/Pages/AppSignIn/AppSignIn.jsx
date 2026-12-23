@@ -1,4 +1,4 @@
-// The /app-sign-in page of the store app (trial; utils/storeApp.js), in two
+// The /app-sign-in page of the store app (utils/storeApp.js), in two
 // places. In the phone's browser (?challenge=...) it signs in with a passkey
 // and hands the app a one-time code. In the app's web view
 // (#code=...&verifier=...) it trades that code for the web view's session.

@@ -1,13 +1,15 @@
 import {
   Add,
   CallSplit,
+  CheckCircleOutlined,
   Delete,
   ViewColumn,
   FilterList,
   FileDownload,
+  UploadFile,
   BarChart,
 } from "@mui/icons-material";
-import { Box } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import {
   useGridApiRef,
   GridActionsCell,
@@ -29,7 +31,8 @@ import {
   saveTransactionRow,
 } from "../../Undo/resources/transaction";
 import { changesOf } from "../../Undo/undoResources";
-import { push } from "../../Undo/undoStack";
+import { isLatest, push } from "../../Undo/undoStack";
+import usePerformUndo from "../../Undo/usePerformUndo";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import {
   useLoaderData,
@@ -37,7 +40,7 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import { routeIds } from "../../Routes/routes";
-import { use, useRef, useState } from "react";
+import { lazy, Suspense, use, useRef, useState } from "react";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { useAssistantGrid } from "../../Assistant/assistantGrids";
 import { equalRow } from "../../utils/common";
@@ -55,6 +58,7 @@ import {
 } from "../../Components/CustomColumns";
 import {
   AccountEditCell,
+  CurrencyEditCell,
   VendorEditCell,
 } from "../../Components/CustomEditCells";
 import { DateTime } from "luxon";
@@ -64,6 +68,7 @@ import useListView, {
 } from "../../Hooks/useListView";
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import { transactionListViewColumn } from "./transactionListViewColumn";
+import useFillEnvelopes from "../CatTransfer/useFillEnvelopes";
 import TransactionEditDialog from "./TransactionEditDialog";
 import ResetViewButton from "./ResetViewButton";
 import TransactionsChart from "./TransactionsChart";
@@ -74,6 +79,15 @@ import {
 } from "./transactionChart";
 import { StateContext } from "../../Context";
 import { setAutoColumnVisibility } from "../../SavedLayouts/autoColumns";
+import { correctionText } from "./correctionText";
+import { ClearPendingContext } from "./clearPending";
+import TopRowsStrip from "./TopRowsStrip";
+import useTopRows from "./useTopRows";
+import DropOverlay from "./Import/DropOverlay";
+import useFileDrop from "./Import/useFileDrop";
+
+// Loaded with the first file: most visits don't import
+const ImportDialog = lazy(() => import("./Import/ImportDialog"));
 
 const getTransactionGridRowId = (row) => row.gridRowID ?? row.transactionID;
 
@@ -86,6 +100,11 @@ const minGridHeight = (density) =>
 
 // Columns that start hidden (for charts and the assistant)
 const HIDDEN_COLUMNS = ["newRow", "month", "spent"];
+
+// How many rows the top of the table shows at once, just added and pending
+// each: they stay in view while the rest scrolls, so they can't take it all
+const TOP_ROWS = 5;
+const TOP_CARDS = 3;
 
 const isNewTransaction = (row) => Boolean(row.newRow);
 
@@ -114,8 +133,14 @@ const compareTransactions = (_a, _b, paramsA, paramsB) => {
 const pendingTint = (row) =>
   row.transactionPending === 1 ? "warning" : undefined;
 
-async function deleteTransactionRow(row, apiRef, revalidator, history) {
-  if (!row.newRow) await deleteTransaction(row);
+async function deleteTransactionRow(
+  row,
+  { apiRef, revalidator, history, onCorrected },
+) {
+  if (!row.newRow) {
+    const { corrections } = await deleteTransaction(row);
+    if (corrections?.length) onCorrected(corrections);
+  }
   history.recordDelete(row);
   apiRef.current.updateRows([{ ...row, _action: "delete" }]);
   // Refreshes the balances and lookups (not the rows)
@@ -205,70 +230,96 @@ const LIST_VIEW_SORT = [{ field: "transactionDate", sort: "desc" }];
 
 function TransactionsToolbar({
   onAddRow,
+  onImportFile,
   onDeleteSelected,
   onDeleteError,
   onCloseChart,
   isListView,
+  topRowsProps,
 }) {
+  const fileInputRef = useRef(null);
   return (
-    <Toolbar sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}>
-      <ToolbarActionButton
-        label="add row"
-        Icon={Add}
-        size="small"
-        onClick={onAddRow}
-      />
-      {isListView ? (
-        <ListViewSortControl options={LIST_VIEW_SORTS} />
-      ) : (
-        <>
-          <ColumnsPanelTrigger
-            render={(props) => (
-              <ToolbarButton {...props} aria-label="Columns">
-                <ViewColumn fontSize="small" />
-              </ToolbarButton>
-            )}
-          />
-          <FilterPanelTrigger
-            render={(props) => (
-              <ToolbarButton {...props} aria-label="Filters">
-                <FilterList fontSize="small" />
-              </ToolbarButton>
-            )}
-          />
-          <ChartsPanelTrigger
-            render={(props) => (
-              <ToolbarButton {...props} aria-label="Chart">
-                <BarChart fontSize="small" />
-              </ToolbarButton>
-            )}
-          />
-        </>
-      )}
-      <ResetViewButton
-        defaultSortModel={isListView ? LIST_VIEW_SORT : DEFAULT_SORT}
-        onCloseChart={onCloseChart}
-      />
-      <ExportCsv
-        render={(props) => (
-          <ToolbarButton {...props} aria-label="Export CSV">
-            <FileDownload fontSize="small" />
-          </ToolbarButton>
-        )}
-      />
-      {!isListView && (
-        <DeleteSelectedButton
-          itemName="transaction"
-          onDelete={onDeleteSelected}
-          onError={onDeleteError}
+    <>
+      <Toolbar sx={{ gap: 1, px: isListView ? LIST_VIEW_TOOLBAR_PADDING : 1 }}>
+        <ToolbarActionButton
+          label="add row"
+          tour="add-transaction"
+          Icon={Add}
+          size="small"
+          onClick={onAddRow}
         />
-      )}
-      <DataGridQuickFilter
-        label="Search transactions"
-        clearLabel="Clear transaction search"
-        sx={{ marginLeft: "auto" }}
-      />
-    </Toolbar>
+        <ToolbarActionButton
+          label="import CSV"
+          Icon={UploadFile}
+          size="small"
+          description="add the transactions in a file from your bank"
+          onClick={() => fileInputRef.current.click()}
+        />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel"
+          aria-label="CSV file to import"
+          hidden
+          onChange={(event) => {
+            const [file] = event.target.files;
+            event.target.value = ""; // so the same file can be chosen again
+            if (file) onImportFile(file);
+          }}
+        />
+        {isListView ? (
+          <ListViewSortControl options={LIST_VIEW_SORTS} />
+        ) : (
+          <>
+            <ColumnsPanelTrigger
+              render={(props) => (
+                <ToolbarButton {...props} aria-label="Columns">
+                  <ViewColumn fontSize="small" />
+                </ToolbarButton>
+              )}
+            />
+            <FilterPanelTrigger
+              render={(props) => (
+                <ToolbarButton {...props} aria-label="Filters">
+                  <FilterList fontSize="small" />
+                </ToolbarButton>
+              )}
+            />
+            <ChartsPanelTrigger
+              render={(props) => (
+                <ToolbarButton {...props} aria-label="Chart">
+                  <BarChart fontSize="small" />
+                </ToolbarButton>
+              )}
+            />
+          </>
+        )}
+        <ResetViewButton
+          defaultSortModel={isListView ? LIST_VIEW_SORT : DEFAULT_SORT}
+          onCloseChart={onCloseChart}
+        />
+        <ExportCsv
+          render={(props) => (
+            <ToolbarButton {...props} aria-label="Export CSV">
+              <FileDownload fontSize="small" />
+            </ToolbarButton>
+          )}
+        />
+        {!isListView && (
+          <DeleteSelectedButton
+            itemName="transaction"
+            onDelete={onDeleteSelected}
+            onError={onDeleteError}
+          />
+        )}
+        <DataGridQuickFilter
+          label="Search transactions"
+          clearLabel="Clear transaction search"
+          sx={{ marginLeft: "auto" }}
+        />
+      </Toolbar>
+      <TopRowsStrip {...topRowsProps} />
+    </>
   );
 }
 
@@ -288,9 +339,37 @@ function TransactionsGrid() {
   const revalidator = useRevalidator();
   const apiRef = useGridApiRef();
   const { setSnackbar, density } = use(StateContext);
+  // The chart strip shows once a chart type is chosen; not in list view.
+  // TransactionsChart reads the charts context and reports it: the grid
+  // writes that context on every column update, and a page reading it would
+  // re-render with new columns, which update it again, without end.
+  const [hasChart, setHasChart] = useState(false);
+  // On a phone the grid shows cards, and adding and editing use a dialog.
+  // dialogRow: undefined = closed, null = a new transaction, else the row
+  const [dialogRow, setDialogRow] = useState();
+  // Every transaction when a new one's dialog opened: what it starts with
+  const [dialogTransactions, setDialogTransactions] = useState([]);
+  const { isListView, gridProps: listViewProps } = useListView(
+    transactionListViewColumn,
+    {
+      onRowClick: (params) => setDialogRow(params.row),
+      onCellKeyDown: (params, event) => {
+        if (event.key === "Enter") setDialogRow(params.row);
+      },
+    },
+  );
+  const chartOpen = hasChart && !isListView;
+  // Rows just added, and pending ones, are shown at the top of the table.
+  // Whatever finds or removes rows uses `rowsApiRef`, which knows them too
+  const topRows = useTopRows(apiRef, {
+    getRowId: getTransactionGridRowId,
+    pageSize: isListView ? TOP_CARDS : TOP_ROWS,
+    hasChart: chartOpen,
+  });
+  const { rowsApiRef } = topRows;
   // Undo and redo (the top bar): steps are recorded from processRowUpdate and
   // the delete actions below
-  const history = useUndoGrid("transaction", apiRef, {
+  const history = useUndoGrid("transaction", rowsApiRef, {
     getRowId: getTransactionGridRowId,
     isNewRow: isNewTransaction,
   });
@@ -303,31 +382,84 @@ function TransactionsGrid() {
     onMessage: setSnackbar,
   });
   const nextTransactionIDRef = useRef(0);
-  useSSEvents(apiRef, "transaction", "transactionID");
+  const performUndo = usePerformUndo();
+  // The bank file being imported, chosen in the toolbar or dropped on the page
+  const [importFile, setImportFile] = useState(null);
+  useSSEvents(rowsApiRef, "transaction", "transactionID");
   // Lets the budget assistant set this grid's view (filters, grouping, ...)
   const assistantGridProps = useAssistantGrid("transactions", apiRef);
-  const { accounts, categories, vendors } = useLoaderData();
+  const lookups = useLoaderData();
+  // A paycheque asks whether to fill the envelopes
+  const { offerFill, fillDialog } = useFillEnvelopes();
+  const { accounts, categories, vendors } = lookups;
   const transactions = useRouteLoaderData(routeIds.transactionRows);
   const [tableData] = useState(transactions || []);
-  // On a phone the grid shows cards, and adding and editing use a dialog.
-  // dialogRow: undefined = closed, null = a new transaction, else the row
-  const [dialogRow, setDialogRow] = useState();
-  const { isListView, gridProps: listViewProps } = useListView(
-    transactionListViewColumn,
-    {
-      onRowClick: (params) => setDialogRow(params.row),
-      onCellKeyDown: (params, event) => {
-        if (event.key === "Enter") setDialogRow(params.row);
-      },
-    },
+  const draggingFile = useFileDrop(
+    importFile === null && dialogRow === undefined,
+    setImportFile,
   );
 
-  // The chart strip shows once a chart type is chosen; not in list view.
-  // TransactionsChart reads the charts context and reports it: the grid
-  // writes that context on every column update, and a page reading it would
-  // re-render with new columns, which update it again, without end.
-  const [hasChart, setHasChart] = useState(false);
-  const chartOpen = hasChart && !isListView;
+  // An old transaction corrects the starting balance: say so, since the
+  // account's balance then doesn't move
+  const showCorrections = (corrections) =>
+    setSnackbar({ children: correctionText(corrections), severity: "info" });
+  const saveRow = (row) => saveTransactionRow(row, showCorrections);
+  const removeRow = (row) =>
+    deleteTransactionRow(row, {
+      apiRef: rowsApiRef,
+      revalidator,
+      history,
+      onCorrected: showCorrections,
+    });
+
+  const clearPending = async (row) => {
+    try {
+      const saved = await saveRow({ ...row, transactionPending: 0 });
+      apiRef.current.updateRows([saved]);
+      history.recordSave(saved, row);
+      revalidator.revalidate();
+    } catch (error) {
+      setSnackbar({ children: error.message, severity: "error" });
+    }
+  };
+
+  // New transactions saved by the dialog
+  const showAdded = (rows) => {
+    apiRef.current.updateRows(rows);
+    rows.forEach((row) => topRows.add(row.gridRowID));
+    history.recordAdd(rows);
+    offerFill(rows);
+  };
+
+  const handleImported = (data, accountName) => {
+    const step = { resource: "transaction", kind: "import", data };
+    push(step);
+    setImportFile(null);
+    revalidator.revalidate();
+    const count = data.result.transactions.length;
+    setSnackbar({
+      severity: "success",
+      children: `${count} transaction${count === 1 ? "" : "s"} added to ${accountName}. Next time, just drop the file here.`,
+      action: (
+        <Button
+          color="inherit"
+          size="small"
+          onClick={() =>
+            isLatest(step)
+              ? performUndo("undo")
+              : setSnackbar({
+                  severity: "info",
+                  children:
+                    "Something else changed since: use Undo in the top bar, step by step.",
+                })
+          }
+        >
+          Undo
+        </Button>
+      ),
+    });
+  };
+
   const closeChart = () => {
     apiRef.current.setChartsPanelOpen(false);
     apiRef.current.updateChartDimensionsData(CHART_ID, []);
@@ -356,6 +488,8 @@ function TransactionsGrid() {
 
   const handleAddRow = () => {
     if (isListView) {
+      const api = rowsApiRef.current;
+      setDialogTransactions(api.getAllRowIds().map((id) => api.getRow(id)));
       setDialogRow(null);
       return;
     }
@@ -370,8 +504,8 @@ function TransactionsGrid() {
       transactionPending: 0,
       newRow: true,
     };
-    apiRef.current.setSortModel(DEFAULT_SORT);
     apiRef.current.updateRows([newRow]);
+    topRows.add(newRow.gridRowID);
     apiRef.current.startRowEditMode({
       id: newRow.transactionID,
       fieldToFocus: "transactionAmt",
@@ -388,6 +522,9 @@ function TransactionsGrid() {
       field: "transactionAmt",
       headerName: "Amount",
       ...currencyColumn,
+      renderEditCell: (params) => (
+        <CurrencyEditCell {...params} isSpending={params.row.newRow === true} />
+      ),
     },
     {
       field: "categoryID",
@@ -485,14 +622,22 @@ function TransactionsGrid() {
     {
       field: "Actions",
       type: "actions",
-      width: 45,
+      width: 80,
       renderCell: (params) => (
         <GridActionsCell {...params}>
+          {params.row.transactionPending === 1 && !params.row.newRow && (
+            <GridActionsCellItem
+              icon={<CheckCircleOutlined />}
+              label="Mark cleared"
+              title="Mark cleared"
+              onClick={() => clearPending(params.row)}
+            />
+          )}
           <GridActionsCellItem
             icon={<CallSplit />}
             label="Split"
             onClick={() => {
-              splitTransactionRow(params.row, apiRef).catch((error) =>
+              splitTransactionRow(params.row, rowsApiRef).catch((error) =>
                 setSnackbar({ children: error.message, severity: "error" }),
               );
             }}
@@ -502,7 +647,7 @@ function TransactionsGrid() {
             icon={<Delete />}
             label="Delete"
             onClick={() => {
-              deleteTransactionRow(params.row, apiRef, revalidator, history);
+              removeRow(params.row);
             }}
             showInMenu
           />
@@ -541,91 +686,133 @@ function TransactionsGrid() {
           chartOpen ? { flex: 1, minHeight: minGridHeight(density) } : undefined
         }
       >
-        <StripedDataGrid
-          layoutId="transactions"
-          getRowTint={pendingTint}
-          apiRef={apiRef}
-          height={chartOpen ? "100%" : undefined}
-          chartsIntegration
-          onRowGroupingModelChange={handleRowGroupingChange}
-          getRowId={getTransactionGridRowId}
-          rows={tableData}
-          columns={columns}
-          autoPageSize
-          editMode="row"
-          checkboxSelection={!isListView}
-          checkboxSelectionVisibleOnly
-          disableRowSelectionOnClick
-          {...listViewProps}
-          {...assistantGridProps}
-          sx={{
-            '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
-              {
-                paddingLeft: "9px",
-                paddingRight: "9px",
+        <ClearPendingContext value={clearPending}>
+          <StripedDataGrid
+            layoutId="transactions"
+            getRowTint={pendingTint}
+            apiRef={apiRef}
+            height={chartOpen ? "100%" : undefined}
+            chartsIntegration
+            onRowGroupingModelChange={handleRowGroupingChange}
+            getRowId={getTransactionGridRowId}
+            rows={tableData}
+            columns={columns}
+            autoPageSize
+            editMode="row"
+            checkboxSelection={!isListView}
+            checkboxSelectionVisibleOnly
+            disableRowSelectionOnClick
+            {...listViewProps}
+            {...assistantGridProps}
+            sx={{
+              // Its Mark cleared button shows without pointing at the row
+              "& .tint-warning .MuiDataGrid-actionsCell": { opacity: 1 },
+              '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
+                {
+                  paddingLeft: "9px",
+                  paddingRight: "9px",
+                },
+            }}
+            slots={{
+              toolbar: TransactionsToolbar,
+              chartsPanel: GridChartsPanel,
+            }}
+            slotProps={{
+              // The getting-started tour points at the table (tours.js)
+              root: { "data-tour": "transactions-table" },
+              chartsPanel: CHARTS_PANEL_PROPS,
+              toolbar: {
+                isListView,
+                topRowsProps: {
+                  lines: topRows.lines,
+                  onTogglePending: topRows.togglePending,
+                  onPendingPage: topRows.setPendingPage,
+                  onFinishAdded: topRows.finishAdded,
+                  onAddedPage: topRows.setAddedPage,
+                },
+                onCloseChart: closeChart,
+                onAddRow: handleAddRow,
+                onImportFile: setImportFile,
+                onDeleteSelected: (rows) =>
+                  deleteGridRows(rows, {
+                    apiRef: rowsApiRef,
+                    history,
+                    getRowId: getTransactionGridRowId,
+                    isNewRow: isNewTransaction,
+                    removeMany: async (saved) => {
+                      const { corrections } = await deleteTransactions(saved);
+                      if (corrections?.length) showCorrections(corrections);
+                    },
+                    // Refreshes the balances and lookups (not the rows)
+                    onChange: () => revalidator.revalidate(),
+                  }),
+                onDeleteError: (error) =>
+                  setSnackbar({ children: error.message, severity: "error" }),
               },
-          }}
-          slots={{
-            toolbar: TransactionsToolbar,
-            chartsPanel: GridChartsPanel,
-          }}
-          slotProps={{
-            chartsPanel: CHARTS_PANEL_PROPS,
-            toolbar: {
-              isListView,
-              onCloseChart: closeChart,
-              onAddRow: handleAddRow,
-              onDeleteSelected: (rows) =>
-                deleteGridRows(rows, {
-                  apiRef,
-                  history,
-                  getRowId: getTransactionGridRowId,
-                  isNewRow: isNewTransaction,
-                  removeMany: deleteTransactions,
-                  // Refreshes the balances and lookups (not the rows)
-                  onChange: () => revalidator.revalidate(),
-                }),
-              onDeleteError: (error) =>
-                setSnackbar({ children: error.message, severity: "error" }),
-            },
-          }}
-          showToolbar
-          {...bulkEdit.gridProps}
-          processRowUpdate={bulkEdit.processRowUpdate(
-            async (updatedRow, originalRow) => {
+            }}
+            showToolbar
+            {...bulkEdit.gridProps}
+            onRowEditStop={(params) => {
+              // StripedDataGrid removes a new row on Escape, which the grid
+              // only does for a row of its own
               if (
-                updatedRow.skipRowEqualCheck ||
-                !equalRow(updatedRow, originalRow)
-              ) {
-                delete updatedRow.skipRowEqualCheck;
-                return saveTransactionRow(updatedRow);
-              } else return originalRow;
-            },
-          )}
-          initialState={{
-            sorting: {
-              sortModel: isListView ? LIST_VIEW_SORT : DEFAULT_SORT,
-            },
-            columns: {
-              columnVisibilityModel: Object.fromEntries(
-                HIDDEN_COLUMNS.map((field) => [field, false]),
-              ),
-            },
-          }}
-        />
+                params.reason === "escapeKeyDown" &&
+                params.row.newRow === true
+              )
+                topRows.remove(params.id);
+            }}
+            processRowUpdate={bulkEdit.processRowUpdate(
+              async (updatedRow, originalRow) => {
+                if (
+                  updatedRow.skipRowEqualCheck ||
+                  !equalRow(updatedRow, originalRow)
+                ) {
+                  delete updatedRow.skipRowEqualCheck;
+                  const isNew = updatedRow.newRow === true;
+                  const saved = await saveRow(updatedRow);
+                  if (isNew) offerFill([saved]);
+                  return saved;
+                } else return originalRow;
+              },
+            )}
+            initialState={{
+              // In reach while the table is wider than its room
+              pinnedColumns: { right: ["Actions"] },
+              sorting: {
+                sortModel: isListView ? LIST_VIEW_SORT : DEFAULT_SORT,
+              },
+              columns: {
+                columnVisibilityModel: Object.fromEntries(
+                  HIDDEN_COLUMNS.map((field) => [field, false]),
+                ),
+              },
+            }}
+          />
+        </ClearPendingContext>
       </Box>
       {dialogRow !== undefined && (
         <TransactionEditDialog
           row={dialogRow}
-          apiRef={apiRef}
+          lookups={lookups}
+          transactions={dialogTransactions}
+          apiRef={rowsApiRef}
           history={history}
-          saveRow={saveTransactionRow}
-          deleteRow={(row) =>
-            deleteTransactionRow(row, apiRef, revalidator, history)
-          }
+          onAdded={showAdded}
+          deleteRow={removeRow}
           onChange={() => revalidator.revalidate()}
           onClose={() => setDialogRow(undefined)}
         />
+      )}
+      {fillDialog}
+      {draggingFile && <DropOverlay />}
+      {importFile && (
+        <Suspense fallback={null}>
+          <ImportDialog
+            file={importFile}
+            onImported={handleImported}
+            onClose={() => setImportFile(null)}
+          />
+        </Suspense>
       )}
     </Box>
   );

@@ -16,7 +16,7 @@
 //     ("Got Paid"): one step
 // (`StripedDataGrid` turns MUI's own history off with `historyStackSize={0}`.)
 import { useEffect, useRef, useState } from "react";
-import { changesOf, registerUndoView } from "./undoResources";
+import { AT_END, changesOf, registerUndoView } from "./undoResources";
 import { push } from "./undoStack";
 
 export default function useUndoGrid(resource, apiRef, { getRowId, isNewRow }) {
@@ -34,7 +34,8 @@ export default function useUndoGrid(resource, apiRef, { getRowId, isNewRow }) {
       insert: async (row, index) => {
         const id = latestRef.current.getRowId(row);
         api().updateRows([row]);
-        await api().setRowIndex(id, index);
+        // New rows are appended already
+        if (index !== AT_END) await api().setRowIndex(id, index);
       },
       remove: (row) => api().updateRows([{ ...row, _action: "delete" }]),
       focus: (id, field) =>

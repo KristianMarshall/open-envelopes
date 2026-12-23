@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Alert,
   AppBar,
@@ -10,14 +10,17 @@ import {
   DialogContent,
   Toolbar,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
+import useBackCloses from "../Hooks/useBackCloses";
 
 /**
- * A full-screen dialog to edit or add one row, for grids in list view (which
- * has no inline editing). The fields are `children`; the owner keeps their
- * values and validates them. The title is at the top; Cancel and Save are in
- * a bar at the bottom (above the on-screen keyboard while it is open).
+ * A dialog to edit or add one row, for grids in list view (which has no inline
+ * editing). It fills a phone's screen and is a small window on a wider one.
+ * The fields are `children`; the owner keeps their values and validates them.
+ * The title is at the top; Cancel and Save are in a bar at the bottom (above
+ * the on-screen keyboard while it is open).
  *
  * - `onSave()` runs on Save (and Enter in a text field). When it resolves the
  *   dialog closes through `onClose`, unless it returns `false` (the owner
@@ -43,6 +46,7 @@ export default function RowEditDialog({
   onDelete,
   deleteLabel = "Delete",
   saveLabel = "Save",
+  cancelLabel = "Cancel",
   error,
   apiRef,
   gridRow,
@@ -52,38 +56,8 @@ export default function RowEditDialog({
   const [failure, setFailure] = useState(null);
   const removed = useRowRemoved(apiRef, gridRow);
 
-  // Back closes the dialog instead of leaving the page. While open, the dialog
-  // has its own history entry: a copy of the current one (so React Router
-  // still sees its own state) with a marker.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-  useEffect(() => {
-    // Pushed a moment after mounting: React's Strict Mode mounts, unmounts
-    // and mounts again in development, and the back() of that unmount would
-    // otherwise land after the second push and close the dialog
-    let pushed = false;
-    const timer = setTimeout(() => {
-      window.history.pushState(
-        { ...window.history.state, rowEditDialog: true },
-        "",
-      );
-      pushed = true;
-    });
-    const onPopState = () => {
-      if (!pushed || window.history.state?.rowEditDialog) return;
-      pushed = false;
-      onCloseRef.current();
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("popstate", onPopState);
-      // Closed another way (Cancel, Save, Delete): drop the dialog's entry
-      if (pushed && window.history.state?.rowEditDialog) window.history.back();
-    };
-  }, []);
+  useBackCloses(onClose);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
 
   const run = async (action) => {
     setBusy(true);
@@ -105,7 +79,9 @@ export default function RowEditDialog({
   return (
     <Dialog
       open
-      fullScreen
+      fullScreen={isPhone}
+      fullWidth
+      maxWidth="xs"
       onClose={busy ? undefined : onClose}
       aria-labelledby={titleId}
       slotProps={{
@@ -188,7 +164,7 @@ export default function RowEditDialog({
           onClick={onClose}
           sx={{ flex: 1 }}
         >
-          {removed ? "Close" : "Cancel"}
+          {removed ? "Close" : cancelLabel}
         </Button>
         {!removed && (
           <Button

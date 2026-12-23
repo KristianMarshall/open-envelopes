@@ -1,6 +1,7 @@
 - main:
   - toolbar:
     - button "add row"
+    - button "import CSV"
     - button "Columns"
     - button "Filters"
     - button "Chart"
@@ -8,6 +9,7 @@
     - button "Export CSV"
     - button "Search"
     - textbox "Search transactions"
+  - button "1 pending · -$42.18 · oldest 1 day"
   - grid:
     - rowgroup:
       - row "Select all rows Date Amount Envelope Account Vendor Memo Pending":
@@ -22,7 +24,7 @@
         - columnheader "Pending"
         - columnheader
     - rowgroup:
-      - row "Select row Mon, Dec 19, 2022 -$42.18 Dining Out Chequing Lakeside Bistro Pending card charge yes more":
+      - row "Select row Mon, Dec 19, 2022 -$42.18 Dining Out Chequing Lakeside Bistro Pending card charge yes Mark cleared more":
         - gridcell "Select row":
           - checkbox "Select row"
         - gridcell "Mon, Dec 19, 2022"
@@ -33,7 +35,8 @@
         - gridcell "Pending card charge"
         - gridcell "yes":
           - img "yes"
-        - gridcell "more":
+        - gridcell "Mark cleared more":
+          - button "Mark cleared"
           - button "more"
       - row "Select row Sat, Dec 17, 2022 -$161.12 Groceries Chequing FreshMart Holiday baking no more":
         - gridcell "Select row":
@@ -230,33 +233,7 @@
           - img "no"
         - gridcell "more":
           - button "more"
-      - row "Select row Sat, Oct 22, 2022 -$109.93 Groceries Cash FreshMart Farmers market no more":
-        - gridcell "Select row":
-          - checkbox "Select row"
-        - gridcell "Sat, Oct 22, 2022"
-        - gridcell "-$109.93"
-        - gridcell "Groceries"
-        - gridcell "Cash"
-        - gridcell "FreshMart"
-        - gridcell "Farmers market"
-        - gridcell "no":
-          - img "no"
-        - gridcell "more":
-          - button "more"
-      - row "Select row Fri, Oct 21, 2022 -$38.75 Dining Out Cash Lakeside Bistro no more":
-        - gridcell "Select row":
-          - checkbox "Select row"
-        - gridcell "Fri, Oct 21, 2022"
-        - gridcell "-$38.75"
-        - gridcell "Dining Out"
-        - gridcell "Cash"
-        - gridcell "Lakeside Bistro"
-        - gridcell
-        - gridcell "no":
-          - img "no"
-        - gridcell "more":
-          - button "more"
-  - paragraph: 1–18 of 34
+  - paragraph: 1–16 of 34
   - button "Go to previous page" [disabled]
   - button "Go to next page"
   - list:

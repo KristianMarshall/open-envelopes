@@ -20,6 +20,8 @@ export function AccountCard({ row }) {
   const { title, amount, details } = accountCardText(row, netWorthName);
   return (
     <Box
+      // The getting-started tour points at the first card (tours.js)
+      data-tour="card"
       sx={{
         width: "100%",
         height: "100%",

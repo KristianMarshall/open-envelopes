@@ -305,6 +305,9 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   test("the seed is a set-up budget: every step is done", async ({ request }) => {
     expect(await getJson(request, "setup-progress")).toEqual({
       hasAccount: true,
+      // Chequing, Savings, Cash and Old Credit Card (hidden, not ended)
+      budgetAccounts: 4,
+      budgetedEnvelopes: 6,
       hasBalance: true,
       hasEnvelopes: true,
       hasBudgets: true,
@@ -315,7 +318,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasPortfolio: true,
       hasHousehold: false,
       appInstalled: false,
-      skipped: ["invite", "install", "updates"],
+      inviteToured: false,
+      skipped: ["theme", "invite", "install", "updates"],
     });
   });
 
@@ -324,6 +328,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     const before = await getJson(request, "setup-progress");
     for (const [body, message] of [
       [{ step: "bogus", skipped: true }, /Unknown step/],
+      // Transactions is a setup step: it can't be crossed off
+      [{ step: "transactions", skipped: true }, /Unknown step/],
       [{ step: "invite", skipped: "yes" }, /true or false/],
       [{ skipped: ["invite"] }, /step, skipped/],
       [{}, /step, skipped/],
@@ -337,34 +343,26 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     for (const [body, message] of [
       [{ userGettingStartedHidden: "yes" }, /true or false/],
       [{ userGettingStartedOpened: null }, /true or false/],
-      [{}, /Send userGettingStartedOpened or userGettingStartedHidden/],
+      [{ userWelcomed: "yes" }, /true or false/],
+      [{}, /Send userGettingStartedOpened, userGettingStartedHidden or userWelcomed/],
     ]) {
       await expectRefused(await send(request, "PATCH", "user/getting-started", body), message, JSON.stringify(body));
     }
     const [user] = await getJson(request, "user");
-    expect(user).toMatchObject({ userGettingStartedOpened: 0, userGettingStartedHidden: 0 });
+    // The welcome's flag is on the row too: not answered yet
+    expect(user).toMatchObject({ userGettingStartedOpened: 0, userGettingStartedHidden: 0, userWelcomed: 0 });
   });
 
-  // The seed has envelopes and accounts, so both are refused before any
-  // insert; the inserts themselves are the backend's unit tests
+  // The seed has envelopes, so they are refused before any insert; the
+  // insert itself is the backend's unit test
   test("the starter envelopes are refused once the budget has envelopes", async ({ request }) => {
     const before = await getJson(request, "category");
     await expectRefused(await send(request, "POST", "category/starter", {}), /already has envelopes/);
     expect(await getJson(request, "category")).toEqual(before);
   });
 
-  test("the starter accounts need today's date and are refused once the budget has accounts", async ({ request }) => {
-    const before = await getJson(request, "account");
-    await expectRefused(await send(request, "POST", "account/starter", {}), /today's local date/);
-    await expectRefused(
-      await send(request, "POST", "account/starter", { today: "2099-01-01" }),
-      /today's local date/,
-    );
-    await expectRefused(
-      await send(request, "POST", "account/starter", { today: "2022-12-20" }),
-      /already has accounts/,
-    );
-    expect(await getJson(request, "account")).toEqual(before);
+  test("there are no starter accounts any more", async ({ request }) => {
+    expect((await send(request, "POST", "account/starter", { today: "2022-12-20" })).status()).toBe(404);
   });
 });
 
@@ -519,7 +517,7 @@ test("the health check answers without a session and makes none", { tag: "@layou
 });
 
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
-  expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false });
+  expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false, deleted: false });
 });
 
 test.describe("passkey sign-in", { tag: "@login" }, () => {
@@ -597,6 +595,14 @@ test.describe("users and links", { tag: "@settings" }, () => {
     await expectRefused(await send(request, "DELETE", "users/abc"), /Invalid user ID/, "user ID");
     await expectRefused(await send(request, "DELETE", "users/links/0"), /Invalid link ID/, "link ID");
     expect((await send(request, "DELETE", "users/links/99999")).status()).toBe(404);
+  });
+
+  test("deleting your account needs a passkey's answer to a fresh challenge", async ({ request }) => {
+    await expectRefused(await send(request, "POST", "user/delete/verify", { id: "x", deleteBudget: true }), /request expired/, "no challenge");
+    expect((await send(request, "POST", "user/delete/options")).ok()).toBe(true);
+    await expectRefused(await send(request, "POST", "user/delete/verify", { id: "x" }), /deleteBudget/, "no deleteBudget");
+    expect((await send(request, "POST", "user/delete/options")).ok()).toBe(true);
+    await expectRefused(await send(request, "POST", "user/delete/verify", { id: "x", deleteBudget: true }), /not recognised/, "unknown passkey");
   });
 
   test("an invite needs a name nobody has", async ({ request }) => {
@@ -1372,4 +1378,23 @@ test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
   // A GET (an <img> on another site) must not sign the user out
   expect((await request.get("/api/logout")).status()).toBe(404);
   expect((await request.get("/api/user")).status()).toBe(200);
+});
+
+// Refusals only: an import inserts rows (the page tests are in
+// interactions.spec.js)
+test("importing refuses a bad row, too many rows and an account that isn't there", { tag: "@transactions" }, async ({ request }) => {
+  const line = { transactionDate: "2022-12-01", transactionAmt: -5, categoryID: 5, transactionMemo: "Shop" };
+  const post = (data) => send(request, "POST", "transaction/import", { accountID: 1, rows: [line], ...data });
+  await expectRefused(await post({ rows: [] }), /Send 1 to 500 transactions/, "no rows");
+  await expectRefused(await post({ rows: Array(501).fill(line) }), /Send 1 to 500 transactions/, "too many rows");
+  await expectRefused(await post({ rows: [line, { ...line, transactionDate: "12/01/2022" }] }), /transactionDate/, "date");
+  await expectRefused(await post({ rows: [{ ...line, categoryID: null }] }), /categoryID/, "envelope");
+  await expectRefused(await post({ accountID: 999 }), /no longer exists/, "account");
+  await expectRefused(await post({ file: { shape: "s", choices: "x".repeat(2001) } }), /file choices/, "remembered file");
+  await expectRefused(
+    await send(request, "DELETE", "transaction/import", { accountID: 1, transactionIDs: [] }),
+    /Invalid transaction IDs/,
+    "nothing to undo",
+  );
+  expect(await getJson(request, "transaction/import")).toEqual([]);
 });
