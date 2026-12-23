@@ -209,8 +209,8 @@ a memo.
 - **Spent:** picking a vendor fills in the envelope its purchases usually come
   from. The envelope list shows what each has left.
 - **Received:** a paycheque goes into **Available to Budget**, and the app then
-  asks **Fill your envelopes?** It lists what each would get and what you have
-  left after; **Fill them** is the same as Got Paid below. It asks when the
+  says **You got paid** and asks whether to fill your envelopes with it. It
+  lists what each would get and what you have left after; **Fill them** is the same as Got Paid below. It asks when the
   amount is in the rough range of your usual pay (half to double), so a small
   gift doesn't set it off; while the app doesn't know your pay yet, any amount
   does. Pick another envelope for a refund.
@@ -260,14 +260,17 @@ with **Import CSV** (also on a phone).
    positive.
 2. Check the last screen. It says what the account's balance will be, and
    whether that matches your bank when the file has balances. Tap an envelope
-   for each place the app doesn't know. If something may be here already, say
-   whether it's the same one. **See every transaction** lets you change an
-   envelope or leave one out.
+   for each place the app doesn't know (**More** has them all, with a search),
+   or **Leave out** if you don't want its transactions. If something may be
+   here already, say whether it's the same one. **See every transaction** lets
+   you change any envelope and untick what you don't want.
 3. Press **Add**. **Undo** takes the whole import back. If the file has a
-   paycheque from this month, the app asks once to fill your envelopes.
+   paycheque from this month, the app says so and asks once whether to fill
+   your envelopes with it. **Not now** leaves them as they are.
 
 The app remembers each bank's file and where things went, so the next one goes
-straight to the last screen. What is already here is left out, so
+straight to the last screen. What you left out isn't remembered: add the same
+file again to get it back. What is already here is left out, so
 overlapping files are fine, and a pending transaction that the file has
 stops being pending. At most 500 transactions at a time. The file itself
 isn't kept.

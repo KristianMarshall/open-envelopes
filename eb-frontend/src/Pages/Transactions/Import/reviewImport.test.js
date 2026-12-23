@@ -211,7 +211,7 @@ describe("reviewImport", () => {
       history: 1,
       left: 1,
     });
-    expect(result.toChoose).toEqual([
+    expect(result.toChoose).toMatchObject([
       { place: "zed", name: "ZED", categoryID: null, count: 2, total: -110 },
     ]);
     expect(review(rows, [later, start], { places: { zed: 11 } }).left).toBe(0);
@@ -224,6 +224,23 @@ describe("reviewImport", () => {
       { included: { 0: false } },
     );
     expect(result).toMatchObject({ after: 1000, offBy: 100, added: [] });
+  });
+
+  it("keeps a place that is left out listed, without asking for its envelope", () => {
+    const rows = [
+      row("2026-12-05", -100, "ZED"),
+      row("2026-12-06", -10, "ZED"),
+    ];
+    const one = review(rows, [start], { included: { 0: false } });
+    expect(one).toMatchObject({ left: 1, leftOut: 1 });
+    expect(one.toChoose).toMatchObject([
+      { leftOut: false, count: 1, total: -10 },
+    ]);
+    const both = review(rows, [start], { included: { 0: false, 1: false } });
+    expect(both).toMatchObject({ left: 0, leftOut: 2, added: [] });
+    expect(both.toChoose).toMatchObject([
+      { leftOut: true, count: 2, total: -110 },
+    ]);
   });
 
   it("leaves out what is here, and what may be until answered", () => {

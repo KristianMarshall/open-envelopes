@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -20,6 +20,8 @@ import { topEnvelopes } from "./suggestEnvelopes";
 const PLACES_SHOWN = 4;
 
 const times = (count) => (count === 1 ? "once" : `${count} times`);
+// The list opens below the button, often out of view
+const scrollToTop = (element) => element?.scrollIntoView({ block: "start" });
 const plural = (count, one, many) => (count === 1 ? one : many);
 
 /**
@@ -53,15 +55,22 @@ export default function CheckScreen({
     [categories, transactions],
   );
 
+  const include = (rows, included) => ({
+    ...answers.included,
+    ...Object.fromEntries(rows.map(({ index }) => [index, included])),
+  });
+  const rowsOf = (places) => places.flatMap((place) => place.rows);
   const choose = (places, categoryID) =>
     onAnswer({
       places: {
         ...answers.places,
         ...Object.fromEntries(places.map(({ place }) => [place, categoryID])),
       },
+      // An envelope for a place that was left out brings it back
+      included: include(rowsOf(places.filter(({ leftOut }) => leftOut)), true),
     });
-  const include = (row, included) =>
-    onAnswer({ included: { ...answers.included, [row.index]: included } });
+  const leaveOut = (places, leftOut) =>
+    onAnswer({ included: include(rowsOf(places), !leftOut) });
 
   // One more place than fits isn't worth a line of its own
   const folds = !showPlaces && review.toChoose.length > PLACES_SHOWN + 1;
@@ -71,18 +80,23 @@ export default function CheckScreen({
   const rest = folds ? review.toChoose.slice(PLACES_SHOWN) : [];
   const restChoices = new Set(rest.map(({ categoryID }) => categoryID));
 
-  const picker = (name, categoryID, onPick) => (
-    <EnvelopePicker
-      name={name}
-      top={top}
-      categoryID={categoryID}
-      categoryMap={categoryMap}
-      onPick={onPick}
-      onMore={(anchorEl) =>
-        setMenu({ anchorEl, selected: categoryID, pick: onPick })
-      }
-    />
-  );
+  const picker = (name, chosen, categoryID) => {
+    const leftOut = chosen.every((place) => place.leftOut);
+    const selected = leftOut ? null : categoryID;
+    const pick = (id) => choose(chosen, id);
+    return (
+      <EnvelopePicker
+        name={name}
+        top={top}
+        categoryID={selected}
+        categoryMap={categoryMap}
+        leftOut={leftOut}
+        onPick={pick}
+        onMore={(anchorEl) => setMenu({ anchorEl, selected, pick })}
+        onLeaveOut={() => leaveOut(chosen, !leftOut)}
+      />
+    );
+  };
 
   return (
     <>
@@ -109,9 +123,7 @@ export default function CheckScreen({
               title={place.name}
               text={`${times(place.count)}, ${formatMoney(place.total)}`}
             >
-              {picker(place.name, place.categoryID, (categoryID) =>
-                choose([place], categoryID),
-              )}
+              {picker(place.name, [place], place.categoryID)}
             </Item>
           ))}
           {rest.length > 0 && (
@@ -129,8 +141,8 @@ export default function CheckScreen({
             >
               {picker(
                 `${rest.length} more places`,
+                rest,
                 restChoices.size === 1 ? [...restChoices][0] : null,
-                (categoryID) => choose(rest, categoryID),
               )}
             </Item>
           )}
@@ -157,11 +169,14 @@ export default function CheckScreen({
             >
               <Pill
                 selected={!row.included}
-                onClick={() => include(row, false)}
+                onClick={() => onAnswer({ included: include([row], false) })}
               >
                 Yes, same one
               </Pill>
-              <Pill selected={row.included} onClick={() => include(row, true)}>
+              <Pill
+                selected={row.included}
+                onClick={() => onAnswer({ included: include([row], true) })}
+              >
                 No, add it
               </Pill>
             </Item>
@@ -176,6 +191,12 @@ export default function CheckScreen({
           {review.added.length} new{" "}
           {plural(review.added.length, "transaction", "transactions")}.
         </Typography>
+        {review.leftOut > 0 && (
+          <Typography variant="body2" sx={{ mt: 0.5 }}>
+            You left out {review.leftOut}. Changed your mind later? Add the same
+            file again.
+          </Typography>
+        )}
         {review.alreadyHere > 0 && (
           <Typography variant="body2" sx={{ mt: 0.5 }}>
             {review.alreadyHere}{" "}
@@ -226,13 +247,18 @@ export default function CheckScreen({
       </Box>
 
       {showAll && (
-        <Box>
+        <Box ref={scrollToTop} sx={{ scrollMarginTop: "56px" }}>
+          <Heading text="Untick what you don't want to add. Tap an envelope to change it.">
+            Every transaction in the file
+          </Heading>
           {review.rows.map((row) => (
             <TransactionLine
               key={row.index}
               row={row}
               categoryName={categoryMap[row.categoryID]?.categoryName}
-              onInclude={(included) => include(row, included)}
+              onInclude={(included) =>
+                onAnswer({ included: include([row], included) })
+              }
               onEnvelope={(anchorEl) =>
                 setMenu({
                   anchorEl,
@@ -251,17 +277,19 @@ export default function CheckScreen({
         </Box>
       )}
 
-      <EnvelopeMenu
-        anchorEl={menu?.anchorEl}
-        selected={menu?.selected}
-        categories={categories}
-        categoryGroupMap={categoryGroupMap}
-        onPick={(categoryID) => {
-          menu.pick(categoryID);
-          setMenu(null);
-        }}
-        onClose={() => setMenu(null)}
-      />
+      {menu && (
+        <EnvelopeMenu
+          anchorEl={menu.anchorEl}
+          selected={menu.selected}
+          categories={categories}
+          categoryGroupMap={categoryGroupMap}
+          onPick={(categoryID) => {
+            menu.pick(categoryID);
+            setMenu(null);
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </>
   );
 }
@@ -397,14 +425,17 @@ function Pill({ selected, children, ...props }) {
   );
 }
 
-// The envelopes used most as buttons, and every other one under More
+// The envelopes used most as buttons, every other one under More, and not
+// adding it at all
 function EnvelopePicker({
   name,
   top,
   categoryID,
   categoryMap,
+  leftOut,
   onPick,
   onMore,
+  onLeaveOut,
 }) {
   const other =
     categoryID && !top.some((category) => category.categoryID === categoryID)
@@ -425,11 +456,18 @@ function EnvelopePicker({
       <Pill
         selected={Boolean(other)}
         aria-label={`${name}: ${other ?? "more envelopes"}`}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         icon={<ArrowDropDown />}
         onClick={(event) => onMore(event.currentTarget)}
       >
         {other ?? "More"}
+      </Pill>
+      <Pill
+        selected={leftOut}
+        aria-label={`${name}: leave out`}
+        onClick={onLeaveOut}
+      >
+        Leave out
       </Pill>
     </>
   );
@@ -438,6 +476,7 @@ function EnvelopePicker({
 function TransactionLine({ row, categoryName, onInclude, onEnvelope }) {
   const description = row.vendorName || row.memo || "No description";
   const left = row.duplicate?.sure ? "Already here" : "Left out";
+  const checkboxId = useId();
   return (
     <Box
       sx={{
@@ -447,9 +486,11 @@ function TransactionLine({ row, categoryName, onInclude, onEnvelope }) {
         py: 0.75,
         borderTop: 1,
         borderColor: "divider",
+        opacity: row.included ? 1 : 0.6,
       }}
     >
       <Checkbox
+        id={checkboxId}
         checked={row.included}
         onChange={(event) => onInclude(event.target.checked)}
         slotProps={{
@@ -459,7 +500,13 @@ function TransactionLine({ row, categoryName, onInclude, onEnvelope }) {
         }}
       />
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2" noWrap>
+        <Typography
+          variant="body2"
+          noWrap
+          component="label"
+          htmlFor={checkboxId}
+          sx={{ display: "block", cursor: "pointer" }}
+        >
           {description}
         </Typography>
         <Typography
@@ -474,7 +521,7 @@ function TransactionLine({ row, categoryName, onInclude, onEnvelope }) {
               component="button"
               variant="body2"
               color={categoryName ? "primary" : "error"}
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               onClick={(event) => onEnvelope(event.currentTarget)}
             >
               {categoryName ?? "Needs an envelope"}
