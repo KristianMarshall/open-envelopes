@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-23 (v2.49.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-23 (v2.49.3). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (22 Dec 2026)
 
@@ -30,7 +30,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
   - **Take it** on the latest `dev`, desktop width, 1440x900 at device scale factor 2 (2880x1800, as now), with Accounts docked on the right, dark mode and the default green accent, the current month, no snackbar, tour or checklist open, and the MUI watermark not covering the table. Keep the file name, so both pages pick it up.
   - **Made-up data only,** never a real budget (`eb-backend/scripts/demoData.js` on an empty install). One overspent envelope would show Cover.
   - **Then** look at the other 11 pictures in that folder: they are from 2.43.0 too, and Transactions, Envelope Transfer and the phone changed in 2.44.0 to 2.49.0. Compare each with its page and retake what differs. Remove this entry when done.
-- **Making this repository public** (Kristian is considering it soon): it opens as it is, with its history (decided 2026-12-21). The history scan is done and pull requests are limited to collaborators. **Next:** Kristian finishes the last checks, kept in the claude.ai project's notes, and switches it; no agent changes the visibility. The README has "Supporting the app" and says outside pull requests aren't accepted; a first release can follow.
+- **Making this repository public** (Kristian is considering it soon): it opens as it is, with its history (decided 2026-12-21). It was renamed from its old name to `open-envelopes` on 2026-12-23; the image names stay `envelope-budget-*`, since installs and the update check use them. The history scan is done and pull requests are limited to collaborators. **Next:** Kristian finishes the last checks, kept in the claude.ai project's notes, and switches it; no agent changes the visibility. The README has "Supporting the app" and says outside pull requests aren't accepted; a first release can follow.
 - **CSV import: try it with real bank files** (Kristian, on their own machine; the files never go in the repository), then the second version, moving a whole YNAB budget. [doc](features/csv-import.md)
 - **Bank sync** (planned, not started): transactions come in from the bank by themselves. No provider or date chosen. **Next:** a plan.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)

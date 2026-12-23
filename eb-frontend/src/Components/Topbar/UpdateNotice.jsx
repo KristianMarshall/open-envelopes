@@ -14,7 +14,7 @@ import { fetchWrapper } from "../../utils/api";
 import { isNewerVersion } from "../../utils/version";
 import InstallUpdateDialog from "./InstallUpdateDialog";
 
-const UPDATE_STEPS_URL = "https://github.com/KristianMarshall/ReactEnvelopeBudget#updating";
+const UPDATE_STEPS_URL = "https://github.com/KristianMarshall/open-envelopes#updating";
 
 const captionSx = { textAlign: "center", p: { xs: 0.5, sm: 1 }, opacity: 0.7, mt: "auto" };
 

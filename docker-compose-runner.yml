@@ -18,7 +18,7 @@ services:
     container_name: envelope-budget-runner
     restart: unless-stopped
     environment:
-      REPO_URL: https://github.com/KristianMarshall/ReactEnvelopeBudget
+      REPO_URL: https://github.com/KristianMarshall/open-envelopes
       RUNNER_SCOPE: repo
       RUNNER_TOKEN: ${RUNNER_TOKEN:-}
       RUNNER_NAME: truenas

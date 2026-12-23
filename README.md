@@ -86,7 +86,7 @@ build it yourself (on Windows, type these in **Git Bash**, which comes with
 [Git for Windows](https://git-scm.com/downloads/win)):
 
 ```bash
-git clone --branch master https://github.com/KristianMarshall/ReactEnvelopeBudget.git envelope-budget
+git clone --branch master https://github.com/KristianMarshall/open-envelopes.git envelope-budget
 cd envelope-budget
 ./scripts/setup.sh
 ```
@@ -389,7 +389,7 @@ who might like it, starring the repository, and
 
 ## Bug reports and ideas
 
-Both are welcome: [open an issue](https://github.com/KristianMarshall/ReactEnvelopeBudget/issues).
+Both are welcome: [open an issue](https://github.com/KristianMarshall/open-envelopes/issues).
 For a bug, say what you did, what happened, and the version (in the top bar,
 for example **v2.28.0**). Issues are public, so hide your real names and
 amounts in screenshots.
