@@ -437,7 +437,7 @@ function TransactionsGrid() {
     setImportFile(null);
     revalidator.revalidate();
     const count = data.result.transactions.length;
-    setSnackbar({
+    const message = {
       severity: "success",
       children: `${count} transaction${count === 1 ? "" : "s"} added to ${accountName}. Next time, just drop the file here.`,
       action: (
@@ -457,7 +457,9 @@ function TransactionsGrid() {
           Undo
         </Button>
       ),
-    });
+    };
+    setSnackbar(message);
+    offerFill(data.result.transactions, message);
   };
 
   const closeChart = () => {

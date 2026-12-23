@@ -210,8 +210,10 @@ a memo.
   from. The envelope list shows what each has left.
 - **Received:** a paycheque goes into **Available to Budget**, and the app then
   asks **Fill your envelopes?** It lists what each would get and what you have
-  left after; **Fill them** is the same as Got Paid below. Pick another envelope
-  for a refund.
+  left after; **Fill them** is the same as Got Paid below. It asks when the
+  amount is in the rough range of your usual pay (half to double), so a small
+  gift doesn't set it off; while the app doesn't know your pay yet, any amount
+  does. Pick another envelope for a refund.
 - **Between accounts:** an ATM withdrawal from Chequing to Cash, or paying a
   card. No envelope changes. It is saved as two rows in the **Account
   Transfer** envelope.
@@ -261,7 +263,8 @@ with **Import CSV** (also on a phone).
    for each place the app doesn't know. If something may be here already, say
    whether it's the same one. **See every transaction** lets you change an
    envelope or leave one out.
-3. Press **Add**. **Undo** takes the whole import back.
+3. Press **Add**. **Undo** takes the whole import back. If the file has a
+   paycheque from this month, the app asks once to fill your envelopes.
 
 The app remembers each bank's file and where things went, so the next one goes
 straight to the last screen. What is already here is left out, so

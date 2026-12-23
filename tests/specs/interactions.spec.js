@@ -9383,6 +9383,13 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     expect(await balances(page)).toMatchObject({ count: 5, account: 1485, start: 1000 });
     await undoRedo(page, "Undo", "POST");
     expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+
+    // Its transactions are the newest, and later tests expect Chequing's to be
+    const { startTransactionID } = (await getJson(page, "account")).find((row) => row.accountID === accountID);
+    const ids = (await getJson(page, "transaction"))
+      .filter((row) => row.accountID === accountID && row.transactionID !== startTransactionID)
+      .map((row) => row.transactionID);
+    expect((await page.request.delete("/api/transaction", { data: { ids } })).ok()).toBe(true);
   });
 });
 
@@ -9714,23 +9721,27 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await setGroceriesBudget(page, 450);
   });
 
-  test("a paycheque typed in the table asks too, and one from an earlier month doesn't", async ({ page }) => {
+  test("a paycheque typed in the table asks too, and a gift or one from an earlier month doesn't", async ({ page }) => {
     await setGroceriesBudget(page, 2000);
     const before = await stored(page);
     await page.goto("/transactions");
     const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
-    const addRow = async () => {
+    const addRow = async (amount) => {
       await page.getByRole("button", { name: "add row" }).click();
       const editing = page.locator(".MuiDataGrid-row--editing");
-      await editing.getByRole("textbox", { name: "Amount" }).fill("+500");
+      await editing.getByRole("textbox", { name: "Amount" }).fill(amount);
       await chooseOption(page, editing, "Envelope", "Available to Budget");
       await chooseOption(page, editing, "Account", "Chequing");
       const created = waitForApi(page, "POST", "transaction");
       await page.keyboard.press("Enter");
       await created;
     };
-    await addRow();
-    await expect(fill).toContainText("$500.00 received");
+    // The seed's pay is 2100
+    await addRow("+50");
+    await page.waitForTimeout(500);
+    await expect(fill).toHaveCount(0);
+    await addRow("+1100");
+    await expect(fill).toContainText("$1,100.00 received");
     await fill.getByRole("button", { name: "Not now" }).click();
     await expect(fill).toBeHidden();
     for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
@@ -9738,7 +9749,7 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await page.goto("/");
     const dialog = await openAdd(page);
     await dialog.getByRole("button", { name: "Received" }).click();
-    await dialog.getByRole("textbox", { name: "Amount" }).fill("500");
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("2100");
     await dialog.getByRole("button", { name: /Choose date/ }).click();
     await page.getByRole("button", { name: "Previous month" }).last().click();
     await page.getByRole("gridcell", { name: "25", exact: true }).first().click();
@@ -9748,6 +9759,33 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await page.waitForTimeout(500);
     await expect(fill).toHaveCount(0);
     for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+    await setGroceriesBudget(page, 450);
+  });
+
+  test("an import with paycheques asks once, and Not now leaves its own message", async ({ page }) => {
+    await setGroceriesBudget(page, 2000);
+    const { insertId: accountID } = await (
+      await page.request.post("/api/account", { data: { accountName: "Payday Import", accountHidden: 0, startingBalance: 100, startingDate: "2022-12-01" } })
+    ).json();
+    await page.goto("/transactions");
+    await page.getByLabel("CSV file to import").setInputFiles({
+      name: "pay.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("12/16/2022,PAYROLL,2100.00\n12/15/2022,INTEREST,3.00\n12/02/2022,PAYROLL,2050.00"),
+    });
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Payday Import" }).click();
+    await dialog.getByRole("button", { name: "Add 3 transactions" }).click();
+    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    // The interest isn't pay
+    await expect(fill).toContainText("$4,150.00 received");
+    await fill.getByRole("button", { name: "Not now" }).click();
+    await expect(fill).toBeHidden();
+    await expect(page.getByRole("alert")).toContainText("3 transactions added to Payday Import");
+    const undone = waitForApi(page, "DELETE", "transaction/import");
+    await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
+    await undone;
+    await page.request.delete("/api/account", { data: { id: accountID } });
     await setGroceriesBudget(page, 450);
   });
 
