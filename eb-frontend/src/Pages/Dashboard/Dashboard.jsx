@@ -62,8 +62,12 @@ const LIST_VIEW_SLOTS = { toolbar: ListViewToolbar };
 // The getting-started tours point at the table (tours.js), in either view
 const TABLE_ROOT = { "data-tour": "dashboard-table" };
 
+// So that a row's bar, which its cell positions, spans the whole row
+const tableSx = { "& .MuiDataGrid-row": { position: "relative" } };
+
 // Available to Budget, the first row, stands out from the envelopes below it
 const listViewSx = {
+  ...tableSx,
   '& .MuiDataGrid-row[data-id="1"]': { backgroundColor: "action.selected" },
 };
 
@@ -344,13 +348,14 @@ export default function Dashboard() {
       editable: false,
       valueFormatter: dataGridCurrency,
       renderCell: (params) => (
-        <Box sx={{ position: "relative", height: "100%" }}>
+        <>
           <MoneyCell {...params} />
+          {/* Along the bottom of the whole row (tableSx), not only this cell */}
           <WhatsLeftBar
             row={params.row}
-            sx={{ position: "absolute", left: 0, right: 0, bottom: 3 }}
+            sx={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
           />
-        </Box>
+        </>
       ),
       cellClassName: (params) => {
         if (params.value == null || params.value === 0) {
@@ -442,7 +447,8 @@ export default function Dashboard() {
         }}
       >
         <MonthSelector />
-        <AddTransactionButton />
+        {/* The month's own margin, so their buttons line up */}
+        <AddTransactionButton sx={{ m: 0.5 }} />
       </Box>
       <CoverContext value={isThisMonth(endDate) ? moveMoney : null}>
         <StripedDataGrid
@@ -458,6 +464,7 @@ export default function Dashboard() {
           //checkboxSelection
           disableRowSelectionOnClick
           slotProps={{ root: TABLE_ROOT }}
+          sx={tableSx}
           {...listViewProps}
           rowModesModel={rowModesModel}
           onRowModesModelChange={(newModel) => setRowModesModel(newModel)}

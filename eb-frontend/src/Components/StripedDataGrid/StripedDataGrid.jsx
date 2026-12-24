@@ -38,6 +38,8 @@ const StripedDataGridTheme = styled(DataGrid)(({ theme }) => ({
 }));
 
 const CHECKBOX_COLUMN_WIDTH = 50;
+// The row numbers beside a grid with A1 formulas (Budget Config)
+const ROW_NUMBER_COLUMN_WIDTH = 40;
 
 // The browser's scrollbar width, measured once: about 15px with classic
 // scrollbars (Windows), 0 with overlay ones (phones, macOS)
@@ -61,7 +63,7 @@ const calcTableWidth = (
   columns,
   resizedWidths,
   visibilityModel,
-  checkboxSelection,
+  { checkboxSelection, formulaA1Notation },
 ) => {
   const visibleColumns = columns.filter(
     (column) => visibilityModel?.[column.field] !== false,
@@ -76,8 +78,10 @@ const calcTableWidth = (
   return (
     visibleColumns.reduce(
       (sum, column) => widthOf(column) + sum + 2,
-      // The selection checkbox column is added by the grid, not in `columns`
-      (checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0) + getScrollbarWidth(),
+      // These two columns are added by the grid, not in `columns`
+      (checkboxSelection ? CHECKBOX_COLUMN_WIDTH + 2 : 0) +
+        (formulaA1Notation ? ROW_NUMBER_COLUMN_WIDTH + 2 : 0) +
+        getScrollbarWidth(),
     ) + "px"
   );
 };
@@ -85,9 +89,9 @@ const calcTableWidth = (
 // `height` (optional) replaces the box's height, for a page that puts
 // something above the grid (the Transactions chart). `layoutId` (an entry of
 // SavedLayouts/registry.js) makes the table remember its columns on this device.
-// `width` (optional) gives the table a width of its own, for tables that line
-// up across pages (Settings: settingsTableWidth.js), which a narrower page
-// shrinks; without it the table is as wide as its columns. `getRowTint(row)`
+// `width` (optional) is the table's least width, for tables that line up
+// across pages (Settings: settingsTableWidth.js): wider columns widen it and a
+// narrower page shrinks it; without it the table is as wide as its columns. `getRowTint(row)`
 // (optional) says what a row is, as a key of ROW_TINTS in rowColours.js
 const StripedDataGrid = ({ height, layoutId, width, getRowTint, ...props }) => {
   const isSmall = usePageMediaQuery("down", "sm");
@@ -108,7 +112,7 @@ const StripedDataGrid = ({ height, layoutId, width, getRowTint, ...props }) => {
     columns,
     widths,
     visibilityModel,
-    props.checkboxSelection,
+    props,
   );
 
   return (
@@ -129,7 +133,10 @@ const StripedDataGrid = ({ height, layoutId, width, getRowTint, ...props }) => {
         ...(props.listView
           ? { width: "100%" }
           : width
-            ? { width, maxWidth: "100%" }
+            ? {
+                width: tableWidth ? `max(${width}px, ${tableWidth})` : width,
+                maxWidth: "100%",
+              }
             : { maxWidth: tableWidth, minWidth: !isSmall && "30rem" }),
       }}
     >

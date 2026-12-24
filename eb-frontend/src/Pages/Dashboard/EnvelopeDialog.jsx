@@ -114,7 +114,7 @@ export default function EnvelopeDialog({ row, onEdit, onMoveMoney, onClose }) {
         >
           {leftText(row.Balance || 0)}
         </Typography>
-        <WhatsLeftBar row={row} sx={{ height: 6, my: 1 }} />
+        <WhatsLeftBar row={row} sx={{ height: 8, borderRadius: 4, my: 1 }} />
         <Typography
           variant="body2"
           sx={{ textAlign: "center", color: "text.secondary" }}
