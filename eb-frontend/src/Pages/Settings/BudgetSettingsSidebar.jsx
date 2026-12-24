@@ -18,7 +18,16 @@ import {
   getCurrencyColour,
   monthlyBudget,
 } from "../../utils/common";
+import {
+  canTrackPaydays,
+  hasExtraPaydays,
+  monthlyNeeds,
+  monthlyPay,
+} from "../../utils/paydays";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
+import ExtraPaychequeChoice from "../../Components/ExtraPaychequeChoice";
+import PaydayField from "./PaydayField";
+import UpcomingPaydays from "./UpcomingPaydays";
 
 // The pay fields start from the saved pay (Available to Budget's budget and
 // frequency). A change saved elsewhere (the assistant, another tab, an undo)
@@ -40,21 +49,32 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
   const [paychequeInput, setPaychequeInput] = useState(
     paycheque.categoryBudget || "",
   );
+  const [bonusInput, setBonusInput] = useState(paycheque.payBonus);
   // The saved pay the fields last started from (React's way of following a
   // prop: set state while rendering, only when it changed)
   const [saved, setSaved] = useState(paycheque);
   if (
     paycheque.categoryBudget !== saved.categoryBudget ||
-    paycheque.timeOpID !== saved.timeOpID
+    paycheque.timeOpID !== saved.timeOpID ||
+    paycheque.payBonus !== saved.payBonus
   ) {
     setSaved(paycheque);
     if (paycheque.categoryBudget !== saved.categoryBudget)
       setPaychequeInput(paycheque.categoryBudget || "");
     if (paycheque.timeOpID !== saved.timeOpID)
       setFrequencyInput(lengthOf(paycheque.timeOpID));
+    if (paycheque.payBonus !== saved.payBonus)
+      setBonusInput(paycheque.payBonus);
   }
 
-  const monthlyIncome = (frequencyInput / 12) * paychequeInput;
+  // The pay as the fields have it
+  const pay = {
+    categoryBudget: Number(paychequeInput),
+    timeOpLength: frequencyInput || 0,
+    payDate: paycheque.payDate,
+    payBonus: bonusInput,
+  };
+  const monthlyIncome = monthlyPay(pay);
   // Each envelope's budget as a monthly amount
   const totalBudgeted = tableData.reduce(
     (acc, row) =>
@@ -81,8 +101,8 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
 
   // Docked: one column. Above the table (inline): To Allocate in a strip that
   // sticks under the top bar while the page scrolls (ToAllocateBar), then a
-  // bordered box as wide as the table, with Monthly Income on the left and
-  // the fields on the right from 600px (one column on a phone)
+  // bordered box as wide as the table, with Monthly Income and the paydays on
+  // the left and the fields on the right from 600px (one column on a phone)
   const Panel = inline ? InlinePanel : DockedPanel;
 
   return (
@@ -95,7 +115,7 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
             {toAllocateAmount}
           </Box>
         )}
-        <Box data-tour="monthly-income" sx={{ gridRow: { sm: "span 2" } }}>
+        <Box data-tour="monthly-income">
           <Typography variant="h5">Monthly Income</Typography>
           <Typography
             variant="h6"
@@ -109,55 +129,77 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
           </Typography>
         </Box>
 
-        <TextField
-          id="pay-amount"
-          data-tour="pay"
-          label="Avg Paycheque"
-          variant="filled"
-          onMouseDown={insertOnMouseDown("PAYCHECK()")}
-          fullWidth
-          value={paychequeInput}
-          onChange={(e) => setPaychequeInput(e.target.value)}
-          onBlur={(e) => savePay({ categoryBudget: e.target.value })}
-          // Enter saves it too (it leaves the field), as in a table's cell
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.target.blur();
-          }}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">$</InputAdornment>
-              ),
-            },
-            htmlInput: {
-              type: "number",
-              inputMode: "numeric",
-            },
-          }}
-        />
-        <FormControl data-tour="frequency" variant="filled" fullWidth>
-          <InputLabel id="frequency-select-label">Frequency</InputLabel>
-          <Select
-            labelId="frequency-select-label"
-            id="frequency-select"
-            value={frequencyInput}
+        <Stack spacing={2} sx={{ gridRow: { sm: "1 / span 2" }, gridColumn: { sm: 2 } }}>
+          <TextField
+            id="pay-amount"
+            data-tour="pay"
+            label="Avg Paycheque"
+            variant="filled"
+            onMouseDown={insertOnMouseDown("PAYCHECK()")}
             fullWidth
-            onChange={(e) => {
-              setFrequencyInput(e.target.value);
-              savePay({
-                timeOpID: timeOptions.find(
-                  (option) => option.timeOpLength === e.target.value,
-                ).timeOpID,
-              });
+            value={paychequeInput}
+            onChange={(e) => setPaychequeInput(e.target.value)}
+            onBlur={(e) => savePay({ categoryBudget: e.target.value })}
+            // Enter saves it too (it leaves the field), as in a table's cell
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.target.blur();
             }}
-          >
-            {timeOptions.map((option) => (
-              <MenuItem key={option.timeOpID} value={option.timeOpLength}>
-                {option.timeOpName}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">$</InputAdornment>
+                ),
+              },
+              htmlInput: {
+                type: "number",
+                inputMode: "numeric",
+              },
+            }}
+          />
+          <FormControl data-tour="frequency" variant="filled" fullWidth>
+            <InputLabel id="frequency-select-label">Frequency</InputLabel>
+            <Select
+              labelId="frequency-select-label"
+              id="frequency-select"
+              value={frequencyInput}
+              fullWidth
+              onChange={(e) => {
+                setFrequencyInput(e.target.value);
+                savePay({
+                  timeOpID: timeOptions.find(
+                    (option) => option.timeOpLength === e.target.value,
+                  ).timeOpID,
+                });
+              }}
+            >
+              {timeOptions.map((option) => (
+                <MenuItem key={option.timeOpID} value={option.timeOpLength}>
+                  {option.timeOpName}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          {canTrackPaydays(pay.timeOpLength) && (
+            <PaydayField pay={pay} onSave={(payDate) => savePay({ payDate })} />
+          )}
+          {hasExtraPaydays(pay.timeOpLength) && (
+            <ExtraPaychequeChoice
+              pay={pay}
+              onChange={(payBonus) => {
+                setBonusInput(payBonus);
+                savePay({ payBonus });
+              }}
+            />
+          )}
+        </Stack>
+        {pay.payDate && canTrackPaydays(pay.timeOpLength) && (
+          <Stack spacing={2}>
+            <UpcomingPaydays
+              pay={pay}
+              needs={monthlyNeeds(tableData, timeOptions)}
+            />
+          </Stack>
+        )}
       </Panel>
     </>
   );
@@ -200,7 +242,8 @@ function ToAllocateBar({ children }) {
 
 function DockedPanel({ children }) {
   return (
-    <Stack spacing={2} sx={{ maxWidth: "25rem" }}>
+    // As wide as its title: the longer texts wrap
+    <Stack spacing={2} sx={{ width: "15.5rem" }}>
       {children}
     </Stack>
   );
@@ -217,10 +260,9 @@ function InlinePanel({ children }) {
         mb: 2,
         display: "grid",
         gap: 2,
-        alignItems: "center",
+        alignItems: "start",
         gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-        gridTemplateRows: { sm: "auto auto" },
-        gridAutoFlow: { sm: "column" },
+        gridTemplateRows: { sm: "auto 1fr" },
       }}
     >
       {children}

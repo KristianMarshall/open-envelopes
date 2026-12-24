@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-24 (v2.50.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-24 (v2.52.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (22 Dec 2026)
 
@@ -10,6 +10,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | --- | --- | --- | --- |
 | Hosting households at home | `release` (created from `dev` at 2.40.7) | What the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. No household yet; tested with stand-in images, not on the real server | Kristian sets up the households' MariaDB and a first test household ([notes](ops/hosting-households.md)) |
 | Everything since v2.42.2 (v2.43.0 to v2.51.0) | On `dev`: pull requests 344 to 356 | Kristian tested v2.49.6 (`bf06feb`) on the dev site; the fixes from that test (353 to 355) are in v2.50.2, and undoing one change by itself (356) is in v2.51.0. `dev` before all of it is 2.42.2 (`455b76c`) | Kristian checks the fixes on the dev site, then decides on prod; the changed screenshots (Dashboard, Settings, the tour's, the top bar's) are re-recorded on the developer's machine |
+| Paydays and the third paycheque (v2.52.0) | `claude/project-thread-nnqosw`, a pull request into `dev` | Built and tested; migration 039 | Kristian tries it, then it merges into `dev`; Budget Config's screenshots re-recorded on their machine ([doc](features/paydays.md)) |
 | Marketing plan | `claude/project-thread-nx5de7`, `docs/plans/marketing.md`, no pull request (replaces `claude/friendly-johnson-rdd2om`) | Decided: self-hosters first, households and any store listing when hosting opens | Merge it into `dev` (docs only); its "First steps" lists the work, the CSV import first |
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
@@ -60,6 +61,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.52.0       | Paydays: put in your next payday and see what's coming up; a month's third paycheque is a bonus or counted in the budget, and the app says what is free when it comes; Got Paid catches up after a missed payday | [paydays](features/paydays.md) |
 | 2.51.0       | Undo one change by itself: a small arrow beside Undo lists the recent changes, and one that a later change depends on says which to undo first | [undo](code/undo.md) |
 | 2.50.2       | The tour, after a first full try: Continue at the end of a page; no long scroll to the envelopes; no "go to" a page you're already on; and Show me more at the end of the sample's look around (Net Worth, Portfolio, Account Reports, and the assistant when the user's own budget has it) | [tour](code/getting-started.md) |
 | 2.50.1       | The Dashboard's Add button lines up with the month, its bar runs along the bottom of the whole row, and Budget Config's table is wide enough for its columns | [grids](code/data-grid-features.md) |

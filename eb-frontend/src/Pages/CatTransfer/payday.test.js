@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DateTime } from "luxon";
-import { fillPlan, isLikePay, moneyInNow, usualPay } from "./payday";
+import {
+  extraPlan,
+  fillPlan,
+  isLikePay,
+  moneyInNow,
+  paydayQuestion,
+  usualPay,
+} from "./payday";
 
 beforeEach(() => vi.useFakeTimers({ now: new Date(2022, 11, 20) }));
 afterEach(() => vi.useRealTimers());
@@ -91,4 +98,74 @@ test("the plan names the envelopes and says what is left after", () => {
     total: 285.3,
     after: 14.7,
   });
+});
+
+const timeOptions = [
+  { timeOpID: 2, timeOpName: "Monthly", timeOpLength: 12 },
+  { timeOpID: 3, timeOpName: "Bi-Weekly", timeOpLength: 26 },
+];
+const household = (pay) => [
+  {
+    categoryID: 1,
+    catGroupID: 1,
+    categoryBudget: 2000,
+    timeOpID: 3,
+    payDate: null,
+    payBonus: 0,
+    payDateAsked: 0,
+    ...pay,
+  },
+  { categoryID: 5, catGroupID: 3, categoryBudget: 4200, timeOpID: 2 },
+  {
+    categoryID: 6,
+    catGroupID: 3,
+    categoryBudget: 500,
+    timeOpID: 2,
+    categoryHidden: 1,
+  },
+];
+const balances = [
+  { categoryID: 1, categoryName: "Available to Budget", Balance: 2000 },
+  { categoryID: 5, categoryName: "Bills", Balance: 4200 },
+];
+
+test("the regular payday is asked about once, for pay that comes a third time", () => {
+  const paycheques = [paid("2022-12-16", 2000), paid("2022-12-02", 1900)];
+  expect(paydayQuestion(paycheques, household(), timeOptions)).toMatchObject({
+    pay: { payDate: "2022-12-16", timeOpLength: 26 },
+    frequency: "Bi-Weekly",
+    received: 2000,
+  });
+  for (const pay of [
+    { payDate: "2022-12-02" },
+    { payDateAsked: 1 },
+    { categoryBudget: 0 },
+    { timeOpID: 2 },
+  ])
+    expect(paydayQuestion(paycheques, household(pay), timeOptions)).toBeNull();
+});
+
+test("a third paycheque: what the coming months need of it, and the envelopes in use", () => {
+  const tracked = household({ payDate: "2022-12-02" });
+  // Paid on the 2nd, 16th and 30th; the next third one is June 30
+  const plan = extraPlan(
+    [paid("2022-12-30", 2000)],
+    tracked,
+    timeOptions,
+    balances,
+  );
+  expect(plan.payday.toISODate()).toBe("2022-12-30");
+  expect(plan.needs).toBe(4200);
+  expect(plan.keep.until.toISODate()).toBe("2023-06-30");
+  expect(plan.keep.amount).toBe(1200);
+  expect(plan.available).toBe(2000);
+  expect(plan.envelopes.map((one) => one.categoryName)).toEqual(["Bills"]);
+
+  for (const [date, categories] of [
+    ["2022-12-16", tracked],
+    ["2022-12-30", household()],
+  ])
+    expect(
+      extraPlan([paid(date, 2000)], categories, timeOptions, balances),
+    ).toBeNull();
 });

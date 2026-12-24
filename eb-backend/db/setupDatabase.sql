@@ -27,7 +27,11 @@ CREATE TABLE category
     catGroupID 			MEDIUMINT,
 		CONSTRAINT	category_fk_catGroups
 		FOREIGN KEY(catGroupID)				
-        REFERENCES catGroup(catGroupID)
+        REFERENCES catGroup(catGroupID),
+	-- The pay's own columns, used on Available to Budget's row only (migration 039)
+	payDate				DATE			NULL,
+	payBonus			BOOLEAN			NOT NULL	DEFAULT 0,
+	payDateAsked		BOOLEAN			NOT NULL	DEFAULT 0
 );
 
 CREATE TABLE account

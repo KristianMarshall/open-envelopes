@@ -5,6 +5,18 @@
 // from a component that is mounted only while its dialog is open.
 import { useEffect, useRef } from "react";
 
+/**
+ * Runs `open`, which opens a dialog, once the one that is closing now has
+ * dropped its history entry. That step back comes a moment after the dialog is
+ * gone, and would close the new one. Call it before the first one unmounts.
+ */
+export function afterDialogCloses(open) {
+  if (window.history.state?.rowEditDialog)
+    window.addEventListener("popstate", open, { once: true });
+  // Closed with the back button: the step back has been made
+  else open();
+}
+
 export default function useBackCloses(onClose) {
   const onCloseRef = useRef(onClose);
   useEffect(() => {

@@ -1,25 +1,9 @@
 import { Alert, Box, Typography } from "@mui/material";
+import ListLine from "../../Components/ListLine";
 import RowEditDialog from "../../Components/RowEditDialog";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { formatMoney, getCurrencyColour } from "../../utils/common";
 import { dayText } from "../Transactions/Import/importText";
-
-function Line({ name, amount, color, bold = false }) {
-  const fontWeight = bold ? "bold" : undefined;
-  return (
-    <Box
-      component="li"
-      sx={{ display: "flex", justifyContent: "space-between", gap: 1, py: 0.5 }}
-    >
-      <Typography noWrap sx={{ minWidth: 0, fontWeight }}>
-        {name}
-      </Typography>
-      <Typography sx={{ flexShrink: 0, fontWeight, color }}>
-        {formatMoney(amount)}
-      </Typography>
-    </Box>
-  );
-}
 
 // Which money the question is about. After an import nobody typed it, so it
 // says where it was found.
@@ -72,10 +56,10 @@ export default function FillEnvelopesDialog({
       </Box>
       {/* Above the list, so it is in view however many envelopes there are */}
       <Box component="ul" aria-label="Total" sx={listSx}>
-        <Line name="Total" amount={total} bold />
-        <Line
+        <ListLine name="Total" value={formatMoney(total)} bold />
+        <ListLine
           name="Available to Budget after"
-          amount={after}
+          value={formatMoney(after)}
           color={getCurrencyColour(after)}
         />
       </Box>
@@ -91,7 +75,11 @@ export default function FillEnvelopesDialog({
         sx={{ ...listSx, pt: 1, borderTop: 1, borderColor: "divider" }}
       >
         {envelopes.map((envelope) => (
-          <Line key={envelope.categoryID} {...envelope} />
+          <ListLine
+            key={envelope.categoryID}
+            name={envelope.name}
+            value={formatMoney(envelope.amount)}
+          />
         ))}
       </Box>
     </RowEditDialog>

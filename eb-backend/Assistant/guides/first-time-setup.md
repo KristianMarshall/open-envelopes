@@ -23,12 +23,12 @@ Rules:
 - Group the spending: rent, groceries, gas, phone, subscriptions, eating out...
 - Put the envelopes in a few groups the user will recognise. Start from these, keep only the ones their spending needs, and rename freely: Housing (rent or mortgage, utilities, internet), Transportation (gas, car insurance, transit, maintenance), Everyday (groceries, eating out, household), Bills & Subscriptions (phone, streaming, memberships), Irregular (yearly bills, gifts, car registration), Savings Goals (emergency fund, vacation). Never use the built-in groups ("Built-in", "No Group") for new envelopes.
 - Find bills that come less often than monthly (insurance, car registration, annual fees) and give them their real frequency (list_frequencies).
-- Find the income: the paycheque amount and how often it comes (weekly, bi-weekly, semi-monthly, monthly).
+- Find the income: the paycheque amount, how often it comes (weekly, bi-weekly, semi-monthly, monthly) and the latest payday. For bi-weekly or weekly pay, some months have a third or fifth paycheque: ask whether that one is a bonus (the plan uses two, or four, a month) or counted in the budget (the yearly average, which needs some money kept in Available to Budget until it comes).
 - Show a short table: group, envelope, budget, frequency, and the reason ("Groceries: $612 over 9 trips last month, so $625 a month"). Add the paycheque amount and frequency. Ask for changes, and do nothing else until they agree.
 
 ## 4. Create and import
 - create_envelope_group for each new group, then create_envelope for each envelope (categoryBudget per its frequency, catGroupID).
-- Set the pay: update_envelope on Available to Budget (categoryID 1) with its categoryBudget (the paycheque) and timeOpID (how often).
+- Set the pay: update_envelope on Available to Budget (categoryID 1) with its categoryBudget (the paycheque), timeOpID (how often), payDate (the latest payday) and, for bi-weekly or weekly pay, payBonus.
 - Import with create_transactions, at most 100 a call, one account's lines at a time: each already in its envelope (categoryID), income in Available to Budget, transfers between two accounts in this budget in Account Transfer (both sides, so they net to zero), and money sent to an account outside the budget in a real envelope, never Account Transfer. Give the vendor as vendorName (new ones are added); keep the memo short.
 - After each batch the approval card shows the count and totals: ask the user to compare them with the statement.
 

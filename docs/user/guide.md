@@ -84,9 +84,10 @@ same total; the envelopes only say what the money is *for*.
    ![Settings > Accounts](images/accounts.png)
 
 3. **Set your pay** in Settings > Budget Config, on the right: your average
-   paycheque (Enter saves it) and how often you're paid. The app then shows your monthly
-   income and how much of it is still not budgeted ("To Allocate in Budget"),
-   which is what you have to give your envelopes next.
+   paycheque (Enter saves it), how often you're paid and your next payday. The
+   app then shows your monthly income and how much of it is still not budgeted
+   ("To Allocate in Budget"), which is what you have to give your envelopes
+   next.
 
 4. **Make your envelopes** in Settings > Budget Config: groups (Housing,
    Everyday...) and envelopes in them, each with a budget and how often it's
@@ -166,7 +167,8 @@ cell to change it, or, on a phone, tap a card to edit it in a form.
   green when there's money left to give a job, red when you've budgeted more
   than you earn. Hidden envelopes still count.
 - **Avg Paycheque** and **Frequency** there are your pay; they make
-  **Monthly Income**.
+  **Monthly Income**. **Next payday** shows what's coming up, and the months
+  with an extra paycheque. See "Months with three paycheques" below.
 - **Hidden** takes an envelope off the Dashboard and out of Got Paid. Use it
   for one you don't use now. Its balance stays where it is.
 - **Delete** (the bin) removes an envelope. One with a balance can't be
@@ -215,7 +217,9 @@ a memo.
   lists what each would get and what you have left after; **Fill them** is the same as Got Paid below. It asks when the
   amount is in the rough range of your usual pay (half to double), so a small
   gift doesn't set it off; while the app doesn't know your pay yet, any amount
-  does. Pick another envelope for a refund.
+  does. Pick another envelope for a refund. If you're paid weekly or every two
+  weeks and haven't set your paydays, it then asks once: **Is this your
+  regular payday?**
 - **Between accounts:** an ATM withdrawal from Chequing to Cash, or paying a
   card. No envelope changes. It is saved as two rows in the **Account
   Transfer** envelope.
@@ -327,7 +331,8 @@ Got Paid works out, for each envelope, what it still needs this month:
    for monthly, two for semi-monthly or bi-weekly, four for weekly. Each Got
    Paid this month uses one up (its transfers are memoed "Auto Transfer 1",
    "Auto Transfer 2"...); once none are left, an envelope gets its whole
-   shortfall.
+   shortfall. With your next payday set in Budget Config, a payday you missed
+   is used up too, so the next Got Paid catches up.
 
 An envelope never gets more than it still needs. One that is already full or
 over its budget gets nothing, and hidden envelopes are skipped. So the first
@@ -340,6 +345,26 @@ anyway?" and goes ahead only if you choose **Transfer anyway**; Available to
 Budget then goes negative. The whole Got Paid is one step to undo.
 
 ![Envelope Transfer, after a Got Paid](images/envelope-transfer.png)
+
+### Months with three paycheques
+
+Paid every two weeks, you get a third paycheque in two or three months a year
+(paid weekly, a fifth one in four or five). Your envelopes are full after the
+second, so that one is extra. Settings > Budget Config asks what you want to do
+with it, beside your pay:
+
+- **The third is a bonus:** your Monthly Income is two paycheques, so your
+  envelopes never count on the third. When it comes, all of it is yours to
+  use. New budgets start this way.
+- **Count it in my budget:** your Monthly Income is the average over the year,
+  so you can budget a bit more each month. Other months then bring less than
+  your envelopes take, and the app says how much to keep in Available to
+  Budget until the next extra paycheque.
+
+When you add the extra paycheque, the app shows what to keep, if anything, and
+what is **Free to use**. Type an amount beside any envelope to **give it a
+job**, or leave it in Available to Budget. What you move is ticked Extra, and it
+is one step to undo.
 
 ## Net Worth
 

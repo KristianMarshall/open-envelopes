@@ -144,3 +144,17 @@
   - spinbutton "Avg Paycheque": "2100"
   - text: Frequency
   - combobox "Frequency": Bi-Weekly
+  - text: Next payday
+  - group "Next payday":
+    - spinbutton "Day": DD
+    - text: /
+    - spinbutton "Month": MM
+    - text: /
+    - spinbutton "Year": YYYY
+    - button "Choose date"
+  - text: When a month has three paycheques
+  - radiogroup "When a month has three paycheques":
+    - 'radio "The third is a bonus Plan on two: $4,200.00 a month"'
+    - text: "The third is a bonus Plan on two: $4,200.00 a month"
+    - 'radio "Count it in my budget Plan on the average: $4,550.00 a month" [checked]'
+    - text: "Count it in my budget Plan on the average: $4,550.00 a month"
