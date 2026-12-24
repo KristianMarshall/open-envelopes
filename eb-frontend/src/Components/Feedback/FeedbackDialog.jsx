@@ -1,4 +1,4 @@
-// The Send feedback form: a comment to Kristian, with what goes along with it
+// The Send feedback form: a comment to the team, with what goes along with it
 // in plain sight (docs/code/feedback.md). A comment that couldn't be sent
 // stays in the form, to try again or copy.
 import { use, useState } from "react";
@@ -62,7 +62,7 @@ export default function FeedbackDialog({ sender, error, onClose }) {
     setCopied(false);
     try {
       await fetchWrapper({ method: "POST", url: "feedback", body: { kind, message, ...details } });
-      setSnackbar({ severity: "success", children: "Sent to Kristian. Thank you, this really helps!" });
+      setSnackbar({ severity: "success", children: "Sent to the team. Thank you, this really helps!" });
       onClose();
     } catch {
       setFailed(true);
@@ -108,7 +108,7 @@ export default function FeedbackDialog({ sender, error, onClose }) {
     >
       <DialogTitle id="feedback-title">Send feedback</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <DialogContentText>Goes to Kristian, who makes Open Envelopes.</DialogContentText>
+        <DialogContentText>Goes to the team that makes Open Envelopes.</DialogContentText>
         <ToggleButtonGroup
           exclusive
           fullWidth
@@ -162,7 +162,7 @@ export default function FeedbackDialog({ sender, error, onClose }) {
         {failed && (
           <Alert severity="error">
             That didn&apos;t go through. Your words are still here, so try again in a minute, or copy
-            them and send them to Kristian another way.
+            them to send later.
           </Alert>
         )}
         {copied && <Alert severity="success">Copied.</Alert>}

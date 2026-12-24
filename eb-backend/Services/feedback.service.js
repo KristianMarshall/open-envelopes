@@ -1,4 +1,4 @@
-// Sends a comment from Send feedback to Kristian as an issue in a private
+// Sends a comment from Send feedback to the team as an issue in a private
 // GitHub repository (docs/code/feedback.md). Only for the installs Kristian
 // runs: it is on while the server has the key of the GitHub App that may
 // write issues there, and nothing is sent without it. The key stays on the

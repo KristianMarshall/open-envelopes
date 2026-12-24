@@ -689,7 +689,7 @@ Settings > Assistant turns it off for everyone in the household.
 ## Send feedback
 
 Something confusing, broken or missing? **Send feedback**, above Settings in
-the menu, takes your comment straight to Kristian, who makes the app. Say
+the menu, takes your comment straight to the team that makes the app. Say
 whether something's wrong or it's an idea, and write it the way you'd say it.
 The form shows what is sent along: who you are, the page you were on, and the
 app's version and device. Your amounts, envelopes and transactions aren't sent.

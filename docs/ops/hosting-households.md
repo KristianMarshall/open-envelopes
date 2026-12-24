@@ -111,21 +111,26 @@ Without this, the button opens the app's public issues instead. Once:
    account), and choose **Create GitHub App**. If the name is taken, change it.
 3. **Install it:** Install App, in the app's side menu, then **Only select
    repositories** and `open-envelopes-feedback`.
-4. **The key:** on the app's General page, note the **App ID** and choose
-   **Generate a private key**. Then, on the computer it was downloaded to:
+4. **The key:** note the **App ID** on the app's General page, then add a key
+   under Credentials > **Key pairs**, which downloads it. On that computer:
 
    ```bash
-   base64 -w0 open-envelopes-feedback.*.private-key.pem
+   base64 -w0 open-envelopes-feedback.*.private-key.pem > feedback-key.txt
    ```
 
-5. **The settings:** put the App ID in `FEEDBACK_GITHUB_APP_ID` and that one
-   long line in `FEEDBACK_GITHUB_KEY`, in `households/server.env`. Households added
+   Copy the line from that file in a text editor: copying it from the terminal
+   can lose its end, and sending then fails with `DECODER routines::unsupported`
+   in the backend's log.
+
+5. **The settings:** put the App ID in `FEEDBACK_GITHUB_APP_ID` and that
+   line in `FEEDBACK_GITHUB_KEY`, in `households/server.env`. Households added
    from then on have both. For a stack that exists, add the two in Portainer and
    redeploy it.
-6. **Watch the repository** (Watch > All Activity), so GitHub tells you about new
+6. **Watch the repository:** choose **Watching** on
+   [this page](https://github.com/KristianMarshall/open-envelopes-feedback/subscription), so GitHub tells you about new
    comments, and send one from your test household.
 
-Keep the key like a password: delete the downloaded file once it is in
+Keep the key like a password: delete both files once it is in
 `server.env` and your password manager.
 
 ## Update the households

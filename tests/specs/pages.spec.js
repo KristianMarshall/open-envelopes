@@ -731,7 +731,7 @@ test.describe("Send feedback", { tag: "@layout" }, () => {
       page: "Transactions",
       app: expect.stringContaining(`v${version}, Chrome on `),
     });
-    await expect(page.getByText("Sent to Kristian. Thank you, this really helps!")).toBeVisible();
+    await expect(page.getByText("Sent to the team. Thank you, this really helps!")).toBeVisible();
     await expect(form).toHaveCount(0);
   });
 
@@ -767,7 +767,7 @@ test.describe("Send feedback", { tag: "@layout" }, () => {
       await expect(form.getByRole("button", { name: "Copy" })).toBeInViewport({ ratio: 1 });
       await page.unroute("**/api/feedback");
       await form.getByRole("button", { name: "Try again" }).click();
-      await expect(page.getByText("Sent to Kristian.")).toBeVisible();
+      await expect(page.getByText("Sent to the team.")).toBeVisible();
     });
   });
 
