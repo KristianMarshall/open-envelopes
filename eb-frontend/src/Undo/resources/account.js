@@ -69,4 +69,9 @@ defineUndoResource("account", {
   restore: restoreAccount,
   remove: removeAccount,
   labels: { one: "account", many: "accounts" },
+  detail: (row) => row.accountName,
+  usedAs: ["accountID"],
+  // The server corrects the starting balance for older transactions, so its
+  // old value is only right without the later ones
+  baseFields: ["startingBalance"],
 });

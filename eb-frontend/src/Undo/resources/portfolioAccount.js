@@ -41,4 +41,6 @@ defineUndoResource("portfolioAccount", {
   restore: restoreInvestment,
   remove: removeInvestment,
   labels: { one: "investment account", many: "investment accounts" },
+  detail: (row) => row.accountName,
+  usedAs: ["portfolioAccountID"],
 });

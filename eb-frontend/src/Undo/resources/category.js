@@ -113,6 +113,8 @@ defineUndoResource("category", {
   restore: restoreCategory,
   remove: removeCategory,
   labels: { one: "envelope", many: "envelopes" },
+  detail: (row) => row.categoryName ?? row.Envelope,
+  usedAs: ["categoryID", "fromCategoryID", "toCategoryID"],
   kinds: {
     // A change of the pay (Available to Budget's budget or frequency, saved
     // from Budget Config's sidebar) with the formula envelopes it changed:
@@ -126,6 +128,7 @@ defineUndoResource("category", {
         entries.length === 0
           ? "change pay"
           : `change pay and update ${entries.length} ${entries.length === 1 ? "budget" : "budgets"}`,
+      holds: () => [], // like an edit
       undo: (resource, data) => changePay(resource, data, "from", "to"),
       redo: (resource, data) => changePay(resource, data, "to", "from"),
       touches: ({ entries }) => [
@@ -142,6 +145,7 @@ defineUndoResource("category", {
     // envelope and deletes the transfer, so the money is where it was.
     deleteMoved: {
       verb: "delete",
+      rows: ({ entry }) => [entry.row],
       undo: async (resource, { entry, transferID }) => {
         await restoreRows(resource, [entry]);
         await deleteCatTransfer({ catTranID: transferID }).catch(

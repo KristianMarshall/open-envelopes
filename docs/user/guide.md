@@ -440,7 +440,14 @@ The arrows in the top bar undo and redo your last changes on any page
 (Ctrl+Z, Ctrl+Shift+Z): edits, added and deleted rows, a whole paste or a
 Got Paid as one step. It covers Budget Config (a deleted envelope comes back
 with its balance), Accounts, Vendors, Net Worth, Portfolio activities and what
-the assistant changed. Hover to see what the step was. It isn't kept when you
+the assistant changed. Hover to see what the step was.
+
+To take back one change and keep the later ones, press the small arrow beside
+Undo. It lists your recent changes, newest first, each with its own Undo: undo
+a CSV import, say, and keep the envelopes you filled after it. If a later
+change depends on one, the list says which to undo first.
+
+The history isn't kept when you
 reload the page, and a step is dropped if someone else changes the same row.
 Removing users and passkeys can't be undone.
 

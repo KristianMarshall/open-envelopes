@@ -2,7 +2,9 @@
 // `categoryTransfer`, the name its SSE events carry). Registered when the app
 // starts (see `index.js`).
 import { DateTime } from "luxon";
+import { transferCardText } from "../../Pages/CatTransfer/transferCardText";
 import { fetchWrapper } from "../../utils/api";
+import { formatMoney } from "../../utils/common";
 import { defineUndoResource } from "../undoResources";
 
 const toISODate = (date) =>
@@ -77,4 +79,6 @@ defineUndoResource("categoryTransfer", {
   remove: deleteCatTransfer,
   removeMany: deleteCatTransfers,
   labels: { one: "transfer", many: "transfers" },
+  detail: (row, { categoryMap }) =>
+    `${transferCardText(row, categoryMap).title} · ${formatMoney(row.catTranAmt)}`,
 });

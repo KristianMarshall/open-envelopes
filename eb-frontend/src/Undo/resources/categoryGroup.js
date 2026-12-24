@@ -41,4 +41,6 @@ defineUndoResource("catGroup", {
   restore: restoreCategoryGroup,
   remove: removeCategoryGroup,
   labels: { one: "group", many: "groups" },
+  detail: (row) => row.categoryName ?? row.Envelope,
+  usedAs: ["catGroupID"],
 });

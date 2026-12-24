@@ -31,7 +31,7 @@ import {
   saveTransactionRow,
 } from "../../Undo/resources/transaction";
 import { changesOf } from "../../Undo/undoResources";
-import { isLatest, push } from "../../Undo/undoStack";
+import { push } from "../../Undo/undoStack";
 import usePerformUndo from "../../Undo/usePerformUndo";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import {
@@ -444,15 +444,7 @@ function TransactionsGrid() {
         <Button
           color="inherit"
           size="small"
-          onClick={() =>
-            isLatest(step)
-              ? performUndo("undo")
-              : setSnackbar({
-                  severity: "info",
-                  children:
-                    "Something else changed since: use Undo in the top bar, step by step.",
-                })
-          }
+          onClick={() => performUndo("undo", step)}
         >
           Undo
         </Button>

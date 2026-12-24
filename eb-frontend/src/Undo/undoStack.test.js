@@ -3,9 +3,19 @@ import { DateTime } from "luxon";
 import {
   changesOf,
   defineUndoResource,
+  detailStep,
+  getResource,
   registerUndoView,
 } from "./undoResources";
-import { clear, dropStale, getState, push, redo, undo } from "./undoStack";
+import {
+  clear,
+  dropStale,
+  getState,
+  push,
+  recentChanges,
+  redo,
+  undo,
+} from "./undoStack";
 
 const row = (id, extra = {}) => ({ thingID: id, gridRowID: id, name: "a", ...extra });
 const entry = (id, extra = {}) => ({ id, index: id, row: row(id), ...extra });
@@ -287,5 +297,120 @@ describe("other tabs' changes", () => {
     push(edit(1));
     clear();
     expect(getState()).toMatchObject({ canUndo: false, canRedo: false });
+  });
+});
+
+describe("undoing one change by itself", () => {
+  // "part" rows belong to a thing, by its thingID
+  const part = (kind, id, thingID, changes) => ({
+    resource: "part",
+    kind,
+    data: { entries: [{ id, index: 0, row: { partID: id, thingID }, changes }] },
+  });
+  const locks = () =>
+    recentChanges().map(({ step, lockedBy }) => [step, lockedBy]);
+
+  beforeEach(() => {
+    const none = vi.fn(async () => {});
+    defineUndoResource("thing", {
+      idField: "thingID",
+      ignoreFields: [],
+      save: none,
+      restore: none,
+      remove: none,
+      labels: { one: "thing", many: "things" },
+      detail: (row, names) => names[row.thingID],
+      usedAs: ["thingID"],
+      baseFields: ["start"],
+    });
+    defineUndoResource("part", {
+      idField: "partID",
+      ignoreFields: [],
+      save: none,
+      restore: none,
+      remove: none,
+      labels: { one: "part", many: "parts" },
+    });
+  });
+
+  test("an unrelated change is undone out of order, and redo brings it back", async () => {
+    const [first, second] = [edit(1), edit(2)];
+    push(first);
+    push(second);
+    expect(locks()).toEqual([
+      [second, undefined],
+      [first, undefined],
+    ]);
+    expect(await undo(first)).toMatchObject({ ok: true });
+    expect(locks()).toEqual([[second, undefined]]);
+    await redo();
+    expect(recentChanges().map(({ step }) => step)).toEqual([first, second]);
+  });
+
+  test("a change of the same row locks the earlier one", async () => {
+    const [first, second] = [edit(1), edit(1, 2)];
+    push(first);
+    push(second);
+    expect(locks()[1]).toEqual([first, second]);
+    expect(await undo(first)).toEqual({
+      ok: false,
+      label: "edit thing",
+      message: "undo edit 2 things first",
+    });
+    await undo(second);
+    expect(await undo(first)).toMatchObject({ ok: true });
+  });
+
+  test("adding a row is locked by a later change that uses it, a rename isn't", () => {
+    const [add, rename] = [create(1), edit(2)];
+    const [use, useRenamed] = [part("create", 7, 1), part("create", 8, 2)];
+    [add, rename, use, useRenamed].forEach(push);
+    expect(locks()).toEqual([
+      [useRenamed, undefined],
+      [use, undefined],
+      [rename, undefined],
+      [add, use],
+    ]);
+  });
+
+  test("a change that used a row since deleted waits for the delete", () => {
+    const move = part("edit", 7, 2, { thingID: { from: 1, to: 2 } });
+    const removal = remove(1);
+    push(move);
+    push(removal);
+    expect(locks()[1]).toEqual([move, removal]);
+  });
+
+  test("a base field is locked by every later use of the row", () => {
+    const start = edit(1);
+    start.data.entries[0].changes = { start: { from: 0, to: 100 } };
+    const use = part("create", 7, 1);
+    push(start);
+    push(use);
+    expect(locks()[1]).toEqual([start, use]);
+  });
+
+  test("a chosen step that the server refuses stays, unless it is the latest", async () => {
+    const refuse = async () => {
+      throw Object.assign(new Error("400: no"), { status: 400 });
+    };
+    defineUndoResource("thing", { ...getResource("thing"), save: refuse });
+    const [first, second] = [edit(1), edit(2)];
+    push(first);
+    push(second);
+    expect(await undo(first)).toMatchObject({ ok: false, dropped: false });
+    expect(recentChanges()).toHaveLength(2);
+    expect(await undo(second)).toMatchObject({ ok: false, dropped: true });
+    expect(recentChanges()).toHaveLength(1);
+  });
+
+  test("a step that is gone from the history says so", async () => {
+    expect(await undo(edit(1))).toMatchObject({ ok: false, label: "edit thing" });
+  });
+
+  test("the detail names the first row and counts the others", () => {
+    expect(detailStep(create(1), { 1: "Rent" })).toBe("Rent");
+    expect(detailStep(create(1, 2, 3), { 1: "Rent" })).toBe("Rent and 2 more");
+    expect(detailStep(part("create", 7, 1), {})).toBe("");
   });
 });

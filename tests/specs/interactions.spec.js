@@ -603,6 +603,48 @@ test("undo and redo from another page say what they did", { tag: "@transactions"
   await expect(memo("Weekly shop")).toBeVisible();
 });
 
+// The list beside Undo takes back one change and leaves the later ones
+test("a change is undone by itself from the list of recent changes", { tag: "@transactions" }, async ({ page }) => {
+  await openTransactions(page, 34);
+  const memo = (transaction, text) => transaction.getByRole("gridcell", { name: text, exact: true });
+  const shop = shopRow(page);
+  const other = page.locator('[role="row"][data-id="26"]');
+  const before = await other.getByRole("gridcell").nth(6).textContent();
+  const editMemo = async (transaction, text) => {
+    await transaction.getByRole("gridcell").nth(6).dblclick();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(text);
+    const saved = waitForApi(page, "PATCH", "transaction");
+    await saveRowByClickingAway(page);
+    await saved;
+    await expect(memo(transaction, text)).toBeVisible();
+  };
+  await expect(page.getByRole("button", { name: "Recent changes" })).toBeDisabled();
+  await editMemo(shop, "Weekly shop one");
+  await editMemo(other, "By itself");
+  await editMemo(shop, "Weekly shop two");
+
+  await page.getByRole("button", { name: "Recent changes" }).click();
+  const list = page.getByRole("dialog", { name: "Recent changes" });
+  const changes = list.getByRole("listitem");
+  await expect(changes).toHaveCount(3);
+  // The same row was edited again since
+  await expect(changes.nth(2)).toContainText("Undo this first: edit transaction");
+  await expect(changes.nth(2).getByRole("button")).toBeDisabled();
+  const undone = waitForApi(page, "PATCH", "transaction");
+  await changes.nth(1).getByRole("button", { name: /^Undo edit transaction: .+\$/ }).click();
+  await undone;
+  await expect(list).toBeHidden();
+  await expect(page.getByRole("alert")).toHaveText("Undid: edit transaction");
+  await expect(other.getByRole("gridcell").nth(6)).toHaveText(before);
+  await expect(memo(shop, "Weekly shop two")).toBeVisible();
+
+  await undoRedo(page, "Undo");
+  await undoRedo(page, "Undo");
+  await expect(memo(shop, "Weekly shop")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Recent changes" })).toBeDisabled();
+});
+
 test("Ctrl+Z works outside the grid, not in a dialog", { tag: "@transactions" }, async ({ page }) => {
   await openTransactions(page, 34);
   const memo = (text) => shopRow(page).getByRole("gridcell", { name: text, exact: true });
@@ -9384,7 +9426,29 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     const saved = waitForApi(page, "POST", "transaction/import");
     await dialog.getByRole("button", { name: "Add 1 transaction" }).click();
     await saved;
-    expect(await balances(page)).toMatchObject({ count: 6, account: 1485, start: 1050 });
+    const after = await balances(page);
+    expect(after).toMatchObject({ count: 6, account: 1485, start: 1050 });
+
+    // An unrelated change later, only the import is undone
+    await shopRow(page).getByRole("gridcell").nth(6).dblclick();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("After the import");
+    const edited = waitForApi(page, "PATCH", "transaction");
+    await saveRowByClickingAway(page);
+    await edited;
+    const undoFromList = async (name, method, path) => {
+      await page.getByRole("button", { name: "Recent changes" }).click();
+      const undone = waitForApi(page, method, path);
+      await page.getByRole("dialog", { name: "Recent changes" }).getByRole("button", { name }).click();
+      await undone;
+    };
+    await undoFromList("Undo import 1 transaction", "DELETE", "transaction/import");
+    expect(await balances(page)).toMatchObject({ count: 5, account: 1490, start: 1050 });
+    await expect(shopRow(page)).toContainText("After the import");
+    await undoRedo(page, "Redo", "POST", "transaction/import");
+    expect(await balances(page)).toEqual(after);
+    await undoFromList(/^Undo edit transaction/, "PATCH", "transaction");
+    await expect(shopRow(page)).not.toContainText("After the import");
   });
 
   test("deleting an old transaction by hand says the starting balance changed", async ({ page }) => {

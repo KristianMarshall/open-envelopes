@@ -33,4 +33,6 @@ defineUndoResource("vendor", {
   restore: restoreVendor,
   remove: removeVendor,
   labels: { one: "vendor", many: "vendors" },
+  detail: (row) => row.vendorName,
+  usedAs: ["vendorID"],
 });

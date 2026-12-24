@@ -40,4 +40,6 @@ defineUndoResource("netWorthCategory", {
   restore: restoreItem,
   remove: removeItem,
   labels: { one: "asset or liability", many: "assets and liabilities" },
+  detail: (row) => row.netWorthCatName,
+  usedAs: ["netWorthCatID"],
 });
