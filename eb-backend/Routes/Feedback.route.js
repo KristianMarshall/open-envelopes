@@ -1,6 +1,6 @@
 // Send feedback (Components/Feedback in the frontend; docs/code/feedback.md).
 // GET answers { enabled, from, budget }: whether this install sends comments
-// to Kristian, and who the form says they are from. POST { kind, message,
+// to the team, and who the form says they are from. POST { kind, message,
 // page, app, error? } sends one; who it is from is the signed-in user, not
 // something the form says.
 const express = require("express");
@@ -13,7 +13,7 @@ const { KINDS } = require("../utils/feedbackIssue");
 const { pickColumns, text } = require("../utils/pickColumns");
 const { feedbackEnabled, budgetName, sendFeedback } = require("../Services/feedback.service");
 
-// Each comment is an issue and an email to Kristian
+// Each comment is an issue and an email to whoever watches the repository
 const feedbackLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,

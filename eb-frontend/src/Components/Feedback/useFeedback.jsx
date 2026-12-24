@@ -1,6 +1,6 @@
 // Send feedback (docs/code/feedback.md), for whatever opens it: the sidebar
 // and the error page. Asks the server first whether this install sends
-// comments to Kristian, then shows the form, or the way to GitHub.
+// comments to the team, then shows the form, or the way to GitHub.
 import { use, useState } from "react";
 import { StateContext } from "../../Context";
 import { fetchWrapper } from "../../utils/api";
