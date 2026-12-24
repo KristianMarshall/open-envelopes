@@ -6,6 +6,7 @@
 // to bring the linked Net Worth entries up to date afterwards.
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
+import { shortDate } from "../../utils/common";
 import { defineUndoResource } from "../undoResources";
 import { ACTIVITY_COLUMNS, toISODate } from "./portfolioActivityColumns";
 
@@ -106,4 +107,6 @@ defineUndoResource("portfolioActivity", {
   remove: deletePortfolioActivity,
   removeMany: deletePortfolioActivities,
   labels: { one: "portfolio activity", many: "portfolio activities" },
+  detail: (row) =>
+    [row.securitySymbol, shortDate(row.activityDate)].filter(Boolean).join(" · "),
 });

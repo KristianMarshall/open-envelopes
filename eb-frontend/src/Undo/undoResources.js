@@ -14,6 +14,13 @@
 //   - restoreMany(rows): optional; re-create several rows in one request, for
 //     rows that can only come back together (a sale and the buy it needs)
 //   - labels: { one, many }, for the step's label ("edit transaction")
+//   - detail(row, names): optional; what tells a row from others in the list of
+//     recent changes ("Groceries · $54.20"). `names` holds the envelopes and
+//     vendors by ID: `{ categoryMap, vendorMap }`
+//   - usedAs: optional; the fields other tables' rows refer to it by, so a
+//     change that uses a row is undone before the change that added it
+//   - baseFields: optional; fields whose undo is only right once every later
+//     change that uses the row is undone (an account's starting balance)
 //   - kinds: optional, `{ name: { verb, undo(resource, data), redo(resource,
 //     data), touches(data) } }`, for an action that is more than a row change
 //     (split). `touches` lists the rows it changes, `[{ table, id }]`, so
@@ -21,6 +28,8 @@
 //     row helpers `editRows`, `restoreRows` and `removeRows` below. A count in
 //     the label comes from `data.entries`, if the data has one; a kind that
 //     needs its own words has `describe(data)`, which gives the whole label.
+//     `rows(data)` lists the rows to detail, and `holds(data)` replaces
+//     `touches` as the rows that later changes may depend on (see `areLinked`).
 //
 // Steps are data: `{ resource, kind, data: { entries } }`, with the kinds
 // `edit`, `create` and `delete`. One entry is one row; a fill, a paste, a bulk
@@ -174,6 +183,13 @@ const touchesEntries = (resource) => (data) =>
 const rowKinds = {
   edit: {
     verb: "edit",
+    // Using an envelope that was only renamed doesn't depend on the rename
+    holds: ({ entries }, resource) =>
+      touchesEntries(resource)({
+        entries: entries.filter((entry) =>
+          resource.baseFields?.some((field) => field in entry.changes),
+        ),
+      }),
     undo: (resource, { entries }) => editRows(resource, entries, "from", "to"),
     redo: (resource, { entries }) => editRows(resource, entries, "to", "from"),
   },
@@ -214,3 +230,57 @@ export const touchedRows = (step) => {
   const resource = getResource(step.resource);
   return (kindOf(step).touches ?? touchesEntries(resource))(step.data);
 };
+
+/**
+ * What tells a step from others like it: "Groceries · $54.20 and 4 more", or
+ * "" when its label says it all. `names`: see `detail` at the top.
+ */
+export function detailStep(step, names) {
+  const { detail } = getResource(step.resource);
+  const rows =
+    kindOf(step).rows?.(step.data) ??
+    (step.kind in rowKinds ? step.data.entries.map((entry) => entry.row) : []);
+  const first = rows.length > 0 && detail?.(rows[0], names);
+  if (!first) return "";
+  return rows.length === 1 ? first : `${first} and ${rows.length - 1} more`;
+}
+
+// Whether `value` (a step's data) has one of `fields` with this ID, at any depth;
+// an edit's changes hold it as `{ from, to }`
+function refersTo(value, fields, id) {
+  if (value === null || typeof value !== "object" || DateTime.isDateTime(value))
+    return false;
+  return Object.entries(value).some(([field, inner]) =>
+    fields.includes(field) && inner !== null
+      ? [inner, inner?.from, inner?.to].includes(id)
+      : refersTo(inner, fields, id),
+  );
+}
+
+// Whether step `a` uses a row that `b` added, deleted or otherwise holds
+const uses = (a, b) => {
+  const { holds } = kindOf(b);
+  const held = holds
+    ? holds(b.data, getResource(b.resource))
+    : touchedRows(b);
+  return held.some(({ table, id }) => {
+    const fields = getResource(table)?.usedAs;
+    return Boolean(fields) && refersTo(a.data, fields, id);
+  });
+};
+
+/**
+ * Whether two steps can only be undone in order: they changed the same row, or
+ * one uses a row that the other added or deleted. Every balance is worked out
+ * from the rows, so any other two can be undone in either order.
+ */
+export function areLinked(a, b) {
+  const rows = touchedRows(b);
+  return (
+    touchedRows(a).some((one) =>
+      rows.some((other) => one.table === other.table && one.id === other.id),
+    ) ||
+    uses(a, b) ||
+    uses(b, a)
+  );
+}

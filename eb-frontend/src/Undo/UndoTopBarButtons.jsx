@@ -1,10 +1,11 @@
-// The top bar's Undo and Redo buttons and the keyboard shortcuts (Ctrl+Z,
+// The top bar's Undo and Redo buttons, the list of recent changes between them and the keyboard shortcuts (Ctrl+Z,
 // Ctrl+Shift+Z, Ctrl+Y) for the app's one undo history (`undoStack.js`).
 // Mounted once, in the top bar.
 import { Redo, Undo } from "@mui/icons-material";
 import { IconButton, Tooltip } from "@mui/material";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { getState, subscribe } from "./undoStack";
+import RecentChanges from "./RecentChanges";
 import usePerformUndo from "./usePerformUndo";
 
 export default function UndoTopBarButtons() {
@@ -54,6 +55,7 @@ export default function UndoTopBarButtons() {
           </IconButton>
         </span>
       </Tooltip>
+      <RecentChanges disabled={!canUndo} onUndo={(step) => perform("undo", step)} />
       <Tooltip title={redoLabel ? `Redo ${redoLabel}` : "Redo"} describeChild>
         <span>
           <IconButton

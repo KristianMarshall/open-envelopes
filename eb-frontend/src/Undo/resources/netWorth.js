@@ -4,6 +4,7 @@
 // restores it exactly.
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
+import { formatMoney, shortDate } from "../../utils/common";
 import { defineUndoResource } from "../undoResources";
 
 // The API wants a plain date; a DateTime would be sent as a timestamp with an
@@ -40,4 +41,6 @@ defineUndoResource("netWorth", {
   restore: (row) => saveEntry(row, { method: "POST", keepID: true }),
   remove: deleteEntry,
   labels: { one: "net worth entry", many: "net worth entries" },
+  detail: (row) =>
+    `${shortDate(row.netWorthDate)} · ${formatMoney(row.netWorthAmt)}`,
 });

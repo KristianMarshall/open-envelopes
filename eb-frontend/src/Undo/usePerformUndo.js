@@ -1,4 +1,5 @@
-// Undoes or redoes the latest step (`undoStack.js`): `perform("undo")`. After it
+// Undoes or redoes the latest step (`undoStack.js`): `perform("undo")`, or one
+// chosen step: `perform("undo", step)`. After it
 // the loaders are refreshed once and the snackbar says what happened; the page
 // doesn't change. For the top bar's buttons and a message's own Undo.
 import { use } from "react";
@@ -10,8 +11,8 @@ export default function usePerformUndo() {
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
 
-  const perform = async (direction) => {
-    const result = await (direction === "undo" ? undo() : redo());
+  const perform = async (direction, step) => {
+    const result = await (direction === "undo" ? undo(step) : redo());
     if (!result) return;
     if (result.ok) {
       revalidator.revalidate();

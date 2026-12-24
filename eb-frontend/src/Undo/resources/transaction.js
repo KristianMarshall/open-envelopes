@@ -2,7 +2,9 @@
 // starts (see `index.js`), not by the Transactions page: pages load lazily,
 // and a step must run while the page isn't open.
 import { DateTime } from "luxon";
+import { transactionCardText } from "../../Pages/Transactions/transactionCardText";
 import { fetchWrapper } from "../../utils/api";
+import { formatMoney } from "../../utils/common";
 import {
   AT_END,
   defineUndoResource,
@@ -122,6 +124,9 @@ defineUndoResource("transaction", {
   remove: deleteTransaction,
   removeMany: deleteTransactions,
   labels: { one: "transaction", many: "transactions" },
+  detail: (row, names) =>
+    `${transactionCardText(row, { ...names, accountMap: {} }).title} · ${formatMoney(row.transactionAmt)}`,
+  usedAs: ["transactionID"],
   kinds: {
     // A CSV import: its transactions, the transfers that cover history and the
     // starting balance, which the server adds and takes back together
@@ -152,16 +157,31 @@ defineUndoResource("transaction", {
         });
         data.result = result;
       },
-      touches: ({ result }) =>
-        result.transactions.map((row) => ({
+      touches: ({ result }) => [
+        ...result.transactions.map((row) => ({
           table: "transaction",
           id: row.transactionID,
         })),
+        ...result.transferIDs.map((id) => ({
+          table: "categoryTransfer",
+          id,
+        })),
+      ],
+      // The pending transactions it cleared aren't in `touches`: the server
+      // tells this tab about them too, which would drop the step. A starting
+      // balance it added is worked out from all of the account's transactions
+      holds: ({ body, result }) => [
+        ...result.postedIDs.map((id) => ({ table: "transaction", id })),
+        ...(result.startTransactionID
+          ? [{ table: "account", id: body.accountID }]
+          : []),
+      ],
     },
     // Split: the original with its amount halved (`edit`) and the new row
     // (`create`), each an entry as in the row kinds. All or nothing.
     split: {
       verb: "split",
+      rows: ({ edit }) => [edit.row],
       undo: async (resource, { edit, create }) => {
         await removeRows(resource, [create]);
         await editRows(resource, [edit], "from", "to").catch(async (error) => {

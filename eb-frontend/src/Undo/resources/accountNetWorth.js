@@ -18,4 +18,5 @@ defineUndoResource("accountNetWorth", {
       },
     }),
   labels: { one: "net worth setting", many: "net worth settings" },
+  detail: (row) => row.accountName,
 });
