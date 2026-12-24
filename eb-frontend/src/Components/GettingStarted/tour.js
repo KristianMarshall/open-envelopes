@@ -24,12 +24,14 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
 import { getPageWidth } from "../../Hooks/usePageMediaQuery";
-import { isSampleBudget, leaveSampleBudget, startSampleBudget } from "../../SampleBudget/sampleMode";
+import { isSampleBudget, leaveSampleBudget, ownAssistant, startSampleBudget } from "../../SampleBudget/sampleMode";
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
 import { installPromptWaiting, promptInstall } from "./installPrompt";
-import { backFrom, tourParts, tourSample, tourStops } from "./tours";
+import { backFrom, resumeAt, tourParts, tourSample, tourStops, wayStart } from "./tours";
 
+// Between a stop's element and the edge of its highlight
+const STAGE_PADDING = 6;
 // How long a stop waits for its element: the next page's loader and code
 const WAIT_FOR_ELEMENT = 8000;
 // A tapped link moves on after this, so the next page (and the phone's menu
@@ -101,10 +103,10 @@ export function takeTourAfterReload() {
 
 // Reloads into the sample budget (`sample`) or out of it at `path`, with
 // that step's tour (if any) starting when the page is back
-function reloadWithTour(sample, path, stepId) {
+function reloadWithTour(sample, path, stepId, assistantEnabled) {
   if (stepId) sessionStorage.setItem(AFTER_RELOAD, stepId);
   else sessionStorage.removeItem(AFTER_RELOAD);
-  if (sample) startSampleBudget(path);
+  if (sample) startSampleBudget(path, assistantEnabled);
   else leaveSampleBudget(path);
 }
 
@@ -193,7 +195,7 @@ function footerButton(label, className, onClick) {
 // (driver.js's own `advanceOn` would move on at once. The listener goes on
 // in `onHighlightStarted`, which has the step's abort signal:
 // `onHighlighted` waits for the highlight's animation.) A stop that opens
-// something ends the tour when tapped. A breather's Next pauses the tour.
+// something ends the tour when tapped. A breather pauses the tour or carries on.
 // `actions` are what a choice may do besides moving on: `startStep` starts
 // another step's tour, `revalidate` reads the loaders again.
 function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breather, ...step }, actions) {
@@ -277,17 +279,28 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
         },
       },
     };
-  // The end of a page: the tour pauses, and its button offers the next page
+  // The end of a page: look around it (the tour pauses, and its button offers
+  // the next page), or carry straight on
   if (breather)
     return {
       ...step,
       // Above the button, at its right end
-      popover: { ...step.popover, align: "end", nextBtnText: "Look around", onNextClick: () => pauseTour() },
+      popover: {
+        ...step.popover,
+        align: "end",
+        showButtons: ["previous", "close"],
+        popoverClass: "app-tour app-tour-choosing",
+        onPopoverRender: ({ footerButtons }) =>
+          footerButtons.append(
+            footerButton("Look around", "app-tour-choice", pauseTour),
+            footerButton("Continue", "app-tour-choice", resumeTour),
+          ),
+      },
     };
   if (goes)
     return {
       ...step,
-      onHighlightStarted: (element, _step, { driver: tour, index, signal }) =>
+      onHighlightStarted: (element, _step, { driver: tour, index, signal }) => {
         element?.addEventListener(
           "click",
           () =>
@@ -296,11 +309,38 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
               if (tour.getActiveIndex() === index) tour.moveNext();
             }, AFTER_TAP),
           { signal, once: true },
-        ),
+        );
+        settleWithDrawer(element, tour, signal);
+      },
       popover: { ...step.popover, showButtons: ["previous", "close"] },
     };
   if (opens) return { ...step, advanceOn: "click" };
   return step;
+}
+
+// Brings a stop's element into view, if it isn't: to the middle, clear of the
+// sticky top bar. Not left to driver.js, which scrolls whenever any of the
+// element is out of view, so a table taller than the window went to its
+// middle: such an element stays where it is while its top shows with enough
+// of it below (a third of the window), else its top goes under the bar
+function bringIntoView(element) {
+  if (!element) return;
+  const { top, bottom, left, right, height } = element.getBoundingClientRect();
+  if (top >= 0 && left >= 0 && bottom <= window.innerHeight && right <= window.innerWidth) return;
+  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+  if (height <= window.innerHeight - bar) element.scrollIntoView({ behavior, block: "center", inline: "center" });
+  else if (top < bar || top > (window.innerHeight * 2) / 3) window.scrollBy({ behavior, top: top - bar - STAGE_PADDING });
+}
+
+// On a slow phone the menu drawer may still slide when its link's stop shows:
+// the popover is placed again once it stands still, or it could cover the link
+function settleWithDrawer(link, tour, signal) {
+  const slides = link?.closest(".MuiDrawer-paper")?.getAnimations() ?? [];
+  if (slides.length === 0) return;
+  Promise.allSettled(slides.map((slide) => slide.finished)).then(() => {
+    if (!signal.aborted) tour.refresh();
+  });
 }
 
 // A stop as driver.js takes it. A text that reads the tours' context (a
@@ -316,6 +356,7 @@ function toStep(stops, index, actions) {
     ...step,
     onHighlightStarted: (element, driveStep, options) => {
       reached(index);
+      bringIntoView(element);
       own?.(element, driveStep, options);
     },
     popover: {
@@ -395,7 +436,6 @@ function drive(tour, index) {
     // Its moves from stop to stop are timed with Date.now(), which the e2e
     // tests freeze (they run with reduced motion, so they get none)
     animate: !reducedMotion,
-    smoothScroll: !reducedMotion,
     showProgress: true,
     progressText: "{{current}} of {{total}}",
     nextBtnText: "Next",
@@ -403,15 +443,15 @@ function drive(tour, index) {
     doneBtnText: "Done",
     closeBtnLabel: "Pause tour",
     overlayOpacity: 0.35,
-    stagePadding: 6,
-    // Clear of the sticky top bar
-    scrollIntoView: { block: "center" },
+    stagePadding: STAGE_PADDING,
+    // Ours (bringIntoView)
+    scrollIntoView: false,
     waitForElement: WAIT_FOR_ELEMENT,
     allowedElements: ABOVE_THE_TOUR,
     // Back may go to another page first
     onPrevClick: () => {
       const before = backFrom(tour.stops, tour.index);
-      if (before !== null) showStop(before);
+      if (before !== null) showStop(wayStart(tour.stops, before));
     },
     // The element never came (the user went elsewhere): the tour pauses
     onElementMissing: (_element, _step, { driver: missing }) => missing.destroy(),
@@ -448,13 +488,10 @@ function setCurrent(tour) {
   changed();
 }
 
-// Shows a stop of the current tour, going to its page first. A link stop
-// (on the way to a page) starts from the first link of its way
-function showStop(index) {
+// Shows a stop of the current tour, going to its page first
+function showStop(at) {
   const tour = current;
   if (!tour) return;
-  let at = index;
-  while (tour.stops[at].goes && at > 0 && tour.stops[at - 1].goes) at--;
   if (tour.driver) tour.stopDriver("moving");
   tour.index = at;
   tour.paused = false;
@@ -478,7 +515,7 @@ export function pauseTour() {
 /** Carries on from where the tour paused; at the end of a page, with the next one */
 export function resumeTour() {
   if (!current) return;
-  showStop(current.stops[current.index].breather ? current.index + 1 : current.index);
+  showStop(resumeAt(current.stops, current.index, window.location.pathname));
 }
 
 /** Jumps to a part of the tour (its page's first stop, after the way there) */
@@ -551,7 +588,7 @@ export function startStepTour(stepId, options = {}) {
     throw new Error("The updates tour needs the updater to report.");
   const samplePath = tourSample(stepId);
   if (samplePath && !isSampleBudget) {
-    reloadWithTour(true, samplePath, stepId);
+    reloadWithTour(true, samplePath, stepId, assistantEnabled);
     return;
   }
   const sm = appTheme.breakpoints.values.sm;
@@ -566,6 +603,7 @@ export function startStepTour(stepId, options = {}) {
       // then the tour points at the browser's menu
       canInstall: installPromptWaiting() && Boolean(navigator.userActivation?.isActive),
       assistantEnabled,
+      ownAssistant,
       progress: context.progress,
       menuExplained: menuExplained(),
     }),

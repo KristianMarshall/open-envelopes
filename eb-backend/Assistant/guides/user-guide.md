@@ -30,7 +30,8 @@ same total; the envelopes only say what the money is *for*.
 
    Your budget then greets you once with a welcome and three choices: **Show
    me around** (a short walk around a sample household's budget, where you can
-   tap and try anything and nothing is saved; **Leave**, at the top of the
+   tap and try anything and nothing is saved, with more at the end if you
+   like: net worth, investments, reports and the assistant; **Leave**, at the top of the
    page, brings you back to yours), **I get it, help me set up** (opens the
    checklist) and **Nah, I've got this** (hides the checklist). Someone
    invited into a budget that's already set up gets only the first and the
@@ -44,7 +45,8 @@ same total; the envelopes only say what the money is *for*.
    account, your pay, an envelope, a transaction, tapping Got Paid) it says
    **Your turn** and waits, then moves on by itself once it's saved (**Skip
    this bit** moves on without it). **Next** and **Back** move between the
-   stops. The **×**, or Escape, pauses the tour, and **Resume tour** in the
+   stops, and at the end of a page you can **Look around** first (the button
+   in the corner carries on when you're ready) or **Continue**. The **×**, or Escape, pauses the tour, and **Resume tour** in the
    bottom-right corner carries on where you were. While a tour runs, that
    button shows how far along you are ("Tour · 3 of 9"); its list jumps to
    another part of the tour or ends it with **End tour**. Any step can be

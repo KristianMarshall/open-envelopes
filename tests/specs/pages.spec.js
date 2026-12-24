@@ -1863,9 +1863,9 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await followLink(page, "Transactions");
       await expect(page).toHaveURL(/\/transactions$/);
       await stop(page, "Every dollar in and out").getByRole("button", { name: "Next" }).click();
-      // Straight on, from the breather's tour button
+      // Straight on, from the breather itself
       await expect(tourButton(page)).toHaveText("Next: Envelope Transfer");
-      await tourButton(page).click();
+      await stop(page, "Have a look around").getByRole("button", { name: "Continue" }).click();
       await expect(stop(page, "Envelope Transfer")).toHaveText(/Choose Envelope Transfer\./);
       await expect(stop(page, "Envelope Transfer")).not.toContainText("Every page");
       await followLink(page, "Envelope Transfer");
@@ -1885,7 +1885,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(last).toContainText("12 of 12");
       await expect(last).toContainText("Leave (at the top)");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
-      await last.getByRole("button", { name: "Done" }).click();
+      await last.getByRole("button", { name: "I'm done" }).click();
+      await expect(last).toBeHidden();
 
       // Leave: your own budget, with the checklist open
       await banner.getByRole("button", { name: "Leave" }).click();
@@ -1981,6 +1982,90 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/$/);
       await expect(stop(page, "Every envelope")).toContainText("3 of 12");
       await expect(tourButton(page)).toHaveText("Tour · 3 of 12");
+    });
+
+    test("the envelopes' stop doesn't scroll to the middle of a table taller than the window", async ({ page }) => {
+      // The Fold's inner screen: the accounts are above the table
+      await page.setViewportSize({ width: 875, height: 971 });
+      await startAround(page);
+      await stop(page, "A look around 👀").getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "Your envelopes")).toBeVisible();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "dashboard-table");
+      expect((await highlighted(page).boundingBox()).height).toBeGreaterThan(971);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
+    test("a menu that slides in slowly doesn't leave the popover over its link", async ({ page }) => {
+      await page.setViewportSize({ width: 480, height: 1120 });
+      await startAround(page);
+      await page.addStyleTag({ content: ".MuiDrawer-paper { transition-duration: 1500ms !important; }" });
+      await tourButton(page).click();
+      await part(page, "Transactions").click();
+      await stop(page, "Every dollar in and out").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Have a look around").getByRole("button", { name: "Continue" }).click();
+      await stop(page, "The menu").waitFor();
+      await highlighted(page).click();
+      const popover = stop(page, "Envelope Transfer");
+      await expect(popover).toBeVisible();
+      const covered = async () => {
+        const [link, box] = [await highlighted(page).boundingBox(), await popover.boundingBox()];
+        return (
+          box.x < link.x + link.width &&
+          link.x < box.x + box.width &&
+          box.y < link.y + link.height &&
+          link.y < box.y + box.height
+        );
+      };
+      // Stands still at the window's edge, then the popover is beside it
+      await expect.poll(async () => (await highlighted(page).boundingBox()).x).toBe(0);
+      await expect.poll(covered).toBe(false);
+    });
+
+    test("Next skips the way to a page the user already went to", async ({ page }) => {
+      await startAround(page);
+      await tourButton(page).click();
+      await part(page, "Transactions").click();
+      await stop(page, "Every dollar in and out").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Have a look around").getByRole("button", { name: "Look around" }).click();
+      await page.getByRole("link", { name: "Envelope Transfer" }).first().click();
+      await expect(page).toHaveURL(/\/envelope-transfer$/);
+      await expect(tourButton(page)).toHaveText("Next: Envelope Transfer");
+      await tourButton(page).click();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
+    });
+
+    test("Show me more goes on to Net Worth, the Portfolio, Account Reports and the assistant", async ({ page }) => {
+      test.slow();
+      // The user's own budget has the assistant (as entering the sample notes)
+      await page.addInitScript(() => sessionStorage.setItem("sampleOwnAssistant", "1"));
+      await startAround(page);
+      await tourButton(page).click();
+      await part(page, "Envelope Transfer").click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      await stop(page, "Payday 💸").getByRole("button", { name: "Skip this bit" }).click();
+      await stop(page, "Envelopes filled").getByRole("button", { name: "Next" }).click();
+      await stop(page, "That's the tour!").getByRole("button", { name: "Show me more" }).click();
+      const next = (title) => stop(page, title).getByRole("button", { name: "Next" }).click();
+      const carryOn = () => stop(page, "Have a look around").getByRole("button", { name: "Continue" }).click();
+      await followLink(page, "Net Worth");
+      await next("Net worth");
+      await next("Month by month");
+      await carryOn();
+      await followLink(page, "Portfolio");
+      await next("Your investments");
+      await next("Its value over time");
+      await next("Holdings and activity");
+      await carryOn();
+      await followLink(page, "Account Reports");
+      await expect(page).toHaveURL(/\/reports\/account$/);
+      await next("Money in and out");
+      await next("Balances");
+      await carryOn();
+      await expect(stop(page, "Meet the assistant ✨")).toContainText("Your own budget has an assistant");
+      await next("Meet the assistant ✨");
+      await stop(page, "Now you've seen it all 🎉").getByRole("button", { name: "Done" }).click();
+      await expect(page.locator(".driver-popover")).toHaveCount(0);
+      await expect(page.locator('[data-tour="sample-banner"]')).toBeVisible();
     });
 
     test("the list shows the tour's pages, ticks the ones seen, and jumps to one", async ({ page }) => {
