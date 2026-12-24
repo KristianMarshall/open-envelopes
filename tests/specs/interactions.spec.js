@@ -5823,7 +5823,7 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
 
     // Editing in the cell: a click on Emergency Fund's budget (row 10) types B10
     await budgetCell(page, DINING_OUT).dblclick();
-    const editor = page.locator("[contenteditable]").last();
+    const editor = budgetEditor(page);
     await editor.press("End");
     await page.keyboard.type(" + ");
     await budgetCell(page, 8).click();
