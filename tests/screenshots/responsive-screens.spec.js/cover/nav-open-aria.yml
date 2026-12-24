@@ -20,5 +20,7 @@
         - /url: /reports/account
   - list:
     - listitem:
+      - button "Send feedback"
+    - listitem:
       - link "Settings":
         - /url: /settings

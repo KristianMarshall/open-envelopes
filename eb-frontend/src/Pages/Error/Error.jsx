@@ -2,6 +2,8 @@ import { Link, isRouteErrorResponse, useRouteError } from "react-router";
 import { Box, Button, Typography } from "@mui/material";
 import { isUnreachable } from "../../utils/unreachable";
 import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
+import useFeedback from "../../Components/Feedback/useFeedback";
+import { isSampleBudget } from "../../SampleBudget/sampleMode";
 import BrowserThemeProvider from "../../Theme/BrowserThemeProvider";
 
 /**
@@ -14,13 +16,13 @@ export default function Error({ root = false }) {
   return (
     <BrowserThemeProvider>
       <Box sx={{ px: 2 }}>
-        <ErrorPage />
+        <ErrorPage root />
       </Box>
     </BrowserThemeProvider>
   );
 }
 
-function ErrorPage() {
+function ErrorPage({ root = false }) {
   const error = useRouteError();
   // A 401 means signed out: the sign-in dialog is open, so show an empty page
   if (error?.status === 401) return null;
@@ -57,6 +59,21 @@ function ErrorPage() {
       <Button variant="contained" component={Link} to="/" nativeButton={false}>
         Back to the dashboard
       </Button>
+      {/* The form needs MainLayout, which a root error replaces */}
+      {!root && !notFound && !isSampleBudget && <ReportError error={error?.statusText || error?.message} />}
     </Box>
+  );
+}
+
+/** Opens Send feedback with the error's message sent along */
+function ReportError({ error }) {
+  const { openFeedback, feedbackDialog } = useFeedback(error);
+  return (
+    <>
+      <Button variant="outlined" onClick={openFeedback}>
+        Tell us what happened
+      </Button>
+      {feedbackDialog}
+    </>
   );
 }

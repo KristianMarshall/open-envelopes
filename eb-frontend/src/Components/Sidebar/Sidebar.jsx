@@ -6,9 +6,13 @@ import {
   Drawer as MuiDrawer,
   styled,
 } from "@mui/material";
+import { Feedback } from "@mui/icons-material";
 import { useRouteLoaderData } from "react-router";
 import { routeIds, sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
+import SidebarItem from "./SidebarItem";
+import useFeedback from "../Feedback/useFeedback";
+import { isSampleBudget } from "../../SampleBudget/sampleMode";
 import { useTourActive } from "../GettingStarted/tour";
 
 const drawerWidth = 240;
@@ -60,60 +64,78 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
   // During a getting-started tour the phone's drawer is one of its stops: the
   // focus stays in the tour's popover, not trapped in the drawer
   const touring = useTourActive();
+  const { openFeedback, feedbackDialog } = useFeedback();
 
   // const onMouseOverSidebar = (newOpen) => {
   //   if (!isLarger) setOpen(newOpen);
   // };
 
   return (
-    <Drawer
-      variant={isSmall ? "temporary" : "permanent"}
-      open={sidebarOpen}
-      isSmall={isSmall}
-      onClose={() => setSidebarOpen(false)}
-      ModalProps={
-        touring
-          ? { disableEnforceFocus: true, disableAutoFocus: true, disableRestoreFocus: true }
-          : {}
-      }
-      // onMouseEnter={() => onMouseOverSidebar(true)}
-      // onMouseLeave={() => onMouseOverSidebar(false)}
-    >
-      {/* Room for the top bar in the drawer a phone opens over it; docked,
-          the drawer starts below the top bar (Theme/MainTheme.js) */}
-      {isSmall && <Toolbar />}
-      {/* Links at the top of the sidebar */}
-      <List>
-        {sidebarRoutes
-          .filter(
-            (sidebarRoute) =>
-              !sidebarRoute.location &&
-              (hasInvestments || !sidebarRoute.needsInvestments),
-          )
-          .map((sidebarRoute) => (
-            <SidebarLink
-              sidebarRoute={sidebarRoute}
-              key={sidebarRoute.path}
-              isSmall={isSmall}
-              setSidebarOpen={setSidebarOpen}
+    <>
+      <Drawer
+        variant={isSmall ? "temporary" : "permanent"}
+        open={sidebarOpen}
+        isSmall={isSmall}
+        onClose={() => setSidebarOpen(false)}
+        ModalProps={
+          touring
+            ? { disableEnforceFocus: true, disableAutoFocus: true, disableRestoreFocus: true }
+            : {}
+        }
+        // onMouseEnter={() => onMouseOverSidebar(true)}
+        // onMouseLeave={() => onMouseOverSidebar(false)}
+      >
+        {/* Room for the top bar in the drawer a phone opens over it; docked,
+            the drawer starts below the top bar (Theme/MainTheme.js) */}
+        {isSmall && <Toolbar />}
+        {/* Links at the top of the sidebar */}
+        <List>
+          {sidebarRoutes
+            .filter(
+              (sidebarRoute) =>
+                !sidebarRoute.location &&
+                (hasInvestments || !sidebarRoute.needsInvestments),
+            )
+            .map((sidebarRoute) => (
+              <SidebarLink
+                sidebarRoute={sidebarRoute}
+                key={sidebarRoute.path}
+                isSmall={isSmall}
+                setSidebarOpen={setSidebarOpen}
+                sidebarOpen={sidebarOpen}
+              />
+            ))}
+        </List>
+        {/* At the bottom of the sidebar */}
+        <List sx={{ marginTop: "auto" }}>
+          {/* The sample budget reaches no server */}
+          {!isSampleBudget && (
+            <SidebarItem
+              name="Send feedback"
+              icon={<Feedback />}
               sidebarOpen={sidebarOpen}
-            />
-          ))}
-      </List>
-      {/* Links at the bottom of the sidebar */}
-      <List sx={{ marginTop: "auto" }}>
-        {sidebarRoutes
-          .filter((sidebarRoute) => sidebarRoute.location === "bottom")
-          .map((sidebarRoute) => (
-            <SidebarLink
-              sidebarRoute={sidebarRoute}
-              key={sidebarRoute.path}
               isSmall={isSmall}
-              setSidebarOpen={setSidebarOpen}
-              sidebarOpen={sidebarOpen}
+              onClick={() => {
+                if (isSmall) setSidebarOpen(false);
+                openFeedback();
+              }}
             />
-          ))}
-      </List>
-    </Drawer>
+          )}
+          {sidebarRoutes
+            .filter((sidebarRoute) => sidebarRoute.location === "bottom")
+            .map((sidebarRoute) => (
+              <SidebarLink
+                sidebarRoute={sidebarRoute}
+                key={sidebarRoute.path}
+                isSmall={isSmall}
+                setSidebarOpen={setSidebarOpen}
+                sidebarOpen={sidebarOpen}
+              />
+            ))}
+        </List>
+      </Drawer>
+      {/* Beside the drawer, which a phone closes */}
+      {feedbackDialog}
+    </>
   );
 }

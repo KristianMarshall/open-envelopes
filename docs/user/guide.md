@@ -686,6 +686,19 @@ budget in a search. The provider charges for each search (about a cent),
 which the cost in the panel's header includes. **Search the web** in
 Settings > Assistant turns it off for everyone in the household.
 
+## Send feedback
+
+Something confusing, broken or missing? **Send feedback**, above Settings in
+the menu, takes your comment straight to Kristian, who makes the app. Say
+whether something's wrong or it's an idea, and write it the way you'd say it.
+The form shows what is sent along: who you are, the page you were on, and the
+app's version and device. Your amounts, envelopes and transactions aren't sent.
+If a page shows an error, **Tell us what happened** there opens the same form.
+
+If you run Open Envelopes yourself, nothing is sent from your install. The
+button opens a new issue on GitHub, where anyone can read it, so leave out
+names and amounts.
+
 ## On a phone
 
 The same app, with one card per row. Tap a card to edit it in a full-screen
