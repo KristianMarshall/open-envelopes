@@ -166,6 +166,9 @@ export function buildHousehold(today) {
       timeOpID,
       categoryDate: null,
       catGroupID,
+      payDate: null,
+      payBonus: 0,
+      payDateAsked: 0,
     });
   // Available to Budget is paid every two weeks
   envelope(1, "Available to Budget", 1, PAYCHEQUE, 3);
@@ -247,6 +250,7 @@ export function buildHousehold(today) {
   // Every second Friday from the second week
   let payday = START.plus({ days: 7 });
   while (payday.weekday !== 5) payday = payday.plus({ days: 1 });
+  db.category[0].payDate = payday.toISODate();
   const isPayday = (day) => day >= payday && Math.round(day.diff(payday, "days").days) % 14 === 0;
 
   // The opening balances fund the first round of envelopes; most of the

@@ -26,6 +26,10 @@ function categoryBody(row) {
     categoryHidden: row.categoryHidden,
     catGroupID: row.catGroupID,
     timeOpID: row.timeOpID,
+    // Available to Budget's: the pay's
+    payDate: row.payDate,
+    payBonus: row.payBonus,
+    payDateAsked: row.payDateAsked,
   };
 }
 
@@ -116,9 +120,9 @@ defineUndoResource("category", {
   detail: (row) => row.categoryName ?? row.Envelope,
   usedAs: ["categoryID", "fromCategoryID", "toCategoryID"],
   kinds: {
-    // A change of the pay (Available to Budget's budget or frequency, saved
-    // from Budget Config's sidebar) with the formula envelopes it changed:
-    // `{ pay: { from, to }, entries }`, `pay` the fields that changed and
+    // A change of the pay (Available to Budget's budget, frequency or
+    // paydays, saved from Budget Config's sidebar or "Is this your regular
+    // payday?") with the formula envelopes it changed: `{ pay: { from, to }, entries }`, `pay` the fields that changed and
     // `entries` as in the row kinds (an edit of each envelope's budget). The
     // pay row isn't in the grid, so it is saved here and the entries go through
     // `editRows`; a failure part-way puts the pay back.

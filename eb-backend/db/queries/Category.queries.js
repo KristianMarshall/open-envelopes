@@ -15,6 +15,7 @@ const {
 const {
   pickColumns,
   id,
+  date,
   amount,
   flag,
   text,
@@ -49,6 +50,10 @@ const categoryColumns = {
   // Every envelope is in a group: the pages group their envelope pickers by it
   // and an envelope without one sorts before Available to Budget
   catGroupID: id,
+  // The pay's, on Available to Budget (migration 039)
+  payDate: nullable(date),
+  payBonus: flag,
+  payDateAsked: flag,
 };
 
 // The built-in "No Group", for an envelope whose group was deleted
@@ -90,7 +95,8 @@ function getCategories() {
 /**
  * Every envelope that isn't deleted, with its group, budget, frequency, the
  * budget as a monthly amount (the app's rule: budget * timeOpLength / 12, no
- * frequency means monthly), its balance and the investment account it funds,
+ * frequency means monthly; pay whose extra paycheques are a bonus counts only
+ * the paycheques every month has), its balance and the investment account it funds,
  * if any. Leaves out the built-in Account Transfer; includes Available to
  * Budget.
  */
@@ -98,7 +104,10 @@ function getEnvelopes() {
   return querySql(`SELECT c.categoryID, c.categoryName, g.catGroupName,
                           c.categoryHidden, c.categoryBudget,
                           f.timeOpName AS frequency,
-                          ROUND(COALESCE(c.categoryBudget, 0) * COALESCE(f.timeOpLength, 12) / 12, 2) AS monthlyBudget,
+                          ROUND(COALESCE(c.categoryBudget, 0) *
+                            IF(c.payBonus AND f.timeOpLength IN (26, 52), FLOOR(f.timeOpLength / 12), COALESCE(f.timeOpLength, 12) / 12),
+                          2) AS monthlyBudget,
+                          c.payDate, c.payBonus,
                           COALESCE(cB.Balance, 0) AS balance,
                           p.portfolioAccountName AS fundsInvestmentAccount
                    FROM category c

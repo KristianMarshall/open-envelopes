@@ -15,6 +15,7 @@
 // SUM over no rows is null, and the answers keep those nulls.
 
 import { DateTime } from "luxon";
+import { paydaysBefore } from "../utils/paydays";
 
 const AVAILABLE = 1; // Available to Budget
 const ACCOUNT_TRANSFER = 2;
@@ -214,7 +215,9 @@ export function autoTransfers(db, date) {
   const lengths = new Map(db.timeOptions.map((option) => [option.timeOpID, option.timeOpLength]));
   const pay = db.category.find((category) => category.categoryID === AVAILABLE);
   const perYear = lengths.get(pay?.timeOpID);
-  const left = Math.max(perYear === undefined ? 1 : Math.floor(perYear / 12) - paycheques, 1);
+  // A payday that passed without Got Paid isn't still to come
+  const gone = Math.max(paycheques, paydaysBefore({ payDate: pay?.payDate, timeOpLength: perYear }, date));
+  const left = Math.max(perYear === undefined ? 1 : Math.floor(perYear / 12) - gone, 1);
 
   const moved = new Map();
   for (const row of thisMonth) {

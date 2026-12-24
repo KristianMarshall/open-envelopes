@@ -10,7 +10,8 @@
 
 -- A $2,100 paycheque every two weeks, so auto transfers split each budget
 -- over two paycheques a month
-UPDATE category SET timeOpID = 3, categoryBudget = 2100.00 WHERE categoryID = 1;
+-- (payDateAsked: "Is this your regular payday?" isn't asked, except by the tests that reset it)
+UPDATE category SET timeOpID = 3, categoryBudget = 2100.00, payBonus = 0, payDateAsked = 1 WHERE categoryID = 1;
 
 -- The next steps that need nothing seeded (a second user, the installed app, updates): skipped, so the checklist has nothing left
 UPDATE appSettings SET setupSkipped = 'theme,invite,install,updates' WHERE appSettingsID = 1;

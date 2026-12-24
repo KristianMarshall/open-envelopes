@@ -25,6 +25,7 @@ import {
 import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
 import { NameEditCell } from "../../Components/CustomEditCells";
 import { currencyFormatter, monthlyBudget } from "../../utils/common";
+import { monthlyPay } from "../../utils/paydays";
 import {
   Box,
   Button,
@@ -201,16 +202,15 @@ export function BudgetSettings() {
 
   // PAYCHECK() and INCOME() in a budget formula: the pay as saved in the sidebar
   const paychequeBudget = paycheque?.categoryBudget ?? 0;
-  const paychequeLength = lengthByTimeOp.get(paycheque?.timeOpID);
+  const incomeOf = (pay) =>
+    monthlyPay({ ...pay, timeOpLength: lengthByTimeOp.get(pay?.timeOpID) });
+  const monthlyIncome = incomeOf(paycheque);
   const formulaFunctions = useMemo(
     () => ({
       ...GRID_FORMULA_FUNCTIONS,
-      ...payFunctions({
-        paycheque: paychequeBudget,
-        monthlyIncome: monthlyBudget(paychequeBudget, paychequeLength),
-      }),
+      ...payFunctions({ paycheque: paychequeBudget, monthlyIncome }),
     }),
-    [paychequeBudget, paychequeLength],
+    [paychequeBudget, monthlyIncome],
   );
 
   // The grid takes new formula functions in its own effect and works every
@@ -459,12 +459,14 @@ export function BudgetSettings() {
 
   // The sidebar's pay (Available to Budget): saved, then the formulas that use
   // INCOME() or PAYCHECK() are worked out again and saved, all one undo step.
-  // `change` is `{ categoryBudget }` or `{ timeOpID }`.
+  // `change` is one of the pay's fields, e.g. `{ timeOpID }`.
   async function savePay(change) {
     try {
       const from = {
         categoryBudget: paychequeBudget,
         timeOpID: paycheque?.timeOpID,
+        payDate: paycheque?.payDate,
+        payBonus: Boolean(paycheque?.payBonus),
       };
       const to = { ...from, ...change };
       if (change.categoryBudget !== undefined) {
@@ -473,21 +475,17 @@ export function BudgetSettings() {
         if (Number.isNaN(to.categoryBudget))
           throw new Error("Enter the pay as a number.");
       }
-      if (
-        to.categoryBudget === from.categoryBudget &&
-        to.timeOpID === from.timeOpID
-      )
-        return;
-      const pay = { categoryID: PAY_CATEGORY_ID };
-      if (to.categoryBudget !== from.categoryBudget)
-        pay.categoryBudget = to.categoryBudget;
-      if (to.timeOpID !== from.timeOpID) pay.timeOpID = to.timeOpID;
-      await apiCallUpdateCategory(pay);
+      const [field] = Object.keys(change);
+      if (to[field] === from[field]) return;
+      await apiCallUpdateCategory({
+        categoryID: PAY_CATEGORY_ID,
+        [field]: to[field],
+      });
 
       // The functions change with the pay, once the loader has the new one
       const functionsChange =
         to.categoryBudget !== from.categoryBudget ||
-        lengthByTimeOp.get(to.timeOpID) !== paychequeLength;
+        incomeOf(to) !== monthlyIncome;
       const applied = functionsChange ? whenFunctionsApplied() : undefined;
       await revalidator.revalidate();
       await applied;
@@ -498,8 +496,7 @@ export function BudgetSettings() {
       } catch (error) {
         await apiCallUpdateCategory({
           categoryID: PAY_CATEGORY_ID,
-          categoryBudget: from.categoryBudget,
-          timeOpID: from.timeOpID,
+          [field]: from[field],
         });
         revalidator.revalidate();
         throw error;
@@ -509,13 +506,7 @@ export function BudgetSettings() {
         resource: "category",
         kind: "payChange",
         data: {
-          pay: {
-            from: {
-              categoryBudget: from.categoryBudget,
-              timeOpID: from.timeOpID,
-            },
-            to: { categoryBudget: to.categoryBudget, timeOpID: to.timeOpID },
-          },
+          pay: { from: { [field]: from[field] }, to: { [field]: to[field] } },
           entries: saved.map((one) => ({
             id: getBudgetRowId(one.after),
             row: { ...one.after },

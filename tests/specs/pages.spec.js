@@ -403,7 +403,7 @@ test.describe("settings", { tag: "@settings" }, () => {
     await expect(page.getByRole("combobox", { name: "Frequency" })).toHaveText("Bi-Weekly");
     await expect(page.getByLabel("Avg Paycheque")).toHaveValue("2100");
     // $2,100 × 26 / 12 = $4,550 a month, less $2,100 of monthly budgets
-    await expect(page.getByText("$4,550.00")).toBeVisible();
+    await expect(page.getByText("$4,550.00", { exact: true })).toBeVisible();
     await expect(page.getByText("$2,450.00")).toBeVisible();
 
     await expectSnapshots(page, "settings-budget");

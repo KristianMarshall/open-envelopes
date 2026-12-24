@@ -93,7 +93,10 @@ async function main() {
   if (count > 0) throw new Error(`${process.env.MYSQL_DATABASE} already has ${count} transactions; use an empty database.`);
 
   // Available to Budget is paid every two weeks
-  await querySql("UPDATE category SET timeOpID = 3, categoryBudget = ? WHERE categoryID = 1;", [PAYCHEQUE]);
+  await querySql(
+    "UPDATE category SET timeOpID = 3, categoryBudget = ?, payDate = ?, payBonus = 0 WHERE categoryID = 1;",
+    [PAYCHEQUE, FIRST_PAYDAY.toISODate()],
+  );
 
   const envelope = {};
   for (const [group, envelopes] of Object.entries(GROUPS)) {

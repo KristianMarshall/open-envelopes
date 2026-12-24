@@ -2214,6 +2214,27 @@ test.describe("Got Paid rules", { tag: "@envelope-transfer" }, () => {
     expect(await preview(page, "2022-12-20")).toEqual([]);
   });
 
+  test("catches up after a payday that passed without a click", async ({ page }) => {
+    const rent = 3; // $1,200 a month
+    const setPayDate = (payDate) => send(page, "PATCH", "category", { categoryID: 1, payDate });
+    try {
+      // Not tracked: always the first of two
+      expect(amounts(await preview(page, "2023-01-27"))[rent]).toBe(600);
+      // Paid on January 13 and 27, February 10 and 24, March 10 and 24, ... June 2, 16 and 30
+      await setPayDate("2023-01-13");
+      expect(amounts(await preview(page, "2023-01-13"))[rent]).toBe(600);
+      expect(amounts(await preview(page, "2023-01-26"))[rent]).toBe(600);
+      expect(amounts(await preview(page, "2023-01-27"))[rent]).toBe(1200);
+      expect(amounts(await preview(page, "2023-02-10"))[rent]).toBe(600);
+      expect(amounts(await preview(page, "2023-06-30"))[rent]).toBe(1200);
+      // The first payday that is tracked: the ones before it aren't missed
+      await setPayDate("2023-01-27");
+      expect(amounts(await preview(page, "2023-01-27"))[rent]).toBe(600);
+    } finally {
+      await setPayDate(null);
+    }
+  });
+
   test("asks before sending more than Available to Budget has, and the button waits for the click to finish", async ({
     page,
   }) => {
@@ -5259,6 +5280,61 @@ test.describe("Budget Config undo and redo", { tag: "@settings" }, () => {
     // the refusal), so Available to Budget is always first from the API
   });
 
+  test("the paydays and the third paycheque: saved, shown and undone", async ({ page }) => {
+    const income = page.locator('[data-tour="monthly-income"]');
+    const list = (name) => page.getByRole("list", { name });
+    const before = await envelope(page, 1);
+    await openBudgetConfig(page);
+    await expect(income).toContainText("$4,550.00");
+    await expect(list("Coming up")).toHaveCount(0);
+
+    // Typed, and saved on leaving the field
+    await page.getByRole("group", { name: "Next payday" }).getByRole("spinbutton").first().click();
+    await page.keyboard.type("30122022");
+    let saved = waitForApi(page, "PATCH", "category");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await saved;
+    await expect(list("Coming up").getByRole("listitem")).toHaveText([
+      "Fri, Dec 30$2,100.00",
+      "Fri, Jan 13, 2023$2,100.00",
+      "Fri, Jan 27, 2023$2,100.00",
+    ]);
+    await expect(list("Months with three paycheques").getByRole("listitem")).toHaveText([
+      "December 20222, 16, 30",
+      "June 20232, 16, 30",
+    ]);
+    expect(await envelope(page, 1)).toMatchObject({ payDate: "2022-12-30", payBonus: 0 });
+
+    // A bonus: the income is what every month brings
+    const reloaded = waitForApi(page, "GET", "category");
+    saved = waitForApi(page, "PATCH", "category");
+    await page.getByRole("radio", { name: /^The third is a bonus/ }).check();
+    await saved;
+    await expect(income).toContainText("$4,200.00");
+    await expect(page.getByText("Your envelopes never count on the third one.")).toBeVisible();
+    // The step is recorded once the page has the saved pay
+    await reloaded;
+    await page.waitForTimeout(500);
+
+    await undoEnvelope(page, "Undo", "PATCH");
+    await expect(income).toContainText("$4,550.00");
+    await expect(page.getByRole("radio", { name: /^Count it in my budget/ })).toBeChecked();
+    await undoEnvelope(page, "Undo", "PATCH");
+    await expect(list("Coming up")).toHaveCount(0);
+    expect(await envelope(page, 1)).toEqual(before);
+
+    // Picked in the calendar, it is saved at once
+    await page.getByRole("button", { name: /Choose date/ }).click();
+    saved = waitForApi(page, "PATCH", "category");
+    await page.getByRole("gridcell", { name: "23", exact: true }).click();
+    await saved;
+    await expect(list("Coming up").getByRole("listitem").first()).toHaveText("Fri, Dec 23$2,100.00");
+    await page.waitForTimeout(500);
+    await undoEnvelope(page, "Undo", "PATCH");
+    expect(await envelope(page, 1)).toEqual(before);
+  });
+
   // Typing the pay, then opening Frequency, saves the pay (the field loses
   // the focus). The fields used to be rebuilt when that save came back, which
   // closed the list just opened.
@@ -5747,7 +5823,7 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
 
     // Editing in the cell: a click on Emergency Fund's budget (row 10) types B10
     await budgetCell(page, DINING_OUT).dblclick();
-    const editor = page.locator("[contenteditable]").last();
+    const editor = budgetEditor(page);
     await editor.press("End");
     await page.keyboard.type(" + ");
     await budgetCell(page, 8).click();
@@ -5881,7 +5957,7 @@ test.describe("Budget Config formulas", { tag: ["@settings", "@budget-formulas"]
     await expectBudgets(page, [1, 4, 6], [2500, 108.33, 125]);
     // The sidebar starts its fields again from the saved pay
     await expect(pay).toHaveValue("2500");
-    await expect(page.getByText("$5,416.67")).toBeVisible();
+    await expect(page.getByText("$5,416.67", { exact: true })).toBeVisible();
 
     // The frequency counts too: weekly $2,500 is $10,833.33 a month
     await page.getByRole("combobox", { name: "Frequency" }).click();
@@ -9867,6 +9943,102 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await undone;
     await page.request.delete("/api/account", { data: { id: accountID } });
     await setGroceriesBudget(page, 450);
+  });
+
+  const setPay = (page, pay) =>
+    page.request.patch("/api/category", { data: { categoryID: 1, ...pay } });
+  const savedPay = async (page) => (await getJson(page, "category")).find((row) => row.categoryID === 1);
+  const seededPay = { categoryBudget: 2100, timeOpID: 3, payDate: null, payBonus: false, payDateAsked: true };
+  const receive = async (page, amount, date) => {
+    const dialog = await openAdd(page);
+    await dialog.getByRole("button", { name: "Received" }).click();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill(amount);
+    if (date) {
+      await dialog.getByRole("button", { name: /Choose date/ }).click();
+      await page.getByRole("gridcell", { name: date, exact: true }).first().click();
+    }
+    await dialog.getByRole("button", { name: "Save" }).click();
+  };
+
+  test("a paycheque asks once if it is the regular payday, after the envelopes", async ({ page }) => {
+    await setGroceriesBudget(page, 2000);
+    await setPay(page, { payDateAsked: false });
+    const before = await stored(page);
+    const fill = page.getByRole("dialog", { name: "You got paid" });
+    const question = page.getByRole("dialog", { name: "Is this your regular payday?" });
+
+    await receive(page, "2100");
+    await fill.getByRole("button", { name: "Not now" }).click();
+    await expect(question).toContainText("received Tuesday, December 20");
+    await expect(question.getByRole("list", { name: "Your paydays" })).toHaveText(
+      "You are paidBi-WeeklyNext paydayTuesday, January 3Next month with threeJanuary",
+    );
+    // The choice starts as the budget has it
+    await expect(question.getByRole("radio", { name: "Count it in my budget Plan on the average: $4,550.00 a month, as now" })).toBeChecked();
+    await question.getByRole("radio", { name: "The third is a bonus Plan on two: $4,200.00 a month" }).check();
+    await question.getByRole("button", { name: "Yes, keep track" }).click();
+    await expect(question).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveText("Your paydays are on Budget Config.");
+    expect(await savedPay(page)).toMatchObject({ payDate: "2022-12-20", payBonus: 1 });
+    await undoRedo(page, "Undo", "PATCH", "category");
+    expect(await savedPay(page)).toMatchObject({ payDate: null, payBonus: 0 });
+
+    // "Not now", here the phone's back button, is for good
+    await receive(page, "2100");
+    await fill.getByRole("button", { name: "Not now" }).click();
+    await expect(question).toBeVisible();
+    const saved = waitForApi(page, "PATCH", "category");
+    await page.goBack();
+    await saved;
+    await expect(question).toBeHidden();
+    await receive(page, "2100");
+    await fill.getByRole("button", { name: "Not now" }).click();
+    await expect(fill).toBeHidden();
+    await page.waitForTimeout(500);
+    await expect(question).toHaveCount(0);
+
+    for (const row of await added(page, before)) await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
+    await setPay(page, seededPay);
+    await setGroceriesBudget(page, 450);
+  });
+
+  test("a third paycheque says what is free and gives it a job, one step to undo", async ({ page }) => {
+    // Paid on the 2nd, 16th and 30th, with every envelope full
+    await setPay(page, { payDate: "2022-12-02" });
+    const today = { date: "2022-12-20" };
+    const filled = [];
+    for (;;) {
+      const made = await (await page.request.post("/api/envelope-transfer/autoTransfer", { data: today })).json();
+      if (made.length === 0) break;
+      filled.push(...made);
+    }
+    const before = await stored(page);
+    const transfers = async () => getJson(page, "envelope-transfer");
+    const transfersBefore = await transfers();
+
+    await receive(page, "2100", "30");
+    const extra = page.getByRole("dialog", { name: "A third paycheque in December" });
+    await expect(extra).toContainText("December’s envelopes are already full, so this one is extra.");
+    await extra.getByRole("button", { name: "Move" }).click();
+    await expect(extra.getByRole("alert")).toHaveText("Enter an amount above zero for at least one envelope.");
+    await extra.getByRole("spinbutton", { name: "Amount for Groceries" }).fill("200");
+    await extra.getByRole("spinbutton", { name: "Amount for Rent" }).fill("100.50");
+    await extra.getByRole("button", { name: "Move $300.50" }).click();
+    await expect(extra).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveText(/^Moved to 2 envelopes\. Available to Budget has \$[\d.,]+ (left|over)\.$/);
+    const known = new Set(transfersBefore.map((row) => row.catTranID));
+    const made = (await transfers()).filter((row) => !known.has(row.catTranID));
+    expect(made).toHaveLength(2);
+    for (const row of made)
+      expect(row).toMatchObject({ fromCategoryID: 1, catTranExtra: 1, catTranMemo: "Extra paycheque", catTranDate: "2022-12-20" });
+
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
+    await expect.poll(async () => (await transfers()).length).toBe(transfersBefore.length);
+    await undoRedo(page, "Undo", "DELETE");
+    expect(await stored(page)).toEqual(before);
+    if (filled.length > 0)
+      await page.request.delete("/api/envelope-transfer", { data: { ids: filled.map((row) => row.catTranID) } });
+    await setPay(page, seededPay);
   });
 
   test("a move between accounts saves both halves, changes no envelope and is one step to undo", async ({ page }) => {

@@ -1,5 +1,6 @@
 const ApiError = require("../../utils/ApiError");
 const { parseId, parseISODate } = require("../../utils/common");
+const { paydaysBefore } = require("../../utils/paydays");
 const {
   querySql,
   tableInsert,
@@ -155,7 +156,18 @@ function deleteCatTransfers(ids, triggeringSessionID) {
 // month they budget for.
 async function autoCatTransfer(date, connection) {
   const today = parseISODate(date, "Invalid or missing date, use yyyy-MM-dd.");
-  return querySql(autoCatTransferSQL, [today], connection);
+  const [pay] = await querySql(
+    `SELECT c.payDate, f.timeOpLength FROM category c
+     LEFT JOIN timeOptions f ON f.timeOpID = c.timeOpID
+     WHERE c.categoryID = 1;`,
+    [],
+    connection
+  );
+  return querySql(
+    autoCatTransferSQL,
+    [today, paydaysBefore(pay, today)],
+    connection
+  );
 }
 
 /**

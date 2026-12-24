@@ -20,3 +20,7 @@ INSERT INTO timeOptions (timeOpID, timeOpName, timeOpLength) VALUES
 INSERT INTO category (categoryID, categoryName, categoryBudget, timeOpID, categoryDate, catGroupID) VALUES
 (1, 'Available to Budget',	0,		2,		NULL,	1),
 (2, 'Account Transfer',		NULL,	NULL,	NULL,	1);
+
+-- A new budget plans on the paycheques every month has; a third bi-weekly (or
+-- fifth weekly) one is a bonus, so it can't leave anyone short
+UPDATE category SET payBonus = 1 WHERE categoryID = 1;

@@ -329,7 +329,7 @@ const TOURS = {
         stop(
           '[data-tour="frequency"]',
           "How often",
-          "And how often it comes. Bi-Weekly is every two weeks, Semi-Monthly is twice a month.",
+          "And how often it comes. Bi-Weekly is every two weeks, Semi-Monthly is twice a month. Add your next payday below it, and the app shows what's coming up.",
           side,
         ),
         stop(

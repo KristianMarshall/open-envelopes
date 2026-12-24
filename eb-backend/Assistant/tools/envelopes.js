@@ -20,7 +20,9 @@ module.exports = [
       "balance is money available to spend in that envelope. 'Available to " +
       "Budget' (ID 1) holds money not yet given to an envelope. Hidden " +
       "envelopes are flagged hidden: true. fundsInvestmentAccount names the " +
-      "investment account an envelope funds, if any.",
+      "investment account an envelope funds, if any. ID 1 also has the pay's " +
+      "payDate (a payday the others are counted from; null when not tracked) " +
+      "and payBonus (see update_envelope).",
     input: z.object({}),
     readOnly: true,
     run: async () =>
@@ -36,6 +38,10 @@ module.exports = [
         frequency: envelope.frequency ?? "Monthly",
         monthlyBudget: envelope.monthlyBudget,
         balance: envelope.balance,
+        ...(envelope.categoryID === 1 && {
+          payDate: envelope.payDate,
+          payBonus: Boolean(envelope.payBonus),
+        }),
       })),
   },
   {
@@ -162,8 +168,12 @@ module.exports = [
       "Changes an envelope: rename it, hide it, set its budget (dollars per " +
       "its frequency), frequency or group. The pay is Available to Budget's " +
       "(ID 1) budget and frequency: set its categoryBudget (the average " +
-      "paycheque, dollars) and timeOpID (how often you are paid). Send only " +
-      "what changes; " +
+      "paycheque, dollars), timeOpID (how often you are paid), payDate (any " +
+      "one payday; for semi-monthly pay a 1st for the 1st and 15th, or a " +
+      "month's last day for the 15th and last day) and payBonus (for " +
+      "bi-weekly or weekly pay: true leaves a month's third or fifth " +
+      "paycheque out of the monthly income as a bonus, false counts it in as " +
+      "a yearly average). Send only what changes; " +
       "categoryBudget or timeOpID set to null clears it. " +
       "categoryID comes from list_envelopes. This doesn't move money; use " +
       "create_envelope_transfer.",
@@ -175,6 +185,8 @@ module.exports = [
       timeOpID: rowID("timeOpID").nullable().optional(),
       catGroupID: rowID("catGroupID").optional(),
       categoryHidden: z.boolean().optional(),
+      payDate: isoDate("payDate").nullable().optional(),
+      payBonus: z.boolean().optional(),
     }),
     readOnly: false,
     run: recorded(

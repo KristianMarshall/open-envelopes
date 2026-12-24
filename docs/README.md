@@ -20,6 +20,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
 - [List view on phones](features/list-view.md)
 - [Got Paid rework](features/got-paid-rework.md)
+- [Paydays and the third paycheque](features/paydays.md)
 - [Faster end-to-end tests](features/test-speedup.md)
 - [Saved table and chart layouts](features/saved-layouts.md)
 - [Budget to Portfolio transfers](features/budget-portfolio-transfers.md)
