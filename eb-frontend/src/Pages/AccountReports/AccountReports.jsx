@@ -375,7 +375,7 @@ export default function AccountReports() {
       </Grid>
 
       {accounts.length > 0 && sanitizedAccountActivity.length > 0 ? (
-        <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
+        <Grid size={12} data-tour="account-activity" sx={{ maxWidth: maxPageWidth }}>
           <ChartsDataProvider
             dataset={sanitizedAccountActivity}
             hiddenItems={activityHiddenItems}
@@ -466,7 +466,7 @@ export default function AccountReports() {
       )}
 
       {accounts.length > 0 && sanitizedAccountBalance.length > 0 ? (
-        <Grid size={12} sx={{ maxWidth: maxPageWidth }}>
+        <Grid size={12} data-tour="account-balances" sx={{ maxWidth: maxPageWidth }}>
           <ChartsDataProvider
             dataset={sanitizedAccountBalance}
             hiddenItems={balanceHiddenItems}

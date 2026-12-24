@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-23 (v2.49.6). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-24 (v2.50.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (22 Dec 2026)
 
@@ -9,10 +9,8 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
 | Hosting households at home | `release` (created from `dev` at 2.40.7) | What the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. No household yet; tested with stand-in images, not on the real server | Kristian sets up the households' MariaDB and a first test household ([notes](ops/hosting-households.md)) |
-| Tour, CSV import and the everyday-use changes (v2.43.0 to v2.49.2) | On `dev`: pull requests 344 to 350, and 2.49.2 | Tested on made-up data. `dev` before them is 2.42.2 (`455b76c`), which can still be released to prod alone | Kristian tries it all on the dev site, and re-records the screenshots on the developer's machine |
-| Dependency updates for the Dependabot alerts (v2.49.6) | `claude/project-thread-xoep58`, a pull request against `dev` | `vite`, `mysql2`, `hono`, `semver` and `tar` updated; the ones left are in [KNOWN_ISSUES](../KNOWN_ISSUES.md) | Merge it once Kristian says so |
-| Budget Config's width and the Dashboard's larger bar (v2.50.1) | `claude/project-thread-h15u0k`, a pull request against `dev` | Built and tested on made-up data | Merge once Kristian has tested `dev`; then re-record the Dashboard's and Settings' screenshots |
-| Undo one change by itself, from a list of recent changes (v2.51.0) | `claude/project-thread-h15u0k-undo-list`, a pull request against `dev`; starts from the v2.50.1 branch above | Built and tested on made-up data | Merge after v2.50.1, once Kristian says so; then re-record the screenshots (the top bar has a small arrow) |
+| Everything since v2.42.2 (v2.43.0 to v2.50.2) | On `dev`: pull requests 344 to 355 | Kristian tested v2.49.6 (`bf06feb`) on the dev site; the fixes from that test (353 to 355) are in v2.50.2. `dev` before all of it is 2.42.2 (`455b76c`) | Kristian checks the fixes on the dev site, then decides on prod; the changed screenshots (Dashboard, Settings, the tour's) are re-recorded on the developer's machine |
+| Undo one change by itself, from a list of recent changes (v2.51.0) | `claude/project-thread-h15u0k-undo-list`, a pull request against `dev` | Built and tested on made-up data | Merge once Kristian says so; then re-record the screenshots (the top bar has a small arrow) |
 | Marketing plan | `claude/project-thread-nx5de7`, `docs/plans/marketing.md`, no pull request (replaces `claude/friendly-johnson-rdd2om`) | Decided: self-hosters first, households and any store listing when hosting opens | Merge it into `dev` (docs only); its "First steps" lists the work, the CSV import first |
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
@@ -63,7 +61,10 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.51.0       | Undo one change by itself: a small arrow beside Undo lists the recent changes, and one that a later change depends on says which to undo first | [undo](code/undo.md) |
+| 2.50.2       | The tour, after a first full try: Continue at the end of a page; no long scroll to the envelopes; no "go to" a page you're already on; and Show me more at the end of the sample's look around (Net Worth, Portfolio, Account Reports, and the assistant when the user's own budget has it) | [tour](code/getting-started.md) |
 | 2.50.1       | The Dashboard's Add button lines up with the month, its bar runs along the bottom of the whole row, and Budget Config's table is wide enough for its columns | [grids](code/data-grid-features.md) |
+| 2.50.0       | CSV import, from Kristian's test: a search when choosing an envelope, **Leave out** beside each place, and the question about filling the envelopes says which paycheque in the file it is about | [CSV import](code/csv-import.md) |
 | 2.49.2       | "Fill your envelopes?" is asked only when the money in is in the rough range of the usual pay, and once after a CSV import with a paycheque | [Got Paid](code/got-paid.md) |
 | 2.49.0       | Adding a paycheque asks "Fill your envelopes?", with what each gets and what is left after: Got Paid when it is needed | [Got Paid](code/got-paid.md) |
 | 2.48.0       | Tapping an envelope on the Dashboard opens it: what is left, its transactions this month, Move money, Add purchase and Edit | [grids](code/data-grid-features.md) |

@@ -70,25 +70,31 @@ export function reviewImport(
   const added = rows.filter((row) => row.included);
 
   // The places with nothing suggested, the most frequent first. A place stays
-  // listed once chosen, so the choice can be changed.
+  // listed once chosen or left out, so the choice can be changed.
   const places = new Map();
-  for (const row of added) {
+  for (const row of rows) {
+    if (row.duplicate && !row.included) continue;
     if (matched[row.index].categoryID || answers.envelopes[row.index]) continue;
     const place = places.get(row.place) ?? {
       place: row.place,
       name: placeLabel(row.vendorName || row.memo) || "No description",
-      amounts: [],
+      rows: [],
       categoryID: answers.places[row.place] ?? null,
     };
-    place.amounts.push(row.amount);
+    place.rows.push(row);
     places.set(row.place, place);
   }
   const toChoose = [...places.values()]
-    .map(({ amounts, ...place }) => ({
-      ...place,
-      count: amounts.length,
-      total: sum(amounts),
-    }))
+    .map((place) => {
+      const going = place.rows.filter((row) => row.included);
+      const counted = going.length > 0 ? going : place.rows;
+      return {
+        ...place,
+        leftOut: going.length === 0,
+        count: counted.length,
+        total: sum(counted.map((row) => row.amount)),
+      };
+    })
     .sort((a, b) => b.count - a.count || a.total - b.total);
 
   const newest = matched.reduce(
@@ -147,6 +153,8 @@ export function reviewImport(
     alreadyHere: rows.filter(
       ({ duplicate, included }) => duplicate?.sure && !included,
     ).length,
+    leftOut: rows.filter(({ duplicate, included }) => !duplicate && !included)
+      .length,
     history: added.filter(isHistory).length,
     balanceDate,
     asksBalance: needsBalance && !file,
@@ -159,7 +167,8 @@ export function reviewImport(
     offBy: file && !needsBalance ? cents(after - later - file.closing) : null,
     fromFile: Boolean(file && needsBalance),
     // Envelopes still to choose, a place counting once
-    left: toChoose.filter(({ categoryID }) => !categoryID).length,
+    left: toChoose.filter(({ categoryID, leftOut }) => !categoryID && !leftOut)
+      .length,
   };
 }
 

@@ -8,7 +8,7 @@ vi.mock("./starterSets", () => ({
 }));
 const { addStarterEnvelopes, removeUntouchedStarter } = await import("./starterSets");
 const { NEXT_STEPS, STEPS } = await import("./gettingStartedSteps");
-const { backFrom, hasTour, tourParts, tourSample, tourStops } = await import("./tours");
+const { backFrom, hasTour, resumeAt, tourParts, tourSample, tourStops } = await import("./tours");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -492,6 +492,43 @@ test("Back goes to the stop before, past the way to a page and its breather, to 
   const accounts = tourStops("accounts", DESKTOP);
   expect(backFrom(accounts, 2)).toBeNull();
   expect(backFrom(accounts, 3)).toBe(2);
+});
+
+test("after a pause the tour carries on, past a page the user went to by themselves", () => {
+  const stops = tourStops("around", PHONE);
+  const transfer = tourParts(stops)[2];
+  const breather = transfer.start - 1;
+  expect(stops[breather].breather).toBe(true);
+  // The way there from its first link (the phone's menu button), or none of it
+  expect(resumeAt(stops, breather, "/transactions")).toBe(transfer.start);
+  expect(resumeAt(stops, breather, "/envelope-transfer")).toBe(transfer.first);
+  // Paused on the way itself
+  expect(resumeAt(stops, transfer.start + 1, "/transactions")).toBe(transfer.start);
+  expect(resumeAt(stops, transfer.start + 1, "/envelope-transfer")).toBe(transfer.first);
+  // Any other stop is shown again, wherever the user is
+  expect(resumeAt(stops, transfer.first, "/")).toBe(transfer.first);
+  // Part of the way: Settings is open, so its section is next
+  const accounts = tourStops("accounts", PHONE);
+  expect(resumeAt(accounts, 0, "/settings")).toBe(2);
+});
+
+test("the look around offers more: Net Worth, Portfolio, Account Reports, and the assistant if you have it", () => {
+  const start = vi.fn();
+  tourStops("around", DESKTOP)
+    .at(-1)
+    .choices.at(-1)
+    .onChoose({ tour: { start } });
+  expect(start).toHaveBeenCalledWith("aroundMore");
+  const more = (screen) => tourStops("aroundMore", { ...screen, pathname: "/envelope-transfer" });
+  const parts = (stops) => tourParts(stops).map((part) => part.name);
+  expect(parts(more(DESKTOP))).toEqual(["Net Worth", "Portfolio", "Account Reports"]);
+  expect(parts(more({ ...DESKTOP, ownAssistant: true }))).toEqual(["Net Worth", "Portfolio", "Account Reports", "Assistant"]);
+  for (const ownAssistant of [false, true]) {
+    const stops = more({ ...PHONE, ownAssistant });
+    expect(text(stops.at(-1))).toContain("<strong>Leave</strong> (at the top)");
+    // Every page can be left out: a breather before each
+    expect(stops.filter((stop) => stop.breather)).toHaveLength(ownAssistant ? 3 : 2);
+  }
 });
 
 test("the Net Worth demo ends on a choice: set up mine, or maybe later", async () => {

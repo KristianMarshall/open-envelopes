@@ -38,6 +38,22 @@ function readFlag() {
 /** Whether this page shows the sample budget (fixed for the page's life) */
 export const isSampleBudget = readFlag();
 
+const ASSISTANT_KEY = "sampleOwnAssistant";
+
+function readAssistantFlag() {
+  try {
+    return isSampleBudget && sessionStorage.getItem(ASSISTANT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the user's own budget has the assistant, known from before the
+ * sample was entered: the sample has none and asks the server nothing
+ */
+export const ownAssistant = readAssistantFlag();
+
 const CHECKLIST_KEY = "checklistAfterSample";
 
 function takeChecklistFlag() {
@@ -54,9 +70,11 @@ function takeChecklistFlag() {
 /** Whether this page load has just left the sample budget (once: it is taken) */
 export const checklistAfterLeaving = takeChecklistFlag();
 
-/** Reloads the app at `path` showing the sample budget */
-export function startSampleBudget(path = "/") {
+/** Reloads the app at `path` showing the sample budget (`assistantEnabled`: see `ownAssistant`) */
+export function startSampleBudget(path = "/", assistantEnabled = false) {
   sessionStorage.setItem(KEY, "1");
+  if (assistantEnabled) sessionStorage.setItem(ASSISTANT_KEY, "1");
+  else sessionStorage.removeItem(ASSISTANT_KEY);
   globalThis.location.assign(path);
 }
 

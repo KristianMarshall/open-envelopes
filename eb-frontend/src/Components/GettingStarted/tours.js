@@ -117,6 +117,7 @@ const TRANSACTIONS = { name: "Transactions", tour: "transactions", path: "/trans
 const ENVELOPE_TRANSFER = { name: "Envelope Transfer", tour: "envelope-transfer", path: "/envelope-transfer" };
 const NET_WORTH = { name: "Net Worth", tour: "net-worth", path: "/networth" };
 const PORTFOLIO = { name: "Portfolio", tour: "portfolio", path: "/portfolio" };
+const ACCOUNT_REPORTS = { name: "Account Reports", tour: "account-reports", path: "/reports/account" };
 
 // Settings sections (the titles of Pages/Settings/sections.jsx), each with
 // what the tour goes there for
@@ -217,6 +218,51 @@ const INVITE_PREVIEW = `They open it on their phone or computer and see this:
   <span><em>Your name</em> invited you. Make your own account to join.</span>
   <ol><li>Create a passkey: their fingerprint, face or screen lock, no password</li><li>Start budgeting</li></ol>
   <span class="app-tour-preview-button">Create passkey</span>
+</span>`;
+
+// The sample's Net Worth and Portfolio, for their demos and the look around's
+// optional part
+const netWorthLook = () => [
+  stop(
+    '[data-tour="net-worth-figures"]',
+    "Net worth",
+    "Everything you own, less everything you owe. This household has its bank accounts, an RRSP and a car, and still owes on the car loan.",
+    "bottom",
+  ),
+  stop(
+    '[data-tour="net-worth-chart"]',
+    "Month by month",
+    "A bar for each thing, every month: what you own above the line, what you owe below it, and the line is your net worth. Drag across the chart to see how much it changed.",
+    "bottom",
+  ),
+];
+const portfolioLook = () => [
+  stop(
+    '[data-tour="portfolio-figures"]',
+    "Your investments",
+    "This sample household has three accounts: a TFSA, an RRSP and a non-registered one. Up here: what they're worth now, today's change, and the gain so far.",
+    "bottom",
+  ),
+  stop(
+    '[data-tour="portfolio-chart"]',
+    "Its value over time",
+    "Every buy, sale and dividend, valued at each day's price. Show it by account or by holding, over any range.",
+    "bottom",
+  ),
+  stop(
+    '[data-tour="portfolio-details"]',
+    "Holdings and activity",
+    "Each holding with its gain (a name opens its own chart), and under Activity every deposit, buy and dividend.",
+    "top",
+  ),
+];
+
+// The assistant isn't in the sample (it only knows the user's own budget), so
+// a small mock-up of a chat in the popover, styled in TourStyles.jsx
+const ASSISTANT_PREVIEW = `Your own budget has an assistant. Ask it about your money, or hand it a receipt, and it asks before it changes anything:
+<span class="app-tour-preview" role="img" aria-label="A chat with the assistant: How much is left for groceries? It answers: 212 dollars, until your next payday on Friday.">
+  <strong>How much is left for groceries?</strong>
+  <span>$212, until your next payday on Friday.</span>
 </span>`;
 
 // Each step's tour: where its page is, and its stops there (`listView` for
@@ -535,8 +581,7 @@ const TOURS = {
             side,
           ),
           // The first envelope (after Available to Budget, ID 1, and its
-          // group's heading): the whole table is taller than the window, and
-          // driver.js would scroll to its middle, past the column headings
+          // group's heading)
           stop(
             '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
             "Every envelope",
@@ -582,10 +627,55 @@ const TOURS = {
           stop(
             SAMPLE_BANNER,
             "That's the tour!",
-            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it.",
+            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. Or see a little more first: net worth, investments and reports.",
             "bottom",
+            {
+              choices: [
+                { label: "I'm done", onChoose: ({ tour }) => tour.end() },
+                { label: "Show me more", onChoose: ({ tour }) => tour.start("aroundMore") },
+              ],
+            },
           ),
         ]),
+      ];
+    },
+  },
+  // The look around's optional part: the pages that aren't needed to budget,
+  // and the assistant if the user's own budget has it. The breathers and the
+  // tour's list let the user leave out any of them
+  aroundMore: {
+    sample: "/",
+    stops: (screen) => {
+      const way = (menu, from) => goTo({ menu }, { ...screen, menuExplained: true, pathname: from });
+      const last = stop(
+        SAMPLE_BANNER,
+        "Now you've seen it all 🎉",
+        "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget.",
+        "bottom",
+      );
+      return [
+        ...onPage("Net Worth", NET_WORTH.path, [...way(NET_WORTH, screen.pathname), ...netWorthLook()]),
+        ...onPage("Portfolio", PORTFOLIO.path, [...way(PORTFOLIO, NET_WORTH.path), ...portfolioLook()]),
+        ...onPage("Account Reports", ACCOUNT_REPORTS.path, [
+          ...way(ACCOUNT_REPORTS, PORTFOLIO.path),
+          stop(
+            '[data-tour="account-activity"]',
+            "Money in and out",
+            "What came into each account every month, above the line, and what went out, below it.",
+            "bottom",
+          ),
+          stop(
+            '[data-tour="account-balances"]',
+            "Balances",
+            "What each account held at the end of every month, so you can see your savings grow.",
+            "top",
+          ),
+          ...(screen.ownAssistant ? [] : [last]),
+        ]),
+        // On whichever page the user is
+        ...(screen.ownAssistant
+          ? onPage("Assistant", null, [stop(SAMPLE_BANNER, "Meet the assistant ✨", ASSISTANT_PREVIEW, "bottom"), last])
+          : []),
       ];
     },
   },
@@ -594,18 +684,7 @@ const TOURS = {
     sample: "/networth",
     page: { menu: NET_WORTH, name: "Net Worth" },
     stops: ({ listView }) => [
-      stop(
-        '[data-tour="net-worth-figures"]',
-        "Net worth",
-        "Everything you own, less everything you owe. This household has its bank accounts, an RRSP and a car, and still owes on the car loan.",
-        "bottom",
-      ),
-      stop(
-        '[data-tour="net-worth-chart"]',
-        "Month by month",
-        "A bar for each thing, every month: what you own above the line, what you owe below it, and the line is your net worth. Drag across the chart to see how much it changed.",
-        "bottom",
-      ),
+      ...netWorthLook(),
       stop(
         '[data-tour="net-worth-table"]',
         "Entries",
@@ -665,24 +744,7 @@ const TOURS = {
     sample: "/portfolio",
     page: { menu: PORTFOLIO, name: "Portfolio" },
     stops: () => [
-      stop(
-        '[data-tour="portfolio-figures"]',
-        "Your investments",
-        "This sample household has three accounts: a TFSA, an RRSP and a non-registered one. Up here: what they're worth now, today's change, and the gain so far.",
-        "bottom",
-      ),
-      stop(
-        '[data-tour="portfolio-chart"]',
-        "Its value over time",
-        "Every buy, sale and dividend, valued at each day's price. Show it by account or by holding, over any range.",
-        "bottom",
-      ),
-      stop(
-        '[data-tour="portfolio-details"]',
-        "Holdings and activity",
-        "Each holding with its gain (a name opens its own chart), and under Activity every deposit, buy and dividend.",
-        "top",
-      ),
+      ...portfolioLook(),
       stop(
         '[data-tour="portfolio-activity"]',
         "Track yours?",
@@ -879,11 +941,34 @@ export function backFrom(stops, index) {
   return null;
 }
 
+// The first link of the way that a link stop is on (another stop is its own)
+export function wayStart(stops, index) {
+  let start = index;
+  while (stops[start].goes && stops[start - 1]?.goes) start--;
+  return start;
+}
+
+/**
+ * The stop to carry on at after a pause at `index`, for a user on `pathname`:
+ * after a breather the next page, else the same stop. A way to a page starts
+ * at its first link, but the user may have gone there (or part of the way) by
+ * themselves meanwhile: then it carries on from there.
+ */
+export function resumeAt(stops, index, pathname) {
+  const from = stops[index].breather ? index + 1 : index;
+  if (!stops[from].goes) return from;
+  const start = wayStart(stops, from);
+  const arrival = stops.findIndex((one, at) => at > from && !one.goes);
+  for (let at = arrival; at > start; at--) if (stops[at].page === pathname) return at;
+  return start;
+}
+
 // The tour's button (TourPanel.jsx), which a breather points at
 const TOUR_BUTTON = '[data-tour="tour-button"]';
 
-// A breather after a page's last stop, before the next page: the tour
-// pauses so the user can look around, and its button offers the next page.
+// A breather after a page's last stop, before the next page: the user looks
+// around while the tour pauses (its button then offers the next page), or
+// carries straight on.
 // Not after a stop that asked something of the user (a waiting stop, a
 // choice): they are in the middle of a task, and it carries on
 function withBreathers(stops) {
@@ -895,7 +980,7 @@ function withBreathers(stops) {
       stop(
         TOUR_BUTTON,
         "Have a look around",
-        `Take your time here. When you're ready, choose Next: ${next.part}, down here.`,
+        `Take your time here, then choose Next: ${next.part}, down here. Or continue the tour right away.`,
         "top",
         { breather: true, next: next.part, part: one.part, page: one.page },
       ),
@@ -910,8 +995,8 @@ function withBreathers(stops) {
  * pages.
  *
  * @param {string} stepId - a checklist step's ID (gettingStartedSteps.js), or one of
- *   the tours reached another way: `around` (the welcome), `netWorthSetUp`
- *   and `portfolioSetUp` (after their demos)
+ *   the tours reached another way: `around` (the welcome), `aroundMore` (after
+ *   it), `netWorthSetUp` and `portfolioSetUp` (after their demos)
  * @param {object} screen
  * @param {boolean} screen.menuIsDrawer - the window is below `sm`, where the
  *   menu is a drawer that the top bar's button opens
@@ -922,6 +1007,8 @@ function withBreathers(stops) {
  *   prompt and it is still waiting (the install tour)
  * @param {boolean} [screen.assistantEnabled] - the assistant is on (the
  *   transactions tour points at its button)
+ * @param {boolean} [screen.ownAssistant] - in the sample budget: the user's own
+ *   budget has the assistant (the look around's optional part shows it)
  * @param {object} [screen.progress] - the setup progress as the tour starts
  *   (the envelopes tour offers the starter set only to a budget without
  *   envelopes of its own)

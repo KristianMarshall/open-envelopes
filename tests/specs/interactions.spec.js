@@ -9369,7 +9369,23 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     await expect(dialog.getByRole("button", { name: "Choose 1 more envelope" })).toBeDisabled();
     // One choice for both visits
     await dialog.getByRole("button", { name: "CORNER KIOSK: more envelopes" }).click();
-    await page.getByRole("menuitem", { name: "Dining Out" }).click();
+    const search = page.getByRole("combobox", { name: "Search envelopes" });
+    await search.fill("dining");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await search.press("Enter");
+    await expect(search).toBeHidden();
+    await expect(dialog.getByRole("button", { name: "CORNER KIOSK: Dining Out" })).toBeVisible();
+
+    // Left out, the place stays where it was, and an envelope brings it back
+    await dialog.getByRole("button", { name: "CORNER KIOSK: leave out" }).click();
+    await expect(dialog.getByRole("button", { name: "Add 2 transactions" })).toBeEnabled();
+    await expect(dialog.getByText(/^You left out 2\./)).toBeVisible();
+    await dialog.getByRole("button", { name: "CORNER KIOSK: more envelopes" }).click();
+    // Escape closes the search, not the import
+    await search.press("Escape");
+    await expect(search).toBeHidden();
+    await dialog.getByRole("button", { name: "CORNER KIOSK: more envelopes" }).click();
+    await page.getByRole("option", { name: /^Dining Out/ }).click();
     const saved = waitForApi(page, "POST", "transaction/import");
     await dialog.getByRole("button", { name: "Add 4 transactions" }).click();
     await saved;
@@ -9765,7 +9781,7 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await dialog.getByRole("button", { name: "Received" }).click();
     await dialog.getByRole("textbox", { name: "Amount" }).fill("2100");
     await dialog.getByRole("button", { name: "Save" }).click();
-    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    const fill = page.getByRole("dialog", { name: "You got paid" });
     await expect(fill).toContainText("$2,100.00 received");
     await expect(fill.getByRole("list", { name: "Envelopes" }).getByRole("listitem").filter({ hasText: "Groceries" })).toContainText(/\$[\d,]+\.\d\d/);
     const count = await fill.getByRole("list", { name: "Envelopes" }).getByRole("listitem").count();
@@ -9789,7 +9805,7 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await setGroceriesBudget(page, 2000);
     const before = await stored(page);
     await page.goto("/transactions");
-    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    const fill = page.getByRole("dialog", { name: "You got paid" });
     const addRow = async (amount) => {
       await page.getByRole("button", { name: "add row" }).click();
       const editing = page.locator(".MuiDataGrid-row--editing");
@@ -9840,9 +9856,9 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Payday Import" }).click();
     await dialog.getByRole("button", { name: "Add 3 transactions" }).click();
-    const fill = page.getByRole("dialog", { name: "Fill your envelopes?" });
+    const fill = page.getByRole("dialog", { name: "You got paid" });
     // The interest isn't pay
-    await expect(fill).toContainText("$4,150.00 received");
+    await expect(fill).toContainText("The file you just added has 2 paycheques, $4,150.00 in all.");
     await fill.getByRole("button", { name: "Not now" }).click();
     await expect(fill).toBeHidden();
     await expect(page.getByRole("alert")).toContainText("3 transactions added to Payday Import");
