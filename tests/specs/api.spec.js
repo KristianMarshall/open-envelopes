@@ -1398,3 +1398,15 @@ test("importing refuses a bad row, too many rows and an account that isn't there
   );
   expect(await getJson(request, "transaction/import")).toEqual([]);
 });
+
+// The e2e backend's FEEDBACK_SOURCE=mock takes a comment and sends nothing
+test("feedback says who it is from, and refuses an incomplete comment", { tag: "@layout" }, async ({ request }) => {
+  expect(await getJson(request, "feedback")).toEqual({ enabled: true, from: TEST_USER_EMAIL, budget: "localhost" });
+  const comment = { kind: "idea", message: "An idea", page: "Dashboard", app: "v1.0.0" };
+  const post = (data) => send(request, "POST", "feedback", { ...comment, ...data });
+  await expectRefused(await post({ kind: "toString" }), /kind must be/, "kind");
+  await expectRefused(await post({ message: "  " }), /message can't be empty/, "nothing typed");
+  await expectRefused(await post({ message: "x".repeat(5001) }), /at most 5000/, "too long");
+  await expectRefused(await post({ page: undefined }), /page is required/, "no page");
+  expect((await post({})).status()).toBe(200);
+});

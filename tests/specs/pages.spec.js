@@ -6,6 +6,8 @@
 const { test, expect } = require("../support/test");
 const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 const { putDeviceCopies } = require("../support/deviceCopies");
+const { TEST_USER_EMAIL } = require("../support/config.cjs");
+const { version } = require("../../eb-frontend/package.json");
 const { RELOADED, enterSampleBudget } = require("../support/sampleBudget");
 
 // Rows of grids with selection checkboxes start with the checkbox's label
@@ -697,6 +699,92 @@ test.describe("when a page's code fails to load", { tag: "@layout" }, () => {
 // "Can't reach the server" (docs/features/server-unreachable.md): requests that
 // get no answer, or a proxy's page, instead of the backend's. Chromium logs
 // each failed request, and the stream's, as a console error.
+// The e2e backend's FEEDBACK_SOURCE=mock says comments can be sent, and sends
+// nothing
+test.describe("Send feedback", { tag: "@layout" }, () => {
+  const openForm = async (page) => {
+    await page.getByRole("button", { name: "Send feedback" }).click();
+    const form = page.getByRole("dialog", { name: "Send feedback" });
+    await expect(form).toBeVisible();
+    return form;
+  };
+
+  test("sends the comment with what the form says goes along", async ({ page }) => {
+    await page.goto("/transactions");
+    const form = await openForm(page);
+    await expect(form.getByRole("definition")).toHaveText([
+      `${TEST_USER_EMAIL}, localhost budget`,
+      "Transactions",
+      new RegExp(`^v${version.replaceAll(".", "\\.")}, Chrome on \\w+, 1440 × 900$`),
+    ]);
+    const send = form.getByRole("button", { name: "Send" });
+    await expect(send).toBeDisabled();
+    await form.getByRole("button", { name: "An idea" }).click();
+    const comment = form.getByRole("textbox", { name: "Your feedback" });
+    await expect(comment).toHaveAttribute("placeholder", "What would make this easier or better?");
+    await comment.fill("Could Groceries be at the top?");
+    const sent = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/feedback"));
+    await send.click();
+    expect((await sent).postDataJSON()).toEqual({
+      kind: "idea",
+      message: "Could Groceries be at the top?",
+      page: "Transactions",
+      app: expect.stringContaining(`v${version}, Chrome on `),
+    });
+    await expect(page.getByText("Sent to Kristian. Thank you, this really helps!")).toBeVisible();
+    await expect(form).toHaveCount(0);
+  });
+
+  test("an install that sends nothing opens GitHub with only the version", async ({ page }) => {
+    await page.route("**/api/feedback", (route) => route.fulfill({ json: { enabled: false } }));
+    await page.goto("/");
+    const dialog = await openForm(page);
+    await expect(dialog.getByText("Anyone can read what you post")).toBeVisible();
+    const href = await dialog.getByRole("link", { name: "Open GitHub" }).getAttribute("href");
+    expect(new URL(href).searchParams.get("body").trim()).toBe(`Open Envelopes v${version}`);
+  });
+
+  test.describe("on a phone, when it can't be sent", () => {
+    // As low as the cover screen gets with the keyboard up
+    test.use({ viewport: { width: 480, height: 560 }, allowedProblems: /502/ });
+
+    test("the words stay in the form, to try again", async ({ page }) => {
+      await page.route("**/api/feedback", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ status: 502, json: { error: "The feedback couldn't be sent." } })
+          : route.continue(),
+      );
+      await page.goto("/");
+      await page.getByRole("button", { name: "toggle sidebar" }).click();
+      const form = await openForm(page);
+      const comment = form.getByRole("textbox", { name: "Your feedback" });
+      await comment.fill("The list jumps.");
+      // A tap beside the form doesn't close it once something is typed
+      await page.mouse.click(2, 2);
+      await form.getByRole("button", { name: "Send" }).click();
+      await expect(form.getByRole("alert")).toContainText("That didn't go through. Your words are still here");
+      await expect(comment).toHaveValue("The list jumps.");
+      await expect(form.getByRole("button", { name: "Copy" })).toBeInViewport({ ratio: 1 });
+      await page.unroute("**/api/feedback");
+      await form.getByRole("button", { name: "Try again" }).click();
+      await expect(page.getByText("Sent to Kristian.")).toBeVisible();
+    });
+  });
+
+  test.describe("from the error page", () => {
+    test.use({ allowedProblems: /500|Something broke/ });
+
+    test("the error's message goes along", async ({ page }) => {
+      await page.route("**/api/vendor", (route) => route.fulfill({ status: 500, json: { error: "Something broke" } }));
+      await page.goto("/settings/vendors");
+      await page.getByRole("button", { name: "Tell us what happened" }).click();
+      const form = page.getByRole("dialog", { name: "Send feedback" });
+      await expect(form.getByRole("definition").nth(1)).toHaveText("/settings/vendors");
+      await expect(form.getByRole("definition").last()).toHaveText("500: Something broke");
+    });
+  });
+});
+
 test.describe("when the server can't be reached", { tag: "@layout" }, () => {
   test.use({ allowedProblems: /Failed to load resource|EventSource failed|HTTP 50[24]|HTTP 401/ });
 

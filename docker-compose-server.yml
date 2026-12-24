@@ -54,6 +54,10 @@ services:
       MCP_ENABLED: ${MCP_ENABLED:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       OAUTH_REGISTRATION_LIMIT: ${OAUTH_REGISTRATION_LIMIT:-}
+      # Send feedback files private GitHub issues, on the installs Kristian runs
+      # only (docs/code/feedback.md). Unset, nothing is ever sent
+      FEEDBACK_GITHUB_APP_ID: ${FEEDBACK_GITHUB_APP_ID:-}
+      FEEDBACK_GITHUB_KEY: ${FEEDBACK_GITHUB_KEY:-}
     volumes:
       - status:/status
       - ${BACKUP_DIR:-prod_backups}:/backups:ro

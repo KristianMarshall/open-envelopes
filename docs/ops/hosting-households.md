@@ -98,6 +98,36 @@ user, at `https://<name>.openenvelopes.ca`.
 
 Keep `households/smith.env` private. Portainer has the same values.
 
+## Feedback
+
+Optional: comments from **Send feedback** become issues in the private
+repository `open-envelopes-feedback` ([how it works](../code/feedback.md)).
+Without this, the button opens the app's public issues instead. Once:
+
+1. **The repository:** make it on GitHub as **Private**, with Issues on.
+2. **The GitHub App:** open
+   [this link](https://github.com/settings/apps/new?name=open-envelopes-feedback&description=Files%20comments%20sent%20from%20Open%20Envelopes&url=https%3A%2F%2Fopenenvelopes.ca&public=false&webhook_active=false&issues=write),
+   which fills in the form (Issues: read and write, no webhook, only this
+   account), and choose **Create GitHub App**. If the name is taken, change it.
+3. **Install it:** Install App, in the app's side menu, then **Only select
+   repositories** and `open-envelopes-feedback`.
+4. **The key:** on the app's General page, note the **App ID** and choose
+   **Generate a private key**. Then, on the computer it was downloaded to:
+
+   ```bash
+   base64 -w0 open-envelopes-feedback.*.private-key.pem
+   ```
+
+5. **The settings:** put the App ID in `FEEDBACK_GITHUB_APP_ID` and that one
+   long line in `FEEDBACK_GITHUB_KEY`, in `households/server.env`. Households added
+   from then on have both. For a stack that exists, add the two in Portainer and
+   redeploy it.
+6. **Watch the repository** (Watch > All Activity), so GitHub tells you about new
+   comments, and send one from your test household.
+
+Keep the key like a password: delete the downloaded file once it is in
+`server.env` and your password manager.
+
 ## Update the households
 
 1. Try the version on the dev site.

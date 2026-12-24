@@ -214,6 +214,8 @@ module.exports = defineConfig({
         // The update check answers 1.0.0 (older than the app: no dot) and
         // never asks GitHub
         UPDATE_SOURCE: "mock",
+        // Send feedback is on, and sends nothing
+        FEEDBACK_SOURCE: "mock",
         // The status folder the backup and updater containers share with the
         // backend; empty (both report null) until a test writes their files
         STATUS_DIR,
