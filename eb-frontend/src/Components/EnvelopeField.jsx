@@ -1,9 +1,8 @@
-import { Autocomplete, TextField, Typography } from "@mui/material";
+import { Autocomplete, TextField } from "@mui/material";
 import { useRouteLoaderData } from "react-router";
 import useStableOption from "../Hooks/useStableOption";
-import { usePrivacyMode } from "../Privacy/privacyMode";
-import { getCurrencyColour, leftText } from "../utils/common";
-import { GroupHeader, GroupItems } from "./CustomEditCells/AutocompleteGroups";
+import { leftText } from "../utils/common";
+import useEnvelopeOptions from "./useEnvelopeOptions";
 
 /**
  * An edit dialog's envelope picker: the envelopes under their groups, each
@@ -25,62 +24,29 @@ export default function EnvelopeField({
   error,
   note,
 }) {
-  // Re-renders when privacy mode flips: it shows balances
-  usePrivacyMode();
+  const envelopeOptions = useEnvelopeOptions(categoryGroupMap);
   const { categoryBalances } = useRouteLoaderData("sidebar");
-  const balanceOf = (id) =>
-    categoryBalances.find((balance) => balance.categoryID === id)?.Balance;
   const selected = useStableOption(
     options.find((option) => option.categoryID === value),
     "categoryID",
     "categoryName",
   );
-  const balance = value ? balanceOf(value) : undefined;
+  const balance = categoryBalances.find(
+    ({ categoryID }) => categoryID === value,
+  )?.Balance;
   const hint = [balance !== undefined && leftText(balance), note]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <Autocomplete
+      {...envelopeOptions}
       autoHighlight
       disableClearable
       openOnFocus
       value={selected}
       onChange={(_event, option) => onChange(option.categoryID)}
       options={options}
-      isOptionEqualToValue={(option, current) =>
-        option.categoryID === current?.categoryID
-      }
-      groupBy={(option) => option.catGroupID}
-      getOptionLabel={(option) => option.categoryName}
-      getOptionKey={(option) => option.categoryID}
-      renderGroup={(params) => (
-        <li key={params.key}>
-          <GroupHeader>
-            {categoryGroupMap[params.group]?.catGroupName}
-          </GroupHeader>
-          <GroupItems>{params.children}</GroupItems>
-        </li>
-      )}
-      renderOption={(props, option) => {
-        const { key, ...optionProps } = props;
-        const left = balanceOf(option.categoryID);
-        return (
-          <li key={key} {...optionProps}>
-            <Typography noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-              {option.categoryName}
-            </Typography>
-            {left !== undefined && (
-              <Typography
-                variant="body2"
-                sx={{ flexShrink: 0, ml: 1, color: getCurrencyColour(left) }}
-              >
-                {leftText(left)}
-              </Typography>
-            )}
-          </li>
-        );
-      }}
       renderInput={(params) => (
         <TextField
           {...params}

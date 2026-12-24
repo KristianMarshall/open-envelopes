@@ -816,6 +816,11 @@ test("importing a CSV file", { tag: "@transactions" }, async ({ page }, testInfo
   await expect(dialog.getByRole("button", { name: /^Choose \d more envelopes$/ })).toBeDisabled();
   await page.mouse.move(0, 0);
   await expectScreenshot(page, testInfo, "import-check");
+  await press(dialog.getByRole("button", { name: "PAPER AND PENS: more envelopes" }), device);
+  await expect(page.getByRole("option", { name: /^Dining Out/ })).toBeVisible();
+  await expectScreenshot(page, testInfo, "import-envelopes");
+  await page.keyboard.press("Escape");
+  await press(dialog.getByRole("button", { name: "PAPER AND PENS: leave out" }), device);
   await press(dialog.getByRole("button", { name: "See every transaction" }), device);
   await dialog.getByRole("button", { name: "Hide the transactions" }).scrollIntoViewIfNeeded();
   await expectScreenshot(page, testInfo, "import-every-transaction");
