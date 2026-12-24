@@ -1,10 +1,10 @@
 # Hosting households at home
 
-**Status: ready for the first household; not yet tried on the real server.** The friends-and-family beta of [monetization.md](../plans/monetization.md) (phase 3).
+**Status: ready for the first household. Tested against a throwaway Portainer 2.45.6, MariaDB and nginx, with stand-ins for the frontend's and backend's images; not yet tried on the real server.** The friends-and-family beta of [monetization.md](../plans/monetization.md) (phase 3).
 
 Each household gets a stack of its own (`budget-<name>`, from
-`docker-compose-server.yml`, like dev and prod), with its own database and
-user, at `https://<name>.openenvelopes.ca`.
+`docker-compose-server.yml`, like dev and prod, plus
+`docker-compose-household.yml`), with its own database and user, at `https://<name>.openenvelopes.ca`.
 
 **Kept apart from prod** (decided 2026-12-21), which holds our own budget:
 
@@ -15,55 +15,46 @@ user, at `https://<name>.openenvelopes.ca`.
 
 ## Once
 
-1. **The households' MariaDB:** in Portainer, a Git stack named
-   `households-db`, reference `refs/heads/release`, compose path
-   `docker-compose-households-db.yml`, with `MARIADB_ROOT_PASSWORD` (a long
+`*.openenvelopes.ca` already reaches the server, and SWAG's certificate covers
+it, so a household needs neither DNS nor a certificate.
+
+1. **The households' MariaDB:** in Portainer, a Git stack named exactly
+   `households-db`, from this repository (it's public, so no sign-in; an
+   existing source for it works too), reference `refs/heads/release`, compose
+   path `docker-compose-households-db.yml`, with `MARIADB_ROOT_PASSWORD` (a long
    random one, kept in your password manager) and, if 3307 is taken, `DB_PORT`.
    Don't forward the port in the router. Its data is in the stack's
    `mysql_data` volume: removing that volume deletes every household's budget.
-2. **Settings:** copy `households/server.env.example` to
-   `households/server.env` and fill it in. Git ignores it.
-3. **Backups folder:** make the folder you set as `BACKUP_ROOT` on the server.
-   Docker makes each household's folder in it, owned by root.
-4. **DNS and certificate:** `*.openenvelopes.ca` has to reach the server, and
-   SWAG's certificate has to cover it. SWAG gets a wildcard certificate only
-   with `VALIDATION=dns` (and a `DNSPLUGIN`): add `*.openenvelopes.ca` to
-   `EXTRA_DOMAINS`. With `VALIDATION=http`, add each household's full name
-   there instead. Certificates are published, so each name would then be
-   public.
+   The stack also makes the Docker network `households`, and new households use
+   its repository and its server.
+2. **SWAG joins that network.** In SWAG's stack, give the `swag` service the
+   network, keeping the ones it has (`default` when it lists none), then update
+   the stack:
 
-## Add a household
+   ```yaml
+   services:
+     swag:
+       networks:
+         - default
+         - households
 
-1. **Run the script,** on any computer with Docker that reaches the MariaDB:
-
-   ```bash
-   scripts/add-household.sh smith 3101
+   networks:
+     households:
+       external: true
    ```
 
-   The name becomes the web address. The port must be free on the server; the
-   script only knows the ports of the households in `households/`. It asks for
-   the households' MariaDB root password, writes `households/smith.env` and prints the
-   setup link. It never changes a household that exists.
-
-2. **Portainer:** Stacks > Add stack.
-   - Name: `budget-smith`
-   - Git Repository, with the same repository and sign-in as the prod stack
-   - Repository reference: `refs/heads/release`
-   - Compose path: `docker-compose-server.yml`
-   - Environment variables: Load variables from .env file, `households/smith.env`
-
-   Deploy, and wait until `backend` and `frontend` are healthy.
-
-3. **SWAG:** save this as `nginx/proxy-confs/budget-smith.subdomain.conf` in
-   SWAG's config folder, with the household's name, the server's address and
-   the port:
+   SWAG restarts, so every site behind it, prod included, is down for a moment.
+3. **One SWAG config for every household:** save this as
+   `nginx/proxy-confs/households.subdomain.conf` in SWAG's config folder. Names
+   with a config of their own, like the website's, keep it.
 
    ```nginx
+   # Every hosted household: smith.openenvelopes.ca goes to the stack budget-smith
    server {
        listen 443 ssl;
        listen [::]:443 ssl;
 
-       server_name smith.openenvelopes.ca;
+       server_name ~^(?<household>[a-z][a-z0-9-]*)\.openenvelopes\.ca$;
 
        include /config/nginx/ssl.conf;
 
@@ -72,8 +63,8 @@ user, at `https://<name>.openenvelopes.ca`.
        location / {
            include /config/nginx/proxy.conf;
            include /config/nginx/resolver.conf;
-           set $upstream_app <the server's address>;
-           set $upstream_port 3101;
+           set $upstream_app budget-$household-frontend-1;
+           set $upstream_port 80;
            set $upstream_proto http;
            proxy_pass $upstream_proto://$upstream_app:$upstream_port;
        }
@@ -87,16 +78,59 @@ user, at `https://<name>.openenvelopes.ca`.
    docker exec swag nginx -t && docker exec swag nginx -s reload
    ```
 
-4. **Check** that `https://smith.openenvelopes.ca` asks for a setup code. Don't
-   register: the first person to do so owns the budget.
+4. **Backups folder:** make the folder for `BACKUP_ROOT` on the server. Docker
+   makes each household's folder in it, owned by root.
+5. **Settings,** on the computer you'll send invitations from (it needs Node and
+   Docker, and has to reach the server):
 
-5. **Send the setup link.** It stops working once someone registers. They
-   invite the rest of the household in Settings > Users. Tell them:
-   - you run the server, so you could technically read their budget;
-   - it only opens from Canada and the US (the router's allowlist);
-   - to set a passphrase in Settings > Backups, so their devices keep copies.
+   ```bash
+   cp households/server.env.example households/server.env
+   chmod 600 households/server.env
+   ```
+
+   Fill it in; Git ignores it. The Portainer token (My account > Access tokens)
+   can control **everything** in Portainer, prod included, so guard the file
+   like the server's own password.
+
+## Invite a household
+
+```bash
+node scripts/households.mjs invite smith aunt@example.com
+```
+
+The name becomes the web address and can't change later. The script makes the
+database, the secrets (in `households/smith.env`) and the stack, waits until the
+address asks for a setup code, and opens the invitation in Gmail. Read it and
+press Send. The first build takes several minutes.
+
+If it stops halfway, fix what it says and run the same command again: it goes on
+with what's missing. The setup link stops working once someone registers; they
+invite the rest of the household in Settings > Users. The invitation's text,
+the free months included, is in the script (`gmailLink`).
+
+Make the first one for yourself, and try it on your phone over mobile data.
 
 Keep `households/smith.env` private. Portainer has the same values.
+
+## The assistant
+
+Optional: with the `ASSISTANT_` settings in `households/server.env`, every
+household's assistant works from the start, on your key, and nobody has to set
+it up. Settings > Assistant lists it as "From server settings", without the key,
+and it can't be changed or removed there. They can still add a provider of
+their own.
+
+- **Use a pay-per-use API key,** not a Claude subscription's token: Anthropic
+  [doesn't allow](https://code.claude.com/docs/en/legal-and-compliance)
+  serving other people through one.
+- **Make a key for the households only,** apart from prod's, and cap it where it
+  comes from: the app counts tokens but has no spending limit. In the Claude
+  Console, make a workspace for them with its own
+  [spend limit](https://platform.claude.com/docs/en/api/rate-limits). At the
+  limit the assistant answers with an error, and the rest of the app works on.
+- **Web search** is on by default and can cost extra; a household can turn it
+  off in Settings > Assistant.
+- Changing the key: edit `server.env` and update the households (below).
 
 ## Feedback
 
@@ -124,8 +158,7 @@ Without this, the button opens the app's public issues instead. Once:
 
 5. **The settings:** put the App ID in `FEEDBACK_GITHUB_APP_ID` and that
    line in `FEEDBACK_GITHUB_KEY`, in `households/server.env`. Households added
-   from then on have both. For a stack that exists, add the two in Portainer and
-   redeploy it.
+   from then on have both; for the ones that exist, update them (below).
 6. **Watch the repository:** choose **Watching** on
    [this page](https://github.com/KristianMarshall/open-envelopes-feedback/subscription), so GitHub tells you about new
    comments, and send one from your test household.
@@ -137,8 +170,15 @@ Keep the key like a password: delete both files once it is in
 
 1. Try the version on the dev site.
 2. Merge `dev` into `release` and push it.
-3. Use Pull and redeploy on your own test household's stack first, then on each
-   other `budget-` stack.
+3. Update your own test household and look at it, then update them all:
+
+   ```bash
+   node scripts/households.mjs update kristian-test
+   node scripts/households.mjs update
+   ```
+
+   This also gives them the shared settings now in `server.env`. It goes one
+   household at a time and stops at the first that fails.
 
 ## Remove a household
 
@@ -147,14 +187,14 @@ gone: the site says so, nobody can register, and the backups wait in
 `deleted-<time>` in the household's backups folder until the `backup` container
 deletes them 30 days later. Leave the stack running until then, or delete that
 folder yourself on time, then follow the steps below. To let the household
-start over instead, set a new `SETUP_CODE` in the stack and redeploy it.
+start over instead, change `SETUP_CODE` in `households/smith.env`, then run
+`update smith` and `invite` again.
 
 This deletes their budget, so first have them download a backup (Settings >
 Backups), which restores into a self-hosted install.
 
 1. Portainer: remove the stack `budget-smith` and its `status` volume.
-2. SWAG: delete its conf and reload.
-3. The households' MariaDB, as root, checking the name twice:
+2. The households' MariaDB, as root, checking the name twice:
 
    ```sql
    DROP DATABASE budget_smith;
@@ -162,5 +202,5 @@ Backups), which restores into a self-hosted install.
    ```
 
    A dash in the household's name is an underscore here.
-4. Delete `households/smith.env`, and its backups folder when they no longer
+3. Delete `households/smith.env`, and its backups folder when they no longer
    need it.

@@ -1,15 +1,16 @@
 # The hosted households' own MariaDB (docs/ops/hosting-households.md), one
 # Portainer stack for all of them: each household has a database and user in it
-# (scripts/add-household.sh). Kept apart from the MariaDB of the dev and prod
+# (scripts/households.mjs). Kept apart from the MariaDB of the dev and prod
 # stacks, so nothing households do can take those down. The households' stacks
 # (docker-compose-server.yml) reach it at the server's address and DB_PORT, and
-# back up their own databases.
+# back up their own databases. It also makes the `households` network, where SWAG
+# finds the households' frontends (docker-compose-household.yml).
 services:
   mysql:
     image: mariadb:12.0.2
     restart: unless-stopped
     environment:
-      # Used on the first start only; add-household.sh asks for it
+      # Used on the first start only; also goes in households/server.env
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in the stack}
     ports:
       - ${DB_PORT:-3307}:3306
@@ -19,8 +20,16 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5m
+    networks:
+      - default
+      # Only so that Compose makes it
+      - households
     volumes:
       - mysql_data:/var/lib/mysql
 
 volumes:
   mysql_data:
+
+networks:
+  households:
+    name: households

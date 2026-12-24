@@ -1,0 +1,16 @@
+# What a hosted household's stack changes in docker-compose-server.yml, which it
+# is loaded after (scripts/households.mjs). SWAG reaches the frontend over the
+# `households` network, by its container's name (budget-<name>-frontend-1), so no
+# household needs a port on the server. Dev and prod don't use this file.
+services:
+  frontend:
+    ports: !reset []
+    networks:
+      # Its own stack's network, to reach the backend
+      - default
+      - households
+
+networks:
+  # Made by the households' MariaDB stack (docker-compose-households-db.yml)
+  households:
+    external: true
