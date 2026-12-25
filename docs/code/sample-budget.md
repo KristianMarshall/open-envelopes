@@ -14,7 +14,9 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
 - Fixed for a page load. `sampleMode.js` reads `sessionStorage.sampleBudget === "1"`
   once, when it loads, into the constant `isSampleBudget`; code checks it directly.
 - `startSampleBudget(path = "/")` and `leaveSampleBudget(path = "/")` set or clear the
-  key and reload at `path` (`location.assign`). They are the only ways in and out. A
+  key and reload at `path` (`location.assign`). They are the only ways in and out.
+  Settings › Display and updates has a button for the way in
+  (`Pages/Settings/SampleBudgetSection.jsx`), for anyone who left too soon. A
   reload stays in the sample (a fresh one: changes are gone); a new tab doesn't.
 - The getting-started demos come in and go out through them too: `tour.js` leaves
   the tour to run after the reload in its own one-time `sessionStorage` value
@@ -27,10 +29,10 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
 - Loading `/login`, `/link` or `/connect` clears the key: those pages always talk to
   the real server.
 - `SampleBanner.jsx` is a chip in the top bar (Topbar renders it between the title and
-  the icons): "Sample budget · **Leave**", "Sample · Leave" below `sm`. It is outlined in
+  the icons): "Sample budget" and **Leave**, "Sample" and Leave below `sm`. It is outlined in
   the top bar's own text colour, so it follows the user's accent in light and dark; a
   tooltip and its `aria-label` say "You're looking at a sample budget. Nothing here is
-  saved." Leave is a button. It takes no room from the page, so full-height tables
+  saved." Leave is a filled button in that text colour. It takes no room from the page, so full-height tables
   need no adjustment.
 
 ## The gate

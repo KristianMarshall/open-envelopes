@@ -1,23 +1,37 @@
-// The small arrow beside the top bar's Undo: a list of the recent changes,
-// newest first, where any of them can be undone by itself. One that a later
-// change depends on says which to undo first.
-import { ArrowDropDown } from "@mui/icons-material";
+// The small arrow between the top bar's Undo and Redo: a list of the recent
+// changes, newest first, where any of them can be undone by itself, and above
+// them the ones that were undone, each with its Redo. One that depends on
+// another says which goes first.
 import {
+  Add,
+  ArrowDropDown,
+  CallSplit,
+  DeleteOutlined,
+  EditOutlined,
+  LockOutlined,
+  PaymentsOutlined,
+  UploadFile,
+} from "@mui/icons-material";
+import {
+  Avatar,
   Button,
   IconButton,
   List,
   ListItem,
+  ListItemAvatar,
   ListItemText,
   Popover,
   Tooltip,
   Typography,
+  alpha,
 } from "@mui/material";
+import { DateTime } from "luxon";
 import { useState } from "react";
 import { PRIVACY_IN_MENU, usePrivacyMode } from "../Privacy/privacyMode";
 import { fetchWrapper } from "../utils/api";
 import { buildMap } from "../utils/common";
 import { describeStep, detailStep } from "./undoResources";
-import { recentChanges } from "./undoStack";
+import { recentChanges, undoneChanges } from "./undoStack";
 
 async function fetchNames() {
   const [categories, vendors] = await Promise.all([
@@ -32,8 +46,20 @@ async function fetchNames() {
 
 const capitalized = (text) => text[0].toUpperCase() + text.slice(1);
 
-/** `onUndo(step)` undoes that change. */
-export default function RecentChanges({ disabled, onUndo }) {
+// Each kind of step's icon and colour; an edit's for a kind not listed
+const EDIT_LOOK = { Icon: EditOutlined, colour: "primary" };
+const LOOKS = {
+  create: { Icon: Add, colour: "success" },
+  starter: { Icon: Add, colour: "success" },
+  import: { Icon: UploadFile, colour: "success" },
+  delete: { Icon: DeleteOutlined, colour: "error" },
+  deleteMoved: { Icon: DeleteOutlined, colour: "error" },
+  payChange: { Icon: PaymentsOutlined, colour: "primary" },
+  split: { Icon: CallSplit, colour: "primary" },
+};
+
+/** `onRun(direction, step)` undoes or redoes that change. */
+export default function RecentChanges({ disabled, onRun }) {
   // Re-renders when privacy mode flips: the details show amounts
   usePrivacyMode();
   const [anchorEl, setAnchorEl] = useState(null);
@@ -55,10 +81,13 @@ export default function RecentChanges({ disabled, onUndo }) {
     setAnchorEl(button);
   };
   const close = () => setAnchorEl(null);
+  const run = (direction, step) => {
+    close();
+    onRun(direction, step);
+  };
 
-  const detailOf = (step) => (names ? detailStep(step, names) : "");
-  const nameOf = (step) =>
-    [describeStep(step), detailOf(step)].filter(Boolean).join(": ");
+  const done = open ? recentChanges() : [];
+  const undone = open ? undoneChanges() : [];
 
   return (
     <>
@@ -89,49 +118,114 @@ export default function RecentChanges({ disabled, onUndo }) {
           paper: {
             role: "dialog",
             "aria-label": "Recent changes",
-            sx: { width: 380, maxHeight: "70vh" },
+            sx: { width: 400, maxHeight: "70vh", borderRadius: 2 },
           },
         }}
       >
-        <Typography variant="subtitle1" component="h2" sx={{ px: 2, pt: 1.5 }}>
-          Recent changes
-        </Typography>
-        <List>
-          {open &&
-            recentChanges().map(({ step, position, lockedBy }) => (
-              <ListItem key={position} sx={{ gap: 2 }}>
-                <ListItemText
-                  primary={capitalized(describeStep(step))}
-                  secondary={
-                    <>
-                      {detailOf(step)}
-                      {lockedBy && (
-                        <Typography
-                          variant="body2"
-                          component="span"
-                          sx={{ display: "block" }}
-                        >
-                          Undo this first: {nameOf(lockedBy)}
-                        </Typography>
-                      )}
-                    </>
-                  }
-                />
-                <Button
-                  size="small"
-                  disabled={Boolean(lockedBy)}
-                  aria-label={`Undo ${nameOf(step)}`}
-                  onClick={() => {
-                    close();
-                    onUndo(step);
+        {undone.length > 0 && (
+          <Changes
+            title="Undone"
+            changes={undone}
+            direction="redo"
+            names={names}
+            onRun={run}
+          />
+        )}
+        {done.length > 0 && (
+          <Changes
+            title="Recent changes"
+            changes={done}
+            direction="undo"
+            names={names}
+            onRun={run}
+          />
+        )}
+      </Popover>
+    </>
+  );
+}
+
+// One of the two lists; `direction` is what its buttons do
+function Changes({ title, changes, direction, names, onRun }) {
+  const detailOf = (step) => (names ? detailStep(step, names) : "");
+  const nameOf = (step) =>
+    [describeStep(step), detailOf(step)].filter(Boolean).join(": ");
+  const verb = capitalized(direction);
+
+  return (
+    <>
+      <Typography variant="subtitle1" component="h2" sx={{ px: 2, pt: 1.5 }}>
+        {title}
+      </Typography>
+      <List aria-label={title} sx={{ pt: 0.5 }}>
+        {changes.map(({ step, position, at, lockedBy }) => {
+          const { Icon, colour } = LOOKS[step.kind] ?? EDIT_LOOK;
+          return (
+            <ListItem key={position} sx={{ gap: 1, py: 0.5 }}>
+              <ListItemAvatar
+                sx={{ minWidth: 44, opacity: lockedBy ? 0.6 : 1 }}
+              >
+                <Avatar
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    color: `${colour}.main`,
+                    bgcolor: (theme) => alpha(theme.palette[colour].main, 0.16),
                   }}
                 >
-                  Undo
+                  <Icon fontSize="small" />
+                </Avatar>
+              </ListItemAvatar>
+              <ListItemText
+                primary={capitalized(describeStep(step))}
+                secondary={
+                  <>
+                    {[
+                      DateTime.fromMillis(at).toLocaleString(
+                        DateTime.TIME_SIMPLE,
+                      ),
+                      detailOf(step),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    {lockedBy && (
+                      <Typography
+                        variant="caption"
+                        component="span"
+                        sx={{ display: "flex", gap: 0.5, mt: 0.25 }}
+                      >
+                        <LockOutlined sx={{ fontSize: "1rem" }} />
+                        <span>
+                          {verb} this first: {nameOf(lockedBy)}
+                        </span>
+                      </Typography>
+                    )}
+                  </>
+                }
+                slotProps={{
+                  primary: {
+                    variant: "body2",
+                    sx: {
+                      fontWeight: "fontWeightMedium",
+                      color: lockedBy ? "text.secondary" : undefined,
+                    },
+                  },
+                }}
+              />
+              {!lockedBy && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  aria-label={`${verb} ${nameOf(step)}`}
+                  onClick={() => onRun(direction, step)}
+                >
+                  {verb}
                 </Button>
-              </ListItem>
-            ))}
-        </List>
-      </Popover>
+              )}
+            </ListItem>
+          );
+        })}
+      </List>
     </>
   );
 }

@@ -31,6 +31,11 @@ export const canTrackPaydays = (timeOpLength) =>
   timeOpLength === SEMI_MONTHLY ||
   timeOpLength === MONTHLY;
 
+/** Whether there is nothing left to put in: its amount, how often, and a payday if they are tracked */
+export const isPaySetUp = ({ categoryBudget, timeOpLength, payDate }) =>
+  Boolean(categoryBudget && timeOpLength) &&
+  Boolean(payDate || !canTrackPaydays(timeOpLength));
+
 /**
  * The pay as a monthly income to budget: the yearly average, or only the
  * paycheques every month has when an extra one is a bonus.

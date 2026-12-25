@@ -2,14 +2,14 @@
 // with `useSyncExternalStore(subscribe, getState)`. Pages don't use it
 // directly: a grid records steps through `useUndoGrid`, and the top bar's
 // buttons and shortcuts call `undo()` and `redo()` (`UndoTopBarButtons`), and
-// its list of recent changes `undo(step)` (`RecentChanges`).
+// its list of recent changes `undo(step)` and `redo(step)` (`RecentChanges`).
 //
 // A step is data (`{ resource, kind, data }`, see `undoResources.js`) and is
 // run through the resource it names, so it works on any page. Rules:
 //   - One step runs at a time; a call while one is saving does nothing.
 //   - Any step can be undone by itself, unless a later one is linked to it
-//     (`areLinked`): then that one has to be undone first. Redo only goes in
-//     the reverse order of the undos.
+//     (`areLinked`): then that one has to be undone first. The same goes for
+//     redo, which puts linked steps back in the order they were done.
 //   - A step that fails (network, server error) stays, for a retry. One the
 //     server refuses with a 4xx is dropped when it is the latest, so it isn't in
 //     the way of the others; one chosen before that stays.
@@ -31,6 +31,10 @@ let past = [];
 let future = [];
 let busy = false;
 const listeners = new Set();
+
+// When each step was done, for the list of recent changes. Beside the step, not
+// in it: a step is known by its object
+const doneAt = new WeakMap();
 
 const labelOf = (steps) => (steps.length > 0 ? describeStep(steps.at(-1)) : "");
 const computeState = () => ({
@@ -54,23 +58,38 @@ export const subscribe = (listener) => {
 
 /** Records a step the user just did (after it was saved). */
 export function push(step) {
+  doneAt.set(step, Date.now());
   past = [...past, step].slice(-MAX_STEPS);
   future = [];
   changed();
 }
 
-// The latest change that has to be undone before `step`, if there is one
-const lockOf = (step) =>
-  past.slice(past.indexOf(step) + 1).findLast((later) => areLinked(step, later));
+// The step that has to be undone (`steps` is past) or redone (future) before
+// `step`, if there is one: both are taken from their ends
+const lockOf = (steps, step) =>
+  steps
+    .slice(steps.indexOf(step) + 1)
+    .findLast((later) => areLinked(step, later));
+
+const listOf = (steps) =>
+  steps
+    .map((step, position) => ({
+      step,
+      position,
+      at: doneAt.get(step),
+      lockedBy: lockOf(steps, step),
+    }))
+    .reverse();
 
 /**
- * The steps that can be undone, newest first: `[{ step, position, lockedBy }]`,
- * `position` counted from the oldest.
+ * The steps that can be undone, newest first:
+ * `[{ step, position, at, lockedBy }]`, `position` counted from the oldest and
+ * `at` when it was done (a timestamp).
  */
-export const recentChanges = () =>
-  past
-    .map((step, position) => ({ step, position, lockedBy: lockOf(step) }))
-    .reverse();
+export const recentChanges = () => listOf(past);
+
+/** The steps that were undone and can be redone, the last one undone first. */
+export const undoneChanges = () => listOf(future);
 
 export function clear() {
   past = [];
@@ -100,12 +119,12 @@ async function run(direction, chosen) {
   const label = describeStep(step);
   if (!steps.includes(step))
     return { ok: false, label, message: "it isn't in the history any more" };
-  const lockedBy = undoing && lockOf(step);
+  const lockedBy = lockOf(steps, step);
   if (lockedBy)
     return {
       ok: false,
       label,
-      message: `undo ${describeStep(lockedBy)} first`,
+      message: `${direction} ${describeStep(lockedBy)} first`,
     };
   // The step may be gone when it has run: dropStale works meanwhile
   const without = (steps) => steps.filter((other) => other !== step);
@@ -138,9 +157,9 @@ async function run(direction, chosen) {
 }
 
 /**
- * Undoes or redoes the latest step; `undo(step)` undoes that one. Resolves to
+ * Undoes or redoes the latest step, or the given one. Resolves to
  * `{ ok: true, label }`, `{ ok: false, label, dropped, message }`, or nothing
  * when there was no step or another one was running.
  */
 export const undo = (step) => run("undo", step);
-export const redo = () => run("redo");
+export const redo = (step) => run("redo", step);

@@ -38,6 +38,7 @@ import {
 } from "@mui/material";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import BudgetSettingsSidebar from "./BudgetSettingsSidebar";
+import { CORNER_BUTTON_ROOM } from "../../Components/GettingStarted/cornerButtonRoom";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { apiCallUpdateCategory } from "../../Undo/resources/category";
 import { push } from "../../Undo/undoStack";
@@ -904,7 +905,7 @@ export function BudgetSettings() {
 
       {/* Docked, it starts below the top bar (Theme/MainTheme.js) */}
       <Drawer variant={"permanent"} anchor="right" hidden={!isLarger}>
-        <Box sx={{ p: 2 }}>
+        <Box sx={{ p: 2, pb: CORNER_BUTTON_ROOM }}>
           <BudgetSettingsSidebar tableData={sidebarRows} savePay={savePay} />
         </Box>
       </Drawer>

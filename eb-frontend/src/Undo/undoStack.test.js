@@ -15,6 +15,7 @@ import {
   recentChanges,
   redo,
   undo,
+  undoneChanges,
 } from "./undoStack";
 
 const row = (id, extra = {}) => ({ thingID: id, gridRowID: id, name: "a", ...extra });
@@ -359,6 +360,25 @@ describe("undoing one change by itself", () => {
     });
     await undo(second);
     expect(await undo(first)).toMatchObject({ ok: true });
+  });
+
+  test("undone changes are redone in any order, linked ones in the order they were done", async () => {
+    const [first, second, other] = [edit(1), edit(1), edit(2)];
+    [first, second, other].forEach(push);
+    await undo(other);
+    await undo(second);
+    await undo(first);
+    expect(undoneChanges().map(({ step, lockedBy }) => [step, lockedBy])).toEqual([
+      [first, undefined],
+      [second, first],
+      [other, undefined],
+    ]);
+    expect(await redo(second)).toMatchObject({ ok: false, message: "redo edit thing first" });
+    expect(await redo(other)).toMatchObject({ ok: true });
+    expect(await redo(first)).toMatchObject({ ok: true });
+    expect(await redo(second)).toMatchObject({ ok: true });
+    expect(undoneChanges()).toEqual([]);
+    expect(recentChanges()).toHaveLength(3);
   });
 
   test("adding a row is locked by a later change that uses it, a rename isn't", () => {

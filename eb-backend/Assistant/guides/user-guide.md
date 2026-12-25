@@ -32,16 +32,18 @@ same total; the envelopes only say what the money is *for*.
    me around** (a short walk around a sample household's budget, where you can
    tap and try anything and nothing is saved, with more at the end if you
    like: net worth, investments, reports and the assistant; **Leave**, at the top of the
-   page, brings you back to yours), **I get it, help me set up** (opens the
+   page, brings you back to yours, and Settings › Display and updates opens the
+   sample again), **I get it, help me set up** (opens the
    checklist) and **Nah, I've got this** (hides the checklist). Someone
    invited into a budget that's already set up gets only the first and the
    last. The **Getting started**
    checklist sits above a button in the bottom-right corner ("Getting started
    · 1 of 5"; round, with the steps left, on a phone). It lists the steps below
    and ticks each one off by itself once it's done (the button pulses). The
-   first step not done is open, with its buttons. Tap a step's title, or
-   **Show me** on the open step, for a short guided tour that takes you to the
-   page and does the step with you: when it's your turn (typing your first
+   first step not done is open, with its buttons. Tap **Show me** on any step
+   for a short guided tour that takes you to the
+   page and does the step with you: when it's your turn (choosing the page in
+   the menu, or **Take me there** if you'd rather, typing your first
    account, your pay, an envelope, a transaction, tapping Got Paid) it says
    **Your turn** and waits, then moves on by itself once it's saved (**Skip
    this bit** moves on without it). **Next** and **Back** move between the
@@ -65,7 +67,7 @@ same total; the envelopes only say what the money is *for*.
    order. Each step's circle is a checkbox: tick it to cross the step off
    when you're not interested (hover it to see; the title gets a line through
    it), and tick it again to bring the step back. A step that is really done
-   has a filled tick you can't click. Tap a step's title for its tour (any
+   has a filled tick you can't click. **Show me** starts a step's tour (any
    step works, to see where things are). Net worth and investments show you
    the page on the sample budget first, then ask: **Show me how to add mine**
    takes you back to your budget and walks you through adding yours, **Maybe
@@ -85,6 +87,7 @@ same total; the envelopes only say what the money is *for*.
 
 3. **Set your pay** in Settings > Budget Config, on the right: your average
    paycheque (Enter saves it), how often you're paid and your next payday. The
+   tour also shows you the choice for a month with an extra paycheque. The
    app then shows your monthly income and how much of it is still not budgeted
    ("To Allocate in Budget"), which is what you have to give your envelopes
    next.
@@ -168,7 +171,9 @@ cell to change it, or, on a phone, tap a card to edit it in a form.
   than you earn. Hidden envelopes still count.
 - **Avg Paycheque** and **Frequency** there are your pay; they make
   **Monthly Income**. **Next payday** shows what's coming up, and the months
-  with an extra paycheque. See "Months with three paycheques" below.
+  with an extra paycheque. See "Months with three paycheques" below. Once
+  they're all filled in, they fold into one line, **Your pay**, the next time
+  you open the page; tap it to change them.
 - **Hidden** takes an envelope off the Dashboard and out of Got Paid. Use it
   for one you don't use now. Its balance stays where it is.
 - **Delete** (the bin) removes an envelope. One with a balance can't be
@@ -284,7 +289,8 @@ isn't kept.
 **Older transactions don't change today's balance.** Your starting balance
 already includes everything from before the day you entered it. When you add,
 change or delete a transaction from before that day, the starting balance is
-corrected to match, and a message says so. For imported ones the envelopes stay as
+corrected to match, and a message says so: the account's balance hasn't
+changed, and by how much the starting balance did. For imported ones the envelopes stay as
 they are too: a transfer called "Imported history" covers each month's
 spending from Available to Budget. One typed by hand still comes out of its
 envelope.
@@ -470,7 +476,8 @@ the assistant changed. Hover to see what the step was.
 To take back one change and keep the later ones, press the small arrow beside
 Undo. It lists your recent changes, newest first, each with its own Undo: undo
 a CSV import, say, and keep the envelopes you filled after it. If a later
-change depends on one, the list says which to undo first.
+change depends on one, the list says which to undo first. What you undid is
+listed above them, each with its own Redo, until you make a new change.
 
 The history isn't kept when you
 reload the page, and a step is dropped if someone else changes the same row.
@@ -530,7 +537,9 @@ swatch, or mix **Your own colour** with the **Hue** and **Depth** sliders; a
 colour too light to read is adjusted a little), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
 accent). The app changes as you choose; **Reset colours** puts back the
-green. Money stays green and red whatever you choose. Tables and charts remember what you changed (a column's
+green. Money stays green and red whatever you choose. **Open the sample
+budget** goes back to the made-up household from the welcome's look around;
+your own budget stays as it is. Tables and charts remember what you changed (a column's
 width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so your phone and your computer
 each keep their own.

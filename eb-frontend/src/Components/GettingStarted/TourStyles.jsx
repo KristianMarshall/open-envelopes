@@ -51,11 +51,12 @@ const styles = (theme) => {
   const accent = theme.palette.primary.main;
   const success = dark ? theme.palette.success.light : theme.palette.success.dark;
   const popover = ".driver-popover.app-tour";
-  // Next, Done, a done waiting stop's Next (tour.js), and a stop's main
+  // Next, Done, a done waiting stop's Next and a link's Take me there (tour.js), and a stop's main
   // choice (its last)
   const mainButton = [
     `${popover} .driver-popover-footer .driver-popover-next-btn`,
     `${popover} .driver-popover-footer .app-tour-next`,
+    `${popover} .driver-popover-footer .app-tour-go`,
     `${popover} .driver-popover-footer .app-tour-choice:last-child`,
   ];
   return {

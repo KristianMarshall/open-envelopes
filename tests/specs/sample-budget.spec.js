@@ -115,6 +115,13 @@ test.describe("sample budget", { tag: "@sample-budget" }, () => {
     await page.reload();
     await expect(page.getByRole("row", { name: /^Available to Budget\b/ })).toContainText("$20,400.00");
     await expect(banner(page)).toHaveCount(0);
+
+    // And Settings has the way back
+    await page.goto("/settings/display");
+    await page.getByRole("button", { name: "Open the sample budget" }).click();
+    await expect(banner(page)).toBeVisible(RELOADED);
+    await expect(page.getByRole("row", { name: /^Available to Budget\b/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /^Available to Budget\b/ })).not.toContainText("$20,400.00");
   });
 });
 

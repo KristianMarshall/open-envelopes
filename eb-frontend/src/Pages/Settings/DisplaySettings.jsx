@@ -16,6 +16,7 @@ import UpdatesSection from "./UpdatesSection";
 import SettingsColumns, { SettingsBlock } from "./SettingsColumns";
 import ColoursSection from "./ColoursSection";
 import GettingStartedSection from "./GettingStartedSection";
+import SampleBudgetSection from "./SampleBudgetSection";
 
 export function DisplaySettings() {
   const { density, setDensity } = use(StateContext);
@@ -67,6 +68,7 @@ export function DisplaySettings() {
           </Typography>
         </Stack>
         <GettingStartedSection />
+        <SampleBudgetSection />
       </SettingsBlock>
       <SettingsBlock column="left">
           <ColoursSection />

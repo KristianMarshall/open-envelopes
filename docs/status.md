@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-24 (v2.53.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-25 (v2.54.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (22 Dec 2026)
 
@@ -11,6 +11,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | Hosting households at home | `release` (created from `dev` at 2.40.7), and `claude/project-thread-pa9bz2`, a pull request into `dev` | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. The pull request makes adding a household one command that ends in a ready-to-send email. No household yet; tested with stand-in images, not on the real server | Kristian merges it, then `dev` goes into `release` on their word, then the one-time setup and a first test household ([notes](ops/hosting-households.md)) |
 | Everything since v2.42.2 (v2.43.0 to v2.53.0) | On `dev`: pull requests 344 to 358 | Kristian tested v2.49.6 (`bf06feb`) on the dev site; the fixes from that test (353 to 355) are in v2.50.2, undoing one change by itself (356) is in v2.51.0, and paydays with the third paycheque (357, migration 039) are in v2.52.0, and Send feedback (358) is in v2.53.0. `dev` before all of it is 2.42.2 (`455b76c`) | Kristian checks the fixes on the dev site, then decides on prod; the changed screenshots (Dashboard, Settings, the tour's, the top bar's, and every one that shows the menu) are re-recorded on the developer's machine |
 | Send feedback says "the team" (v2.53.1) | `claude/project-thread-09mn54`, a pull request into `dev` | Wording only, and the setup steps for its GitHub App corrected | Kristian says when it merges |
+| Look and feel from Kristian's test notes (v2.54.0) | `claude/project-thread-6265dz`, a pull request into `dev` | Built and tested; no migration, no backend change but the assistant's copy of the user guide | Kristian says when it merges; the changed screenshots (checklist, tours, Budget Config, Dashboard, the sample's banner, Recent changes) are re-recorded on their machine. Page help ("?") waits on where it goes |
 | Marketing plan | `claude/project-thread-nx5de7`, `docs/plans/marketing.md`, no pull request (replaces `claude/friendly-johnson-rdd2om`) | Decided: self-hosters first, households and any store listing when hosting opens | Merge it into `dev` (docs only); its "First steps" lists the work, the CSV import first |
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
@@ -61,6 +62,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.54.0       | Look and feel from testing: the setup walkthrough says what to choose first and when it's your turn (with Take me there), and explains the extra paycheque; Budget Config's pay folds away once set; a nicer Recent changes list with what you undid, each with its Redo; a way back to the sample budget in Settings; a subtler Dashboard bar | [getting started](code/getting-started.md), [undo](code/undo.md) |
 | 2.53.2       | Inviting a hosted household is one command: `scripts/households.mjs invite` makes its database, secrets and Portainer stack and opens the invitation in Gmail; `update` updates them all. No port, SWAG config or assistant setup per household. Replaces `scripts/add-household.sh` | [hosting households](ops/hosting-households.md) |
 | 2.53.1       | Send feedback says it goes to the team instead of naming Kristian | [feedback](code/feedback.md) |
 | 2.53.0       | Send feedback in the menu and on the error page: on the hosted households a comment goes to the team as an issue in a private repository; anywhere else nothing is sent and the button opens the app's public issues | [feedback](code/feedback.md) |
