@@ -1,9 +1,9 @@
 // The rows held at the top of the Transactions table: just added, and pending
-// while that line is open (topRows.js says which). They are MUI's pinned rows,
-// which stay in view whatever the page, sort or search is. The rows on a
-// section's other pages are pinned too, at the bottom, with no height
-// (`getRowHeight`), and TransactionRow.jsx doesn't render those: out of the
-// table, but still the grid's, so an export has them.
+// or upcoming while that line is open (topRows.js says which). They are MUI's
+// pinned rows, which stay in view whatever the page, sort or search is. Hidden
+// rows (upcoming while folded, and a section's other pages) are pinned too, at
+// the bottom, with no height (`getRowHeight`), and TransactionRow.jsx doesn't
+// render those: out of the table, but still the grid's, so an export has them.
 //
 // MUI treats a pinned row as outside the table: `getAllRowIds` leaves it out
 // and `updateRows` ignores its deletion. `rowsApiRef` is the grid's `apiRef`
@@ -39,38 +39,41 @@ const sameIds = (a, b) =>
  * @param {boolean} options.hasChart - a chart of the table's rows is open
  */
 export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
-  const [lines, setLines] = useState({ added: null, pending: null });
+  const [lines, setLines] = useState({
+    added: null,
+    pending: null,
+    upcoming: null,
+  });
   // Read and changed by event handlers, between renders
   const stateRef = useRef({
     topIds: [],
-    otherIds: [],
+    hiddenIds: [],
     isMoving: false,
     addedIds: [],
-    pendingOpen: false,
+    openLine: null,
     addedPage: 0,
-    pendingPage: 0,
+    linePage: 0,
   });
   const optionsRef = useRef({ pageSize, hasChart });
 
-  // Makes `topIds` the rows at the top and `otherIds` those on the sections'
-  // other pages. A row that leaves both goes back among the table's own, where
-  // the sort places it.
+  // Makes `topIds` the rows at the top and `hiddenIds` those not shown. A row
+  // that leaves both goes back among the table's own, where the sort places it.
   const hold = useCallback(
-    (topIds, otherIds) => {
+    (topIds, hiddenIds) => {
       const state = stateRef.current;
       const api = apiRef.current;
-      const leaving = [...state.topIds, ...state.otherIds]
-        .filter((id) => !topIds.includes(id) && !otherIds.includes(id))
+      const leaving = [...state.topIds, ...state.hiddenIds]
+        .filter((id) => !topIds.includes(id) && !hiddenIds.includes(id))
         .map((id) => api.getRow(id))
         .filter(Boolean);
       state.isMoving = true;
       state.topIds = topIds;
-      state.otherIds = otherIds;
+      state.hiddenIds = hiddenIds;
       try {
         // Not the `pinnedRows` prop: a delete must unpin its row at once
         api.unstable_setPinnedRows({
           top: topIds.map((id) => api.getRow(id)),
-          bottom: otherIds.map((id) => api.getRow(id)),
+          bottom: hiddenIds.map((id) => api.getRow(id)),
         });
         if (leaving.length > 0) api.updateRows(leaving);
       } finally {
@@ -85,14 +88,14 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
       get current() {
         const api = apiRef.current;
         if (!api) return api;
-        const { topIds, otherIds } = stateRef.current;
+        const { topIds, hiddenIds } = stateRef.current;
         return Object.assign(Object.create(api), {
-          getAllRowIds: () => [...topIds, ...otherIds, ...api.getAllRowIds()],
+          getAllRowIds: () => [...topIds, ...hiddenIds, ...api.getAllRowIds()],
           updateRows: (updates) => {
             const deleted = updates
               .filter((update) => update._action === "delete")
               .map(getRowId);
-            const { topIds: top, otherIds: others } = stateRef.current;
+            const { topIds: top, hiddenIds: others } = stateRef.current;
             const stays = (id) => !deleted.includes(id);
             if (![...top, ...others].every(stays))
               hold(top.filter(stays), others.filter(stays));
@@ -108,7 +111,7 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
     const api = rowsApiRef.current;
     if (!api?.state) return;
     const state = stateRef.current;
-    const { top, onOtherPages, ...nextLines } = arrangeTopRows(
+    const { top, hidden, ...nextLines } = arrangeTopRows(
       api.getAllRowIds().map((id) => api.getRow(id)),
       {
         getRowId,
@@ -120,15 +123,18 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
       },
     );
     const topIds = top.map(getRowId);
-    const otherIds = onOtherPages.map(getRowId);
-    if (!sameIds(topIds, state.topIds) || !sameIds(otherIds, state.otherIds))
-      hold(topIds, otherIds);
+    const hiddenIds = hidden.map(getRowId);
+    if (!sameIds(topIds, state.topIds) || !sameIds(hiddenIds, state.hiddenIds))
+      hold(topIds, hiddenIds);
     setLines(nextLines);
   }, [apiRef, rowsApiRef, getRowId, hold]);
 
   useEffect(() => {
     optionsRef.current = { pageSize, hasChart };
-    arrange();
+    // A tick later: in development React mounts everything twice, and the
+    // grid's second mount drops the rows that were pinned in the first
+    const timer = setTimeout(arrange, 0);
+    return () => clearTimeout(timer);
   }, [arrange, pageSize, hasChart]);
 
   useEffect(() => {
@@ -147,15 +153,18 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
       "aggregationModelChange",
       "pivotModeChange",
     ].map((event) => apiRef.current.subscribeEvent(event, arrangeSoon));
+    // An installed app stays open for days: an upcoming row's day may have come
+    document.addEventListener("visibilitychange", arrangeSoon);
     return () => {
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", arrangeSoon);
       unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
   }, [apiRef, arrange]);
 
   // Stable, for the grid's prop of the same name (null: the usual height)
   const getRowHeight = useCallback(
-    ({ id }) => (stateRef.current.otherIds.includes(id) ? 0 : null),
+    ({ id }) => (stateRef.current.hiddenIds.includes(id) ? 0 : null),
     [],
   );
 
@@ -183,9 +192,13 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
           (id) => apiRef.current.getRow(id)?.newRow === true,
         ),
       }),
-    togglePending: () =>
-      change({ pendingOpen: !stateRef.current.pendingOpen, pendingPage: 0 }),
+    /** Opens the "pending" or "upcoming" line, or folds it when it is open */
+    toggleLine: (name) =>
+      change({
+        openLine: stateRef.current.openLine === name ? null : name,
+        linePage: 0,
+      }),
     setAddedPage: (addedPage) => change({ addedPage }),
-    setPendingPage: (pendingPage) => change({ pendingPage }),
+    setLinePage: (linePage) => change({ linePage }),
   };
 }
