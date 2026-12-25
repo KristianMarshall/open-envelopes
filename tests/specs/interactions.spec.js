@@ -630,7 +630,7 @@ test("a change is undone by itself from the list of recent changes", { tag: "@tr
   await expect(changes).toHaveCount(3);
   // The same row was edited again since
   await expect(changes.nth(2)).toContainText("Undo this first: edit transaction");
-  await expect(changes.nth(2).getByRole("button")).toBeDisabled();
+  await expect(changes.nth(2).getByRole("button")).toHaveCount(0);
   const undone = waitForApi(page, "PATCH", "transaction");
   await changes.nth(1).getByRole("button", { name: /^Undo edit transaction: .+\$/ }).click();
   await undone;
@@ -642,7 +642,22 @@ test("a change is undone by itself from the list of recent changes", { tag: "@tr
   await undoRedo(page, "Undo");
   await undoRedo(page, "Undo");
   await expect(memo(shop, "Weekly shop")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Recent changes" })).toBeDisabled();
+
+  // The undone ones are listed too, the last one undone first, and one can be
+  // redone by itself unless another has to be done before it
+  await page.getByRole("button", { name: "Recent changes" }).click();
+  await expect(list.getByRole("list", { name: "Recent changes" })).toHaveCount(0);
+  const undoneChanges = list.getByRole("list", { name: "Undone" }).getByRole("listitem");
+  await expect(undoneChanges).toHaveCount(3);
+  await expect(undoneChanges.nth(1)).toContainText("Redo this first: edit transaction");
+  const redone = waitForApi(page, "PATCH", "transaction");
+  await undoneChanges.nth(2).getByRole("button", { name: /^Redo edit transaction/ }).click();
+  await redone;
+  await expect(page.getByRole("alert")).toHaveText("Redid: edit transaction");
+  await expect(memo(other, "By itself")).toBeVisible();
+  await expect(memo(shop, "Weekly shop")).toBeVisible();
+  await undoRedo(page, "Undo");
+  await expect(other.getByRole("gridcell").nth(6)).toHaveText(before);
 });
 
 test("Ctrl+Z works outside the grid, not in a dialog", { tag: "@transactions" }, async ({ page }) => {
@@ -9534,7 +9549,7 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     await old.getByRole("button", { name: "more" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(page.getByRole("alert")).toContainText(
-      `${NAME}'s starting balance went down by $50.00, so its balance today stays the same`,
+      `${NAME}'s balance hasn't changed.`,
     );
     expect(await balances(page)).toMatchObject({ count: 5, account: 1485, start: 1000 });
     await undoRedo(page, "Undo", "POST");

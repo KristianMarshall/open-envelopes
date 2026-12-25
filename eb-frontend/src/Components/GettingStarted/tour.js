@@ -62,6 +62,7 @@ const subscribe = (listener) => {
 };
 function changed() {
   snapshot = current && {
+    id: current.id,
     index: current.index,
     total: current.stops.length,
     paused: current.paused,
@@ -77,8 +78,9 @@ function changed() {
 }
 
 /**
- * The tour on now, for its button: `{ index, total, paused, next, parts }`
- * (`next` the next part's name at the end of a page, a breather; each part
+ * The tour on now, for its button: `{ id, index, total, paused, next, parts }`
+ * (`id` the checklist step it is for, which Budget Config opens its pay
+ * settings for; `next` the next part's name at the end of a page, a breather; each part
  * `{ name, seen, current }`), or null without one
  */
 export const useTour = () => useSyncExternalStore(subscribe, () => snapshot);
@@ -191,7 +193,9 @@ function footerButton(label, className, onClick) {
 
 // Our marks on a stop (tours.js) as driver.js options. A link: a tap on it
 // moves on (after a moment, so the next page, or the phone's menu drawer
-// sliding in, has settled); it has no Next, so the user taps the real link.
+// sliding in, has settled). It is the user's turn ("Your turn", and the link
+// pulses), and in Next's place Take me there taps the link for whoever looks
+// for a button.
 // (driver.js's own `advanceOn` would move on at once. The listener goes on
 // in `onHighlightStarted`, which has the step's abort signal:
 // `onHighlighted` waits for the highlight's animation.) A stop that opens
@@ -312,7 +316,14 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
         );
         settleWithDrawer(element, tour, signal);
       },
-      popover: { ...step.popover, showButtons: ["previous", "close"] },
+      popover: {
+        ...step.popover,
+        instruction: "Your turn",
+        showButtons: ["previous", "close"],
+        popoverClass: "app-tour app-tour-your-turn",
+        onPopoverRender: ({ footerButtons }, { driver: tour }) =>
+          footerButtons.append(footerButton("Take me there", "app-tour-go", () => tour.getActiveElement()?.click())),
+      },
     };
   if (opens) return { ...step, advanceOn: "click" };
   return step;
@@ -442,7 +453,7 @@ function drive(tour, index) {
     prevBtnText: "Back",
     doneBtnText: "Done",
     closeBtnLabel: "Pause tour",
-    overlayOpacity: 0.35,
+    overlayOpacity: 0.45,
     stagePadding: STAGE_PADDING,
     // Ours (bringIntoView)
     scrollIntoView: false,
@@ -531,14 +542,16 @@ export function endTour() {
 
 /**
  * Starts a tour of these stops (tours.js), ending one that is on first.
+ * `id` is the checklist step it is for.
  * `onDone` runs when the tour is finished: Done on the last stop, a tap on a
  * last stop that opens something, or a last waiting stop done or skipped;
  * pausing it or ending it from its button doesn't. `startStep(stepId)` is a
  * choice's `tour.start` and `revalidate` its `revalidate` (startStepTour
  * passes them).
  */
-export function startTour(stops, { onDone, startStep, revalidate } = {}) {
+export function startTour(stops, { id, onDone, startStep, revalidate } = {}) {
   setCurrent({
+    id,
     stops,
     parts: tourParts(stops),
     actions: { onDone, startStep, revalidate },
@@ -608,6 +621,7 @@ export function startStepTour(stepId, options = {}) {
       menuExplained: menuExplained(),
     }),
     {
+      id: stepId,
       onDone: stepId === "invite" ? () => recordInviteToured(onSaved) : undefined,
       startStep: (nextStepId) => startStepTour(nextStepId, options),
       revalidate: onSaved,

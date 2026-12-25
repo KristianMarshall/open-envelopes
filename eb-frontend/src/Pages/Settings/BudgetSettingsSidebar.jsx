@@ -27,6 +27,7 @@ import {
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import ExtraPaychequeChoice from "../../Components/ExtraPaychequeChoice";
 import PaydayField from "./PaydayField";
+import PayFold from "./PayFold";
 import UpcomingPaydays from "./UpcomingPaydays";
 
 // The pay fields start from the saved pay (Available to Budget's budget and
@@ -101,8 +102,8 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
 
   // Docked: one column. Above the table (inline): To Allocate in a strip that
   // sticks under the top bar while the page scrolls (ToAllocateBar), then a
-  // bordered box as wide as the table, with Monthly Income and the paydays on
-  // the left and the fields on the right from 600px (one column on a phone)
+  // bordered box as wide as the table. The pay's fields and paydays fold away
+  // (PayFold); above the table they are side by side from 600px
   const Panel = inline ? InlinePanel : DockedPanel;
 
   return (
@@ -129,77 +130,94 @@ export default function BudgetSettingsSidebar({ tableData, savePay, inline }) {
           </Typography>
         </Box>
 
-        <Stack spacing={2} sx={{ gridRow: { sm: "1 / span 2" }, gridColumn: { sm: 2 } }}>
-          <TextField
-            id="pay-amount"
-            data-tour="pay"
-            label="Avg Paycheque"
-            variant="filled"
-            onMouseDown={insertOnMouseDown("PAYCHECK()")}
-            fullWidth
-            value={paychequeInput}
-            onChange={(e) => setPaychequeInput(e.target.value)}
-            onBlur={(e) => savePay({ categoryBudget: e.target.value })}
-            // Enter saves it too (it leaves the field), as in a table's cell
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.target.blur();
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">$</InputAdornment>
-                ),
-              },
-              htmlInput: {
-                type: "number",
-                inputMode: "numeric",
-              },
-            }}
-          />
-          <FormControl data-tour="frequency" variant="filled" fullWidth>
-            <InputLabel id="frequency-select-label">Frequency</InputLabel>
-            <Select
-              labelId="frequency-select-label"
-              id="frequency-select"
-              value={frequencyInput}
-              fullWidth
-              onChange={(e) => {
-                setFrequencyInput(e.target.value);
-                savePay({
-                  timeOpID: timeOptions.find(
-                    (option) => option.timeOpLength === e.target.value,
-                  ).timeOpID,
-                });
-              }}
-            >
-              {timeOptions.map((option) => (
-                <MenuItem key={option.timeOpID} value={option.timeOpLength}>
-                  {option.timeOpName}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          {canTrackPaydays(pay.timeOpLength) && (
-            <PaydayField pay={pay} onSave={(payDate) => savePay({ payDate })} />
-          )}
-          {hasExtraPaydays(pay.timeOpLength) && (
-            <ExtraPaychequeChoice
-              pay={pay}
-              onChange={(payBonus) => {
-                setBonusInput(payBonus);
-                savePay({ payBonus });
-              }}
-            />
-          )}
-        </Stack>
-        {pay.payDate && canTrackPaydays(pay.timeOpLength) && (
-          <Stack spacing={2}>
-            <UpcomingPaydays
-              pay={pay}
-              needs={monthlyNeeds(tableData, timeOptions)}
-            />
-          </Stack>
-        )}
+        <PayFold
+          pay={pay}
+          frequency={
+            timeOptions.find((option) => option.timeOpLength === frequencyInput)
+              ?.timeOpName
+          }
+        >
+          <PayColumns inline={inline}>
+            <Stack spacing={2}>
+              <TextField
+                id="pay-amount"
+                data-tour="pay"
+                label="Avg Paycheque"
+                variant="filled"
+                onMouseDown={insertOnMouseDown("PAYCHECK()")}
+                fullWidth
+                value={paychequeInput}
+                onChange={(e) => setPaychequeInput(e.target.value)}
+                onBlur={(e) => savePay({ categoryBudget: e.target.value })}
+                // Enter saves it too (it leaves the field), as in a table's cell
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.target.blur();
+                }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">$</InputAdornment>
+                    ),
+                  },
+                  htmlInput: {
+                    type: "number",
+                    inputMode: "numeric",
+                  },
+                }}
+              />
+              <FormControl data-tour="frequency" variant="filled" fullWidth>
+                <InputLabel id="frequency-select-label">Frequency</InputLabel>
+                <Select
+                  labelId="frequency-select-label"
+                  id="frequency-select"
+                  value={frequencyInput}
+                  fullWidth
+                  onChange={(e) => {
+                    setFrequencyInput(e.target.value);
+                    savePay({
+                      timeOpID: timeOptions.find(
+                        (option) => option.timeOpLength === e.target.value,
+                      ).timeOpID,
+                    });
+                  }}
+                >
+                  {timeOptions.map((option) => (
+                    <MenuItem key={option.timeOpID} value={option.timeOpLength}>
+                      {option.timeOpName}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              {canTrackPaydays(pay.timeOpLength) && (
+                <Stack spacing={2} data-tour="paydays">
+                  <PaydayField
+                    pay={pay}
+                    onSave={(payDate) => savePay({ payDate })}
+                  />
+                  {hasExtraPaydays(pay.timeOpLength) && (
+                    <Box data-tour="extra-paycheque">
+                      <ExtraPaychequeChoice
+                        pay={pay}
+                        onChange={(payBonus) => {
+                          setBonusInput(payBonus);
+                          savePay({ payBonus });
+                        }}
+                      />
+                    </Box>
+                  )}
+                </Stack>
+              )}
+            </Stack>
+            {pay.payDate && canTrackPaydays(pay.timeOpLength) && (
+              <Stack spacing={2}>
+                <UpcomingPaydays
+                  pay={pay}
+                  needs={monthlyNeeds(tableData, timeOptions)}
+                />
+              </Stack>
+            )}
+          </PayColumns>
+        </PayFold>
       </Panel>
     </>
   );
@@ -240,6 +258,22 @@ function ToAllocateBar({ children }) {
   );
 }
 
+// The fields, then the paydays: one column, or two above the table from 600px
+function PayColumns({ inline, children }) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gap: 2,
+        alignItems: "start",
+        gridTemplateColumns: { xs: "1fr", sm: inline ? "1fr 1fr" : "1fr" },
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 function DockedPanel({ children }) {
   return (
     // As wide as its title: the longer texts wrap
@@ -258,14 +292,9 @@ function InlinePanel({ children }) {
         maxWidth: "100%",
         p: 2,
         mb: 2,
-        display: "grid",
-        gap: 2,
-        alignItems: "start",
-        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-        gridTemplateRows: { sm: "auto 1fr" },
       }}
     >
-      {children}
+      <Stack spacing={2}>{children}</Stack>
     </Paper>
   );
 }

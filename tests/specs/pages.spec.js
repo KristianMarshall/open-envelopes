@@ -943,20 +943,21 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await fab(page).click();
     await expect(checklist(page)).toBeVisible();
     await expect(checklist(page)).toContainText("0 of 5 done");
-    await expect(checklist(page)).toContainText("Choose a step's title and we'll walk you through it.");
+    await expect(checklist(page)).toContainText("Start with step 1: choose Show me and we'll do it together.");
     await expect(fab(page)).toHaveAttribute("aria-expanded", "true");
     // The accounts step is open, with no starter accounts: its text and Show me
     await expect(checklist(page).getByText("Add your first account with today's balance.")).toBeVisible();
     await expect(checklist(page).getByRole("button", { name: "Add starter accounts" })).toHaveCount(0);
     // Only the open step shows its buttons; every step's title starts its tour
     await expect(checklist(page).getByRole("button", { name: "Add starter envelopes" })).toHaveCount(0);
-    // (each setup step's circle holds its number)
+    // (each setup step's circle holds its number, and the steps after the
+    // open one say "Show me" at their end)
     await expect(checklist(page).getByRole("tab")).toHaveText([
       /Add your first account$/,
-      /Set your pay$/,
-      /Set up your envelopes$/,
-      /Fill your envelopes$/,
-      /Add your first transaction$/,
+      /Set your payShow me$/,
+      /Set up your envelopesShow me$/,
+      /Fill your envelopesShow me$/,
+      /Add your first transactionShow me$/,
     ]);
 
     // The checklist links to no page
@@ -988,10 +989,13 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   // place while a tour is on, and the list it opens
   const tourButton = (page) => page.locator('[data-tour="tour-button"]');
   const tourList = (page) => page.getByRole("dialog", { name: "The tour" });
-  // A link stop has no Next: the user follows the highlighted link
+  // A link stop has no Next: it is the user's turn to follow the highlighted
+  // link, and Take me there does it for them
   const followLink = async (page, title) => {
     await expect(stop(page, title)).toBeVisible();
     await expect(stop(page, title).getByRole("button", { name: "Next" })).toHaveCount(0);
+    await expect(stop(page, title)).toContainText("Your turn");
+    await expect(stop(page, title).getByRole("button", { name: "Take me there" })).toBeVisible();
     await highlighted(page).click();
   };
 
@@ -1013,7 +1017,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await followLink(page, "Settings");
     await expect(page).toHaveURL(/\/settings$/);
     await expect(highlighted(page)).toHaveAttribute("data-tour", "settings-accounts");
-    await followLink(page, "Accounts");
+    // Or lets the tour follow it
+    await stop(page, "Accounts").getByRole("button", { name: "Take me there" }).click();
     await expect(page).toHaveURL(/\/settings\/accounts$/);
     await expect(stop(page, "Your accounts")).toBeVisible();
     await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-table");
@@ -1581,13 +1586,51 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await pay.press("Enter");
       await expect.poll(() => sent).toEqual([expect.objectContaining({ categoryID: 1, categoryBudget: 2500 })]);
       const howOften = stop(page, "How often");
-      await expect(howOften).toContainText("2 of 3");
+      await expect(howOften).toContainText("2 of 4");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "frequency");
       expect(overlaps(await popoverBox(page), await frequency.boundingBox())).toBe(false);
       await howOften.getByRole("button", { name: "Next" }).click();
-      await expect(stop(page, "Monthly Income")).toContainText("worked out from the two");
+      // The seed's bi-weekly pay has months with three paycheques
+      const paydays = stop(page, "Your paydays");
+      await expect(paydays).toContainText("extra paycheque");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "paydays");
+      await expect(highlighted(page)).toContainText("The third is a bonus");
+      await paydays.getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "Monthly Income")).toContainText("worked out from your pay");
       await stop(page, "Monthly Income").getByRole("button", { name: "Done" }).click();
       await expect(checklist(page)).toBeVisible();
+    });
+
+    test("the pay tour opens the pay settings where they are folded away", async ({ page }) => {
+      await answerProgress(page, SET_UP);
+      // All put in, as a budget in use has it
+      await page.route("**/api/category", async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const rows = await response.json();
+        const json = rows.map((row) => (row.categoryID === 1 ? { ...row, payDate: "2022-12-23" } : row));
+        return route.fulfill({ response, json });
+      });
+      await page.goto("/settings/budget");
+      const fold = page.getByRole("button", { name: /^Your pay/ }).filter({ visible: true });
+      await expect(fold).toHaveAttribute("aria-expanded", "false");
+      await expect(fold).toContainText("$2,100.00 · Bi-Weekly");
+      await expect(fold).toContainText("Next: Fri, Dec 23");
+      await expect(page.locator('[data-tour="pay"]:visible')).toHaveCount(0);
+
+      await optionalFab(page).click();
+      await setUpChecklist(page).getByRole("button", { name: /^Setup steps/ }).click();
+      await setUpChecklist(page).getByRole("tab", { name: "Set your pay" }).click();
+      await expect(stop(page, "Your pay")).toBeVisible();
+      await expect(fold).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator('[data-tour="pay"]:visible input')).toHaveValue("2100");
+      // It stays open after the tour, until it is folded
+      await stop(page, "Your pay").getByRole("button", { name: "Pause tour" }).click();
+      await tourButton(page).locator("xpath=preceding-sibling::button").click();
+      await tourList(page).getByRole("button", { name: "End tour" }).click();
+      await expect(fold).toHaveAttribute("aria-expanded", "true");
+      await fold.click();
+      await expect(page.locator('[data-tour="pay"]:visible')).toHaveCount(0);
     });
 
     test("the envelopes tour adds the examples, shows a real Budget cell, waits for yours, then starts blank", async ({ page }, testInfo) => {
@@ -1876,14 +1919,13 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
     await expect(setUpChecklist(page).getByRole("button", { name: /^Skip /})).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("checkbox", { name: "Cross off Make it yours" })).not.toBeChecked();
-    // Setup steps opens the five again, each with its title and Show me, for a refresher
+    // Setup steps opens the five again, each a title that starts its tour, for a refresher
     const setupSteps = setUpChecklist(page).getByRole("button", { name: "Setup steps ✓ 5 of 5" });
     await expect(setupSteps).toHaveAttribute("aria-expanded", "false");
     await setupSteps.click();
     await expect(setupSteps).toHaveAttribute("aria-expanded", "true");
     await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(10);
     await expect(setUpChecklist(page).getByRole("tab", { name: "Add your first account" })).toBeVisible();
-    await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(6);
     await setupSteps.click();
     await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(5);
     await setUpChecklist(page).getByRole("button", { name: "Done for now" }).click();

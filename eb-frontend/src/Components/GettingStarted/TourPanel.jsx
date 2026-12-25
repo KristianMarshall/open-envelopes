@@ -13,6 +13,7 @@ import {
   Box,
   Button,
   Fab,
+  GlobalStyles,
   Grow,
   IconButton,
   List,
@@ -26,6 +27,7 @@ import {
 } from "@mui/material";
 import { useId, useState, useSyncExternalStore } from "react";
 import { getAssistantDrawerWidth, subscribeAssistantDrawerWidth } from "../../Assistant/assistantDrawerWidth";
+import { cornerButtonShown } from "./cornerButtonRoom";
 import { endTour, jumpToPart, resumeTour, useTour } from "./tour";
 
 export default function TourPanel() {
@@ -61,6 +63,7 @@ export default function TourPanel() {
         "& > *": { pointerEvents: "auto" },
       }}
     >
+      <GlobalStyles styles={cornerButtonShown} />
       <Grow in={open} style={{ transformOrigin: "bottom right" }} unmountOnExit>
         <Paper
           elevation={8}

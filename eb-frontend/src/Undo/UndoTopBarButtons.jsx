@@ -55,7 +55,7 @@ export default function UndoTopBarButtons() {
           </IconButton>
         </span>
       </Tooltip>
-      <RecentChanges disabled={!canUndo} onUndo={(step) => perform("undo", step)} />
+      <RecentChanges disabled={!canUndo && !canRedo} onRun={perform} />
       <Tooltip title={redoLabel ? `Redo ${redoLabel}` : "Redo"} describeChild>
         <span>
           <IconButton

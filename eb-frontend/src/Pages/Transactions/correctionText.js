@@ -15,6 +15,6 @@ export const correctionText = (corrections) =>
   corrections
     .map(
       ({ accountName, amount, balanceDate }) =>
-        `${accountName}'s starting balance went ${amount > 0 ? "up" : "down"} by ${formatMoney(Math.abs(amount))}, so its balance today stays the same: this is from before ${dayText(balanceDate)}, when the balance was entered.`,
+        `${accountName}'s balance hasn't changed. This is from before ${dayText(balanceDate)}, when you entered that balance, so the starting balance went ${amount > 0 ? "up" : "down"} by ${formatMoney(Math.abs(amount))} to make up for it.`,
     )
     .join(" ");

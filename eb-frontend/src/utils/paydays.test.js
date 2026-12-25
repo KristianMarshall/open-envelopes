@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import {
   extraMonths,
   extraPaydayOn,
+  isPaySetUp,
   keepFromExtra,
   keepUntilExtra,
   monthlyPay,
@@ -31,6 +32,15 @@ test("the monthly income is the average, or the usual paycheques with a bonus", 
   expect(monthlyPay({ ...semi, payBonus: 1 })).toBe(4000);
   expect(monthlyPay({ ...monthly, payBonus: 1 })).toBe(2000);
   expect(monthlyPay({ ...biWeekly, categoryBudget: "" })).toBe(0);
+});
+
+test("the pay is set up with an amount, how often, and a payday where they are tracked", () => {
+  expect(isPaySetUp(biWeekly)).toBe(true);
+  expect(isPaySetUp({ ...biWeekly, payDate: null })).toBe(false);
+  expect(isPaySetUp({ ...biWeekly, categoryBudget: 0 })).toBe(false);
+  expect(isPaySetUp({ ...biWeekly, timeOpLength: 0 })).toBe(false);
+  // Yearly pay has no payday to put in
+  expect(isPaySetUp({ ...biWeekly, timeOpLength: 1, payDate: null })).toBe(true);
 });
 
 test("the next paydays, today's included", () => {

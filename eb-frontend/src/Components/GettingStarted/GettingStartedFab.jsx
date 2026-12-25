@@ -30,6 +30,7 @@ import {
   Badge,
   Box,
   Fab,
+  GlobalStyles,
   Grow,
   Paper,
   useMediaQuery,
@@ -47,6 +48,7 @@ import { routeIds } from "../../Routes/routes";
 import { checklistAfterLeaving } from "../../SampleBudget/sampleMode";
 import GettingStarted from "./GettingStarted";
 import WelcomeDialog from "./WelcomeDialog";
+import { cornerButtonShown } from "./cornerButtonRoom";
 import { recordInstalled } from "./installPrompt";
 import { startStepTour, useTour } from "./tour";
 import {
@@ -201,7 +203,8 @@ export default function GettingStartedFab() {
         }}
       />
       {/* On a phone: the button's height and gap, less the page's own
-          bottom padding */}
+          bottom padding. The docked panels leave room themselves */}
+      <GlobalStyles styles={cornerButtonShown} />
       <Box sx={{ height: 56, display: { sm: "none" } }} />
       <Box
         sx={{

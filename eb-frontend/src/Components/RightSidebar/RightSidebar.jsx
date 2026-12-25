@@ -8,6 +8,7 @@ import {
   subscribeAssistantDrawerWidth,
 } from "../../Assistant/assistantDrawerWidth";
 import { StateContext } from "../../Context";
+import { CORNER_BUTTON_ROOM } from "../GettingStarted/cornerButtonRoom";
 import { use, useEffect, useState, useSyncExternalStore } from "react";
 
 const drawerWidth = 300;
@@ -62,7 +63,7 @@ export default function RightSidebar() {
       {/* Room for the top bar when it opens over the page; docked, it starts
           below the top bar (Theme/MainTheme.js) */}
       {!isBig && <Toolbar />}
-      <List dense>
+      <List dense sx={{ pb: isBig ? CORNER_BUTTON_ROOM : undefined }}>
         {isBig && <AccountBalance />}
         {location.pathname !== "/" && <CategoryBalance />}
       </List>

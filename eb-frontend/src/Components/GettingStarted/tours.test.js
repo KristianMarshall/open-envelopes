@@ -10,7 +10,15 @@ const { addStarterEnvelopes, removeUntouchedStarter } = await import("./starterS
 const { NEXT_STEPS, STEPS } = await import("./gettingStartedSteps");
 const { backFrom, hasTour, resumeAt, tourParts, tourSample, tourStops } = await import("./tours");
 
-beforeEach(() => vi.clearAllMocks());
+// The page the pay tour's text reads: which `data-tour` marks it has
+const onPage = (...marks) =>
+  vi.stubGlobal("document", {
+    querySelector: (selector) => marks.find((mark) => selector === `[data-tour="${mark}"]`) ?? null,
+  });
+beforeEach(() => {
+  vi.clearAllMocks();
+  onPage();
+});
 
 const DESKTOP = { menuIsDrawer: false, listView: false, pathname: "/" };
 const PHONE = { menuIsDrawer: true, listView: true, pathname: "/" };
@@ -75,26 +83,26 @@ test("on a phone the menu button comes first, and there's no column to show", ()
 
 test("the way to a page says what to choose, and where every page is only once per browser", () => {
   const [settings, accounts] = tourStops("accounts", DESKTOP);
-  expect(settings.popover.description).toBe("Every page is in the menu on the left. Choose Settings.");
+  expect(settings.popover.description).toBe("Every page is in the menu on the left. Choose <strong>Settings</strong>.");
   expect(settings.explainsMenu).toBe(true);
-  expect(accounts.popover.description).toBe("In Settings, choose Accounts to manage your accounts.");
+  expect(accounts.popover.description).toBe("In Settings, choose <strong>Accounts</strong> to manage your accounts.");
   expect(accounts.explainsMenu).toBeUndefined();
   // On a phone the menu button says it, and the link only names the page
   const [button, link] = tourStops("accounts", PHONE);
   expect(button.popover.description).toBe("Every page is in the menu. Open it.");
   expect(button.explainsMenu).toBe(true);
-  expect(link.popover.description).toBe("Choose Settings.");
+  expect(link.popover.description).toBe("Choose <strong>Settings</strong>.");
   expect(link.explainsMenu).toBeUndefined();
   // Once said in this browser, just the page
   const explained = tourStops("gotPaid", { ...DESKTOP, menuExplained: true });
-  expect(explained[0].popover.description).toBe("Choose Envelope Transfer.");
+  expect(explained[0].popover.description).toBe("Choose <strong>Envelope Transfer</strong>.");
   expect(explained[0].explainsMenu).toBeUndefined();
   expect(tourStops("accounts", { ...PHONE, menuExplained: true })[0].popover.description).toBe("Open the menu.");
   // Each section says what it's there for
-  expect(tourStops("pay", DESKTOP)[1].popover.description).toBe("In Settings, choose Budget Config to set your pay and envelopes.");
-  expect(tourStops("theme", DESKTOP)[1].popover.description).toBe("In Settings, choose Display and updates to pick your colours.");
+  expect(tourStops("pay", DESKTOP)[1].popover.description).toBe("In Settings, choose <strong>Budget Config</strong> to set your pay and envelopes.");
+  expect(tourStops("theme", DESKTOP)[1].popover.description).toBe("In Settings, choose <strong>Display and updates</strong> to pick your colours.");
   expect(tourStops("updates", DESKTOP)[1].popover.description).toBe(
-    "In Settings, choose Display and updates to turn on automatic updates.",
+    "In Settings, choose <strong>Display and updates</strong> to turn on automatic updates.",
   );
 });
 
@@ -170,12 +178,24 @@ test("on its page, a tour leaves out the stops that get there", () => {
       expect(tourStops(stepId, { ...screen, pathname }).filter((stop) => stop.goes)).toEqual([]);
 });
 
-test("the pay tour waits for the pay, then shows how often and the monthly income", () => {
+test("the pay tour waits for the pay, then shows how often, the paydays and the monthly income", () => {
   const stops = tourStops("pay", { ...DESKTOP, pathname: BUDGET });
-  expect(elements(stops)).toEqual(['[data-tour="pay"]', '[data-tour="frequency"]', '[data-tour="monthly-income"]']);
+  expect(elements(stops)).toEqual(['[data-tour="pay"]', '[data-tour="frequency"]', '[data-tour="paydays"]', '[data-tour="monthly-income"]']);
   expect(stops[0].waitsFor({ progress: { hasPay: false } })).toBe(false);
   expect(stops[0].waitsFor({ progress: { hasPay: true } })).toBe(true);
   expect(stops.filter((stop) => stop.waitsFor)).toHaveLength(1);
+});
+
+test("the pay tour's paydays follow the frequency chosen: an extra paycheque, only a payday, or neither", () => {
+  const paydays = tourStops("pay", { ...DESKTOP, pathname: BUDGET })[2];
+  // Without the fields (a yearly pay, or none chosen) it points at the frequency
+  expect(paydays.fallback).toBe('[data-tour="frequency"]');
+  expect(text(paydays)).toContain("Choose it here");
+  onPage("paydays");
+  expect(text(paydays)).toContain("next payday");
+  expect(text(paydays)).not.toContain("extra paycheque");
+  onPage("paydays", "extra-paycheque");
+  expect(text(paydays)).toContain("<strong>extra paycheque</strong>");
 });
 
 test("the pay stops sit to the left of the fields on a wide screen, above them on a phone", () => {
@@ -403,7 +423,7 @@ test("the look around goes from the Dashboard to Transactions and Envelope Trans
   ]);
   // The menu is explained once, on the way to Transactions
   expect(stops.filter((stop) => stop.explainsMenu).map((stop) => stop.element)).toEqual(['[data-tour="menu-transactions"]']);
-  expect(stops[7].popover.description).toBe("Choose Envelope Transfer.");
+  expect(stops[7].popover.description).toBe("Choose <strong>Envelope Transfer</strong>.");
   // Got Paid waits for the user to choose it
   expect(stops[9].waitsFor).toBeTypeOf("function");
   // On a phone, the menu button before each page

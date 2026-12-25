@@ -20,8 +20,8 @@
 // shows. The texts use words that fit any device ("choose", "select",
 // "open"; never "tap" or "click"), and name keys where they matter. Each
 // page's own stops show the page or its table before a part of it. Ours on top:
-//   goes   a link: tapping it moves on. It has no Next, so the user finds the
-//          real link
+//   goes   a link: tapping it moves on. The stop shows "Your turn", the link
+//          pulses, and Take me there (in Next's place) taps it for the user
 //   explainsMenu  the stop says where every page is: once per browser (tour.js
 //          remembers it; `menuExplained` below)
 //   opens  the element opens something over the page (a dialog, a new row):
@@ -94,7 +94,7 @@ function goTo({ menu, section, why }, { menuIsDrawer, menuExplained, pathname })
       stop(
         `[data-tour="menu-${menu.tour}"]`,
         menu.name,
-        `${explainHere ? "Every page is in the menu on the left. " : ""}Choose ${menu.name}.`,
+        `${explainHere ? "Every page is in the menu on the left. " : ""}Choose <strong>${menu.name}</strong>.`,
         "right",
         { goes: true, page: null, ...(explainHere && { explainsMenu: true }) },
       ),
@@ -102,7 +102,7 @@ function goTo({ menu, section, why }, { menuIsDrawer, menuExplained, pathname })
   }
   if (section)
     stops.push(
-      stop(`[data-tour="settings-${section.path}"]`, section.title, `In Settings, choose ${section.title} ${why}.`, "right", {
+      stop(`[data-tour="settings-${section.path}"]`, section.title, `In Settings, choose <strong>${section.title}</strong> ${why}.`, "right", {
         goes: true,
         page: "/settings",
       }),
@@ -265,6 +265,16 @@ const ASSISTANT_PREVIEW = `Your own budget has an assistant. Ask it about your m
   <span>$212, until your next payday on Friday.</span>
 </span>`;
 
+// The pay tour's stop on the paydays, for the frequency chosen on the page
+function paydaysText() {
+  if (!document.querySelector('[data-tour="paydays"]'))
+    return "Paid weekly, every two weeks, twice a month or monthly? Choose it here, and you can put in your next payday too. Anything else, and you're all set.";
+  const payday = "Put in your next payday, and the app shows what's coming up.";
+  return document.querySelector('[data-tour="extra-paycheque"]')
+    ? `${payday} Now and then a month brings an <strong>extra paycheque</strong>. Call it a bonus, to use however you like, or count it in, so it helps with your bills all year. You can change your mind any time.`
+    : payday;
+}
+
 // Each step's tour: where its page is, and its stops there (`listView` for
 // cards on a narrow page, else a table)
 const TOURS = {
@@ -329,13 +339,16 @@ const TOURS = {
         stop(
           '[data-tour="frequency"]',
           "How often",
-          "And how often it comes. Bi-Weekly is every two weeks, Semi-Monthly is twice a month. Add your next payday below it, and the app shows what's coming up.",
+          "And how often it comes. Bi-Weekly is every two weeks, Semi-Monthly is twice a month.",
           side,
         ),
+        // Below the frequency, which decides what is there: the next payday,
+        // and for weekly and bi-weekly pay the month's extra paycheque
+        stop('[data-tour="paydays"]', "Your paydays", paydaysText, side, { fallback: '[data-tour="frequency"]' }),
         stop(
           '[data-tour="monthly-income"]',
           "Monthly Income",
-          "That's what you have to budget each month, worked out from the two. Next, your envelopes share it out. 💸",
+          "That's what you have to budget each month, worked out from your pay. Next, your envelopes share it out. 💸",
           menuIsDrawer ? "bottom" : "left",
         ),
       ];
@@ -627,7 +640,7 @@ const TOURS = {
           stop(
             SAMPLE_BANNER,
             "That's the tour!",
-            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. Or see a little more first: net worth, investments and reports.",
+            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. You can come back any time from Settings › Display and updates. Or see a little more first: net worth, investments and reports.",
             "bottom",
             {
               choices: [
@@ -650,7 +663,7 @@ const TOURS = {
       const last = stop(
         SAMPLE_BANNER,
         "Now you've seen it all 🎉",
-        "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget.",
+        "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget, and Settings › Display and updates brings you back here.",
         "bottom",
       );
       return [

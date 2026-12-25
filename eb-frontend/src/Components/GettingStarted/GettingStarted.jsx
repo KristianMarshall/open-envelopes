@@ -2,17 +2,18 @@
 // corner (GettingStartedFab.jsx). Its steps tick themselves off from the data
 // (gettingStartedSteps.js). It links to no page: a click on any step's title,
 // done or not, starts that step's tour (onShowMe, tour.js), which closes the
-// checklist. First the five setup steps in a Stepper, the first one not done
+// checklist, so each title says "Show me" at its end (StepTitle). First the
+// five setup steps in a Stepper, the first one not done
 // open with its text, Show me and, for the envelopes step, a starter set
 // (starterSets.js). Once they are done it says "You're set up" and lists the
 // optional next steps in the same Stepper, under a collapsed "Setup steps"
-// row that opens the five again, each with its Show me, for a refresher. In
+// row that opens the five again, for a refresher. In
 // it, a title starts its tour, the first
 // step neither done nor crossed off is open with its text and buttons, and
 // each step's circle is a checkbox that crosses it off for the household
 // (PATCH /api/setup-progress) or brings it back (CrossOff.jsx). The install
 // step's button is the browser's own prompt (installPrompt.js).
-import { Close, ExpandMore } from "@mui/icons-material";
+import { ChevronRight, Close, ExpandMore } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -34,6 +35,48 @@ import { CrossedOut, CrossOffBox } from "./CrossOff";
 import { gettingStartedSteps, NEXT_STEPS } from "./gettingStartedSteps";
 import { promptInstall, useInstallPrompt } from "./installPrompt";
 import { addStarterEnvelopes } from "./starterSets";
+
+/**
+ * A step's title as a button that looks like one: "Show me" and an arrow at
+ * its end, and a background on hover. The open step has its Show me below
+ * the text instead (`open`).
+ */
+function StepTitle({ open, children, sx, ...props }) {
+  return (
+    <StepButton
+      {...props}
+      sx={{
+        borderRadius: 1,
+        "&:hover": { bgcolor: "action.hover" },
+        // As wide as the button, so its Show me is at the end
+        "& .MuiStepLabel-root": { width: "100%" },
+        // Nothing is greyed: every title reads as text
+        "& .MuiStepLabel-label": { color: "text.primary" },
+        ...sx,
+      }}
+    >
+      <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <span>{children}</span>
+        {!open && (
+          <Box
+            component="span"
+            aria-hidden
+            sx={{
+              ml: "auto",
+              display: "flex",
+              alignItems: "center",
+              flexShrink: 0,
+              color: "primary.main",
+            }}
+          >
+            Show me
+            <ChevronRight fontSize="small" />
+          </Box>
+        )}
+      </Box>
+    </StepButton>
+  );
+}
 
 const BUDGET_PATH = "/settings/budget";
 
@@ -172,7 +215,7 @@ export default function GettingStarted({
     envelopes: (
       <>
         <Button
-          variant="contained"
+          variant="outlined"
           size="small"
           disabled={busy}
           onClick={addStarterEnvelopeSet}
@@ -199,17 +242,19 @@ export default function GettingStarted({
     <Stepper orientation="vertical" nonLinear activeStep={steps.findIndex((step) => step.id === openStep)}>
       {steps.map((step) => (
         <Step key={step.id} completed={step.done}>
-          <StepButton onClick={() => onShowMe(step.id)}>{STEP_TEXT[step.id].title}</StepButton>
+          <StepTitle open={step.id === openStep} onClick={() => onShowMe(step.id)}>
+            {STEP_TEXT[step.id].title}
+          </StepTitle>
           <StepContent>
             <Typography variant="body2" sx={{ mb: 1 }}>
               {step.started ? STEP_TEXT[step.id].startedText : STEP_TEXT[step.id].text}
             </Typography>
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-              {/* A started step needs its page, not a starter set */}
-              {!step.started && actions[step.id]}
-              <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
+              <Button variant="contained" size="small" onClick={() => onShowMe(step.id)}>
                 Show me
               </Button>
+              {/* A started step needs its page, not a starter set */}
+              {!step.started && actions[step.id]}
             </Stack>
           </StepContent>
         </Step>
@@ -217,17 +262,12 @@ export default function GettingStarted({
     </Stepper>
   );
 
-  // Once set up: the setup steps, all done, each open with only its Show me
+  // Once set up: the setup steps, all done, for a refresher
   const doneSetupStepper = (
     <Stepper orientation="vertical" nonLinear>
       {steps.map((step) => (
-        <Step key={step.id} completed={step.done} expanded>
-          <StepButton onClick={() => onShowMe(step.id)}>{STEP_TEXT[step.id].title}</StepButton>
-          <StepContent>
-            <Button variant="outlined" size="small" onClick={() => onShowMe(step.id)}>
-              Show me
-            </Button>
-          </StepContent>
+        <Step key={step.id} completed={step.done}>
+          <StepTitle onClick={() => onShowMe(step.id)}>{STEP_TEXT[step.id].title}</StepTitle>
         </Step>
       ))}
     </Stepper>
@@ -258,14 +298,13 @@ export default function GettingStarted({
                 crossedOff={step.skipped}
                 onChange={(crossedOff) => setSkipped(step.id, crossedOff)}
               />
-              <StepButton
+              <StepTitle
+                open={step.id === openNextStep}
                 onClick={() => onShowMe(step.id)}
                 icon={<Box sx={{ width: 24, height: 24 }} />}
-                // Nothing is greyed: every title reads as text
-                sx={{ "& .MuiStepLabel-label": { color: "text.primary" } }}
               >
                 <CrossedOut crossedOff={step.done || step.skipped}>{title}</CrossedOut>
-              </StepButton>
+              </StepTitle>
             </Box>
             <StepContent>
               <Typography variant="body2" sx={{ mb: 1 }}>
@@ -331,7 +370,8 @@ export default function GettingStarted({
           {closeButton}
         </Stack>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Choose a step&apos;s title and we&apos;ll walk you through it.
+          {doneCount === 0 ? "Start with step 1" : `Next is step ${steps.findIndex((step) => step.id === openStep) + 1}`}
+          : choose <strong>Show me</strong> and we&apos;ll do it together.
         </Typography>
         {setupStepper}
         {hideThis}
@@ -355,7 +395,8 @@ export default function GettingStarted({
       </Stack>
       <Box>
         <Button
-          size="small"
+          fullWidth
+          variant="outlined"
           color="inherit"
           aria-expanded={showSetupSteps}
           aria-controls={setupStepsId}
@@ -368,12 +409,17 @@ export default function GettingStarted({
               }}
             />
           }
-          sx={{ typography: "subtitle2", textTransform: "none", ml: -0.5 }}
+          sx={{
+            typography: "body2",
+            textTransform: "none",
+            justifyContent: "space-between",
+            borderColor: "divider",
+          }}
         >
           Setup steps ✓ {doneCount} of {steps.length}
         </Button>
         <Collapse in={showSetupSteps} id={setupStepsId} unmountOnExit>
-          {doneSetupStepper}
+          <Box sx={{ pt: 1 }}>{doneSetupStepper}</Box>
         </Collapse>
       </Box>
       <Typography variant="subtitle2" component="h3">
