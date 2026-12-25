@@ -9572,6 +9572,7 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
   const topRow = (page, id) => page.locator(`.MuiDataGrid-pinnedRows--top [role="row"][data-id="${id}"]`);
   const tableRow = (page, id) => page.locator(`.MuiDataGrid-virtualScrollerRenderZone [role="row"][data-id="${id}"]`);
   const pendingLine = (page) => page.getByRole("button", { name: /\d+ pending/ });
+  const upcomingLine = (page) => page.getByRole("button", { name: /\d+ upcoming/ });
   const stored = async (page) => (await page.request.get("/api/transaction")).json();
   const open = async (page) => {
     await page.goto("/transactions");
@@ -9734,42 +9735,110 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
     await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
   });
 
-  // Dated later than everything else, the ones on the section's second page
-  // used to sort in right below its first
   test("more pending ones than fit have pages, and those on another page aren't in the table", async ({ page }) => {
     await open(page);
     for (let day = 1; day <= 5; day++)
       await make(page, { transactionDate: `2022-12-0${day}`, transactionPending: 1 });
-    const future = await make(page, { transactionDate: "2023-01-15", transactionPending: 1, transactionMemo: "Not due yet" });
-    await expect(tableRow(page, future)).toBeVisible();
+    const newest = await make(page, { transactionDate: "2022-12-20", transactionPending: 1, transactionMemo: "Newest one" });
+    await expect(tableRow(page, newest)).toBeVisible();
     await expect(pendingLine(page)).toContainText("7 pending");
     await pendingLine(page).click();
     await expect(page.getByText("1–5 of 7")).toBeVisible();
     await expect(topRows(page)).toHaveCount(5);
     await expect(tableRow(page, 31)).toHaveCount(0);
-    await expect(tableRow(page, future)).toHaveCount(0);
+    await expect(tableRow(page, newest)).toHaveCount(0);
     await expect(page.locator('.MuiDataGrid-virtualScrollerRenderZone [role="row"]').first()).not.toHaveClass(/tint-warning/);
 
     // An export still has them
     const downloadEvent = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export CSV" }).click();
-    expect(fs.readFileSync(await (await downloadEvent).path(), "utf8")).toContain("Not due yet");
+    expect(fs.readFileSync(await (await downloadEvent).path(), "utf8")).toContain("Newest one");
 
     await page.getByRole("button", { name: "Next pending" }).click();
     await expect(page.getByText("6–7 of 7")).toBeVisible();
     await expect(topRow(page, 31)).toBeVisible();
-    await expect(topRow(page, future)).toBeVisible();
+    await expect(topRow(page, newest)).toBeVisible();
 
     // Deleted elsewhere while on the other page
     await page.getByRole("button", { name: "Previous pending" }).click();
     await expect(page.getByText("1–5 of 7")).toBeVisible();
-    await expect(topRow(page, future)).toHaveCount(0);
-    await page.request.delete("/api/transaction", { data: { id: future } });
+    await expect(topRow(page, newest)).toHaveCount(0);
+    await page.request.delete("/api/transaction", { data: { id: newest } });
     await expect(page.getByText("1–5 of 6")).toBeVisible();
 
     // Folded, they are in their places again
     await pendingLine(page).click();
     await expect(tableRow(page, 31)).toBeVisible();
+  });
+
+  test("pending ones dated ahead wait behind the upcoming line until their day", async ({ page }) => {
+    await open(page);
+    const later = await make(page, { transactionDate: "2023-01-15", transactionPending: 1, transactionMemo: "Not due yet" });
+    const tomorrow = await make(page, { transactionDate: "2022-12-21", transactionPending: 1, transactionAmt: -30 });
+    await expect(upcomingLine(page)).toHaveText("2 upcoming · -$50.00 · next Dec 21");
+    await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
+    await expect(tableRow(page, later)).toHaveCount(0);
+    await expect(tableRow(page, tomorrow)).toHaveCount(0);
+
+    // Also right after the page loads
+    await page.reload();
+    await expect(tableRow(page, 31)).toBeVisible();
+    await expect(upcomingLine(page)).toContainText("2 upcoming");
+    await expect(tableRow(page, tomorrow)).toHaveCount(0);
+
+    // Soonest first, and one line open at a time
+    await pendingLine(page).click();
+    await expect(topRow(page, 31)).toBeVisible();
+    await upcomingLine(page).click();
+    await expect(topRows(page)).toHaveCount(2);
+    await expect(topRows(page).first()).toHaveAttribute("data-id", String(tomorrow));
+    await expect(pendingLine(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(tableRow(page, 31)).toBeVisible();
+    await upcomingLine(page).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await expect(tableRow(page, later)).toHaveCount(0);
+
+    // A search finds them, and an export has them
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("Not due yet");
+    await expect(tableRow(page, later)).toBeVisible();
+    await expect(upcomingLine(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear transaction search" }).click();
+    await expect(tableRow(page, later)).toHaveCount(0);
+    const downloadEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    expect(fs.readFileSync(await (await downloadEvent).path(), "utf8")).toContain("Not due yet");
+
+    // Mark cleared takes one out of the line, and undo puts it back
+    await upcomingLine(page).click();
+    const cleared = waitForApi(page, "PATCH", "transaction");
+    await topRow(page, tomorrow).getByRole("button", { name: "Mark cleared" }).click();
+    await cleared;
+    await expect(upcomingLine(page)).toHaveText("1 upcoming · -$20.00 · next Jan 15, 2023");
+    await expect(tableRow(page, tomorrow)).toBeVisible();
+    await undoRedo(page, "Undo");
+    await expect(topRow(page, tomorrow)).toBeVisible();
+
+    // Arrow Down on the page's last row stays on it, instead of going to a hidden one
+    await upcomingLine(page).click();
+    const lastCell = page.locator('.MuiDataGrid-virtualScrollerRenderZone [role="row"]').last().locator('[data-field="transactionMemo"]');
+    await lastCell.click();
+    await page.keyboard.press("ArrowDown");
+    await expect(lastCell).toBeFocused();
+    await expect(lastCell).toHaveAttribute("tabindex", "0");
+    await upcomingLine(page).click();
+
+    // Deleted elsewhere while folded
+    await upcomingLine(page).click();
+    await expect(topRows(page)).toHaveCount(0);
+    await page.request.delete("/api/transaction", { data: { id: later } });
+    await expect(upcomingLine(page)).toHaveText("1 upcoming · -$30.00 · next Dec 21");
+
+    // The next day, on coming back to the open app, it is an ordinary pending one
+    await page.clock.setFixedTime(new Date("2022-12-21T09:00:00"));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(pendingLine(page)).toHaveText("2 pending · -$72.18 · oldest 2 days");
+    await expect(upcomingLine(page)).toHaveCount(0);
+    await expect(tableRow(page, tomorrow)).toBeVisible();
   });
 
   test("grouping the table puts the rows at the top back, so its groups are whole", async ({ page }) => {

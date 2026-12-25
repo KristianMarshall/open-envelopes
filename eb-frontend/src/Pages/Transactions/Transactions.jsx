@@ -102,8 +102,8 @@ const minGridHeight = (density) =>
 // Columns that start hidden (for charts and the assistant)
 const HIDDEN_COLUMNS = ["newRow", "month", "spent"];
 
-// How many rows the top of the table shows at once, just added and pending
-// each: they stay in view while the rest scrolls, so they can't take it all
+// How many rows the top of the table shows at once, just added and the open
+// line each: they stay in view while the rest scrolls, so they can't take it all
 const TOP_ROWS = 5;
 const TOP_CARDS = 3;
 
@@ -359,10 +359,13 @@ function TransactionsGrid() {
       },
     },
   );
+  const transactions = useRouteLoaderData(routeIds.transactionRows);
+  const [tableData] = useState(transactions || []);
   const chartOpen = hasChart && !isListView;
-  // Rows just added, and pending ones, are shown at the top of the table.
+  // Rows just added, and pending or upcoming ones, are shown at the table's top.
   // Whatever finds or removes rows uses `rowsApiRef`, which knows them too
   const topRows = useTopRows(apiRef, {
+    rows: tableData,
     getRowId: getTransactionGridRowId,
     pageSize: isListView ? TOP_CARDS : TOP_ROWS,
     hasChart: chartOpen,
@@ -393,8 +396,6 @@ function TransactionsGrid() {
   // A paycheque asks whether to fill the envelopes
   const { offerFill, fillDialog } = useFillEnvelopes();
   const { accounts, categories, vendors } = lookups;
-  const transactions = useRouteLoaderData(routeIds.transactionRows);
-  const [tableData] = useState(transactions || []);
   const draggingFile = useFileDrop(
     importFile === null && dialogRow === undefined,
     setImportFile,
@@ -699,6 +700,7 @@ function TransactionsGrid() {
             disableRowSelectionOnClick
             {...listViewProps}
             {...assistantGridProps}
+            pinnedRows={topRows.pinnedRows}
             getRowHeight={topRows.getRowHeight}
             sx={{
               // Where the rows at the top end (a shadow takes no room from them)
@@ -726,8 +728,8 @@ function TransactionsGrid() {
                 isListView,
                 topRowsProps: {
                   lines: topRows.lines,
-                  onTogglePending: topRows.togglePending,
-                  onPendingPage: topRows.setPendingPage,
+                  onToggleLine: topRows.toggleLine,
+                  onLinePage: topRows.setLinePage,
                   onFinishAdded: topRows.finishAdded,
                   onAddedPage: topRows.setAddedPage,
                 },

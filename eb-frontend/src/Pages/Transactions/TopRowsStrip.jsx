@@ -1,6 +1,7 @@
 // The line under the Transactions toolbar about the rows held at the table's
-// top (useTopRows.js), in their order: how many were just added, and how many are
-// pending, which a tap shows or folds away. Nothing when there are none.
+// top (useTopRows.js), in their order: how many were just added, how many are
+// pending, and how many are upcoming (pending, dated after today). A tap shows
+// or folds away the last two. Nothing when there are none.
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,7 +10,7 @@ import {
 } from "@mui/icons-material";
 import { Box, Button, IconButton, Typography } from "@mui/material";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
-import { formatMoney } from "../../utils/common";
+import { formatMoney, shortDate } from "../../utils/common";
 import { OVERDUE_DAYS } from "./topRows";
 
 const ageText = (days) => {
@@ -46,17 +47,36 @@ function Pager({ line, name, onPage }) {
 
 const SECTION = { display: "flex", alignItems: "center", minWidth: 0 };
 
+// A line that a tap opens and folds, with the arrows to its other rows
+function OpenableLine({ line, name, detail, isWarning, onToggle, onPage }) {
+  return (
+    <Box sx={SECTION}>
+      <Button
+        size="small"
+        color={isWarning ? "warning" : "inherit"}
+        variant={isWarning ? "outlined" : "text"}
+        aria-expanded={line.isOpen}
+        startIcon={line.isOpen ? <ExpandLess /> : <ExpandMore />}
+        onClick={() => onToggle(name)}
+        sx={{ textTransform: "none", textAlign: "left" }}
+      >
+        {line.count} {name} · {formatMoney(line.total)} · {detail}
+      </Button>
+      {line.isOpen && <Pager line={line} name={name} onPage={onPage} />}
+    </Box>
+  );
+}
+
 export default function TopRowsStrip({
-  lines: { added, pending },
-  onTogglePending,
-  onPendingPage,
+  lines: { added, pending, upcoming },
+  onToggleLine,
+  onLinePage,
   onFinishAdded,
   onAddedPage,
 }) {
   // Re-renders when privacy mode flips: it shows an amount
   usePrivacyMode();
-  if (!added && !pending) return null;
-  const isOverdue = pending?.oldestDays > OVERDUE_DAYS;
+  if (!added && !pending && !upcoming) return null;
   return (
     <Box
       sx={{
@@ -87,23 +107,23 @@ export default function TopRowsStrip({
         </Box>
       )}
       {pending && (
-        <Box sx={SECTION}>
-          <Button
-            size="small"
-            color={isOverdue ? "warning" : "inherit"}
-            variant={isOverdue ? "outlined" : "text"}
-            aria-expanded={pending.isOpen}
-            startIcon={pending.isOpen ? <ExpandLess /> : <ExpandMore />}
-            onClick={onTogglePending}
-            sx={{ textTransform: "none", textAlign: "left" }}
-          >
-            {pending.count} pending · {formatMoney(pending.total)} ·{" "}
-            {ageText(pending.oldestDays)}
-          </Button>
-          {pending.isOpen && (
-            <Pager line={pending} name="pending" onPage={onPendingPage} />
-          )}
-        </Box>
+        <OpenableLine
+          line={pending}
+          name="pending"
+          detail={ageText(pending.oldestDays)}
+          isWarning={pending.oldestDays > OVERDUE_DAYS}
+          onToggle={onToggleLine}
+          onPage={onLinePage}
+        />
+      )}
+      {upcoming && (
+        <OpenableLine
+          line={upcoming}
+          name="upcoming"
+          detail={`next ${shortDate(upcoming.nextDate)}`}
+          onToggle={onToggleLine}
+          onPage={onLinePage}
+        />
       )}
     </Box>
   );

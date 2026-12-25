@@ -16,12 +16,12 @@ const rows = [
   transaction(4, "2022-12-01"),
 ];
 const arrange = (options) => {
-  const { top, onOtherPages, ...lines } = arrangeTopRows(options?.rows ?? rows, {
+  const { top, hidden, ...lines } = arrangeTopRows(options?.rows ?? rows, {
     getRowId: (row) => row.gridRowID ?? row.transactionID,
     addedIds: [],
-    pendingOpen: false,
+    openLine: null,
     addedPage: 0,
-    pendingPage: 0,
+    linePage: 0,
     pageSize: 5,
     isSummarised: false,
     isFiltered: false,
@@ -29,7 +29,7 @@ const arrange = (options) => {
     ...options,
   });
   const idsOf = (some) => some.map((row) => row.transactionID);
-  return { ids: idsOf(top), others: idsOf(onOtherPages), ...lines };
+  return { ids: idsOf(top), hidden: idsOf(hidden), ...lines };
 };
 
 describe("arrangeTopRows", () => {
@@ -46,13 +46,13 @@ describe("arrangeTopRows", () => {
   });
 
   test("an open one holds them, oldest first, under what was just added", () => {
-    const { ids, added } = arrange({ addedIds: [4, 2], pendingOpen: true });
+    const { ids, added } = arrange({ addedIds: [4, 2], openLine: "pending" });
     expect(ids).toEqual([4, 2, 3, 1]);
     expect(added.count).toBe(2);
   });
 
   test("a pending row just added is only under Just added", () => {
-    const { ids, pending } = arrange({ addedIds: [1], pendingOpen: true });
+    const { ids, pending } = arrange({ addedIds: [1], openLine: "pending" });
     expect(ids).toEqual([1, 3]);
     expect(pending.count).toBe(1);
   });
@@ -74,20 +74,20 @@ describe("arrangeTopRows", () => {
   test("an open section keeps the rows of its other pages out of the table", () => {
     const pages = { addedIds: [4, 2], pageSize: 1 };
     // Folded, pending ones are the table's
-    expect(arrange(pages).others).toEqual([2]);
-    expect(arrange({ ...pages, pendingOpen: true })).toMatchObject({
+    expect(arrange(pages).hidden).toEqual([2]);
+    expect(arrange({ ...pages, openLine: "pending" })).toMatchObject({
       ids: [4, 3],
-      others: [2, 1],
+      hidden: [2, 1],
     });
     // A search is answered by the table
     expect(
-      arrange({ ...pages, pendingOpen: true, isFiltered: true }).others,
+      arrange({ ...pages, openLine: "pending", isFiltered: true }).hidden,
     ).toEqual([]);
   });
 
   test("a search closes the pending line and keeps what was just added", () => {
     expect(
-      arrange({ addedIds: [2], pendingOpen: true, isFiltered: true }),
+      arrange({ addedIds: [2], openLine: "pending", isFiltered: true }),
     ).toMatchObject({ ids: [2], pending: null });
   });
 
@@ -97,10 +97,90 @@ describe("arrangeTopRows", () => {
       arrange({
         rows: [...rows, unsaved],
         addedIds: [-1, 2],
-        pendingOpen: true,
+        openLine: "pending",
         isSummarised: true,
       }),
-    ).toEqual({ ids: [-1], others: [], added: null, pending: null });
+    ).toEqual({
+      ids: [-1],
+      hidden: [],
+      added: null,
+      pending: null,
+      upcoming: null,
+    });
+  });
+
+  describe("pending rows dated after today", () => {
+    const withUpcoming = [
+      ...rows,
+      transaction(5, "2023-01-01", { transactionPending: 1 }),
+      transaction(6, "2022-12-21", { transactionPending: 1 }),
+      transaction(7, "2022-12-20", { transactionPending: 1 }),
+      transaction(8, "2022-12-28"), // not pending: in the table
+    ];
+
+    test("have a line of their own, and are out of the table while it is folded", () => {
+      const { ids, hidden, pending, upcoming } = arrange({
+        rows: withUpcoming,
+      });
+      expect(ids).toEqual([]);
+      expect(hidden).toEqual([6, 5]);
+      // Today's is pending
+      expect(pending.count).toBe(3);
+      expect(upcoming).toMatchObject({
+        count: 2,
+        total: -20,
+        nextDate: "2022-12-21",
+        isOpen: false,
+      });
+    });
+
+    test("come soonest first while it is open, a page at a time", () => {
+      const options = {
+        rows: withUpcoming,
+        openLine: "upcoming",
+        pageSize: 1,
+      };
+      expect(arrange(options)).toMatchObject({
+        ids: [6],
+        hidden: [5],
+        pending: { isOpen: false, page: 0 },
+        upcoming: { isOpen: true, page: 0, lastPage: 1 },
+      });
+      expect(arrange({ ...options, linePage: 1 })).toMatchObject({
+        ids: [5],
+        hidden: [6],
+        pending: { page: 0 },
+        upcoming: { page: 1 },
+      });
+    });
+
+    test("stay out of the table while pending is open", () => {
+      expect(
+        arrange({ rows: withUpcoming, openLine: "pending" }),
+      ).toMatchObject({ ids: [3, 1, 7], hidden: [6, 5] });
+    });
+
+    test("are pending once their day comes", () => {
+      const { hidden, pending, upcoming } = arrange({
+        rows: withUpcoming,
+        now: DateTime.fromISO("2022-12-21T00:01"),
+      });
+      expect(hidden).toEqual([5]);
+      expect(pending.count).toBe(4);
+      expect(upcoming.count).toBe(1);
+    });
+
+    test("are under Just added first, and in the table for a search or a total", () => {
+      expect(
+        arrange({ rows: withUpcoming, addedIds: [5] }),
+      ).toMatchObject({ ids: [5], hidden: [6], upcoming: { count: 1 } });
+      expect(
+        arrange({ rows: withUpcoming, isFiltered: true }),
+      ).toMatchObject({ hidden: [], upcoming: null });
+      expect(
+        arrange({ rows: withUpcoming, isSummarised: true }),
+      ).toMatchObject({ hidden: [], upcoming: null });
+    });
   });
 
   test("dates picked in the grid count like the server's", () => {

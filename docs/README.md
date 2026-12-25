@@ -41,6 +41,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 ## Plans
 
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app is being tried.
+- [Suggested transactions](plans/suggested-transactions.md): not started.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 
 ## Archive
