@@ -37,14 +37,12 @@ import {
   formatShares,
   formatSignedOwnCurrency,
 } from "./portfolioFormat";
+import PeriodRow from "./PeriodRow";
 import PriceChart from "./PriceChart";
 import { priceChange } from "./priceChart";
 import usePriceHistory from "./usePriceHistory";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { Stat } from "./PortfolioStats";
-
-// The line above the price chart, so the page doesn't move when it comes
-const SUMMARY_HEIGHT = 20;
 
 const longDate = (iso) =>
   iso ? DateTime.fromISO(iso).toLocaleString(DateTime.DATE_MED) : "—";
@@ -119,68 +117,88 @@ export function HoldingStats({ summary }) {
 
 /**
  * What a price's change is over: "today" (or "on Dec 24", when the market
- * hasn't opened since), "in the past month", or "since Dec 21, 2024" for a
- * security whose prices start later than the range
+ * hasn't opened since), "in the past month" ("from Nov 4 to Dec 4" for an
+ * earlier one), or "since Dec 21, 2024" for a security whose prices start
+ * later than the range
  */
-function changePeriod({ base, points }, range, date) {
-  if (range === "1D") {
-    const newest = points.at(-1).date;
-    return newest === date ? rangePhrase(range) : `on ${shortDate(newest)}`;
-  }
+function changePeriod({ base, points }, range, end, today) {
+  const newest = points.at(-1).date;
+  if (range === "1D")
+    return newest === today ? "today" : `on ${shortDate(newest)}`;
+  const start = rangeStart(range, end);
   const { days: late } = DateTime.fromISO(base.date).diff(
-    DateTime.fromISO(rangeStart(range, date)),
+    DateTime.fromISO(start),
     "days",
   );
   // The server's day can be one ahead of the page's
-  return late > 1 ? `since ${longDate(base.date)}` : rangePhrase(range);
+  const isLate = late > 1;
+  if (isLate && end === today) return `since ${longDate(base.date)}`;
+  return rangePhrase(range, isLate ? base.date : start, end, today);
 }
 
 /** The price now and its change over the range: "$44.81 +$0.25 (+0.56%) today" */
-function PriceSummary({ prices, range, date, currency }) {
+function PriceSummary({ prices, range, end, today, currency }) {
   const { price, change, percent } = priceChange(prices.base, prices.points);
   return (
-    <Typography variant="body2" role="group" aria-label="Change over the range" sx={{ color: "text.secondary" }}>
+    <Typography
+      variant="body2"
+      role="group"
+      aria-label="Change over the range"
+      sx={{ color: "text.secondary" }}
+    >
       <Box component="span" sx={{ fontWeight: "bold", color: "text.primary" }}>
         {formatOwnCurrency(price, currency)}
       </Box>{" "}
       <Box component="span" sx={{ color: getCurrencyColour(change) }}>
         {formatSignedOwnCurrency(change, currency)} ({formatPercent(percent)})
       </Box>{" "}
-      {changePeriod(prices, range, date)}
+      {changePeriod(prices, range, end, today)}
     </Typography>
   );
 }
 
-/** The security's price over `range`, from Yahoo as it is shown */
-function PriceBody({ summary, range, date, snapshot, height, ...chart }) {
+const Note = ({ children }) => (
+  <Typography variant="body2" sx={{ color: "text.secondary", mt: 2 }}>
+    {children}
+  </Typography>
+);
+
+/** The security's price over `range` up to `end`, from Yahoo as it is shown */
+function PriceBody({
+  summary,
+  range,
+  end,
+  today,
+  onEndChange,
+  snapshot,
+  height,
+  ...chart
+}) {
   const { prices, error } = usePriceHistory(
     summary.securityID,
     range,
+    end === today ? null : end,
     snapshot,
   );
+  const hasPrices = prices?.points.length > 1;
+  let body;
   if (error)
-    return (
+    body = (
       <Alert severity="info" sx={{ mt: 1 }}>
         {error.message} The Value chart still works, from the saved prices.
       </Alert>
     );
-  if (!prices) return <Box sx={{ height: height + SUMMARY_HEIGHT }} />;
-  if (prices.points.length < 2)
-    return (
-      <Typography variant="body2" sx={{ color: "text.secondary", mt: 2 }}>
-        {range === "1D" || range === "1W"
-          ? "No prices within the day for this one. Try a longer range."
+  else if (!prices) body = <Box sx={{ height }} />;
+  else if (!hasPrices)
+    body = (
+      <Note>
+        {range === "1D"
+          ? "Yahoo has no prices within this day (it keeps them for two years). Try a longer range."
           : "No prices in this range."}
-      </Typography>
+      </Note>
     );
-  return (
-    <>
-      <PriceSummary
-        prices={prices}
-        range={range}
-        date={date}
-        currency={summary.currency}
-      />
+  else
+    body = (
       <PriceChart
         base={prices.base}
         points={prices.points}
@@ -190,46 +208,92 @@ function PriceBody({ summary, range, date, snapshot, height, ...chart }) {
         height={height}
         {...chart}
       />
+    );
+  return (
+    <>
+      <PeriodRow
+        range={range}
+        end={end}
+        today={today}
+        onEndChange={onEndChange}
+        day={
+          range === "1D" && hasPrices
+            ? {
+                shown: prices.points.at(-1).date,
+                previous: prices.base.date,
+                next: prices.next,
+              }
+            : undefined
+        }
+      >
+        {hasPrices && (
+          <PriceSummary
+            prices={prices}
+            range={range}
+            end={end}
+            today={today}
+            currency={summary.currency}
+          />
+        )}
+      </PeriodRow>
+      {body}
     </>
   );
 }
 
 /** The holding's value and what was invested in it, once its history is here */
-function ValueBody({ summary, history, error, range, date, height, ...chart }) {
+function ValueBody({
+  summary,
+  history,
+  error,
+  range,
+  end,
+  today,
+  onEndChange,
+  height,
+  ...chart
+}) {
   if (error)
     return (
       <Alert severity="error">
         The holding's history couldn't be loaded: {error.message}
       </Alert>
     );
-  if (!history) return <Box sx={{ height }} />;
-  const points = inRange(
-    holdingPoints(history, summary.securityID),
-    range,
-    date,
-  );
-  if (points.length < 2)
-    return (
-      <Typography variant="body2" sx={{ color: "text.secondary", mt: 2 }}>
-        Not held in this range.
-      </Typography>
+  const held = history ? holdingPoints(history, summary.securityID) : [];
+  const points = inRange(held, range, end);
+  let body;
+  if (!history) body = <Box sx={{ height }} />;
+  else if (points.length < 2) body = <Note>Not held in this range.</Note>;
+  else
+    body = (
+      <HoldingChart
+        points={points}
+        securityID={summary.securityID}
+        currency={summary.currency}
+        height={height}
+        {...chart}
+      />
     );
   return (
-    <HoldingChart
-      points={points}
-      securityID={summary.securityID}
-      currency={summary.currency}
-      height={height}
-      {...chart}
-    />
+    <>
+      <PeriodRow
+        range={range}
+        end={end}
+        today={today}
+        onEndChange={onEndChange}
+        minDate={held[0]?.date}
+      />
+      {body}
+    </>
   );
 }
 
 /**
  * The holding's chart, Price or Value (the choice and the price's time range
  * are remembered): its heading, the switch between them and the time range
- * buttons, then the chart. `range` is the page's, for its value charts, and
- * `history` the holdings' (`useHoldingHistory`).
+ * buttons, the period shown (PeriodRow.jsx), then the chart. `range` is the
+ * page's, for its value charts, `chartEnd` the day the charts end on (null
+ * for `date`, today) and `history` the holdings' (`useHoldingHistory`).
  */
 export function HoldingChartSection({
   summary,
@@ -237,6 +301,8 @@ export function HoldingChartSection({
   error,
   range,
   onRangeChange,
+  chartEnd,
+  onEndChange,
   date,
   snapshot,
   activities,
@@ -258,7 +324,14 @@ export function HoldingChartSection({
   const priceRange = PRICE_RANGES.includes(savedPriceRange)
     ? savedPriceRange
     : DEFAULT_PRICE_RANGE;
-  const shared = { summary, date, height, activities, accountName };
+  const shared = {
+    summary,
+    today: date,
+    onEndChange,
+    height,
+    activities,
+    accountName,
+  };
   return (
     <Box sx={{ minWidth: 0 }}>
       <Stack
@@ -297,9 +370,21 @@ export function HoldingChartSection({
         )}
       </Stack>
       {showsPrice ? (
-        <PriceBody range={priceRange} snapshot={snapshot} {...shared} />
+        <PriceBody
+          range={priceRange}
+          end={chartEnd ?? date}
+          snapshot={snapshot}
+          {...shared}
+        />
       ) : (
-        <ValueBody range={range} history={history} error={error} {...shared} />
+        <ValueBody
+          range={range}
+          // All runs up to today, whatever period was shown before
+          end={range === "All" ? date : (chartEnd ?? date)}
+          history={history}
+          error={error}
+          {...shared}
+        />
       )}
     </Box>
   );

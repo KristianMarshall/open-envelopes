@@ -235,6 +235,47 @@ test("the value chart's range says what was gained, without the money put in", {
   await expect(gain).toHaveText(/^[+-]\$[\d.,]+ in the past month, with \$21\.75 in dividends$/);
 });
 
+test("the charts go back to the same range earlier, and to a day in the calendar", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/portfolio");
+  const period = page.getByRole("group", { name: "Period" });
+  const earlier = period.getByRole("button", { name: "Earlier" });
+  const later = period.getByRole("button", { name: "Later" });
+  const dates = period.getByRole("button", { name: /choose the last day/ });
+  const gain = page.getByRole("group", { name: "Gain over the range" });
+  // The past year reaches the first deposit, so there is nothing before it
+  await expect(earlier).toBeDisabled();
+  await page.getByRole("button", { name: "1W", exact: true }).click();
+  await expect(dates).toHaveText("Dec 13 – Dec 20");
+  await expect(later).toBeDisabled();
+  await earlier.click();
+  await earlier.click();
+  await expect(dates).toHaveText("Nov 29 – Dec 6");
+  await expect(gain).toHaveText(/^[+-]\$[\d.,]+ from Nov 29 to Dec 6$/);
+  // Another range keeps the day it ends on; everything has no other period
+  await page.getByRole("button", { name: "1M", exact: true }).click();
+  await expect(dates).toHaveText("Nov 6 – Dec 6");
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(period).toHaveCount(0);
+
+  // A holding opens on the same day, a Tuesday; the day before is Monday's,
+  // and the one before a Sunday's is Friday's
+  await page.getByRole("link", { name: "AAPL" }).first().click();
+  const change = page.getByRole("group", { name: "Change over the range" });
+  await expect(change).toHaveText("US$160.00 US$0.00 (0.00%) on Dec 6");
+  await earlier.click();
+  await expect(change).toHaveText(/on Dec 5$/);
+  await earlier.click();
+  await expect(change).toHaveText(/on Dec 2$/);
+  await later.click();
+  await expect(change).toHaveText(/on Dec 5$/);
+  await dates.click();
+  await page.getByRole("gridcell", { name: "11", exact: true }).click();
+  await expect(change).toHaveText(/on Dec 9$/);
+  await dates.click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(change).toHaveText(/today$/);
+});
+
 test("a holding's view: its figures over both accounts, its chart and its activities", { tag: "@portfolio" }, async ({ page }) => {
   await page.goto("/portfolio");
   await row(page, "XEQT.TO iShares Core Equity ETF Portfolio RRSP").getByRole("link", { name: "XEQT.TO" }).click();

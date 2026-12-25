@@ -42,24 +42,27 @@ const SESSION_MINUTES = 390; // 9:30 to 4
  * (the sample only buys), and within a day the price wanders from the close
  * before to the day's own.
  */
-export function samplePriceHistory({ snapshot, holdingHistory }, securityID, range) {
+export function samplePriceHistory({ snapshot, holdingHistory }, securityID, range, date) {
   const buys = snapshot.activities.filter(
     (row) => row.securityID === securityID && row.activityType === "buy",
   );
   const sharesOn = (date) =>
     buys.reduce((sum, row) => (row.activityDate <= date ? sum + row.activityQuantity : sum), 0);
-  const days = holdingHistory
+  const end = date ?? snapshot.date;
+  const all = holdingHistory
     .filter((point) => point[`value${securityID}`] && DateTime.fromISO(point.date).weekday <= 5)
     .map((point) => ({
       date: point.date,
       close: Math.round((point[`value${securityID}`] / sharesOn(point.date)) * 100) / 100,
     }));
-  const start = rangeStart(range, snapshot.date);
-  const baseIndex =
-    range === "1D" ? days.length - 2 : Math.max(days.findLastIndex((day) => day.date <= start), 0);
+  const days = all.filter((day) => day.date <= end);
+  const next = all[days.length]?.date ?? null;
+  if (!days.length) return { base: null, points: [], next };
+  const start = rangeStart(range, end);
+  const baseIndex = Math.max(range === "1D" ? days.length - 2 : days.findLastIndex((day) => day.date <= start), 0);
   const base = days[baseIndex];
   const interval = INTERVALS[range];
-  if (!interval) return { base, points: days.slice(baseIndex) };
+  if (!interval) return { base, points: days.slice(baseIndex), next };
 
   const bars = SESSION_MINUTES / interval;
   const points = days.slice(baseIndex + 1).flatMap(({ date, close }, index) => {
@@ -76,5 +79,5 @@ export function samplePriceHistory({ snapshot, holdingHistory }, securityID, ran
       };
     });
   });
-  return { base, points };
+  return { base, points, next };
 }

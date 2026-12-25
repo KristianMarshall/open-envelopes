@@ -170,7 +170,8 @@ const ROUTES = {
   "GET portfolio": () => portfolio.snapshot,
   "GET portfolio/holding-history": ({ account } = {}) =>
     account === undefined || account === null ? portfolio.holdingHistory : portfolio.accountHistories[account],
-  "GET portfolio/price-history": ({ security, range }) => samplePriceHistory(portfolio, Number(security), range),
+  "GET portfolio/price-history": ({ security, range, date }) =>
+    samplePriceHistory(portfolio, Number(security), range, date),
   "GET portfolio/balances": () => portfolio.balances,
   "GET portfolio/accounts": () => portfolio.accounts,
   // Nothing to fetch: the recording's prices run to today

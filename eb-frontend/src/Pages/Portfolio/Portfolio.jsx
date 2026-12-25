@@ -63,6 +63,7 @@ import {
   RangeButtons,
   ValueChart,
 } from "./PortfolioCharts";
+import PeriodRow from "./PeriodRow";
 import PortfolioStats, { RangeGain } from "./PortfolioStats";
 import {
   allocationSlices,
@@ -114,6 +115,10 @@ export default function Portfolio() {
   const range = VALUE_RANGES.includes(savedRange)
     ? savedRange
     : DEFAULT_RANGE;
+  // The day the charts' time range ends on, null for today
+  const [chartEnd, setChartEnd] = useState(null);
+  // All runs up to today, whatever period was shown before
+  const valueEnd = range === "All" ? date : (chartEnd ?? date);
   // The value chart: stacked areas (the total) or a line per account
   const [stacked, setStacked] = useSavedSetting(
     "portfolioChart",
@@ -209,7 +214,7 @@ export default function Portfolio() {
         })),
         history,
       };
-  const shownHistory = chart ? inRange(chart.history, range, date) : [];
+  const shownHistory = chart ? inRange(chart.history, range, valueEnd) : [];
   const hasHistory = shownHistory.some((point) =>
     chart.series.some((item) => point[item.key] != null),
   );
@@ -220,6 +225,10 @@ export default function Portfolio() {
       chart.series.map((item) => item.key),
       shownActivities,
     );
+  const gainedPhrase =
+    gained?.isWhole && valueEnd === date
+      ? "since you started"
+      : rangePhrase(range, shownHistory[0]?.date, valueEnd, date);
   const slices = isIncomplete ? null : allocationSlices(holdingRows);
 
   const openHolding = (securityID) =>
@@ -411,6 +420,8 @@ export default function Portfolio() {
             error={holdingHistoryError}
             range={range}
             onRangeChange={setRange}
+            chartEnd={chartEnd}
+            onEndChange={setChartEnd}
             date={date}
             snapshot={snapshot}
             activities={shownActivities}
@@ -507,9 +518,15 @@ export default function Portfolio() {
                   onChange={setRange}
                 />
               </Stack>
-              {gained && (
-                <RangeGain gained={gained} phrase={rangePhrase(range)} />
-              )}
+              <PeriodRow
+                range={range}
+                end={valueEnd}
+                today={date}
+                onEndChange={setChartEnd}
+                minDate={history[0]?.date}
+              >
+                {gained && <RangeGain gained={gained} phrase={gainedPhrase} />}
+              </PeriodRow>
               {byHolding && holdingHistoryError ? (
                 <Alert severity="error" sx={{ mt: 1 }}>
                   The holdings' history couldn't be loaded:{" "}

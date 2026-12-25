@@ -36,6 +36,10 @@
     - button "1Y" [pressed]
     - button "All"
   - group "Gain over the range": "-$57.09 since you started, with $21.75 in dividends and without the $9,000.00 you put in"
+  - group "Period":
+    - button "Earlier" [disabled]
+    - button "Dec 20, 2021 – Dec 20, choose the last day": Dec 20, 2021 – Dec 20
+    - button "Later" [disabled]
   - list:
     - listitem: RRSP
     - listitem: TFSA

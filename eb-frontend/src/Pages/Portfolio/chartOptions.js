@@ -2,6 +2,7 @@
 // holding's, the same in the value chart by holding as in the allocation
 // donut) and the time ranges of the value charts.
 import { DateTime } from "luxon";
+import { shortDate } from "../../utils/common";
 
 const ACCOUNT_COLOURS = ["#4292c6", "#41ab5d", "#ef8a3c", "#9e6ad3"];
 const HOLDING_COLOURS = [
@@ -45,8 +46,11 @@ export const DEFAULT_RANGE = "1Y";
 export const PRICE_RANGES = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y"];
 export const DEFAULT_PRICE_RANGE = "1D";
 
-/** "in the past month" */
-export const rangePhrase = (range) => RANGES[range].phrase;
+/** "in the past month", or "from Nov 4 to Dec 4" for one that ended earlier */
+export const rangePhrase = (range, start, end, today) =>
+  end === today
+    ? RANGES[range].phrase
+    : `from ${shortDate(start)} to ${shortDate(end)}`;
 
 /**
  * How a daily chart writes its dates: a day in the tooltip, and under the
@@ -77,8 +81,27 @@ export function rangeStart(range, date) {
   return span ? end.minus(span).toISODate() : null;
 }
 
-/** The points of `history` (`{ date }`) within `range` before `date` */
-export function inRange(history, range, date) {
-  const start = rangeStart(range, date);
-  return start ? history.filter((point) => point.date >= start) : history;
+/** The points of `history` (`{ date }`) in the `range` that ends on `end` */
+export function inRange(history, range, end) {
+  const start = rangeStart(range, end) ?? "";
+  return history.filter((point) => point.date >= start && point.date <= end);
+}
+
+/**
+ * The end of the same range one step earlier (`direction` -1) or later (1):
+ * a week for 1W, a weekday for 1D (the price chart knows the real trading
+ * days once it has them), and for YTD the whole year before or after. Not
+ * for All.
+ */
+export function stepEnd(range, end, direction) {
+  const from = DateTime.fromISO(end);
+  if (range === "YTD")
+    return from.plus({ years: direction }).endOf("year").toISODate();
+  if (range === "1D") {
+    let day = from.plus({ days: direction });
+    while (day.weekday > 5) day = day.plus({ days: direction });
+    return day.toISODate();
+  }
+  const { span } = RANGES[range];
+  return (direction < 0 ? from.minus(span) : from.plus(span)).toISODate();
 }
