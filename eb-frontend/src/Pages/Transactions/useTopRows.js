@@ -35,20 +35,38 @@ const sameIds = (a, b) =>
 /**
  * @param {object} apiRef - the grid's
  * @param {object} options
+ * @param {object[]} options.rows - the grid's rows as the page opens
  * @param {(row: object) => number} options.getRowId - a stable function
  * @param {number} options.pageSize - the rows a section shows at once
  * @param {boolean} options.hasChart - a chart of the table's rows is open
  */
-export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
-  const [lines, setLines] = useState({
-    added: null,
-    pending: null,
-    upcoming: null,
+export default function useTopRows(
+  apiRef,
+  { rows, getRowId, pageSize, hasChart },
+) {
+  // What the page opens with, so upcoming rows don't show for a moment first
+  const [initial] = useState(() => {
+    const { hidden, added, pending, upcoming } = arrangeTopRows(rows, {
+      getRowId,
+      addedIds: [],
+      openLine: null,
+      addedPage: 0,
+      linePage: 0,
+      pageSize,
+      isSummarised: false,
+      isFiltered: false,
+      now: DateTime.now(),
+    });
+    return {
+      lines: { added, pending, upcoming },
+      pinnedRows: { top: [], bottom: hidden },
+    };
   });
+  const [lines, setLines] = useState(initial.lines);
   // Read and changed by event handlers, between renders
   const stateRef = useRef({
     topIds: [],
-    hiddenIds: [],
+    hiddenIds: initial.pinnedRows.bottom.map(getRowId),
     isMoving: false,
     addedIds: [],
     openLine: null,
@@ -71,7 +89,8 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
       state.topIds = topIds;
       state.hiddenIds = hiddenIds;
       try {
-        // Not the `pinnedRows` prop: a delete must unpin its row at once
+        // Not by changing the `pinnedRows` prop: a delete must unpin its row
+        // at once
         api.unstable_setPinnedRows({
           top: topIds.map((id) => api.getRow(id)),
           bottom: hiddenIds.map((id) => api.getRow(id)),
@@ -132,10 +151,7 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
 
   useEffect(() => {
     optionsRef.current = { pageSize, hasChart };
-    // A tick later: in development React mounts everything twice, and the
-    // grid's second mount drops the rows that were pinned in the first
-    const timer = setTimeout(arrange, 0);
-    return () => clearTimeout(timer);
+    arrange();
   }, [arrange, pageSize, hasChart]);
 
   useEffect(() => {
@@ -189,6 +205,8 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
   return {
     rowsApiRef,
     lines,
+    /** The grid's `pinnedRows`, always the same: changes go to its API */
+    pinnedRows: initial.pinnedRows,
     getRowHeight,
     /** Shows a row just put in the table (`updateRows`) under Just added */
     add: (id) =>

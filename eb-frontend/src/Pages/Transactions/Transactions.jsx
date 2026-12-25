@@ -359,10 +359,13 @@ function TransactionsGrid() {
       },
     },
   );
+  const transactions = useRouteLoaderData(routeIds.transactionRows);
+  const [tableData] = useState(transactions || []);
   const chartOpen = hasChart && !isListView;
   // Rows just added, and pending or upcoming ones, are shown at the table's top.
   // Whatever finds or removes rows uses `rowsApiRef`, which knows them too
   const topRows = useTopRows(apiRef, {
+    rows: tableData,
     getRowId: getTransactionGridRowId,
     pageSize: isListView ? TOP_CARDS : TOP_ROWS,
     hasChart: chartOpen,
@@ -393,8 +396,6 @@ function TransactionsGrid() {
   // A paycheque asks whether to fill the envelopes
   const { offerFill, fillDialog } = useFillEnvelopes();
   const { accounts, categories, vendors } = lookups;
-  const transactions = useRouteLoaderData(routeIds.transactionRows);
-  const [tableData] = useState(transactions || []);
   const draggingFile = useFileDrop(
     importFile === null && dialogRow === undefined,
     setImportFile,
@@ -699,6 +700,7 @@ function TransactionsGrid() {
             disableRowSelectionOnClick
             {...listViewProps}
             {...assistantGridProps}
+            pinnedRows={topRows.pinnedRows}
             getRowHeight={topRows.getRowHeight}
             sx={{
               // Where the rows at the top end (a shadow takes no room from them)
