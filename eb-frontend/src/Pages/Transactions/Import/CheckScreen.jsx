@@ -160,12 +160,7 @@ export default function CheckScreen({
             <Item
               key={row.index}
               title={`${row.vendorName || row.memo}, ${formatMoney(row.amount)}`}
-              text={`Bank: ${dayText(row.date)}. Here: ${[
-                row.duplicate.transaction.transactionMemo,
-                categoryMap[row.duplicate.transaction.categoryID]?.categoryName,
-              ].find(
-                Boolean,
-              )}, ${dayText(row.duplicate.transaction.transactionDate)}.`}
+              text={maybeText(row, categoryMap)}
             >
               <Pill
                 selected={!row.included}
@@ -208,11 +203,11 @@ export default function CheckScreen({
             left out.
           </Typography>
         )}
-        {review.postedIDs.length > 0 && (
+        {review.posted.length > 0 && (
           <Typography variant="body2" sx={{ mt: 0.5 }}>
-            {review.postedIDs.length} pending here{" "}
-            {plural(review.postedIDs.length, "has", "have")} gone through, so{" "}
-            {plural(review.postedIDs.length, "it stops", "they stop")} being
+            {review.posted.length} pending here{" "}
+            {plural(review.posted.length, "has", "have")} gone through, so{" "}
+            {plural(review.posted.length, "it stops", "they stop")} being
             pending.
           </Typography>
         )}
@@ -292,6 +287,20 @@ export default function CheckScreen({
       )}
     </>
   );
+}
+
+// Where one that may be here already is, and its amount when that would change
+function maybeText({ date, amount, duplicate }, categoryMap) {
+  const { transactionMemo, categoryID, transactionDate, transactionAmt } =
+    duplicate.transaction;
+  const name = transactionMemo || categoryMap[categoryID]?.categoryName;
+  const isOther = transactionAmt !== amount;
+  const here = [
+    name,
+    ...(isOther ? [formatMoney(transactionAmt)] : []),
+    dayText(transactionDate),
+  ].join(", ");
+  return `Bank: ${dayText(date)}. Here: ${here}.${isOther ? ` It becomes ${formatMoney(amount)}.` : ""}`;
 }
 
 // What the account will be, and whether that is what the bank says

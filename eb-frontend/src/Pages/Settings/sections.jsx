@@ -91,7 +91,7 @@ export const SETTINGS_GROUPS = [
         title: "Display and updates",
         description: "Theme, row height and updates",
         Icon: Palette,
-        lazy: lazySection("DisplaySettings"),
+        lazy: lazySection("DisplaySettings", "displayLoader"),
       },
       {
         path: "backups",

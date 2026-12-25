@@ -152,6 +152,8 @@ const ROUTES = {
   "GET category/group": () => db.catGroup,
   "GET vendor": () => answers.vendorList(db),
   "GET settings/timeOptions": () => answers.timeOptionList(db),
+  // No suggested transactions: the tours are about the ones that are there
+  "GET suggestion": () => ({ daysAhead: 0, refusals: [] }),
   "GET dashboard": ({ endDate }) => answers.dashboard(db, endDate ?? today()),
   "GET transaction": () => answers.transactionList(db),
   "GET envelope-transfer": () => answers.categoryTransferList(db),

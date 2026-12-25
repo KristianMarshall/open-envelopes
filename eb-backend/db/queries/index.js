@@ -19,6 +19,7 @@ const passkeyTable = require("./Passkey.queries.js");
 const passkeyLinkTable = require("./PasskeyLink.queries.js");
 const setupProgress = require("./SetupProgress.queries.js");
 const backupDeviceTable = require("./BackupDevice.queries.js");
+const suggestions = require("./Suggestion.queries.js");
 
 module.exports = {
   transactionTable,
@@ -42,4 +43,5 @@ module.exports = {
   settings,
   setupProgress,
   backupDeviceTable,
+  suggestions,
 };

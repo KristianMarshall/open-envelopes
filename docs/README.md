@@ -34,6 +34,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Row highlighting in the grids](features/row-highlighting.md)
 - [Privacy mode](features/privacy-mode.md)
 - [Import transactions from a CSV file](features/csv-import.md)
+- [Suggested transactions](features/suggested-transactions.md)
 - [Web search for the budget assistant](features/assistant-web-search.md)
 - [Starter budget and getting started](features/starter-budget.md), [optional next steps](features/getting-started-next-steps.md)
 - Self-hosting: [remote access with Tailscale Funnel](features/remote-access-tailscale.md), [prebuilt images and a Docker-only install](features/prebuilt-images.md), [Docker health checks](features/health-checks.md), [a new version on refresh and Update now](features/update-now-and-reload.md), [backups on the household's devices and restore in the app](features/device-backups.md), [one compose file for the dev and prod stacks](features/compose-files.md), [a clear message when the server can't be reached](features/server-unreachable.md)
@@ -41,7 +42,6 @@ Where things are. For what is being worked on, see [status.md](status.md).
 ## Plans
 
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app is being tried.
-- [Suggested transactions](plans/suggested-transactions.md): not started.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 
 ## Archive

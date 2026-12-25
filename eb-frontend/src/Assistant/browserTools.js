@@ -145,8 +145,10 @@ const readScreen = (page) => {
   if (!open) return describeScreen(page, null);
   const { name, apiRef } = open;
   const columns = gridVisibleColumnDefinitionsSelector(apiRef);
-  // Rows held at the top (Transactions: just added, pending) come before the page's
-  const top = apiRef.current.state.rows.additionalRowGroups?.pinnedRows?.top ?? [];
+  // Rows held at the top (Transactions: just added, pending) come before the
+  // page's; a suggested one isn't a transaction yet
+  const pinned = apiRef.current.state.rows.additionalRowGroups?.pinnedRows?.top ?? [];
+  const top = pinned.filter(({ id }) => !apiRef.current.getRow(id)?.suggestion);
   const paged = gridPaginatedVisibleSortedGridRowEntriesSelector(apiRef);
   const rows = [...top, ...paged].map(({ id }) => {
     const row = apiRef.current.getRow(id);

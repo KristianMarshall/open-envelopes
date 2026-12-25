@@ -1,22 +1,40 @@
 import { use } from "react";
-import { CheckCircleOutlined } from "@mui/icons-material";
+import { Check, CheckCircleOutlined, Close } from "@mui/icons-material";
 import { Box, Chip, IconButton, Typography } from "@mui/material";
 import { useLoaderData } from "react-router";
 import { LIST_VIEW_CARD_PADDING } from "../../Hooks/useListView";
 import { formatMoney, getCurrencyColour } from "../../utils/common";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
-import { ClearPendingContext } from "./clearPending";
+import { RowActionsContext } from "./rowActions";
 import { transactionCardText } from "./transactionCardText";
+
+function CardButton({ label, Icon, onClick }) {
+  return (
+    <IconButton
+      aria-label={label}
+      // A finger's size without making the card taller
+      sx={{ my: -1.5, mr: -1 }}
+      onClick={(event) => {
+        // Not a tap on the card, which opens it
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      <Icon />
+    </IconButton>
+  );
+}
 
 /**
  * A transaction in the grid's list view (phones): its title and the amount,
  * then its details (see transactionCardText). A pending one gets a
- * chip and a button that marks it cleared; the grid itself tints its row.
+ * chip and a button that marks it cleared; the grid itself tints its row. A
+ * suggested one says why it is there, with buttons to add it or leave it out.
  */
 export function TransactionCard({ row }) {
   // Re-renders when privacy mode flips: it shows amounts
   usePrivacyMode();
-  const clearPending = use(ClearPendingContext);
+  const actions = use(RowActionsContext);
   const maps = useLoaderData();
   const { title, details } = transactionCardText(row, maps);
 
@@ -65,18 +83,26 @@ export function TransactionCard({ row }) {
               color="warning"
               variant="outlined"
             />
-            <IconButton
-              aria-label="Mark cleared"
-              // A finger's size without making the card taller
-              sx={{ my: -1.5, mr: -1 }}
-              onClick={(event) => {
-                // Not a tap on the card, which opens it
-                event.stopPropagation();
-                clearPending(row);
-              }}
-            >
-              <CheckCircleOutlined />
-            </IconButton>
+            <CardButton
+              label="Mark cleared"
+              Icon={CheckCircleOutlined}
+              onClick={() => actions.clearPending(row)}
+            />
+          </>
+        )}
+        {row.suggestion && (
+          <>
+            <Chip label={`✨ ${row.suggestion.reason}`} size="small" />
+            <CardButton
+              label="Not this one"
+              Icon={Close}
+              onClick={() => actions.refuseSuggestion(row)}
+            />
+            <CardButton
+              label="Add it"
+              Icon={Check}
+              onClick={() => actions.acceptSuggestion(row)}
+            />
           </>
         )}
       </Box>

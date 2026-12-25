@@ -1401,6 +1401,20 @@ test("logging out takes a POST", { tag: "@login" }, async ({ request }) => {
 
 // Refusals only: an import inserts rows (the page tests are in
 // interactions.spec.js)
+test("suggested transactions: how far ahead is off to a month, and a refusal needs a key and a date", { tag: ["@transactions", "@settings"] }, async ({ request }) => {
+  expect(await getJson(request, "suggestion")).toEqual({ daysAhead: 0, refusals: [] });
+  const refusal = { suggestionKey: "v3:c4:a1:-", suggestionDate: "2023-01-05", suggestionName: "Internet" };
+  for (const response of [
+    await send(request, "PATCH", "suggestion", { daysAhead: 32 }),
+    await send(request, "PATCH", "suggestion", {}),
+    await send(request, "POST", "suggestion/refusal", { ...refusal, suggestionDate: "soon" }),
+    await send(request, "POST", "suggestion/refusal", { ...refusal, suggestionKey: undefined }),
+    await send(request, "DELETE", "suggestion/refusal", { suggestionKey: refusal.suggestionKey }),
+  ])
+    expect(response.status()).toBe(400);
+  expect(await getJson(request, "suggestion")).toEqual({ daysAhead: 0, refusals: [] });
+});
+
 test("importing refuses a bad row, too many rows and an account that isn't there", { tag: "@transactions" }, async ({ request }) => {
   const line = { transactionDate: "2022-12-01", transactionAmt: -5, categoryID: 5, transactionMemo: "Shop" };
   const post = (data) => send(request, "POST", "transaction/import", { accountID: 1, rows: [line], ...data });
