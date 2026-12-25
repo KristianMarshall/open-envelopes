@@ -16,7 +16,7 @@ const rows = [
   transaction(4, "2022-12-01"),
 ];
 const arrange = (options) => {
-  const { top, ...lines } = arrangeTopRows(options?.rows ?? rows, {
+  const { top, onOtherPages, ...lines } = arrangeTopRows(options?.rows ?? rows, {
     getRowId: (row) => row.gridRowID ?? row.transactionID,
     addedIds: [],
     pendingOpen: false,
@@ -28,7 +28,8 @@ const arrange = (options) => {
     now: DateTime.fromISO("2022-12-20T09:00"),
     ...options,
   });
-  return { ids: top.map((row) => row.transactionID), ...lines };
+  const idsOf = (some) => some.map((row) => row.transactionID);
+  return { ids: idsOf(top), others: idsOf(onOtherPages), ...lines };
 };
 
 describe("arrangeTopRows", () => {
@@ -70,6 +71,20 @@ describe("arrangeTopRows", () => {
     expect(added).toMatchObject({ page: 1, lastPage: 1, from: 3, to: 3 });
   });
 
+  test("an open section keeps the rows of its other pages out of the table", () => {
+    const pages = { addedIds: [4, 2], pageSize: 1 };
+    // Folded, pending ones are the table's
+    expect(arrange(pages).others).toEqual([2]);
+    expect(arrange({ ...pages, pendingOpen: true })).toMatchObject({
+      ids: [4, 3],
+      others: [2, 1],
+    });
+    // A search is answered by the table
+    expect(
+      arrange({ ...pages, pendingOpen: true, isFiltered: true }).others,
+    ).toEqual([]);
+  });
+
   test("a search closes the pending line and keeps what was just added", () => {
     expect(
       arrange({ addedIds: [2], pendingOpen: true, isFiltered: true }),
@@ -85,7 +100,7 @@ describe("arrangeTopRows", () => {
         pendingOpen: true,
         isSummarised: true,
       }),
-    ).toEqual({ ids: [-1], added: null, pending: null });
+    ).toEqual({ ids: [-1], others: [], added: null, pending: null });
   });
 
   test("dates picked in the grid count like the server's", () => {

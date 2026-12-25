@@ -9589,6 +9589,9 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
     return insertId;
   };
   test.afterEach(async ({ page }) => {
+    // Off the page first: a row deleted within milliseconds of a section
+    // folding can make MUI log "No row with id" (KNOWN_ISSUES.md)
+    await page.goto("about:blank");
     for (const row of await stored(page))
       if (made.includes(row.transactionID) || row.transactionMemo === "Top row")
         await page.request.delete("/api/transaction", { data: { id: row.transactionID } });
@@ -9731,20 +9734,42 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
     await expect(pendingLine(page)).toHaveText("1 pending · -$42.18 · oldest 1 day");
   });
 
-  test("more pending ones than fit have pages, and none is hidden", async ({ page }) => {
+  // Dated later than everything else, the ones on the section's second page
+  // used to sort in right below its first
+  test("more pending ones than fit have pages, and those on another page aren't in the table", async ({ page }) => {
     await open(page);
-    for (let day = 1; day <= 6; day++)
+    for (let day = 1; day <= 5; day++)
       await make(page, { transactionDate: `2022-12-0${day}`, transactionPending: 1 });
+    const future = await make(page, { transactionDate: "2023-01-15", transactionPending: 1, transactionMemo: "Not due yet" });
+    await expect(tableRow(page, future)).toBeVisible();
     await expect(pendingLine(page)).toContainText("7 pending");
     await pendingLine(page).click();
     await expect(page.getByText("1–5 of 7")).toBeVisible();
     await expect(topRows(page)).toHaveCount(5);
-    // The newest isn't on this page of the section, so it is in the table
-    await expect(tableRow(page, 31)).toBeVisible();
+    await expect(tableRow(page, 31)).toHaveCount(0);
+    await expect(tableRow(page, future)).toHaveCount(0);
+    await expect(page.locator('.MuiDataGrid-virtualScrollerRenderZone [role="row"]').first()).not.toHaveClass(/tint-warning/);
+
+    // An export still has them
+    const downloadEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    expect(fs.readFileSync(await (await downloadEvent).path(), "utf8")).toContain("Not due yet");
+
     await page.getByRole("button", { name: "Next pending" }).click();
     await expect(page.getByText("6–7 of 7")).toBeVisible();
     await expect(topRow(page, 31)).toBeVisible();
-    await expect(tableRow(page, 31)).toHaveCount(0);
+    await expect(topRow(page, future)).toBeVisible();
+
+    // Deleted elsewhere while on the other page
+    await page.getByRole("button", { name: "Previous pending" }).click();
+    await expect(page.getByText("1–5 of 7")).toBeVisible();
+    await expect(topRow(page, future)).toHaveCount(0);
+    await page.request.delete("/api/transaction", { data: { id: future } });
+    await expect(page.getByText("1–5 of 6")).toBeVisible();
+
+    // Folded, they are in their places again
+    await pendingLine(page).click();
+    await expect(tableRow(page, 31)).toBeVisible();
   });
 
   test("grouping the table puts the rows at the top back, so its groups are whole", async ({ page }) => {

@@ -1,6 +1,9 @@
 // The rows held at the top of the Transactions table: just added, and pending
 // while that line is open (topRows.js says which). They are MUI's pinned rows,
-// which stay in view whatever the page, sort or search is.
+// which stay in view whatever the page, sort or search is. The rows on a
+// section's other pages are pinned too, at the bottom, with no height
+// (`getRowHeight`), and TransactionRow.jsx doesn't render those: out of the
+// table, but still the grid's, so an export has them.
 //
 // MUI treats a pinned row as outside the table: `getAllRowIds` leaves it out
 // and `updateRows` ignores its deletion. `rowsApiRef` is the grid's `apiRef`
@@ -40,6 +43,7 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
   // Read and changed by event handlers, between renders
   const stateRef = useRef({
     topIds: [],
+    otherIds: [],
     isMoving: false,
     addedIds: [],
     pendingOpen: false,
@@ -48,21 +52,26 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
   });
   const optionsRef = useRef({ pageSize, hasChart });
 
-  // Makes `ids` the rows at the top. A row that leaves goes back among the
-  // table's own, where the sort places it.
-  const moveToTop = useCallback(
-    (ids) => {
+  // Makes `topIds` the rows at the top and `otherIds` those on the sections'
+  // other pages. A row that leaves both goes back among the table's own, where
+  // the sort places it.
+  const hold = useCallback(
+    (topIds, otherIds) => {
       const state = stateRef.current;
       const api = apiRef.current;
-      const leaving = state.topIds
-        .filter((id) => !ids.includes(id))
+      const leaving = [...state.topIds, ...state.otherIds]
+        .filter((id) => !topIds.includes(id) && !otherIds.includes(id))
         .map((id) => api.getRow(id))
         .filter(Boolean);
       state.isMoving = true;
+      state.topIds = topIds;
+      state.otherIds = otherIds;
       try {
         // Not the `pinnedRows` prop: a delete must unpin its row at once
-        api.unstable_setPinnedRows({ top: ids.map((id) => api.getRow(id)) });
-        state.topIds = ids;
+        api.unstable_setPinnedRows({
+          top: topIds.map((id) => api.getRow(id)),
+          bottom: otherIds.map((id) => api.getRow(id)),
+        });
         if (leaving.length > 0) api.updateRows(leaving);
       } finally {
         state.isMoving = false;
@@ -76,29 +85,30 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
       get current() {
         const api = apiRef.current;
         if (!api) return api;
-        const { topIds } = stateRef.current;
+        const { topIds, otherIds } = stateRef.current;
         return Object.assign(Object.create(api), {
-          getAllRowIds: () => [...topIds, ...api.getAllRowIds()],
+          getAllRowIds: () => [...topIds, ...otherIds, ...api.getAllRowIds()],
           updateRows: (updates) => {
             const deleted = updates
               .filter((update) => update._action === "delete")
               .map(getRowId);
-            const { topIds: current } = stateRef.current;
-            if (current.some((id) => deleted.includes(id)))
-              moveToTop(current.filter((id) => !deleted.includes(id)));
+            const { topIds: top, otherIds: others } = stateRef.current;
+            const stays = (id) => !deleted.includes(id);
+            if (![...top, ...others].every(stays))
+              hold(top.filter(stays), others.filter(stays));
             api.updateRows(updates);
           },
         });
       },
     }),
-    [apiRef, getRowId, moveToTop],
+    [apiRef, getRowId, hold],
   );
 
   const arrange = useCallback(() => {
     const api = rowsApiRef.current;
     if (!api?.state) return;
     const state = stateRef.current;
-    const { top, ...nextLines } = arrangeTopRows(
+    const { top, onOtherPages, ...nextLines } = arrangeTopRows(
       api.getAllRowIds().map((id) => api.getRow(id)),
       {
         getRowId,
@@ -109,10 +119,12 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
         now: DateTime.now(),
       },
     );
-    const ids = top.map(getRowId);
-    if (!sameIds(ids, state.topIds)) moveToTop(ids);
+    const topIds = top.map(getRowId);
+    const otherIds = onOtherPages.map(getRowId);
+    if (!sameIds(topIds, state.topIds) || !sameIds(otherIds, state.otherIds))
+      hold(topIds, otherIds);
     setLines(nextLines);
-  }, [apiRef, rowsApiRef, getRowId, moveToTop]);
+  }, [apiRef, rowsApiRef, getRowId, hold]);
 
   useEffect(() => {
     optionsRef.current = { pageSize, hasChart };
@@ -141,6 +153,12 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
     };
   }, [apiRef, arrange]);
 
+  // Stable, for the grid's prop of the same name (null: the usual height)
+  const getRowHeight = useCallback(
+    ({ id }) => (stateRef.current.otherIds.includes(id) ? 0 : null),
+    [],
+  );
+
   const change = (changes) => {
     Object.assign(stateRef.current, changes);
     arrange();
@@ -149,6 +167,7 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
   return {
     rowsApiRef,
     lines,
+    getRowHeight,
     /** Shows a row just put in the table (`updateRows`) under Just added */
     add: (id) =>
       change({ addedIds: [id, ...stateRef.current.addedIds], addedPage: 0 }),

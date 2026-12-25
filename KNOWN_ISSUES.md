@@ -46,6 +46,9 @@ edit cell's plain format is intended.
   back with its ID, and goes again on redo" (Settings > Vendors, the redo
   removing the row again), which then failed on the console error; it passed
   in the runs before and after. Not yet traced to a cause in our code.
+  Transactions does it in about 1 of 20 tries (2026-12-25) when another session
+  deletes a pending row within milliseconds of the pending line being folded;
+  React renders again and the table is right.
 - **Budget Config: a group another session restores shows at the end.** An
   undo in another tab brings a deleted group back under its old ID, and this
   tab's grid appends its heading after the last group until a reload (envelopes
