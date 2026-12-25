@@ -246,6 +246,11 @@ saved keeps the sign you type.
   Tap it to bring them to the top, oldest first, and tap the tick on one when it
   has cleared. They come a few at a time; the arrows beside the line show the
   others. It closes while you search, so the results have them all.
+- **Upcoming** is a pending transaction dated after today, such as next month's
+  rent. These wait behind a line of their own beside the pending one, so they
+  don't sit on top of everything: tap it to see them, soonest first. On its day
+  one becomes an ordinary pending transaction. A search finds them too. Your
+  envelopes' balances already count them.
 - **Split** (the row's menu) halves the amount and adds the other half as a
   new row just below, with "(split)" added to both memos. Both halves start
   in the same envelope; change one to the envelope it really belongs to. It
