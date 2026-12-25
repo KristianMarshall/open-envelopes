@@ -4,8 +4,10 @@
 // - Just added: rows added on this visit, newest first, until "Done"
 // - Pending: every other pending row, oldest first, while its line is open
 //
-// A row that isn't at the top is in its ordinary place in the table, so a
-// folded line or a section's other pages never hide one.
+// A folded line's rows are in their ordinary place in the table. An open
+// section holds all of its rows: those on its other pages are in neither place
+// until its arrows show them, or they would sort in right below the section
+// (pending ones with a later date than the rest) and read as more of it.
 import { DateTime } from "luxon";
 
 /** A pending transaction older than this (days) is highlighted */
@@ -42,8 +44,9 @@ const pageOf = (rows, page, size) => {
  * @param {boolean} options.isFiltered - the pending line closes: the table
  *   itself answers a search, pending rows included
  * @param {DateTime} options.now
- * @returns {{ top: object[], added: object|null, pending: object|null }} the
- *   rows at the top, and each section's line (null: nothing to say)
+ * @returns {{ top: object[], onOtherPages: object[], added: object|null,
+ *   pending: object|null }} the rows at the top, those on the sections' other
+ *   pages, and each section's line (null: nothing to say)
  */
 export function arrangeTopRows(
   rows,
@@ -63,7 +66,12 @@ export function arrangeTopRows(
   // An undone row is gone, and comes back here when it is redone
   const added = addedIds.map((id) => byId.get(id)).filter(Boolean);
   if (isSummarised)
-    return { top: added.filter(isUnsaved), added: null, pending: null };
+    return {
+      top: added.filter(isUnsaved),
+      onOtherPages: [],
+      added: null,
+      pending: null,
+    };
 
   const addedShown = pageOf(added, addedPage, pageSize);
   const isAdded = new Set(addedIds);
@@ -86,8 +94,15 @@ export function arrangeTopRows(
     from: first + 1,
     to: first + shown.length,
   });
+  const top = [...addedShown.rows, ...(isOpen ? pendingShown.rows : [])];
+  const held = [
+    // A search is answered by the table, so it finds these
+    ...(isFiltered ? [] : added),
+    ...(isOpen ? pending : []),
+  ];
   return {
-    top: [...addedShown.rows, ...(isOpen ? pendingShown.rows : [])],
+    top,
+    onOtherPages: held.filter((row) => !top.includes(row)),
     added: added.length > 0 ? line(addedShown, added.length) : null,
     pending:
       pending.length > 0 && !isFiltered

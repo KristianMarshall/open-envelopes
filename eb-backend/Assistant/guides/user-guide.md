@@ -244,7 +244,8 @@ saved keeps the sign you type.
   line above the table says how many there are, what they add up to and how old
   the oldest is, and is outlined in orange once one is more than two weeks old.
   Tap it to bring them to the top, oldest first, and tap the tick on one when it
-  has cleared. It closes while you search, so the results have them all.
+  has cleared. They come a few at a time; the arrows beside the line show the
+  others. It closes while you search, so the results have them all.
 - **Split** (the row's menu) halves the amount and adds the other half as a
   new row just below, with "(split)" added to both memos. Both halves start
   in the same envelope; change one to the envelope it really belongs to. It

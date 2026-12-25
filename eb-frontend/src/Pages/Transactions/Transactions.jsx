@@ -82,6 +82,7 @@ import { setAutoColumnVisibility } from "../../SavedLayouts/autoColumns";
 import { correctionText } from "./correctionText";
 import { ClearPendingContext } from "./clearPending";
 import TopRowsStrip from "./TopRowsStrip";
+import TransactionRow from "./TransactionRow";
 import useTopRows from "./useTopRows";
 import DropOverlay from "./Import/DropOverlay";
 import useFileDrop from "./Import/useFileDrop";
@@ -698,7 +699,12 @@ function TransactionsGrid() {
             disableRowSelectionOnClick
             {...listViewProps}
             {...assistantGridProps}
+            getRowHeight={topRows.getRowHeight}
             sx={{
+              // Where the rows at the top end (a shadow takes no room from them)
+              "& .MuiDataGrid-pinnedRows--top": {
+                boxShadow: (theme) => `0 3px 0 ${theme.palette.divider}`,
+              },
               // Its Mark cleared button shows without pointing at the row
               "& .tint-warning .MuiDataGrid-actionsCell": { opacity: 1 },
               '& .MuiDataGrid-cell[data-field="transactionMemo"].MuiDataGrid-cell--editing .MuiInputBase-input':
@@ -708,6 +714,7 @@ function TransactionsGrid() {
                 },
             }}
             slots={{
+              row: TransactionRow,
               toolbar: TransactionsToolbar,
               chartsPanel: GridChartsPanel,
             }}
