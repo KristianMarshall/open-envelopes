@@ -17,7 +17,7 @@
   - `findDuplicates.js`: same amount and day is left out; within five days is asked, unless the description is the same place (another visit).
   - `suggestEnvelopes.js`: the file's envelope, the newest past transaction of the vendor or place, money in to Available to Budget, then names and common words. `placeName.js` says what one place is.
   - `reviewImport.js`: what the last screen shows and the request's body. A place whose transactions are all left out stays in `toChoose` (`leftOut`), so the screen doesn't jump and an envelope brings it back. Balances leave out pending transactions, as the bank's and the Accounts panel do.
-- `EnvelopeMenu.jsx` is the search over every envelope, one for the whole screen. It lists them as `EnvelopeField` does (`Components/useEnvelopeOptions.jsx`). On a touch screen it opens at the top and doesn't take the focus, so the keyboard neither covers it nor opens by itself.
+- `EnvelopeMenu.jsx` is the search over every envelope, one for the whole screen. It lists them as `EnvelopeField` does (`Components/useEnvelopeOptions.jsx`). On a touch screen it opens at the top and doesn't take the focus, so the keyboard neither covers it nor opens by itself. Its Autocomplete is always open, so its `onClose` closes the menu only for Escape and a choice: MUI also calls it for a tap on the empty search.
 - Saving goes through `importTransactions` in `Undo/resources/transaction.js`, whose `import` step kind undoes it in one request and redoes it with the same IDs ("Undo and redo").
 
 ## On the server
