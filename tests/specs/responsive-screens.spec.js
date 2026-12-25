@@ -819,12 +819,59 @@ test("importing a CSV file", { tag: "@transactions" }, async ({ page }, testInfo
   await press(dialog.getByRole("button", { name: "PAPER AND PENS: more envelopes" }), device);
   await expect(page.getByRole("option", { name: /^Dining Out/ })).toBeVisible();
   await expectScreenshot(page, testInfo, "import-envelopes");
-  await page.keyboard.press("Escape");
+  // Tapping the empty search keeps the menu open, also once the keyboard takes
+  // the bottom of the screen, and the search finds an envelope to tap
+  const search = page.getByRole("combobox", { name: "Search envelopes" });
+  await press(search, device);
+  await expect(search).toBeFocused();
+  if (device.touch) await page.setViewportSize({ width: device.width, height: Math.round(device.height * 0.55) });
+  await press(search, device);
+  await page.keyboard.type("din");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await expect(search).toBeInViewport({ ratio: 1 });
+  const found = page.getByRole("option", { name: /^Dining Out/ });
+  await expect(found).toBeInViewport({ ratio: 1 });
+  await press(found, device);
+  await expect(search).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "PAPER AND PENS: Dining Out" })).toBeVisible();
+  await page.setViewportSize({ width: device.width, height: device.height });
   await press(dialog.getByRole("button", { name: "PAPER AND PENS: leave out" }), device);
   await press(dialog.getByRole("button", { name: "See every transaction" }), device);
   await dialog.getByRole("button", { name: "Hide the transactions" }).scrollIntoViewIfNeeded();
   await expectScreenshot(page, testInfo, "import-every-transaction");
 });
+
+// On a phone each picker's field takes a tap, and its list is still there and
+// tappable once the keyboard has taken the bottom of the screen
+for (const [name, tag, tab] of [
+  ["transactions", "@transactions"],
+  ["envelope-transfer", "@envelope-transfer"],
+  ["net-worth", "@net-worth"],
+  ["portfolio", "@portfolio", /^Activity/],
+]) {
+  test(`pickers with the keyboard open: ${name}`, { tag }, async ({ page }, testInfo) => {
+    const device = deviceOf(testInfo);
+    test.skip(device.width >= LIST_VIEW_BELOW, "wider screens edit in the table");
+    await openPage(page, pageDef(name));
+    if (tab) await press(page.getByRole("tab", { name: tab }), device);
+    await press(page.getByRole("button", { name: /^add/i }).first(), device);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const pickers = dialog.locator("input[role=combobox]");
+    await expect(pickers.first()).toBeVisible();
+    for (const picker of await pickers.all()) {
+      await press(picker, device);
+      await page.setViewportSize({ width: device.width, height: Math.round(device.height * 0.55) });
+      await expect(picker).toBeFocused();
+      const option = page.getByRole("option").first();
+      await expect(option).toBeInViewport();
+      await press(option, device);
+      await expect(page.getByRole("listbox")).toBeHidden();
+      await expect(picker).not.toHaveValue("");
+      await page.setViewportSize({ width: device.width, height: device.height });
+    }
+  });
+}
 
 test("portfolio activity row in edit mode", { tag: "@portfolio" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);

@@ -59,7 +59,11 @@ export default function EnvelopeMenu({
         // The search starts empty, not with the envelope picked already
         renderValue={() => null}
         onChange={(_event, option) => onPick(option.categoryID)}
-        onClose={(_event, reason) => reason !== "blur" && onClose()}
+        // Also called for a tap on the empty search ("toggleInput") and when it
+        // loses the focus ("blur"), which mustn't close the menu
+        onClose={(_event, reason) =>
+          ["escape", "selectOption"].includes(reason) && onClose()
+        }
         noOptionsText="No envelope has that name"
         slots={{ popper: ListBelow }}
         slotProps={{
