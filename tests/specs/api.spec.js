@@ -1160,6 +1160,11 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     const month = await (await history("security=1&range=1M")).json();
     expect(month.points.at(-1)).toEqual({ date: "2022-12-20", close: 160 });
 
+    const past = await (await history("security=1&range=1D&date=2022-12-04")).json();
+    expect(past.points.at(-1).date).toBe("2022-12-02");
+    expect(past.next).toBe("2022-12-05");
+
+    await expectRefused(await history("security=1&range=1D&date=2022-13-01"), /valid date/, "bad date");
     await expectRefused(await history("security=1&range=2D"), /Invalid time range/, "range");
     await expectRefused(await history("security=1"), /Invalid time range/, "no range");
     await expectRefused(await history("security=abc&range=1D"), /Invalid security ID/, "bad security");

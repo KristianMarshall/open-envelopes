@@ -72,12 +72,12 @@ export default function PortfolioStats({ totals }) {
 /**
  * The line above the value chart: "+$432.10 in the past month, with $12.50 in
  * dividends and without the $500.00 you put in". `gained` is `rangeGain`'s
- * answer and `phrase` the range's words.
+ * answer and `phrase` what it is over.
  */
 export function RangeGain({ gained, phrase }) {
   // Re-renders when privacy mode flips: it shows amounts
   usePrivacyMode();
-  const { gain, added, dividends, isWhole } = gained;
+  const { gain, added, dividends } = gained;
   const notes = [
     dividends !== 0 && `with ${formatCad(dividends)} in dividends`,
     added !== 0 &&
@@ -88,7 +88,7 @@ export function RangeGain({ gained, phrase }) {
       variant="body2"
       role="group"
       aria-label="Gain over the range"
-      sx={{ color: "text.secondary", mt: 0.5 }}
+      sx={{ color: "text.secondary" }}
     >
       <Box
         component="span"
@@ -96,7 +96,7 @@ export function RangeGain({ gained, phrase }) {
       >
         {formatSignedCad(gain)}
       </Box>{" "}
-      {[isWhole ? "since you started" : phrase, notes.join(" and ")]
+      {[phrase, notes.join(" and ")]
         .filter(Boolean)
         .join(", ")}
     </Typography>

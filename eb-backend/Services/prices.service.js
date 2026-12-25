@@ -214,12 +214,20 @@ const DAYS_BEFORE_START = 10;
 // The same chart asked for again within this time isn't fetched again
 const PRICE_HISTORY_MS = 60 * 1000;
 
+// How far back Yahoo has prices within the day: every few minutes for 60 days,
+// every hour for 730 (a few days less here, for the hours' sake)
+const MINUTES_KEPT_DAYS = 58;
+const HOURS_KEPT_DAYS = 725;
+
 const isPriceRange = (range) => Object.hasOwn(PRICE_RANGES, range);
 
-/** Yahoo's prices every `interval` minutes from `start` on: `{ at, date, close }`. */
-async function yahooIntraday(symbol, start, interval) {
+const dayAfter = (date) => DateTime.fromISO(date).plus({ days: 1 }).toISODate();
+
+/** Yahoo's prices every `interval` minutes from `start` to `end`: `{ at, date, close }`. */
+async function yahooIntraday(symbol, start, end, interval) {
   const chart = await yahoo().chart(symbol, {
     period1: start,
+    period2: dayAfter(end),
     interval: `${interval}m`,
     includePrePost: false,
   });
@@ -234,11 +242,11 @@ async function yahooIntraday(symbol, start, interval) {
 }
 
 /** The mock's: each weekday from 9:30 to 4, a dollar up and down around the price. */
-function mockIntraday(symbol, start, interval, end) {
+function mockIntraday(symbol, start, end, interval) {
   const { quotes } = mockHistory(symbol, start, end);
   return quotes.flatMap(([date, close]) => {
     const open = DateTime.fromISO(`${date}T09:30`, { zone: MARKET_ZONE });
-    return Array.from({ length: 390 / interval }, (_, bar) => ({
+    return Array.from({ length: Math.ceil(390 / interval) }, (_, bar) => ({
       at: open.plus({ minutes: bar * interval }).toJSDate().toISOString(),
       date,
       close: Math.round((close + Math.sin(bar / 4)) * 100) / 100,
@@ -246,46 +254,66 @@ function mockIntraday(symbol, start, interval, end) {
   });
 }
 
+/**
+ * The minutes between a range's prices, given the day they start on: hourly
+ * once Yahoo no longer has them closer together, then null (a close a day).
+ */
+function intervalFor(range, start, now) {
+  const { interval } = PRICE_RANGES[range];
+  if (!interval) return null;
+  const { days } = now.diff(DateTime.fromISO(start), "days");
+  if (days <= MINUTES_KEPT_DAYS) return interval;
+  return days <= HOURS_KEPT_DAYS ? 60 : null;
+}
+
 /** `priceHistory` without its cache. */
-async function fetchPriceHistory(symbol, range, currency) {
-  const { interval, span } = PRICE_RANGES[range];
+async function fetchPriceHistory(symbol, range, currency, date) {
   const now = DateTime.now().setZone(MARKET_ZONE);
   const today = now.toISODate();
+  const isPast = date !== null && date < today;
+  const end = isPast ? DateTime.fromISO(date) : now;
+  const { span } = PRICE_RANGES[range];
   // YTD counts from the last close of the year before; 1D is worked out
   // below, from the newest day with a price
-  const start = span ? now.minus(span) : now.startOf("year").minus({ days: 1 });
-  const fetchFrom = (range === "1D" ? now : start)
-    .minus({ days: DAYS_BEFORE_START })
-    .toISODate();
+  const start = span ? end.minus(span) : end.startOf("year").minus({ days: 1 });
+  const isDay = range === "1D";
+  const fetchFrom = (isDay ? end : start).minus({ days: DAYS_BEFORE_START });
+  // A past day also needs the trading day after it, for the page's arrow
+  const fetchTo = isDay && isPast ? end.plus({ days: DAYS_BEFORE_START }) : end;
+  const source = isMock() ? mockHistory : yahooHistory;
+  const { quotes } = await source(
+    symbol,
+    fetchFrom.toISODate(),
+    fetchTo > now ? today : fetchTo.toISODate(),
+    currency
+  );
 
-  const [{ quotes }, bars] = await Promise.all([
-    isMock()
-      ? mockHistory(symbol, fetchFrom, today)
-      : yahooHistory(symbol, fetchFrom, today, currency),
-    !interval
-      ? []
-      : isMock()
-        ? mockIntraday(symbol, fetchFrom, interval, today)
-        : yahooIntraday(symbol, fetchFrom, interval),
-  ]);
-  if (!quotes.length) return { base: null, points: [] };
-
-  const days = quotes.map(([date, close]) => ({ date, close }));
+  const all = quotes.map(([day, close]) => ({ date: day, close }));
+  const days = all.filter((day) => day.date <= end.toISODate());
+  const next = all[days.length]?.date ?? null;
+  if (!days.length) return { base: null, points: [], next };
   const newest = days.at(-1);
-  const baseIndex =
-    range === "1D"
+  // A security listed since the start has no close before it: its first, then
+  const baseIndex = Math.max(
+    isDay
       ? days.length - 2
-      : days.findLastIndex((day) => day.date <= start.toISODate());
-  // A security listed since the start has none: its first close, then
-  const base = days[Math.max(baseIndex, 0)];
-  if (!interval) return { base, points: days.slice(Math.max(baseIndex, 0)) };
+      : days.findLastIndex((day) => day.date <= start.toISODate()),
+    0
+  );
+  const base = days[baseIndex];
+  const interval = intervalFor(range, base.date, now);
+  // Two closes aren't a day's chart
+  if (!interval)
+    return { base, points: isDay ? [] : days.slice(baseIndex), next };
 
+  const intraday = isMock() ? mockIntraday : yahooIntraday;
+  const bars = await intraday(symbol, base.date, newest.date, interval);
   const points = bars.filter(
     (bar) => bar.date > base.date && bar.date <= newest.date
   );
   // The day's own close (so far) can differ a little from its last bar
   if (points.at(-1)?.date === newest.date) points.at(-1).close = newest.close;
-  return { base, points };
+  return { base, points, next };
 }
 
 const priceHistories = new Map();
@@ -295,17 +323,20 @@ const priceHistories = new Map();
  * currency and as Yahoo adjusts them for splits (so a split isn't a drop).
  *
  * @param {string} range - One of PRICE_RANGES (see isPriceRange).
+ * @param {string|null} [date] - The day the range ends on, null for now.
  * @returns {Promise<{base: {date, close}|null, points: Array<{at?: string,
- *   date: string, close: number}>}>} `base` is the close the range's change
- *   counts from; `at` is the time of a price within the day.
+ *   date: string, close: number}>, next: string|null}>} `base` is the close
+ *   the range's change counts from; `at` is the time of a price within the
+ *   day; `next` is the trading day after a past 1D's.
  */
-async function priceHistory(symbol, range, currency) {
+async function priceHistory(symbol, range, currency, date = null) {
   if (!isSupported(symbol)) throw new ApiError(400, "Invalid price symbol.");
-  const key = `${symbol}:${range}`;
+  for (const [key, { fetchedAt }] of priceHistories)
+    if (Date.now() - fetchedAt >= PRICE_HISTORY_MS) priceHistories.delete(key);
+  const key = `${symbol}:${range}:${date}`;
   const saved = priceHistories.get(key);
-  if (saved && Date.now() - saved.fetchedAt < PRICE_HISTORY_MS)
-    return saved.answer;
-  const answer = fetchPriceHistory(symbol, range, currency);
+  if (saved) return saved.answer;
+  const answer = fetchPriceHistory(symbol, range, currency, date);
   priceHistories.set(key, { answer, fetchedAt: Date.now() });
   // A failure isn't kept, so the next try asks Yahoo again
   answer.catch(() => priceHistories.delete(key));

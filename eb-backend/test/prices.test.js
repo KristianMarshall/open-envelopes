@@ -101,6 +101,27 @@ test("a price chart's points and the close its change counts from", async (t) =>
   const split = await priceHistory("SPLT.TO", "1M", "CAD");
   assert.ok(split.points.every((point) => point.close === 80));
 
+  // A range that ended in the past: a Sunday's day is the Friday before, with
+  // the trading days on either side of it
+  const past = await priceHistory("XEQT.TO", "1D", "CAD", "2022-12-04");
+  assert.equal(past.base.date, "2022-12-01");
+  assert.ok(past.points.every((point) => point.date === "2022-12-02"));
+  assert.equal(past.points.length, 78);
+  assert.equal(past.next, "2022-12-05");
+  const pastWeek = await priceHistory("XEQT.TO", "1W", "CAD", "2022-12-09");
+  assert.equal(pastWeek.base.date, "2022-12-02");
+  assert.equal(pastWeek.points.at(-1).date, "2022-12-09");
+
+  // Yahoo keeps minutes for two months and hours for two years; then a week
+  // is a close a day, and a day has no chart
+  const hours = await priceHistory("XEQT.TO", "1D", "CAD", "2022-06-15");
+  assert.equal(hours.points.length, 7);
+  const closes = await priceHistory("XEQT.TO", "1W", "CAD", "2020-06-15");
+  assert.deepEqual(closes.points[0], closes.base);
+  assert.equal(closes.points.length, 6);
+  const none = await priceHistory("XEQT.TO", "1D", "CAD", "2020-06-15");
+  assert.deepEqual(none.points, []);
+
   assert.equal(isPriceRange("5Y"), true);
   assert.equal(isPriceRange("toString"), false);
 });

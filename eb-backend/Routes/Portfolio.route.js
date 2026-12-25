@@ -72,14 +72,18 @@ router.get(
   })
 );
 
-// One security's prices over a time range (`1D` to `5Y`), for its price chart,
-// straight from the price source: nothing is saved
+// One security's prices over a time range (`1D` to `5Y`) up to now, or to
+// `date`, for its price chart, straight from the price source: nothing is saved
 router.get(
   "/portfolio/price-history",
   asyncHandler(async (req, res) => {
     const { range } = req.query;
     const securityID = parseId(req.query.security, "Invalid security ID.");
     if (!isPriceRange(range)) throw new ApiError(400, "Invalid time range.");
+    const date =
+      req.query.date === undefined
+        ? null
+        : parseISODate(req.query.date, "Enter a valid date.");
     const security = await portfolio.readSecurity(securityID);
     if (!security) throw new ApiError(404, "Security not found.");
     try {
@@ -87,7 +91,8 @@ router.get(
         await priceHistory(
           security.securitySymbol,
           range,
-          security.securityCurrency
+          security.securityCurrency,
+          date
         )
       );
     } catch (error) {

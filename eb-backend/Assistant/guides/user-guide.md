@@ -431,7 +431,10 @@ for you to check and save.
 week, 1, 3 or 6 months, the year so far, a year or everything. The line above
 it says what you gained over that time, dividends included, without the money
 you put in or took out. Drag across the chart to see the change over any
-span, which does count that money. **By holding** shows each holding instead
+span, which does count that money. To look further back, use the arrows beside
+the dates: they show the same range just before or after (the week before,
+the month before). Or choose the dates to pick the day it ends on in a
+calendar, where **Today** comes back. **By holding** shows each holding instead
 (the six largest, the rest as Other, and cash), in its colour from the
 allocation chart.
 
@@ -450,8 +453,10 @@ holdings. The chart has two sides:
 - **Value** is what your shares are worth against what you put into them,
   green while it's up and red while it's down.
 
-Both have a mark on each buy and sale (hover one to see the trade), and
-dragging across either shows the change over that span.
+Both have a mark on each buy and sale (hover one to see the trade), dragging
+across either shows the change over that span, and the arrows and calendar go
+back in time as on the value chart. Prices within a day go back two years,
+every five minutes for the last two months and hourly before that.
 Holdings you've sold all of are listed under **Sold**, with their realized
 gain and dividends.
 
