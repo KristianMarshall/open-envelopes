@@ -163,6 +163,15 @@ function readSecurities() {
   return querySql("SELECT * FROM security ORDER BY securitySymbol;");
 }
 
+/** One security, or undefined for an ID that doesn't exist. */
+async function readSecurity(securityID) {
+  const [security] = await querySql(
+    "SELECT * FROM security WHERE securityID = ?;",
+    [securityID]
+  );
+  return security;
+}
+
 /** The splits Yahoo listed up to `date`, with their security's symbol. */
 function readSplits(date) {
   return querySql(
@@ -1103,6 +1112,7 @@ async function balances(date) {
 module.exports = {
   readAccounts,
   readSecurities,
+  readSecurity,
   readActivities,
   loadMarketData,
   saveAccount,

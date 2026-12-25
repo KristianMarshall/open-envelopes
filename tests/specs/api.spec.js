@@ -1152,6 +1152,20 @@ test.describe("portfolio", { tag: "@portfolio" }, () => {
     expect(unknown.status()).toBe(404);
   });
 
+  test("a security's price chart, by its time range", async ({ request }) => {
+    const history = (query) => send(request, "GET", `portfolio/price-history?${query}`);
+    const day = await (await history("security=1&range=1D")).json();
+    expect(day.base).toEqual({ date: "2022-12-19", close: 160 });
+    expect(day.points[0]).toEqual({ at: "2022-12-20T14:30:00.000Z", date: "2022-12-20", close: 160 });
+    const month = await (await history("security=1&range=1M")).json();
+    expect(month.points.at(-1)).toEqual({ date: "2022-12-20", close: 160 });
+
+    await expectRefused(await history("security=1&range=2D"), /Invalid time range/, "range");
+    await expectRefused(await history("security=1"), /Invalid time range/, "no range");
+    await expectRefused(await history("security=abc&range=1D"), /Invalid security ID/, "bad security");
+    expect((await history("security=999&range=1D")).status()).toBe(404);
+  });
+
   test("activity writes need today's local date", async ({ request }) => {
     for (const method of ["POST", "PATCH", "DELETE"]) {
       for (const value of [undefined, "2022-12-25", "tomorrow"]) {

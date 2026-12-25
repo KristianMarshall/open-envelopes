@@ -8,7 +8,7 @@
 // an Add split that fills one in on the Activity tab. `?holding=<securityID>`
 // shows one holding instead of the charts and tabs (`HoldingView.jsx`): its
 // figures, its chart and its activities. The value chart is by account or by
-// holding; each holding's history is fetched only when shown
+// holding, with what the portfolio gained over its time range above it; each holding's history is fetched only when shown
 // (`useHoldingHistory`).
 import { useEffect, useState } from "react";
 import {
@@ -50,10 +50,11 @@ import {
   CASH_COLOUR,
   DEFAULT_RANGE,
   OTHER_COLOUR,
-  RANGES,
+  VALUE_RANGES,
   accountColour,
   holdingColour,
   inRange,
+  rangePhrase,
 } from "./chartOptions";
 import { HoldingChartSection, HoldingStats, HoldingTitle } from "./HoldingView";
 import HoldingsGrid from "./HoldingsGrid";
@@ -62,7 +63,7 @@ import {
   RangeButtons,
   ValueChart,
 } from "./PortfolioCharts";
-import PortfolioStats from "./PortfolioStats";
+import PortfolioStats, { RangeGain } from "./PortfolioStats";
 import {
   allocationSlices,
   holdingRowsOf,
@@ -70,6 +71,7 @@ import {
   holdingSeries,
   holdingSummary,
   incompleteReasons,
+  rangeGain,
   splitHintText,
   splitRowOf,
   sumOrNull,
@@ -109,7 +111,7 @@ export default function Portfolio() {
     DEFAULT_RANGE,
   );
   // A range saved by an older version may no longer be offered
-  const range = RANGES.some((option) => option.value === savedRange)
+  const range = VALUE_RANGES.includes(savedRange)
     ? savedRange
     : DEFAULT_RANGE;
   // The value chart: stacked areas (the total) or a line per account
@@ -211,6 +213,13 @@ export default function Portfolio() {
   const hasHistory = shownHistory.some((point) =>
     chart.series.some((item) => point[item.key] != null),
   );
+  const gained =
+    chart &&
+    rangeGain(
+      shownHistory,
+      chart.series.map((item) => item.key),
+      shownActivities,
+    );
   const slices = isIncomplete ? null : allocationSlices(holdingRows);
 
   const openHolding = (securityID) =>
@@ -403,6 +412,7 @@ export default function Portfolio() {
             range={range}
             onRangeChange={setRange}
             date={date}
+            snapshot={snapshot}
             activities={shownActivities}
             accountName={accountName}
           />
@@ -439,7 +449,10 @@ export default function Portfolio() {
             }}
           >
             <Box data-tour="portfolio-chart" sx={{ minWidth: 0 }}>
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}
+              >
                 <Typography
                   variant="subtitle1"
                   sx={{ fontWeight: "bold", mr: "auto" }}
@@ -488,8 +501,15 @@ export default function Portfolio() {
                     </ToggleButton>
                   </Tooltip>
                 </ToggleButtonGroup>
-                <RangeButtons range={range} onChange={setRange} />
+                <RangeButtons
+                  ranges={VALUE_RANGES}
+                  range={range}
+                  onChange={setRange}
+                />
               </Stack>
+              {gained && (
+                <RangeGain gained={gained} phrase={rangePhrase(range)} />
+              )}
               {byHolding && holdingHistoryError ? (
                 <Alert severity="error" sx={{ mt: 1 }}>
                   The holdings' history couldn't be loaded:{" "}

@@ -225,6 +225,16 @@ test("portfolio value chart: lines or stacked, and dragging shows the change", {
   await expect(change).toHaveCount(0);
 });
 
+test("the value chart's range says what was gained, without the money put in", { tag: "@portfolio" }, async ({ page }) => {
+  await page.goto("/portfolio");
+  const gain = page.getByRole("group", { name: "Gain over the range" });
+  // Everything since the first of the $6,000 and $3,000 deposits: the total
+  // gain (-$78.84) and the dividend
+  await expect(gain).toHaveText("-$57.09 since you started, with $21.75 in dividends and without the $9,000.00 you put in");
+  await page.getByRole("button", { name: "1M", exact: true }).click();
+  await expect(gain).toHaveText(/^[+-]\$[\d.,]+ in the past month, with \$21\.75 in dividends$/);
+});
+
 test("a holding's view: its figures over both accounts, its chart and its activities", { tag: "@portfolio" }, async ({ page }) => {
   await page.goto("/portfolio");
   await row(page, "XEQT.TO iShares Core Equity ETF Portfolio RRSP").getByRole("link", { name: "XEQT.TO" }).click();
@@ -241,6 +251,18 @@ test("a holding's view: its figures over both accounts, its chart and its activi
   await expect(figure(page, "Dividends")).toContainText("$21.75");
   await expect(figure(page, "Total return")).toContainText("+$108.10");
   await expect(figure(page, "Held since")).toContainText(/Sep\.? 7, 2022/);
+  await expect(page.locator(".MuiChartsSurface-root")).toBeVisible();
+
+  // Its chart: today's price, then a longer range, then the holding's value
+  const change = page.getByRole("group", { name: "Change over the range" });
+  await expect(change).toHaveText("$160.00 $0.00 (0.00%) today");
+  const ranges = page.getByRole("group", { name: "Time range" }).getByRole("button");
+  await expect(ranges).toHaveText(["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y"]);
+  await page.getByRole("button", { name: "1M", exact: true }).click();
+  await expect(change).toHaveText("$160.00 $0.00 (0.00%) in the past month");
+  await page.getByRole("button", { name: "Value", exact: true }).click();
+  await expect(change).toHaveCount(0);
+  await expect(ranges).toHaveText(["1W", "1M", "3M", "6M", "YTD", "1Y", "All"]);
   await expect(page.locator(".MuiChartsSurface-root")).toBeVisible();
 
   // Its activities only: the two buys and the dividend

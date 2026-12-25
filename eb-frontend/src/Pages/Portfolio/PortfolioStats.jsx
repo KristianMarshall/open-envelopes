@@ -68,3 +68,37 @@ export default function PortfolioStats({ totals }) {
     </>
   );
 }
+
+/**
+ * The line above the value chart: "+$432.10 in the past month, with $12.50 in
+ * dividends and without the $500.00 you put in". `gained` is `rangeGain`'s
+ * answer and `phrase` the range's words.
+ */
+export function RangeGain({ gained, phrase }) {
+  // Re-renders when privacy mode flips: it shows amounts
+  usePrivacyMode();
+  const { gain, added, dividends, isWhole } = gained;
+  const notes = [
+    dividends !== 0 && `with ${formatCad(dividends)} in dividends`,
+    added !== 0 &&
+      `without the ${formatCad(Math.abs(added))} you ${added > 0 ? "put in" : "took out"}`,
+  ].filter(Boolean);
+  return (
+    <Typography
+      variant="body2"
+      role="group"
+      aria-label="Gain over the range"
+      sx={{ color: "text.secondary", mt: 0.5 }}
+    >
+      <Box
+        component="span"
+        sx={{ fontWeight: "bold", color: getCurrencyColour(gain) }}
+      >
+        {formatSignedCad(gain)}
+      </Box>{" "}
+      {[isWhole ? "since you started" : phrase, notes.join(" and ")]
+        .filter(Boolean)
+        .join(", ")}
+    </Typography>
+  );
+}
