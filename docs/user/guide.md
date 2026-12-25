@@ -466,6 +466,8 @@ every five minutes for the last two months and hourly before that.
 Holdings you've sold all of are listed under **Sold**, with their realized
 gain and dividends.
 
+![One holding: its price over a year, with a mark on each buy](images/portfolio-holding.png)
+
 **Fund it from an envelope** if you pay into the account from your budget.
 Choose **Funding envelope** on the account's row in Settings > Accounts (on a
 phone, tap the account). Each transaction in that envelope then shows in the
