@@ -13,7 +13,7 @@ import { choicesToBody, readChoicesCopy } from "../Theme/themeChoices";
 import { sampleRefusal } from "./sampleMode";
 import { buildHousehold } from "./household";
 import * as answers from "./answers";
-import { samplePortfolio } from "./portfolio";
+import { samplePortfolio, samplePriceHistory } from "./portfolio";
 
 const today = () => DateTime.now().toISODate();
 const db = buildHousehold(today());
@@ -170,6 +170,7 @@ const ROUTES = {
   "GET portfolio": () => portfolio.snapshot,
   "GET portfolio/holding-history": ({ account } = {}) =>
     account === undefined || account === null ? portfolio.holdingHistory : portfolio.accountHistories[account],
+  "GET portfolio/price-history": ({ security, range }) => samplePriceHistory(portfolio, Number(security), range),
   "GET portfolio/balances": () => portfolio.balances,
   "GET portfolio/accounts": () => portfolio.accounts,
   // Nothing to fetch: the recording's prices run to today

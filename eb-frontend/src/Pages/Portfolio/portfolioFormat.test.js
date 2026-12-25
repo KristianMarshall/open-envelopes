@@ -7,6 +7,7 @@ import {
   formatRateDifference,
   formatShares,
   formatSignedCad,
+  formatSignedOwnCurrency,
   sharesText,
   signedCadText,
 } from "./portfolioFormat";
@@ -42,4 +43,10 @@ test("privacy mode hides amounts and shares, not prices, percentages or dashes",
   expect(cadText(1234.5)).toBe("$1,234.50");
   expect(signedCadText(-12)).toBe("-$12.00");
   expect(sharesText(12.5)).toBe("12.5");
+});
+
+test("a price's change has its sign and currency, to the cent", () => {
+  expect(formatSignedOwnCurrency(0.245, "CAD")).toBe("+$0.25");
+  expect(formatSignedOwnCurrency(-1.304, "USD")).toBe("-US$1.30");
+  expect(formatSignedOwnCurrency(-0.001, "CAD")).toBe("$0.00");
 });

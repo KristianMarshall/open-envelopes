@@ -1,10 +1,9 @@
-// The holding view's chart: the holding's value and what was invested in it
+// The holding view's Value chart: the holding's value and what was invested in it
 // (its CAD cost) over time, green between the lines while it is up and red
 // while it is down, with a mark on each buy (up) and sale (down) whose
 // tooltip says what was traded. Dragging across it shows the change in value
 // over the span (`BrushChange`, as on the page's value chart).
-import { DateTime } from "luxon";
-import { Tooltip, useTheme } from "@mui/material";
+import { useTheme } from "@mui/material";
 import {
   ChartsBrushOverlay,
   LineChart,
@@ -13,18 +12,15 @@ import {
 } from "#mui-x/charts";
 import { formatMoney, moneyAxisFormatter } from "../../utils/common";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
+import BrushChange from "./BrushChange";
+import { dateLabels } from "./chartOptions";
 import { gainBands, tradeMarks } from "./holdingChart";
-import { BrushChange } from "./PortfolioCharts";
-import { formatOwnCurrency, formatShares } from "./portfolioFormat";
+import TradeMarks from "./TradeMarks";
 
 const VALUE_COLOUR = "#4292c6";
 const INVESTED_COLOUR = "#8c8c8c";
-const MARK_SIZE = 7;
 
 const toDate = (iso) => new Date(`${iso}T00:00:00`);
-
-const monthLabel = (date) =>
-  date.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 
 const money = (value) =>
   value == null ? "Incomplete" : formatMoney(value);
@@ -57,49 +53,6 @@ function GainArea({ points }) {
   );
 }
 
-/** What a mark's tooltip says: "Bought 10 at $30.12 · TFSA · Dec 1, 2022" */
-function markText(mark, accountName, currency) {
-  const verb = mark.activityType === "buy" ? "Bought" : "Sold";
-  const price = formatOwnCurrency(mark.activityPrice, currency);
-  const date = DateTime.fromISO(mark.activityDate).toLocaleString(
-    DateTime.DATE_MED,
-  );
-  return `${verb} ${formatShares(mark.activityQuantity)} at ${price} · ${accountName} · ${date}`;
-}
-
-/** A triangle per buy (pointing up) and sale (pointing down) */
-function TradeMarks({ marks, accountName, currency }) {
-  const xScale = useXScale();
-  const yScale = useYScale();
-  const theme = useTheme();
-  return (
-    <g>
-      {marks.map((mark) => {
-        const x = xScale(toDate(mark.activityDate));
-        const y = yScale(mark.y);
-        const isBuy = mark.activityType === "buy";
-        const tip = isBuy ? y - MARK_SIZE : y + MARK_SIZE;
-        const base = isBuy ? y + MARK_SIZE : y - MARK_SIZE;
-        return (
-          <Tooltip
-            key={mark.activityID}
-            title={markText(mark, accountName(mark.portfolioAccountID), currency)}
-          >
-            <path
-              d={`M${x},${tip}L${x + MARK_SIZE},${base}L${x - MARK_SIZE},${base}Z`}
-              fill={
-                isBuy ? theme.palette.success.main : theme.palette.error.main
-              }
-              stroke={theme.palette.background.paper}
-              strokeWidth={1.5}
-            />
-          </Tooltip>
-        );
-      })}
-    </g>
-  );
-}
-
 /**
  * `points` are `holdingPoints`' (`{ date, value, cost }`, already cut to the
  * time range), `activities` the page's activities in view, `accountName(id)`
@@ -120,7 +73,10 @@ export default function HoldingChart({
     ...point,
     date: toDate(point.date),
   }));
-  const marks = tradeMarks(activities, securityID, points);
+  const marks = tradeMarks(activities, securityID, points).map((mark) => ({
+    ...mark,
+    x: toDate(mark.activityDate),
+  }));
   return (
     <LineChart
       height={height}
@@ -130,7 +86,7 @@ export default function HoldingChart({
         {
           dataKey: "date",
           scaleType: "time",
-          valueFormatter: monthLabel,
+          valueFormatter: dateLabels(points),
           tickNumber: 6,
         },
       ]}

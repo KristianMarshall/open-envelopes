@@ -7,6 +7,7 @@ import {
   holdingSummary,
   incompleteReasons,
   onlyViewChanged,
+  rangeGain,
   spanChange,
   splitHintText,
   splitRowOf,
@@ -219,4 +220,29 @@ test("the chart by holding: the largest first, the rest as Other, then cash", ()
   expect(points[1]).toMatchObject({ value8: 80, other: 30 });
   // Seven holdings fit without an Other
   expect(holdingSeries([], rows.slice(0, 7)).series.map((item) => item.key)).toContain("value1");
+});
+
+test("the gain over a range leaves out money put in and taken out", () => {
+  const history = [
+    { date: "2022-12-01", account1: 1000, account2: 500 },
+    { date: "2022-12-02", account1: 1300, account2: 510 },
+    { date: "2022-12-03", account1: 1320, account2: 440 },
+  ];
+  const flow = (activityDate, activityType, activityAmount) => ({ activityDate, activityType, activityAmount });
+  const activities = [
+    flow("2022-11-20", "deposit", 1400),
+    flow("2022-12-01", "deposit", 90),
+    flow("2022-12-02", "deposit", 250),
+    flow("2022-12-02", "buy", -200),
+    flow("2022-12-02", "dividend", 5),
+    flow("2022-12-03", "withdrawal", -80),
+    flow("2022-12-09", "deposit", 1000),
+  ];
+  const keys = ["account1", "account2"];
+  // 1500 to 1760 with 170 put in since the first day's end
+  expect(rangeGain(history, keys, activities)).toEqual({ gain: 90, added: 170, dividends: 5, isWhole: false });
+  // From the first activity on, everything put in counts: 1760 - 260
+  expect(rangeGain(history, keys, activities.slice(1))).toEqual({ gain: 1500, added: 260, dividends: 5, isWhole: true });
+  expect(rangeGain([], keys, activities)).toBeNull();
+  expect(rangeGain([{ date: "2022-12-01", account1: null, account2: 1 }], keys, activities)).toBeNull();
 });

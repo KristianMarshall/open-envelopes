@@ -28,9 +28,14 @@
     - button "Stacked" [pressed]
     - button "Lines"
   - group "Time range":
+    - button "1W"
+    - button "1M"
+    - button "3M"
     - button "6M"
+    - button "YTD"
     - button "1Y" [pressed]
     - button "All"
+  - group "Gain over the range": "-$57.09 since you started, with $21.75 in dividends and without the $9,000.00 you put in"
   - list:
     - listitem: RRSP
     - listitem: TFSA

@@ -194,6 +194,46 @@ export function spanChange(history, keys, fromDate, toDate) {
 }
 
 /**
+ * What the portfolio gained over the value chart's range, without the money
+ * put in or taken out: `shown` are the chart's daily points in the range,
+ * `keys` its series and `activities` those in view. `added` is the deposits
+ * less the withdrawals, and `dividends` a part of the gain. `isWhole` says nothing happened before the range, so
+ * the gain counts from nothing. Null when a value or an amount isn't known.
+ */
+export function rangeGain(shown, keys, activities) {
+  if (!shown.length) return null;
+  const first = shown[0];
+  const last = shown.at(-1);
+  const isWhole = !activities.some((row) => row.activityDate < first.date);
+  const total = (point) =>
+    sumOrNull(
+      keys.map((key) => ({ value: point[key] })),
+      "value",
+    );
+  const start = isWhole ? 0 : total(first);
+  const end = total(last);
+  const inSpan = activities.filter(
+    (row) =>
+      row.activityDate <= last.date &&
+      (isWhole || row.activityDate > first.date),
+  );
+  const amountOf = (...types) =>
+    sumOrNull(
+      inSpan.filter((row) => types.includes(row.activityType)),
+      "activityAmount",
+    );
+  const added = amountOf("deposit", "withdrawal");
+  const dividends = amountOf("dividend");
+  if ([start, end, added, dividends].includes(null)) return null;
+  return {
+    gain: (toCents(end) - toCents(start) - toCents(added)) / 100,
+    added,
+    dividends,
+    isWhole,
+  };
+}
+
+/**
  * One security over the accounts in view, for the holding view: `holdings`
  * are its rows (one per account holding it, the snapshot's `holdings`) and
  * `sold` the accounts that sold it all (`soldHoldings`). Null when there are

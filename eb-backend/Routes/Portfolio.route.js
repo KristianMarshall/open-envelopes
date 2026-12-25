@@ -1,6 +1,5 @@
 // The Portfolio API (/api/portfolio/*): the page's snapshot, each holding's
-// history and the Accounts
-// panel's balances, investment accounts, securities, activities, price
+// history, a security's price chart and the Accounts panel's balances, investment accounts, securities, activities, price
 // search, refresh and manual prices, the Net Worth link and the funding
 // envelope. Writes that change a value (activities, prices, the funding
 // envelope) then sync the linked Net Worth items.
@@ -21,7 +20,11 @@ const {
   refreshPrices,
   saveManualPrice,
 } = require("../db/queries/PortfolioPrices.queries");
-const { search } = require("../Services/prices.service");
+const {
+  isPriceRange,
+  priceHistory,
+  search,
+} = require("../Services/prices.service");
 
 /** The `date` query value (the page's date), or the server's date. */
 const asOf = (req) =>
@@ -66,6 +69,36 @@ router.get(
         ? null
         : parseId(req.query.account, "Invalid account ID.");
     res.json(await portfolio.holdingHistory(asOf(req), accountID));
+  })
+);
+
+// One security's prices over a time range (`1D` to `5Y`), for its price chart,
+// straight from the price source: nothing is saved
+router.get(
+  "/portfolio/price-history",
+  asyncHandler(async (req, res) => {
+    const { range } = req.query;
+    const securityID = parseId(req.query.security, "Invalid security ID.");
+    if (!isPriceRange(range)) throw new ApiError(400, "Invalid time range.");
+    const security = await portfolio.readSecurity(securityID);
+    if (!security) throw new ApiError(404, "Security not found.");
+    try {
+      res.json(
+        await priceHistory(
+          security.securitySymbol,
+          range,
+          security.securityCurrency
+        )
+      );
+    } catch (error) {
+      console.warn(
+        `Price chart failed for ${security.securitySymbol}: ${error.message}`
+      );
+      throw new ApiError(
+        503,
+        `Yahoo didn't answer with prices for ${security.securitySymbol}.`
+      );
+    }
   })
 );
 

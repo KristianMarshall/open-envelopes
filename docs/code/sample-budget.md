@@ -75,7 +75,9 @@ the console error a refused loader causes, so add the page to its list.
   `portfolio.js` moves every date in it on by the days since it was recorded, so its
   last day is today. It is read-only, answers the same snapshot whatever date the page
   asks for, isn't linked to the sample's Net Worth, and `POST portfolio/refresh`
-  answers `{ failed: [] }`.
+  answers `{ failed: [] }`. A holding's price chart isn't recorded:
+  `samplePriceHistory` works the prices out from its value and shares, and makes up
+  the ones within a day.
 
 ## Writes
 

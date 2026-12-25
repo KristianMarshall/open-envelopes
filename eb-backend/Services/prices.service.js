@@ -1,10 +1,12 @@
 // The price source: Yahoo Finance through yahoo-finance2, the only module
-// that imports it. `search` finds securities for the symbol picker and
+// that imports it. `search` finds securities for the symbol picker,
+// `priceHistory` fetches one security's prices for its price chart (within
+// the day for a short range; nothing is saved), and
 // `history` fetches daily closes (and USD/CAD rates, symbol USDCAD=X) and
 // the splits Yahoo lists, for PortfolioPrices.queries.js to save. Yahoo's
 // closes are adjusted for later splits; `history` turns them back into each
 // day's real price. Only symbols leave the server. With PRICE_SOURCE=mock
-// (the e2e backend) both answer from fixed data, so tests make no outside
+// (the e2e backend) all three answer from fixed data, so tests make no outside
 // calls.
 const { DateTime } = require("luxon");
 const ApiError = require("../utils/ApiError");
@@ -189,4 +191,132 @@ async function history(symbol, start, end, currency) {
   return { closes: realCloses(quotes, splits), splits };
 }
 
-module.exports = { USD_CAD, history, realCloses, search };
+// --- One security's price chart ---------------------------------------------
+
+// Where the securities trade (CAD and USD ones: Toronto and New York keep the
+// same time), so its date says which day's prices are the newest
+const MARKET_ZONE = "America/Toronto";
+// The price chart's time ranges, as in the page's chartOptions.js. One with
+// an `interval` has a price every so many minutes, the others a close a day.
+const PRICE_RANGES = {
+  "1D": { interval: 5 },
+  "1W": { interval: 30, span: { days: 7 } },
+  "1M": { span: { months: 1 } },
+  "3M": { span: { months: 3 } },
+  "6M": { span: { months: 6 } },
+  YTD: {},
+  "1Y": { span: { years: 1 } },
+  "5Y": { span: { years: 5 } },
+};
+// A range's change counts from the last close on or before its start, which
+// weekends and holidays can put a few days earlier
+const DAYS_BEFORE_START = 10;
+// The same chart asked for again within this time isn't fetched again
+const PRICE_HISTORY_MS = 60 * 1000;
+
+const isPriceRange = (range) => Object.hasOwn(PRICE_RANGES, range);
+
+/** Yahoo's prices every `interval` minutes from `start` on: `{ at, date, close }`. */
+async function yahooIntraday(symbol, start, interval) {
+  const chart = await yahoo().chart(symbol, {
+    period1: start,
+    interval: `${interval}m`,
+    includePrePost: false,
+  });
+  const zone = chart.meta.exchangeTimezoneName;
+  return chart.quotes
+    .filter(({ close }) => close > 0)
+    .map(({ date, close }) => ({
+      at: date.toISOString(),
+      date: DateTime.fromJSDate(date, { zone }).toISODate(),
+      close,
+    }));
+}
+
+/** The mock's: each weekday from 9:30 to 4, a dollar up and down around the price. */
+function mockIntraday(symbol, start, interval, end) {
+  const { quotes } = mockHistory(symbol, start, end);
+  return quotes.flatMap(([date, close]) => {
+    const open = DateTime.fromISO(`${date}T09:30`, { zone: MARKET_ZONE });
+    return Array.from({ length: 390 / interval }, (_, bar) => ({
+      at: open.plus({ minutes: bar * interval }).toJSDate().toISOString(),
+      date,
+      close: Math.round((close + Math.sin(bar / 4)) * 100) / 100,
+    }));
+  });
+}
+
+/** `priceHistory` without its cache. */
+async function fetchPriceHistory(symbol, range, currency) {
+  const { interval, span } = PRICE_RANGES[range];
+  const now = DateTime.now().setZone(MARKET_ZONE);
+  const today = now.toISODate();
+  // YTD counts from the last close of the year before; 1D is worked out
+  // below, from the newest day with a price
+  const start = span ? now.minus(span) : now.startOf("year").minus({ days: 1 });
+  const fetchFrom = (range === "1D" ? now : start)
+    .minus({ days: DAYS_BEFORE_START })
+    .toISODate();
+
+  const [{ quotes }, bars] = await Promise.all([
+    isMock()
+      ? mockHistory(symbol, fetchFrom, today)
+      : yahooHistory(symbol, fetchFrom, today, currency),
+    !interval
+      ? []
+      : isMock()
+        ? mockIntraday(symbol, fetchFrom, interval, today)
+        : yahooIntraday(symbol, fetchFrom, interval),
+  ]);
+  if (!quotes.length) return { base: null, points: [] };
+
+  const days = quotes.map(([date, close]) => ({ date, close }));
+  const newest = days.at(-1);
+  const baseIndex =
+    range === "1D"
+      ? days.length - 2
+      : days.findLastIndex((day) => day.date <= start.toISODate());
+  // A security listed since the start has none: its first close, then
+  const base = days[Math.max(baseIndex, 0)];
+  if (!interval) return { base, points: days.slice(Math.max(baseIndex, 0)) };
+
+  const points = bars.filter(
+    (bar) => bar.date > base.date && bar.date <= newest.date
+  );
+  // The day's own close (so far) can differ a little from its last bar
+  if (points.at(-1)?.date === newest.date) points.at(-1).close = newest.close;
+  return { base, points };
+}
+
+const priceHistories = new Map();
+
+/**
+ * A security's prices over a time range, for its price chart, in its own
+ * currency and as Yahoo adjusts them for splits (so a split isn't a drop).
+ *
+ * @param {string} range - One of PRICE_RANGES (see isPriceRange).
+ * @returns {Promise<{base: {date, close}|null, points: Array<{at?: string,
+ *   date: string, close: number}>}>} `base` is the close the range's change
+ *   counts from; `at` is the time of a price within the day.
+ */
+async function priceHistory(symbol, range, currency) {
+  if (!isSupported(symbol)) throw new ApiError(400, "Invalid price symbol.");
+  const key = `${symbol}:${range}`;
+  const saved = priceHistories.get(key);
+  if (saved && Date.now() - saved.fetchedAt < PRICE_HISTORY_MS)
+    return saved.answer;
+  const answer = fetchPriceHistory(symbol, range, currency);
+  priceHistories.set(key, { answer, fetchedAt: Date.now() });
+  // A failure isn't kept, so the next try asks Yahoo again
+  answer.catch(() => priceHistories.delete(key));
+  return answer;
+}
+
+module.exports = {
+  USD_CAD,
+  history,
+  isPriceRange,
+  priceHistory,
+  realCloses,
+  search,
+};

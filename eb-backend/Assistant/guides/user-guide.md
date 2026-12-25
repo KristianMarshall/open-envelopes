@@ -427,19 +427,31 @@ closed at. When Yahoo lists a split of something you held that you haven't
 entered, a note at the top of the page says so: **Add split** fills one in
 for you to check and save.
 
-**The value chart** shows stacked accounts or a line per account, over 6
-months, a year or everything. Drag across it to see the change over that
-span, which counts money you put in or took out. **By holding** shows each
-holding instead (the six largest, the rest as Other, and cash), in its colour
-from the allocation chart.
+**The value chart** shows stacked accounts or a line per account, over a
+week, 1, 3 or 6 months, the year so far, a year or everything. The line above
+it says what you gained over that time, dividends included, without the money
+you put in or took out. Drag across the chart to see the change over any
+span, which does count that money. **By holding** shows each holding instead
+(the six largest, the rest as Other, and cash), in its colour from the
+allocation chart.
 
 **One holding**: click its name in the holdings (on a phone, tap its card),
 its slice of the allocation chart or its name in the chart's legend. It shows
 the holding in all your accounts added up, or in the one you pick: its value,
 gain, average cost, realized gain, dividends and total return (the three
-together), a chart of its value against what you put into it (green while
-it's up, red while it's down, with a mark on each buy and sale; hover one to
-see the trade), and its activities. The back arrow returns to all holdings.
+together), a chart, and its activities. The back arrow returns to all
+holdings. The chart has two sides:
+
+- **Price** is the stock's own price, from Yahoo as you look: today every
+  five minutes (**1D**), the week, 1, 3 or 6 months, the year so far, a year
+  or five. It's green when the price is up over that time and red when it's
+  down, and the dotted line is where it started. Your average cost shows as a
+  dashed line when it's in range.
+- **Value** is what your shares are worth against what you put into them,
+  green while it's up and red while it's down.
+
+Both have a mark on each buy and sale (hover one to see the trade), and
+dragging across either shows the change over that span.
 Holdings you've sold all of are listed under **Sold**, with their realized
 gain and dividends.
 

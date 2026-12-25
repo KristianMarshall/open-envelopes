@@ -82,6 +82,13 @@ export const formatSignedCad = (value) =>
 export const formatOwnCurrency = (value, currency = "CAD") =>
   value == null ? DASH : ownCurrencyFormatters[currency].format(value);
 
+/** A change in a price, with its sign: "+$0.25", "-US$1.30", "$0.00" */
+export function formatSignedOwnCurrency(value, currency = "CAD") {
+  const cents = Math.round(value * 100);
+  const sign = cents > 0 ? "+" : cents < 0 ? "-" : "";
+  return sign + ownCurrencyFormatters[currency].format(Math.abs(cents) / 100);
+}
+
 /** A change as a percentage with its sign; `fraction` is 0.0241 for "+2.41%" */
 export const formatPercent = (fraction) =>
   fraction == null ? DASH : percentFormatter.format(fraction);
