@@ -9818,6 +9818,15 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
     await undoRedo(page, "Undo");
     await expect(topRow(page, tomorrow)).toBeVisible();
 
+    // Arrow Down on the page's last row stays on it, instead of going to a hidden one
+    await upcomingLine(page).click();
+    const lastCell = page.locator('.MuiDataGrid-virtualScrollerRenderZone [role="row"]').last().locator('[data-field="transactionMemo"]');
+    await lastCell.click();
+    await page.keyboard.press("ArrowDown");
+    await expect(lastCell).toBeFocused();
+    await expect(lastCell).toHaveAttribute("tabindex", "0");
+    await upcomingLine(page).click();
+
     // Deleted elsewhere while folded
     await upcomingLine(page).click();
     await expect(topRows(page)).toHaveCount(0);

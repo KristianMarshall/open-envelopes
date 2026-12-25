@@ -14,6 +14,7 @@ import { DateTime } from "luxon";
 import {
   gridAggregationModelSelector,
   gridFilterModelSelector,
+  gridPaginatedVisibleSortedGridRowIdsSelector,
   gridRowGroupingSanitizedModelSelector,
 } from "#mui-x/dataGrid";
 import { arrangeTopRows } from "./topRows";
@@ -161,6 +162,18 @@ export default function useTopRows(apiRef, { getRowId, pageSize, hasChart }) {
       unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
   }, [apiRef, arrange]);
+
+  // The grid counts hidden rows as below the page's last one: Arrow Down or
+  // Ctrl+End there would focus a row nobody sees
+  useEffect(
+    () =>
+      apiRef.current.subscribeEvent("cellFocusIn", ({ id, field }) => {
+        if (!stateRef.current.hiddenIds.includes(id)) return;
+        const lastId = gridPaginatedVisibleSortedGridRowIdsSelector(apiRef).at(-1);
+        if (lastId !== undefined) apiRef.current.setCellFocus(lastId, field);
+      }),
+    [apiRef],
+  );
 
   // Stable, for the grid's prop of the same name (null: the usual height)
   const getRowHeight = useCallback(
