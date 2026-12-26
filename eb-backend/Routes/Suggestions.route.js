@@ -13,7 +13,7 @@ router
   )
   .patch(
     asyncHandler(async (req, res) => {
-      res.send(await suggestions.setDaysAhead(suggestions.daysAheadFromBody(req.body)));
+      res.send(await suggestions.setDaysAhead(suggestions.daysAheadFromBody(req.body), req.eventSourceID));
     }),
   );
 
@@ -21,12 +21,12 @@ router
   .route("/suggestion/refusal")
   .post(
     asyncHandler(async (req, res) => {
-      res.send(await suggestions.addRefusal(suggestions.refusalFromBody(req.body)));
+      res.send(await suggestions.addRefusals([suggestions.refusalFromBody(req.body)], req.eventSourceID));
     }),
   )
   .delete(
     asyncHandler(async (req, res) => {
-      res.send(await suggestions.deleteRefusal(suggestions.refusalToDelete(req.body)));
+      res.send(await suggestions.deleteRefusals([suggestions.refusalToDelete(req.body)], req.eventSourceID));
     }),
   );
 

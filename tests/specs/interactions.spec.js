@@ -10114,6 +10114,42 @@ test.describe("suggested transactions", { tag: ["@transactions", "@settings"] },
     await expect(page.getByText("January rent")).toHaveCount(0);
   });
 
+  // On the Transactions page, whose upcoming line follows, and undone like the
+  // user's own
+  test("the assistant adds all but one, skips one for good and brings it back", { tag: "@assistant" }, async ({ page }) => {
+    await openKnown(page);
+    await expect(line(page)).toHaveText("✨ 2 suggested · next Dec 23");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    const chat = page.getByRole("complementary", { name: "Assistant" });
+    const askAndApprove = async (text, title) => {
+      await chat.getByRole("textbox").fill(text);
+      await chat.getByRole("textbox").press("Enter");
+      await expect(chat.getByText(title)).toBeVisible();
+      await chat.getByRole("button", { name: "Approve" }).click();
+      await expect(chat.getByRole("button", { name: "Approve" })).toHaveCount(0);
+    };
+
+    await askAndApprove("add suggested except paycheque", /^Add the suggested transactions except paycheque/);
+    await expect(line(page)).toHaveText("1 upcoming · -$1,200.00 · next Jan 1, 2023 · ✨ 1 suggested");
+    expect(await added(page)).toMatchObject([
+      { transactionDate: "2023-01-01", transactionAmt: -1200, categoryID: 3, transactionMemo: "January rent", transactionPending: 1 },
+    ]);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(line(page)).toHaveText("✨ 2 suggested · next Dec 23");
+
+    await askAndApprove("skip suggested paycheque", /^Leave out paycheque/);
+    await expect(line(page)).toHaveText("✨ 1 suggested · next Jan 1, 2023");
+    await askAndApprove("never suggest january", /^Leave out january/);
+    await expect(line(page)).toHaveCount(0);
+    expect(await refusals(page)).toMatchObject([
+      { suggestionName: "January rent", suggestionDate: null },
+      { suggestionName: "Paycheque", suggestionDate: "2022-12-23" },
+    ]);
+    await askAndApprove("suggest january again", /^Suggest january again/);
+    await expect(line(page)).toHaveText("✨ 1 suggested · next Jan 1, 2023");
+    expect(await added(page)).toEqual([]);
+  });
+
   test.describe("on a phone", () => {
     const { DEVICES } = require("../support/devices.cjs");
     const cover = DEVICES.find((device) => device.name === "cover");

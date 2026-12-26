@@ -22,6 +22,10 @@ Suggestions are in the **Upcoming** line on Transactions, by date, among the pen
 
 A suggestion is not a transaction. It changes no balance, isn't in a search, an export, a chart or a total, and the assistant doesn't count it, until ✓.
 
+## Asking the assistant
+
+"Which bills are coming up?", "add this week's bills except hydro", "hydro was $92 this time", "never suggest the gym". The chat gets the same suggestions as the page, because the page's code works them out for both. Adding and leaving out wait for Approve like any change, and what was left out can be asked for again. Apps connected over MCP don't get the list: there is no page to work it out.
+
 ## What gets suggested
 
 Worked out in the browser from the transactions the page already has. No table for the suggestions, and no AI: the same history always gives the same ones.

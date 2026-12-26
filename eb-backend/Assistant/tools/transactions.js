@@ -32,7 +32,8 @@ const toBody = (args) => ({
   categoryID: args.categoryID,
   vendorID: args.vendorID,
   transactionMemo: args.memo,
-  transactionPending: args.pending,
+  // 1 or 0, as the pages' rows have it: the change reaches open tables as sent
+  transactionPending: args.pending === undefined ? undefined : Number(args.pending),
 });
 
 module.exports = [
