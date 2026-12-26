@@ -13,21 +13,30 @@ Each household gets a stack of its own (`budget-<name>`, from
 - **They have a MariaDB of their own** (`docker-compose-households-db.yml`).
 - **Still shared:** the server, SWAG and the internet connection.
 
+When something is down or lost: [when something breaks](when-something-breaks.md).
+
 ## Once
 
 `*.openenvelopes.ca` already reaches the server, and SWAG's certificate covers
 it, so a household needs neither DNS nor a certificate.
 
-1. **The households' MariaDB:** in Portainer, a Git stack named exactly
+1. **Backups folder:** make a folder on the server for the households' backups
+   (`BACKUP_ROOT` in the settings below), inside what the server already copies
+   to another place: a backup on the same disks is lost with them. Docker makes
+   each household's folder in it, owned by root. Then check the copy
+   ([below](#the-copy-elsewhere)).
+2. **The households' MariaDB:** in Portainer, a Git stack named exactly
    `households-db`, from this repository (it's public, so no sign-in; an
    existing source for it works too), reference `refs/heads/release`, compose
    path `docker-compose-households-db.yml`, with `MARIADB_ROOT_PASSWORD` (a long
-   random one, kept in your password manager) and, if 3307 is taken, `DB_PORT`.
+   random one, kept in your password manager), `BACKUP_ROOT` (the folder of
+   step 1), `WATCH_PING_URL` ([the down alert](#the-down-alert)) and, if 3307 is
+   taken, `DB_PORT`.
    Don't forward the port in the router. Its data is in the stack's
    `mysql_data` volume: removing that volume deletes every household's budget.
    The stack also makes the Docker network `households`, and new households use
    its repository and its server.
-2. **SWAG joins that network.** In SWAG's stack, give the `swag` service the
+3. **SWAG joins that network.** In SWAG's stack, give the `swag` service the
    network, keeping the ones it has (`default` when it lists none), then update
    the stack:
 
@@ -44,7 +53,7 @@ it, so a household needs neither DNS nor a certificate.
    ```
 
    SWAG restarts, so every site behind it, prod included, is down for a moment.
-3. **One SWAG config for every household:** save this as
+4. **One SWAG config for every household:** save this as
    `nginx/proxy-confs/households.subdomain.conf` in SWAG's config folder. Names
    with a config of their own, like the website's, keep it.
 
@@ -78,8 +87,6 @@ it, so a household needs neither DNS nor a certificate.
    docker exec swag nginx -t && docker exec swag nginx -s reload
    ```
 
-4. **Backups folder:** make the folder for `BACKUP_ROOT` on the server. Docker
-   makes each household's folder in it, owned by root.
 5. **Settings,** on the computer you'll send invitations from (it needs Node and
    Docker, and has to reach the server):
 
@@ -111,6 +118,48 @@ the free months included, is in the script (`gmailLink`).
 Make the first one for yourself, and try it on your phone over mobile data.
 
 Keep `households/smith.env` private. Portainer has the same values.
+
+## The copy elsewhere
+
+Each household's `backup` container makes a backup a day into its folder. The
+server's own backup to another place takes them from there, so there is nothing
+else to install. Check once that:
+
+- **It covers the folder.** On TrueNAS: Data Protection > Cloud Sync Tasks, a
+  daily task whose folder holds `BACKUP_ROOT`.
+- **It is encrypted before it leaves** (Remote Encryption in the task's advanced
+  options), since the files hold families' whole budgets. Keep its password in
+  your password manager: without it the copy can't be read.
+- **It keeps deleted files for a while** (a setting of the storage bucket). A
+  task that mirrors the folder also mirrors a mistake.
+- **You hear when it fails:** the server's own email alerts are on. The down
+  alert below doesn't see this copy.
+
+Then [try a restore](when-something-breaks.md#try-a-restore) from it with your
+own test household, before the first family.
+
+## The down alert
+
+The `watch` service of the `households-db` stack opens every household's address
+every 5 minutes and looks at the age of its newest backup. It tells
+[Healthchecks.io](https://healthchecks.io) how it went, and that sends you an
+email when a household is down, when a backup is over 26 hours old, or when it
+hears nothing at all: a power cut, no internet, or the server is off. It only
+gets the number of households with a problem, never their names. The free plan is
+enough. Once:
+
+1. Make an account there and a check called `Households`, with a **period** of 5
+   minutes and a **grace time** of 15.
+2. Put its ping URL in the stack as `WATCH_PING_URL`, and update the stack.
+3. You get an email that it's down, since there's no household yet. That shows
+   the emails arrive. It says it's up again once your test household runs.
+
+New households are watched by themselves: `watch` goes by the folders in
+`BACKUP_ROOT`. Which household it is, and why, is in the container's log:
+
+```bash
+docker logs --tail 20 households-db-watch-1
+```
 
 ## The assistant
 
@@ -168,8 +217,24 @@ Keep the key like a password: delete both files once it is in
 ## Update the households
 
 1. Try the version on the dev site.
-2. Merge `dev` into `release` and push it.
-3. Update your own test household and look at it, then update them all:
+2. Keep the version they have now as a branch, for
+   [going back](when-something-breaks.md#an-update-went-wrong), with its number in
+   the name:
+
+   ```bash
+   git fetch origin && git push origin origin/release:refs/heads/release-2.56.1
+   ```
+
+3. Merge `dev` into `release` and push it.
+4. On the server, back up every household (kept for 90 days):
+
+   ```bash
+   for c in $(docker ps --format '{{.Names}}' | grep '^budget-.*-backup-1$'); do
+     docker exec "$c" backup.sh now before-update
+   done
+   ```
+
+5. Update your own test household and look at it, then update them all:
 
    ```bash
    node scripts/households.mjs update kristian-test
@@ -201,5 +266,6 @@ Backups), which restores into a self-hosted install.
    ```
 
    A dash in the household's name is an underscore here.
-3. Delete `households/smith.env`, and its backups folder when they no longer
-   need it.
+3. Delete `households/smith.env`, and move its backups folder out of
+   `BACKUP_ROOT`, or the down alert keeps reporting it. Delete that folder when
+   they no longer need it.

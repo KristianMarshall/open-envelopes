@@ -261,8 +261,9 @@ to pick that up in a new session.
   screenshots.
 - On the user's OK, `git push origin dev`, then
   `gh run watch <id> --exit-status` (the newest run from
-  `gh run list --branch dev --limit 1`). The workflow only calls Portainer's
-  webhook; Portainer then rebuilds the stack, which takes a few minutes. An
+  `gh run list --branch dev --limit 1`). The workflow runs lint, the unit
+  tests and the API tests (`tests.yml`) and then calls Portainer's webhook, so
+  a failing test stops the deploy; Portainer then rebuilds the stack, which takes a few minutes. An
   instant 502 from the webhook means Portainer itself is down: ask the user
   to start it. The new version shows in the top bar of the dev site.
 
@@ -519,6 +520,7 @@ tests/
 
 - Run `yarn lint` before committing (both frontend and backend)
 - Bump the app version before every push to `dev`, in the last commit of the push: `version` in `eb-frontend/package.json` (the Topbar shows it as `v…`). Use a patch bump (0.0.1) for anything that is not a big feature (fixes, internal changes, dependency bumps, docs, small additions), minor for big features, major for big reworks. The backend's `version` is unused; leave it
+- **Tests on GitHub:** `.github/workflows/tests.yml` runs lint and the unit tests of both packages and the API tests, on every pull request and push to `release`, and first in `deploy.yml` and `images.yml`, which stop when it fails. It uses GitHub's own runners, never the self-hosted one, and leaves out the page tests, so still run those here before a push
 - Every push to `dev` redeploys the dev site and every push to `master` the prod site: `.github/workflows/deploy.yml` POSTs to that branch's Portainer stack webhook (repo secrets `PORTAINER_WEBHOOK_URL` for dev and `PORTAINER_MASTER_WEBHOOK_URL` for master, both `https://portainer.ourhippocampus.ca/api/stacks/webhooks/<uuid>`; `DEPLOY_TOKEN`, if set, is sent as SWAG's `X-Deploy-Token` header). It runs on the self-hosted runner on TrueNAS (`docker-compose-runner.yml`, labels `self-hosted, truenas`), because the router's banIP allowlist blocks GitHub's own runners; setup and reasons in `docs/ops/deploy-runner.md`. It can also be run by hand from the Actions tab
 - No linting warnings allowed
 - Use `asyncHandler` wrapper for all async route handlers

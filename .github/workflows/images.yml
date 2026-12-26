@@ -4,7 +4,9 @@
 # machines, tagged latest and the app's version, and labelled with the
 # version (scripts/update.sh reads it from a running container). Runs on GitHub's own runners (the registry
 # isn't behind the router's allowlist, unlike Portainer's webhook in
-# deploy.yml). Prod's Portainer stack still builds from the source.
+# deploy.yml), after the tests (tests.yml): installs that update themselves
+# take a new image the same night. Prod's Portainer stack still builds from
+# the source.
 name: Publish images
 
 on:
@@ -27,7 +29,13 @@ permissions:
   packages: write
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
   publish:
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
