@@ -268,7 +268,7 @@ app won't install Docker.
   label in each ad's link (`?utm_source=google&utm_campaign=...`), counted
   in Plausible, and sign-ups counted by hand.
 - **Keep going only if** a new household costs less than it pays in a year
-  (about $84 on Basic, $120 on Plus).
+  (about $84 on Basic, $144 on Plus).
 
 A first ad, to edit:
 

@@ -109,7 +109,7 @@ every $5 of support is a vote.
   votes at $5 each. Not before: the badge stays a $25 thing, and a $5
   sale loses about 12% to fees (about 62¢) against 8% on $25.
 - **Subscribers:** a vote for each month paid, on Basic and Plus alike
-  (Plus's extra $3 pays for the assistant's model costs, not support).
+  (Plus's extra $5 pays for the assistant's model costs, not support).
   Beta households at home get none; they tell you directly.
 - **No cap** per household on a feature. If someone buys their way to
   deciding the roadmap, revisit it (a cap per feature per round, say 5).
@@ -239,11 +239,11 @@ then two plans in the cloud, switchable at any time. Prices as of 2026-12-26,
 
 - **Basic, about $7 CAD (US$5) a month:** the whole app, no assistant (a
   household can still add its own provider key).
-- **Plus, about $10 CAD (US$7) a month:** the assistant on your key, behind a
+- **Plus, about $12 CAD (US$8.50) a month:** the assistant on your key, behind a
   monthly spending cap per household (to be built). The price holds with a
   small model such as GPT-6 Luna on Azure, the one the dev site uses; a
-  larger default model costs ten times as much or more and would need a
-  higher price.
+  larger default model costs ten times as much or more, so check the price
+  again before switching.
 
 ### Payment provider
 
