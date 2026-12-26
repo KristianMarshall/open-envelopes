@@ -73,9 +73,11 @@ Run the `docker` commands in a TrueNAS shell (with `sudo`).
 
 ## Notes
 
-- Running Deploy again on a commit that is already deployed succeeds but
-  changes nothing: the webhook is accepted and the site keeps running (seen on
-  dev, 23 Dec 2026). To test a whole deploy, push a new commit.
+- A green Deploy only means that Portainer accepted the webhook, not that the
+  site changed: check the version in its top bar. On 23 Dec 2026 dev's stack
+  accepted several and stayed as it was until it was redeployed by hand, since
+  it still had the repository's old address. So what a second run on the same
+  commit does isn't known; to test a whole deploy, push a new commit.
 - If the runner is offline, deploy jobs wait in the queue (up to 24 hours) and
   start when it is back.
 - A deploy depends on DNS, the router's NAT loopback and SWAG. If SWAG is down,

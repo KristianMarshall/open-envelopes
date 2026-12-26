@@ -123,11 +123,10 @@ their own.
 - **Use a pay-per-use API key,** not a Claude subscription's token: Anthropic
   [doesn't allow](https://code.claude.com/docs/en/legal-and-compliance)
   serving other people through one.
-- **Make a key for the households only,** apart from prod's, and cap it where it
-  comes from: the app counts tokens but has no spending limit. In the Claude
-  Console, make a workspace for them with its own
-  [spend limit](https://platform.claude.com/docs/en/api/rate-limits). At the
-  limit the assistant answers with an error, and the rest of the app works on.
+- **The family beta uses Kristian's own Azure key, with no limit** (decided
+  2026-12-24): the same `ASSISTANT_` values as in the app's own env. The app
+  counts tokens but has no spending limit of its own, so paying households need
+  one first ([monetization.md](../plans/monetization.md)).
 - **Web search** is on by default and can cost extra; a household can turn it
   off in Settings > Assistant.
 - Changing the key: edit `server.env` and update the households (below).

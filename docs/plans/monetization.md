@@ -1,6 +1,6 @@
 # Earning from the app, respectfully
 
-**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers, roadmap votes at $5 each (subscribers 1 a month), and OVHcloud in Quebec for hosting. Open: MUI's review of public prebuilt images under AGPL (MUI answered the rest on 2026-12-07: no discount; hosting is fine with one Single App licence).**
+**Status: plan. Decided: the licence (AGPL-3.0, 2026-12-02); no outside pull requests for now, the supporter price, the hosted plans and their privacy wording, Stripe Managed Payments, and being honest about what the operator can see (2026-12-04). Supporter tiers, roadmap votes at $5 each (subscribers 1 a month), and OVHcloud in Quebec for hosting. Open: MUI's review of public prebuilt images under AGPL (MUI answered the rest on 2026-12-07: no discount; hosting is fine with one Single App licence); the images stay public meanwhile (2026-12-24). Phase 1 is done; phases 2 and 3 aren't built, apart from the free beta at home.**
 
 The goal: share the app and be paid something for it, without gouging
 anyone or locking features away. The one rule: **charge for what costs
@@ -212,7 +212,9 @@ Each household can add its own provider key in Settings > Assistant, as
 today. Including model costs in the price needs a **monthly spending cap
 per household** (not built: the usage is counted per reply already, in
 `usage.js`, but nothing stops a household at a limit). Until it exists,
-the hosted plan is "bring your own key".
+the hosted plan is "bring your own key". The free family beta is the
+exception (decided 2026-12-24): those households use the assistant on
+Kristian's key, with no limit.
 
 ### What running it for others takes
 
@@ -342,8 +344,9 @@ they answered on 2026-12-07:
   or commercialise it, which an AGPL-3.0 release with prebuilt images might
   seem to give. MUI is reviewing that internally and will answer.
 
-Until then: public prebuilt images wait. Our reply thanked them for
-reviewing it, without details; we explore the images ourselves meanwhile. Starting points: the repository holds no MUI X code (building from source fetches
+**The prebuilt images stay public while MUI reviews it** (decided
+2026-12-24); they hold no key. Our reply thanked them for reviewing it,
+without details. Starting points if MUI objects: the repository holds no MUI X code (building from source fetches
 it from npm, with the watermark unless the builder has a key); public
 images can ship without a key; and since we hold all the copyright (no
 outside pull requests), the licence could carry an AGPL section 7
@@ -353,4 +356,4 @@ keeps the last version that ran on MUI's free packages.
 
 ## Open questions
 
-1. MUI's review of public prebuilt images under AGPL-3.0 (above): the rest was answered on 2026-12-07 (no discount; hosting fine with one Single App licence).
+1. MUI's review of public prebuilt images under AGPL-3.0 (above): the rest was answered on 2026-12-07 (no discount; hosting fine with one Single App licence). The images are public meanwhile.
