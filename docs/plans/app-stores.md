@@ -1,6 +1,6 @@
 # Open Envelopes in the App Store and on Google Play
 
-**Status: plan (21 Dec 2026). The phase 0 trial passed on the Fold. Phase 2, the Android app, is built and waiting to be tried (Kristian's go, 21 Dec 2026).**
+**Status: plan (21 Dec 2026). The phase 0 trial passed on the Fold. Phase 2, the Android app 0.2.0, is built and Kristian tried it on the Fold (22 Dec 2026): it works. Next is what the store review needs; when to start isn't decided.**
 
 ## Recommendation
 
