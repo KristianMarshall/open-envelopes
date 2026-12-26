@@ -3,7 +3,8 @@
 **Status: in use.** Keep it current when the pipeline changes.
 
 Pushes to `dev` and `master` redeploy the dev and prod stacks in Portainer
-(`.github/workflows/deploy.yml`). The job runs on a GitHub Actions runner on
+(`.github/workflows/deploy.yml`), once the tests have passed on GitHub's own
+runners (`tests.yml`). The deploy job runs on a GitHub Actions runner on
 TrueNAS (`docker-compose-runner.yml`), not on GitHub's own runners.
 
 ## Why

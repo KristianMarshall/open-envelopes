@@ -5,7 +5,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 | Folder | What it holds |
 | --- | --- |
 | [user/](user/) | The user guide and its screenshots (`guide.md`). |
-| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md). |
+| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md), [when something breaks](ops/when-something-breaks.md). |
 | [features/](features/) | Design docs of what is built, kept for the reasons behind the choices. How it works now lives in `code/` (the area guides; `AGENTS.md` lists them). |
 | [code/](code/) | Area guides: how each part of the code works now, read by agents when a task touches it ([agents log](agents-log.md): how agents did). |
 | [plans/](plans/) | Ideas and plans not built yet (or parked). |
