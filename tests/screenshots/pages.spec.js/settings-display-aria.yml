@@ -48,6 +48,10 @@
     - heading "Getting started checklist" [level=3]
     - paragraph: Every optional step is done or skipped.
     - button "Show it again"
+  - region "Sample budget":
+    - heading "Sample budget" [level=3]
+    - paragraph: A made-up household's budget to look around and try things in. Your own budget stays as it is.
+    - button "Open the sample budget"
   - region "Updates":
     - heading "Updates" [level=3]
     - switch "Check for updates" [checked]
