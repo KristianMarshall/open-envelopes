@@ -104,7 +104,8 @@ No other tool changes.
   JWT, and each write tool's `requireScopes("budget:write")` answers 403
   `insufficient_scope`.
 - **Refresh tokens:** filtered through the grant at each use, so they stay
-  read-only for their 30 days and across rotation.
+  read-only across rotation. (Since 2.57.5 a read-only app stays connected for
+  up to a year: [mcp.md](../code/mcp.md), "How long a connection lasts".)
 - **Existing grants:** untouched. They have no `rejected` entry, so they read
   as before, and Connected apps shows them as today.
 - **The read-only flag** can only take scopes away; a forged `readOnly`

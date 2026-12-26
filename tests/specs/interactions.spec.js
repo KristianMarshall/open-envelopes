@@ -9,11 +9,22 @@ const {
   savePasskey,
   signIn,
 } = require("../support/passkey");
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const zlib = require("zlib");
-const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STATUS_DIR, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const {
+  BACKEND_PORT,
+  BACKUP_FILES,
+  FRONTEND_PORT,
+  MYSQL_CONTAINER,
+  MYSQL_DATABASE,
+  MYSQL_PASSWORD,
+  STATUS_DIR,
+  TEST_NOW,
+  TEST_USER_EMAIL,
+} = require("../support/config.cjs");
 const { decryptBackup } = require("../../eb-backend/utils/backupCrypto");
 
 test.describe.configure({ mode: "serial" });
@@ -7422,6 +7433,14 @@ const mcpOAuthClient = async (clientName) => {
   return { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId: () => store.info[`${baseUrl}/oauth`].client_id };
 };
 
+// Moves the end of the OAuth provider's sign-ins, which last 7 days: -7 ends
+// them, as if a week had passed, and 7 puts them back
+const moveSignInEnd = (days) =>
+  execFileSync("docker", [
+    "exec", MYSQL_CONTAINER, "mariadb", "-uroot", `-p${MYSQL_PASSWORD}`, MYSQL_DATABASE,
+    "-e", `UPDATE oauthStore SET expiresAt = expiresAt + ${days * 24 * 3600} WHERE model = 'Session'`,
+  ]);
+
 test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
   const { Client, UnauthorizedError } = await import("@modelcontextprotocol/client");
   const { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId } = await mcpOAuthClient("Test MCP client");
@@ -7451,6 +7470,18 @@ test("an MCP client connects through the consent page and is revoked in Settings
   expect(JSON.parse(result.content[0].text)).toBeTruthy();
   await client.close();
 
+  // It can change the budget, so its access ends with the 7-day sign-in
+  const refreshTokens = () =>
+    request.post(`${baseUrl}/oauth/token`, {
+      form: { grant_type: "refresh_token", client_id: clientId(), refresh_token: store.tokens.refresh_token },
+    });
+  moveSignInEnd(-7);
+  expect((await refreshTokens()).status()).toBe(400);
+  moveSignInEnd(7);
+  const refreshed = await refreshTokens();
+  expect(refreshed.status()).toBe(200);
+  store.tokens = await refreshed.json();
+
   // Connected apps lists it; Revoke removes it
   await page.goto("/settings/connected-apps");
   // Closed only once the page has left it: a browser may still ask it for
@@ -7464,13 +7495,7 @@ test("an MCP client connects through the consent page and is revoked in Settings
   await expect(page.getByText("No apps are connected.")).toBeVisible();
 
   // Its refresh token no longer gets a new access token
-  const refresh = await request.post(`${baseUrl}/oauth/token`, {
-    form: {
-      grant_type: "refresh_token",
-      client_id: clientId(),
-      refresh_token: store.tokens.refresh_token,
-    },
-  });
+  const refresh = await refreshTokens();
   expect(refresh.status()).toBe(400);
   expect((await refresh.json()).error).toBe("invalid_grant");
 });
@@ -7550,6 +7575,15 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   expect(escalatedTokens.scope).toBe("budget:read");
   expect(jwtScopes(escalatedTokens.access_token)).toEqual(["budget:read"]);
 
+  // It stays connected when the 7-day sign-in ends, still read only, until it
+  // is revoked below
+  moveSignInEnd(-7);
+  const weekLater = await refresh(escalatedTokens.refresh_token);
+  expect(weekLater.status()).toBe(200);
+  const laterTokens = await weekLater.json();
+  expect(jwtScopes(laterTokens.access_token)).toEqual(["budget:read"]);
+  moveSignInEnd(7);
+
   // Connected apps says so; revoke it
   await page.goto("/settings/connected-apps");
   await expect(page.getByText("Reads the budget (read only).")).toBeVisible();
@@ -7557,6 +7591,7 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   await page.getByRole("button", { name: "Revoke Brief MCP client" }).click();
   await revoked;
   await expect(page.getByText("No apps are connected.")).toBeVisible();
+  expect((await refresh(laterTokens.refresh_token)).status()).toBe(400);
 });
 
 // The assistant's changes are steps of the global undo history, like the

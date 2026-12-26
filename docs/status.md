@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-26 (v2.57.4). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-26 (v2.57.5). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -56,6 +56,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.5       | A connected app that can only read the budget stays connected for up to a year, instead of signing in every week | [mcp](code/mcp.md) |
 | 2.57.4       | The hosted plans' prices in the plans: Basic about $7 CAD (US$5), Plus about $12 CAD (US$8.50) | [monetization](plans/monetization.md) |
 | 2.57.3       | For the hosted households: an email when one is down or misses its backup, a page for when something breaks, and checks for the backups' copy elsewhere. GitHub runs lint, the unit tests and the API tests on every pull request, and before a deploy or a published image | [hosting households](ops/hosting-households.md), [when something breaks](ops/when-something-breaks.md) |
 | 2.57.2       | Docs brought up to date after 2.56.1 went to prod: this board, the hosting, monetization, website, stores and deploy notes; the marketing plan joins `plans/` | [docs](README.md) |
