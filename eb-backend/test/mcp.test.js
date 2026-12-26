@@ -17,6 +17,7 @@ test("every tool is registered, with hints and a write scope challenge for chang
     { name: "read", description: "r", input: z.object({}), readOnly: true, run: () => [1] },
     { name: "who", description: "u", input: z.object({}), readOnly: true, run: (_args, ctx) => ctx.userID },
     { name: "page", description: "p", input: z.object({}), readOnly: true, browser: true },
+    { name: "chat", description: "c", input: z.object({}), chatOnly: true, run: () => 1 },
     { name: "write", description: "w", input: z.object({}), run: () => ({ ok: true }) },
     { name: "prices", description: "p", input: z.object({}), mcpScope: "budget:read", run: (_args, ctx) => ctx.readOnly },
     {
@@ -31,8 +32,10 @@ test("every tool is registered, with hints and a write scope challenge for chang
   ];
   registerMcpTools(server, tools);
 
-  // A browser tool needs the user's page, so an outside agent doesn't get it
+  // A browser tool needs the user's page, so an outside agent doesn't get it,
+  // nor one that needs what such a tool returned
   assert.equal(registered.page, undefined);
+  assert.equal(registered.chat, undefined);
   assert.deepEqual(registered.read.config.annotations, { readOnlyHint: true });
   assert.deepEqual(registered.write.config.annotations, {
     readOnlyHint: false,

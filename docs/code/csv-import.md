@@ -14,7 +14,7 @@
   - `guessColumns.js`: `choices` (a field per column, `dayFirst`, `swap`), by the column names, else by the values. `unsure` opens the columns screen by itself.
   - `toRows.js`: rows and the lines that couldn't be read. `fileBalance` finds from the balance column's steps whether the file is newest first and whether a card's balance counts what is owed as positive; a column that doesn't add up is ignored.
   - `knownFile.js`: `fileShape` (the column names, or the kinds of values) and `pickAccount` among accounts whose files look alike: the balance that continues, then shared transactions, then the only one remembered.
-  - `findDuplicates.js`: same amount and day is left out; within five days is asked, unless the description is the same place (another visit).
+  - `findDuplicates.js`: same amount and day is left out; within five days is asked, unless the description is the same place (another visit). A pending one within five days is asked about at the same place too, and also with another amount (up to double or half) when its vendor's name is in the bank's text or the description is the same place: a bill entered ahead takes the file's amount.
   - `suggestEnvelopes.js`: the file's envelope, the newest past transaction of the vendor or place, money in to Available to Budget, then names and common words. `placeName.js` says what one place is.
   - `reviewImport.js`: what the last screen shows and the request's body. A place whose transactions are all left out stays in `toChoose` (`leftOut`), so the screen doesn't jump and an envelope brings it back. Balances leave out pending transactions, as the bank's and the Accounts panel do.
 - `EnvelopeMenu.jsx` is the search over every envelope, one for the whole screen. It lists them as `EnvelopeField` does (`Components/useEnvelopeOptions.jsx`). On a touch screen it opens at the top and doesn't take the focus, so the keyboard neither covers it nor opens by itself. Its Autocomplete is always open, so its `onClose` closes the menu only for Escape and a choice: MUI also calls it for a tap on the empty search.
@@ -23,7 +23,7 @@
 ## On the server
 
 - `GET /api/transaction/import` returns the remembered files (`importFile`: account, shape, choices; never the file's rows), `POST` imports and `DELETE` takes an import back (`TransactionImport.queries.js`). All or nothing, at most 500 rows, 1 MB of JSON.
-- An import adds the transactions, gives an empty account its starting balance (`balance`), covers each envelope's history with a transfer a month from Available to Budget ("Imported history"), and marks the account's pending transactions that the file has as posted (`postedIDs`).
+- An import adds the transactions, gives an empty account its starting balance (`balance`), covers each envelope's history with a transfer a month from Available to Budget ("Imported history"), and marks the account's pending transactions that the file has as posted, with the file's amounts (`posted`; the answer has the amounts they had, for undo).
 
 ## Old transactions and the starting balance
 

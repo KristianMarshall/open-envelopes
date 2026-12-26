@@ -211,7 +211,7 @@ CREATE TABLE oauthStore
 	INDEX oauthStore_expiresAt (expiresAt)
 );
 
--- The install's own settings, one row (migrations 027, 028, 030, 035 and 036)
+-- The install's own settings, one row (migrations 027, 028, 030, 035, 036 and 040)
 CREATE TABLE appSettings (
 	appSettingsID	TINYINT		NOT NULL	DEFAULT 1	PRIMARY KEY,
 	updateCheck		BOOLEAN		NOT NULL	DEFAULT 1,
@@ -227,7 +227,17 @@ CREATE TABLE appSettings (
 	installID		CHAR(36)	NOT NULL	DEFAULT (UUID()),
 	budgetDeletedAt	DATETIME	NULL,
 	spentSetupCode	CHAR(64)	NULL,
+	suggestDaysAhead	TINYINT UNSIGNED	NOT NULL	DEFAULT 14,
 	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
+);
+
+-- What the household said no to among the suggested transactions (migration 040)
+CREATE TABLE suggestionRefusal
+(
+	suggestionRefusalID	MEDIUMINT		NOT NULL	AUTO_INCREMENT	PRIMARY KEY,
+	suggestionKey		VARCHAR(300)	NOT NULL,
+	suggestionDate		DATE			NULL,
+	suggestionName		VARCHAR(255)	NOT NULL
 );
 
 CREATE TABLE backupDevice

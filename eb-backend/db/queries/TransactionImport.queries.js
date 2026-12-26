@@ -49,6 +49,19 @@ const file = (value) => {
 const optionalIDs = (value) =>
   value?.length ? parseIdList(value, "Invalid transaction IDs.") : [];
 
+// Transactions the account has already, each with an amount
+const amounts = (value = []) => {
+  if (!Array.isArray(value) || value.length > MAX_ROWS)
+    throw new ApiError(400, "Invalid transactions.");
+  return value.map((one) =>
+    pickColumns(
+      one,
+      { transactionID: id, transactionAmt: amount(8) },
+      { required: ["transactionID", "transactionAmt"] }
+    )
+  );
+};
+
 const balance = (value) =>
   pickColumns(
     value,
@@ -57,12 +70,13 @@ const balance = (value) =>
   );
 
 /**
- * Reads and checks an import's body: `{ accountID, rows, balance?, postedIDs?,
+ * Reads and checks an import's body: `{ accountID, rows, balance?, posted?,
  * file? }`.
  * A row is a transaction body without its account, with an optional
  * `vendorName` instead of a vendorID. `balance` is for an account that has no
  * starting balance: `{ amount, date }`, what was in it when `date` began.
- * `postedIDs` are the account's pending transactions that the file has too.
+ * `posted` are the account's pending transactions that the file has too, with
+ * the file's amounts: `[{ transactionID, transactionAmt }]`.
  * `file` is what to remember: `{ shape, choices }`.
  */
 function importFromBody(body) {
@@ -72,7 +86,7 @@ function importFromBody(body) {
       accountID: id,
       balance: nullable(balance),
       file: nullable(file),
-      postedIDs: optionalIDs,
+      posted: amounts,
       rows: (rows) => rows,
     },
     { required: ["accountID", "rows"] }
@@ -157,38 +171,51 @@ async function addStartingBalance(
   return insertId;
 }
 
-// Marks the account's transactions as posted (0) or pending (1) again, and
-// returns the IDs it changed. To every tab: the own one doesn't know which.
-async function setPending(accountID, ids, pending, connection) {
-  if (ids.length === 0) return [];
+// Marks the account's transactions as posted (0) or pending (1) again, with
+// these amounts. Returns those it changed, with the amounts they had. To every
+// tab: the own one doesn't know which.
+async function setPending(accountID, changes, pending, connection) {
+  if (changes.length === 0) return [];
   const rows = await querySql(
-    `SELECT transactionID FROM transaction
+    `SELECT transactionID, transactionAmt FROM transaction
      WHERE transactionID IN (?) AND accountID = ? AND transactionPending <> ?;`,
-    [ids, accountID, pending],
+    [changes.map((one) => one.transactionID), accountID, pending],
     connection
   );
   for (const { transactionID } of rows)
     await tableUpdate(
       "transaction",
-      { transactionID, transactionPending: pending },
+      {
+        ...changes.find((one) => one.transactionID === transactionID),
+        transactionPending: pending,
+      },
       "transactionID",
       undefined,
       connection
     );
-  return rows.map((row) => row.transactionID);
+  return rows;
 }
+
+// The envelopes these transactions are in, whose balances an import changes
+const envelopesOf = async (ids) =>
+  (
+    await querySql(
+      "SELECT DISTINCT categoryID FROM transaction WHERE transactionID IN (?);",
+      [ids]
+    )
+  ).map((row) => row.categoryID);
 
 /**
  * Imports the rows of `importFromBody`, all or nothing.
  *
  * @returns {Promise<{ transactions: object[], transferIDs: number[],
- *   startTransactionID: number|null, postedIDs: number[],
+ *   startTransactionID: number|null, posted: object[],
  *   newVendors: string[] }>} the saved
  *   transactions, and what `undoImport` needs besides them
  *   (`startTransactionID` only when the import added it)
  */
 async function importTransactions(
-  { accountID, rows, vendorNames, balance, postedIDs = [], file },
+  { accountID, rows, vendorNames, balance, posted = [], file },
   triggeringSessionID
 ) {
   let result;
@@ -212,6 +239,7 @@ async function importTransactions(
       : null;
 
     let inserted;
+    let postedBefore;
     await keepBalances([accountID], connection, async () => {
       inserted = await insertTransactions(
         rows,
@@ -219,6 +247,7 @@ async function importTransactions(
         triggeringSessionID,
         connection
       );
+      postedBefore = await setPending(accountID, posted, 0, connection);
     });
 
     const transferIDs = [];
@@ -234,8 +263,6 @@ async function importTransactions(
       );
       transferIDs.push(insertId);
     }
-
-    const posted = await setPending(accountID, postedIDs, 0, connection);
 
     if (file)
       await querySql(
@@ -256,34 +283,38 @@ async function importTransactions(
       transactions,
       transferIDs,
       startTransactionID,
-      postedIDs: posted,
+      posted: postedBefore,
       newVendors: inserted.newVendors,
     };
   });
-  await syncFundedNetWorth(rows.map((row) => row.categoryID));
+  await syncFundedNetWorth(
+    await envelopesOf(
+      [...result.transactions, ...result.posted].map((row) => row.transactionID)
+    )
+  );
   return result;
 }
 
 /**
  * Takes an import back, all or nothing (400 when one of its rows is gone):
  * its transactions, its transfers and the starting balance it added, and what
- * it marked as posted is pending again. Vendors it added stay, and so does the
- * remembered file.
+ * it marked as posted is pending again, with the amount it had. Vendors it
+ * added stay, and so does the remembered file.
  */
 async function undoImport(body, triggeringSessionID) {
   const accountID = parseId(body?.accountID);
   const ids = parseIdList(body.transactionIDs, "Invalid transaction IDs.");
   const transferIDs = optionalIDs(body.transferIDs);
-  const postedIDs = optionalIDs(body.postedIDs);
+  const posted = amounts(body.posted);
   const startTransactionID = nullable(id)(
     body.startTransactionID ?? null,
     "startTransactionID"
   );
 
-  const envelopes = await querySql(
-    "SELECT DISTINCT categoryID FROM transaction WHERE transactionID IN (?);",
-    [ids]
-  );
+  const envelopes = await envelopesOf([
+    ...ids,
+    ...posted.map((one) => one.transactionID),
+  ]);
   await transactionWrapper(async (connection) => {
     await keepBalances([accountID], connection, async () => {
       // One of another account would leave that account's balance wrong
@@ -303,8 +334,8 @@ async function undoImport(body, triggeringSessionID) {
         "Transaction not found.",
         connection
       );
+      await setPending(accountID, posted, 1, connection);
     });
-    await setPending(accountID, postedIDs, 1, connection);
     if (transferIDs.length)
       await tableDeleteMany(
         "categoryTransfer",
@@ -333,7 +364,7 @@ async function undoImport(body, triggeringSessionID) {
       );
     }
   });
-  await syncFundedNetWorth(envelopes.map((row) => row.categoryID));
+  await syncFundedNetWorth(envelopes);
   return { affectedRows: ids.length };
 }
 

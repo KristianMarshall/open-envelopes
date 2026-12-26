@@ -221,6 +221,7 @@ module.exports = [
       "totals, how many rows match, and the rows on screen as shown (at most 30, " +
       "group rows with their totals). Call it when the user refers to what's on " +
       'their screen ("this", "these", "what I\'m looking at") instead of guessing. ' +
+      "Suggested transactions (✨) are left out: list_suggested_transactions has them. " +
       "On another page it says there is no table: look the figures up with the read tools.",
     input: z.object({}),
     readOnly: true,

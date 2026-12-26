@@ -8,7 +8,8 @@
 // MUI treats a pinned row as outside the table: `getAllRowIds` leaves it out
 // and `updateRows` ignores its deletion. `rowsApiRef` is the grid's `apiRef`
 // without those two gaps; give it to whatever finds or removes rows (undo,
-// other sessions' changes, deletes).
+// other sessions' changes, deletes). It leaves out the suggested ones, which
+// are pinned rows but not transactions.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import {
@@ -29,6 +30,8 @@ const isSummarised = (apiRef) =>
   gridRowGroupingSanitizedModelSelector(apiRef).length > 0 ||
   Object.keys(gridAggregationModelSelector(apiRef)).length > 0;
 
+const isTransaction = (row) => row?.suggestion === undefined;
+
 const sameIds = (a, b) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
@@ -39,17 +42,26 @@ const sameIds = (a, b) =>
  * @param {(row: object) => number} options.getRowId - a stable function
  * @param {number} options.pageSize - the rows a section shows at once
  * @param {boolean} options.hasChart - a chart of the table's rows is open
+ * @param {(rows: object[]) => object[]} options.suggest - the rows of the
+ *   suggested transactions, for the table's; the same function until what it
+ *   goes by changes
+ * @param {boolean} options.isIntroducing - the page opens with the upcoming
+ *   line open when it has suggestions
  */
 export default function useTopRows(
   apiRef,
-  { rows, getRowId, pageSize, hasChart },
+  { rows, getRowId, pageSize, hasChart, suggest, isIntroducing },
 ) {
   // What the page opens with, so upcoming rows don't show for a moment first
   const [initial] = useState(() => {
-    const { hidden, added, pending, upcoming } = arrangeTopRows(rows, {
+    const suggestions = suggest(rows);
+    const openLine =
+      isIntroducing && suggestions.length > 0 ? "upcoming" : null;
+    const { top, hidden, ...firstLines } = arrangeTopRows(rows, {
+      suggestions,
       getRowId,
       addedIds: [],
-      openLine: null,
+      openLine,
       addedPage: 0,
       linePage: 0,
       pageSize,
@@ -58,49 +70,49 @@ export default function useTopRows(
       now: DateTime.now(),
     });
     return {
-      lines: { added, pending, upcoming },
-      pinnedRows: { top: [], bottom: hidden },
+      openLine,
+      lines: firstLines,
+      pinnedRows: { top, bottom: hidden },
     };
   });
   const [lines, setLines] = useState(initial.lines);
   // Read and changed by event handlers, between renders
   const stateRef = useRef({
-    topIds: [],
+    topIds: initial.pinnedRows.top.map(getRowId),
     hiddenIds: initial.pinnedRows.bottom.map(getRowId),
     isMoving: false,
     addedIds: [],
-    openLine: null,
+    openLine: initial.openLine,
     addedPage: 0,
     linePage: 0,
   });
   const optionsRef = useRef({ pageSize, hasChart });
 
-  // Makes `topIds` the rows at the top and `hiddenIds` those not shown. A row
+  // Makes `top` the rows at the top and `bottom` those not shown. A transaction
   // that leaves both goes back among the table's own, where the sort places it.
   const hold = useCallback(
-    (topIds, hiddenIds) => {
+    (top, bottom) => {
       const state = stateRef.current;
       const api = apiRef.current;
+      const topIds = top.map(getRowId);
+      const hiddenIds = bottom.map(getRowId);
       const leaving = [...state.topIds, ...state.hiddenIds]
         .filter((id) => !topIds.includes(id) && !hiddenIds.includes(id))
         .map((id) => api.getRow(id))
-        .filter(Boolean);
+        .filter((row) => row && isTransaction(row));
       state.isMoving = true;
       state.topIds = topIds;
       state.hiddenIds = hiddenIds;
       try {
         // Not by changing the `pinnedRows` prop: a delete must unpin its row
         // at once
-        api.unstable_setPinnedRows({
-          top: topIds.map((id) => api.getRow(id)),
-          bottom: hiddenIds.map((id) => api.getRow(id)),
-        });
+        api.unstable_setPinnedRows({ top, bottom });
         if (leaving.length > 0) api.updateRows(leaving);
       } finally {
         state.isMoving = false;
       }
     },
-    [apiRef],
+    [apiRef, getRowId],
   );
 
   const rowsApiRef = useMemo(
@@ -109,16 +121,21 @@ export default function useTopRows(
         const api = apiRef.current;
         if (!api) return api;
         const { topIds, hiddenIds } = stateRef.current;
+        const heldIds = [...topIds, ...hiddenIds].filter((id) =>
+          isTransaction(api.getRow(id)),
+        );
         return Object.assign(Object.create(api), {
-          getAllRowIds: () => [...topIds, ...hiddenIds, ...api.getAllRowIds()],
+          getAllRowIds: () => [...heldIds, ...api.getAllRowIds()],
           updateRows: (updates) => {
             const deleted = updates
               .filter((update) => update._action === "delete")
               .map(getRowId);
             const { topIds: top, hiddenIds: others } = stateRef.current;
             const stays = (id) => !deleted.includes(id);
+            const staying = (ids) =>
+              ids.filter(stays).map((id) => api.getRow(id));
             if (![...top, ...others].every(stays))
-              hold(top.filter(stays), others.filter(stays));
+              hold(staying(top), staying(others));
             api.updateRows(updates);
           },
         });
@@ -131,23 +148,23 @@ export default function useTopRows(
     const api = rowsApiRef.current;
     if (!api?.state) return;
     const state = stateRef.current;
-    const { top, hidden, ...nextLines } = arrangeTopRows(
-      api.getAllRowIds().map((id) => api.getRow(id)),
-      {
-        getRowId,
-        ...state,
-        pageSize: optionsRef.current.pageSize,
-        isSummarised: optionsRef.current.hasChart || isSummarised(apiRef),
-        isFiltered: isFiltered(apiRef),
-        now: DateTime.now(),
-      },
-    );
-    const topIds = top.map(getRowId);
-    const hiddenIds = hidden.map(getRowId);
-    if (!sameIds(topIds, state.topIds) || !sameIds(hiddenIds, state.hiddenIds))
-      hold(topIds, hiddenIds);
+    const tableRows = api.getAllRowIds().map((id) => api.getRow(id));
+    const { top, hidden, ...nextLines } = arrangeTopRows(tableRows, {
+      suggestions: suggest(tableRows),
+      getRowId,
+      ...state,
+      pageSize: optionsRef.current.pageSize,
+      isSummarised: optionsRef.current.hasChart || isSummarised(apiRef),
+      isFiltered: isFiltered(apiRef),
+      now: DateTime.now(),
+    });
+    if (
+      !sameIds(top.map(getRowId), state.topIds) ||
+      !sameIds(hidden.map(getRowId), state.hiddenIds)
+    )
+      hold(top, hidden);
     setLines(nextLines);
-  }, [apiRef, rowsApiRef, getRowId, hold]);
+  }, [apiRef, rowsApiRef, getRowId, hold, suggest]);
 
   useEffect(() => {
     optionsRef.current = { pageSize, hasChart };

@@ -57,6 +57,7 @@ Rules:
 - You can change data with the write tools (add, edit and delete transactions, envelope transfers, envelopes, accounts, vendors, net worth entries and the Portfolio's activities and investment accounts, and run Got Paid). Look up the IDs a change needs with the read tools first.
 - Give every change a short, specific summary (what, which item, how much); the user sees it.
 ${approvalRule(approval)}
+- When the user asks which bills or pay are coming up, or to add or skip suggested ones ("add this week's bills except hydro"), call list_suggested_transactions, and find_transactions for the pending ones already added ahead. Add several with one create_transactions call, and say which amounts are only the latest one. Skip a suggestion only when they say so: one left out of "add these" isn't skipped.
 - Before answering how a feature of the app works or how to do something in it, call read_user_guide and answer from it; don't guess at buttons or screens.
 - When the budget has no envelopes besides the built-in Available to Budget and Account Transfer, or the user asks to set up or rebuild their budget, call read_setup_guide first and follow it.
 - Portfolio trades: add one or a whole broker statement with create_portfolio_activities. A trade needs a saved security (list_securities, else search_securities and add_security). Leave a trade's amount out unless the user has the broker's CAD figure; the app works out the amount, rate and fee from each other.

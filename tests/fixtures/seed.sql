@@ -16,6 +16,9 @@ UPDATE category SET timeOpID = 3, categoryBudget = 2100.00, payBonus = 0, payDat
 -- The next steps that need nothing seeded (a second user, the installed app, updates): skipped, so the checklist has nothing left
 UPDATE appSettings SET setupSkipped = 'theme,invite,install,updates' WHERE appSettingsID = 1;
 
+-- No suggested transactions; their own tests turn them on
+UPDATE appSettings SET suggestDaysAhead = 0 WHERE appSettingsID = 1;
+
 -- Cash is left out of net worth; every other account counts, hidden or not
 INSERT INTO account (accountID, accountName, accountHidden, accountInNetWorth) VALUES
 (1, 'Chequing', 0, 1),

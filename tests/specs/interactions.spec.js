@@ -9542,6 +9542,38 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     await expect(shopRow(page)).not.toContainText("After the import");
   });
 
+  test("a pending bill entered ahead takes the file's amount, and gets its own back on undo", async ({ page }) => {
+    const { insertId } = await (
+      await page.request.post("/api/transaction", {
+        data: { transactionDate: "2022-12-21", transactionAmt: -80, categoryID: 4, accountID, vendorID: 3, transactionPending: 1 },
+      })
+    ).json();
+    const bill = async () => (await getJson(page, "transaction")).find((row) => row.transactionID === insertId);
+    await page.goto("/transactions");
+    const dialog = await openImport(
+      page,
+      csv("bill.csv", [
+        "12/20/2022,CORNER KIOSK #9,1.00,,1401.85",
+        "12/19/2022,NORTHWIND INTERNET 5512,82.15,,1402.85",
+      ]),
+    );
+    await expect(dialog.getByText("Did you already add this?")).toBeVisible();
+    await expect(dialog.getByText("Bank: Dec 19. Here: Internet, -$80.00, Dec 21. It becomes -$82.15.")).toBeVisible();
+    await expect(dialog.getByText("Matches your bank’s file")).toBeVisible();
+    const saved = waitForApi(page, "POST", "transaction/import");
+    await dialog.getByRole("button", { name: "Add 1 transaction" }).click();
+    await saved;
+    expect(await bill()).toMatchObject({ transactionAmt: -82.15, transactionPending: 0, transactionDate: "2022-12-21" });
+    const undone = waitForApi(page, "DELETE", "transaction/import");
+    await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
+    await undone;
+    expect(await bill()).toMatchObject({ transactionAmt: -80, transactionPending: 1 });
+    await undoRedo(page, "Redo", "POST", "transaction/import");
+    expect(await bill()).toMatchObject({ transactionAmt: -82.15, transactionPending: 0 });
+    await undoRedo(page, "Undo", "DELETE", "transaction/import");
+    await page.request.delete("/api/transaction", { data: { id: insertId } });
+  });
+
   test("deleting an old transaction by hand says the starting balance changed", async ({ page }) => {
     await page.goto("/transactions");
     // The starting balance moved to that day too
@@ -9890,6 +9922,260 @@ test.describe("the top of the Transactions table", { tag: "@transactions" }, () 
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(topRows(page)).toHaveCount(1);
       await expect(tableRow(page, transactionID)).not.toContainText("Pending");
+    });
+  });
+});
+
+// Suggested transactions (suggestions.js): the seed's repeating ones are the
+// rent on the 1st and a paycheque every second Friday
+test.describe("suggested transactions", { tag: ["@transactions", "@settings"] }, () => {
+  const topRows = (page) => page.locator(".MuiDataGrid-pinnedRows--top [role=row]");
+  const suggested = (page, text) => topRows(page).filter({ hasText: text });
+  const line = (page) => page.getByRole("button", { name: /suggested · next|upcoming ·/ });
+  const intro = (page) => page.getByText("These come back regularly");
+  const stored = async (page) => (await page.request.get("/api/transaction")).json();
+  const refusals = async (page) => (await (await page.request.get("/api/suggestion")).json()).refusals;
+  const lookAhead = (page, daysAhead) => page.request.patch("/api/suggestion", { data: { daysAhead } });
+  const open = async (page) => {
+    await page.goto("/transactions");
+    await expect(page.getByRole("button", { name: "add row" })).toBeVisible();
+  };
+  // Past the first visit's explanation, with the line folded
+  const openKnown = async (page) => {
+    await page.addInitScript(() => {
+      if (location.protocol !== "about:") localStorage.setItem("suggestions:introduced", "1");
+    });
+    await open(page);
+  };
+  let before;
+  test.beforeEach(async ({ page }) => {
+    before = await stored(page);
+    await lookAhead(page, 14);
+  });
+  test.afterEach(async ({ page }) => {
+    await page.goto("about:blank");
+    await lookAhead(page, 0);
+    for (const { suggestionKey, suggestionDate } of await refusals(page))
+      await page.request.delete("/api/suggestion/refusal", { data: { suggestionKey, suggestionDate } });
+    const known = new Set(before.map((row) => row.transactionID));
+    for (const { transactionID } of await stored(page))
+      if (!known.has(transactionID)) await page.request.delete("/api/transaction", { data: { id: transactionID } });
+  });
+  const added = async (page) => {
+    const known = new Set(before.map((row) => row.transactionID));
+    return (await stored(page)).filter((row) => !known.has(row.transactionID));
+  };
+
+  test("the first ones open their line and say what they are, once", async ({ page }) => {
+    await open(page);
+    await expect(line(page)).toHaveText("✨ 2 suggested · next Dec 23");
+    await expect(line(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(intro(page)).toBeVisible();
+    await expect(topRows(page)).toHaveCount(2);
+    await expect(topRows(page).first()).toContainText("$2,100.00");
+    await expect(suggested(page, "rent")).toContainText("Every month · January rent");
+    await expect(suggested(page, "rent")).toContainText("-$1,200.00");
+    await page.getByRole("button", { name: "Got it" }).click();
+    await expect(intro(page)).toHaveCount(0);
+    await expect(topRows(page)).toHaveCount(2);
+
+    await page.reload();
+    await expect(line(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(topRows(page)).toHaveCount(0);
+    await line(page).click();
+    await expect(topRows(page)).toHaveCount(2);
+    await expect(intro(page)).toHaveCount(0);
+  });
+
+  test("✓ adds one as pending on its date, and undo makes it a suggestion again", async ({ page }) => {
+    await openKnown(page);
+    await line(page).click();
+    const saved = waitForApi(page, "POST", "transaction");
+    // A double click is still one transaction
+    await suggested(page, "rent").getByRole("button", { name: "Add it" }).dblclick();
+    await saved;
+    await expect(page.getByRole("alert")).toHaveText(/^Saved\. Rent (has|is) /);
+    await expect(line(page)).toHaveText("1 upcoming · -$1,200.00 · next Jan 1, 2023");
+    await expect(topRows(page)).toHaveCount(2);
+    await expect(topRows(page).last()).toHaveClass(/tint-warning/);
+    await expect(topRows(page).last()).toContainText("January rent");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await added(page)).toMatchObject([
+      {
+        transactionDate: "2023-01-01",
+        transactionAmt: -1200,
+        categoryID: 3,
+        accountID: 1,
+        vendorID: null,
+        transactionMemo: "January rent",
+        transactionPending: 1,
+      },
+    ]);
+
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(line(page)).toHaveText("✨ 2 suggested · next Dec 23");
+    await expect(suggested(page, "Every month")).toHaveCount(1);
+    expect(await added(page)).toEqual([]);
+  });
+
+  test("a double-click opens it filled in, to change it first", async ({ page }) => {
+    await openKnown(page);
+    await line(page).click();
+    await suggested(page, "rent").locator('[data-field="transactionAmt"]').dblclick();
+    const dialog = page.getByRole("dialog", { name: "Add transaction" });
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("1200");
+    await expect(dialog.getByRole("combobox", { name: "Envelope" })).toHaveValue("Rent");
+    await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveValue("Chequing");
+    await expect(dialog.getByRole("textbox", { name: "Memo" })).toHaveValue("January rent");
+    await expect(dialog.getByRole("switch", { name: "Pending" })).toBeChecked();
+    await expect(dialog.getByText("Counted in the envelope from now, not from that day")).toBeVisible();
+    await dialog.getByRole("textbox", { name: "Amount" }).fill("1250");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(line(page)).toHaveText("1 upcoming · -$1,250.00 · next Jan 1, 2023");
+    await line(page).click();
+    await expect(line(page)).toHaveText("1 upcoming · -$1,250.00 · next Jan 1, 2023 · ✨ 1 suggested");
+    await expect(page.getByText("Just added")).toHaveCount(0);
+    expect(await added(page)).toMatchObject([
+      { transactionDate: "2023-01-01", transactionAmt: -1250, transactionMemo: "January rent", transactionPending: 1 },
+    ]);
+  });
+
+  test("✕ leaves one out, for this date or for good, and Settings brings it back", async ({ page }) => {
+    await openKnown(page);
+    await line(page).click();
+    const refuse = async () => {
+      const saved = waitForApi(page, "POST", "suggestion/refusal");
+      await suggested(page, "rent").getByRole("button", { name: "Not this one" }).click();
+      await saved;
+      await expect(line(page)).toHaveText("✨ 1 suggested · next Dec 23");
+      await expect(page.getByRole("alert")).toContainText("Left out January rent on Jan 1, 2023.");
+    };
+    await refuse();
+    await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
+    await expect(suggested(page, "rent")).toHaveCount(1);
+    expect(await refusals(page)).toEqual([]);
+
+    await refuse();
+    await page.getByRole("button", { name: "Never suggest this" }).click();
+    await expect(page.getByRole("alert")).toContainText("January rent won't be suggested again.");
+    await page.reload();
+    await expect(line(page)).toHaveText("✨ 1 suggested · next Dec 23");
+    expect(await added(page)).toEqual([]);
+
+    await page.goto("/settings/display");
+    const removed = waitForApi(page, "DELETE", "suggestion/refusal");
+    await page.getByRole("button", { name: "Suggest January rent again" }).click();
+    await removed;
+    await expect(page.getByRole("list", { name: "Never suggested" })).toHaveCount(0);
+  });
+
+  test("Settings says how far ahead, or turns them off", async ({ page }) => {
+    await openKnown(page);
+    await expect(line(page)).toContainText("2 suggested");
+    await page.goto("/settings/display");
+    const choose = async (to) => {
+      const saved = waitForApi(page, "PATCH", "suggestion");
+      await page.getByRole("combobox", { name: "Suggest what comes back regularly" }).click();
+      await page.getByRole("option", { name: to }).click();
+      await saved;
+      await expect(page.getByRole("combobox", { name: "Suggest what comes back regularly" })).toHaveText(to);
+    };
+    await expect(page.getByRole("combobox", { name: "Suggest what comes back regularly" })).toHaveText("2 weeks ahead");
+    await choose("1 month ahead");
+    await open(page);
+    // The internet on Jan 5 too
+    await expect(line(page)).toHaveText("✨ 3 suggested · next Dec 23");
+    await page.goto("/settings/display");
+    await choose("Off");
+    await open(page);
+    await expect(line(page)).toHaveCount(0);
+  });
+
+  test("one isn't a transaction: not in a search, an export or a bulk delete, and not edited in place", async ({ page }) => {
+    await openKnown(page);
+    await line(page).click();
+    await expect(suggested(page, "rent")).toHaveCount(1);
+    await expect(suggested(page, "rent").getByRole("checkbox")).toHaveCount(0);
+    await suggested(page, "rent").locator('[data-field="transactionMemo"]').click();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".MuiDataGrid-row--editing")).toHaveCount(0);
+
+    const downloadEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const file = fs.readFileSync(await (await downloadEvent).path(), "utf8");
+    expect(file).toContain("December rent");
+    expect(file).not.toContain("January rent");
+    expect(file.trim().split("\n")).toHaveLength(before.length + 1);
+
+    await page.getByRole("textbox", { name: "Search transactions" }).fill("rent");
+    await expect(page.getByText(/of 4$/)).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+    await expect(page.getByText("January rent")).toHaveCount(0);
+  });
+
+  // On the Transactions page, whose upcoming line follows, and undone like the
+  // user's own
+  test("the assistant adds all but one, skips one for good and brings it back", { tag: "@assistant" }, async ({ page }) => {
+    await openKnown(page);
+    await expect(line(page)).toHaveText("✨ 2 suggested · next Dec 23");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    const chat = page.getByRole("complementary", { name: "Assistant" });
+    const askAndApprove = async (text, title) => {
+      await chat.getByRole("textbox").fill(text);
+      await chat.getByRole("textbox").press("Enter");
+      await expect(chat.getByText(title)).toBeVisible();
+      await chat.getByRole("button", { name: "Approve" }).click();
+      await expect(chat.getByRole("button", { name: "Approve" })).toHaveCount(0);
+    };
+
+    await askAndApprove("add suggested except paycheque", /^Add the suggested transactions except paycheque/);
+    await expect(line(page)).toHaveText("1 upcoming · -$1,200.00 · next Jan 1, 2023 · ✨ 1 suggested");
+    expect(await added(page)).toMatchObject([
+      { transactionDate: "2023-01-01", transactionAmt: -1200, categoryID: 3, transactionMemo: "January rent", transactionPending: 1 },
+    ]);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(line(page)).toHaveText("✨ 2 suggested · next Dec 23");
+
+    await askAndApprove("skip suggested paycheque", /^Leave out paycheque/);
+    await expect(line(page)).toHaveText("✨ 1 suggested · next Jan 1, 2023");
+    await askAndApprove("never suggest january", /^Leave out january/);
+    await expect(line(page)).toHaveCount(0);
+    expect(await refusals(page)).toMatchObject([
+      { suggestionName: "January rent", suggestionDate: null },
+      { suggestionName: "Paycheque", suggestionDate: "2022-12-23" },
+    ]);
+    await askAndApprove("suggest january again", /^Suggest january again/);
+    await expect(line(page)).toHaveText("✨ 1 suggested · next Jan 1, 2023");
+    expect(await added(page)).toEqual([]);
+  });
+
+  test.describe("on a phone", () => {
+    const { DEVICES } = require("../support/devices.cjs");
+    const cover = DEVICES.find((device) => device.name === "cover");
+    test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+    test("a card has ✓ and ✕, and a tap opens it filled in", async ({ page }) => {
+      await open(page);
+      await expect(intro(page)).toContainText("Tap one to change it first.");
+      await page.getByRole("button", { name: "Got it" }).tap();
+      const rent = suggested(page, "January rent");
+      await expect(rent).toContainText("✨ Every month");
+      await rent.getByText("January rent").tap();
+      const dialog = page.getByRole("dialog", { name: "Add transaction" });
+      await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("1200");
+      await dialog.getByRole("button", { name: "Cancel" }).tap();
+      await expect(dialog).toBeHidden();
+
+      const saved = waitForApi(page, "POST", "transaction");
+      await rent.getByRole("button", { name: "Add it" }).tap();
+      await saved;
+      await expect(line(page)).toContainText("1 upcoming · -$1,200.00");
+      await expect(suggested(page, "January rent")).toContainText("Pending");
+      await suggested(page, "Every 2 weeks").getByRole("button", { name: "Not this one" }).tap();
+      await expect(line(page)).toHaveText("1 upcoming · -$1,200.00 · next Jan 1, 2023");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await added(page)).toHaveLength(1);
     });
   });
 });

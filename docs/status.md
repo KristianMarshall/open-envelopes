@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-26 (v2.57.2). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-26 (v2.58.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -9,6 +9,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
 | Hosting households at home | `release` (2.56.1) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. No household yet; tested with stand-in images, not on the real server | The one-time setup and a first test household, `kristian-test` ([notes](ops/hosting-households.md)) |
+| Suggested transactions (v2.58.0) | `claude/project-thread-rxa598`, a pull request into `dev` | Built and tested in a cloud session; migration 040. Not merged on purpose: it waits until Kristian has time to test | Kristian merges it and tries it on the dev site's own history; the screenshots of Settings › Display and updates are re-recorded on their machine. Then this row and the branch go. [doc](features/suggested-transactions.md) |
 
 `master` (prod) and `release` are both at 2.56.1 since 2026-12-25; `prod-2.56.0` and `prod-2.40.3` mark the versions before, for going back. Left from those releases: the changed screenshots are re-recorded on the developer's machine, since the cloud's fonts differ.
 
@@ -38,7 +39,6 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
-- **Suggested transactions from history:** the app looks at past transactions and suggests likely new ones in the Upcoming line on Transactions, with a sparkle, each added or refused. Planned and mocked up, not started. [plan](plans/suggested-transactions.md)
 - **Predicted envelope balances:** each envelope's balance at the end of the month (or of later months) from the spending and saving so far, with a chart of the prediction against the actual balance.
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Self-hosting: a setup page in the browser** instead of the setup script's questions (the next step [prebuilt images](features/prebuilt-images.md) named).
@@ -56,6 +56,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.58.0       | Transactions: suggests the bills, subscriptions and pay that come back regularly, in the Upcoming line, each added as pending or left out; how far ahead is a setting; the assistant sees them too, and adds or leaves them out when asked; a CSV import gives a bill entered ahead the bank's amount | [suggested transactions](features/suggested-transactions.md) |
 | 2.57.2       | Docs brought up to date after 2.56.1 went to prod: this board, the hosting, monetization, website, stores and deploy notes; the marketing plan joins `plans/` | [docs](README.md) |
 | 2.57.1       | The user guide's pictures retaken on 2.56.1 with a made-up household (the README's Dashboard too, with an overspent envelope and Cover), and a new one of a holding's price chart | [guide](user/guide.md) |
 | 2.57.0       | Transactions: pending ones dated after today wait behind an Upcoming line, soonest first, instead of sitting above everything until their day | [data grid](code/data-grid-features.md) |

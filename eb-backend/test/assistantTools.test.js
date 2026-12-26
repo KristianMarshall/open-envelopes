@@ -78,6 +78,7 @@ test("inputs accept valid examples", () => {
       chart: { type: "column", dimensions: ["month"], values: ["spent"] },
     },
     read_screen: {},
+    list_suggested_transactions: {},
     start_tour: { tour: "accounts" },
     show_chart: {
       kind: "pie",
@@ -127,6 +128,7 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
 test("browser tools are read-only, so they never ask for approval", () => {
   const browserTools = tools.filter((tool) => tool.browser);
   assert.deepEqual(browserTools.map((tool) => tool.name).sort(), [
+    "list_suggested_transactions",
     "open_page",
     "read_screen",
     "set_grid_view",
@@ -202,6 +204,22 @@ test("a write tool's arguments are checked before anything runs", () => {
   assert.equal(create.safeParse({ ...good, accountID: 0 }).success, false);
   const clearMemo = { summary: "Clear the memo", transactionID: 5, memo: null };
   assert.equal(byName("update_transaction").input.safeParse(clearMemo).success, true);
+});
+
+test("a suggested transaction is skipped or restored by its key, for a date or for good", () => {
+  const summary = "Leave out Hydro on 2022-12-20";
+  const one = { suggestionKey: "v1:c3:a1:-", name: "Hydro", date: "2022-12-20" };
+  const accepts = (name, suggestion) =>
+    byName(name).input.safeParse({ summary, suggestions: [suggestion].flat() }).success;
+  for (const name of ["skip_suggested_transactions", "restore_suggested_transactions"]) {
+    assert.equal(accepts(name, one), true);
+    assert.equal(accepts(name, { ...one, date: null }), true);
+    // Never is said outright, not by leaving the date out
+    assert.equal(accepts(name, { ...one, date: undefined }), false);
+    assert.equal(accepts(name, { ...one, date: "soon" }), false);
+    assert.equal(accepts(name, { ...one, suggestionKey: "" }), false);
+    assert.equal(accepts(name, []), false);
+  }
 });
 
 test("read_setup_guide is read-only and returns the guide", async () => {

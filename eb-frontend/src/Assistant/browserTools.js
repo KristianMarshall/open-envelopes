@@ -10,6 +10,8 @@
 //                  and answers at once; on a phone it closes the chat first
 //   read_screen    the page the user is on and its grid's view and rows on
 //                  screen (screenView.js)
+//   list_suggested_transactions  what the Transactions page suggests, whatever
+//                  page is open (suggestedTransactions.js)
 // A thrown Error is the tool's error result: the model sees its message.
 import {
   gridAggregationModelSelector,
@@ -21,10 +23,12 @@ import {
   gridSortModelSelector,
   gridVisibleColumnDefinitionsSelector,
 } from "#mui-x/dataGrid";
+import { DateTime } from "luxon";
 import { routes } from "../Routes/routes";
 import { applyGridResponse, openGrid, waitForGrid } from "./assistantGrids";
 import { describeColumns, pageFiltersOf, toPromptResponse } from "./gridView";
 import { describeScreen } from "./screenView";
+import { describeSuggestions } from "./suggestedTransactions";
 
 const absolute = (path) => (path.startsWith("/") ? path : `/${path}`);
 
@@ -64,7 +68,14 @@ const pagePath = (page) => {
   return url.pathname + url.search;
 };
 
-const BROWSER_TOOLS = ["open_page", "set_grid_view", "show_chart", "start_tour", "read_screen"];
+const BROWSER_TOOLS = [
+  "open_page",
+  "set_grid_view",
+  "show_chart",
+  "start_tour",
+  "read_screen",
+  "list_suggested_transactions",
+];
 export const isBrowserTool = (toolName) => BROWSER_TOOLS.includes(toolName);
 
 // The grid's chart, once its page has registered it (a moment after the grid)
@@ -145,8 +156,10 @@ const readScreen = (page) => {
   if (!open) return describeScreen(page, null);
   const { name, apiRef } = open;
   const columns = gridVisibleColumnDefinitionsSelector(apiRef);
-  // Rows held at the top (Transactions: just added, pending) come before the page's
-  const top = apiRef.current.state.rows.additionalRowGroups?.pinnedRows?.top ?? [];
+  // Rows held at the top (Transactions: just added, pending) come before the
+  // page's; a suggested one isn't a transaction yet
+  const pinned = apiRef.current.state.rows.additionalRowGroups?.pinnedRows?.top ?? [];
+  const top = pinned.filter(({ id }) => !apiRef.current.getRow(id)?.suggestion);
   const paged = gridPaginatedVisibleSortedGridRowEntriesSelector(apiRef);
   const rows = [...top, ...paged].map(({ id }) => {
     const row = apiRef.current.getRow(id);
@@ -179,6 +192,14 @@ const readScreen = (page) => {
     columns,
     rows,
   });
+};
+
+// From fresh data, since any page may be open
+const listSuggestedTransactions = async () => {
+  // Imported here: the API's address needs a browser, which the unit tests lack
+  const { loader, rowsLoader } = await import("../Pages/Transactions/loaders");
+  const [lookups, transactions] = await Promise.all([loader(), rowsLoader()]);
+  return describeSuggestions(transactions, lookups, DateTime.now());
 };
 
 /**
@@ -217,6 +238,8 @@ export const runBrowserTool = async (
       return { started: input.tour, note: "The tour is on the user's screen now." };
     case "read_screen":
       return readScreen(currentPage());
+    case "list_suggested_transactions":
+      return listSuggestedTransactions();
     default:
       throw new Error(`Unknown tool ${toolName}.`);
   }
