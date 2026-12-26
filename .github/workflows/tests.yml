@@ -1,0 +1,66 @@
+# Lint, the unit tests and the API tests (AGENTS.md, "Which test goes where"),
+# on every pull request and before a push goes any further: deploy.yml and
+# images.yml call this file first and stop when it fails. The page tests stay
+# on the developer's machine: they take half an hour, and their screenshots
+# are of its fonts. Runs on GitHub's own runners, never the one at home, since
+# a pull request can bring its own code.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [release] # dev and master are tested by deploy.yml
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Lint and unit tests (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # show what fails in both
+      matrix:
+        package: [eb-backend, eb-frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn lint
+      - run: yarn test
+
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+        working-directory: eb-backend
+      - run: yarn install --immutable
+        working-directory: eb-frontend
+      - run: yarn install --immutable
+        working-directory: tests
+      # The tests sign in with a passkey, which needs a browser
+      - run: yarn playwright install --with-deps chromium
+        working-directory: tests
+      - run: yarn test:api
+        working-directory: tests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: api-test-report
+          path: tests/playwright-report
+          retention-days: 7
