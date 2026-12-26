@@ -1,5 +1,5 @@
 // The getting-started tours as data (plans: docs/features/getting-started-tour.md,
-// docs/features/getting-started-round-2.md, docs/plans/getting-started-round-3.md):
+// docs/features/getting-started-round-2.md, docs/features/getting-started-round-3.md):
 // for each checklist step, the stops
 // that show how to get to its page (the menu, then a Settings section) and
 // what to do there. A set-up tour does it with the user: it waits while they

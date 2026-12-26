@@ -1,6 +1,6 @@
 # The app's website (Open Envelopes): about, roadmap, votes and sign-up
 
-**Status: plan (4 Dec 2026). Not needed for the friends-and-family beta; when it comes relative to the supporter licence and hosting is to be decided. Decided 4 Dec 2026: the name Open Envelopes (`openenvelopes.ca`), its own private repository, the app's stack, hosted at home, passkeys, Resend, quarterly rounds, the roadmap kept on the site, a news list, a dark and glassy look in green. Phase 1 being built in `~/Repos/open-envelopes`. Nothing open; the decisions are at the end.**
+**Status: phase 1, the public pages, is live at openenvelopes.ca (Dec 2026); phases 2 to 5 aren't started. Not needed for the friends-and-family beta; when they come relative to the supporter licence and hosting is to be decided. Decided 4 Dec 2026: the name Open Envelopes (`openenvelopes.ca`), its own private repository, the app's stack, hosted at home, passkeys, Resend, quarterly rounds, the roadmap kept on the site, a news list, a dark and glassy look in green. Nothing open; the decisions are at the end.**
 
 ## Why
 

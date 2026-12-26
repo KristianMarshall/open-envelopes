@@ -1,6 +1,6 @@
 # Getting started, round 3: tours you can steer
 
-**Status: planned (8 Dec 2026), on `feature/getting-started-tour`; built (8 to 22 Dec 2026), in a pull request. Progress below ("Where it stands").**
+**Status: shipped (v2.43.0; on prod since v2.54.0).** The notes on where it stood are kept as they were.
 
 ## Where it stands (22 Dec 2026)
 

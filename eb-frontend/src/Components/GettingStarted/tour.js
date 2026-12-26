@@ -1,6 +1,6 @@
 // Runs a getting-started tour with driver.js (plans:
 // docs/features/getting-started-tour.md, docs/features/getting-started-round-2.md,
-// docs/plans/getting-started-round-3.md).
+// docs/features/getting-started-round-3.md).
 // The one module that imports it: the checklist starts a step's tour with
 // `startStepTour`, the tour's button (TourPanel.jsx) reads `useTour()` and
 // pauses, resumes, jumps and ends it, the getting-started button steps aside
