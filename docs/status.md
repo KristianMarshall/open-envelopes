@@ -8,9 +8,9 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Hosting households at home | `release` (2.56.1) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. No household yet; tested with stand-in images, not on the real server | The one-time setup and a first test household, `kristian-test` ([notes](ops/hosting-households.md)) |
+| Hosting households at home | `release` (2.57.3) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. No household yet; tested with stand-in images, not on the real server | The one-time setup and a first test household, `kristian-test` ([notes](ops/hosting-households.md)) |
 
-`master` (prod) and `release` are both at 2.56.1 since 2026-12-25; `prod-2.56.0` and `prod-2.40.3` mark the versions before, for going back. Left from those releases: the changed screenshots are re-recorded on the developer's machine, since the cloud's fonts differ.
+`master` (prod) is at 2.56.1 since 2026-12-25, and `release` at 2.57.3 since 2026-12-26; `prod-2.56.0` and `prod-2.40.3` mark the versions before, for going back. Left from those releases: the changed screenshots are re-recorded on the developer's machine, since the cloud's fonts differ.
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
 
