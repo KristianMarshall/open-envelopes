@@ -590,7 +590,10 @@ Then type `/mcp` in Claude Code, choose the budget and sign in: your browser
 asks you to approve the connection. To let an app look but not touch, turn
 on **Read only** there before **Allow**: it can then read your budget and
 fetch the newest market prices for your Portfolio, but the server refuses
-any change. To give it more later, revoke it and connect again. The section
+any change. To give it more later, revoke it and connect again. An app that
+only reads stays connected for up to a year, as long as it's used at least
+once a month; one that can change the budget usually asks you to sign in
+again after a week. The section
 then lists the app and whether it reads (read only) or also changes the
 budget. **Revoke** ends its
 access (a token it already holds stops working within 10 minutes). Claude

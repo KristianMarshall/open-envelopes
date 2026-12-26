@@ -19,6 +19,10 @@ const DAY = 24 * 3600;
 const createProvider = ({ publicUrl, privateJwk }) => {
   const issuer = `${publicUrl}/oauth`;
   const mcpUrl = `${publicUrl}/mcp`;
+  // From the grant, since a token of a read-only app still lists the
+  // budget:write it asked for; the grant holds that the user refused it
+  const canWrite = (grant) =>
+    grant.getResourceScope(mcpUrl).split(" ").includes("budget:write");
 
   const provider = new Provider(issuer, {
     adapter: MysqlAdapter,
@@ -29,11 +33,17 @@ const createProvider = ({ publicUrl, privateJwk }) => {
     // refresh_token grant gets a refresh token (they rotate on use)
     issueRefreshToken: async (_ctx, client) =>
       client.grantTypeAllowed("refresh_token"),
+    // An app that can only read stays connected when the 7-day sign-in ends,
+    // so one that runs by itself needn't be signed in every week. An app that
+    // can change the budget ends with it, unless it asked for offline_access.
+    expiresWithSession: async (ctx, token) =>
+      canWrite(ctx.oidc.grant) && !token.scopes.has("offline_access"),
     ttl: {
       AccessToken: ACCESS_TOKEN_TTL,
       AuthorizationCode: 60,
-      RefreshToken: 30 * DAY,
-      Grant: 30 * DAY,
+      RefreshToken: 30 * DAY, // from its last use: they rotate
+      // The longest a connection lasts before the user must approve it again
+      Grant: (_ctx, grant) => (canWrite(grant) ? 30 : 365) * DAY,
       Interaction: 600,
       Session: 7 * DAY,
     },
