@@ -128,6 +128,8 @@ sharedPageTest("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) =>
   // the page while the grid has just been mounted.)
   const activityTab = page.getByRole("tab", { name: /^Activity/ });
   await press(activityTab, device);
+  // Holdings has an AAPL row too, and stays up until the tab has switched
+  await expect(page.getByRole("button", { name: "Add activity" })).toBeVisible();
   await expect(page.getByRole("row", { name: /AAPL/ }).first()).toBeVisible();
   await activityTab.scrollIntoViewIfNeeded();
   await expectScreenshot(page, testInfo, "portfolio-activity");
