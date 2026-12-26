@@ -127,8 +127,8 @@ US, and we don't know where reviewers are.
   the public release, which comes when hosting opens.
 - **On iPhone,** try the free companion rule first. A household's own
   hosted server is arguably web hosting, but that is a guess and Apple may
-  disagree. The fallback is to sell the plan in the app too, at 15%: about 75
-  cents of a $5 month.
+  disagree. The fallback is to sell the plan in the app too, at 15%: about
+  $1.05 of a $7 month.
 - **The supporter key must not show in the app.** Apple bans unlocking
   features with licence keys (3.1.1), and the Patron tier unlocks accent
   colours. Hide the key field, the yearly ask and every price or link to
