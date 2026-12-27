@@ -71,6 +71,13 @@ edit cell's plain format is intended.
 
 ## Display and accessibility
 
+- **The top bar cuts off the end of the version on a 360px wide phone.** Since
+  the version has two digits at the end (2.57.10), "Budget" and the version
+  need 106px and have 100px beside the icon that only the development build
+  shows. The e2e test "the app title fits the top bar" fails on it in
+  `layout-phone-360` (2026-12-27; it passes with 2.57.9). Not checked in a
+  production build, which has no such icon.
+
 - **The balances panel sometimes slides the wrong way on the Fold's inner
   screen.** On a real Galaxy Z Fold 7 inner display (875px wide, where the
   accounts and envelopes panel is a drawer), it mostly slides out the wrong

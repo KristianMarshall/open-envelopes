@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-27 (v2.57.13). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-27 (v2.57.14). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -8,9 +8,9 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Hosting households at home | `release` (2.57.9) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Registering from an invitation in a fresh test household, `kristian-test`, then restoring its backup from the copy elsewhere; only then the first family ([notes](ops/hosting-households.md)) |
+| Hosting households at home | `release` (2.57.13) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Registering from an invitation in a fresh test household, `kristian-test`, then restoring its backup from the copy elsewhere; only then the first family ([notes](ops/hosting-households.md)) |
 
-`master` (prod) is at 2.57.5 since 2026-12-26 and `release` at 2.57.9 since 2026-12-27; `prod-2.56.0`, `prod-2.40.3` and `release-2.57.5` mark the versions before, for going back.
+`master` (prod) is at 2.57.5 since 2026-12-26 and `release` at 2.57.13 since 2026-12-27; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5` and `release-2.57.12` mark the versions before, for going back.
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
 
