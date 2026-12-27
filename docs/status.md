@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-26 (v2.57.6). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-27 (v2.57.7). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -56,6 +56,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.7       | You stay signed in for as long as you use the app: a sign-in lasts 30 days from the last visit, instead of a week from signing in. Connected apps keep their own limits | [auth](code/auth.md) |
 | 2.57.6       | The e2e screenshots and page outlines re-recorded on the developer's machine for 2.41 to 2.57.5; the Portfolio's screenshot test now waits for the Activity tab before its picture | [agent guide](../AGENTS.md) |
 | 2.57.5       | A connected app that can only read the budget stays connected for up to a year, instead of signing in every week | [mcp](code/mcp.md) |
 | 2.57.4       | The hosted plans' prices in the plans: Basic about $7 CAD (US$5), Plus about $12 CAD (US$8.50) | [monetization](plans/monetization.md) |
