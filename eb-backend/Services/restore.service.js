@@ -16,12 +16,14 @@
 //
 // With no answer in 15 minutes (no backup container) it removes the request
 // and opens again. GET /api/restore-status (public: the restore signs everyone
-// out) says where it is.
+// out) says where it is. Whoever asked also gets a one-time code, in case the
+// backup comes from another address (Services/restoreCode.service.js).
 const fs = require("fs/promises");
 const path = require("path");
 const zlib = require("zlib");
 const ApiError = require("../utils/ApiError");
 const { decryptBackup } = require("../utils/backupCrypto");
+const { newRestoreCode, endRestoreCode } = require("./restoreCode.service");
 const { isDumpHead, parseRestoreResult, parseRestoreRequest } = require("../utils/restoreFiles");
 
 const INCOMING = path.join("restore", "incoming.sql.gz");
@@ -85,11 +87,13 @@ function watch() {
         // `yarn start`, type rs)
         setTimeout(() => process.exit(0), 500);
       } else {
+        await endRestoreCode();
         finish("failed", `The restore failed: ${result.error}`);
       }
     } else if (Date.now() - Date.parse(pending.request) > WAIT_LIMIT_MS) {
       clearInterval(timer);
       await removeRequest();
+      await endRestoreCode();
       finish("failed", "The backup service didn't answer the restore request; it was cancelled.");
     }
   }, CHECK_EVERY_MS);
@@ -140,7 +144,10 @@ function gzipHead(file, bytes = 4096) {
   });
 }
 
-/** Hands a backup's plain .sql.gz to the backup container; `by` names who asked */
+/**
+ * Hands a backup's plain .sql.gz to the backup container; `by` names who asked.
+ * Returns their code for a new passkey (restoreCode.service.js).
+ */
 async function requestRestore(plain, by) {
   if (!process.env.STATUS_DIR)
     throw new ApiError(400, "Restoring from the app needs the backup service; see the README's \"Restore a backup\".");
@@ -154,14 +161,16 @@ async function requestRestore(plain, by) {
   if (!isDumpHead(head)) throw new ApiError(400, "This file isn't a backup of this app.");
   const request = new Date().toISOString();
   await writeStatusFile(INCOMING, plain);
+  const code = await newRestoreCode();
   await writeStatusFile(REQUEST, JSON.stringify({ time: request, by }));
   pending = { request };
   finished = null;
   console.log(`Restoring a backup, asked by ${by}.`);
   watch();
+  return code;
 }
 
-/** Restores an encrypted backup (`.sql.gz.enc`) made with `passphrase` */
+/** Restores an encrypted backup (`.sql.gz.enc`) made with `passphrase`; returns the code, as requestRestore */
 async function restoreEncrypted(file, passphrase, by) {
   if (!Buffer.isBuffer(file) || file.length === 0) throw new ApiError(400, "Choose a backup file.");
   if (file.length > MAX_BACKUP_BYTES) throw new ApiError(400, "This file is too large to be a backup.");
@@ -172,7 +181,7 @@ async function restoreEncrypted(file, passphrase, by) {
   } catch (error) {
     throw new ApiError(400, error.message);
   }
-  await requestRestore(plain, by);
+  return requestRestore(plain, by);
 }
 
 module.exports = {

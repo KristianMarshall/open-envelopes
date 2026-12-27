@@ -96,6 +96,8 @@ that is down. It looks for a missed backup every hour by itself.
 
 - **Someone else in the household can sign in:** they make a **Reset link** in
   Settings > Users.
+- **They just restored a backup at a new address:** the tab they restored in
+  offers it for an hour: **I'm at a new address**, then their name.
 - **Nobody can:** make the link yourself. The first command lists the names:
 
   ```bash

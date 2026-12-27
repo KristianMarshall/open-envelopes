@@ -642,9 +642,15 @@ signed out and signs in again with their passkey. If loading the backup
 fails, the budget stays as it was and the section says why. On a new
 install, the first screen has **Restore a backup instead**, for a file saved
 from Settings > Backups (it needs the setup code, like creating the first
-account). Passkeys only work at the address they were made at: restored
-onto a server with another address, run
-`docker compose exec backend node scripts/resetLink.js "<your name>"` on it
+account).
+
+**Moved to a new address?** Passkeys only work at the address they were made
+at. When the restore is done, the sign-in screen asks: choose **I'm at a new
+address**, pick your name and make a new passkey, within an hour of starting
+the restore and in the same browser tab. Then make a **Reset link** for
+everyone else in Settings > Users and passkeys. If the hour is over, restore
+again, or have whoever runs the server run
+`docker compose exec backend node scripts/resetLink.js "<your name>"`
 for a link that makes a new passkey.
 
 **When the server can't be reached** (it's turned off, Docker isn't running,

@@ -1,12 +1,14 @@
 // The public routes of signing in (mounted before the /api gate): passkey
 // sign-in, the first account's registration (only while no user exists), the
 // invite and reset links of Settings > Users (the /link page), restoring a
-// backup on a fresh install, and logging out. Each ceremony is two requests, options then verify, with its
+// backup on a fresh install, a new passkey after a restore at another address,
+// and logging out. Each ceremony is two requests, options then verify, with its
 // challenge kept in the session in between (Services/passkey.service.js).
 const express = require("express");
 const router = express.Router();
 const { asyncHandler, authRateLimiter } = require("../Middleware");
 const ApiError = require("../utils/ApiError");
+const { parseId } = require("../utils/common");
 const { text } = require("../utils/pickColumns");
 const { transactionWrapper } = require("../db/db");
 const { userTable, passkeyTable, passkeyLinkTable } = require("../db/queries");
@@ -16,6 +18,7 @@ const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
 const { setupCodeMatches } = require("../utils/setupCode");
 const { closeUserStreams } = require("./Events.route");
 const { MAX_BACKUP_BYTES, restoreEncrypted } = require("../Services/restore.service");
+const { restoreCodeWorks, endRestoreCode } = require("../Services/restoreCode.service");
 
 require("../Services/passport.service").initPassport();
 
@@ -25,7 +28,7 @@ const LINK = "pendingPasskeyLink";
 // When set, the first account's registration needs it (utils/setupCode.js)
 const SETUP_CODE = process.env.SETUP_CODE || null;
 
-router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/link", "/api/app-sign-in"], authRateLimiter);
+router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/restored", "/api/link", "/api/app-sign-in"], authRateLimiter);
 
 /** The email or username a form sent: trimmed text; 400 when empty */
 function userEmailFrom(body) {
@@ -110,8 +113,38 @@ router.post(
     };
     if (SETUP_CODE !== null && !setupCodeMatches(header("x-setup-code"), SETUP_CODE))
       throw new ApiError(401, "Wrong setup code. It's in the .env file as SETUP_CODE.");
-    await restoreEncrypted(req.body, header("x-backup-passphrase"), "the setup screen");
-    res.status(202).json({ state: "restoring" });
+    const code = await restoreEncrypted(req.body, header("x-backup-passphrase"), "the setup screen");
+    res.status(202).json({ state: "restoring", code });
+  }),
+);
+
+// After a restore, whoever started it can make a new passkey: the ones in the
+// backup don't work when this address isn't the one it was made at. Their code
+// (Services/restoreCode.service.js) lists the household's names, and picking
+// one makes a reset link for it, which the page opens (/link).
+async function assertRestoreCode(body) {
+  if (!(await restoreCodeWorks(body?.code)))
+    throw new ApiError(410, "The time to make a new passkey after the restore is over.");
+}
+
+router.post(
+  "/api/restored/people",
+  asyncHandler(async (req, res) => {
+    await assertRestoreCode(req.body);
+    const users = await userTable.listUsers(0);
+    res.json(users.map(({ userID, userEmail }) => ({ userID, userEmail })));
+  }),
+);
+
+router.post(
+  "/api/restored/link",
+  asyncHandler(async (req, res) => {
+    await assertRestoreCode(req.body);
+    const userID = parseId(req.body.userID, "Invalid user ID");
+    if (!(await userTable.userExists(userID))) throw new ApiError(404, "User not found");
+    await passkeyLinkTable.cancelResetLinks(userID);
+    const { token } = await passkeyLinkTable.createLink({ kind: "reset", userID, createdBy: userID });
+    res.json({ token });
   }),
 );
 
@@ -248,6 +281,8 @@ router.post(
     if (isReset) {
       await userTable.endSessions(user.userID);
       closeUserStreams(user.userID);
+      // Someone is in, and can make links for the others in Settings > Users
+      await endRestoreCode();
     }
     await passkeys.signInSession(req, user, passkeyID);
     res.json({ success: true, userEmail: user.userEmail });

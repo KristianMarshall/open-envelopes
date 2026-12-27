@@ -16,6 +16,7 @@ import {
 } from "@mui/material";
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
+import { forgetRestoreCode } from "../../Backups/restoreCode";
 import PasskeySetup from "../Login/PasskeySetup";
 import { createPasskey } from "../Login/passkeyCeremonies";
 import { rememberSignInName } from "../Login/lastSignInName";
@@ -46,6 +47,7 @@ function LinkScreen({ token }) {
   const create = async () => {
     const answer = await createPasskey("link/passkey", { token });
     rememberSignInName(answer.userEmail);
+    forgetRestoreCode();
     navigate("/");
   };
 
@@ -78,7 +80,12 @@ function LinkScreen({ token }) {
   ) : (
     <PasskeySetup
       title={`A new passkey for ${info.email}`}
-      intro={`${info.createdBy} made this reset link for you.`}
+      intro={
+        // Your own: after a restore, or from the server's script
+        info.createdBy === info.email
+          ? "It works at this address, and signs you in from now on."
+          : `${info.createdBy} made this reset link for you.`
+      }
       lastStep="The budget opens, signed in on this device."
       onCreate={create}
     >
