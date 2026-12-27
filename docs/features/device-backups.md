@@ -191,7 +191,7 @@ client, the database and the status volume.
 - No warning about another address before restoring (the backup's address
   isn't known until it is loaded); the restored screen on a fresh install
   showed the reset-link command instead (`scripts/resetLink.js`), until
-  v2.57.12 (next section).
+  v2.57.13 (next section).
 - The frontend's nginx takes uploads up to 110 MB on `/api/` (it allowed 1 MB,
   which also cut assistant attachments over 1 MB).
 - Also in this round: **Check now** for updates in Settings > Display
@@ -201,7 +201,7 @@ client, the database and the status volume.
   backend's side in e2e up to the hand-over, with the test answering as the
   backup container (a restore that works restarts the backend).
 
-## Another address (v2.57.12)
+## Another address (v2.57.13)
 
 The reset-link script needs the server's command line, which a hosted family
 doesn't have, so a budget moved to another address left nobody able to sign in
@@ -317,7 +317,7 @@ and were built; 4 and 5 were dropped.
 - **Device copies:** on by default once a passphrase is set, with a switch
   per device to turn them off.
 - **Who can restore:** any member, with the passphrase.
-- **Restoring onto another address:** the reset-link script; since v2.57.12
+- **Restoring onto another address:** the reset-link script; since v2.57.13
   also in the app ("Another address").
 
 ## Open questions
