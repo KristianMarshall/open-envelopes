@@ -2,19 +2,23 @@
 // revalidates the page the user was on), and the /login route shows it alone
 // (signing in goes to the Dashboard). While no account exists it shows the
 // first account's registration instead (PasskeySetup), or restoring a backup
-// (RestoreOnSetup). After the last person deleted the budget it says so
-// (BudgetDeleted) until the server has a new setup code.
+// (RestoreOnSetup). In the tab that just restored a backup it first asks
+// whether to sign in as before or make a new passkey (AfterRestore). After the
+// last person deleted the budget it says so (BudgetDeleted) until the server
+// has a new setup code.
 import { useCallback, useEffect, useState } from "react";
 import { Avatar, Box, Button, Modal, Stack, Typography } from "@mui/material";
 import { LockOutlined } from "@mui/icons-material";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
 import { fetchWrapper } from "../../utils/api";
+import { forgetRestoreCode, restoredPeople } from "../../Backups/restoreCode";
 import { STORE_APP_BUDGETS, STORE_APP_SET_UP, STORE_APP_SIGN_IN, inStoreApp } from "../../utils/storeApp";
 import { isUnreachable } from "../../utils/unreachable";
 import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
 import SignInForm from "./SignInForm";
 import PasskeySetup from "./PasskeySetup";
 import RestoreOnSetup from "./RestoreOnSetup";
+import AfterRestore from "./AfterRestore";
 import BudgetDeleted from "./BudgetDeleted";
 import { createPasskey } from "./passkeyCeremonies";
 import { rememberSignInName } from "./lastSignInName";
@@ -80,6 +84,10 @@ export default function Login({ open = true, setOpen }) {
   const [linkCode] = useState(() => setupCodeFromHash(location.hash));
   // A fresh install can restore a backup instead of creating an account
   const [restoring, setRestoring] = useState(false);
+  // The household this tab just restored, or null; and whether they chose to
+  // sign in with the passkey they have
+  const [restored, setRestored] = useState(null);
+  const [hasPasskey, setHasPasskey] = useState(false);
 
   // Takes the code out of the address bar (and so out of a bookmark)
   useEffect(() => {
@@ -90,9 +98,10 @@ export default function Login({ open = true, setOpen }) {
   useEffect(() => {
     if (!open) return;
     let ignore = false;
-    fetchWrapper({ url: "register/open" })
-      .then((answer) => {
+    Promise.all([fetchWrapper({ url: "register/open" }), restoredPeople()])
+      .then(([answer, people]) => {
         if (ignore) return;
+        setRestored(people);
         setNeedsCode(answer.needsCode === true);
         setRegistration(answer.deleted ? "deleted" : answer.open ? "open" : "closed");
       })
@@ -105,6 +114,7 @@ export default function Login({ open = true, setOpen }) {
   // The dialog (MainLayout) closes and reloads the page's data; the /login
   // page has no dialog to close, so it goes to the Dashboard
   const loginSuccess = useCallback(async () => {
+    forgetRestoreCode();
     if (!setOpen) return navigate("/");
     revalidator.revalidate();
     setOpen(false);
@@ -149,6 +159,8 @@ export default function Login({ open = true, setOpen }) {
               Restore a backup instead
             </Button>
           </>
+        ) : restored && !hasPasskey ? (
+          <AfterRestore people={restored} onSignIn={() => setHasPasskey(true)} />
         ) : (
           <Stack sx={{ alignItems: "center", gap: 2 }}>
             <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
@@ -158,6 +170,7 @@ export default function Login({ open = true, setOpen }) {
               Sign in to Open Envelopes
             </Typography>
             <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
+            {restored && <Button onClick={() => setHasPasskey(false)}>I&apos;m at a new address</Button>}
           </Stack>
         )}
       </Box>

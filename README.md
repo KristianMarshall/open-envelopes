@@ -325,8 +325,10 @@ server's backups, a copy kept on your phone or computer, or a downloaded
 file, with the household's passphrase. A new install's first screen has
 **Restore a backup instead**, for when the old server is gone. If the new
 server has another address, passkeys made at the old one don't work there:
-run `docker compose exec backend node scripts/resetLink.js "<your name>"` in
-the budget's folder for a one-time link that makes a new one.
+after the restore, choose **I'm at a new address** and make a new one. If you
+can't (it works for an hour, in the tab that restored), run
+`docker compose exec backend node scripts/resetLink.js "<your name>"` in
+the budget's folder for a one-time link that does the same.
 
 From the command line, this replaces everything in the budget with a backup
 (the budget as it is now is backed up first). In the budget's folder, add `restore` and the

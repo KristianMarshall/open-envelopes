@@ -4,9 +4,10 @@
 // copy). Login.jsx shows it while nobody has registered. It needs the setup
 // code like registration (`askCode`), sends POST /api/register/restore, waits
 // while the backend restores and restarts (Backups/restoreBackup.js), then
-// reloads: the restored household signs in with its passkeys.
+// reloads: the restored household signs in with its passkeys, or makes new
+// ones at a new address (AfterRestore.jsx).
 import { useState } from "react";
-import { Alert, Box, Button, LinearProgress, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, LinearProgress, Stack, TextField, Typography } from "@mui/material";
 import { sendBackupFile, waitForRestore } from "../../Backups/restoreBackup";
 
 export default function RestoreOnSetup({ askCode, initialCode = "", onBack }) {
@@ -36,7 +37,9 @@ export default function RestoreOnSetup({ askCode, initialCode = "", onBack }) {
       return;
     }
     setPhase("restoring");
-    setPhase(await waitForRestore());
+    const result = await waitForRestore();
+    setPhase(result);
+    if (result === "restored") setTimeout(() => window.location.reload(), 3000);
   }
 
   if (phase === "restoring")
@@ -52,21 +55,11 @@ export default function RestoreOnSetup({ askCode, initialCode = "", onBack }) {
 
   if (phase === "restored")
     return (
-      <Stack spacing={2}>
+      <Stack spacing={2} role="status">
         <Typography component="h1" variant="h5">
           Restored
         </Typography>
-        <Typography>Sign in with your passkey, as before.</Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Passkeys only work at the address they were made at. If this server&apos;s address isn&apos;t the one
-          the budget had before, run this on the server for a link that makes a new one (replace the name):
-        </Typography>
-        <Box component="code" sx={{ fontSize: "0.8rem", overflowWrap: "anywhere" }}>
-          docker compose exec backend node scripts/resetLink.js &quot;your name&quot;
-        </Box>
-        <Button variant="contained" onClick={() => window.location.reload()}>
-          Sign in
-        </Button>
+        <Typography>The app opens again in a moment, for you to sign in.</Typography>
       </Stack>
     );
 
@@ -77,8 +70,8 @@ export default function RestoreOnSetup({ askCode, initialCode = "", onBack }) {
       </Typography>
       <Typography>
         Choose a backup saved from Settings › Backups (a file ending in .sql.gz.enc) and type the
-        household&apos;s passphrase it was made with. The budget comes back as it was, with everyone&apos;s
-        passkeys.
+        household&apos;s passphrase it was made with. The budget comes back as it was, with everyone in
+        it.
       </Typography>
       {phase === "failed" && (
         <Alert severity="error">The restore didn&apos;t work. Try again, or look at the backup container&apos;s log.</Alert>

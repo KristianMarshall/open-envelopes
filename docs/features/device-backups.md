@@ -190,7 +190,8 @@ client, the database and the status volume.
   the sessions, so it can't be signed in.
 - No warning about another address before restoring (the backup's address
   isn't known until it is loaded); the restored screen on a fresh install
-  shows the reset-link command instead (`scripts/resetLink.js`).
+  showed the reset-link command instead (`scripts/resetLink.js`), until
+  v2.57.12 (next section).
 - The frontend's nginx takes uploads up to 110 MB on `/api/` (it allowed 1 MB,
   which also cut assistant attachments over 1 MB).
 - Also in this round: **Check now** for updates in Settings > Display
@@ -199,6 +200,37 @@ client, the database and the status volume.
   one whose SQL fails and puts the budget back, a damaged file); the
   backend's side in e2e up to the hand-over, with the test answering as the
   backup container (a restore that works restarts the backend).
+
+## Another address (v2.57.12)
+
+The reset-link script needs the server's command line, which a hosted family
+doesn't have, so a budget moved to another address left nobody able to sign in
+(found on 2026-12-27, on the first real move). Now whoever restores can make a
+new passkey in the app:
+
+- **The code:** every restore request's 202 answer carries a random one-time
+  code (`Services/restoreCode.service.js`). The browser keeps it for that tab
+  (`sessionStorage`, `Backups/restoreCode.js`), so it is there after the
+  reload; the server keeps only its SHA-256, in `restore-code.json` in the
+  status folder, since the database is replaced and the backend restarts. It
+  works for an hour from the request, a later restore's replaces it, and a
+  restore that failed ends it.
+- **The screen** (`Pages/Login/AfterRestore.jsx`): the tab that restored opens
+  on "Your budget is back": sign in with your passkey, or "I'm at a new
+  address", which lists the household's names. Picking one makes an ordinary
+  reset link (`POST /api/restored/link`) and opens it (`/link`). The code ends
+  when a reset link makes a passkey, not when the link is made, so someone who
+  reloads the page or picks the wrong name isn't locked out. The others get
+  reset links in Settings > Users.
+- **Who can use it:** only whoever started the restore, who had the file, its
+  passphrase and the setup code or a sign-in, and so the whole budget already.
+  Any member can make reset links for the others anyway.
+- **Tested** on two real installs at two addresses with `backup.sh` in its
+  MariaDB image: a fresh install's restore, a restore in Settings on an install
+  in use, and the second person's reset link.
+- **Not covered:** a restore from the server's command line (`restore.sh`,
+  `backup.sh restore`) gives no code, and in the store app, where passkeys
+  don't work, the screen isn't shown: `scripts/resetLink.js` stays for both.
 
 ## Changes to the user's own stacks (prod)
 
@@ -285,7 +317,8 @@ and were built; 4 and 5 were dropped.
 - **Device copies:** on by default once a passphrase is set, with a switch
   per device to turn them off.
 - **Who can restore:** any member, with the passphrase.
-- **Restoring onto another address:** the reset-link script.
+- **Restoring onto another address:** the reset-link script; since v2.57.12
+  also in the app ("Another address").
 
 ## Open questions
 

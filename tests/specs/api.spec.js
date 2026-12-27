@@ -489,6 +489,10 @@ test.describe("backups", { tag: "@settings" }, () => {
     });
     expect(setupRestore.status()).toBe(401);
     expect(await getJson(request, "restore-status")).toEqual({ state: "idle" });
+    // Nothing was restored, so no code works
+    for (const url of ["restored/people", "restored/link"])
+      for (const body of [undefined, {}, { code: "x".repeat(43), userID: 1 }])
+        expect((await send(request, "POST", url, body)).status(), `${url} ${JSON.stringify(body)}`).toBe(410);
   });
 
   test("answers nothing without a session", async ({ playwright }) => {

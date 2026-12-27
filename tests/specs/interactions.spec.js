@@ -10,6 +10,7 @@ const {
   signIn,
 } = require("../support/passkey");
 const { execFileSync } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
@@ -7347,6 +7348,76 @@ test("an invite link adds a member, a reset link replaces their passkey and remo
   }
 });
 
+// After a restore at another address nobody's passkey works there, so whoever
+// restored gets a code that makes a new one (docs/features/device-backups.md,
+// "Another address"). The test saves a code as the restore does, for a tab
+// that kept it; Sam, whose passkey is lost, is the one who picks their name.
+test("after a restore at another address, whoever restored makes a new passkey with their code", { tag: ["@settings", "@login"] }, async ({ page, browser }) => {
+  test.slow();
+  const SAM = "sam@example.com";
+  const code = "c".repeat(43);
+  const codeFile = path.join(STATUS_DIR, "restore-code.json");
+  const saveCode = (expires) =>
+    fs.writeFileSync(
+      codeFile,
+      JSON.stringify({ hash: crypto.createHash("sha256").update(code).digest("hex"), expires }),
+    );
+  const invite = await page.request.post("/api/users/invites", { data: { userEmail: SAM } });
+  const { token } = await invite.json();
+  const old = await newPerson(browser);
+  const { context, page: tab } = await newPerson(browser);
+  const people = (data) => context.request.post("/api/restored/people", { data });
+  try {
+    await old.page.goto(`/link#${token}`);
+    await old.page.getByRole("button", { name: "Create passkey" }).click();
+    await expect(old.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // Too old, then wrong: refused
+    saveCode("2022-01-01T00:00:00Z");
+    expect((await people({ code })).status()).toBe(410);
+    saveCode("2100-01-01T00:00:00Z");
+    expect((await people({ code: "d".repeat(43) })).status()).toBe(410);
+    expect((await context.request.post("/api/restored/link", { data: { code, userID: 999999 } })).status()).toBe(404);
+
+    // The tab that restored offers both ways in; the passkey it has is tried
+    // only when asked
+    await tab.addInitScript((value) => {
+      if (!sessionStorage.getItem("added")) sessionStorage.setItem("restoreCode", value);
+      sessionStorage.setItem("added", "1");
+    }, code);
+    await tab.goto("/");
+    await expect(tab.getByRole("heading", { name: "Your budget is back 🎉" })).toBeVisible();
+    await tab.getByRole("button", { name: "Sign in with your passkey" }).click();
+    await expect(tab.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+    await tab.getByRole("button", { name: "I'm at a new address" }).click();
+    await tab.getByRole("button", { name: "I'm at a new address" }).click();
+    await expect(tab.getByRole("heading", { name: "Who are you?" })).toBeVisible();
+    await expect(tab.getByRole("button", { name: TEST_USER_EMAIL })).toBeVisible();
+    await tab.getByRole("button", { name: SAM }).click();
+    await expect(tab.getByRole("heading", { name: `A new passkey for ${SAM}` })).toBeVisible();
+    await expect(tab.getByText("It works at this address")).toBeVisible();
+
+    // Left before making it, the code still works
+    await tab.goto("/");
+    await tab.getByRole("button", { name: "I'm at a new address" }).click();
+    await tab.getByRole("button", { name: SAM }).click();
+    await tab.getByRole("button", { name: "Create passkey" }).click();
+    await expect(tab.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    expect((await (await context.request.get("/api/user")).json())[0].userEmail).toBe(SAM);
+
+    // Used up
+    expect(fs.existsSync(codeFile)).toBe(false);
+    expect((await people({ code })).status()).toBe(410);
+    expect(await tab.evaluate(() => sessionStorage.getItem("restoreCode"))).toBeNull();
+  } finally {
+    fs.rmSync(codeFile, { force: true });
+    const sam = (await getJson(page, "users")).find((user) => user.userEmail === SAM);
+    if (sam) await page.request.delete(`/api/users/${sam.userID}`);
+    await old.context.close();
+    await context.close();
+  }
+});
+
 // Your passkeys: the test user adds one with a second virtual authenticator
 // (the saved passkey is left alone), signs in with it elsewhere, renames it
 // and removes it, which signs that device out
@@ -9376,6 +9447,13 @@ test.describe("restoring a backup in Settings > Backups", { tag: "@settings" }, 
     await dialog.getByLabel("Passphrase").fill(passphrase);
     await dialog.getByRole("button", { name: "Restore" }).click();
     await expect(dialog.getByRole("status")).toContainText("Restoring…");
+    // Their code for a new passkey, kept by the tab, and only its hash here
+    const code = await page.evaluate(() => sessionStorage.getItem("restoreCode"));
+    expect(code).toMatch(/^[\w-]{43}$/);
+    expect(JSON.parse(fs.readFileSync(statusFile("restore-code.json"), "utf8"))).toEqual({
+      hash: crypto.createHash("sha256").update(code).digest("hex"),
+      expires: expect.any(String),
+    });
     // The backup, unpacked by the backend, and the request beside it
     const request = JSON.parse(fs.readFileSync(statusFile("restore-request.json"), "utf8"));
     expect(request).toEqual({ time: expect.any(String), by: TEST_USER_EMAIL });
@@ -9400,6 +9478,7 @@ test.describe("restoring a backup in Settings > Backups", { tag: "@settings" }, 
       await expect(dialog.getByRole("status")).toContainText("The restore didn't work, and the budget is as it was", {
         timeout: 15_000,
       });
+      expect(fs.existsSync(statusFile("restore-code.json"))).toBe(false);
       await dialog.getByRole("button", { name: "Reload the app" }).click();
       await page.goto("/settings/backups");
       await expect(page.getByRole("region", { name: "Backups on the server" }).getByRole("alert")).toHaveText(

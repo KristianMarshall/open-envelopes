@@ -3,10 +3,12 @@
 // backup container, which replaces the database, and restarts. Used by
 // Settings > Backups' RestoreDialog and the fresh install's
 // RestoreOnSetup. A restore signs everyone out (backups hold no sessions),
-// so the wait reads the public GET /api/restore-status with plain fetch.
+// so the wait reads the public GET /api/restore-status with plain fetch. The
+// app then opens on the sign-in screen (Pages/Login/AfterRestore.jsx).
 import { apiUrl, fetchOrUnreachable, unreachableError } from "../utils/api";
 import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
+import { keepRestoreCode } from "./restoreCode";
 
 const WAIT_EVERY_MS = 3000;
 const WAIT_LIMIT_MS = 20 * 60 * 1000;
@@ -14,7 +16,8 @@ const WAIT_LIMIT_MS = 20 * 60 * 1000;
 /**
  * POSTs an encrypted backup (a File or Blob) to an API path, with its
  * passphrase and any other headers (URI-encoded, since headers are Latin-1).
- * Throws an Error with the server's message.
+ * Keeps the code it answers (restoreCode.js). Throws an Error with the
+ * server's message.
  */
 export async function sendBackupFile(path, file, passphrase, headers = {}) {
   const response = await fetchOrUnreachable(apiUrl(path), {
@@ -28,7 +31,10 @@ export async function sendBackupFile(path, file, passphrase, headers = {}) {
     },
     body: file,
   });
-  if (response.ok) return;
+  if (response.ok) {
+    keepRestoreCode((await response.json()).code);
+    return;
+  }
   if (response.status === 413) throw new Error("The file is larger than the server accepts.");
   let json = null;
   try {

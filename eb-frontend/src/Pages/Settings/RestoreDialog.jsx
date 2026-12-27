@@ -14,6 +14,7 @@ import {
 import { fetchWrapper } from "../../utils/api";
 import { copyFile } from "../../Backups/deviceCopies";
 import { sendBackupFile, waitForRestore } from "../../Backups/restoreBackup";
+import { keepRestoreCode } from "../../Backups/restoreCode";
 
 // Settings > Backups' restore (docs/features/device-backups.md, phase 3): one of
 // the server's backups ({ kind: "server", name, when }), a copy on this device
@@ -38,9 +39,10 @@ export default function RestoreDialog({ source, onClose }) {
     setPhase("sending");
     setError(null);
     try {
-      if (source.kind === "server")
-        await fetchWrapper({ method: "POST", url: "backups/restore/server", body: { name: source.name, passphrase } });
-      else {
+      if (source.kind === "server") {
+        const body = { name: source.name, passphrase };
+        keepRestoreCode((await fetchWrapper({ method: "POST", url: "backups/restore/server", body })).code);
+      } else {
         const backup = source.kind === "device" ? await copyFile(source.installID, source.name) : file;
         await sendBackupFile("backups/restore", backup, passphrase);
       }
@@ -108,7 +110,7 @@ export default function RestoreDialog({ source, onClose }) {
           </Stack>
         ) : phase === "restored" ? (
           <Alert severity="success" role="status">
-            Restored. The app opens again in a moment; sign in with your passkey.
+            Restored. The app opens again in a moment, for you to sign in.
           </Alert>
         ) : phase === "failed" ? (
           <Alert severity="error" role="status">
