@@ -4,7 +4,7 @@
 // src/Assets/logoDay.png. Both come from the website repository's
 // design/logo-colours.py, which recolours the original moneyEnvelope.png.
 // The icons with a background (maskable, apple-touch-icon, and the store app's) have
-// a light slate one, #A9B8C9: the envelope's dark flap disappeared into a near-black one.
+// a pale mint one, #D7F0E0: the envelope's dark flap disappeared into a near-black one.
 // When a maskable icon's picture changes, change its file name too: Chrome doesn't
 // download an installed app's icons again while this list stays the same.
 // safari-pinned-tab.svg is not listed: it is black and white, for Safari's pinned
@@ -30,19 +30,19 @@ export const manifestConfig = {
       purpose: "apple touch icon",
     },
     // {
-    //   src: "/maskable-slate-192x192.png",
+    //   src: "/maskable-mint-192x192.png",
     //   sizes: "192x192",
     //   type: "image/png",
     //   purpose: "maskable",
     // },
     {
-      src: "/maskable-slate-512x512.png",
+      src: "/maskable-mint-512x512.png",
       sizes: "512x512",
       type: "image/png",
       purpose: "maskable",
     },
     {
-      src: "/maskable-slate-4096x4096.png",
+      src: "/maskable-mint-4096x4096.png",
       sizes: "4096x4096",
       type: "image/png",
       purpose: "maskable",
