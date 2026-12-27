@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-26 (v2.57.5). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-26 (v2.57.6). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -8,9 +8,9 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Hosting households at home | `release` (2.57.3) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. No household yet; tested with stand-in images, not on the real server | The one-time setup and a first test household, `kristian-test` ([notes](ops/hosting-households.md)) |
+| Hosting households at home | `release` (2.57.5) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. No household yet; tested with stand-in images, not on the real server | The one-time setup and a first test household, `kristian-test` ([notes](ops/hosting-households.md)) |
 
-`master` (prod) is at 2.56.1 since 2026-12-25, and `release` at 2.57.3 since 2026-12-26; `prod-2.56.0` and `prod-2.40.3` mark the versions before, for going back. Left from those releases: the changed screenshots are re-recorded on the developer's machine, since the cloud's fonts differ.
+`master` (prod) and `release` are both at 2.57.5 since 2026-12-26; `prod-2.56.0` and `prod-2.40.3` mark the versions before, for going back.
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
 
@@ -56,6 +56,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.6       | The e2e screenshots and page outlines re-recorded on the developer's machine for 2.41 to 2.57.5; the Portfolio's screenshot test now waits for the Activity tab before its picture | [agent guide](../AGENTS.md) |
 | 2.57.5       | A connected app that can only read the budget stays connected for up to a year, instead of signing in every week | [mcp](code/mcp.md) |
 | 2.57.4       | The hosted plans' prices in the plans: Basic about $7 CAD (US$5), Plus about $12 CAD (US$8.50) | [monetization](plans/monetization.md) |
 | 2.57.3       | For the hosted households: an email when one is down or misses its backup, a page for when something breaks, and checks for the backups' copy elsewhere. GitHub runs lint, the unit tests and the API tests on every pull request, and before a deploy or a published image | [hosting households](ops/hosting-households.md), [when something breaks](ops/when-something-breaks.md) |
