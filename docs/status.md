@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-27 (v2.57.12). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-27 (v2.57.13). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -57,7 +57,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 2.57.12      | A backup restored at another address: whoever restored makes a new passkey in the app ("I'm at a new address", then their name), instead of nobody being able to sign in without a command on the server | [device backups](features/device-backups.md) ("Another address"), [auth](code/auth.md) |
+| 2.57.13      | A backup restored at another address: whoever restored makes a new passkey in the app ("I'm at a new address", then their name), instead of nobody being able to sign in without a command on the server | [device backups](features/device-backups.md) ("Another address"), [auth](code/auth.md) |
 | 2.57.11      | You stay signed in for as long as you use the app: a sign-in lasts 30 days from the last visit, instead of a week from signing in. Connected apps keep their own limits | [auth](code/auth.md) |
 | 2.57.7       | The hosted plans' prices in the plans: Basic $10 CAD and Plus $15 CAD a month, yearly prices, and an early price for the first 50 households | [monetization](plans/monetization.md) |
 | 2.57.6       | The e2e screenshots and page outlines re-recorded on the developer's machine for 2.41 to 2.57.5; the Portfolio's screenshot test now waits for the Activity tab before its picture | [agent guide](../AGENTS.md) |
