@@ -3,6 +3,8 @@
 // public/logo-day-192x192.png, the top bar's logo on the light scheme, is made from
 // src/Assets/logoDay.png. Both come from the website repository's
 // design/logo-colours.py, which recolours the original moneyEnvelope.png.
+// safari-pinned-tab.svg is not listed: it is black and white, for Safari's pinned
+// tabs (index.html), and Android used it as the installed app's icon.
 export const manifestConfig = {
   name: "Open Envelopes",
   short_name: "Open Envelopes",
@@ -39,12 +41,6 @@ export const manifestConfig = {
       src: "/maskable_icon.png",
       sizes: "4096x4096",
       type: "image/png",
-      purpose: "maskable",
-    },
-    {
-      src: "/safari-pinned-tab.svg",
-      sizes: "512x512",
-      type: "image/svg+xml",
       purpose: "maskable",
     },
   ],

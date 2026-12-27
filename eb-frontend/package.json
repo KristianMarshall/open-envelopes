@@ -1,7 +1,7 @@
 {
   "name": "envelope-budget",
   "private": true,
-  "version": "2.57.8",
+  "version": "2.57.11",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
