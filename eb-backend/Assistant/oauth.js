@@ -33,9 +33,10 @@ const createProvider = ({ publicUrl, privateJwk }) => {
     // refresh_token grant gets a refresh token (they rotate on use)
     issueRefreshToken: async (_ctx, client) =>
       client.grantTypeAllowed("refresh_token"),
-    // An app that can only read stays connected when the 7-day sign-in ends,
-    // so one that runs by itself needn't be signed in every week. An app that
-    // can change the budget ends with it, unless it asked for offline_access.
+    // An app that can only read stays connected when the provider's 7-day
+    // sign-in ends (ttl.Session below, apart from the app's own 30 days), so
+    // one that runs by itself needn't be signed in every week. An app that can
+    // change the budget ends with it, unless it asked for offline_access.
     expiresWithSession: async (ctx, token) =>
       canWrite(ctx.oidc.grant) && !token.scopes.has("offline_access"),
     ttl: {
