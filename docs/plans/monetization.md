@@ -234,16 +234,19 @@ $4 to $6 CAD a month per household covers the server, backups and your
 time, and stays well under YNAB.
 
 **Decided 2026-12-04:** a free beta at home for friends and family first,
-then two plans in the cloud, switchable at any time. Prices as of 2026-12-26,
-"about" until hosting opens (they were about $5 and $10 CAD):
+then two plans in the cloud, switchable at any time. Prices agreed
+2026-12-27, to be settled with the beta families by the end of February 2027:
 
-- **Basic, about $7 CAD (US$5) a month:** the whole app, no assistant (a
+- **Basic, $10 CAD (US$7) a month or $100 (US$70) a year:** the whole app, no assistant (a
   household can still add its own provider key).
-- **Plus, about $12 CAD (US$8.50) a month:** the assistant on your key, behind a
+- **Plus, $15 CAD (US$10.50) a month or $150 (US$105) a year:** the assistant on your key, behind a
   monthly spending cap per household (to be built). The price holds with a
   small model such as GPT-6 Luna on Azure, the one the dev site uses; a
   larger default model costs ten times as much or more, so check the price
   again before switching.
+- **An early price** for the first 50 households: $7 (US$5) a month for Basic
+  and $12 (US$8.50) for Plus, kept for as long as they stay subscribed. No
+  yearly early price. This way nobody's price ever has to go up.
 
 ### Payment provider
 
