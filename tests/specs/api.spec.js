@@ -520,6 +520,21 @@ test("registration is closed once a user exists", { tag: "@login" }, async ({ re
   expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false, deleted: false });
 });
 
+test("each visit renews the sign-in for 30 days", { tag: "@login" }, async ({ request }) => {
+  // The live-update stream isn't tried: it never ends
+  const sessionExpires = async () => {
+    const cookie = (await request.get("/api/user")).headers()["set-cookie"];
+    expect(cookie).toMatch(/^connect\.sid=/);
+    return Date.parse(/Expires=([^;]+)/.exec(cookie)[1]);
+  };
+  const first = await sessionExpires();
+  const days = (first - Date.now()) / (24 * 3600 * 1000);
+  expect(days).toBeGreaterThan(29.9);
+  expect(days).toBeLessThanOrEqual(30.01);
+  // The cookie's time is in whole seconds
+  await expect.poll(sessionExpires).toBeGreaterThan(first);
+});
+
 test.describe("passkey sign-in", { tag: "@login" }, () => {
   // A session of its own: these calls keep a pending challenge in it
   let anonymous;

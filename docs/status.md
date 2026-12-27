@@ -58,6 +58,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.11      | You stay signed in for as long as you use the app: a sign-in lasts 30 days from the last visit, instead of a week from signing in. Connected apps keep their own limits | [auth](code/auth.md) |
 | 2.57.7       | The hosted plans' prices in the plans: Basic $10 CAD and Plus $15 CAD a month, yearly prices, and an early price for the first 50 households | [monetization](plans/monetization.md) |
 | 2.57.6       | The e2e screenshots and page outlines re-recorded on the developer's machine for 2.41 to 2.57.5; the Portfolio's screenshot test now waits for the Activity tab before its picture | [agent guide](../AGENTS.md) |
 | 2.57.5       | A connected app that can only read the budget stays connected for up to a year, instead of signing in every week | [mcp](code/mcp.md) |
