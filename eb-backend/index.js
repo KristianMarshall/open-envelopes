@@ -100,8 +100,12 @@ app.use(
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
+    // Every answer sends the cookie again with a fresh maxAge, so only 30 days
+    // without a visit sign someone out. Connected apps have a sign-in of their
+    // own (ttl.Session in Assistant/oauth.js), which this doesn't extend
+    rolling: true,
     cookie: {
-      maxAge: 1000 * 60 * 60 * 24 * 7, // 1 week
+      maxAge: 1000 * 60 * 60 * 24 * 30, // 30 days
       // Not sent with other sites' requests, except a top-level navigation
       sameSite: "lax",
       // HTTPS only whenever the request came in over HTTPS (behind the proxy:

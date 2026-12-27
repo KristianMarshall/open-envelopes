@@ -24,7 +24,8 @@ same total; the envelopes only say what the money is *for*.
    one, like the one pictured, doesn't ask.) Later the sign-in
    screen asks for your passkey by itself; if you dismiss the prompt, use
    **Sign in with passkey**, or type your email or username and choose
-   **Continue**.
+   **Continue**. You then stay signed in on that device for as long as you
+   use the app: only 30 days without opening it sign you out.
 
    ![Registering on a new install](images/register.png)
 
