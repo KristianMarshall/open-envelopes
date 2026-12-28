@@ -22,7 +22,7 @@
     "@mui/system": "^9.5.0",
     "@mui/x-charts": "^9.17.0",
     "@mui/x-charts-premium": "^9.17.0",
-    "@mui/x-chat": "^9.0.0-alpha.22",
+    "@mui/x-chat": "^9.0.0-alpha.24",
     "@mui/x-data-grid": "^9.17.0",
     "@mui/x-data-grid-premium": "^9.17.0",
     "@mui/x-date-pickers": "^9.17.0",

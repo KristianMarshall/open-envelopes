@@ -2229,6 +2229,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mui/types@npm:^9.6.0":
+  version: 9.6.0
+  resolution: "@mui/types@npm:9.6.0"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.5"
+  peerDependencies:
+    "@types/react": ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/011160262bf95e470902ba870bc1f44fb995c46b8a26bbdb79ac3e1fd7403c66c784fbb23b204d73bca507fbaf420cdf616777ac909ca967040353c9be1310fb
+  languageName: node
+  linkType: hard
+
 "@mui/utils@npm:^9.5.0":
   version: 9.5.0
   resolution: "@mui/utils@npm:9.5.0"
@@ -2246,6 +2260,26 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/4b68b96c1192dc9b960bba380a75df3826d0774574095967fa072e4b7fa97791ed39d1fbfa543e4a06296b0e9a7388ee247ad3126f717d7660e64a962bdadf90
+  languageName: node
+  linkType: hard
+
+"@mui/utils@npm:^9.6.0":
+  version: 9.6.0
+  resolution: "@mui/utils@npm:9.6.0"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.5"
+    "@mui/types": "npm:^9.6.0"
+    "@types/prop-types": "npm:^15.7.15"
+    clsx: "npm:^2.1.1"
+    prop-types: "npm:^15.8.1"
+    react-is: "npm:^19.3.0"
+  peerDependencies:
+    "@types/react": ^17.0.0 || ^18.0.0 || ^19.0.0
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/bfee9152105f2fd8315ecb1b1a9db6e4a7d52051e740c834457eeaa55d3c45d9ef48b3f519d434fead774786bed5e9ef9bd389b39d70fe147b904fe850105534
   languageName: node
   linkType: hard
 
@@ -2381,36 +2415,36 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-chat-headless@npm:9.0.0-alpha.22":
-  version: 9.0.0-alpha.22
-  resolution: "@mui/x-chat-headless@npm:9.0.0-alpha.22"
+"@mui/x-chat-headless@npm:9.0.0-alpha.24":
+  version: 9.0.0-alpha.24
+  resolution: "@mui/x-chat-headless@npm:9.0.0-alpha.24"
   dependencies:
     "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
     "@base-ui/react": "npm:^1.9.0"
     "@base-ui/utils": "npm:^0.5.0"
-    "@mui/utils": "npm:^9.5.0"
-    "@mui/x-internals": "npm:9.18.0"
+    "@mui/utils": "npm:^9.6.0"
+    "@mui/x-internals": "npm:9.19.0"
     use-sync-external-store: "npm:^1.7.0"
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0
     react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/5395d089c89c8d526ae593390745b746c2b8aaecd3ad2dc6d516c53793c0ef096116c6779215f9c36b3daaf2e0be282eb91f899d7d1658630a798b386f6627e2
+  checksum: 10c0/70003c40925e79442c57c51a4b320b2ee0cd6d9953bee74f9e45e951935e55e5e13c19bb928fedd99d1c54972ccf61a0e95606e83e96d7f41dce4c575fd589c4
   languageName: node
   linkType: hard
 
-"@mui/x-chat@npm:^9.0.0-alpha.22":
-  version: 9.0.0-alpha.22
-  resolution: "@mui/x-chat@npm:9.0.0-alpha.22"
+"@mui/x-chat@npm:^9.0.0-alpha.24":
+  version: 9.0.0-alpha.24
+  resolution: "@mui/x-chat@npm:9.0.0-alpha.24"
   dependencies:
     "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
     "@base-ui/utils": "npm:^0.5.0"
-    "@mui/utils": "npm:^9.5.0"
-    "@mui/x-chat-headless": "npm:9.0.0-alpha.22"
-    "@mui/x-internals": "npm:9.18.0"
+    "@mui/utils": "npm:^9.6.0"
+    "@mui/x-chat-headless": "npm:9.0.0-alpha.24"
+    "@mui/x-internals": "npm:9.19.0"
     clsx: "npm:^2.1.1"
-    markdown-to-jsx: "npm:^9.10.6"
+    markdown-to-jsx: "npm:^9.11.0"
     prop-types: "npm:^15.8.1"
-    remend: "npm:^1.4.0"
+    remend: "npm:^1.5.2"
   peerDependencies:
     "@emotion/react": ^11.9.0
     "@emotion/styled": ^11.8.1
@@ -2423,7 +2457,7 @@ __metadata:
       optional: true
     "@emotion/styled":
       optional: true
-  checksum: 10c0/59a4ff7feae5dbe7118eee2d6ef82c71b28ebaacf70e26562e1a6c417aabe3d11af7ff58a0d51cba4f857be063f6f2e54d7561db1d4e647cc4e3a59111677681
+  checksum: 10c0/db722b7742811e011f0f59251405ec7c0613664cc06cb4a4ddfd975d68ccbf8d7098892d0fa7eedd6c1a1c4f310d60a57a6055935f406005866631c5f5d0c59f
   languageName: node
   linkType: hard
 
@@ -2651,17 +2685,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-internals@npm:9.18.0":
-  version: 9.18.0
-  resolution: "@mui/x-internals@npm:9.18.0"
+"@mui/x-internals@npm:9.19.0":
+  version: 9.19.0
+  resolution: "@mui/x-internals@npm:9.19.0"
   dependencies:
     "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
     "@base-ui/utils": "npm:^0.5.0"
-    "@mui/utils": "npm:^9.5.0"
+    "@mui/utils": "npm:^9.6.0"
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0
     react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/0502c274024629f6229a77d03c3aefbcbdc8ba3eab09eb2aefe83604a5d1445996f98b6e16135011944b8884d26d8442d48578d850af15d0c6fed7f25643b5ea
+  checksum: 10c0/3a6a1000b76d8888cc64859e652bbcb4cdfdc8872f7aa33964110f5ce197c7c1387b5cd2427ef2324b56b36709eb177586535127c24be807e02e1a0d09d9291f
   languageName: node
   linkType: hard
 
@@ -4169,7 +4203,7 @@ __metadata:
     "@mui/system": "npm:^9.5.0"
     "@mui/x-charts": "npm:^9.17.0"
     "@mui/x-charts-premium": "npm:^9.17.0"
-    "@mui/x-chat": "npm:^9.0.0-alpha.22"
+    "@mui/x-chat": "npm:^9.0.0-alpha.24"
     "@mui/x-data-grid": "npm:^9.17.0"
     "@mui/x-data-grid-premium": "npm:^9.17.0"
     "@mui/x-date-pickers": "npm:^9.17.0"
@@ -5847,9 +5881,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"markdown-to-jsx@npm:^9.10.6":
-  version: 9.10.6
-  resolution: "markdown-to-jsx@npm:9.10.6"
+"markdown-to-jsx@npm:^9.11.0":
+  version: 9.12.0
+  resolution: "markdown-to-jsx@npm:9.12.0"
   peerDependencies:
     react: ">= 16.0.0"
     solid-js: ">=1.0.0"
@@ -5863,7 +5897,7 @@ __metadata:
       optional: true
     vue:
       optional: true
-  checksum: 10c0/a67b12068baa1aa9aa23319100cf954856a768436f59ec22b6b632928a87644ed0a9fcdd9860c75b9f29c2fa43a3b70679eff0b48dc6c321923df9163be5bb8c
+  checksum: 10c0/b5018bbcd6d1202bb22743189b08405a9c6b67f518925e5e8147a5315371441b7a82774f7c6745c61c9fb7b4503990a65a92d526bfa048fa784f2d3f93d2bebb
   languageName: node
   linkType: hard
 
@@ -6478,10 +6512,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"remend@npm:^1.4.0":
-  version: 1.4.0
-  resolution: "remend@npm:1.4.0"
-  checksum: 10c0/17929a75d009e4c5f6823e73e9e8b5c8105fcb16ec387eeb3c97f27f36cf55ba85c37259414710cd94d2c1687d2f3f023f556a42d5431daae081370df6b7432b
+"remend@npm:^1.5.2":
+  version: 1.5.3
+  resolution: "remend@npm:1.5.3"
+  checksum: 10c0/3e2738f9c08f9d63aba5c02662cb909ecb460505fd5ed6001e82be28c33767559b8667cb453956273eafd4db71fa1dac3829a41afa31d8275d405389a3778cee
   languageName: node
   linkType: hard
 
