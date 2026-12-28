@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 // The envelopes tour's choices add and take out the starter set
 const added = { groups: [], entries: [{ id: 20 }] };
@@ -56,7 +56,7 @@ async function choose(stop, label) {
 test("every step of the checklist has a tour, and only those", () => {
   const ids = [...STEPS, ...NEXT_STEPS].map((step) => step.id);
   expect(ids.every(hasTour)).toBe(true);
-  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "install"].sort());
+  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "install", "assistant"].sort());
 });
 
 test("the accounts tour on a wide screen goes through the menu and Settings' list", () => {
@@ -335,6 +335,54 @@ test("the invite tour shows what the link opens and says it gives them their own
   expect(stops[1].popover.description).toContain('class="app-tour-preview"');
   expect(stops[1].popover.description).toContain("Join the household's budget");
   expect(stops[1].opens).toBe(true);
+});
+
+describe("the assistant's tour", () => {
+  // The panel says on the page what its chat is doing
+  const chat = (state, asksFirst = "true") =>
+    vi.stubGlobal("document", { querySelector: () => ({ dataset: { chat: state, asksFirst } }) });
+  afterEach(() => vi.unstubAllGlobals());
+  const [open, ask, approve, last] = tourStops("assistant", DESKTOP);
+
+  test("opens the chat, sends a request, has the last word, then gives ideas, on whichever page", () => {
+    expect(titles([open, ask, approve, last])).toEqual([
+      "Meet the assistant ✨",
+      "Just ask",
+      "You have the last word 👍",
+      "Now it's yours 🎉",
+    ]);
+    expect(open.goes).toBe(true);
+    for (const stop of tourStops("assistant", PHONE)) expect(stop.page).toBeNull();
+  });
+
+  test("the request's stop waits for the answer, and says so when it failed", () => {
+    for (const state of ["ready", "replying"]) {
+      chat(state);
+      expect(ask.waitsFor({})).toBe(false);
+      expect(text(ask)).toContain("typed for you");
+      expect(text(ask)).toContain("Nothing changes yet");
+    }
+    // Without "Ask before changes", sending it makes the move
+    chat("ready", "false");
+    expect(text(ask)).not.toContain("Nothing changes yet");
+    chat("failed");
+    expect(ask.waitsFor({})).toBe(false);
+    expect(text(ask)).toContain("couldn't answer");
+    for (const state of ["asking", "answered"]) {
+      chat(state);
+      expect(ask.waitsFor({})).toBe(true);
+    }
+  });
+
+  test("the approval's stop waits for Approve or Deny; with nothing to approve it says when there is", () => {
+    chat("asking");
+    expect(approve.waitsFor({})).toBe(false);
+    expect(text(approve)).toContain("<strong>Deny</strong> leaves everything as it was");
+    chat("answered");
+    expect(approve.waitsFor({})).toBe(true);
+    expect(text(approve)).toContain("Nothing to approve right now");
+    expect(approve.fallback).toBe(last.element);
+  });
 });
 
 test("the updates tour ends on its one control", () => {

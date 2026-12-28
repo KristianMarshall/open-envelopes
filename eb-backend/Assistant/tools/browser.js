@@ -16,7 +16,8 @@ const PAGES = [
   "settings",
 ];
 // The getting-started checklist's step IDs (the frontend's tours.js; a test
-// fails when the two lists differ)
+// fails when the two lists differ), but for the assistant's own, which starts
+// a new chat: whoever asks for a tour here has met it
 const TOURS = [
   "accounts",
   "pay",

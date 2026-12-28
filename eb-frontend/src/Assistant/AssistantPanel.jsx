@@ -58,6 +58,7 @@ import {
   ChatComposerSendButton,
   ChatComposerToolbar,
   ChatMessageContent,
+  useComposerContext,
   useMessageContext,
 } from "#mui-x/chat";
 import { StateContext } from "../Context";
@@ -81,6 +82,7 @@ import { pageContext } from "./pageContext";
 import PasteImagesTextArea from "./PasteImagesTextArea";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
+import useAssistantTour from "./useAssistantTour";
 import useAssistantUndo from "./useAssistantUndo";
 import { waitingApprovals } from "./waitingApprovals";
 import {
@@ -105,7 +107,8 @@ import {
 // while the call arrives and leave it open), except while it waits for
 // Approve (its buttons) and when the call failed (its error line); its
 // arguments and result stay collapsed in it (MUI would open the result of a
-// call that just finished). A long title wraps.
+// call that just finished). A long title wraps. The card that waits is marked
+// for the assistant's tour (tours.js).
 const OPEN_TOOL_STATES = ["approval-requested", "output-error"];
 const messageContent = {
   partProps: {
@@ -114,7 +117,11 @@ const messageContent = {
         "*": (ownerState) =>
           ownerState.section ? false : OPEN_TOOL_STATES.includes(ownerState.state),
       },
-      slotProps: { title: { sx: { whiteSpace: "normal" } } },
+      slotProps: {
+        root: ({ state }) =>
+          state === "approval-requested" ? { "data-tour": "assistant-approval" } : {},
+        title: { sx: { whiteSpace: "normal" } },
+      },
     },
   },
 };
@@ -215,8 +222,13 @@ function StopButton({ onStop }) {
   );
 }
 
-// The composer's button row with the model picker before the send button
-function ComposerToolbar({ models, modelID, onModelChange, children, ...props }) {
+// The composer's button row with the model picker before the send button.
+// `typed` is what the assistant's tour types in the composer for the user
+function ComposerToolbar({ models, modelID, onModelChange, typed, children, ...props }) {
+  const { setValue } = useComposerContext();
+  useEffect(() => {
+    if (typed) setValue(typed);
+  }, [typed, setValue]);
   return (
     <ChatComposerToolbar {...props}>
       <ModelPicker models={models} value={modelID} onChange={onModelChange} />
@@ -450,6 +462,13 @@ export default function AssistantPanel({ open, onClose }) {
     () => toMuiMessages(chat.messages, isStreaming),
     [chat.messages, isStreaming],
   );
+  const showConversation = (id, saved) => {
+    chat.stop();
+    setConversation({ id, messages: saved });
+  };
+  const newChat = () => showConversation(newConversationID(), []);
+  const { touring, typed } = useAssistantTour({ open, onStart: newChat });
+
   const slots = useMemo(
     () => ({
       composerInput: PasteImagesTextArea,
@@ -463,24 +482,26 @@ export default function AssistantPanel({ open, onClose }) {
   const slotProps = useMemo(
     () => ({
       messageContent,
-      composerToolbar: { models, modelID, onModelChange: changeModel },
+      composerRoot: { "data-tour": "assistant-composer" },
+      composerToolbar: { models, modelID, onModelChange: changeModel, typed },
       // A click on a suggestion fills the composer; then Enter can send it
       suggestions: {
         onClick: () => contentRef.current?.querySelector("textarea")?.focus(),
       },
       ...(isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
     }),
-    [isStreaming, chat.stop, models, modelID],
+    [isStreaming, chat.stop, models, modelID, typed],
   );
 
   // Reopens the conversation of the last visit (once the panel first opens),
-  // unless the user has already started typing
+  // unless the user has already sent something or started another chat
   useEffect(() => {
     if (!initialID) return;
     let ignore = false;
     fetchWrapper({ url: `assistant/conversations/${encodeURIComponent(initialID)}` })
       .then((saved) => {
-        if (ignore || chatRef.current.messages.length > 0) return;
+        if (ignore || chatRef.current.id !== initialID || chatRef.current.messages.length > 0)
+          return;
         markSeen(saved.messages);
         chatRef.current.setMessages(saved.messages);
       })
@@ -497,11 +518,6 @@ export default function AssistantPanel({ open, onClose }) {
     storeConversationID(hasMessages ? conversation.id : undefined);
   }, [conversation.id, hasMessages]);
 
-  const showConversation = (id, saved) => {
-    chat.stop();
-    setConversation({ id, messages: saved });
-  };
-  const newChat = () => showConversation(newConversationID(), []);
   const openConversation = async (id) => {
     setHistoryAnchor(null);
     if (id === conversation.id) return;
@@ -514,6 +530,15 @@ export default function AssistantPanel({ open, onClose }) {
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });
     }
+  };
+
+  // What the chat is doing, for the assistant's tour (tours.js `chatData`)
+  const chatState = () => {
+    if (!open) return "closed";
+    if (isStreaming) return "replying";
+    if (chat.error || attachError) return "failed";
+    if (waitingApprovals(chat.messages).length > 0) return "asking";
+    return hasMessages ? "answered" : "ready";
   };
 
   const usageText = totals
@@ -542,6 +567,9 @@ export default function AssistantPanel({ open, onClose }) {
   const content = (
     <Box
       ref={contentRef}
+      data-tour="assistant-chat"
+      data-chat={chatState()}
+      data-asks-first={askFirst}
       sx={{
         display: "flex",
         flexDirection: "column",
@@ -654,6 +682,9 @@ export default function AssistantPanel({ open, onClose }) {
         keepMounted
         open={open}
         onClose={onClose}
+        // Its tour's popover shows over it (TourStyles.jsx) and can take the focus
+        className={touring ? "app-tour-chat" : undefined}
+        disableEnforceFocus={touring}
         slotProps={{
           paper: {
             "aria-label": "Assistant",

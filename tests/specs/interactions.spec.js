@@ -9,6 +9,7 @@ const {
   savePasskey,
   signIn,
 } = require("../support/passkey");
+const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
 const { execFileSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -7667,6 +7668,93 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
 
 // The assistant's changes are steps of the global undo history, like the
 // user's own: the top bar's Undo and Redo (and the open Vendors grid) follow.
+// Its getting-started tour (Components/GettingStarted/tours.js `assistant`):
+// a real request in the user's own budget
+test.describe("the assistant's tour", { tag: ["@assistant", "@getting-started"] }, () => {
+  test.use({ reducedMotion: "reduce" });
+  const REQUEST = /^Move \$5 from (.+) to (.+)$/;
+  const stop = (page, title) => page.getByRole("dialog", { name: title, exact: true });
+  const chat = (page) => page.locator('[data-tour="assistant-chat"]');
+  const composer = (page) => chat(page).getByRole("textbox");
+  const transfers = async (page) => (await getJson(page, "envelope-transfer")).length;
+  // The budget is set up, and nobody has chatted with the assistant yet
+  const startTour = async (page) => {
+    await page.route("**/api/setup-progress", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ json: { ...(await response.json()), hasAskedAssistant: false, skipped: [] } });
+    });
+    await fakeGettingStartedUser(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Optional steps, / }).click();
+    await page.getByRole("dialog", { name: /^You're set up/ }).getByRole("tab", { name: "Meet the assistant" }).click();
+    await expect(stop(page, "Meet the assistant ✨")).toContainText("Your turn");
+  };
+
+  test("types a request to send, waits for Approve, and Undo takes the move back", async ({ page }) => {
+    const before = await transfers(page);
+    await startTour(page);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(stop(page, "Just ask")).toBeVisible();
+    await expect(composer(page)).toHaveValue(REQUEST);
+    await composer(page).press("Enter");
+
+    await expect(stop(page, "You have the last word 👍")).toContainText("Your turn");
+    await expect(page.locator(".driver-active-element")).toHaveAttribute("data-tour", "assistant-approval");
+    expect(await transfers(page)).toBe(before);
+    await chat(page).getByRole("button", { name: "Approve" }).click();
+
+    await expect(stop(page, "Now it's yours 🎉")).toContainText("Undo takes it back");
+    await expect.poll(() => transfers(page)).toBe(before + 1);
+    await stop(page, "Now it's yours 🎉").getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => transfers(page)).toBe(before);
+  });
+
+  test("a question instead of a change has nothing to approve, and closing the chat ends the tour", async ({ page }) => {
+    await startTour(page);
+    await stop(page, "Meet the assistant ✨").getByRole("button", { name: "Take me there" }).click();
+    await expect(composer(page)).toHaveValue(REQUEST);
+    await composer(page).fill("Which accounts do I have?");
+    await composer(page).press("Enter");
+    const approval = stop(page, "You have the last word 👍");
+    await expect(approval).toContainText("Nothing to approve right now");
+    await approval.getByRole("button", { name: "Next" }).click();
+    // Paused, so the page isn't dimmed
+    await stop(page, "Now it's yours 🎉").getByRole("button", { name: "Pause tour" }).click();
+    await expect(page.locator('[data-tour="tour-button"]')).toHaveText("Resume tour");
+    await chat(page).getByRole("button", { name: "Close assistant" }).click();
+    await expect(page.locator('[data-tour="tour-button"]')).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: /^You're set up/ })).toBeVisible();
+  });
+
+  test.describe("on a phone, where the chat covers the page", () => {
+    test.use({ viewport: { width: 480, height: 1120 } });
+
+    test("the stops show over the chat, clear of what comes next; Deny changes nothing", async ({ page }) => {
+      const before = await transfers(page);
+      // driver.js's popover, and the button that comes next, don't overlap
+      const clearOf = async (title, button) => {
+        const popover = await stop(page, title).boundingBox();
+        const next = await button.boundingBox();
+        expect(popover.y + popover.height <= next.y || popover.y >= next.y + next.height).toBe(true);
+      };
+      await startTour(page);
+      await stop(page, "Meet the assistant ✨").getByRole("button", { name: "Take me there" }).click();
+      await expect(stop(page, "Just ask")).toBeVisible();
+      await expect(composer(page)).toHaveValue(REQUEST);
+      const send = chat(page).getByRole("button", { name: "Send message" });
+      await clearOf("Just ask", send);
+      await send.click();
+      const deny = chat(page).getByRole("button", { name: "Deny" });
+      await expect(stop(page, "You have the last word 👍")).toBeVisible();
+      await clearOf("You have the last word 👍", deny);
+      await deny.click();
+      await expect(stop(page, "Now it's yours 🎉")).toBeVisible();
+      expect(await transfers(page)).toBe(before);
+    });
+  });
+});
+
 test.describe("assistant undo", { tag: "@assistant" }, () => {
   const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
   const vendorRow = (page, name) => page.getByRole("row", { name: new RegExp(name) });
