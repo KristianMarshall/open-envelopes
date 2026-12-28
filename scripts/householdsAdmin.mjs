@@ -1,7 +1,7 @@
 // The hosted households' admin page (docs/plans/households-admin.md), as its
 // own Portainer stack (docker-compose-households-admin.yml): every household's
-// state, version and newest backup, and buttons to back one up, update them and
-// invite a new one.
+// state, version and newest backup, and buttons to back one up, update them,
+// invite a new one and update the page itself.
 //
 // What a button does is in scripts/households.mjs, which the command line uses
 // too. The households are the stacks made with docker-compose-household.yml, so
@@ -26,15 +26,19 @@ import {
   DEPLOYING,
   FAILED,
   findHouseholds,
+  portainer,
+  redeployStack,
   setUpHousehold,
   sharedSettings,
   Stop,
   updateHousehold,
   variablesOf,
+  waitForStack,
 } from "./households.mjs";
 import { backupProblem, newestBackup } from "./watch.mjs";
 
 const PAGE = path.join(import.meta.dirname, "../households-admin/page.html");
+const OWN_FILE = "docker-compose-households-admin.yml";
 const CODE = "https://raw.githubusercontent.com/KristianMarshall/open-envelopes";
 const REQUIRED = ["PORTAINER_URL", "PORTAINER_TOKEN", "ADMIN_PASSWORD", "DOMAIN", "BACKUP_ROOT", "BACKUPS_DIR"];
 const SHORTEST_PASSWORD = 12;
@@ -84,12 +88,15 @@ async function appVersion(ref) {
   }
 }
 
+/** Whether a stack can be updated. An update that failed can be tried again. */
+const isBehind = (stack, version, release) =>
+  stack.Status === FAILED || (stack.Status !== DEPLOYING && Boolean(version && release && version !== release));
+
 /** One household, as the page shows it */
 async function describe(settings, release, { name, stack }) {
   const address = addressOf(settings, name);
   const [site, version] = await Promise.all([siteState(address), appVersion(stack.GitConfig.ConfigHash)]);
   const updating = stack.Status === DEPLOYING;
-  const failed = stack.Status === FAILED;
 
   // Made with the household's stack
   const folder = path.join(settings.BACKUPS_DIR, name);
@@ -100,22 +107,52 @@ async function describe(settings, release, { name, stack }) {
     address,
     state: updating ? "updating" : site.state,
     version,
-    // A failed update can be tried again
-    canUpdate: !updating && (failed || Boolean(version && release && version !== release)),
+    canUpdate: isBehind(stack, version, release),
     newestBackup: hasFolder ? newestBackup(folder) : undefined,
     backupIsLate: !hasFolder || Boolean(backupProblem(folder)),
     problems: [
       !updating && site.reason,
-      failed && "Its last update failed: see its stack in Portainer",
+      stack.Status === FAILED && "Its last update failed: see its stack in Portainer",
     ].filter(Boolean),
   };
 }
 
-/** Every household as the page shows it, and the version on `release` */
+/** The stack this page runs in, whatever it's called in Portainer */
+async function findOwnStack(settings) {
+  const stacks = await portainer(settings, "GET", "/stacks");
+  return stacks.find((each) => each.EntryPoint === OWN_FILE);
+}
+
+/** This page's own version, or undefined when Portainer doesn't have it, as while developing */
+async function describeOwn(settings, release) {
+  const stack = await findOwnStack(settings);
+  if (!stack) return undefined;
+  const version = await appVersion(stack.GitConfig.ConfigHash);
+  return { version, canUpdate: isBehind(stack, version, release) };
+}
+
+/** Every household as the page shows it, the page itself, and the version on `release` */
 async function lookAtAll(settings) {
   const [found, release] = await Promise.all([findHouseholds(settings), appVersion("release")]);
-  const households = await Promise.all(found.map((each) => describe(settings, release, each)));
-  return { households, release };
+  const [own, ...households] = await Promise.all([
+    describeOwn(settings, release),
+    ...found.map((each) => describe(settings, release, each)),
+  ]);
+  return { households, own, release };
+}
+
+/**
+ * Updates this page. Portainer builds the new one first and goes on by itself
+ * when it then replaces the container this runs in, so this seldom gets to its
+ * end: only when the build fails, or when nothing in the page changed.
+ */
+async function updateOwn(settings, say) {
+  const stack = await findOwnStack(settings);
+  if (!stack) throw new Stop(`No stack in Portainer is made from ${OWN_FILE}.`);
+  say("This takes about a minute. Then the page opens again, and you sign in again.");
+  await redeployStack(settings, stack, variablesOf(stack));
+  await waitForStack(settings, stack.Id);
+  return "This page has the newest version.";
 }
 
 /** Updates the households that have an update, the test household first, and stops at the first that fails */
@@ -266,6 +303,10 @@ export function makeServer(settings) {
     },
     "POST /api/update-all": async () => {
       jobs.start("Updating every household", undefined, async (say) => ({ message: await updateAll(settings, say) }));
+      return { job: jobs.current() };
+    },
+    "POST /api/update-page": async () => {
+      jobs.start("Updating this page", undefined, async (say) => ({ message: await updateOwn(settings, say) }));
       return { job: jobs.current() };
     },
     "POST /api/invite": async (req) => {

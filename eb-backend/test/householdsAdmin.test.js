@@ -145,7 +145,7 @@ function addBackup(name, hoursOld) {
 test("nothing is shown or done without signing in", { skip }, async () => {
   assert.equal((await call("GET", "/api/households")).status, 401);
   assert.equal((await call("GET", "/api/job")).status, 401);
-  for (const route of ["backup", "update", "update-all", "invite"])
+  for (const route of ["backup", "update", "update-all", "update-page", "invite"])
     assert.equal((await call("POST", `/api/${route}`, { body: { name: "smith" } })).status, 401);
   assert.equal((await call("GET", "/api/households", { cookie: "__Host-session=undefined" })).status, 401);
   assert.deepEqual(portainer.asked, []);
@@ -288,6 +288,38 @@ test("updates all with the test household first, and stops at the first that fai
   await call("POST", "/api/update-all", { cookie, body: {} });
   assert.equal((await jobsEnd(cookie)).state, "failed");
   assert.deepEqual(portainer.asked.map((each) => each.container), ["budget-smith-backup-1"]);
+});
+
+test("updates its own stack, with the variables it had, and no household's", { skip }, async () => {
+  const cookie = await signIn();
+  await call("POST", "/api/update-page", { cookie });
+  assert.match((await jobsEnd(cookie)).message, /No stack in Portainer/);
+  assert.equal((await call("GET", "/api/households", { cookie })).body.own, undefined);
+
+  const own = stack("admin", [], { Id: 20, EntryPoint: "docker-compose-households-admin.yml" });
+  portainer.stacks.push(own);
+  const { body } = await call("GET", "/api/households", { cookie });
+  assert.deepEqual(body.own, { version: "2.0.0", canUpdate: true });
+  assert.equal(body.households.length, 2);
+  await call("POST", "/api/update-page", { cookie });
+  assert.equal((await jobsEnd(cookie)).state, "done");
+  assert.deepEqual(portainer.asked, [{ redeploy: 20, env: own.Env }]);
+
+  // Portainer keeps the page that runs when it can't build the new one
+  own.Status = 4;
+  await call("POST", "/api/update-page", { cookie });
+  assert.match((await jobsEnd(cookie)).message, /couldn't start admin/);
+});
+
+test("doesn't replace itself while a job runs", { skip }, async () => {
+  let end;
+  portainer.run = () => new Promise((resolve) => (end = () => resolve(BACKED_UP)));
+  const cookie = await signIn();
+  await call("POST", "/api/backup", { cookie, body: { name: "smith" } });
+  assert.equal((await call("POST", "/api/update-page", { cookie })).status, 409);
+  while (!end) await new Promise((resolve) => setTimeout(resolve, 5));
+  end();
+  assert.equal((await jobsEnd(cookie)).state, "done");
 });
 
 test("invites a household: its database, then its stack, then its setup link", { skip }, async () => {
