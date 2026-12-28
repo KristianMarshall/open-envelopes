@@ -139,6 +139,7 @@ const ROUTES = {
     hasHousehold: true,
     appInstalled: true,
     inviteToured: true,
+    hasAskedAssistant: true,
     skipped: [],
   }),
   "GET assistant": () => ({ enabled: false, mcp: false }),

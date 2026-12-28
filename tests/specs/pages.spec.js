@@ -945,7 +945,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   const WITH_ACCOUNTS = { hasAccount: true, hasBalance: true };
   const WITH_ENVELOPES = { hasEnvelopes: true, hasBudgets: true };
   // Set up, with every optional step left (the e2e updater doesn't report,
-  // so there are five: no updates step; the test user chose no colours)
+  // so there are six: no updates step; the test user chose no colours)
   const SET_UP = {
     ...WITH_ACCOUNTS,
     ...WITH_ENVELOPES,
@@ -957,9 +957,10 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     hasHousehold: false,
     appInstalled: false,
     inviteToured: false,
+    hasAskedAssistant: false,
     skipped: [],
   };
-  const NEXT_STEP_IDS = ["theme", "install", "netWorth", "portfolio", "invite"];
+  const NEXT_STEP_IDS = ["assistant", "theme", "install", "netWorth", "portfolio", "invite"];
   const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
   // The checklist once set up, and its button then
   const setUpChecklist = (page) => page.getByRole("dialog", { name: /^You're set up/ });
@@ -1296,7 +1297,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.getByRole("button", { name: "The tour's list" }).click();
     await tourList(page).getByRole("button", { name: "End tour" }).click();
     expect(posts).toBe(0);
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
 
     // Tapping the highlighted Invite button at the last stop finishes the
     // tour too, and opens its dialog, which says what the link gives
@@ -1310,7 +1311,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     // This tab reads the progress again: the step is done
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
 
     state.progress = { ...state.progress, inviteToured: false };
     await page.reload();
@@ -1319,7 +1320,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await stop(page, "Invite someone").getByRole("button", { name: "Next" }).click();
     await preview.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => posts).toBe(2);
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
   });
 
   test("the install tour shows the browser's prompt with its popover once the browser offered one", async ({ page }) => {
@@ -1970,15 +1971,15 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
     await expect(setUpChecklist(page)).toBeVisible();
     await expect(setUpChecklist(page)).toContainText("Your money is in its envelopes.");
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
-    await expect(optionalFab(page)).toContainText("Optional steps · 0 of 5");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
+    await expect(optionalFab(page)).toContainText("Optional steps · 0 of 6");
     // The setup steps are folded away; every optional step has a title that starts
     // its tour and a checkbox to cross it off, and only the open one (the
     // first) has its buttons. No Skip: the circles do that
     await expect(setUpChecklist(page).getByText("Add your first account")).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("link")).toHaveCount(0);
-    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(5);
-    await expect(setUpChecklist(page).getByRole("checkbox")).toHaveCount(5);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(6);
+    await expect(setUpChecklist(page).getByRole("checkbox")).toHaveCount(6);
     await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
     await expect(setUpChecklist(page).getByRole("button", { name: /^Skip /})).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("checkbox", { name: "Cross off Make it yours" })).not.toBeChecked();
@@ -1987,10 +1988,10 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setupSteps).toHaveAttribute("aria-expanded", "false");
     await setupSteps.click();
     await expect(setupSteps).toHaveAttribute("aria-expanded", "true");
-    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(10);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(11);
     await expect(setUpChecklist(page).getByRole("tab", { name: "Add your first account" })).toBeVisible();
     await setupSteps.click();
-    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(5);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(6);
     await setUpChecklist(page).getByRole("button", { name: "Done for now" }).click();
     await expect(setUpChecklist(page)).toBeHidden();
     await expect(optionalFab(page)).toBeVisible();
@@ -2310,20 +2311,20 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     test("a done step's tick is filled and can't be clicked; a crossed-off one comes back with its circle", async ({ page }) => {
       const state = await answerProgress(
         page,
-        { ...SET_UP, hasNetWorth: true, skipped: ["invite"] },
+        { ...SET_UP, hasAskedAssistant: true, hasNetWorth: true, skipped: ["invite"] },
         { userThemePanels: "tinted" },
       );
       await page.goto("/");
       await optionalFab(page).click();
-      // Colours chosen and Net Worth done: both ticked and disabled
-      for (const title of ["Make it yours", "Track your net worth"]) {
+      // A chat saved, colours chosen and Net Worth done: ticked and disabled
+      for (const title of ["Meet the assistant", "Make it yours", "Track your net worth"]) {
         const done = setUpChecklist(page).getByRole("checkbox", { name: `${title} (done)` });
         await expect(done).toBeChecked();
         await expect(done).toBeDisabled();
       }
       await expect(box(page, "Invite someone")).toBeChecked();
       await expect(box(page, "Install the app")).not.toBeChecked();
-      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 3 of 5 done");
+      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 4 of 6 done");
       // The first step neither done nor crossed off is the open one
       await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
       await expect(setUpChecklist(page).getByText(/^Add it to your phone's home screen/)).toBeVisible();
@@ -2343,11 +2344,11 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       // Tab from the Setup steps row reaches the first circle
       await setUpChecklist(page).getByRole("button", { name: "Setup steps ✓ 5 of 5" }).focus();
       await page.keyboard.press("Tab");
-      await expect(box(page, "Make it yours")).toBeFocused();
+      await expect(box(page, "Meet the assistant")).toBeFocused();
       await expect(tooltip(page)).toHaveText("Not interested? Cross it off");
       await page.keyboard.press("Space");
-      await expect(box(page, "Make it yours")).toBeChecked();
-      expect(state.patches).toEqual([{ step: "theme", skipped: true }]);
+      await expect(box(page, "Meet the assistant")).toBeChecked();
+      expect(state.patches).toEqual([{ step: "assistant", skipped: true }]);
       // Nothing is greyed, and Skip is gone
       await expect(setUpChecklist(page).getByRole("button", { name: /^(Skip|Undo skip)/ })).toHaveCount(0);
     });
@@ -2450,7 +2451,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await page.getByRole("button", { name: "Teal" }).click();
       // Done, it is ticked and can't be unticked
       await expect(list.getByRole("checkbox", { name: "Make it yours (done)" })).toBeChecked();
-      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
     });
   });
 
@@ -2459,7 +2460,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   }) => {
     const state = await answerProgress(page, SET_UP);
     await page.goto("/");
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
     // Already set up when the page loaded: no pop-up, even on a new device
     await expect(setUpChecklist(page)).toBeHidden();
     await optionalFab(page).click();
@@ -2468,17 +2469,18 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     await box("Make it yours").click();
     await expect(box("Make it yours")).toBeChecked();
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
     // Ticking it again brings it back; its title still starts its tour
     await box("Make it yours").click();
     await expect(box("Make it yours")).not.toBeChecked();
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
     expect(state.patches).toEqual([
       { step: "theme", skipped: true },
       { step: "theme", skipped: false },
     ]);
 
     for (const [index, title] of [
+      "Meet the assistant",
       "Make it yours",
       "Install the app",
       "Track your net worth",
@@ -2487,7 +2489,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     ].entries()) {
       await box(title).click();
       await expect(box(title)).toBeChecked();
-      await expect(optionalFab(page)).toHaveAccessibleName(`Optional steps, ${index + 1} of 5 done`);
+      await expect(optionalFab(page)).toHaveAccessibleName(`Optional steps, ${index + 1} of 6 done`);
     }
     expect(state.patches.slice(2)).toEqual(NEXT_STEP_IDS.map((step) => ({ step, skipped: true })));
     // Open, it stays until closed; then the button goes
@@ -2513,13 +2515,14 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await section.getByRole("button", { name: "Bring them back" }).click();
     await expect(section).toHaveCount(0);
     expect(state.patches).toEqual([{ skipped: [] }]);
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
   });
 
   test("the install step offers Install only when the browser offers its prompt", async ({ page }) => {
     const state = await answerProgress(page, {
       ...SET_UP,
       skipped: ["theme"],
+      hasAskedAssistant: true,
       hasNetWorth: true,
       hasPortfolio: true,
       hasHousehold: true,
@@ -2551,7 +2554,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect.poll(() => page.evaluate(() => window.installPrompted)).toBe(true);
     await expect.poll(() => installed).toBe(true);
     // Every step done: the checklist stays open until closed, without Skip
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 5 of 5 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 6 of 6 done");
     await expect(list.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Skip /})).toHaveCount(0);
   });

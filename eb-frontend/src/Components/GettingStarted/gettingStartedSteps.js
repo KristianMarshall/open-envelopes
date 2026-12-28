@@ -37,8 +37,16 @@ const hasChosenColours = (user) =>
 // `isDone` reads the progress, except for the theme step, which is done once
 // the user has chosen a colour (their row), and the updates step, which is
 // done once automatic updates are on; `onlyWithUpdater` steps show only while
-// the install's updater reports (`updates.autoUpdate` isn't null)
+// the install's updater reports (`updates.autoUpdate` isn't null), and
+// `onlyWithAssistant` ones while the assistant is on
 export const NEXT_STEPS = [
+  {
+    id: "assistant",
+    isDone: (progress) => progress?.hasAskedAssistant,
+    onlyWithAssistant: true,
+    title: "Meet the assistant",
+    text: "Ask it to do things in your budget for you. It shows you each change first.",
+  },
   {
     id: "theme",
     isDone: (_progress, _updates, user) => hasChosenColours(user),
@@ -99,7 +107,7 @@ export const NEXT_STEPS = [
  *   nor skipped. `button` is what the button counts: the setup steps done,
  *   then the next steps done or skipped
  */
-export function gettingStartedSteps(progress, updates, user) {
+export function gettingStartedSteps(progress, updates, user, assistantEnabled) {
   const steps = STEPS.map(({ id, doneWhen, startedWhen }) => {
     const done = Boolean(progress?.[doneWhen]);
     return { id, done, started: !done && Boolean(startedWhen && progress?.[startedWhen]) };
@@ -110,7 +118,9 @@ export function gettingStartedSteps(progress, updates, user) {
 
   const skippedIds = Array.isArray(progress?.skipped) ? progress.skipped : [];
   const nextSteps = NEXT_STEPS.filter(
-    (step) => !step.onlyWithUpdater || (updates?.autoUpdate ?? null) !== null,
+    (step) =>
+      (!step.onlyWithUpdater || (updates?.autoUpdate ?? null) !== null) &&
+      (!step.onlyWithAssistant || assistantEnabled),
   ).map(({ id, isDone }) => {
     const done = Boolean(isDone(progress, updates, user));
     return { id, done, skipped: !done && skippedIds.includes(id) };
@@ -143,7 +153,7 @@ export function gettingStartedSteps(progress, updates, user) {
  * neither done nor crossed off), unless the user hid the checklist. While the checklist is open it stays, so its last step's "You're
  * set up" can be read and closed.
  */
-export function showsGettingStarted(progress, { hidden, open, updates, user }) {
+export function showsGettingStarted(progress, { hidden, open, updates, user, assistantEnabled }) {
   if (!progress || hidden) return false;
-  return open || gettingStartedSteps(progress, updates, user).phase !== "finished";
+  return open || gettingStartedSteps(progress, updates, user, assistantEnabled).phase !== "finished";
 }

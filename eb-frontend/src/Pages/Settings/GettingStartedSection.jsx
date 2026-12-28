@@ -17,11 +17,11 @@ import { fetchWrapper } from "../../utils/api";
 export default function GettingStartedSection() {
   const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
   const hidden = isHidden(user);
-  const { setSnackbar } = use(StateContext);
+  const { assistantEnabled, setSnackbar } = use(StateContext);
   const { revalidate } = useRevalidator();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { phase, nextSteps } = gettingStartedSteps(setupProgress, updates, user);
+  const { phase, nextSteps } = gettingStartedSteps(setupProgress, updates, user, assistantEnabled);
   const skippedAndNoneLeft = phase === "finished" && nextSteps.some((step) => step.skipped);
   // Skips of steps not shown here (the updates step) count too: they come
   // back as well

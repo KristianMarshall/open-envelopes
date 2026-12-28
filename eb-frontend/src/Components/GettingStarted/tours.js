@@ -47,7 +47,8 @@
 //          without one); `revalidate()` reads the loaders again after a save.
 //          The buttons wait while it runs
 //   fallback  a selector used when `element` isn't on the page (list view's
-//          first card on an empty list: the page's Add button instead)
+//          first card on an empty list: the page's Add button instead);
+//          beside any other mark
 //   disableActiveInteraction  (driver.js's own) the element can't be tapped
 //   installs  the browser's own install prompt shows with the popover, which
 //          says what to choose in it (tour.js); Done only closes the popover
@@ -259,11 +260,20 @@ const portfolioLook = () => [
 
 // The assistant isn't in the sample (it only knows the user's own budget), so
 // a small mock-up of a chat in the popover, styled in TourStyles.jsx
-const ASSISTANT_PREVIEW = `Your own budget has an assistant. Ask it about your money, or hand it a receipt, and it asks before it changes anything:
-<span class="app-tour-preview" role="img" aria-label="A chat with the assistant: How much is left for groceries? It answers: 212 dollars, until your next payday on Friday.">
-  <strong>How much is left for groceries?</strong>
-  <span>$212, until your next payday on Friday.</span>
+const ASSISTANT_PREVIEW = `Your own budget has an assistant. Anything you do with your budget, it can do for you, and it shows you each change first:
+<span class="app-tour-preview" role="img" aria-label="A chat with the assistant: I spent 54.20 at Costco on groceries. It asks: Add 54 dollars 20 at Costco, from Groceries? With a button to approve it.">
+  <strong>I spent 54.20 at Costco on groceries</strong>
+  <span>Add $54.20 at Costco, from Groceries?</span>
+  <span class="app-tour-preview-button">Approve</span>
 </span>`;
+
+// What the assistant's chat is doing (AssistantPanel.jsx says so on the
+// page): "closed", "ready" (nothing asked yet), "replying", "asking" (a change
+// waits for Approve or Deny), "answered" or "failed"; undefined before it loads
+const chatData = () => document.querySelector('[data-tour="assistant-chat"]')?.dataset;
+const chatState = () => chatData()?.chat;
+// Whether "Ask before changes" is on (the setting in its header)
+const asksFirst = () => chatData()?.asksFirst === "true";
 
 // The pay tour's stop on the paydays, for the frequency chosen on the page
 function paydaysText() {
@@ -551,6 +561,56 @@ const TOURS = {
           side,
         ),
       ];
+    },
+  },
+  // One real request in the user's own budget, on whichever page they are:
+  // the panel starts a new chat with the request typed (Assistant/useAssistantTour.js)
+  assistant: {
+    stops: ({ menuIsDrawer }) => {
+      // Beside the chat, which covers the whole page on a phone
+      const beside = (onPhone) => (menuIsDrawer ? onPhone : "left");
+      return onPage("Assistant", null, [
+        stop(
+          '[data-tour="assistant"]',
+          "Meet the assistant ✨",
+          "Anything you do with your budget, it can do for you: add a purchase, move money, change an envelope, fill them on payday. Open it, and let's try one.",
+          "bottom",
+          { goes: true, page: null },
+        ),
+        stop(
+          '[data-tour="assistant-composer"]',
+          "Just ask",
+          () =>
+            chatState() === "failed"
+              ? "Hmm, it couldn't answer just now. Send it again, or skip this bit and ask it another time."
+              : `Say it the way you'd say it to a person. Here's one to try, typed for you: send it.${asksFirst() ? " Nothing changes yet." : ""}`,
+          beside("top"),
+          { waitsFor: () => ["asking", "answered"].includes(chatState()) },
+        ),
+        stop(
+          '[data-tour="assistant-approval"]',
+          "You have the last word 👍",
+          () =>
+            chatState() === "asking"
+              ? "It shows you the change first. <strong>Approve</strong> does it, <strong>Deny</strong> leaves everything as it was. Your pick."
+              : "Nothing to approve right now. When you ask for a change, it shows you first and waits for your <strong>Approve</strong> (unless you turned off Ask before changes in its settings).",
+          beside("bottom"),
+          // An answer without a change, or Ask before changes is off: no card
+          { fallback: '[data-tour="assistant-composer"]', waitsFor: () => chatState() !== "asking" },
+        ),
+        stop(
+          '[data-tour="assistant-composer"]',
+          "Now it's yours 🎉",
+          `Changed your mind about something it did? Undo takes it back. Some things to ask next:
+<span class="app-tour-preview">
+  <span>“54.20 at Costco for groceries”</span>
+  <span>“I got paid, fill my envelopes”</span>
+  <span>“Raise Dining Out to $150 a month”</span>
+  <span>“Add this receipt” (with a photo of it)</span>
+</span>`,
+          beside("top"),
+        ),
+      ]);
     },
   },
   theme: {

@@ -220,8 +220,9 @@ const styles = (theme) => {
 
     // MUI's dialogs and their popups open above the tour's overlay (tour.js:
     // driver.js's `allowedElements`); the popover steps aside while a dialog
-    // is open, so it doesn't cover it, and comes back when it closes
-    [`body:has(.MuiDialog-root:not(.MuiModal-hidden)) ${popover}`]: { visibility: "hidden" },
+    // is open, so it doesn't cover it, and comes back when it closes. Not for
+    // the phone's assistant while its own tour is on (AssistantPanel.jsx)
+    [`body:has(.MuiDialog-root:not(.MuiModal-hidden, .app-tour-chat)) ${popover}`]: { visibility: "hidden" },
   };
 };
 

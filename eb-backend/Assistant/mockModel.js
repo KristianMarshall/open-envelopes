@@ -260,6 +260,18 @@ const script = (prompt, tools = []) => {
       accountID: Number(outOfNetWorth[1]),
       accountInNetWorth: false,
     });
+  // The getting-started tour's request, between two of the seed's envelopes
+  const move = /move \$(\d+) from (.+) to (.+)/i.exec(text);
+  if (move) {
+    const envelopes = ["Rent", "Internet", "Groceries", "Dining Out", "Vacation", "Emergency Fund"];
+    return toolChunks("create_envelope_transfer", {
+      summary: move[0],
+      date: "2022-12-20",
+      amount: Number(move[1]),
+      fromCategoryID: envelopes.indexOf(move[2]) + 3,
+      toCategoryID: envelopes.indexOf(move[3]) + 3,
+    });
+  }
   const formula = /budget envelope (\d+) with (=.+)/i.exec(text);
   if (formula)
     return toolChunks("update_envelope", {

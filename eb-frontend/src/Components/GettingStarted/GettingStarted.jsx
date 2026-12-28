@@ -157,6 +157,7 @@ export default function GettingStarted({
     progress,
     updates,
     user,
+    assistantEnabled,
   );
 
   // Adds the starter envelopes, then opens Budget Config to edit them; the
