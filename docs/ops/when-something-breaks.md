@@ -25,6 +25,8 @@ The down alert only says how many households have a problem. Which ones, and why
 docker logs --tail 20 households-db-watch-1
 ```
 
+At home, the [admin page](hosting-households.md#the-admin-page) shows it too.
+
 After a power cut or a restart of the server, everything starts again by itself.
 Give it five minutes first.
 
@@ -90,7 +92,8 @@ docker logs --tail 20 budget-smith-backup-1
 docker exec budget-smith-backup-1 backup.sh now
 ```
 
-The second makes one now, or says why it can't: usually a full disk or a database
+The second (or **Back up now** on the [admin page](hosting-households.md#the-admin-page))
+makes one now, or says why it can't: usually a full disk or a database
 that is down. It looks for a missed backup every hour by itself.
 
 ## A lost passkey

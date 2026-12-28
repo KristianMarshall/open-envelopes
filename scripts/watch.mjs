@@ -42,13 +42,19 @@ export async function siteProblem(address, wait = 20_000) {
   return problem;
 }
 
-/** What's wrong with the newest backup in a household's folder, or undefined */
-export function backupProblem(folder) {
+/** When the newest backup in a household's folder was made (ms), or undefined */
+export function newestBackup(folder) {
   const times = readdirSync(folder)
     .filter((file) => /^budget-.*\.sql\.gz$/.test(file))
     .map((file) => statSync(path.join(folder, file)).mtimeMs);
-  if (!times.length) return "it has no backup";
-  const hours = Math.floor((Date.now() - Math.max(...times)) / 3_600_000);
+  return times.length ? Math.max(...times) : undefined;
+}
+
+/** What's wrong with the newest backup in a household's folder, or undefined */
+export function backupProblem(folder) {
+  const newest = newestBackup(folder);
+  if (!newest) return "it has no backup";
+  const hours = Math.floor((Date.now() - newest) / 3_600_000);
   return hours >= OLDEST_BACKUP_HOURS ? `its newest backup is ${hours} hours old` : undefined;
 }
 

@@ -13,6 +13,8 @@
 // Run it on a computer with Node and Docker that reaches the MariaDB and
 // Portainer. The settings come from households/server.env, and a household's
 // own secrets are kept in households/<name>.env. It never deletes anything.
+//
+// The admin page (scripts/householdsAdmin.mjs) uses its functions too.
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,8 +27,10 @@ const BRANCH = "refs/heads/release";
 // A first build takes several minutes
 const TIMEOUT_MINUTES = 30;
 // Portainer's numbers for a stack
-const DEPLOYING = 3;
-const FAILED = 4;
+export const DEPLOYING = 3;
+export const FAILED = 4;
+// Only a household's stack has it, so it tells them from prod's and dev's
+export const HOUSEHOLD_FILE = "docker-compose-household.yml";
 
 const REQUIRED = [
   "MYSQL_HOST",
@@ -54,7 +58,7 @@ const SHARED = [
 ];
 
 /** Ends the script with a message, without a stack trace */
-class Stop extends Error {}
+export class Stop extends Error {}
 
 const readEnv = (file) => parseEnv(readFileSync(file, "utf8"));
 const envFile = (name) => path.join(HOUSEHOLDS, `${name}.env`);
@@ -147,8 +151,8 @@ function makeDatabase(settings, env) {
   );
 }
 
-/** Calls Portainer's API and returns its JSON answer */
-async function portainer(settings, method, route, body) {
+/** Calls Portainer's API and returns its answer as text */
+export async function portainerText(settings, method, route, body) {
   const url = `${settings.PORTAINER_URL.replace(/\/+$/, "")}/api${route}`;
   let response;
   try {
@@ -162,10 +166,13 @@ async function portainer(settings, method, route, body) {
   }
   const text = await response.text();
   if (!response.ok) throw new Stop(`Portainer refused ${method} ${route} (${response.status}): ${text}`);
-  return JSON.parse(text);
+  return text;
 }
 
-const stackName = (name) => `budget-${name}`;
+/** Calls Portainer's API and returns its JSON answer */
+export const portainer = async (...call) => JSON.parse(await portainerText(...call));
+
+export const stackName = (name) => `budget-${name}`;
 
 /** The variables for a household's stack, in Portainer's form */
 const stackEnv = (settings, env) => [
@@ -205,7 +212,7 @@ async function createStack(settings, stacks, name, env) {
       sourceID: source.id,
       repositoryReferenceName: BRANCH,
       composeFile: "docker-compose-server.yml",
-      additionalFiles: ["docker-compose-household.yml"],
+      additionalFiles: [HOUSEHOLD_FILE],
       env: stackEnv(settings, env),
     },
   );
@@ -336,13 +343,16 @@ async function update(settings, names) {
   }
 }
 
-const [command, ...args] = process.argv.slice(2);
-try {
-  if (command === "invite" && args.length === 2) await invite(readSettings(), ...args);
-  else if (command === "update") await update(readSettings(), args);
-  else throw new Stop("Usage: node scripts/households.mjs invite <name> <email>\n       node scripts/households.mjs update [name ...]");
-} catch (error) {
-  if (!(error instanceof Stop)) throw error;
-  console.error(error.message);
-  process.exitCode = 1;
+// The admin page (scripts/householdsAdmin.mjs) only borrows the functions
+if (import.meta.main) {
+  const [command, ...args] = process.argv.slice(2);
+  try {
+    if (command === "invite" && args.length === 2) await invite(readSettings(), ...args);
+    else if (command === "update") await update(readSettings(), args);
+    else throw new Stop("Usage: node scripts/households.mjs invite <name> <email>\n       node scripts/households.mjs update [name ...]");
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

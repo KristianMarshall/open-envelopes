@@ -182,6 +182,67 @@ New households are watched by themselves: `watch` goes by the folders in
 docker logs --tail 20 households-db-watch-1
 ```
 
+## The admin page
+
+Every household's state, version and newest backup on one page, with a button to
+back one up, for your phone and laptop at home
+([plan](../plans/households-admin.md)). It can reach everything in Portainer, so
+it is for the home network only. Once:
+
+1. **A Portainer token** for the page alone: My account > Access tokens, called
+   `households-admin`.
+2. **The stack:** in Portainer, a Git stack named exactly `households-admin`, from
+   this repository, reference `refs/heads/release`, compose path
+   `docker-compose-households-admin.yml`, with `PORTAINER_URL` (as in
+   `server.env`), `PORTAINER_TOKEN` (step 1), `BACKUP_ROOT` (as in the
+   `households-db` stack) and `ADMIN_PASSWORD`: a long random one from your
+   password manager, at least 16 characters.
+3. **SWAG:** save this as `nginx/proxy-confs/households-admin.subdomain.conf`. If
+   your `portainer.subdomain.conf` has `allow` and `deny` lines, use those same
+   ones here. Add your VPN's addresses if you have one.
+
+   ```nginx
+   # The households' admin page (stack households-admin): home network only
+   server {
+       listen 443 ssl;
+       listen [::]:443 ssl;
+
+       server_name households.ourhippocampus.ca;
+
+       allow 192.168.0.0/24;
+       deny all;
+
+       # Not SWAG's main log: its fail2ban reads that one, and the page gets a
+       # 401 each time it's opened before signing in
+       access_log /config/log/nginx/households-admin.log;
+
+       include /config/nginx/ssl.conf;
+
+       location / {
+           include /config/nginx/proxy.conf;
+           include /config/nginx/resolver.conf;
+           set $upstream_app households-admin-page-1;
+           set $upstream_port 8080;
+           set $upstream_proto http;
+           proxy_pass $upstream_proto://$upstream_app:$upstream_port;
+       }
+   }
+   ```
+
+   Test it, and reload only if the test passes:
+
+   ```bash
+   docker exec swag nginx -t && docker exec swag nginx -s reload
+   ```
+
+4. **Check the door:** open <https://households.ourhippocampus.ca> at home and
+   sign in. Then turn Wi-Fi off on your phone and open it again: it has to say
+   **403 Forbidden**. If it shows the page, stop the stack until the `allow` lines
+   are right.
+
+To update the page: **Pull and redeploy** on its stack in Portainer. The
+households don't notice.
+
 ## The assistant
 
 Optional: with the `ASSISTANT_` settings in `households/server.env`, every
@@ -247,7 +308,8 @@ Keep the key like a password: delete both files once it is in
    ```
 
 3. Merge `dev` into `release` and push it.
-4. On the server, back up every household (kept for 90 days):
+4. On the server, back up every household (kept for 90 days). The admin page's
+   **Back up now** isn't the same: those are kept like the daily ones.
 
    ```bash
    for c in $(docker ps --format '{{.Names}}' | grep '^budget-.*-backup-1$'); do

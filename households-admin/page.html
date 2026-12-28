@@ -1,0 +1,283 @@
+<!doctype html>
+<!-- The households' admin page (scripts/householdsAdmin.mjs sends it, and puts a
+     new key in place of each script and style's nonce). It holds no data itself:
+     it asks for the households, and shows the sign-in form until they come. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Households</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>"
+    />
+    <style nonce="NONCE">
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#f4f6f4, #121512);
+        --card: light-dark(#ffffff, #1c211d);
+        --line: light-dark(#dde3dd, #323a33);
+        --text: light-dark(#1b211c, #e8ede8);
+        --quiet: light-dark(#5a655c, #a3aea5);
+        --green: light-dark(#2e7d32, #81c784);
+        --on-green: light-dark(#ffffff, #10240f);
+        --amber: light-dark(#8a5300, #ffb74d);
+        --red: light-dark(#c62828, #ff8a80);
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font: 16px/1.45 Roboto, system-ui, sans-serif;
+      }
+      main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+      header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+      h1 { margin: 0; font-size: 24px; font-weight: 500; flex: 1; }
+      h2 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+      p { margin: 0; }
+      a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
+      button {
+        min-height: 44px;
+        padding: 0 18px;
+        border: 1px solid var(--green);
+        border-radius: 8px;
+        background: none;
+        color: var(--green);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button.plain { border-color: transparent; padding: 0 12px; }
+      button.main { background: var(--green); color: var(--on-green); }
+      button:disabled { opacity: 0.55; cursor: default; }
+      :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+      ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+      li, form {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      li { display: grid; gap: 12px; }
+      li button { min-width: 144px; }
+      .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+      .state { font-size: 14px; font-weight: 500; }
+      .state::before { content: "● "; }
+      .up { color: var(--green); }
+      .new, .updating { color: var(--amber); }
+      .down, .late, .error { color: var(--red); }
+      .deleted, .quiet { color: var(--quiet); }
+      .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+      dt { color: var(--quiet); font-size: 13px; }
+      dd { margin: 0; }
+      .small { font-size: 14px; overflow-wrap: anywhere; }
+      form { display: grid; gap: 14px; max-width: 380px; margin: 12vh auto 0; }
+      label { display: grid; gap: 6px; font-size: 14px; }
+      input {
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--quiet);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+      #note:empty { display: none; }
+      #note { margin-bottom: 12px; }
+      @media (min-width: 700px) {
+        li { grid-template-columns: 1.2fr 1.6fr auto; align-items: center; padding: 16px 20px; }
+        li > .small { grid-column: 1 / -1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <form id="signIn" hidden>
+        <h1>Households</h1>
+        <!-- For the password manager, which saves a password under a name -->
+        <input type="text" name="username" value="households" autocomplete="username" hidden />
+        <label>
+          Password
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button class="main">Sign in</button>
+        <p class="error small" id="signInError" role="alert"></p>
+      </form>
+
+      <section id="home" hidden>
+        <header>
+          <h1>Households</h1>
+          <button class="plain" id="refresh">Refresh</button>
+          <button class="plain" id="signOut">Sign out</button>
+        </header>
+        <p id="note" class="quiet" role="status">Looking at every household…</p>
+        <ul id="households"></ul>
+      </section>
+    </main>
+
+    <script nonce="NONCE" type="module">
+      const REFRESH_EVERY = 60_000;
+      const STATES = {
+        up: "Up",
+        down: "Down",
+        updating: "Updating",
+        new: "Not signed up yet",
+        deleted: "Budget deleted",
+      };
+      const byId = (id) => document.getElementById(id);
+
+      let data; // the last answer of /api/households
+      let asked; // the household this page is having backed up
+      const results = new Map(); // name: { text, failed } of its last backup here
+
+      /** Makes an element. Text is always set as text, never as HTML. */
+      const make = (tag, className, ...children) => {
+        const element = document.createElement(tag);
+        element.className = className;
+        element.append(...children.filter(Boolean));
+        return element;
+      };
+
+      async function call(method, route, body) {
+        let response;
+        try {
+          response = await fetch(`/api/${route}`, {
+            method,
+            headers: body && { "Content-Type": "application/json" },
+            body: body && JSON.stringify(body),
+          });
+        } catch {
+          throw new Error("Can't reach the server. Are you on your home network?");
+        }
+        const answer = await response.json().catch(() => ({ error: `The server answered ${response.status}.` }));
+        if (response.ok) return answer;
+        if (response.status === 401) showSignIn();
+        throw new Error(answer.error);
+      }
+
+      function showSignIn() {
+        byId("home").hidden = true;
+        byId("signIn").hidden = false;
+        byId("households").replaceChildren();
+      }
+
+      /** "3 hours ago" */
+      function ago(time) {
+        const minutes = Math.round((time - Date.now()) / 60_000);
+        const words = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+        if (minutes > -1) return "just now";
+        if (minutes > -60) return words.format(minutes, "minute");
+        if (minutes > -48 * 60) return words.format(Math.round(minutes / 60), "hour");
+        return words.format(Math.round(minutes / 1440), "day");
+      }
+
+      function versionText(household) {
+        if (!household.version) return "Unknown";
+        if (!data.release) return household.version;
+        return household.version === data.release
+          ? `${household.version}, the newest`
+          : `${household.version} (${data.release} is out)`;
+      }
+
+      function row(household) {
+        const { name, address, state, newestBackup, backupIsLate, problems } = household;
+        const link = make("a", "", name);
+        link.href = address;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+
+        const backup = make("dd", backupIsLate ? "late" : "", newestBackup ? `${ago(newestBackup)}${backupIsLate ? ", late" : ""}` : "None");
+        if (newestBackup) backup.title = new Date(newestBackup).toLocaleString();
+
+        // It may also have been started on another device
+        const backingUp = asked ?? data.backingUp;
+        const button = make("button", "", backingUp === name ? "Backing up…" : "Back up now");
+        button.disabled = Boolean(backingUp);
+        button.setAttribute("aria-label", `${button.textContent}: ${name}`);
+        button.addEventListener("click", () => backUp(name));
+
+        const result = results.get(name);
+        return make(
+          "li",
+          "",
+          make("div", "name", make("h2", "", link), make("span", `state ${state}`, STATES[state])),
+          make(
+            "dl",
+            "facts",
+            make("div", "", make("dt", "", "Version"), make("dd", "", versionText(household))),
+            make("div", "", make("dt", "", "Newest backup"), backup),
+          ),
+          button,
+          ...problems.map((problem) => make("p", "small error", problem)),
+          result && make("p", `small ${result.failed ? "error" : "up"}`, result.text),
+        );
+      }
+
+      function show() {
+        byId("signIn").hidden = true;
+        byId("home").hidden = false;
+        byId("households").replaceChildren(...data.households.map(row));
+        byId("note").textContent = data.households.length ? "" : "No households yet. Invite the first one from your computer.";
+      }
+
+      async function refresh() {
+        byId("refresh").disabled = true;
+        try {
+          data = await call("GET", "households");
+          show();
+        } catch (error) {
+          byId("note").textContent = error.message;
+        } finally {
+          byId("refresh").disabled = false;
+        }
+      }
+
+      async function backUp(name) {
+        asked = name;
+        results.delete(name);
+        show();
+        try {
+          results.set(name, { text: (await call("POST", "backup", { name })).message });
+        } catch (error) {
+          results.set(name, { text: error.message, failed: true });
+        }
+        asked = undefined;
+        await refresh();
+      }
+
+      byId("signIn").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        byId("signInError").textContent = "";
+        try {
+          await call("POST", "sign-in", { password: form.password.value });
+          form.reset();
+          byId("signIn").hidden = true;
+          byId("home").hidden = false;
+          byId("note").textContent = "Looking at every household…";
+          await refresh();
+        } catch (error) {
+          byId("signInError").textContent = error.message;
+        }
+      });
+      byId("signOut").addEventListener("click", async () => {
+        await call("POST", "sign-out", {}).catch(() => {});
+        results.clear();
+        showSignIn();
+      });
+      byId("refresh").addEventListener("click", refresh);
+
+      const refreshIfSeen = () => {
+        if (document.visibilityState === "visible" && byId("signIn").hidden) refresh();
+      };
+      setInterval(refreshIfSeen, REFRESH_EVERY);
+      document.addEventListener("visibilitychange", refreshIfSeen);
+
+      byId("home").hidden = false;
+      refresh();
+    </script>
+  </body>
+</html>
