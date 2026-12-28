@@ -319,7 +319,9 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasHousehold: false,
       appInstalled: false,
       inviteToured: false,
-      skipped: ["theme", "invite", "install", "updates"],
+      // Other tests chat with it
+      hasAskedAssistant: expect.any(Boolean),
+      skipped: ["assistant", "theme", "invite", "install", "updates"],
     });
   });
 

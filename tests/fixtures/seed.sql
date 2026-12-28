@@ -14,7 +14,7 @@
 UPDATE category SET timeOpID = 3, categoryBudget = 2100.00, payBonus = 0, payDateAsked = 1 WHERE categoryID = 1;
 
 -- The next steps that need nothing seeded (a second user, the installed app, updates): skipped, so the checklist has nothing left
-UPDATE appSettings SET setupSkipped = 'theme,invite,install,updates' WHERE appSettingsID = 1;
+UPDATE appSettings SET setupSkipped = 'assistant,theme,invite,install,updates' WHERE appSettingsID = 1;
 
 -- Cash is left out of net worth; every other account counts, hidden or not
 INSERT INTO account (accountID, accountName, accountHidden, accountInNetWorth) VALUES

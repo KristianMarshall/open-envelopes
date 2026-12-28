@@ -9,6 +9,7 @@ const { hasOwnEnvelopes } = require("./Category.queries");
 // The optional steps (the next-steps list), in the order their skipped IDs
 // are stored
 const STEP_IDS = [
+  "assistant",
   "theme",
   "netWorth",
   "portfolio",
@@ -66,7 +67,7 @@ const hasEnoughBudgets = ({ budgetedEnvelopes, hasGotPaid }) =>
  *   hasEnvelopes: boolean, budgetedEnvelopes: number, hasBudgets: boolean, hasPay: boolean,
  *   hasGotPaid: boolean, hasTransactions: boolean, hasNetWorth: boolean,
  *   hasPortfolio: boolean, hasHousehold: boolean, appInstalled: boolean,
- *   inviteToured: boolean, skipped: string[] }>} a budget account that isn't ended (and how
+ *   inviteToured: boolean, hasAskedAssistant: boolean, skipped: string[] }>} a budget account that isn't ended (and how
  *   many: the Portfolio's set-up tour notices a plain account added in place of
  *   an investment one), and one with
  *   money in it (a starting balance or any transaction: the starter accounts
@@ -75,8 +76,8 @@ const hasEnoughBudgets = ({ budgetedEnvelopes, hasGotPaid }) =>
  *   Got Paid transfer;
  *   then a transaction that isn't an account's starting balance, a Net Worth
  *   entry, an investment account with an activity, a second user, whether the
- *   app has run installed, whether someone finished the invite tour, and the
- *   next steps the household skipped
+ *   app has run installed, whether someone finished the invite tour, a saved chat with
+ *   the assistant, and the   next steps the household skipped
  */
 async function getSetupProgress() {
   const [[row], hasEnvelopes] = await Promise.all([
@@ -98,6 +99,7 @@ async function getSetupProgress() {
               (SELECT COUNT(*) FROM user) > 1 AS hasHousehold,
               (SELECT appInstalledAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS appInstalled,
               (SELECT inviteTouredAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS inviteToured,
+              EXISTS (SELECT 1 FROM assistantConversation) AS hasAskedAssistant,
               (SELECT setupSkipped FROM appSettings WHERE appSettingsID = 1) AS setupSkipped;`
     ),
     hasOwnEnvelopes(),
@@ -117,6 +119,7 @@ async function getSetupProgress() {
     hasHousehold: Boolean(row.hasHousehold),
     appInstalled: Boolean(row.appInstalled),
     inviteToured: Boolean(row.inviteToured),
+    hasAskedAssistant: Boolean(row.hasAskedAssistant),
     skipped: parseSkipped(row.setupSkipped),
   };
 }

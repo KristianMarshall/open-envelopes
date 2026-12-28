@@ -60,11 +60,11 @@ same total; the envelopes only say what the money is *for*.
    household hides it for themselves.
 
    Once the last step is done it opens to say **You're set up** and lists
-   **optional steps** that people usually take next: make it yours (pick your
-   colours), install the app, track your net worth, track your investments,
+   **optional steps** that people usually take next: meet the assistant (if you have
+   one), make it yours (pick your colours), install the app, track your net worth, track your investments,
    invite someone, and, on an install that updates itself, turn on automatic
    updates. The five setup steps fold into **Setup steps**; open it to tour any
-   of them again. The button then reads "Optional steps · 1 of 5". Do them in any
+   of them again. The button then reads "Optional steps · 1 of 6". Do them in any
    order. Each step's circle is a checkbox: tick it to cross the step off
    when you're not interested (hover it to see; the title gets a line through
    it), and tick it again to bring the step back. A step that is really done
@@ -128,6 +128,10 @@ and statements (photos or CSV files), proposes envelopes from your spending
 and, once you agree, adds them and the transactions. Have ready the statements
 since the date you want to start from, and each account's opening balance on
 that date.
+
+New to it? **Meet the assistant**, the first optional step, has you try it:
+it types a small request for you to send (moving $5 between two of your
+envelopes), and nothing changes until you choose **Approve**.
 
 The assistant can start a step's tour too: ask it, for example, "show me how
 to add an account". On a phone the chat closes while the tour runs.

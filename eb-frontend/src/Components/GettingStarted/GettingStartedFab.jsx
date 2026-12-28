@@ -71,7 +71,7 @@ const pulseB = keyframes(pulseFrames);
 
 export default function GettingStartedFab() {
   const { setupProgress, updates, user } = useRouteLoaderData(routeIds.main) ?? {};
-  const { assistantEnabled, setSnackbar } = use(StateContext);
+  const { assistantEnabled, setAssistantOpen, setSnackbar } = use(StateContext);
   const { revalidate } = useRevalidator();
   const theme = useTheme();
   // Window width: it's chrome, like the top bar
@@ -112,6 +112,7 @@ export default function GettingStartedFab() {
     setupProgress,
     updates,
     user,
+    assistantEnabled,
   );
   // The steps done when the page loaded: a tick after it pulses the button
   const tickCount = doneCount + nextDoneCount;
@@ -154,7 +155,7 @@ export default function GettingStartedFab() {
     recordInstalled().then(() => revalidate());
   }, [appInstalled, revalidate]);
 
-  if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates, user })) return null;
+  if (touring || !showsGettingStarted(setupProgress, { hidden, open, updates, user, assistantEnabled })) return null;
 
   // The welcome's answer, saved for the user (with the checklist hidden for
   // "Nah"); a failed save is said in the snackbar and the welcome comes back.
@@ -260,6 +261,8 @@ export default function GettingStartedFab() {
               onClose={() => setOpen(false)}
               onShowMe={(stepId) => {
                 setOpen(false);
+                // Its first stop has the user open it
+                if (stepId === "assistant") setAssistantOpen(false);
                 startStepTour(stepId, { assistantEnabled, updates, onSaved: revalidate });
               }}
               onHide={() => {
