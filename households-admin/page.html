@@ -99,6 +99,7 @@
       .setup { font-family: ui-monospace, monospace; user-select: all; }
       summary { cursor: pointer; font-weight: 500; color: var(--green); min-height: 28px; }
       details { margin-top: 12px; }
+      #own { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding: 0 4px; }
       details form { border: 0; padding: 12px 0 0; margin: 0; }
       @media (min-width: 700px) {
         li { grid-template-columns: 1fr 1.9fr 262px; align-items: center; padding: 16px 20px; }
@@ -157,6 +158,7 @@
             <button class="main">Set it up</button>
           </form>
         </details>
+        <div id="own" class="quiet"></div>
       </section>
     </main>
 
@@ -172,7 +174,7 @@
       };
       const byId = (id) => document.getElementById(id);
 
-      let data; // the last answer of /api/households: { households, release, job }
+      let data; // the last answer of /api/households: { households, own, release, job }; none while signed out
       let following = false; // whether this page is asking how a job goes
 
       /** Makes an element. Text is always set as text, never as HTML. */
@@ -196,7 +198,11 @@
         }
         const answer = await response.json().catch(() => ({ error: `The server answered ${response.status}.` }));
         if (response.ok) return answer;
-        if (response.status === 401) showSignIn();
+        if (response.status === 401) {
+          // Signed out while open, perhaps by an update of this page: get the new one
+          if (data) location.reload();
+          showSignIn();
+        }
         throw new Error(answer.error);
       }
 
@@ -204,6 +210,7 @@
         byId("home").hidden = true;
         byId("signIn").hidden = false;
         byId("households").replaceChildren();
+        data = undefined;
       }
 
       /** "3 hours ago" */
@@ -288,12 +295,25 @@
         );
       }
 
+      /** This page's own version, and its update */
+      function ownText(own) {
+        const update = () => {
+          if (confirm(`Update this page to ${data.release}? It takes about a minute, and then you sign in again.`))
+            start("update-page", {});
+        };
+        return [
+          make("span", "", `This page: ${versionText(own)}`),
+          ...(own.canUpdate ? [actionButton("Update", "this page", update)] : []),
+        ];
+      }
+
       function show() {
-        const { households, job } = data;
+        const { households, own, job } = data;
         byId("signIn").hidden = true;
         byId("home").hidden = false;
         byId("households").replaceChildren(...households.map(row));
         byId("note").textContent = households.length ? "" : "No households yet. Invite the first one from your computer.";
+        byId("own").replaceChildren(...(own ? ownText(own) : []));
         // A household's own job shows in its row
         byId("job").replaceChildren(...(job && !job.household ? [jobText(job)] : []));
         byId("all").hidden = households.filter((each) => each.canUpdate).length < 2;
@@ -323,7 +343,7 @@
             await new Promise((resolve) => setTimeout(resolve, FOLLOW_EVERY));
             // The server may be out of reach for a moment, as when a phone wakes up
             const answer = await call("GET", "job").catch(() => undefined);
-            if (!byId("signIn").hidden) return;
+            if (!data) return;
             if (answer && JSON.stringify(answer.job) !== JSON.stringify(data.job)) {
               data.job = answer.job;
               show();

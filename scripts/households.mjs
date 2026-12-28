@@ -205,7 +205,7 @@ async function makeDatabase(settings, databaseStack, variables) {
 }
 
 /** Waits until Portainer has built and started the stack */
-async function waitForStack(settings, id) {
+export async function waitForStack(settings, id) {
   const deadline = Date.now() + TIMEOUT_MINUTES * 60_000;
   while (Date.now() < deadline) {
     const stack = await portainer(settings, "GET", `/stacks/${id}`);
@@ -242,7 +242,7 @@ async function createStack(settings, databaseStack, name, variables) {
 }
 
 /** Has Portainer fetch the newest `release`, build it and restart the stack */
-async function redeployStack(settings, stack, variables) {
+export async function redeployStack(settings, stack, variables) {
   await portainer(settings, "PUT", `/stacks/${stack.Id}/git/redeploy?endpointId=${stack.EndpointId}`, {
     repositoryReferenceName: BRANCH,
     env: stackEnv(variables),

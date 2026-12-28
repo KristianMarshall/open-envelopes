@@ -35,6 +35,8 @@ Around the rows, in phase 2:
 - **Invite a household:** its name, then the link to copy and send. No email:
   Kristian sends the link their own way (2026-12-28); the command still opens one. A
   half-finished invitation is finished by sending the same name again.
+- **Update** at the bottom, for the page itself (Kristian, 2026-12-28): Portainer
+  goes on by itself when it replaces the page that asked. Everyone is signed out.
 - **Update all:** the test household first, then the others one at a time. It
   stops at the first that fails.
 
