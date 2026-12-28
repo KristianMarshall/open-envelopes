@@ -1148,7 +1148,7 @@ __metadata:
     express-rate-limit: "npm:^8.7.2"
     express-session: "npm:^1.19.0"
     fast-formula-parser: "npm:^1.0.19"
-    globals: "npm:^17.13.0"
+    globals: "npm:^17.15.1"
     helmet: "npm:^8.3.0"
     jose: "npm:6.2.17"
     luxon: "npm:^3.7.2"
@@ -1689,10 +1689,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"globals@npm:^17.13.0":
-  version: 17.13.0
-  resolution: "globals@npm:17.13.0"
-  checksum: 10c0/8371d9e4e5581640141b5cce70a098edd765d2e3ab063b14998e590698071e0afb4a4a6739ccfbdcbdeb2565c5553697ba07d95703c51039912cf341a7dba7a7
+"globals@npm:^17.15.1":
+  version: 17.15.1
+  resolution: "globals@npm:17.15.1"
+  checksum: 10c0/6b2c5e6495cfb2fbf22c4e72d0f947a84085868caf06f7dc366f25882324482f1eecccc211a9d75e01d8e6831aae9462fd4e345ae51845d8cb5aa828fc39f753
   languageName: node
   linkType: hard
 
