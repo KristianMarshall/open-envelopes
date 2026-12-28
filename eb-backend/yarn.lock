@@ -324,9 +324,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@modelcontextprotocol/sdk@npm:@modelcontextprotocol/sdk@^1.32.0":
-  version: 1.32.2
-  resolution: "@modelcontextprotocol/sdk@npm:1.32.2"
+"@modelcontextprotocol/sdk@npm:@modelcontextprotocol/sdk@^1.32.3":
+  version: 1.32.3
+  resolution: "@modelcontextprotocol/sdk@npm:1.32.3"
   dependencies:
     "@hono/node-server": "npm:^1.19.9 || ^2.0.5"
     ajv: "npm:^8.17.1"
@@ -353,7 +353,7 @@ __metadata:
       optional: true
     zod:
       optional: false
-  checksum: 10c0/31d045fe1121242ee7871f5fc9d5dc1f2ad622d9a9750fab5c14d1a1da227dd7225b16df0e8f22783356981255b22f5da84d1f74985df264ad79f2f00cc6ac7b
+  checksum: 10c0/f796a598b24cbd6eea7bcb70ff046f0275fd603e5d77d0dd765ca85c96b56566de3e704dcd38f35794c139cad59f2769d3af8355671e1438947fd605470d28d1
   languageName: node
   linkType: hard
 
@@ -1157,7 +1157,7 @@ __metadata:
     nodemon: "npm:^3.1.14"
     oidc-provider: "npm:9.15.0"
     passport: "npm:^0.7.0"
-    yahoo-finance2: "npm:4.0.6"
+    yahoo-finance2: "npm:4.1.0"
     zod: "npm:^4.6.7"
   languageName: unknown
   linkType: soft
@@ -2835,12 +2835,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tough-cookie@npm:^6.0.0, tough-cookie@npm:tough-cookie@^6.0.2":
+"tough-cookie@npm:^6.0.0":
   version: 6.1.0
   resolution: "tough-cookie@npm:6.1.0"
   dependencies:
     tldts: "npm:^7.0.5"
   checksum: 10c0/704607363dcf905301048f3412afe17e05c5e8e1c377e6b22ebc96d3d5a7f1727992677ff1c05fa2d411d580ccf9ddbd2ed62c1cab44ef06fdd4026fedc8b896
+  languageName: node
+  linkType: hard
+
+"tough-cookie@npm:tough-cookie@^6.1.1":
+  version: 6.1.1
+  resolution: "tough-cookie@npm:6.1.1"
+  dependencies:
+    tldts: "npm:^7.0.5"
+  checksum: 10c0/bce670428d736c3f86b2a0be0c0a9797c15ab6cbe38ec53be6353681266e35a8f116ecc23b2e0794e08d7c39332fb249b2e3683f4a08d4994ac2727884e12fd8
   languageName: node
   linkType: hard
 
@@ -2994,22 +3003,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yahoo-finance2@npm:4.0.6":
-  version: 4.0.6
-  resolution: "yahoo-finance2@npm:4.0.6"
+"yahoo-finance2@npm:4.1.0":
+  version: 4.1.0
+  resolution: "yahoo-finance2@npm:4.1.0"
   dependencies:
     "@deno/shim-deno": "npm:~0.18.0"
-    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.32.0"
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.32.3"
     fetch-mock-cache: "npm:fetch-mock-cache@^3.1.0"
     json-schema: "npm:^0.4.0"
-    tough-cookie: "npm:tough-cookie@^6.0.2"
+    tough-cookie: "npm:tough-cookie@^6.1.1"
     tough-cookie-file-store: "npm:tough-cookie-file-store@^3.3.0"
-    zod: "npm:zod@^4.6.5"
+    zod: "npm:zod@^4.6.7"
   bin:
     yahoo-finance: esm/bin/yahoo-finance.js
     yahoo-finance-mcp: esm/bin/yahoo-finance-mcp.js
     yahoo-finance2: esm/bin/yahoo-finance.js
-  checksum: 10c0/276dfd3dc6c0b1e5bd373a0abdb98845301672176273ff6bcf9dad5f235c3884dfff5eef0076fcd488fce7964a769eccdf1b2b972eacca86fa56e562cf74768d
+  checksum: 10c0/79b171b8f2a75c1ae21485008f99e9d63c28c4f83d6c030b07c0e05bb66445f08f7415bc412c642365af81c7c63c7c4eed38645da096733bacab2a4396e7ab76
   languageName: node
   linkType: hard
 
@@ -3029,7 +3038,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:^3.25 || ^4.0, zod@npm:^4.2.0, zod@npm:^4.6.7, zod@npm:zod@^4.6.5":
+"zod@npm:^3.25 || ^4.0, zod@npm:^4.2.0, zod@npm:^4.6.7, zod@npm:zod@^4.6.7":
   version: 4.6.7
   resolution: "zod@npm:4.6.7"
   checksum: 10c0/4ce2eb14034317b7254e347ca37b5ad591cf8333147030cf05b9b5d31692d45073f7f2747aa50cf8c6b29012194d2b22978cecc89969cf34a0d18e89d0ee7d7b
