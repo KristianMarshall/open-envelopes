@@ -22,7 +22,7 @@ import { backupProblem, newestBackup } from "./watch.mjs";
 const PAGE = path.join(import.meta.dirname, "../households-admin/page.html");
 const CODE = "https://raw.githubusercontent.com/KristianMarshall/open-envelopes";
 const REQUIRED = ["PORTAINER_URL", "PORTAINER_TOKEN", "ADMIN_PASSWORD", "DOMAIN", "BACKUPS_DIR"];
-const SHORTEST_PASSWORD = 16;
+const SHORTEST_PASSWORD = 12;
 const SESSION_HOURS = 12;
 // The __Host- prefix keeps another site on the same domain from setting it
 const COOKIE = "__Host-session";

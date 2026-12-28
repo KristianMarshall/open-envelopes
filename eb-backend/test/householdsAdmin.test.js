@@ -204,5 +204,5 @@ test("won't start without its settings, or with a short password", { skip }, asy
   const { checkSettings } = await import(SCRIPT);
   assert.throws(() => checkSettings({}), /PORTAINER_URL.*ADMIN_PASSWORD/);
   const settings = { PORTAINER_URL: "x", PORTAINER_TOKEN: "x", DOMAIN: "x", BACKUPS_DIR: "x" };
-  assert.throws(() => checkSettings({ ...settings, ADMIN_PASSWORD: "short" }), /16 characters/);
+  assert.throws(() => checkSettings({ ...settings, ADMIN_PASSWORD: "11 letters." }), /12 characters/);
 });
