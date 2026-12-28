@@ -203,6 +203,9 @@ with a message. Ranges like `B2:B5` aren't supported. When you open the page,
 budgets whose formula now gives a different amount (because you changed a
 budget on the Dashboard, say) are updated and a message tells you how many.
 
+The assistant can write a formula for you: "make my phone budget $65 plus 13%
+tax" or "put a tenth of my pay in Vacation".
+
 On a phone, the Budget field of an envelope's form takes a number, arithmetic,
 `INCOME()` and `PAYCHECK()`, and shows the result below as you type. Formulas
 that point at other envelopes are shown in a stored form there, so write
@@ -691,7 +694,10 @@ the top bar opens a chat. Ask about your budget ("Which envelopes are
 overspent?", "Where did my money go this month?"), attach or paste a photo of
 a receipt (long or wide screenshots are fine; they are sent in pieces), or
 ask it to add or change things. Changes wait for your **Approve** (or
-**Approve all**), and each one can be undone from the top bar like your own.
+**Approve all**), and each one can be undone from the top bar like your own
+(in the Portfolio, prices and links can't, as when you change them yourself).
+Give it a bank statement, as a photo, a CSV file or pasted lines, and it
+leaves out what the account already has.
 It can also open a page with a filter set, or draw a chart. It knows which
 page you're on and whether the chat covers it (on a phone) or sits beside
 it, and can read the table on your screen when you ask about "these" rows;

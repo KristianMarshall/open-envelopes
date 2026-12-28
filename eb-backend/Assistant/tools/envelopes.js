@@ -8,15 +8,46 @@ const {
   catTransferTable,
   settings,
 } = require("../../db/queries");
+const ApiError = require("../../utils/ApiError");
+const { budgetFromFormula } = require("../budgetFormula");
 const { z, isoDate, rowID, summary } = require("./schemas");
 const { recorded } = require("./recorded");
+
+// How a formula is written, for the two tools that take one
+const FORMULA =
+  "Instead of categoryBudget, categoryBudgetFormula keeps a formula that can " +
+  "be edited later: text starting with =, such as =12.99*1.13 or " +
+  "=ROUND(INCOME()/50, 0). INCOME() is the monthly pay, PAYCHECK() one " +
+  'paycheque, REF(COLUMN("categoryBudgetFormula"), ROW(12)) the budget of ' +
+  'envelope 12 and REF(COLUMN("monthlyBudget"), ROW(12)) that budget as a ' +
+  "monthly amount. The app works it out, and again when what it uses changes. " +
+  "Say the formula in the summary, with the envelopes' names. ";
+
+const formula = z.string().max(500).optional();
+
+// The envelope's fields with the budget its formula works out to, if it has one
+const withFormulaBudget = async (envelope) => {
+  if (envelope.categoryBudgetFormula === undefined) return envelope;
+  if (envelope.categoryBudget !== undefined)
+    throw new ApiError(400, "Send categoryBudget or categoryBudgetFormula, not both.");
+  return {
+    ...envelope,
+    categoryBudget: budgetFromFormula(
+      envelope.categoryBudgetFormula,
+      await categoryTable.getEnvelopes(),
+      envelope.categoryID
+    ),
+  };
+};
 
 module.exports = [
   {
     name: "list_envelopes",
     description:
       "All envelopes with ID, group, budget, frequency, monthlyBudget " +
-      "(budget as a monthly amount) and balance, all in dollars. A positive " +
+      "(budget as a monthly amount) and balance, all in dollars. " +
+      "budgetFormula is there when the budget is worked out by a formula; " +
+      "setting a plain categoryBudget replaces it. A positive " +
       "balance is money available to spend in that envelope. 'Available to " +
       "Budget' (ID 1) holds money not yet given to an envelope. Hidden " +
       "envelopes are flagged hidden: true. fundsInvestmentAccount names the " +
@@ -35,6 +66,9 @@ module.exports = [
         group: envelope.catGroupName,
         hidden: Boolean(envelope.categoryHidden),
         budget: envelope.categoryBudget,
+        ...(envelope.categoryBudgetFormula && {
+          budgetFormula: envelope.categoryBudgetFormula,
+        }),
         frequency: envelope.frequency ?? "Monthly",
         monthlyBudget: envelope.monthlyBudget,
         balance: envelope.balance,
@@ -139,11 +173,14 @@ module.exports = [
     description:
       "Adds an envelope. categoryBudget is dollars per its frequency " +
       "(timeOpID from list_frequencies, none = monthly); catGroupID from " +
-      "list_envelope_groups. Returns the new categoryID.",
+      "list_envelope_groups. " +
+      FORMULA +
+      "Returns the new categoryID.",
     input: z.object({
       summary,
       categoryName: z.string().max(255),
       categoryBudget: z.number().optional(),
+      categoryBudgetFormula: formula,
       timeOpID: rowID("timeOpID").optional(),
       catGroupID: rowID("catGroupID"),
       categoryHidden: z.boolean().optional(),
@@ -155,7 +192,7 @@ module.exports = [
       (_args, result) => result.categoryID,
       async (envelope, ctx) => {
         const result = await categoryTable.createCategory(
-          categoryTable.categoryFromBody(envelope, true),
+          categoryTable.categoryFromBody(await withFormulaBudget(envelope), true),
           ctx.sourceID
         );
         return { categoryID: result.insertId };
@@ -175,6 +212,7 @@ module.exports = [
       "paycheque out of the monthly income as a bonus, false counts it in as " +
       "a yearly average). Send only what changes; " +
       "categoryBudget or timeOpID set to null clears it. " +
+      FORMULA +
       "categoryID comes from list_envelopes. This doesn't move money; use " +
       "create_envelope_transfer.",
     input: z.object({
@@ -182,6 +220,7 @@ module.exports = [
       categoryID: rowID("categoryID"),
       categoryName: z.string().max(255).optional(),
       categoryBudget: z.number().nullable().optional(),
+      categoryBudgetFormula: formula,
       timeOpID: rowID("timeOpID").nullable().optional(),
       catGroupID: rowID("catGroupID").optional(),
       categoryHidden: z.boolean().optional(),
@@ -195,7 +234,7 @@ module.exports = [
       (args) => args.categoryID,
       async (envelope, ctx) => {
         await categoryTable.updateCategory(
-          categoryTable.categoryFromBody(envelope, false),
+          categoryTable.categoryFromBody(await withFormulaBudget(envelope), false),
           ctx.sourceID
         );
         return { categoryID: envelope.categoryID };

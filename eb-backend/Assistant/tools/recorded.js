@@ -3,15 +3,25 @@
 // with the rows as the database holds them (before is missing for a create,
 // after for a delete). The panel turns it into an undo step (see
 // eb-frontend/src/Assistant/assistantUndoStep.js). A tool that can't be
-// undone with the existing undo resources (budget accounts) isn't wrapped.
+// undone with the existing undo resources isn't wrapped.
 const { querySql } = require("../../db/db");
 const { tablePrimaryKeys } = require("../../db/constants");
+const { accountTable } = require("../../db/queries");
+
+// An account's starting balance is a transaction, so its row is the one
+// Settings > Accounts shows. `accountNetWorth` is the undo resource of the
+// account's net worth switch, which that page doesn't save.
+const accountRows = async (ids) =>
+  (await accountTable.getSettings()).filter((row) => ids.includes(row.accountID));
+const rowReaders = { account: accountRows, accountNetWorth: accountRows };
+const idFields = { ...tablePrimaryKeys, accountNetWorth: "accountID" };
 
 const readRows = async (table, ids) => {
   if (ids.length === 0) return [];
+  if (rowReaders[table]) return rowReaders[table](ids);
   return querySql("SELECT * FROM ?? WHERE ?? IN (?);", [
     table,
-    tablePrimaryKeys[table],
+    idFields[table],
     ids,
   ]);
 };
@@ -34,7 +44,7 @@ const recorded = (table, kind, idsOf, run) => async (args, ctx) => {
   const { transferID, ...result } = raw;
   const ids = toList(idsOf(args, raw));
   const afterRows = kind === "delete" ? [] : await readRows(table, ids);
-  const idField = tablePrimaryKeys[table];
+  const idField = idFields[table];
   const find = (rows, id) => rows.find((row) => row[idField] === id);
   const change = {
     table,

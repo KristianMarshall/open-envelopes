@@ -7673,10 +7673,14 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
   const vendorID = async (page, name) =>
     (await getJson(page, "vendor")).find((vendor) => !vendor.vendorDeleted && vendor.vendorName === name)?.vendorID;
   const askAndApprove = async (page, text) => {
+    const done = panel(page).getByText("Done, the change was made.");
     await panel(page).getByRole("textbox").fill(text);
     await panel(page).getByRole("textbox").press("Enter");
-    await panel(page).getByRole("button", { name: "Approve" }).click();
-    await expect(panel(page).getByText("Done, the change was made.").last()).toBeVisible();
+    const approve = panel(page).getByRole("button", { name: "Approve" });
+    await approve.waitFor();
+    const before = await done.count();
+    await approve.click();
+    await expect(done).toHaveCount(before + 1);
   };
   const snackbar = (page, text) => expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
 
@@ -7723,6 +7727,88 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
     await page.getByRole("button", { name: "Redo" }).click();
     await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
     expect(await vendorID(page, "Deleted Vendor")).toBeUndefined();
+  });
+
+  const undoLast = async (page, label) => {
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, `Undid: ${label}`);
+  };
+  const openAssistant = async (page, path) => {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+  };
+  const account = async (page, id) =>
+    (await getJson(page, "account/settings")).find((row) => row.accountID === id);
+
+  test("its changes to an account are undone, with the page open or not", async ({ page }) => {
+    await openAssistant(page, "/settings/accounts");
+    const before = await account(page, 3);
+
+    await askAndApprove(page, "rename account 3 to Wallet");
+    await expect(page.getByRole("row", { name: /Wallet/ })).toBeVisible();
+    await askAndApprove(page, "set account 3 to 75");
+    expect(await account(page, 3)).toMatchObject({ accountName: "Wallet", startingBalance: 75 });
+    await undoLast(page, "edit account");
+    await undoLast(page, "edit account");
+    await expect(page.getByRole("row", { name: /Cash/ })).toBeVisible();
+    expect(await account(page, 3)).toMatchObject({
+      accountName: before.accountName,
+      startingBalance: before.startingBalance,
+      balance: before.balance,
+    });
+
+    // Without the page's grid
+    await openAssistant(page, "/transactions");
+    await askAndApprove(page, "delete account 3");
+    expect(await account(page, 3)).toBeUndefined();
+    await undoLast(page, "delete account");
+    expect(await account(page, 3)).toEqual(before);
+    await askAndApprove(page, "leave account 1 out of net worth");
+    expect((await account(page, 1)).accountInNetWorth).toBe(0);
+    await undoLast(page, "edit net worth setting");
+    expect((await account(page, 1)).accountInNetWorth).toBe(1);
+  });
+
+  test("a statement is imported once, and one undo takes it back", async ({ page }) => {
+    await openAssistant(page, "/transactions");
+    const count = async () => (await getJson(page, "transaction")).length;
+    const before = await count();
+    await askAndApprove(page, "import a statement into 1");
+    await expect(panel(page).getByText("Import the statement (2 transactions, $0.00 in, $40.00 out, Dec 18 to Dec 19)")).toBeVisible();
+    expect(await count()).toBe(before + 2);
+
+    // The same lines again: refused, even when approved
+    await panel(page).getByRole("textbox").fill("import a statement into 1");
+    await panel(page).getByRole("textbox").press("Enter");
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText(/^Error: Nothing was imported: the account already has/).last()).toBeVisible();
+    expect(await count()).toBe(before + 2);
+
+    await undoLast(page, "import 2 transactions");
+    expect(await count()).toBe(before);
+    await page.getByRole("button", { name: "Redo" }).click();
+    await snackbar(page, "Redid: import 2 transactions");
+    expect(await count()).toBe(before + 2);
+    await undoLast(page, "import 2 transactions");
+    expect(await count()).toBe(before);
+  });
+
+  test("a budget formula is worked out, shows in Budget Config and is undone", async ({ page }) => {
+    const envelope = async () =>
+      (await getJson(page, "category")).find((row) => row.categoryID === 6);
+    await openAssistant(page, "/settings/budget");
+    const before = await envelope();
+    const formula = '=REF(COLUMN("categoryBudgetFormula"), ROW(4)) / 3';
+    await askAndApprove(page, `budget envelope 6 with ${formula}`);
+    const cell = page.locator('[role="row"][data-id="6"] [data-field="categoryBudgetFormula"]');
+    await expect(cell).toHaveText("$26.67");
+    expect(await envelope()).toMatchObject({ categoryBudget: 26.67, categoryBudgetFormula: formula });
+
+    await undoLast(page, "edit envelope");
+    expect(await envelope()).toMatchObject({
+      categoryBudget: before.categoryBudget,
+      categoryBudgetFormula: before.categoryBudgetFormula,
+    });
   });
 });
 

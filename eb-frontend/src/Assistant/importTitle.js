@@ -1,7 +1,8 @@
-// The title of create_transactions' approval card: the assistant's summary
+// The title of the approval card of create_transactions and
+// import_transactions: the assistant's summary
 // plus totals worked out here from the rows themselves, so the user checks
 // the numbers the import will really add, not ones the model wrote.
-// toMuiMessages uses it for that tool's title.
+// toMuiMessages uses it for their titles.
 import { DateTime } from "luxon";
 import { currencyFormatter } from "../utils/common";
 

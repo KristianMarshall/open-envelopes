@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-27 (v2.57.14). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-28 (v2.57.15). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -9,6 +9,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
 | Hosting households at home | `release` (2.57.13) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Registering from an invitation in a fresh test household, `kristian-test`, then restoring its backup from the copy elsewhere; only then the first family ([notes](ops/hosting-households.md)) |
+| The assistant can do what you can | `claude/project-thread-w76ntu` (2.57.15) | Budget formulas, undo for its account changes, and a duplicate check for statements. | Kristian reviews. The tour step that teaches it follows on a branch of its own. |
 
 `master` (prod) is at 2.57.5 since 2026-12-26 and `release` at 2.57.13 since 2026-12-27; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5` and `release-2.57.12` mark the versions before, for going back.
 
@@ -57,6 +58,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.15 | The assistant can do three more things you can: write a budget formula, have its account changes undone, and leave out what an account already has when it imports a bank statement | [assistant](code/assistant.md) |
 | 2.57.13      | A backup restored at another address: whoever restored makes a new passkey in the app ("I'm at a new address", then their name), instead of nobody being able to sign in without a command on the server | [device backups](features/device-backups.md) ("Another address"), [auth](code/auth.md) |
 | 2.57.11      | You stay signed in for as long as you use the app: a sign-in lasts 30 days from the last visit, instead of a week from signing in. Connected apps keep their own limits | [auth](code/auth.md) |
 | 2.57.7       | The hosted plans' prices in the plans: Basic $10 CAD and Plus $15 CAD a month, yearly prices, and an early price for the first 50 households | [monetization](plans/monetization.md) |

@@ -35,6 +35,10 @@ test("inputs accept valid examples", () => {
     list_net_worth_entries: { netWorthCatID: 2 },
     got_paid_preview: {},
     budget_month: { date: "2022-12-20" },
+    check_statement: {
+      accountID: 1,
+      transactions: [{ date: "2022-12-20", amount: -4.5, memo: "CAFE 12" }],
+    },
     find_transactions: {
       from: "2022-12-01",
       to: "2022-12-31",
@@ -210,5 +214,5 @@ test("read_setup_guide is read-only and returns the guide", async () => {
   assert.equal(tool.input.safeParse({}).success, true);
   const { guide } = await tool.run({}, {});
   assert.match(guide, /^# First-time budget setup/);
-  assert.match(guide, /create_transactions/);
+  assert.match(guide, /import_transactions/);
 });

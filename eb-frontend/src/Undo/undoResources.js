@@ -7,7 +7,8 @@
 // events carry. `config`:
 //   - idField: the row's ID column on the server (e.g. "transactionID")
 //   - ignoreFields: row fields that aren't data and are never undone
-//   - save(row): persist an updated row
+//   - save(row, changed): persist an updated row; `changed` holds only the
+//     fields the step changes, for a resource that saves those alone
 //   - restore(row): re-create a deleted row, with its original ID
 //   - remove(row): delete a saved row
 //   - removeMany(rows): optional; delete several saved rows in one request
@@ -116,7 +117,7 @@ async function applyEdit(resource, entry, side, focus) {
   );
   const view = views.get(resource.name);
   const row = { ...(view?.getRow(entry.id) ?? entry.row), ...values };
-  await resource.save(row);
+  await resource.save(row, values);
   view?.update(row);
   if (focus) view?.focus(entry.id, Object.keys(entry.changes)[0]);
 }
