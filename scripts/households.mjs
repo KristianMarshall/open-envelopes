@@ -166,33 +166,37 @@ export async function backUp(settings, { stack }, label) {
 export const variablesOf = (stack) => Object.fromEntries(stack.Env.map(({ name, value }) => [name, value]));
 const stackEnv = (variables) => Object.entries(variables).map(([name, value]) => ({ name, value }));
 
-/**
- * Makes a household's database and user, with the MariaDB client in the
- * database's own container and the root password that container has. One left
- * by an invitation that stopped halfway is used; one with a budget in it isn't.
- */
+/** Runs SQL as root in the database's own container, and returns what it answers */
+async function sql(settings, databaseStack, statements) {
+  const { output, exitCode } = await runInContainer(
+    settings,
+    databaseStack,
+    "mysql",
+    // In the environment, so no password is on a command line
+    ["sh", "-c", 'printf %s "$SQL" | MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -N -uroot'],
+    [`SQL=${statements}`],
+  );
+  // The client repeats the statement, password included, so only the error's number is told
+  if (exitCode !== 0) throw new Stop(`The database refused: ${/ERROR \d+ \(\w+\)/.exec(output)?.[0] ?? "no reason given"}.`);
+  return output;
+}
+
+/** Whether a household's database has tables, so perhaps a budget */
+async function holdsBudget(settings, databaseStack, { MYSQL_DATABASE: database }) {
+  const query = `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${database}';`;
+  return (await sql(settings, databaseStack, query)) !== "0";
+}
+
+/** Makes the household's database and its user, or finishes one that was left without tables */
 async function makeDatabase(settings, databaseStack, variables) {
   const { MYSQL_DATABASE: database, MYSQL_PASSWORD: password } = variables;
-  const sql = async (statements) => {
-    const { output, exitCode } = await runInContainer(
-      settings,
-      databaseStack,
-      "mysql",
-      // In the environment, so no password is on a command line
-      ["sh", "-c", 'printf %s "$SQL" | MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -N -uroot'],
-      [`SQL=${statements}`],
-    );
-    // The client repeats the statement, password included, so only the error's number is told
-    if (exitCode !== 0) throw new Stop(`The database refused: ${/ERROR \d+ \(\w+\)/.exec(output)?.[0] ?? "no reason given"}.`);
-    return output;
-  };
-
-  const tables = await sql(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${database}';`);
-  if (tables !== "0")
+  if (await holdsBudget(settings, databaseStack, variables))
     throw new Stop(`${database} already holds a budget, but its stack isn't in Portainer. Nothing was changed.`);
   // Every right on its own database only: a restore drops and recreates it. An
   // underscore in GRANT matches any character unless escaped.
   await sql(
+    settings,
+    databaseStack,
     `CREATE USER IF NOT EXISTS '${database}'@'%' IDENTIFIED BY '${password}';
      ALTER USER '${database}'@'%' IDENTIFIED BY '${password}';
      GRANT ALL PRIVILEGES ON \`${database.replaceAll("_", "\\_")}\`.* TO '${database}'@'%';
@@ -320,7 +324,12 @@ export async function setUpHousehold(settings, shared, name, say) {
     say("Making the database...");
     await makeDatabase(settings, databaseStack, variables);
     id = await createStack(settings, databaseStack, name, variables);
-  } else if (stack.Status === FAILED) await redeployStack(settings, stack, variables);
+  } else if (stack.Status === FAILED) {
+    // Someone may live there, and only an update makes a backup first
+    if (await holdsBudget(settings, databaseStack, variables))
+      throw new Stop(`${name} was set up before, and its last update failed. Update it instead, which backs it up first.`);
+    await redeployStack(settings, stack, variables);
+  }
   say("Waiting for Portainer to build and start it, which can take several minutes...");
   await waitForStack(settings, id);
 

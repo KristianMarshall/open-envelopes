@@ -26,7 +26,9 @@ async function standIn(url, options = {}) {
   if (hostname === "raw.githubusercontent.com")
     return Response.json({ version: pathname.includes("/release/") ? "2.0.1" : "2.0.0" });
   if (hostname !== "portainer.test") {
-    const site = sites[hostname.split(".")[0]];
+    let site = sites[hostname.split(".")[0]];
+    if (Array.isArray(site)) site = site.shift(); // one answer after another
+    if (site instanceof Error) throw site;
     return typeof site === "number" ? new Response("", { status: site }) : Response.json(site);
   }
   const body = options.body && JSON.parse(options.body);
@@ -200,6 +202,16 @@ test("says what's wrong with a household that is down, was never backed up or fa
   ]);
 });
 
+test("asks once more before it calls a household down", { skip }, async () => {
+  const lost = new TypeError("fetch failed", { cause: new Error("getaddrinfo EAI_AGAIN") });
+  sites = { smith: [lost, { open: false }], jones: lost };
+  const { body } = await call("GET", "/api/households", { cookie: await signIn() });
+  const [jones, smith] = body.households;
+  assert.equal(smith.state, "up");
+  assert.equal(jones.state, "down");
+  assert.deepEqual(jones.problems, ["Its address doesn't answer (getaddrinfo EAI_AGAIN)"]);
+});
+
 test("backs up a household in its own backup container", { skip }, async () => {
   const cookie = await signIn();
   assert.equal((await call("POST", "/api/backup", { cookie, body: { name: "smith" } })).status, 200);
@@ -313,6 +325,21 @@ test("inviting a household that is there already gives its link again, and chang
   await call("POST", "/api/invite", { cookie, body: { name: "smith" } });
   assert.match((await jobsEnd(cookie)).message, /already signed up/);
   assert.deepEqual(portainer.asked, []);
+});
+
+test("inviting a household whose stack failed starts it again only when it has no budget yet", { skip }, async () => {
+  const smith = portainer.stacks.find((each) => each.Id === 11);
+  smith.Status = 4;
+  const cookie = await signIn();
+  portainer.run = () => ({ output: "42\r\n", exitCode: 0 });
+  await call("POST", "/api/invite", { cookie, body: { name: "smith" } });
+  assert.match((await jobsEnd(cookie)).message, /Update it instead/);
+  assert.ok(!portainer.asked.some((each) => each.redeploy));
+
+  portainer.run = () => ({ output: "0\r\n", exitCode: 0 });
+  await call("POST", "/api/invite", { cookie, body: { name: "smith" } });
+  await jobsEnd(cookie);
+  assert.ok(portainer.asked.some((each) => each.redeploy === 11));
 });
 
 test("never takes over a database with a budget in it, or tells what the database was asked", { skip }, async () => {

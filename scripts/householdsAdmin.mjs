@@ -18,6 +18,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   addressOf,
@@ -55,7 +56,7 @@ class Refusal extends Error {
 }
 
 /** What a household's address says: `up`, `new` (nobody signed up yet), `deleted` or `down`, and why */
-async function siteState(address) {
+async function siteState(address, isRetry = false) {
   try {
     // Answers only when the frontend, the backend and the database all work
     const response = await fetch(`${address}/api/register/open`, { signal: AbortSignal.timeout(10_000) });
@@ -64,6 +65,11 @@ async function siteState(address) {
     if (deleted) return { state: "deleted" };
     return { state: open ? "new" : "up" };
   } catch (error) {
+    // One lost name lookup or connection doesn't mean it's down
+    if (!isRetry && error.name !== "TimeoutError") {
+      await sleep(1000);
+      return siteState(address, true);
+    }
     return { state: "down", reason: `Its address doesn't answer (${error.cause?.message ?? error.message})` };
   }
 }
