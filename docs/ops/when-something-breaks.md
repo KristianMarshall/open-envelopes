@@ -71,8 +71,8 @@ lines of the log say what it waits for, usually the database.
 
 ## An update went wrong
 
-Stop there: `households.mjs update` does one household at a time and ends at the
-first that fails, so the others are still on the old version.
+Stop there: an update does one household at a time and ends at the first that
+fails, so the others are still on the old version.
 
 1. In Portainer, open the stack `budget-smith`, change its repository reference
    to the branch of the version before, such as `refs/heads/release-2.56.1`, and
@@ -82,8 +82,7 @@ first that fails, so the others are still on the old version.
    (`before-update` in its name). What they entered since then is lost, so ask
    them first.
 
-The next `households.mjs update` puts it back on `release`, so fix `release`
-before running it.
+The next update puts it back on `release`, so fix `release` before that.
 
 ## A backup is missing
 
@@ -154,19 +153,33 @@ Everyone signs in again afterwards.
 
 ## The server is lost
 
-You need: the copy of the backups, `households/server.env` and every
-`households/<name>.env` (on the computer you send invitations from), and the
-password manager.
+You need: the copy of the backups, `households/server.env` (on the computer you
+send invitations from), and the password manager.
 
 1. Set up the server, SWAG and the backups folder again, and put the copied
    backups in it ([the notes](hosting-households.md#once)).
 2. Make the `households-db` stack.
-3. For each household, run the `invite` command again. It uses the secrets in
-   `households/smith.env` and makes its database and stack. It ends with an
-   invitation: don't send it.
+3. For each household, run the `invite` command again, with the same name. It
+   makes a new database, stack and secrets. It ends with an invitation: don't send
+   it.
 4. Restore each household's newest backup, as above.
 
-Their address stays the same, so their passkeys still work.
+Their address stays the same, so their passkeys still work. A household that added
+an AI provider of its own in Settings > Assistant types its key in again: it was
+locked with a secret that is gone.
+
+**Only one household's stack is gone,** and inviting says its database already
+holds a budget: save that budget as a backup in the household's folder in
+`BACKUP_ROOT` first,
+
+```bash
+docker exec households-db-mysql-1 sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -uroot --single-transaction --routines --triggers budget_smith' \
+  | gzip > budget-2027-01-15-1200.sql.gz
+```
+
+then delete the database as in
+[Remove a household](hosting-households.md#remove-a-household) (step 2), invite
+the same name again, and restore that backup.
 
 ## Try a restore
 

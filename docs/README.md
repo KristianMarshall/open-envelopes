@@ -42,7 +42,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 - [Earning from the app](plans/monetization.md): the promise, the supporter licence and the hosted plans; decided, not built.
 - [The website](plans/website.md): the public pages are live; the phases after them aren't started.
-- [An admin page for the hosted households](plans/households-admin.md): seeing them and backing them up is built; inviting, updating and restoring are left.
+- [An admin page for the hosted households](plans/households-admin.md): seeing, backing up, updating and inviting them is built; restoring and reset links are left.
 - [Telling people about it](plans/marketing.md): the stages, from the family beta to the launch.
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app works; the store review's needs are left.
 - [Suggested transactions](plans/suggested-transactions.md): not started.

@@ -109,7 +109,7 @@ it, so a household needs neither DNS nor a certificate.
    ```
 
 5. **Settings,** on the computer you'll send invitations from (it needs Node and
-   Docker, and has to reach the server):
+   has to reach Portainer):
 
    ```bash
    cp households/server.env.example households/server.env
@@ -122,23 +122,33 @@ it, so a household needs neither DNS nor a certificate.
 
 ## Invite a household
 
+On the [admin page](#the-admin-page): **Invite a household**, type its name, and
+after several minutes copy the link and send it to them. The name becomes the web
+address and can't change later. The first household of all is invited from the
+computer instead, with the command below, since its shared settings are copied to
+the ones after it.
+
+From the computer, with a ready-to-send email:
+
 ```bash
 node scripts/households.mjs invite smith aunt@example.com
 ```
 
-The name becomes the web address and can't change later. The script makes the
-database, the secrets (in `households/smith.env`) and the stack, waits until the
-address asks for a setup code, and opens the invitation in Gmail. Read it and
-press Send. The first build takes several minutes.
+It makes the database, the secrets and the stack, waits until the address asks for
+a setup code, and opens the invitation in Gmail. Read it and press Send. The first
+build takes several minutes.
 
-If it stops halfway, fix what it says and run the same command again: it goes on
-with what's missing. The setup link stops working once someone registers; they
-invite the rest of the household in Settings > Users. The invitation's text,
-the free months included, is in the script (`gmailLink`).
+If either stops halfway, fix what it says and do the same again: it goes on with
+what's missing. For a household nobody has signed up to yet, it gives the same
+link again. The link stops working once someone registers; they invite the rest of
+the household in Settings > Users. The email's text, the free months included, is
+in the script (`gmailLink`).
 
 Make the first one for yourself, and try it on your phone over mobile data.
 
-Keep `households/smith.env` private. Portainer has the same values.
+A household's own settings and secrets are the variables of its stack in
+Portainer, and nowhere else. (Before 2.57.19 a copy was kept in
+`households/smith.env`. Nothing reads it any more, so delete it.)
 
 ## The copy elsewhere
 
@@ -184,9 +194,10 @@ docker logs --tail 20 households-db-watch-1
 
 ## The admin page
 
-Every household's state, version and newest backup on one page, with a button to
-back one up, for your phone and laptop at home
-([plan](../plans/households-admin.md)). It can reach everything in Portainer, so
+Every household's state, version and newest backup on one page, with buttons to
+back one up, update them and invite a new one, for your phone and laptop at home
+([plan](../plans/households-admin.md)). What a button started goes on when you
+close the page or your phone locks, and every device shows how it goes. It can reach everything in Portainer, so
 it is for the home network only. Once:
 
 1. **A Portainer token** for the page alone: My account > Access tokens, called
@@ -197,6 +208,8 @@ it is for the home network only. Once:
    `server.env`), `PORTAINER_TOKEN` (step 1), `BACKUP_ROOT` (as in the
    `households-db` stack) and `ADMIN_PASSWORD`: a random one from your password
    manager, at least 12 letters and digits (Portainer can cut a `$` out).
+   `TEST_HOUSEHOLD` is optional: the name of your own household, which
+   **Update all** then does first.
 3. **SWAG:** save this as `nginx/proxy-confs/households-admin.subdomain.conf`. If
    your `portainer.subdomain.conf` has `allow` and `deny` lines, use those same
    ones here. Add your VPN's addresses if you have one.
@@ -240,8 +253,8 @@ it is for the home network only. Once:
    **403 Forbidden**. If it shows the page, stop the stack until the `allow` lines
    are right.
 
-To update the page: **Pull and redeploy** on its stack in Portainer. The
-households don't notice.
+To update the page: **Pull and redeploy** on its stack in Portainer, not while it
+is updating or inviting a household. The households don't notice.
 
 ## The assistant
 
@@ -308,24 +321,18 @@ Keep the key like a password: delete both files once it is in
    ```
 
 3. Merge `dev` into `release` and push it.
-4. On the server, back up every household (kept for 90 days). The admin page's
-   **Back up now** isn't the same: those are kept like the daily ones.
+4. On the [admin page](#the-admin-page), **Update** your own household and look at
+   it, then **Update all**. Each is backed up first (`before-update` in the
+   backup's name, kept for 90 days). It goes one household at a time and stops at
+   the first whose backup or update fails.
 
-   ```bash
-   for c in $(docker ps --format '{{.Names}}' | grep '^budget-.*-backup-1$'); do
-     docker exec "$c" backup.sh now before-update
-   done
-   ```
+The same from the computer, which also gives the households the shared settings
+now in `server.env` (the page leaves those as they are):
 
-5. Update your own test household and look at it, then update them all:
-
-   ```bash
-   node scripts/households.mjs update kristian-test
-   node scripts/households.mjs update
-   ```
-
-   This also gives them the shared settings now in `server.env`. It goes one
-   household at a time and stops at the first that fails.
+```bash
+node scripts/households.mjs update kristian-test
+node scripts/households.mjs update
+```
 
 ## Remove a household
 
@@ -334,8 +341,8 @@ gone: the site says so, nobody can register, and the backups wait in
 `deleted-<time>` in the household's backups folder until the `backup` container
 deletes them 30 days later. Leave the stack running until then, or delete that
 folder yourself on time, then follow the steps below. To let the household
-start over instead, change `SETUP_CODE` in `households/smith.env`, then run
-`update smith` and `invite` again.
+start over instead, change `SETUP_CODE` in the variables of its stack in Portainer,
+update the stack, then invite `smith` again.
 
 This deletes their budget, so first have them download a backup (Settings >
 Backups), which restores into a self-hosted install.
@@ -349,6 +356,6 @@ Backups), which restores into a self-hosted install.
    ```
 
    A dash in the household's name is an underscore here.
-3. Delete `households/smith.env`, and move its backups folder out of
+3. Move its backups folder out of
    `BACKUP_ROOT`, or the down alert keeps reporting it. Delete that folder when
    they no longer need it.
