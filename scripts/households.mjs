@@ -256,7 +256,6 @@ A few things to know first:
 - You can take your budget with you. In Settings > Backups, set a passphrase and write it down. Then you can download a copy at any time.
 - This is a test, running on my server at home. It may be down now and then. It's backed up every night, and once you've set that passphrase your phone or computer keeps a copy too.
 - I look after the server, so I could technically see your budget. I'd only look to fix something or if you ask me to.${assistant}
-- It opens from Canada and the US only.
 - There's no bank connection yet. You type purchases in, or import a file from your bank.
 
 Try setting it up without my help, and tell me where you got stuck. That's the most useful thing you can do for me.`;

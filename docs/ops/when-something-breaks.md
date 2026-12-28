@@ -15,6 +15,7 @@ computer keeps a copy too, if they set a passphrase in Settings > Backups.
 | One household is down | [That household](#one-household-is-down) |
 | It started right after an update | [An update went wrong](#an-update-went-wrong) |
 | The alert is about a backup | [A backup is missing](#a-backup-is-missing) |
+| It opens at home but not from outside, for one person | SWAG's fail2ban blocked them ([how to see and undo it](hosting-households.md#once), step 4) |
 | Someone can't sign in | [A lost passkey](#a-lost-passkey) |
 | Data is wrong or gone | [Restore a household](#restore-a-household) |
 
@@ -111,22 +112,42 @@ that is down. It looks for a missed backup every hour by itself.
 ## Restore a household
 
 They can do it themselves in Settings > Backups > **Restore**, with their
-passphrase. From the server, newest backup first:
+passphrase. You can do it for them from the server, without it. Agree on the
+backup with them first, and have them close the app: everything entered since is
+lost.
 
-```bash
-docker exec budget-smith-backup-1 ls -1r /backups
-docker exec budget-smith-backup-1 backup.sh now before-restore
-docker stop budget-smith-backend-1
-docker exec budget-smith-backup-1 backup.sh restore <file>
-docker start budget-smith-backend-1
-```
+1. List the backups, newest first:
 
-This replaces their whole budget with the backup. The second line saves it as it
-is now, so you can undo the restore the same way; if the database is damaged that
-line fails, and you can go on without it. Everyone signs in again afterwards.
+   ```bash
+   docker exec budget-smith-backup-1 ls -1t /backups
+   ```
 
-A file from the copy elsewhere goes in the household's folder in `BACKUP_ROOT`
-first, with its name unchanged.
+   Go by this order, not by the times in the names: those are in UTC until the
+   app has saved the household's time zone.
+2. If the one you need isn't there, put the file from the copy elsewhere in the
+   household's folder in `BACKUP_ROOT`, with its name unchanged. It's a plain
+   `.sql.gz`; "Restore from a file" in the app only takes the encrypted
+   `.sql.gz.enc` files downloaded from the app.
+3. Restore it. Only the first line changes:
+
+   ```bash
+   H=smith; F=budget-2027-01-15-0300.sql.gz
+   docker exec budget-$H-backup-1 backup.sh now before-restore \
+     && docker stop budget-$H-backend-1 \
+     && docker exec budget-$H-backup-1 backup.sh restore $F \
+     && docker start budget-$H-backend-1
+   ```
+
+This replaces their whole budget with the backup. It saves the budget as it is
+now first (the `before-restore` file), so you can undo the restore the same way.
+It stops at the first error:
+
+- **The first backup failed:** the database may be damaged. Run the other three
+  lines without it.
+- **The restore failed:** the app stays off, so nobody uses half a budget. Try
+  again, or restore the `before-restore` file.
+
+Everyone signs in again afterwards.
 
 ## The server is lost
 
@@ -151,7 +172,8 @@ never a family's:
 
 1. In your test household, add a purchase called "restore test".
 2. Get yesterday's backup of that household from **the copy elsewhere**, not from
-   the server's own folder.
+   the server's own folder. Move the server's file of that name out of the
+   household's folder, and put this one there.
 3. Restore it, as above.
 4. The purchase is gone and the rest is right: the copy works. Write the date
    down.

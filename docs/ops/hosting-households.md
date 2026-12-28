@@ -1,6 +1,6 @@
 # Hosting households at home
 
-**Status: ready for the first household. Tested against a throwaway Portainer 2.45.6, MariaDB and nginx, with stand-ins for the frontend's and backend's images; not yet tried on the real server.** The friends-and-family beta of [monetization.md](../plans/monetization.md) (phase 3).
+**Status: in use. Set up on the home server on 2026-12-27, and the first household signed up that day; a restore from the copy elsewhere is still to be tried.** The friends-and-family beta of [monetization.md](../plans/monetization.md) (phase 3).
 
 Each household gets a stack of its own (`budget-<name>`, from
 `docker-compose-server.yml`, like dev and prod, plus
@@ -22,8 +22,9 @@ it, so a household needs neither DNS nor a certificate.
 
 1. **Backups folder:** make a folder on the server for the households' backups
    (`BACKUP_ROOT` in the settings below), inside what the server already copies
-   to another place: a backup on the same disks is lost with them. Docker makes
-   each household's folder in it, owned by root. Then check the copy
+   to another place: a backup on the same disks is lost with them. Keep nothing
+   else in it, since the down alert takes every folder there for a household.
+   Docker makes each household's folder in it, owned by root. Then check the copy
    ([below](#the-copy-elsewhere)).
 2. **The households' MariaDB:** in Portainer, a Git stack named exactly
    `households-db`, from this repository (it's public, so no sign-in; an
@@ -44,13 +45,20 @@ it, so a household needs neither DNS nor a certificate.
    services:
      swag:
        networks:
-         - default
-         - households
+         default:
+           gw_priority: 1
+         households:
 
    networks:
      households:
        external: true
    ```
+
+   `gw_priority` keeps SWAG's own traffic on the network it used before. It needs
+   Docker 28 (`docker version`); an older one ignores it, and SWAG may then reach
+   your other apps from an address on `households`. That only matters to an app
+   that trusts SWAG by its address: add the `households` network's range to that
+   app's trusted proxies.
 
    SWAG restarts, so every site behind it, prod included, is down for a moment.
 4. **One SWAG config for every household:** save this as
@@ -64,6 +72,10 @@ it, so a household needs neither DNS nor a certificate.
        listen [::]:443 ssl;
 
        server_name ~^(?<household>[a-z][a-z0-9-]*)\.openenvelopes\.ca$;
+
+       # Not SWAG's main log: its fail2ban reads that one, and blocks an address
+       # after a few 401s, which the app's sign-in page gets just by opening
+       access_log /config/log/nginx/households.log;
 
        include /config/nginx/ssl.conf;
 
@@ -85,6 +97,15 @@ it, so a household needs neither DNS nor a certificate.
 
    ```bash
    docker exec swag nginx -t && docker exec swag nginx -s reload
+   ```
+
+   SWAG's fail2ban doesn't block home addresses, so a block only shows from
+   outside: the site opens at home and nowhere else. To see who is blocked, and
+   to let an address back in:
+
+   ```bash
+   docker exec swag fail2ban-client banned
+   docker exec swag fail2ban-client unban <address>
    ```
 
 5. **Settings,** on the computer you'll send invitations from (it needs Node and
