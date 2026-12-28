@@ -65,7 +65,7 @@ replace a family's budget. So:
 
 - **Home network only.** SWAG refuses everyone else, and no port is published.
   Away from home it takes a VPN into the home network.
-- **A password of its own,** 16 characters or more, from the password manager.
+- **A password of its own,** 12 characters or more, from the password manager.
   After ten wrong ones nobody can try for 15 minutes. A sign-in lasts 12 hours and
   ends when the container restarts. Not a passkey: that needs a package and a
   place to keep it, for one person on one network.

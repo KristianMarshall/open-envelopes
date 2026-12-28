@@ -17,7 +17,7 @@ services:
       # be taken back without touching the one in households/server.env
       PORTAINER_URL: ${PORTAINER_URL:?Set PORTAINER_URL in the stack}
       PORTAINER_TOKEN: ${PORTAINER_TOKEN:?Set PORTAINER_TOKEN in the stack}
-      # What you sign in with, 16 characters or more
+      # What you sign in with, 12 characters or more
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the stack}
       BACKUPS_DIR: /backups
     volumes:

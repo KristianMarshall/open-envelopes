@@ -195,8 +195,8 @@ it is for the home network only. Once:
    this repository, reference `refs/heads/release`, compose path
    `docker-compose-households-admin.yml`, with `PORTAINER_URL` (as in
    `server.env`), `PORTAINER_TOKEN` (step 1), `BACKUP_ROOT` (as in the
-   `households-db` stack) and `ADMIN_PASSWORD`: a long random one from your
-   password manager, at least 16 characters.
+   `households-db` stack) and `ADMIN_PASSWORD`: a random one from your password
+   manager, at least 12 letters and digits (Portainer can cut a `$` out).
 3. **SWAG:** save this as `nginx/proxy-confs/households-admin.subdomain.conf`. If
    your `portainer.subdomain.conf` has `allow` and `deny` lines, use those same
    ones here. Add your VPN's addresses if you have one.
