@@ -56,7 +56,10 @@ const toolTitle = (toolName, input, output) => {
   if (toolName === "web_search") return searchTitle(input, output);
   if (typeof input?.summary !== "string") return toolLabel(toolName);
   // The import's card also shows totals worked out from its rows
-  if (toolName === "create_transactions" && input.transactions?.length > 0) {
+  if (
+    ["create_transactions", "import_transactions"].includes(toolName) &&
+    input.transactions?.length > 0
+  ) {
     return importTitle(input.summary, input.transactions);
   }
   return input.summary;

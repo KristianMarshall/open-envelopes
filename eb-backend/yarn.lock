@@ -756,6 +756,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"bahttext@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "bahttext@npm:1.1.0"
+  checksum: 10c0/668b72cc835327097c1c241efa9daebf0fda5b7e6e67046c99e0b751fda08a1c245e28e4c3bec425e4693608dad5e043267d64f3bc789fd5379549527b0dacb3
+  languageName: node
+  linkType: hard
+
 "balanced-match@npm:^4.0.2":
   version: 4.0.4
   resolution: "balanced-match@npm:4.0.4"
@@ -769,6 +776,13 @@ __metadata:
   dependencies:
     safe-buffer: "npm:5.1.2"
   checksum: 10c0/05f56db3a0fc31c89c86b605231e32ee143fb6ae38dc60616bc0970ae6a0f034172def99e69d3aed0e2c9e7cac84e2d63bc51a0b5ff6ab5fc8808cc8b29923c1
+  languageName: node
+  linkType: hard
+
+"bessel@npm:^1.0.2":
+  version: 1.0.2
+  resolution: "bessel@npm:1.0.2"
+  checksum: 10c0/8f863c5aec36648fb5102183d09d83a57307bc3552813b8b3492aff8a75a82d8c7005c8a15b9016a6ba4be7e74423421047277662edc72d2df43e7f3342b1eaa
   languageName: node
   linkType: hard
 
@@ -860,6 +874,15 @@ __metadata:
     call-bind-apply-helpers: "npm:^1.0.2"
     get-intrinsic: "npm:^1.3.0"
   checksum: 10c0/f4796a6a0941e71c766aea672f63b72bc61234c4f4964dc6d7606e3664c307e7d77845328a8f3359ce39ddb377fed67318f9ee203dea1d47e46165dcf2917644
+  languageName: node
+  linkType: hard
+
+"chevrotain@npm:^7.0.1":
+  version: 7.1.2
+  resolution: "chevrotain@npm:7.1.2"
+  dependencies:
+    regexp-to-ast: "npm:0.5.0"
+  checksum: 10c0/ff78929619de94793650621438df63f99199f0857afb0617098b1556c51a9e2f5648ced923da0e6bea612bfaae176fc8f7202c31e758ec04c54c36f1be89be0d
   languageName: node
   linkType: hard
 
@@ -1124,6 +1147,7 @@ __metadata:
     express-mysql-session: "npm:^3.0.3"
     express-rate-limit: "npm:^8.7.2"
     express-session: "npm:^1.19.0"
+    fast-formula-parser: "npm:^1.0.19"
     globals: "npm:^17.13.0"
     helmet: "npm:^8.3.0"
     jose: "npm:6.2.17"
@@ -1409,6 +1433,18 @@ __metadata:
   version: 3.1.3
   resolution: "fast-deep-equal@npm:3.1.3"
   checksum: 10c0/40dedc862eb8992c54579c66d914635afbec43350afbbe991235fdcb4e3a8d5af1b23ae7e79bef7d4882d0ecee06c3197488026998fb19f72dc95acff1d1b1d0
+  languageName: node
+  linkType: hard
+
+"fast-formula-parser@npm:^1.0.19":
+  version: 1.0.19
+  resolution: "fast-formula-parser@npm:1.0.19"
+  dependencies:
+    bahttext: "npm:^1.1.0"
+    bessel: "npm:^1.0.2"
+    chevrotain: "npm:^7.0.1"
+    jstat: "npm:^1.9.3"
+  checksum: 10c0/bb95572efa1bacf4001c9d85ce73202258adc0595a09e3322b0f7e94bc9fc26ca41aae2819e53577b586fe6c2991f9816aea8973250984d703004c9988154a3b
   languageName: node
   linkType: hard
 
@@ -1943,6 +1979,13 @@ __metadata:
   version: 1.0.1
   resolution: "json-stable-stringify-without-jsonify@npm:1.0.1"
   checksum: 10c0/cb168b61fd4de83e58d09aaa6425ef71001bae30d260e2c57e7d09a5fd82223e2f22a042dedaab8db23b7d9ae46854b08bb1f91675a8be11c5cffebef5fb66a5
+  languageName: node
+  linkType: hard
+
+"jstat@npm:^1.9.3":
+  version: 1.9.6
+  resolution: "jstat@npm:1.9.6"
+  checksum: 10c0/4243295ff7a6f23951ad7247882abe06f08dc5a6cb4086109880642636adaac7f6322d48a0663004b4bd01ed94a64a78cc3a949ce473f23f32a87989a33fda99
   languageName: node
   linkType: hard
 
@@ -2522,6 +2565,13 @@ __metadata:
   version: 0.2.2
   resolution: "reflect-metadata@npm:0.2.2"
   checksum: 10c0/1cd93a15ea291e420204955544637c264c216e7aac527470e393d54b4bb075f10a17e60d8168ec96600c7e0b9fcc0cb0bb6e91c3fbf5b0d8c9056f04e6ac1ec2
+  languageName: node
+  linkType: hard
+
+"regexp-to-ast@npm:0.5.0":
+  version: 0.5.0
+  resolution: "regexp-to-ast@npm:0.5.0"
+  checksum: 10c0/16d3c3905fb24866c3bff689ab177c1e63a7283a3cd1ba95987ef86020526f9827f5c60794197311f0e8a967889131142fe7a2e5ed3523ffe2ac9f55052e1566
   languageName: node
   linkType: hard
 

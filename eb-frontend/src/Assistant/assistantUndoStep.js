@@ -3,9 +3,10 @@
 // after }], transferID? }`, rows as the database holds them) into a step for
 // the global undo history (`Undo/undoStack.js`), or undefined when nothing
 // changed. Pure: no React, no registry. The table is the undo resource's name.
-// Tools the backend doesn't record (budget accounts) never
-// reach it, since the existing resources can't undo them.
-import { toGridInvestment } from "../Pages/Settings/accountRows";
+// Tools the backend doesn't record never reach it, since the existing
+// resources can't undo them. An import (`kind: "import"`) carries that step's
+// own data instead of rows: `{ body, result }`.
+import { toGridAccount, toGridInvestment } from "../Pages/Settings/accountRows";
 import { AT_END } from "../Undo/undoResources";
 
 // An envelope group's resource saves the name as `categoryName` (it shares
@@ -17,10 +18,14 @@ const rowOf = {
     categoryName: row.catGroupName,
   }),
   portfolioAccount: toGridInvestment,
+  account: toGridAccount,
 };
 const asRow = (table, row) => (rowOf[table] ? rowOf[table](row) : row);
 // A grid whose rows have their own ID finds an entry by it
 const entryID = (id, row) => row.gridRowID ?? id;
+
+// Worked out by the server, so an undo doesn't write them back
+const DERIVED = ["balance", "pendingBalance", "startTransactionID"];
 
 // The fields whose value differs, as an edit entry's `changes`
 const changesOf = (before, after) =>
@@ -28,12 +33,22 @@ const changesOf = (before, after) =>
     Object.keys(after)
       .filter(
         (field) =>
+          !DERIVED.includes(field) &&
           JSON.stringify(before[field]) !== JSON.stringify(after[field]),
       )
       .map((field) => [field, { from: before[field], to: after[field] }]),
   );
 
-export function stepFromChange({ table, kind, rows, transferID }) {
+export function stepFromChange({
+  table,
+  kind,
+  rows,
+  transferID,
+  body,
+  result,
+}) {
+  if (kind === "import")
+    return { resource: table, kind, data: { body, result } };
   if (kind === "update") {
     const entries = rows
       .map(({ id, before, after }) => {

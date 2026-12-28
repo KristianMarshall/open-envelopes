@@ -1,6 +1,7 @@
 // Assistant tools for accounts: the balances, and changes that need approval.
 const { accountTable } = require("../../db/queries");
 const { z, isoDate, rowID, summary } = require("./schemas");
+const { recorded } = require("./recorded");
 
 module.exports = [
   {
@@ -37,23 +38,29 @@ module.exports = [
       accountInNetWorth: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (account, ctx) => {
-      const result = await accountTable.createAccount(
-        { startingDate: ctx.today, ...account },
-        ctx.sourceID
-      );
-      return { accountID: result.insertId };
-    },
+    run: recorded(
+      "account",
+      "create",
+      (_args, result) => result.accountID,
+      async (account, ctx) => {
+        const result = await accountTable.createAccount(
+          { startingDate: ctx.today, ...account },
+          ctx.sourceID
+        );
+        return { accountID: result.insertId };
+      }
+    ),
   },
   {
     name: "update_account",
     description:
-      "Changes an account: rename it, hide it, include it in net worth, or " +
-      "set its starting balance (dollars; 0 removes the opening " +
+      "Changes an account: rename it, hide it, or set its " +
+      "starting balance (dollars; 0 removes the opening " +
       "transaction). startingDate (yyyy-MM-dd) moves that opening " +
       "transaction's date; the account needs a starting balance already or " +
       "one sent with it. Send only what changes. accountID comes from " +
-      "list_accounts.",
+      "list_accounts. Whether it counts in net worth is " +
+      "set_account_in_net_worth's.",
     input: z.object({
       summary,
       accountID: rowID("accountID"),
@@ -61,13 +68,41 @@ module.exports = [
       startingBalance: z.number().optional(),
       startingDate: isoDate("startingDate").optional(),
       accountHidden: z.boolean().optional(),
-      accountInNetWorth: z.boolean().optional(),
     }),
     readOnly: false,
-    run: async (account, ctx) => {
-      await accountTable.updateAccount({ today: ctx.today, ...account }, ctx.sourceID);
-      return { accountID: account.accountID };
-    },
+    run: recorded(
+      "account",
+      "update",
+      (args) => args.accountID,
+      async (account, ctx) => {
+        await accountTable.updateAccount(
+          { today: ctx.today, ...account },
+          ctx.sourceID
+        );
+        return { accountID: account.accountID };
+      }
+    ),
+  },
+  {
+    name: "set_account_in_net_worth",
+    description:
+      "Counts an account in net worth, or leaves it out. accountID comes " +
+      "from list_accounts.",
+    input: z.object({
+      summary,
+      accountID: rowID("accountID"),
+      accountInNetWorth: z.boolean(),
+    }),
+    readOnly: false,
+    run: recorded(
+      "accountNetWorth",
+      "update",
+      (args) => args.accountID,
+      async (account, ctx) => {
+        await accountTable.updateAccount(account, ctx.sourceID);
+        return { accountID: account.accountID };
+      }
+    ),
   },
   {
     name: "delete_account",
@@ -78,9 +113,14 @@ module.exports = [
     input: z.object({ summary, accountID: rowID("accountID") }),
     readOnly: false,
     destructive: true,
-    run: async ({ accountID }, ctx) => {
-      await accountTable.deleteAccount(accountID, ctx.today, ctx.sourceID);
-      return { deleted: true };
-    },
+    run: recorded(
+      "account",
+      "delete",
+      (args) => args.accountID,
+      async ({ accountID }, ctx) => {
+        await accountTable.deleteAccount(accountID, ctx.today, ctx.sourceID);
+        return { deleted: true };
+      }
+    ),
   },
 ];

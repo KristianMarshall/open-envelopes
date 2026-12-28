@@ -22,6 +22,11 @@
 //                               without it, "This model can't search the web."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
+//   "import a statement into <id>" -> calls import_transactions with 2 rows
+//   "rename account <id> to <name>", "delete account <id>",
+//   "set account <id> to <n>" (its starting balance), "leave account <id> out
+//   of net worth"            -> the account tools
+//   "budget envelope <id> with <formula>" -> calls update_envelope with it
 //   "split xeqt <n> for <m>" -> calls create_portfolio_activities with one
 //                               split of XEQT.TO in the TFSA
 //   "check splits"           -> calls get_portfolio, then says how many
@@ -219,6 +224,48 @@ const script = (prompt, tools = []) => {
         { date: "2022-12-19", amount: -12.5, accountID: 1, categoryID: 5, vendorName: "freshmart" },
         { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
       ],
+    });
+  const statement = /import a statement into (\d+)/i.exec(text);
+  if (statement)
+    return toolChunks("import_transactions", {
+      summary: "Import the statement",
+      accountID: Number(statement[1]),
+      transactions: [
+        { date: "2022-12-18", amount: -31.17, categoryID: 5, vendorName: "freshmart" },
+        { date: "2022-12-19", amount: -8.83, categoryID: 6, memo: "Statement lunch" },
+      ],
+    });
+  const accountChange =
+    /(?:rename|set) account (\d+) to (.+)/i.exec(text);
+  if (accountChange) {
+    const [phrase, id, value] = accountChange;
+    return toolChunks("update_account", {
+      summary: phrase,
+      accountID: Number(id),
+      ...(/^set/i.test(phrase)
+        ? { startingBalance: Number(value) }
+        : { accountName: value }),
+    });
+  }
+  const removeAccount = /delete account (\d+)/i.exec(text);
+  if (removeAccount)
+    return toolChunks("delete_account", {
+      summary: `Delete account ${removeAccount[1]}`,
+      accountID: Number(removeAccount[1]),
+    });
+  const outOfNetWorth = /leave account (\d+) out of net worth/i.exec(text);
+  if (outOfNetWorth)
+    return toolChunks("set_account_in_net_worth", {
+      summary: outOfNetWorth[0],
+      accountID: Number(outOfNetWorth[1]),
+      accountInNetWorth: false,
+    });
+  const formula = /budget envelope (\d+) with (=.+)/i.exec(text);
+  if (formula)
+    return toolChunks("update_envelope", {
+      summary: `Set the budget to ${formula[2]}`,
+      categoryID: Number(formula[1]),
+      categoryBudgetFormula: formula[2],
     });
   const split = /split xeqt (\d+) for (\d+)/i.exec(text);
   if (split)
