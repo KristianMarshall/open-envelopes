@@ -7,36 +7,36 @@
 //     goes on with what's missing.
 //
 //   node scripts/households.mjs update [name ...]
-//     Updates the named households, or all of them, to the newest `release` and
-//     to the shared settings in server.env, one at a time.
+//     Backs up the named households, or all of them, and updates them to the
+//     newest `release` and to the shared settings in server.env, one at a time.
+//     It stops at the first that fails.
 //
-// Run it on a computer with Node and Docker that reaches the MariaDB and
-// Portainer. The settings come from households/server.env, and a household's
-// own secrets are kept in households/<name>.env. It never deletes anything.
+// Run it on a computer with Node that reaches Portainer. The settings come from
+// households/server.env. A household's own settings and secrets are kept in its
+// stack in Portainer, nowhere else. It never deletes anything.
 //
-// The admin page (scripts/householdsAdmin.mjs) uses its functions too.
-import { execFileSync, spawn } from "node:child_process";
+// The admin page (scripts/householdsAdmin.mjs) uses the same functions.
+import { spawn } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseEnv } from "node:util";
 
-const HOUSEHOLDS = path.join(import.meta.dirname, "../households");
+const SETTINGS = path.join(import.meta.dirname, "../households/server.env");
 const BRANCH = "refs/heads/release";
 // A first build takes several minutes
 const TIMEOUT_MINUTES = 30;
 // Portainer's numbers for a stack
 export const DEPLOYING = 3;
 export const FAILED = 4;
+const DATABASE_STACK = "households-db";
 // Only a household's stack has it, so it tells them from prod's and dev's
-export const HOUSEHOLD_FILE = "docker-compose-household.yml";
+const HOUSEHOLD_FILE = "docker-compose-household.yml";
 
 const REQUIRED = [
   "MYSQL_HOST",
   "MYSQL_PORT",
-  "MYSQL_ADMIN_USER",
-  "MYSQL_ADMIN_PASSWORD",
   "PORTAINER_URL",
   "PORTAINER_TOKEN",
   "DOMAIN",
@@ -60,40 +60,17 @@ const SHARED = [
 /** Ends the script with a message, without a stack trace */
 export class Stop extends Error {}
 
-const readEnv = (file) => parseEnv(readFileSync(file, "utf8"));
-const envFile = (name) => path.join(HOUSEHOLDS, `${name}.env`);
-
 function readSettings() {
-  const file = path.join(HOUSEHOLDS, "server.env");
-  if (!existsSync(file))
+  if (!existsSync(SETTINGS))
     throw new Stop("Copy households/server.env.example to households/server.env and fill it in first.");
-  const settings = readEnv(file);
+  const settings = parseEnv(readFileSync(SETTINGS, "utf8"));
   const missing = REQUIRED.filter((key) => !settings[key]);
   if (missing.length) throw new Stop(`Empty in households/server.env: ${missing.join(", ")}`);
   return settings;
 }
 
-/** Runs SQL as the MariaDB's admin, with the client in the database's image */
-function sql(settings, statements) {
-  try {
-    return execFileSync(
-      "docker",
-      // The password goes in the environment, not on the command line. The
-      // server's own self-signed certificate fails the client's check, as in backup.sh
-      ["run", "--rm", "-i", "-e", "MYSQL_PWD", "mariadb:12.0.2", "mariadb", "-N",
-        "-h", settings.MYSQL_HOST, "-P", settings.MYSQL_PORT, "-u", settings.MYSQL_ADMIN_USER,
-        "--skip-ssl-verify-server-cert"],
-      {
-        input: statements,
-        encoding: "utf8",
-        env: { ...process.env, MYSQL_PWD: settings.MYSQL_ADMIN_PASSWORD },
-        stdio: ["pipe", "pipe", "inherit"],
-      },
-    ).trim();
-  } catch {
-    throw new Stop("The database command failed (the reason is above).");
-  }
-}
+/** The shared settings among some variables; one that's missing is empty */
+export const sharedSettings = (variables) => Object.fromEntries(SHARED.map((key) => [key, variables[key] ?? ""]));
 
 /** Like setup_code in env.sh, e.g. K7QM-3XPD-9TWA: no look-alikes, about 60 bits */
 function setupCode() {
@@ -102,23 +79,12 @@ function setupCode() {
   return [group(), group(), group()].join("-");
 }
 
-/** The household's own variables, from households/<name>.env or made now */
-function householdEnv(settings, name) {
-  const file = envFile(name);
-  if (existsSync(file)) return readEnv(file);
-
+/** A new household's own variables */
+function newVariables(settings, name) {
+  const address = addressOf(settings, name);
   // The database and its user have the same name
   const database = `budget_${name.replaceAll("-", "_")}`;
-  const found = sql(
-    settings,
-    `SELECT schema_name FROM information_schema.schemata WHERE schema_name = '${database}'
-     UNION SELECT user FROM mysql.user WHERE user = '${database}';`,
-  );
-  if (found)
-    throw new Stop(`${database} is already on the MariaDB, but households/${name}.env isn't here. Nothing was changed.`);
-
-  const address = `https://${name}.${settings.DOMAIN}`;
-  const env = {
+  return {
     NODE_ENV: "production",
     CORS_ORIGIN: address,
     PUBLIC_URL: address,
@@ -132,23 +98,6 @@ function householdEnv(settings, name) {
     ASSISTANT_SECRET_KEY: randomBytes(32).toString("base64"),
     BACKUP_DIR: `${settings.BACKUP_ROOT}/${name}`,
   };
-  // Written before the database is made, so its password can't be lost
-  const lines = Object.entries(env).map(([key, value]) => `${key}=${value}\n`);
-  writeFileSync(file, lines.join(""), { mode: 0o600, flag: "wx" });
-  return env;
-}
-
-/** Makes the household's database and user; one that exists stays as it is */
-function makeDatabase(settings, env) {
-  const { MYSQL_DATABASE: database, MYSQL_PASSWORD: password } = env;
-  // Every right on its own database only: a restore drops and recreates it. An
-  // underscore in GRANT matches any character unless escaped.
-  sql(
-    settings,
-    `CREATE USER IF NOT EXISTS '${database}'@'%' IDENTIFIED BY '${password}';
-     GRANT ALL PRIVILEGES ON \`${database.replaceAll("_", "\\_")}\`.* TO '${database}'@'%';
-     CREATE DATABASE IF NOT EXISTS \`${database}\`;`,
-  );
 }
 
 /** Calls Portainer's API and returns its answer as text */
@@ -172,13 +121,84 @@ export async function portainerText(settings, method, route, body) {
 /** Calls Portainer's API and returns its JSON answer */
 export const portainer = async (...call) => JSON.parse(await portainerText(...call));
 
-export const stackName = (name) => `budget-${name}`;
+/**
+ * Runs a command in a container, through Portainer, which passes on Docker's
+ * own API. Returns what it printed and its exit code.
+ */
+async function runInContainer(settings, stack, service, command, env = []) {
+  const container = `${stack.Name}-${service}-1`;
+  const docker = `/endpoints/${stack.EndpointId}/docker`;
+  // A terminal (Tty) gives plain text; without one Docker mixes in binary headers
+  const { Id } = await portainer(settings, "POST", `${docker}/containers/${container}/exec`, {
+    Cmd: command,
+    Env: env,
+    Tty: true,
+    AttachStdout: true,
+    AttachStderr: true,
+  });
+  // Answers once the command has ended
+  const output = await portainerText(settings, "POST", `${docker}/exec/${Id}/start`, { Detach: false, Tty: true });
+  const { ExitCode } = await portainer(settings, "GET", `${docker}/exec/${Id}/json`);
+  return { output: output.trim(), exitCode: ExitCode };
+}
 
-/** The variables for a household's stack, in Portainer's form */
-const stackEnv = (settings, env) => [
-  ...Object.entries(env).map(([name, value]) => ({ name, value })),
-  ...SHARED.map((name) => ({ name, value: settings[name] ?? "" })),
-];
+const stackName = (name) => `budget-${name}`;
+export const addressOf = (settings, name) => `https://${name}.${settings.DOMAIN}`;
+
+/** The hosted households in Portainer, by name: [{ name, stack }] */
+export async function findHouseholds(settings) {
+  const stacks = await portainer(settings, "GET", "/stacks");
+  return stacks
+    .filter((stack) => stack.AdditionalFiles?.includes(HOUSEHOLD_FILE) && stack.Name.startsWith(stackName("")))
+    .map((stack) => ({ name: stack.Name.slice(stackName("").length), stack }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Backs up a household now; returns what backup.sh said. A label is part of the file's name. */
+export async function backUp(settings, { stack }, label) {
+  const command = ["backup.sh", "now", ...(label ? [label] : [])];
+  const { output, exitCode } = await runInContainer(settings, stack, "backup", command);
+  if (exitCode !== 0) throw new Stop(output || `The backup failed (exit code ${exitCode}).`);
+  return output;
+}
+
+/** A stack's variables as an object, and back in Portainer's form */
+export const variablesOf = (stack) => Object.fromEntries(stack.Env.map(({ name, value }) => [name, value]));
+const stackEnv = (variables) => Object.entries(variables).map(([name, value]) => ({ name, value }));
+
+/**
+ * Makes a household's database and user, with the MariaDB client in the
+ * database's own container and the root password that container has. One left
+ * by an invitation that stopped halfway is used; one with a budget in it isn't.
+ */
+async function makeDatabase(settings, databaseStack, variables) {
+  const { MYSQL_DATABASE: database, MYSQL_PASSWORD: password } = variables;
+  const sql = async (statements) => {
+    const { output, exitCode } = await runInContainer(
+      settings,
+      databaseStack,
+      "mysql",
+      // In the environment, so no password is on a command line
+      ["sh", "-c", 'printf %s "$SQL" | MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -N -uroot'],
+      [`SQL=${statements}`],
+    );
+    // The client repeats the statement, password included, so only the error's number is told
+    if (exitCode !== 0) throw new Stop(`The database refused: ${/ERROR \d+ \(\w+\)/.exec(output)?.[0] ?? "no reason given"}.`);
+    return output;
+  };
+
+  const tables = await sql(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${database}';`);
+  if (tables !== "0")
+    throw new Stop(`${database} already holds a budget, but its stack isn't in Portainer. Nothing was changed.`);
+  // Every right on its own database only: a restore drops and recreates it. An
+  // underscore in GRANT matches any character unless escaped.
+  await sql(
+    `CREATE USER IF NOT EXISTS '${database}'@'%' IDENTIFIED BY '${password}';
+     ALTER USER '${database}'@'%' IDENTIFIED BY '${password}';
+     GRANT ALL PRIVILEGES ON \`${database.replaceAll("_", "\\_")}\`.* TO '${database}'@'%';
+     CREATE DATABASE IF NOT EXISTS \`${database}\`;`,
+  );
+}
 
 /** Waits until Portainer has built and started the stack */
 async function waitForStack(settings, id) {
@@ -195,35 +215,33 @@ async function waitForStack(settings, id) {
   throw new Stop(`Portainer was still working after ${TIMEOUT_MINUTES} minutes. Look at the stack there, then run this again.`);
 }
 
-/** Makes the household's stack, on the same server and from the same repository as households-db */
-async function createStack(settings, stacks, name, env) {
-  const database = stacks.find((stack) => stack.Name === "households-db");
-  if (!database) throw new Stop("There is no stack called households-db in Portainer. Make it first.");
+/** Makes the household's stack, on the same server and from the same repository as the database's */
+async function createStack(settings, databaseStack, name, variables) {
   // Portainer keeps one source per repository and refuses a second one
   const sources = await portainer(settings, "GET", "/gitops/sources");
-  const source = sources.find((each) => each.url === database.GitConfig?.URL);
-  if (!source) throw new Stop("The households-db stack in Portainer isn't made from the Git repository.");
+  const source = sources.find((each) => each.url === databaseStack.GitConfig?.URL);
+  if (!source) throw new Stop(`The ${DATABASE_STACK} stack in Portainer isn't made from the Git repository.`);
   const { Id } = await portainer(
     settings,
     "POST",
-    `/stacks/create/standalone/repository?endpointId=${database.EndpointId}`,
+    `/stacks/create/standalone/repository?endpointId=${databaseStack.EndpointId}`,
     {
       name: stackName(name),
       sourceID: source.id,
       repositoryReferenceName: BRANCH,
       composeFile: "docker-compose-server.yml",
       additionalFiles: [HOUSEHOLD_FILE],
-      env: stackEnv(settings, env),
+      env: stackEnv(variables),
     },
   );
   return Id;
 }
 
 /** Has Portainer fetch the newest `release`, build it and restart the stack */
-async function redeployStack(settings, stack, env) {
+async function redeployStack(settings, stack, variables) {
   await portainer(settings, "PUT", `/stacks/${stack.Id}/git/redeploy?endpointId=${stack.EndpointId}`, {
     repositoryReferenceName: BRANCH,
-    env: stackEnv(settings, env),
+    env: stackEnv(variables),
   });
 }
 
@@ -281,33 +299,56 @@ function openInBrowser(link) {
     .unref();
 }
 
-async function invite(settings, name, email) {
+/**
+ * Sets up a new household, or goes on with one that stopped halfway, and
+ * returns the link its first person signs up with. `say` gets each step.
+ */
+export async function setUpHousehold(settings, shared, name, say) {
   // Part of the web address, the stack's name and the database's name.
   // `www` is the website's.
-  if (!/^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$/.test(name) || name === "www" || name === "server")
+  if (typeof name !== "string" || !/^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$/.test(name) || name === "www" || name === "server")
     throw new Stop("The name is up to 30 small letters, digits and dashes, starting with a letter (not www or server).");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Stop(`${email} isn't an email address.`);
 
-  // First, so a wrong address or token stops it before anything is made
   const stacks = await portainer(settings, "GET", "/stacks");
-
-  console.log("Making the database...");
-  const env = householdEnv(settings, name);
-  makeDatabase(settings, env);
+  const databaseStack = stacks.find((each) => each.Name === DATABASE_STACK);
+  if (!databaseStack) throw new Stop(`There is no stack called ${DATABASE_STACK} in Portainer. Make it first.`);
 
   const stack = stacks.find((each) => each.Name === stackName(name));
-  if (stack?.Status === FAILED) await redeployStack(settings, stack, env);
-  const id = stack?.Id ?? (await createStack(settings, stacks, name, env));
-  console.log("Waiting for Portainer to build and start it, which can take several minutes...");
+  const variables = stack ? variablesOf(stack) : { ...newVariables(settings, name), ...shared };
+  let id = stack?.Id;
+  if (!stack) {
+    say("Making the database...");
+    await makeDatabase(settings, databaseStack, variables);
+    id = await createStack(settings, databaseStack, name, variables);
+  } else if (stack.Status === FAILED) await redeployStack(settings, stack, variables);
+  say("Waiting for Portainer to build and start it, which can take several minutes...");
   await waitForStack(settings, id);
 
-  const address = env.PUBLIC_URL;
-  console.log(`Waiting for ${address}...`);
+  const address = addressOf(settings, name);
+  say(`Waiting for ${address}...`);
   const { open, needsCode } = await waitForSite(address);
   if (!open) throw new Stop(`Someone already signed up at ${address}, so its setup link no longer works.`);
   if (!needsCode) throw new Stop(`${address} doesn't ask for a setup code. Don't send it: anyone could sign up.`);
+  return `${address}/#setup=${variables.SETUP_CODE}`;
+}
 
-  const setupLink = `${address}/#setup=${env.SETUP_CODE}`;
+/**
+ * Backs up a household, then updates it to the newest `release`. It keeps its
+ * variables, except for those in `changes`. `say` gets each step.
+ */
+export async function updateHousehold(settings, { name, stack }, changes, say) {
+  say(`${name}: backing up...`);
+  await backUp(settings, { stack }, "before-update");
+  say(`${name}: updating, which can take several minutes...`);
+  await redeployStack(settings, stack, { ...variablesOf(stack), ...changes });
+  await waitForStack(settings, stack.Id);
+  await waitForSite(addressOf(settings, name));
+  say(`${name}: done`);
+}
+
+async function invite(settings, name, email) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Stop(`${email} isn't an email address.`);
+  const setupLink = await setUpHousehold(settings, sharedSettings(settings), name, console.log);
   const link = gmailLink(settings, email, setupLink);
   openInBrowser(link);
   console.log(`
@@ -321,26 +362,12 @@ Or send them the setup link yourself: ${setupLink}`);
 }
 
 async function update(settings, names) {
-  const added = readdirSync(HOUSEHOLDS)
-    .filter((file) => file.endsWith(".env") && file !== "server.env")
-    .map((file) => file.slice(0, -".env".length));
-  const unknown = names.filter((name) => !added.includes(name));
-  if (unknown.length) throw new Stop(`Not in households/: ${unknown.join(", ")}`);
-
-  const stacks = await portainer(settings, "GET", "/stacks");
-  for (const name of names.length ? names : added) {
-    const stack = stacks.find((each) => each.Name === stackName(name));
-    if (!stack) {
-      console.log(`${name}: no stack in Portainer, skipped`);
-      continue;
-    }
-    console.log(`${name}: updating...`);
-    const env = readEnv(envFile(name));
-    await redeployStack(settings, stack, env);
-    await waitForStack(settings, stack.Id);
-    await waitForSite(env.PUBLIC_URL);
-    console.log(`${name}: done`);
-  }
+  const households = await findHouseholds(settings);
+  const unknown = names.filter((name) => !households.some((each) => each.name === name));
+  if (unknown.length) throw new Stop(`Not a household in Portainer: ${unknown.join(", ")}`);
+  for (const household of households)
+    if (!names.length || names.includes(household.name))
+      await updateHousehold(settings, household, sharedSettings(settings), console.log);
 }
 
 // The admin page (scripts/householdsAdmin.mjs) only borrows the functions

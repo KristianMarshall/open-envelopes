@@ -20,6 +20,10 @@ services:
       # What you sign in with, 12 characters or more
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the stack}
       BACKUPS_DIR: /backups
+      # Where a new household's backups go
+      BACKUP_ROOT: ${BACKUP_ROOT}
+      # Update all begins with this one (optional)
+      TEST_HOUSEHOLD: ${TEST_HOUSEHOLD:-}
     volumes:
       # Only looks at the names and ages of the backups
       - ${BACKUP_ROOT:?Set BACKUP_ROOT in the stack, the same as in the households-db stack}:/backups:ro

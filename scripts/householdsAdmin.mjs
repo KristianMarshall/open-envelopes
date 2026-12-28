@@ -1,12 +1,15 @@
 // The hosted households' admin page (docs/plans/households-admin.md), as its
 // own Portainer stack (docker-compose-households-admin.yml): every household's
-// state, version and newest backup, and a button that backs one up.
+// state, version and newest backup, and buttons to back one up, update them and
+// invite a new one.
 //
-// The households are the stacks in Portainer made with
-// docker-compose-household.yml, so prod and dev are never listed or touched.
-// Portainer passes on Docker's own API, so a command runs in a household's
-// container without this one controlling Docker. The backups folder is mounted
+// What a button does is in scripts/households.mjs, which the command line uses
+// too. The households are the stacks made with docker-compose-household.yml, so
+// prod and dev are never listed or touched. The backups folder is mounted
 // read-only, for the backups' ages.
+//
+// A button starts a job, one at a time. It runs here, not in the browser, so a
+// phone that locks doesn't stop it, and every device sees how it goes.
 //
 // Whoever signs in here can reach every household, so SWAG only lets the home
 // network in (docs/ops/hosting-households.md, "The admin page"), and it has a
@@ -16,12 +19,23 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 
-import { DEPLOYING, FAILED, HOUSEHOLD_FILE, portainer, portainerText, stackName, Stop } from "./households.mjs";
+import {
+  addressOf,
+  backUp,
+  DEPLOYING,
+  FAILED,
+  findHouseholds,
+  setUpHousehold,
+  sharedSettings,
+  Stop,
+  updateHousehold,
+  variablesOf,
+} from "./households.mjs";
 import { backupProblem, newestBackup } from "./watch.mjs";
 
 const PAGE = path.join(import.meta.dirname, "../households-admin/page.html");
 const CODE = "https://raw.githubusercontent.com/KristianMarshall/open-envelopes";
-const REQUIRED = ["PORTAINER_URL", "PORTAINER_TOKEN", "ADMIN_PASSWORD", "DOMAIN", "BACKUPS_DIR"];
+const REQUIRED = ["PORTAINER_URL", "PORTAINER_TOKEN", "ADMIN_PASSWORD", "DOMAIN", "BACKUP_ROOT", "BACKUPS_DIR"];
 const SHORTEST_PASSWORD = 12;
 const SESSION_HOURS = 12;
 // The __Host- prefix keeps another site on the same domain from setting it
@@ -29,6 +43,8 @@ const COOKIE = "__Host-session";
 // After this many wrong passwords, nobody can try for the rest of the time
 const WRONG_TRIES = 10;
 const WRONG_MINUTES = 15;
+// How long a finished job stays on the page: an invitation's has its setup link
+const SHOW_JOB_MINUTES = 30;
 
 /** An answer other than 200, with a message for the page */
 class Refusal extends Error {
@@ -36,15 +52,6 @@ class Refusal extends Error {
     super(message);
     this.status = status;
   }
-}
-
-/** The hosted households in Portainer: their names and stacks, by name */
-async function findHouseholds(settings) {
-  const stacks = await portainer(settings, "GET", "/stacks");
-  return stacks
-    .filter((stack) => stack.AdditionalFiles?.includes(HOUSEHOLD_FILE) && stack.Name.startsWith(stackName("")))
-    .map((stack) => ({ name: stack.Name.slice(stackName("").length), stack }))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /** What a household's address says: `up`, `new` (nobody signed up yet), `deleted` or `down`, and why */
@@ -72,10 +79,11 @@ async function appVersion(ref) {
 }
 
 /** One household, as the page shows it */
-async function describe(settings, { name, stack }) {
-  const address = `https://${name}.${settings.DOMAIN}`;
+async function describe(settings, release, { name, stack }) {
+  const address = addressOf(settings, name);
   const [site, version] = await Promise.all([siteState(address), appVersion(stack.GitConfig.ConfigHash)]);
   const updating = stack.Status === DEPLOYING;
+  const failed = stack.Status === FAILED;
 
   // Made with the household's stack
   const folder = path.join(settings.BACKUPS_DIR, name);
@@ -86,43 +94,69 @@ async function describe(settings, { name, stack }) {
     address,
     state: updating ? "updating" : site.state,
     version,
+    // A failed update can be tried again
+    canUpdate: !updating && (failed || Boolean(version && release && version !== release)),
     newestBackup: hasFolder ? newestBackup(folder) : undefined,
     backupIsLate: !hasFolder || Boolean(backupProblem(folder)),
     problems: [
       !updating && site.reason,
-      stack.Status === FAILED && "Its last update failed: see its stack in Portainer",
+      failed && "Its last update failed: see its stack in Portainer",
     ].filter(Boolean),
   };
 }
 
-/** Runs a command in a container; returns what it printed and its exit code */
-async function runInContainer(settings, endpoint, container, command) {
-  const docker = `/endpoints/${endpoint}/docker`;
-  // A terminal (Tty) gives plain text; without one Docker mixes in binary headers
-  const { Id } = await portainer(settings, "POST", `${docker}/containers/${container}/exec`, {
-    Cmd: command,
-    Tty: true,
-    AttachStdout: true,
-    AttachStderr: true,
-  });
-  // Answers once the command has ended
-  const output = await portainerText(settings, "POST", `${docker}/exec/${Id}/start`, { Detach: false, Tty: true });
-  const { ExitCode } = await portainer(settings, "GET", `${docker}/exec/${Id}/json`);
-  return { output: output.trim(), exitCode: ExitCode };
+/** Every household as the page shows it, and the version on `release` */
+async function lookAtAll(settings) {
+  const [found, release] = await Promise.all([findHouseholds(settings), appVersion("release")]);
+  const households = await Promise.all(found.map((each) => describe(settings, release, each)));
+  return { households, release };
 }
 
-/** Backs up a household now; returns what backup.sh said */
-async function backUp(settings, name) {
-  const household = (await findHouseholds(settings)).find((each) => each.name === name);
-  if (!household) throw new Refusal(404, "There is no household with that name.");
-  const { output, exitCode } = await runInContainer(
-    settings,
-    household.stack.EndpointId,
-    `${stackName(name)}-backup-1`,
-    ["backup.sh", "now"],
-  );
-  if (exitCode !== 0) throw new Refusal(502, output || `The backup failed (exit code ${exitCode}).`);
-  return output;
+/** Updates the households that have an update, the test household first, and stops at the first that fails */
+async function updateAll(settings, say) {
+  const { households, release } = await lookAtAll(settings);
+  if (!release) throw new Stop("GitHub doesn't answer, so the newest version isn't known. Nothing was updated.");
+  const behind = households.filter((each) => each.canUpdate).map((each) => each.name);
+  const found = (await findHouseholds(settings)).filter((each) => behind.includes(each.name));
+  const isTest = (household) => household.name === settings.TEST_HOUSEHOLD;
+  for (const household of found.toSorted((a, b) => isTest(b) - isTest(a)))
+    await updateHousehold(settings, household, {}, say);
+  return "Every household has the newest version.";
+}
+
+/** Sets up a new household; returns the link its first person signs up with */
+async function invite(settings, name, say) {
+  // They are the same for every household, and Portainer has them
+  const [other] = await findHouseholds(settings);
+  if (!other) throw new Stop("The first household is invited from your computer, which has the shared settings.");
+  return await setUpHousehold(settings, sharedSettings(variablesOf(other.stack)), name, say);
+}
+
+/** The one job that runs, or the last one */
+function makeJobs() {
+  let job;
+  return {
+    /** Starts one: `work` gets a function that adds a step, and returns what the job adds at its end */
+    start(title, household, work) {
+      if (job?.state === "running") throw new Refusal(409, `Busy: ${job.title}. Try again when it's done.`);
+      const started = { title, household, state: "running", steps: [] };
+      job = started;
+      const finish = (end) => Object.assign(started, end, { finished: Date.now() });
+      const say = (step) => {
+        started.steps.push(step);
+        console.log(`${title}: ${step}`);
+      };
+      work(say).then(
+        (end) => finish({ state: "done", ...end }),
+        (error) => {
+          console.error(error instanceof Stop ? `${title}: ${error.message}` : error);
+          const message = error instanceof Stop ? error.message : "Something went wrong: see the log.";
+          finish({ state: "failed", message });
+        },
+      );
+    },
+    current: () => (job?.finished < Date.now() - SHOW_JOB_MINUTES * 60_000 ? undefined : job),
+  };
 }
 
 /** Who is signed in, and the checks on a password. Kept in memory only. */
@@ -191,7 +225,14 @@ export function checkSettings(settings) {
 export function makeServer(settings) {
   const page = readFileSync(PAGE, "utf8");
   const sessions = makeSessions(settings.ADMIN_PASSWORD);
-  let backingUp; // the name of the household being backed up
+  const jobs = makeJobs();
+
+  const household = async (req) => {
+    const { name } = await readBody(req);
+    const found = (await findHouseholds(settings)).find((each) => each.name === name);
+    if (!found) throw new Refusal(404, "There is no household with that name.");
+    return found;
+  };
 
   const routes = {
     "POST /api/sign-in": async (req, res) => {
@@ -204,24 +245,28 @@ export function makeServer(settings) {
       res.setHeader("Set-Cookie", cookie("", 0));
       return {};
     },
-    "GET /api/households": async () => {
-      const [households, release] = await Promise.all([
-        findHouseholds(settings).then((found) => Promise.all(found.map((each) => describe(settings, each)))),
-        appVersion("release"),
-      ]);
-      return { households, release, backingUp };
-    },
+    "GET /api/households": async () => ({ ...(await lookAtAll(settings)), job: jobs.current() }),
+    // For following a job, without asking Portainer each time
+    "GET /api/job": async () => ({ job: jobs.current() }),
     "POST /api/backup": async (req) => {
+      const found = await household(req);
+      jobs.start(`Backing up ${found.name}`, found.name, async () => ({ message: await backUp(settings, found) }));
+      return { job: jobs.current() };
+    },
+    "POST /api/update": async (req) => {
+      const found = await household(req);
+      jobs.start(`Updating ${found.name}`, found.name, (say) => updateHousehold(settings, found, {}, say));
+      return { job: jobs.current() };
+    },
+    "POST /api/update-all": async () => {
+      jobs.start("Updating every household", undefined, async (say) => ({ message: await updateAll(settings, say) }));
+      return { job: jobs.current() };
+    },
+    "POST /api/invite": async (req) => {
       const { name } = await readBody(req);
-      if (backingUp) throw new Refusal(409, `${backingUp} is being backed up. Try again when it's done.`);
-      backingUp = name;
-      try {
-        const message = await backUp(settings, name);
-        console.log(`${name}: ${message}`);
-        return { message };
-      } finally {
-        backingUp = undefined;
-      }
+      // The link has the setup code, so it's only on the page, never in the log
+      jobs.start(`Setting up ${name}`, undefined, async (say) => ({ setupLink: await invite(settings, name, say) }));
+      return { job: jobs.current() };
     },
   };
 

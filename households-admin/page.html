@@ -33,7 +33,7 @@
         color: var(--text);
         font: 16px/1.45 Roboto, system-ui, sans-serif;
       }
-      main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+      main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
       header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
       h1 { margin: 0; font-size: 24px; font-weight: 500; flex: 1; }
       h2 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
@@ -62,7 +62,6 @@
         padding: 16px;
       }
       li { display: grid; gap: 12px; }
-      li button { min-width: 144px; }
       .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
       .state { font-size: 14px; font-weight: 500; }
       .state::before { content: "● "; }
@@ -70,6 +69,8 @@
       .new, .updating { color: var(--amber); }
       .down, .late, .error { color: var(--red); }
       .deleted, .quiet { color: var(--quiet); }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .actions button { flex: 1; }
       .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
       dt { color: var(--quiet); font-size: 13px; }
       dd { margin: 0; }
@@ -85,11 +86,26 @@
         color: inherit;
         font: inherit;
       }
-      #note:empty { display: none; }
-      #note { margin-bottom: 12px; }
+      #note:empty, #job:empty { display: none; }
+      #note, #job, #all { margin-bottom: 12px; }
+      #job, details {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .job { display: grid; gap: 8px; }
+      .job strong { font-weight: 500; }
+      .setup { font-family: ui-monospace, monospace; user-select: all; }
+      summary { cursor: pointer; font-weight: 500; color: var(--green); min-height: 28px; }
+      details { margin-top: 12px; }
+      details form { border: 0; padding: 12px 0 0; margin: 0; }
       @media (min-width: 700px) {
-        li { grid-template-columns: 1.2fr 1.6fr auto; align-items: center; padding: 16px 20px; }
-        li > .small { grid-column: 1 / -1; }
+        li { grid-template-columns: 1fr 1.9fr 262px; align-items: center; padding: 16px 20px; }
+        li > .small, li > .job { grid-column: 1 / -1; }
+        .actions { justify-content: flex-end; }
+        .actions button { flex: 0 0 127px; padding: 0; }
+        .facts { grid-template-columns: 1.25fr 1fr; }
       }
     </style>
   </head>
@@ -114,12 +130,39 @@
           <button class="plain" id="signOut">Sign out</button>
         </header>
         <p id="note" class="quiet" role="status">Looking at every household…</p>
+        <div id="job" role="status"></div>
+        <button id="all" hidden>Update all</button>
         <ul id="households"></ul>
+        <details id="inviting">
+          <summary>Invite a household</summary>
+          <form id="invite">
+            <label>
+              Its name
+              <input
+                name="name"
+                required
+                maxlength="30"
+                pattern="[a-z]([a-z0-9\-]*[a-z0-9])?"
+                title="Small letters, digits and dashes, starting with a letter"
+                placeholder="smith"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+            </label>
+            <p class="small quiet">
+              It becomes the web address and can't change later. Setting it up takes several minutes, and then you get
+              a link to send them.
+            </p>
+            <button class="main">Set it up</button>
+          </form>
+        </details>
       </section>
     </main>
 
     <script nonce="NONCE" type="module">
       const REFRESH_EVERY = 60_000;
+      const FOLLOW_EVERY = 2_000;
       const STATES = {
         up: "Up",
         down: "Down",
@@ -129,9 +172,8 @@
       };
       const byId = (id) => document.getElementById(id);
 
-      let data; // the last answer of /api/households
-      let asked; // the household this page is having backed up
-      const results = new Map(); // name: { text, failed } of its last backup here
+      let data; // the last answer of /api/households: { households, release, job }
+      let following = false; // whether this page is asking how a job goes
 
       /** Makes an element. Text is always set as text, never as HTML. */
       const make = (tag, className, ...children) => {
@@ -182,8 +224,37 @@
           : `${household.version} (${data.release} is out)`;
       }
 
+      /** How the job goes, or went */
+      function jobText({ title, state, steps, message, setupLink }) {
+        const running = state === "running";
+        const lines = steps.map((step) => make("p", "small quiet", step));
+        const box = make("div", "job", make("strong", "", running ? `${title}…` : title), ...lines);
+        if (message) box.append(make("p", `small ${state === "failed" ? "error" : "up"}`, message));
+        if (setupLink) {
+          const copy = make("button", "main", "Copy the link");
+          copy.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(setupLink);
+            copy.textContent = "Copied ✓";
+          });
+          box.append(
+            make("p", "small", "It's ready. Send them this link: it works until the first person signs up, who can then invite the rest of their home in Settings > Users."),
+            make("p", "small setup", setupLink),
+            copy,
+          );
+        }
+        return box;
+      }
+
+      function actionButton(label, name, action) {
+        const button = make("button", "", label);
+        button.disabled = data.job?.state === "running";
+        button.setAttribute("aria-label", `${label}: ${name}`);
+        button.addEventListener("click", action);
+        return button;
+      }
+
       function row(household) {
-        const { name, address, state, newestBackup, backupIsLate, problems } = household;
+        const { name, address, state, canUpdate, newestBackup, backupIsLate, problems } = household;
         const link = make("a", "", name);
         link.href = address;
         link.target = "_blank";
@@ -192,14 +263,6 @@
         const backup = make("dd", backupIsLate ? "late" : "", newestBackup ? `${ago(newestBackup)}${backupIsLate ? ", late" : ""}` : "None");
         if (newestBackup) backup.title = new Date(newestBackup).toLocaleString();
 
-        // It may also have been started on another device
-        const backingUp = asked ?? data.backingUp;
-        const button = make("button", "", backingUp === name ? "Backing up…" : "Back up now");
-        button.disabled = Boolean(backingUp);
-        button.setAttribute("aria-label", `${button.textContent}: ${name}`);
-        button.addEventListener("click", () => backUp(name));
-
-        const result = results.get(name);
         return make(
           "li",
           "",
@@ -210,17 +273,32 @@
             make("div", "", make("dt", "", "Version"), make("dd", "", versionText(household))),
             make("div", "", make("dt", "", "Newest backup"), backup),
           ),
-          button,
+          make(
+            "div",
+            "actions",
+            canUpdate &&
+              actionButton("Update", name, () => {
+                if (confirm(`Update ${name} to ${data.release}? It's backed up first, then it's down for a moment.`))
+                  start("update", { name });
+              }),
+            actionButton("Back up now", name, () => start("backup", { name })),
+          ),
           ...problems.map((problem) => make("p", "small error", problem)),
-          result && make("p", `small ${result.failed ? "error" : "up"}`, result.text),
+          data.job?.household === name && jobText(data.job),
         );
       }
 
       function show() {
+        const { households, job } = data;
         byId("signIn").hidden = true;
         byId("home").hidden = false;
-        byId("households").replaceChildren(...data.households.map(row));
-        byId("note").textContent = data.households.length ? "" : "No households yet. Invite the first one from your computer.";
+        byId("households").replaceChildren(...households.map(row));
+        byId("note").textContent = households.length ? "" : "No households yet. Invite the first one from your computer.";
+        // A household's own job shows in its row
+        byId("job").replaceChildren(...(job && !job.household ? [jobText(job)] : []));
+        byId("all").hidden = households.filter((each) => each.canUpdate).length < 2;
+        byId("inviting").hidden = !households.length;
+        for (const button of [byId("all"), byId("invite").querySelector("button")]) button.disabled = job?.state === "running";
       }
 
       async function refresh() {
@@ -228,6 +306,7 @@
         try {
           data = await call("GET", "households");
           show();
+          follow();
         } catch (error) {
           byId("note").textContent = error.message;
         } finally {
@@ -235,18 +314,51 @@
         }
       }
 
-      async function backUp(name) {
-        asked = name;
-        results.delete(name);
-        show();
+      /** Shows how the running job goes until it ends, wherever it was started */
+      async function follow() {
+        if (following || data.job?.state !== "running") return;
+        following = true;
         try {
-          results.set(name, { text: (await call("POST", "backup", { name })).message });
-        } catch (error) {
-          results.set(name, { text: error.message, failed: true });
+          while (data.job?.state === "running") {
+            await new Promise((resolve) => setTimeout(resolve, FOLLOW_EVERY));
+            // The server may be out of reach for a moment, as when a phone wakes up
+            const answer = await call("GET", "job").catch(() => undefined);
+            if (!byId("signIn").hidden) return;
+            if (answer && JSON.stringify(answer.job) !== JSON.stringify(data.job)) {
+              data.job = answer.job;
+              show();
+            }
+          }
+        } finally {
+          following = false;
         }
-        asked = undefined;
         await refresh();
       }
+
+      async function start(what, body) {
+        try {
+          data.job = (await call("POST", what, body)).job;
+          show();
+          follow();
+          return true;
+        } catch (error) {
+          byId("note").textContent = error.message;
+          return false;
+        }
+      }
+
+      byId("all").addEventListener("click", () => {
+        if (confirm(`Update every household to ${data.release}? Each is backed up first, one at a time, and it stops at the first that fails.`))
+          start("update-all", {});
+      });
+      byId("invite").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        if (!(await start("invite", { name: form.elements.name.value }))) return;
+        form.reset();
+        byId("inviting").open = false;
+        byId("job").scrollIntoView({ block: "center" });
+      });
 
       byId("signIn").addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -265,7 +377,6 @@
       });
       byId("signOut").addEventListener("click", async () => {
         await call("POST", "sign-out", {}).catch(() => {});
-        results.clear();
         showSignIn();
       });
       byId("refresh").addEventListener("click", refresh);

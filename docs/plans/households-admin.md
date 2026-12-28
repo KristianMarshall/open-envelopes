@@ -1,6 +1,6 @@
 # An admin page for the hosted households
 
-**Status: in progress. Phase 1 (look, and back up) built 2026-12-28; the setup is in [hosting households](../ops/hosting-households.md#the-admin-page). Phases 2 and 3 are not started.**
+**Status: in progress. Phase 1 (look, and back up) is live since 2026-12-28; the setup is in [hosting households](../ops/hosting-households.md#the-admin-page). Phase 2 (invite and update) is built the same day. Phase 3 is not started.**
 
 Looking after the [hosted households](../ops/hosting-households.md) takes
 commands on two computers: `scripts/households.mjs` where the invitations are
@@ -25,20 +25,21 @@ Its buttons:
 
 | Button | Phase | What it does |
 | --- | --- | --- |
-| **Back up now** | 1, built | `backup.sh now` |
-| **Update** | 2 | A backup named `before-update`, then what `households.mjs update` does. It doesn't update if the backup fails |
+| **Back up now** | 1, live | `backup.sh now` |
+| **Update** | 2, built | A backup named `before-update`, then the newest `release`. It doesn't update if the backup fails. Only shown when there is an update |
 | **Restore** | 3 | Pick a backup from the list, newest first, and type the household's name. Then the four steps of [Restore a household](../ops/when-something-breaks.md#restore-a-household) |
 | **Reset link** | 3 | Pick a person; shows their one-time link, with a reminder to call them first |
 
-Above the rows, in phase 2:
+Around the rows, in phase 2:
 
-- **Invite:** a name and an email address, then what `households.mjs invite` does.
-  The invitation opens in Gmail, to read and send. A half-finished invitation is
-  finished by sending the same form again, as with the command.
+- **Invite a household:** its name, then the link to copy and send. No email:
+  Kristian sends the link their own way (2026-12-28); the command still opens one. A
+  half-finished invitation is finished by sending the same name again.
 - **Update all:** the test household first, then the others one at a time. It
   stops at the first that fails.
 
-Only one job runs at a time, and every device that has the page open sees it.
+Only one job runs at a time. It runs on the server, so it goes on when a phone
+locks, and every device that has the page open sees how it goes.
 
 ## How it works
 
@@ -73,8 +74,9 @@ replace a family's budget. So:
   come from the page's own address, which also stops the households' sites.
 - **Only households:** a name has to be one of the stacks above, and in phase 3 a
   backup one in that household's list.
-- **No secrets on the page or in its log:** no tokens, passwords or setup codes. A
-  reset link shows once, on the page only.
+- **No secrets on the page or in its log:** no tokens or passwords. Two links are
+  the exception, on the page only: an invitation's, which has the setup code and
+  shows for 30 minutes, and a reset link.
 - **A Portainer token of its own,** so it can be taken back without touching the
   one in `households/server.env`.
 
@@ -86,14 +88,14 @@ Hosting it on the server brought these back, and the last two were open before:
   and DNS already cover, instead of a port on the server. That gives HTTPS, so the
   password never crosses the network in the clear.
 - **Where the households' settings live:** in Portainer, whose stacks already hold
-  every household's variables. Phase 1 needs none of them. In phase 2, `update`
-  sends a stack's own variables back with the shared ones, `invite` makes new
-  ones, and `households.mjs` reads them from the stack when `households/<name>.env`
-  isn't there. The shared settings (`server.env`) become variables of this stack.
+  every household's variables, and nowhere else: `households/<name>.env` is gone.
+  Updating sends a stack its own variables back. Inviting makes new ones, and
+  copies the shared ones from another household, so this stack needs none of them.
+  A shared setting is still changed in `server.env`, with the command.
 - **How to run SQL without the server's Docker:** `invite` runs the MariaDB client
   inside the `households-db` stack's own container, through Portainer, with the
-  root password that container already has. The command then doesn't need Docker on
-  the computer either.
+  root password that container already has. The command does the same, so it doesn't
+  need Docker on the computer. A database with tables in it is never taken over.
 - **A backup that is only in the copy elsewhere** goes in the household's folder by
   hand first. It's rare, and the page stays simpler.
 - **The test household,** updated first, is a stack variable (`TEST_HOUSEHOLD`),
@@ -111,10 +113,10 @@ when the server or Portainer is what's broken.
 
 ## Phases
 
-1. **Look, and back up** (built 2026-12-28): running a command through Portainer,
+1. **Look, and back up** (live 2026-12-28): running a command through Portainer,
    the page with every household's state, and **Back up now**.
-2. **Invite and update** (small): the script's own functions behind buttons, with
-   their progress. An update takes minutes, so the job goes on when the phone locks.
+2. **Invite and update** (built 2026-12-28): the script's own functions behind
+   buttons, with their progress.
 3. **Restore and reset link** (medium): the list, the typed name, and what
    happens when a step fails. **First,** the restore from the copy elsewhere is
    [tried by hand](../ops/when-something-breaks.md#try-a-restore).
