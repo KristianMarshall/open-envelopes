@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Households</title>
+    <title>Open Envelopes - Households</title>
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>"
@@ -34,8 +34,8 @@
         font: 16px/1.45 Roboto, system-ui, sans-serif;
       }
       main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
-      header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
-      h1 { margin: 0; font-size: 24px; font-weight: 500; flex: 1; }
+      header { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; }
+      h1 { margin: 0; font-size: clamp(18px, 3vw, 24px); font-weight: 500; flex: 1; }
       h2 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
       p { margin: 0; }
       a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
@@ -50,7 +50,7 @@
         font-weight: 500;
         cursor: pointer;
       }
-      button.plain { border-color: transparent; padding: 0 12px; }
+      button.plain { border-color: transparent; padding: 0 8px; }
       button.main { background: var(--green); color: var(--on-green); }
       button:disabled { opacity: 0.55; cursor: default; }
       :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
@@ -112,7 +112,7 @@
   <body>
     <main>
       <form id="signIn" hidden>
-        <h1>Households</h1>
+        <h1>Open Envelopes - Households</h1>
         <!-- For the password manager, which saves a password under a name -->
         <input type="text" name="username" value="households" autocomplete="username" hidden />
         <label>
@@ -125,7 +125,7 @@
 
       <section id="home" hidden>
         <header>
-          <h1>Households</h1>
+          <h1>Open Envelopes - Households</h1>
           <button class="plain" id="refresh">Refresh</button>
           <button class="plain" id="signOut">Sign out</button>
         </header>

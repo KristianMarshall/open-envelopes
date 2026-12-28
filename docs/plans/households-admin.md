@@ -1,6 +1,6 @@
 # An admin page for the hosted households
 
-**Status: in progress. Phase 1 (look, and back up) is live since 2026-12-28; the setup is in [hosting households](../ops/hosting-households.md#the-admin-page). Phase 2 (invite and update) is built the same day. Phase 3 is not started.**
+**Status: in progress. Phases 1 (look, and back up) and 2 (invite and update) are live since 2026-12-28; the setup is in [hosting households](../ops/hosting-households.md#the-admin-page). Inviting isn't tried with a real household yet. Phase 3 is not started.**
 
 Looking after the [hosted households](../ops/hosting-households.md) takes
 commands on two computers: `scripts/households.mjs` where the invitations are
@@ -26,7 +26,7 @@ Its buttons:
 | Button | Phase | What it does |
 | --- | --- | --- |
 | **Back up now** | 1, live | `backup.sh now` |
-| **Update** | 2, built | A backup named `before-update`, then the newest `release`. It doesn't update if the backup fails. Only shown when there is an update |
+| **Update** | 2, live | A backup named `before-update`, then the newest `release`. It doesn't update if the backup fails. Only shown when there is an update |
 | **Restore** | 3 | Pick a backup from the list, newest first, and type the household's name. Then the four steps of [Restore a household](../ops/when-something-breaks.md#restore-a-household) |
 | **Reset link** | 3 | Pick a person; shows their one-time link, with a reminder to call them first |
 
@@ -115,7 +115,7 @@ when the server or Portainer is what's broken.
 
 1. **Look, and back up** (live 2026-12-28): running a command through Portainer,
    the page with every household's state, and **Back up now**.
-2. **Invite and update** (built 2026-12-28): the script's own functions behind
+2. **Invite and update** (live 2026-12-28): the script's own functions behind
    buttons, with their progress.
 3. **Restore and reset link** (medium): the list, the typed name, and what
    happens when a step fails. **First,** the restore from the copy elsewhere is
