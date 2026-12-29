@@ -101,7 +101,20 @@
       details { margin-top: 12px; }
       #own { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding: 0 4px; }
       details form { border: 0; padding: 12px 0 0; margin: 0; }
+      .usage { border: 0; padding: 0; margin: 0; }
+      .usage summary { padding: 8px 0; min-height: 44px; }
+      .charts { display: grid; gap: 20px; padding-top: 8px; }
+      .days { display: flex; align-items: flex-end; height: 96px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+      .day { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+      .day:hover { background: var(--line); }
+      .day div { width: calc(100% - 2px); max-width: 24px; border-radius: 4px 4px 0 0; background: var(--green); }
+      .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--quiet); }
+      .pages { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 14px; }
+      .bar { display: flex; align-items: center; gap: 8px; }
+      .bar div { height: 12px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--green); }
       @media (min-width: 700px) {
+        .charts { grid-template-columns: 1fr 1fr; gap: 32px; }
+        li > .usage { grid-column: 1 / -1; }
         li { grid-template-columns: 1fr 1.9fr 262px; align-items: center; padding: 16px 20px; }
         li > .small, li > .job { grid-column: 1 / -1; }
         .actions { justify-content: flex-end; }
@@ -175,6 +188,8 @@
       const byId = (id) => document.getElementById(id);
 
       let data; // the last answer of /api/households: { households, own, release, job }; none while signed out
+      let usage = {}; // the last answer of /api/usage: by household, and none for one that doesn't count yet
+      const opened = new Set(); // the households whose activity is open
       let following = false; // whether this page is asking how a job goes
 
       /** Makes an element. Text is always set as text, never as HTML. */
@@ -211,6 +226,7 @@
         byId("signIn").hidden = false;
         byId("households").replaceChildren();
         data = undefined;
+        usage = {};
       }
 
       /** "3 hours ago" */
@@ -260,8 +276,71 @@
         return button;
       }
 
+      const count = (number, one, many) => `${number.toLocaleString()} ${number === 1 ? one : many}`;
+      const dayText = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+      /** Page views per day for the last 30 days. Pointing at a day, or tapping it, tells its numbers. */
+      function daysChart(days) {
+        const byDate = new Map(days.map((day) => [day.date, day]));
+        const most = Math.max(...days.map((day) => day.visits));
+        const total = `${count(days.reduce((sum, day) => sum + day.visits, 0), "page view", "page views")} in 30 days`;
+        const told = make("p", "small", total);
+        const chart = make("div", "days");
+        chart.setAttribute("role", "img");
+        chart.setAttribute("aria-label", `${total}, on ${count(days.length, "day", "days")}`);
+        const dates = Array.from({ length: 30 }, (_, index) => {
+          const date = new Date();
+          date.setDate(date.getDate() - 29 + index);
+          return date;
+        });
+        for (const date of dates) {
+          // The day on this calendar, as the app writes it: 2026-12-29
+          const { visits, people } = byDate.get(date.toLocaleDateString("en-CA")) ?? { visits: 0, people: 0 };
+          const bar = make("div", "");
+          bar.style.height = `${(visits / most) * 100}%`;
+          const day = make("div", "day", bar);
+          const tell = () => {
+            told.textContent = `${dayText(date)}: ${count(visits, "page view", "page views")}, ${count(people, "person", "people")}`;
+          };
+          day.addEventListener("pointerenter", tell);
+          day.addEventListener("click", tell);
+          chart.append(day);
+        }
+        chart.addEventListener("pointerleave", (event) => {
+          if (event.pointerType === "mouse") told.textContent = total;
+        });
+        return make("div", "", told, chart, make("div", "ends", make("span", "", dayText(dates[0])), make("span", "", "Today")));
+      }
+
+      /** The pages they open, most first */
+      function pagesChart(pages) {
+        const list = make("div", "pages");
+        for (const { page, visits } of pages) {
+          const bar = make("div", "");
+          // Room for the number after the longest one
+          bar.style.width = `${(visits / pages[0].visits) * 80}%`;
+          list.append(make("span", "", page), make("div", "bar", bar, make("span", "quiet", visits.toLocaleString())));
+        }
+        return list;
+      }
+
+      function activity(name, { days, pages }) {
+        const details = document.createElement("details");
+        details.className = "usage";
+        details.open = opened.has(name);
+        details.addEventListener("toggle", () => (details.open ? opened.add(name) : opened.delete(name)));
+        details.append(make("summary", "", "Activity"), make("div", "charts", daysChart(days), pagesChart(pages)));
+        return details;
+      }
+
+      const usageFacts = ({ lastVisit, people, activeThisWeek }) => [
+        make("div", "", make("dt", "", "Last opened"), make("dd", "", lastVisit ? ago(lastVisit * 1000) : "Not since it's counted")),
+        make("div", "", make("dt", "", "Active this week"), make("dd", "", `${activeThisWeek} of ${count(people, "person", "people")}`)),
+      ];
+
       function row(household) {
         const { name, address, state, canUpdate, newestBackup, backupIsLate, problems } = household;
+        const used = usage[name];
         const link = make("a", "", name);
         link.href = address;
         link.target = "_blank";
@@ -279,6 +358,7 @@
             "facts",
             make("div", "", make("dt", "", "Version"), make("dd", "", versionText(household))),
             make("div", "", make("dt", "", "Newest backup"), backup),
+            ...(used ? usageFacts(used) : []),
           ),
           make(
             "div",
@@ -292,6 +372,7 @@
           ),
           ...problems.map((problem) => make("p", "small error", problem)),
           data.job?.household === name && jobText(data.job),
+          used?.days.length > 0 && activity(name, used),
         );
       }
 
@@ -327,10 +408,23 @@
           data = await call("GET", "households");
           show();
           follow();
+          readUsage();
         } catch (error) {
           byId("note").textContent = error.message;
         } finally {
           byId("refresh").disabled = false;
+        }
+      }
+
+      /** The usage comes after the list, which never waits for it */
+      async function readUsage() {
+        try {
+          const answer = await call("GET", "usage");
+          if (!data || JSON.stringify(answer.usage) === JSON.stringify(usage)) return;
+          usage = answer.usage;
+          show();
+        } catch (error) {
+          if (data) byId("note").textContent = `The usage can't be read: ${error.message}`;
         }
       }
 

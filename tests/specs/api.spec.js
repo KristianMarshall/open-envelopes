@@ -7,7 +7,7 @@
 // the same database. What needs the UI, or data made by earlier tests, belongs
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
-const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STORAGE_STATE, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STORAGE_STATE, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 const zlib = require("zlib");
 const { newKey, encryptBackup } = require("../../eb-backend/utils/backupCrypto");
 
@@ -1449,4 +1449,12 @@ test("feedback says who it is from, and refuses an incomplete comment", { tag: "
   await expectRefused(await post({ message: "x".repeat(5001) }), /at most 5000/, "too long");
   await expectRefused(await post({ page: undefined }), /page is required/, "no page");
   expect((await post({})).status()).toBe(200);
+});
+
+// USAGE_ANALYTICS is on in the e2e backend, as on the hosted households
+test("a page visit is counted by the page's name only", { tag: "@layout" }, async ({ request }) => {
+  expect((await request.get("/api/usage")).status(), "nothing in the app reads the visits").toBe(404);
+  const visit = (page) => send(request, "POST", "usage", { page, today: TEST_NOW.slice(0, 10) });
+  await expectRefused(await visit("/connect/abc"), /a page's name/, "an address");
+  for (let times = 0; times < 2; times++) expect(await (await visit("Dashboard")).json()).toEqual({ enabled: true });
 });

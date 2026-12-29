@@ -216,6 +216,8 @@ module.exports = defineConfig({
         UPDATE_SOURCE: "mock",
         // Send feedback is on, and sends nothing
         FEEDBACK_SOURCE: "mock",
+        // Page visits are counted, as on the hosted households
+        USAGE_ANALYTICS: "1",
         // The status folder the backup and updater containers share with the
         // backend; empty (both report null) until a test writes their files
         STATUS_DIR,

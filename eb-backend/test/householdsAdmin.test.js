@@ -145,6 +145,7 @@ function addBackup(name, hoursOld) {
 test("nothing is shown or done without signing in", { skip }, async () => {
   assert.equal((await call("GET", "/api/households")).status, 401);
   assert.equal((await call("GET", "/api/job")).status, 401);
+  assert.equal((await call("GET", "/api/usage")).status, 401);
   for (const route of ["backup", "update", "update-all", "update-page", "invite"])
     assert.equal((await call("POST", `/api/${route}`, { body: { name: "smith" } })).status, 401);
   assert.equal((await call("GET", "/api/households", { cookie: "__Host-session=undefined" })).status, 401);
@@ -394,6 +395,38 @@ test("refuses a name that can't be a web address", { skip }, async () => {
     assert.match((await jobsEnd(cookie)).message, /The name is up to 30/);
   }
   assert.deepEqual(portainer.asked, []);
+});
+
+test("tells how the households that count their visits use the app", { skip }, async () => {
+  const rows = [
+    { name: "smith", people: 2, lastVisit: 1767000000, activeThisWeek: 1 },
+    { name: "smith", date: "2026-12-28", visits: 3, people: 1 },
+    { name: "smith", page: "Dashboard", visits: 3, people: 1 },
+  ];
+  for (const [Id, value] of [[11, "budget_smith"], [12, "budget_jones"]])
+    portainer.stacks.find((each) => each.Id === Id).Env.push({ name: "MYSQL_DATABASE", value });
+  let tables = "budget_smith\r\nsomething_else";
+  portainer.run = (_container, { Env }) => ({
+    output: Env[0].includes("information_schema") ? tables : rows.map((each) => JSON.stringify(each)).join("\r\n"),
+    exitCode: 0,
+  });
+  const cookie = await signIn();
+  const { body } = await call("GET", "/api/usage", { cookie });
+  assert.deepEqual(body.usage, {
+    smith: {
+      people: 2,
+      lastVisit: 1767000000,
+      activeThisWeek: 1,
+      days: [{ date: "2026-12-28", visits: 3, people: 1 }],
+      pages: [{ page: "Dashboard", visits: 3, people: 1 }],
+    },
+  });
+  assert.deepEqual([...new Set(portainer.asked.map((each) => each.container))], ["households-db-mysql-1"]);
+  assert.ok(!portainer.asked[1].env[0].includes("budget_jones"));
+
+  // Before any household has the version that counts
+  tables = "";
+  assert.deepEqual((await call("GET", "/api/usage", { cookie })).body.usage, {});
 });
 
 test("won't start without its settings, or with a short password", { skip }, async () => {
