@@ -24,3 +24,4 @@
     - listitem:
       - link "Settings":
         - /url: /settings
+  - text: v0.0.0

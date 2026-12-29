@@ -35,7 +35,10 @@
       }
       main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
       header { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; }
-      h1 { margin: 0; font-size: clamp(18px, 3vw, 24px); font-weight: 500; flex: 1; }
+      header > div { flex: 1; }
+      h1 { margin: 0; font-size: clamp(18px, 3vw, 24px); font-weight: 500; }
+      #own { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+      #own button { min-height: 36px; padding: 0 12px; }
       h2 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
       p { margin: 0; }
       a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
@@ -77,7 +80,7 @@
       .small { font-size: 14px; overflow-wrap: anywhere; }
       form { display: grid; gap: 14px; max-width: 380px; margin: 12vh auto 0; }
       label { display: grid; gap: 6px; font-size: 14px; }
-      input {
+      input, select {
         min-height: 44px;
         padding: 0 12px;
         border: 1px solid var(--quiet);
@@ -87,8 +90,15 @@
         font: inherit;
       }
       #note:empty, #job:empty { display: none; }
-      #note, #job, #all { margin-bottom: 12px; }
-      #job, details {
+      #note, #job, #tools, #invite { margin-bottom: 12px; }
+      #tools { display: flex; flex-wrap: wrap; gap: 8px; }
+      #tools button { flex: 1 1 auto; white-space: nowrap; }
+      #find { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; }
+      #find input { flex: 1; min-width: 0; }
+      #find select { background: var(--page); }
+      #invite { max-width: none; margin-top: 0; }
+      #invite > * { max-width: 380px; }
+      #job {
         background: var(--card);
         border: 1px solid var(--line);
         border-radius: 12px;
@@ -97,12 +107,8 @@
       .job { display: grid; gap: 8px; }
       .job strong { font-weight: 500; }
       .setup { font-family: ui-monospace, monospace; user-select: all; }
-      summary { cursor: pointer; font-weight: 500; color: var(--green); min-height: 28px; }
-      details { margin-top: 12px; }
-      #own { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding: 0 4px; }
-      details form { border: 0; padding: 12px 0 0; margin: 0; }
-      .usage { border: 0; padding: 0; margin: 0; }
-      .usage summary { padding: 8px 0; min-height: 44px; }
+      summary { cursor: pointer; font-weight: 500; color: var(--green); padding: 8px 0; min-height: 44px; }
+      .usage { margin: -4px 0 -10px; }
       .charts { display: grid; gap: 20px; padding-top: 8px; }
       .days { display: flex; align-items: flex-end; height: 96px; margin-top: 12px; border-bottom: 1px solid var(--line); }
       .day { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
@@ -113,6 +119,9 @@
       .bar { display: flex; align-items: center; gap: 8px; }
       .bar div { height: 12px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--green); }
       @media (min-width: 700px) {
+        #tools button { flex: none; }
+        #find { justify-content: flex-end; }
+        #find input { max-width: 260px; }
         .charts { grid-template-columns: 1fr 1fr; gap: 32px; }
         li > .usage { grid-column: 1 / -1; }
         li { grid-template-columns: 1fr 1.9fr 262px; align-items: center; padding: 16px 20px; }
@@ -139,39 +148,50 @@
 
       <section id="home" hidden>
         <header>
-          <h1>Open Envelopes - Households</h1>
+          <div>
+            <h1>Open Envelopes - Households</h1>
+            <div id="own" class="quiet"></div>
+          </div>
           <button class="plain" id="refresh">Refresh</button>
           <button class="plain" id="signOut">Sign out</button>
         </header>
         <p id="note" class="quiet" role="status">Looking at every household…</p>
+        <div id="tools">
+          <button id="inviting" aria-expanded="false" aria-controls="invite" hidden>Invite a household</button>
+          <button id="all" hidden>Update all</button>
+          <div id="find" hidden>
+            <input id="search" type="search" placeholder="Search" aria-label="Search the households" autocapitalize="none" autocomplete="off" />
+            <select id="sort" aria-label="Sort the households">
+              <option value="attention">Needs attention first</option>
+              <option value="name">Name</option>
+              <option value="opened">Last opened</option>
+            </select>
+          </div>
+        </div>
+        <form id="invite" hidden>
+          <label>
+            Its name
+            <input
+              name="name"
+              required
+              maxlength="30"
+              pattern="[a-z]([a-z0-9\-]*[a-z0-9])?"
+              title="Small letters, digits and dashes, starting with a letter"
+              placeholder="smith"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+            />
+          </label>
+          <p class="small quiet">
+            It becomes the web address and can't change later. Setting it up takes several minutes, and then you get a
+            link to send them.
+          </p>
+          <button class="main">Set it up</button>
+        </form>
         <div id="job" role="status"></div>
-        <button id="all" hidden>Update all</button>
         <ul id="households"></ul>
-        <details id="inviting">
-          <summary>Invite a household</summary>
-          <form id="invite">
-            <label>
-              Its name
-              <input
-                name="name"
-                required
-                maxlength="30"
-                pattern="[a-z]([a-z0-9\-]*[a-z0-9])?"
-                title="Small letters, digits and dashes, starting with a letter"
-                placeholder="smith"
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck="false"
-              />
-            </label>
-            <p class="small quiet">
-              It becomes the web address and can't change later. Setting it up takes several minutes, and then you get
-              a link to send them.
-            </p>
-            <button class="main">Set it up</button>
-          </form>
-        </details>
-        <div id="own" class="quiet"></div>
+        <p id="none" class="quiet" role="status"></p>
       </section>
     </main>
 
@@ -376,6 +396,22 @@
         );
       }
 
+      /**
+       * What needs you comes first: a problem, then an update. One that is being
+       * updated, or just was, stays in place, so how it went stays in sight.
+       */
+      function rank({ name, state, canUpdate, backupIsLate, problems }) {
+        if (problems.length || (state === "up" && backupIsLate)) return 0;
+        return canUpdate || state === "updating" || data.job?.household === name ? 1 : 2;
+      }
+
+      // The households come by name, and stay so among equals
+      const SORTS = {
+        attention: (a, b) => rank(a) - rank(b),
+        name: () => 0,
+        opened: (a, b) => (usage[b.name]?.lastVisit ?? 0) - (usage[a.name]?.lastVisit ?? 0),
+      };
+
       /** This page's own version, and its update */
       function ownText(own) {
         const update = () => {
@@ -383,8 +419,8 @@
             start("update-page", {});
         };
         return [
-          make("span", "", `This page: ${versionText(own)}`),
-          ...(own.canUpdate ? [actionButton("Update", "this page", update)] : []),
+          make("span", "", `This page: ${own.version ?? "unknown version"}`),
+          ...(own.canUpdate ? [actionButton(`Update to ${data.release}`, "this page", update)] : []),
         ];
       }
 
@@ -392,14 +428,25 @@
         const { households, own, job } = data;
         byId("signIn").hidden = true;
         byId("home").hidden = false;
-        byId("households").replaceChildren(...households.map(row));
+        const search = byId("search").value.trim().toLowerCase();
+        const shown = households.filter((each) => each.name.includes(search)).toSorted(SORTS[byId("sort").value]);
+        byId("households").replaceChildren(...shown.map(row));
+        byId("none").textContent = households.length && !shown.length ? `No household has “${search}” in its name.` : "";
         byId("note").textContent = households.length ? "" : "No households yet. Invite the first one from your computer.";
         byId("own").replaceChildren(...(own ? ownText(own) : []));
-        // A household's own job shows in its row
-        byId("job").replaceChildren(...(job && !job.household ? [jobText(job)] : []));
+        // A household's own job shows in its row, when that is there
+        const inRow = shown.some((each) => each.name === job?.household);
+        byId("job").replaceChildren(...(job && !inRow ? [jobText(job)] : []));
         byId("all").hidden = households.filter((each) => each.canUpdate).length < 2;
         byId("inviting").hidden = !households.length;
+        byId("find").hidden = households.length < 2;
         for (const button of [byId("all"), byId("invite").querySelector("button")]) button.disabled = job?.state === "running";
+      }
+
+      function showInvite(shown) {
+        byId("invite").hidden = !shown;
+        byId("inviting").setAttribute("aria-expanded", shown);
+        if (shown) byId("invite").elements.name.focus();
       }
 
       async function refresh() {
@@ -465,12 +512,19 @@
         if (confirm(`Update every household to ${data.release}? Each is backed up first, one at a time, and it stops at the first that fails.`))
           start("update-all", {});
       });
+      byId("search").addEventListener("input", show);
+      byId("sort").value = localStorage.getItem("sort") ?? "attention";
+      byId("sort").addEventListener("change", () => {
+        localStorage.setItem("sort", byId("sort").value);
+        show();
+      });
+      byId("inviting").addEventListener("click", () => showInvite(byId("invite").hidden));
       byId("invite").addEventListener("submit", async (event) => {
         event.preventDefault();
         const form = event.target;
         if (!(await start("invite", { name: form.elements.name.value }))) return;
         form.reset();
-        byId("inviting").open = false;
+        showInvite(false);
         byId("job").scrollIntoView({ block: "center" });
       });
 

@@ -581,7 +581,7 @@ Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
 selected**. **Updates** turns the check for new versions on or off (the
 server asks every hour; **Check now** asks at once) and, on an install that
-has them, automatic updates at night. There, or in the box the version in the top bar
+has them, automatic updates at night. There, or in the box the version in the sidebar
 opens when a new one is out, **Update now** installs it at once: the budget
 is unavailable for a few minutes, a backup is made first, and the page
 reloads by itself when it's done. After any update, a message at the bottom

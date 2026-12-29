@@ -33,15 +33,18 @@ Its buttons:
 | **Restore** | 3 | Pick a backup from the list, newest first, and type the household's name. Then the four steps of [Restore a household](../ops/when-something-breaks.md#restore-a-household) |
 | **Reset link** | 3 | Pick a person; shows their one-time link, with a reminder to call them first |
 
-Around the rows, in phase 2:
+Above the rows (moved there 2026-12-29, when the list grew):
 
 - **Invite a household:** its name, then the link to copy and send. No email:
   Kristian sends the link their own way (2026-12-28); the command still opens one. A
   half-finished invitation is finished by sending the same name again.
-- **Update** at the bottom, for the page itself (Kristian, 2026-12-28): Portainer
+- **Update to** in the top bar, for the page itself (Kristian, 2026-12-28): Portainer
   goes on by itself when it replaces the page that asked. Everyone is signed out.
 - **Update all:** the test household first, then the others one at a time. It
   stops at the first that fails.
+- **Search and sort** (Kristian, 2026-12-29), from two households on: what needs
+  attention first (a problem or a late backup, then an update), by name, or last
+  opened. The device keeps the sort.
 
 Only one job runs at a time. It runs on the server, so it goes on when a phone
 locks, and every device that has the page open sees how it goes.

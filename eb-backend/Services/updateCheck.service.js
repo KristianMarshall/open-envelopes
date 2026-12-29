@@ -1,4 +1,4 @@
-// Whether a newer version of the app has been published, for the top bar's
+// Whether a newer version of the app has been published, for the sidebar's
 // update notice (Routes/Updates.route.js). While the install's update check
 // is on (appSettings), it asks GitHub's container registry for the tags of
 // the published frontend image when the server starts and then every hour

@@ -54,7 +54,9 @@ function expectScreenshot(page, testInfo, name, options) {
 // on the screen.
 async function expectAria(locator, testInfo, name) {
   await expect(async () => {
-    expect(await locator.ariaSnapshot()).toMatchSnapshot([deviceOf(testInfo).name, `${name}-aria.yml`]);
+    // The sidebar's version changes with every release
+    const aria = (await locator.ariaSnapshot()).replace(/\bv\d+\.\d+\.\d+/, "v0.0.0");
+    expect(aria).toMatchSnapshot([deviceOf(testInfo).name, `${name}-aria.yml`]);
   }).toPass({ timeout: 5_000 });
 }
 

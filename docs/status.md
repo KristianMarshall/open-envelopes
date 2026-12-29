@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-29 (v2.57.28). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-29 (v2.57.30). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -8,15 +8,15 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Hosting households at home | `release` (2.57.18) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Registering from an invitation in a fresh test household, `kristian-test`, then restoring its backup from the copy elsewhere; only then the first family ([notes](ops/hosting-households.md)) |
+| Hosting households at home | `release` (2.57.28) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Registering from an invitation in a fresh test household, `kristian-test`, then restoring its backup from the copy elsewhere; only then the first family ([notes](ops/hosting-households.md)) |
 
-`master` (prod) is at 2.57.12 since 2026-12-28 and `release` at 2.57.18 since 2026-12-28; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12` and `release-2.57.13` mark the versions before, for going back.
+`master` (prod) is at 2.57.12 since 2026-12-28 and `release` at 2.57.28 since 2026-12-29; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12` and `release-2.57.13` mark the versions before, for going back.
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
 
 ## In progress
 
-- **The app's website** (its own private repository): phase 1, the public pages, is live at openenvelopes.ca, with the guide and pictures of 2.56.1. Privacy and Terms are marked drafts; before anything is sold they need a refund and cancellation policy and Kristian's review. Next are the later phases: a news list and accounts, the supporter licence, voting, hosted sign-up. [plan](plans/website.md)
+- **The app's website** (its own private repository): phase 1, the public pages, is live at openenvelopes.ca, with the guide of 2.57.5 (and 2.57.11's 30-day sign-in) and pictures of 2.57.23. Privacy and Terms are marked drafts; before anything is sold they need a refund and cancellation policy and Kristian's review. Next are the later phases: a news list and accounts, the supporter licence, voting, hosted sign-up. [plan](plans/website.md)
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 - **The app in the stores**: a small Expo app (`store-app/`, its own MIT licence) that opens a household's own address in a web view and signs in through the phone's browser. Kristian tried the Android app 0.2.0 on the Fold (22 Dec 2026) and it works; its site half is on prod. **Next:** what the store review needs (demo mode, the assistant's permission and report button, hiding prices, the web page for account deletion); when to start is not decided. [plan](plans/app-stores.md), [guide](code/store-app.md)
 
@@ -58,7 +58,9 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 2.57.28 | The logo inside the app takes the user's accent, in the top bar and the welcome. The app icon stays green, since an installed app can't change its icon with a setting | [user colours](code/user-colours.md) |
+| 2.57.30 | The logo inside the app takes the user's accent, in the top bar and the welcome. The app icon stays green, since an installed app can't change its icon with a setting | [user colours](code/user-colours.md) |
+| 2.57.29 | The version number is at the bottom of the sidebar instead of in the top bar, where narrow phones cut it off. On a phone the menu button gets the orange dot too when a new version is out | [self-hosting](code/self-hosting.md) |
+| 2.57.28 | The admin page for ten households: inviting, a search and a sort above the list, what needs attention first, and the page's own version and update in the top bar | [plan](plans/households-admin.md) |
 | 2.57.26 | Usage analytics on the hosted households: the admin page shows when each was last opened, how many of its people were active this week, page views per day and the pages they open. Counted in the household's own database for 90 days; self-hosted installs and prod count nothing | [usage](code/usage.md) |
 | 2.57.24 | The user guide's pictures and 147 e2e screenshots re-recorded with the new logo, six of them (the getting-started checklist) also with the "Meet the assistant" step of 2.57.16 | [agent guide](../AGENTS.md) |
 | 2.57.19 | The admin page updates the hosted households, each after a backup, and invites new ones with a link to copy. `households.mjs` does the same from the computer, now without Docker, and a household's settings are only in its Portainer stack | [hosting households](ops/hosting-households.md#the-admin-page) |
