@@ -16,6 +16,7 @@ import {
   teal,
 } from "@mui/material/colors";
 import { HEX_COLOUR, readableAccent } from "./accentColour";
+import { ICON_COLOURS, tintedLogo } from "./logoColours";
 
 // The top bar's height from 600px wide, where panels dock beside the page
 const DOCKED_TOP = 64;
@@ -130,18 +131,21 @@ function validChoices(choices = {}) {
  *
  * Light and dark schemes: Material UI follows the device's setting until the
  * user picks one (Settings > Display or the account menu), and keeps that
- * choice in localStorage. Two palette colours are our own:
+ * choice in localStorage. Three palette entries are our own:
  * - `background.sidebar`, the panels docked beside the page: a shade off the
  *   page's colour so they don't blend into it (a light cool grey on white; a
  *   step lighter than the dark page's #121212, as Material UI's raised
  *   surfaces are), or with "tinted" a faint wash of the accent.
  * - `topBar`, the top bar: the accent in the light scheme; grey in the dark
  *   one, or with "accent" the accent's light-scheme shade.
+ * - `logo`, the colours of the logo inside the app (Components/AppLogo): shades
+ *   of the accent, the app icon's own green for the default one.
  */
 export function makeAppTheme(choices) {
   const { accent, panels, darkTopBar } = validChoices(choices);
   const primary = accentColours(accent);
   const tinted = panels === "tinted";
+  const logo = accent === DEFAULT_CHOICES.accent ? ICON_COLOURS : tintedLogo(primary.light.main);
   const darkBar = darkTopBar === "accent" ? primary.light.main : grey[900];
 
   return createTheme({
@@ -151,6 +155,7 @@ export function makeAppTheme(choices) {
           primary: primary.light,
           background: { sidebar: tinted ? lighten(primary.light.main, 0.94) : "#f5f6f8" },
           topBar: { main: primary.light.main, contrastText: textOn(primary.light.main) },
+          logo,
         },
       },
       dark: {
@@ -158,6 +163,7 @@ export function makeAppTheme(choices) {
           primary: primary.dark,
           background: { sidebar: tinted ? darken(primary.dark.main, 0.82) : "#1e1e1e" },
           topBar: { main: darkBar, contrastText: textOn(darkBar) },
+          logo,
         },
       },
     },

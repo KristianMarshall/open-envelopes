@@ -20,6 +20,7 @@ import { StateContext } from "../../Context";
 import packageInfo from "../../../package.json";
 import { routeIds, routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
+import AppLogo from "../AppLogo/AppLogo";
 import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
@@ -82,14 +83,13 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             </Badge>
           </IconButton>
 
-          {/* The app icon's pale envelope on the dark scheme's bar. On the light
+          {/* The pale envelope alone on the dark scheme's bar. On the light
               scheme's bar, the accent at 75%, it was too pale to stand out, so
-              there it is the whole icon, with its dark green background */}
-          <img
-            src={theme.palette.mode === "dark" ? "/logo-192x192.png" : "/icon-green-192x192.png"}
-            alt="logo"
-            width="36"
-            height="36"
+              there it has its dark background, as the app icon does */}
+          <AppLogo
+            size={36}
+            background={theme.palette.mode !== "dark"}
+            label="logo"
             style={{
               // Longhands only: mixing `margin` with `marginBottom` makes React
               // log an error when the breakpoint changes on a re-render
