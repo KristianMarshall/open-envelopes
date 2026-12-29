@@ -23,6 +23,8 @@ A row per household:
 - **Usage** (Kristian, 2026-12-29): when it was last opened, how many of its people
   were active this week, and under **Activity** the last 30 days' page views and
   pages ([how it works](../code/usage.md)).
+- **The assistant's cost** (Kristian, 2026-12-29): about what it cost on Kristian's
+  key this month and last, per household and for all of them together.
 
 Its buttons:
 
@@ -111,7 +113,8 @@ Hosting it on the server brought these back, and the last two were open before:
 
 ## Not in it
 
-- Anything in a budget. It never reads one: the usage is page names and counts.
+- Anything in a budget. It never reads one: the usage is page names and counts,
+  and the assistant's tokens, never its messages.
 - Removing a household, SWAG, the copy elsewhere, prod and dev.
 - The `rollback` command and updates that run by themselves: a plan of their own
   ([status](../status.md)). They can use this one's "back up, then update".
