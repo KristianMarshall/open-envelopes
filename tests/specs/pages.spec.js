@@ -770,6 +770,23 @@ test.describe("when a page's code fails to load", { tag: "@layout" }, () => {
     });
 });
 
+// Usage analytics (docs/code/usage.md), on in the e2e backend
+test("opening a page counts it, by its name only", { tag: "@layout" }, async ({ page }) => {
+  const visits = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/usage")) visits.push(request.postDataJSON());
+  });
+  await page.goto("/transactions");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.goto("/settings/accounts?account=Rent");
+  // The dev server runs each effect twice (StrictMode), so each may show twice
+  const different = () => [...new Set(visits.map((visit) => JSON.stringify(visit)))].map((visit) => JSON.parse(visit));
+  await expect.poll(different).toEqual([
+    { page: "Transactions", today: "2022-12-20" },
+    { page: "Settings > Accounts", today: "2022-12-20" },
+  ]);
+});
+
 // "Can't reach the server" (docs/features/server-unreachable.md): requests that
 // get no answer, or a proxy's page, instead of the backend's. Chromium logs
 // each failed request, and the stream's, as a console error.

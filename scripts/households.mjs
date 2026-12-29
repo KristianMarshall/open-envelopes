@@ -31,6 +31,8 @@ const TIMEOUT_MINUTES = 30;
 export const DEPLOYING = 3;
 export const FAILED = 4;
 const DATABASE_STACK = "households-db";
+// How far back the admin page shows the usage
+const USAGE_DAYS = 30;
 // Only a household's stack has it, so it tells them from prod's and dev's
 const HOUSEHOLD_FILE = "docker-compose-household.yml";
 
@@ -185,6 +187,50 @@ async function sql(settings, databaseStack, statements) {
 async function holdsBudget(settings, databaseStack, { MYSQL_DATABASE: database }) {
   const query = `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${database}';`;
   return (await sql(settings, databaseStack, query)) !== "0";
+}
+
+/** What the admin page shows of one household's page visits (docs/code/usage.md), a JSON row each */
+const usageQuery = (name, database) => {
+  const lately = `FROM \`${database}\`.pageVisit WHERE visitDate > CURDATE() - INTERVAL ${USAGE_DAYS} DAY`;
+  return `
+    SELECT JSON_OBJECT('name', '${name}', 'people', (SELECT COUNT(*) FROM \`${database}\`.user),
+      'lastVisit', (SELECT UNIX_TIMESTAMP(MAX(lastVisitAt)) FROM \`${database}\`.pageVisit),
+      'activeThisWeek', COUNT(DISTINCT IF(visitDate > CURDATE() - INTERVAL 7 DAY, userID, NULL))) ${lately};
+    SELECT JSON_OBJECT('name', '${name}', 'date', visitDate, 'visits', SUM(visits), 'people', COUNT(DISTINCT userID))
+      ${lately} GROUP BY visitDate ORDER BY visitDate;
+    SELECT JSON_OBJECT('name', '${name}', 'page', page, 'visits', SUM(visits), 'people', COUNT(DISTINCT userID))
+      ${lately} GROUP BY page ORDER BY SUM(visits) DESC, page;`;
+};
+
+/**
+ * How the households use the app, by name: { people, activeThisWeek, lastVisit
+ * (in seconds, null for never), days: [{ date, visits, people }], pages:
+ * [{ page, visits, people }] }. One whose version doesn't count yet is left out.
+ */
+export async function readUsage(settings) {
+  const stacks = await portainer(settings, "GET", "/stacks");
+  const databaseStack = stacks.find((each) => each.Name === DATABASE_STACK);
+  const households = (await findHouseholds(settings)).map(({ name, stack }) => [name, variablesOf(stack).MYSQL_DATABASE]);
+  if (!databaseStack || !households.length) return {};
+
+  const tables = await sql(
+    settings,
+    databaseStack,
+    "SELECT table_schema FROM information_schema.tables WHERE table_name = 'pageVisit';",
+  );
+  const counting = new Set(tables.split(/\s+/));
+  const queries = households.filter(([, database]) => counting.has(database)).map((each) => usageQuery(...each));
+  if (!queries.length) return {};
+
+  const usage = {};
+  for (const line of (await sql(settings, databaseStack, queries.join(""))).split(/\r?\n/)) {
+    const { name, ...row } = JSON.parse(line);
+    // A household's own row comes before its days and pages
+    if (row.date) usage[name].days.push(row);
+    else if (row.page) usage[name].pages.push(row);
+    else usage[name] = { ...row, days: [], pages: [] };
+  }
+  return usage;
 }
 
 /** Makes the household's database and its user, or finishes one that was left without tables */
