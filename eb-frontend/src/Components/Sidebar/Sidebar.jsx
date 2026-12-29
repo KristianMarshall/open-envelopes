@@ -11,6 +11,7 @@ import { useRouteLoaderData } from "react-router";
 import { routeIds, sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
 import SidebarItem from "./SidebarItem";
+import UpdateNotice from "./UpdateNotice";
 import useFeedback from "../Feedback/useFeedback";
 import { isSampleBudget } from "../../SampleBudget/sampleMode";
 import { useTourActive } from "../GettingStarted/tour";
@@ -133,6 +134,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
               />
             ))}
         </List>
+        <UpdateNotice wide={isSmall || sidebarOpen} />
       </Drawer>
       {/* Beside the drawer, which a phone closes */}
       {feedbackDialog}

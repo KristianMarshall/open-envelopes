@@ -26,6 +26,7 @@ import { STREAM_DOWN_NOTICE_AFTER, reconnectDelay } from "../utils/unreachable";
 import StreamDownNotice from "../Components/ServerUnreachable/StreamDownNotice";
 import { tabId } from "../utils/tabId";
 import useGridDensity from "../Hooks/useGridDensity";
+import useReportTimeZone from "../Hooks/useReportTimeZone";
 import AssistantHost from "../Assistant/AssistantHost";
 import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
 import GettingStartedFab from "../Components/GettingStarted/GettingStartedFab";
@@ -56,7 +57,8 @@ export default function MainLayout() {
   const mainRef = useRef(null);
   useEffect(() => observePageWidth(mainRef.current), []);
 
-  const { user, userError, assistantEnabled } = useLoaderData();
+  const { user, userError, assistantEnabled, updates } = useLoaderData();
+  useReportTimeZone(updates);
   // A route with `handle: { fullWidth: true }` (Settings, whose list of
   // sections belongs beside the sidebar) isn't held to xl and centered
   const fullWidth = useMatches().some((match) => match.handle?.fullWidth);
