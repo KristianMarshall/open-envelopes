@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-29 (v2.57.24). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-29 (v2.57.26). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -58,6 +58,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.26 | Usage analytics on the hosted households: the admin page shows when each was last opened, how many of its people were active this week, page views per day and the pages they open. Counted in the household's own database for 90 days; self-hosted installs and prod count nothing | [usage](code/usage.md) |
 | 2.57.24 | The user guide's pictures and 147 e2e screenshots re-recorded with the new logo, six of them (the getting-started checklist) also with the "Meet the assistant" step of 2.57.16 | [agent guide](../AGENTS.md) |
 | 2.57.19 | The admin page updates the hosted households, each after a backup, and invites new ones with a link to copy. `households.mjs` does the same from the computer, now without Docker, and a household's settings are only in its Portainer stack | [hosting households](ops/hosting-households.md#the-admin-page) |
 | 2.57.17 | An admin page for the hosted households, on the home network only: each one's state, version and newest backup, and Back up now | [hosting households](ops/hosting-households.md#the-admin-page) |

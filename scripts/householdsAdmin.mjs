@@ -1,7 +1,7 @@
 // The hosted households' admin page (docs/plans/households-admin.md), as its
 // own Portainer stack (docker-compose-households-admin.yml): every household's
-// state, version and newest backup, and buttons to back one up, update them,
-// invite a new one and update the page itself.
+// state, version, newest backup and usage, and buttons to back one up, update
+// them, invite a new one and update the page itself.
 //
 // What a button does is in scripts/households.mjs, which the command line uses
 // too. The households are the stacks made with docker-compose-household.yml, so
@@ -27,6 +27,7 @@ import {
   FAILED,
   findHouseholds,
   portainer,
+  readUsage,
   redeployStack,
   setUpHousehold,
   sharedSettings,
@@ -289,6 +290,8 @@ export function makeServer(settings) {
       return {};
     },
     "GET /api/households": async () => ({ ...(await lookAtAll(settings)), job: jobs.current() }),
+    // Apart from the list, which doesn't wait for it
+    "GET /api/usage": async () => ({ usage: await readUsage(settings) }),
     // For following a job, without asking Portainer each time
     "GET /api/job": async () => ({ job: jobs.current() }),
     "POST /api/backup": async (req) => {

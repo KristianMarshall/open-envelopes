@@ -31,6 +31,7 @@ import AppUpdateSnackbar from "../Components/AppUpdateSnackbar";
 import GettingStartedFab from "../Components/GettingStarted/GettingStartedFab";
 import TourStyles from "../Components/GettingStarted/TourStyles";
 import DeviceCopiesCheck from "../Backups/DeviceCopiesCheck";
+import usePageVisits from "../Hooks/usePageVisits";
 import { observePageWidth } from "../Hooks/usePageMediaQuery";
 import { clear as clearUndo, dropStale } from "../Undo/undoStack";
 import { checkForNewVersion } from "../serviceWorker";
@@ -114,6 +115,7 @@ export default function MainLayout() {
   // so logging out closes the stream and signing in opens one for the new
   // session.
   const signedIn = !userError && !loginOpen;
+  usePageVisits(signedIn);
   // The undo history belongs to the session: signing out empties it
   useEffect(() => {
     if (!signedIn) clearUndo();

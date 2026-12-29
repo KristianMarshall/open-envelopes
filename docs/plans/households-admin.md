@@ -20,6 +20,9 @@ A row per household:
 - **State:** up, down, updating, not signed up yet, or budget deleted.
 - **Version:** the one it runs, and the one on `release` when that is newer.
 - **Newest backup:** its age, in red when over 26 hours, like the down alert.
+- **Usage** (Kristian, 2026-12-29): when it was last opened, how many of its people
+  were active this week, and under **Activity** the last 30 days' page views and
+  pages ([how it works](../code/usage.md)).
 
 Its buttons:
 
@@ -105,7 +108,7 @@ Hosting it on the server brought these back, and the last two were open before:
 
 ## Not in it
 
-- Anything in a budget. It never reads one.
+- Anything in a budget. It never reads one: the usage is page names and counts.
 - Removing a household, SWAG, the copy elsewhere, prod and dev.
 - The `rollback` command and updates that run by themselves: a plan of their own
   ([status](../status.md)). They can use this one's "back up, then update".
