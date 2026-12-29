@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-29 (v2.57.30). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-29 (v2.57.32). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -58,7 +58,8 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 2.57.30 | The logo inside the app takes the user's accent, in the top bar and the welcome. The app icon stays green, since an installed app can't change its icon with a setting | [user colours](code/user-colours.md) |
+| 2.57.32 | The logo inside the app takes the user's accent, in the top bar and the welcome. The app icon stays green, since an installed app can't change its icon with a setting | [user colours](code/user-colours.md) |
+| 2.57.31 | An update from the admin page waits while someone is using the household, at most 30 minutes, with **Update anyway** and **Cancel** | [plan](plans/households-admin.md) |
 | 2.57.29 | The version number is at the bottom of the sidebar instead of in the top bar, where narrow phones cut it off. On a phone the menu button gets the orange dot too when a new version is out | [self-hosting](code/self-hosting.md) |
 | 2.57.28 | The admin page for ten households: inviting, a search and a sort above the list, what needs attention first, and the page's own version and update in the top bar | [plan](plans/households-admin.md) |
 | 2.57.26 | Usage analytics on the hosted households: the admin page shows when each was last opened, how many of its people were active this week, page views per day and the pages they open. Counted in the household's own database for 90 days; self-hosted installs and prod count nothing | [usage](code/usage.md) |

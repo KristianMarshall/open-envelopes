@@ -268,10 +268,18 @@
       }
 
       /** How the job goes, or went */
-      function jobText({ title, state, steps, message, setupLink }) {
+      function jobText({ title, state, steps, waiting, message, setupLink }) {
         const running = state === "running";
         const lines = steps.map((step) => make("p", "small quiet", step));
         const box = make("div", "job", make("strong", "", running ? `${title}…` : title), ...lines);
+        if (waiting && running) {
+          const end = (label, what) => {
+            const button = make("button", "", label);
+            button.addEventListener("click", () => start("end-wait", { what }));
+            return button;
+          };
+          box.append(make("div", "actions", end("Update anyway", "now"), end("Cancel", "cancel")));
+        }
         if (message) box.append(make("p", `small ${state === "failed" ? "error" : "up"}`, message));
         if (setupLink) {
           const copy = make("button", "main", "Copy the link");
@@ -385,7 +393,7 @@
             "actions",
             canUpdate &&
               actionButton("Update", name, () => {
-                if (confirm(`Update ${name} to ${data.release}? It's backed up first, then it's down for a moment.`))
+                if (confirm(`Update ${name} to ${data.release}? It's backed up first, then it's down for a moment. If someone is using it, that waits until they've been quiet for 5 minutes.`))
                   start("update", { name });
               }),
             actionButton("Back up now", name, () => start("backup", { name })),
@@ -509,7 +517,7 @@
       }
 
       byId("all").addEventListener("click", () => {
-        if (confirm(`Update every household to ${data.release}? Each is backed up first, one at a time, and it stops at the first that fails.`))
+        if (confirm(`Update every household to ${data.release}? Each is backed up first, one at a time, and it stops at the first that fails. One that someone is using waits until they've been quiet for 5 minutes.`))
           start("update-all", {});
       });
       byId("search").addEventListener("input", show);

@@ -325,7 +325,8 @@ Keep the key like a password: delete both files once it is in
 4. On the [admin page](#the-admin-page), **Update** your own household and look at
    it, then **Update all**. Each is backed up first (`before-update` in the
    backup's name, kept for 90 days). It goes one household at a time and stops at
-   the first whose backup or update fails.
+   the first whose backup or update fails. One that someone is using waits until
+   they've been quiet for 5 minutes, at most 30; **Update anyway** skips that.
 
 The same from the computer, which also gives the households the shared settings
 now in `server.env` (the page leaves those as they are):

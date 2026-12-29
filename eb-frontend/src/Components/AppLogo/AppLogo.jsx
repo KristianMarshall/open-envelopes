@@ -21,7 +21,8 @@ export default function AppLogo({ size, background = false, label, style }) {
       // The envelope is 200 wide. The background leaves room around it and has
       // it a little above the middle: its pointed flap makes it look low there
       viewBox={background ? "-36 -30 272 272" : "-8 -14 216 216"}
-      style={style}
+      // A flex row that is full (the top bar on a phone) would shrink it
+      style={{ flexShrink: 0, ...style }}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {background && <rect x="-36" y="-30" width="272" height="272" rx="55" fill={colours.dark} />}
