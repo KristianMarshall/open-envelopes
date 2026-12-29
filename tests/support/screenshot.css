@@ -13,7 +13,7 @@ header .MuiTypography-h6 {
 }
 
 /*
- * The app's version at the bottom of the sidebar changes with every release.
+ * The app's version in the sidebar changes with every release.
  * Left out rather than hidden, so the screenshots keep the layout they were
  * recorded with; responsive-layout.spec.js checks where it is.
  */
