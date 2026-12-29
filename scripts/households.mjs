@@ -275,6 +275,25 @@ export async function readUsage(settings) {
   return usage;
 }
 
+// What an open app, this script and the admin page ask without anyone doing something
+const NOT_USE = ["/api/events", "/api/register/open", "/api/health"];
+
+/**
+ * Whether someone did something in a household since a time (in ms): opened a
+ * page or saved a change. An app that is only left open asks the server
+ * nothing, so the requests in its web server's log tell.
+ */
+export async function wasUsed(settings, { stack }, since) {
+  const container = `${stack.Name}-frontend-1`;
+  const log = await portainerText(
+    settings,
+    "GET",
+    `/endpoints/${stack.EndpointId}/docker/containers/${container}/logs?stdout=1&since=${Math.floor(since / 1000)}`,
+  );
+  // nginx's lines have "GET /api/user?id=1 HTTP/1.1" in them
+  return [...log.matchAll(/"[A-Z]+ (\/api\/[^ ?"]*)/g)].some(([, path]) => !NOT_USE.includes(path));
+}
+
 /** Makes the household's database and its user, or finishes one that was left without tables */
 async function makeDatabase(settings, databaseStack, variables) {
   const { MYSQL_DATABASE: database, MYSQL_PASSWORD: password } = variables;
