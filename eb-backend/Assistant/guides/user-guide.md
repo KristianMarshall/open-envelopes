@@ -569,7 +569,8 @@ has their own: an **Accent** (green to start with; pick a
 swatch, or mix **Your own colour** with the **Hue** and **Depth** sliders; a
 colour too light to read is adjusted a little), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
-accent). The app changes as you choose; **Reset colours** puts back the
+accent). The app changes as you choose, and so does the logo inside it (the
+icon on your home screen or desktop stays green); **Reset colours** puts back the
 green. Money stays green and red whatever you choose. **Open the sample
 budget** goes back to the made-up household from the welcome's look around;
 your own budget stays as it is. Tables and charts remember what you changed (a column's
