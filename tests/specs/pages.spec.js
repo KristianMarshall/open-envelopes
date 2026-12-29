@@ -1861,6 +1861,36 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(checklist(page)).toBeVisible();
     });
 
+    test("the Got Paid tour with nothing to move says so and has Next", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, ...WITH_ENVELOPES, budgetedEnvelopes: 3, hasPay: true });
+      await page.route("**/api/envelope-transfer/autoTransfer*", (route) => route.fulfill({ json: [] }));
+      await page.goto("/envelope-transfer");
+      await openChecklist(page);
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      const gotPaid = stop(page, "Got Paid");
+      await expect(gotPaid).toContainText("nothing to move right now");
+      await expect(gotPaid).toContainText("Done ✓");
+      await expect(gotPaid.getByRole("button", { name: "Skip this bit" })).toBeHidden();
+      await gotPaid.getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "Envelopes filled 🎉")).toContainText("3 of 4");
+    });
+
+    test("the Got Paid tour before any envelope has an amount leads to the envelopes tour", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true, hasEnvelopes: true, budgetedEnvelopes: 0 });
+      await page.goto("/envelope-transfer");
+      await openChecklist(page);
+      await checklist(page).getByRole("tab", { name: "Fill your envelopes" }).click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      const amounts = stop(page, "Amounts first");
+      await expect(amounts).toContainText("2 of 2");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "got-paid");
+      await amounts.getByRole("button", { name: "Give them amounts" }).click();
+      // The envelopes tour, from the way to its page
+      await expect(stop(page, "Settings")).toContainText("Your turn");
+      await expect(stop(page, "Settings")).toContainText("1 of 7");
+    });
+
     test("the transactions tour waits for your first transaction", async ({ page }) => {
       await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, ...WITH_ENVELOPES, hasPay: true, hasGotPaid: true });
       await page.goto("/transactions");
