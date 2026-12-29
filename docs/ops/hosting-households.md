@@ -253,7 +253,7 @@ it is for the home network only. Once:
    **403 Forbidden**. If it shows the page, stop the stack until the `allow` lines
    are right.
 
-To update the page: **Update** at its bottom. It's away for a moment, opens again
+To update the page: **Update to** in its top bar, there when it has an update. It's away for a moment, opens again
 by itself, and you sign in again. The households don't notice. If it doesn't come
 back, look at its stack in Portainer: **Pull and redeploy** there does the same.
 
