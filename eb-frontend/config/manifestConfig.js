@@ -1,6 +1,6 @@
-// The icons in public/ and in store-app/assets/, and the logo inside the app
-// (public/logo-192x192.png), are made from src/Assets/logoGreen.png, the envelope on
-// its own. It comes from the website repository's design/logo-colours.py, which
+// The icons in public/ and in store-app/assets/ are made from src/Assets/logoGreen.png,
+// the envelope on its own. The logo inside the app is Components/AppLogo, the same
+// drawing in the user's accent. The picture comes from the website repository's design/logo-colours.py, which
 // recolours the original moneyEnvelope.png. An icon's background is #2A5240, the colour
 // of the bill's print, and the envelope sits a little above its middle: the pointed
 // flap makes it look low otherwise.

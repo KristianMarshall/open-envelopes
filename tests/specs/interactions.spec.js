@@ -9283,6 +9283,8 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   expect((await save).ok()).toBe(true);
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
+  // The logo's background, a darker teal
+  await expect(page.getByRole("img", { name: "logo" }).locator("rect")).toHaveAttribute("fill", "rgb(0, 66, 58)");
 
   // Picking an accent also tinted the panels (this user never chose them)
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
