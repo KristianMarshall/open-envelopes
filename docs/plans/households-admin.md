@@ -57,7 +57,8 @@ Above the rows (moved there 2026-12-29, when the list grew):
   opened. The device keeps the sort.
 
 Only one job runs at a time. It runs on the server, so it goes on when a phone
-locks, and every device that has the page open sees how it goes.
+locks, and every device that has the page open sees how it goes: its latest line,
+or all of them with **Show all** (Kristian, 2026-12-29).
 
 ## How it works
 
