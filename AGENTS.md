@@ -265,7 +265,7 @@ to pick that up in a new session.
   tests and the API tests (`tests.yml`) and then calls Portainer's webhook, so
   a failing test stops the deploy; Portainer then rebuilds the stack, which takes a few minutes. An
   instant 502 from the webhook means Portainer itself is down: ask the user
-  to start it. The new version shows in the top bar of the dev site.
+  to start it. The new version shows in the sidebar of the dev site.
 
 ## Area guides
 
@@ -514,12 +514,12 @@ tests/
 - `VITE_MUI_LICENSE_KEY` is not overridden, and the tests pass with or without a key.
 - Without a license key, Premium logs the "MUI X: Missing license key" message with `console.error` and draws a watermark. `support/test.js` reports that one message as a warning (any other license problem still fails) and hides the watermark with an injected style (it has only inline styles, so it is matched by them), so ARIA snapshots and screenshots do not depend on the key. It also sets `__MUI_X_TELEMETRY_DISABLED__` so the development build does not post to x-telemetry.mui.com.
 - With `checkboxSelection` a row's accessible name starts with "Select row" and its first `gridcell` is the checkbox (data cells start at `nth(1)`); in a row being edited `getByRole("checkbox")` also matches boolean cells, so name the one you mean. The `row()` helpers in `interactions.spec.js` and `pages.spec.js` allow the prefix.
-- Screenshots are per platform (`-linux.png`) with a 20-pixel tolerance; ARIA snapshots are platform-independent. `support/screenshot.css` hides the app title (it differs between dev and production builds). Review the diffs in the report before running `yarn test:update`; a small icon change is only a few hundred pixels.
+- Screenshots are per platform (`-linux.png`) with a 20-pixel tolerance; ARIA snapshots are platform-independent. `support/screenshot.css` hides the app title (it differs between dev and production builds) and leaves out the sidebar's version (it changes with every release). Review the diffs in the report before running `yarn test:update`; a small icon change is only a few hundred pixels.
 
 ### Code Quality
 
 - Run `yarn lint` before committing (both frontend and backend)
-- Bump the app version before every push to `dev`, in the last commit of the push: `version` in `eb-frontend/package.json` (the Topbar shows it as `v…`). Use a patch bump (0.0.1) for anything that is not a big feature (fixes, internal changes, dependency bumps, docs, small additions), minor for big features, major for big reworks. The backend's `version` is unused; leave it
+- Bump the app version before every push to `dev`, in the last commit of the push: `version` in `eb-frontend/package.json` (the sidebar shows it as `v…`). Use a patch bump (0.0.1) for anything that is not a big feature (fixes, internal changes, dependency bumps, docs, small additions), minor for big features, major for big reworks. The backend's `version` is unused; leave it
 - **Tests on GitHub:** `.github/workflows/tests.yml` runs lint and the unit tests of both packages and the API tests, on every pull request and push to `release`, and first in `deploy.yml` and `images.yml`, which stop when it fails. It uses GitHub's own runners, never the self-hosted one, and leaves out the page tests, so still run those here before a push
 - Every push to `dev` redeploys the dev site and every push to `master` the prod site: `.github/workflows/deploy.yml` POSTs to that branch's Portainer stack webhook (repo secrets `PORTAINER_WEBHOOK_URL` for dev and `PORTAINER_MASTER_WEBHOOK_URL` for master, both `https://portainer.ourhippocampus.ca/api/stacks/webhooks/<uuid>`; `DEPLOY_TOKEN`, if set, is sent as SWAG's `X-Deploy-Token` header). It runs on the self-hosted runner on TrueNAS (`docker-compose-runner.yml`, labels `self-hosted, truenas`), because the router's banIP allowlist blocks GitHub's own runners; setup and reasons in `docs/ops/deploy-runner.md`. It can also be run by hand from the Actions tab
 - No linting warnings allowed

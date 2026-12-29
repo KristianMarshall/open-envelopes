@@ -1,4 +1,4 @@
-// The top bar's update notice (Components/Topbar/UpdateNotice.jsx) and the
+// The sidebar's update notice (Components/Sidebar/UpdateNotice.jsx) and the
 // "Updates and backups" section of Settings > Display. GET answers
 // { enabled, latest, timeZone, autoUpdate, backup }: the daily check's switch
 // and the newest published version (null when unknown or the check is off;
