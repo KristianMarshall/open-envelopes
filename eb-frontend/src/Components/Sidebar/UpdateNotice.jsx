@@ -1,4 +1,4 @@
-// The app's version at the bottom of the sidebar. When a newer one has been
+// The app's version in the sidebar, above Send feedback. When a newer one is
 // published (the main loader's updates.latest, from GET /api/updates) it gets
 // an orange dot: hovering names the new version and clicking says how to
 // update, or, where the updater runs, offers Update now
@@ -18,7 +18,7 @@ const UPDATE_STEPS_URL = "https://github.com/KristianMarshall/open-envelopes#upd
 /**
  * @param {Object} props
  * @param {boolean} props.wide - The names show beside the icons; otherwise only
- *   the icons do, and the version is centred under them
+ *   the icons do, and the version is centred over them
  */
 export default function UpdateNotice({ wide }) {
   const { updates } = useRouteLoaderData(routeIds.main) ?? {};
@@ -31,8 +31,8 @@ export default function UpdateNotice({ wide }) {
       v{current}
     </Typography>
   );
-  // In line with the icons above it (SidebarItem.jsx)
-  const lineSx = { flexShrink: 0, pb: 1, px: wide ? 2.5 : 0, textAlign: wide ? "left" : "center" };
+  // In line with the icons below it (SidebarItem.jsx)
+  const lineSx = { px: wide ? 2.5 : 0, textAlign: wide ? "left" : "center" };
 
   // tests/support/screenshot.css leaves the line out of screenshots
   if (!isNewerVersion(latestVersion, current))

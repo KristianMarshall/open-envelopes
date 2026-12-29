@@ -1,4 +1,5 @@
 import {
+  Box,
   useMediaQuery,
   useTheme,
   List,
@@ -108,33 +109,35 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
             ))}
         </List>
         {/* At the bottom of the sidebar */}
-        <List sx={{ marginTop: "auto" }}>
-          {/* The sample budget reaches no server */}
-          {!isSampleBudget && (
-            <SidebarItem
-              name="Send feedback"
-              icon={<Feedback />}
-              sidebarOpen={sidebarOpen}
-              isSmall={isSmall}
-              onClick={() => {
-                if (isSmall) setSidebarOpen(false);
-                openFeedback();
-              }}
-            />
-          )}
-          {sidebarRoutes
-            .filter((sidebarRoute) => sidebarRoute.location === "bottom")
-            .map((sidebarRoute) => (
-              <SidebarLink
-                sidebarRoute={sidebarRoute}
-                key={sidebarRoute.path}
-                isSmall={isSmall}
-                setSidebarOpen={setSidebarOpen}
+        <Box sx={{ marginTop: "auto" }}>
+          <UpdateNotice wide={isSmall || sidebarOpen} />
+          <List>
+            {/* The sample budget reaches no server */}
+            {!isSampleBudget && (
+              <SidebarItem
+                name="Send feedback"
+                icon={<Feedback />}
                 sidebarOpen={sidebarOpen}
+                isSmall={isSmall}
+                onClick={() => {
+                  if (isSmall) setSidebarOpen(false);
+                  openFeedback();
+                }}
               />
-            ))}
-        </List>
-        <UpdateNotice wide={isSmall || sidebarOpen} />
+            )}
+            {sidebarRoutes
+              .filter((sidebarRoute) => sidebarRoute.location === "bottom")
+              .map((sidebarRoute) => (
+                <SidebarLink
+                  sidebarRoute={sidebarRoute}
+                  key={sidebarRoute.path}
+                  isSmall={isSmall}
+                  setSidebarOpen={setSidebarOpen}
+                  sidebarOpen={sidebarOpen}
+                />
+              ))}
+          </List>
+        </Box>
       </Drawer>
       {/* Beside the drawer, which a phone closes */}
       {feedbackDialog}
