@@ -310,7 +310,7 @@ test.describe("top bar and toolbars", () => {
     await expect(page.getByRole("banner").getByRole("img", { name: "logo" })).toBeVisible();
   });
 
-  test("the version is at the bottom of the sidebar, whole", { tag: "@layout" }, async ({ page }, testInfo) => {
+  test("the version is in the sidebar above Send feedback, whole", { tag: "@layout" }, async ({ page }, testInfo) => {
     const device = deviceOf(testInfo);
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
     const version = page.getByText(/^v\d+\.\d+\.\d+$/);
@@ -327,9 +327,10 @@ test.describe("top bar and toolbars", () => {
       const [text, paper] = [await settledBox(version), await settledBox(sidebar)];
       expect(text.x, "starts inside the sidebar").toBeGreaterThanOrEqual(paper.x);
       expect(text.x + text.width, "ends inside the sidebar").toBeLessThanOrEqual(paper.x + paper.width);
-      expect(text.y + text.height, "above the window's bottom edge").toBeLessThanOrEqual(device.height);
-      const settings = await sidebar.getByRole("link", { name: "Settings", exact: true }).boundingBox();
-      expect(text.y, "below Settings").toBeGreaterThanOrEqual(settings.y + settings.height);
+      const lastPage = await sidebar.getByRole("link", { name: "Account Reports" }).boundingBox();
+      expect(text.y, "below the pages").toBeGreaterThanOrEqual(lastPage.y + lastPage.height);
+      const feedback = await sidebar.getByRole("button", { name: "Send feedback" }).boundingBox();
+      expect(text.y + text.height, "above Send feedback").toBeLessThanOrEqual(feedback.y);
     };
     await expectWhole();
     if (device.width < 600) {

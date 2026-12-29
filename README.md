@@ -235,8 +235,8 @@ the app.
 
 ### Updating
 
-When a newer version is out, the version number at the bottom of the
-sidebar (for example **v2.28.0**) gets an orange dot. Click it to see which
+When a newer version is out, the version number in the sidebar
+(for example **v2.28.0**) gets an orange dot. Click it to see which
 version is new. On a phone the menu button gets the dot too: open the menu
 to find the version.
 
