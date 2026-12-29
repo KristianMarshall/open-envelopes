@@ -9,7 +9,7 @@ import { Alert, Box, Button, FormControlLabel, Stack, Switch, Typography } from 
 import { useState } from "react";
 import { useRevalidator, useRouteLoaderData } from "react-router";
 import packageInfo from "../../../package.json";
-import InstallUpdateDialog from "../../Components/Topbar/InstallUpdateDialog";
+import InstallUpdateDialog from "../../Components/Sidebar/InstallUpdateDialog";
 import { routeIds } from "../../Routes/routes";
 import { fetchWrapper } from "../../utils/api";
 import { isNewerVersion } from "../../utils/version";
@@ -140,7 +140,7 @@ export default function UpdatesSection() {
         Updates
       </Typography>
       <SettingSwitch label="Check for updates" saved={enabled} bodyFor={(checked) => ({ enabled: checked })}>
-        Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a
+        Every hour the server asks GitHub whether a newer version is out, and the version in the sidebar gets a
         dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
       </SettingSwitch>
       <CheckNow enabled={enabled} latest={updates?.latest ?? null} />

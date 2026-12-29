@@ -19,7 +19,7 @@ export async function loader() {
   let mcpEnabled = false;
   // The sidebar shows Portfolio only once there is an investment account
   let hasInvestments = false;
-  // GET /api/updates: the newest published version (the top bar's update
+  // GET /api/updates: the newest published version (the sidebar's update
   // notice), the update check's and automatic updates' switches and the last
   // update and backup (Settings > Display)
   let updates = { enabled: true, latest: null, timeZone: null, autoUpdate: null, backup: null };

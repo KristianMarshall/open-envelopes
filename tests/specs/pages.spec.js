@@ -177,6 +177,17 @@ test("the version gets an orange dot when a newer one is out, and says how to up
   await expect(page.getByRole("link", { name: "How to update" })).toHaveAttribute("href", /#updating$/);
 });
 
+test("on a phone the menu button has the dot of a newer version, and the menu the version", { tag: "@layout" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.route("**/api/updates", (route) => route.fulfill({ json: { enabled: true, latest: "99.0.0" } }));
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "toggle sidebar" });
+  await expect(menu.locator(".MuiBadge-dot")).toBeVisible();
+  await menu.click();
+  await page.getByRole("button", { name: /update available/ }).click();
+  await expect(page.getByRole("heading", { name: "Version 99.0.0 is available" })).toBeVisible();
+});
+
 test("with automatic updates on, the notice says the new version installs tonight", { tag: "@layout" }, async ({ page }) => {
   // A time zone is set, so the page reports none (this project only reads)
   const updates = {

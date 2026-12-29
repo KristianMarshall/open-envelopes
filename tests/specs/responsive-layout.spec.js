@@ -300,21 +300,47 @@ test.describe("top bar and toolbars", () => {
     const { clientWidth, scrollWidth, text } = await title.evaluate((element) => ({
       clientWidth: element.clientWidth,
       scrollWidth: element.scrollWidth,
-      // The title's own text, without the version beside it
-      text: [...element.childNodes]
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .map((node) => node.textContent)
-        .join("")
-        .trim(),
+      text: element.textContent.trim(),
     }));
     expect(scrollWidth, "the title is cut off").toBeLessThanOrEqual(clientWidth);
     // Below the sm breakpoint (600px) the name is shortened to make room. The
     // development build adds " - Development" on wider screens only.
     if (device.width < 600) expect(text).toBe("OE");
     else expect(text).toMatch(/^Open Envelopes/);
-    // The logo and the version stay
-    await expect(title.getByText(/^v\d+\.\d+\.\d+/)).toBeVisible();
     await expect(page.getByRole("banner").getByRole("img", { name: "logo" })).toBeVisible();
+  });
+
+  test("the version is at the bottom of the sidebar, whole", { tag: "@layout" }, async ({ page }, testInfo) => {
+    const device = deviceOf(testInfo);
+    await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
+    const version = page.getByText(/^v\d+\.\d+\.\d+$/);
+    const sidebar = page.locator(".MuiDrawer-paper", { has: page.getByRole("link", { name: "Settings", exact: true }) });
+
+    // Docked, it shows whether the sidebar is open or closed; a phone's is a
+    // drawer behind the menu button
+    if (device.width < 600) {
+      await expect(version).toHaveCount(0);
+      await openNavigation(page, device);
+    }
+    const expectWhole = async () => {
+      await expect(version).toBeVisible();
+      const [text, paper] = [await settledBox(version), await settledBox(sidebar)];
+      expect(text.x, "starts inside the sidebar").toBeGreaterThanOrEqual(paper.x);
+      expect(text.x + text.width, "ends inside the sidebar").toBeLessThanOrEqual(paper.x + paper.width);
+      expect(text.y + text.height, "above the window's bottom edge").toBeLessThanOrEqual(device.height);
+      const settings = await sidebar.getByRole("link", { name: "Settings", exact: true }).boundingBox();
+      expect(text.y, "below Settings").toBeGreaterThanOrEqual(settings.y + settings.height);
+    };
+    await expectWhole();
+    if (device.width < 600) {
+      await page.keyboard.press("Escape");
+      await expect(version).toHaveCount(0);
+      return;
+    }
+    await openNavigation(page, device);
+    await expectWhole();
+    // Leave the shared page as it was found
+    await openNavigation(page, device);
   });
 
   test("the top bar logo keeps its spacing and the account menu's Settings opens Settings", { tag: "@layout" }, async ({ page }, testInfo) => {

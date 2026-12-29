@@ -2,7 +2,7 @@
 // docs/features/update-now-and-reload.md). A new version of the app installs in
 // the background and then waits: nothing reloads by itself. The snackbar
 // (Components/AppUpdateSnackbar.jsx) says one is ready and reloads when asked;
-// the Update now dialog (Components/Topbar/InstallUpdateDialog.jsx) does it
+// the Update now dialog (Components/Sidebar/InstallUpdateDialog.jsx) does it
 // once the update it started is done.
 //
 // It looks for a new version every hour and whenever the app comes back to
