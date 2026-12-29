@@ -29,7 +29,7 @@ export default function WelcomeDialog({ open, budgetIsSetUp, onShowMeAround, onS
   return (
     <Dialog open={open} fullWidth maxWidth="xs" aria-labelledby={titleId}>
       <Box sx={{ display: "flex", justifyContent: "center", pt: 3 }}>
-        {/* The light envelope on the accent colour, as in the top bar */}
+        {/* The logo on the accent colour, as in the top bar */}
         <Box
           sx={{
             bgcolor: "primary.main",
@@ -39,7 +39,7 @@ export default function WelcomeDialog({ open, budgetIsSetUp, onShowMeAround, onS
             boxShadow: 3,
           }}
         >
-          <img src="/logo-day-192x192.png" alt="" width={64} height={64} />
+          <img src="/logo-192x192.png" alt="" width={64} height={64} />
         </Box>
       </Box>
       <DialogTitle id={titleId} sx={{ textAlign: "center" }}>

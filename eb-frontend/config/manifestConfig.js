@@ -1,14 +1,13 @@
-// The icons in public/ without a background (android-chrome, favicons, mstile) are made from
-// src/Assets/logoNight.png (the night logo); regenerate them from it.
-// public/logo-day-192x192.png, the top bar's logo on the light scheme, is made from
-// src/Assets/logoDay.png. Both come from the website repository's
-// design/logo-colours.py, which recolours the original moneyEnvelope.png.
-// The icons with a background (maskable, apple-touch-icon, and the store app's) are one
-// family of greens: background and bill's print #2A5240, envelope #D7F0E0, flap #A8CDB6,
-// folds #93BBA3, bill #EAF8EF. Regenerate them from maskable-green-4096x4096.png. The
-// envelope sits a little above the middle: its pointed flap makes it look low otherwise.
-// When a maskable icon's picture changes, change its file name too: Chrome doesn't
-// download an installed app's icons again while this list stays the same.
+// The icons in public/ and in store-app/assets/, and the logo inside the app
+// (public/logo-192x192.png), are made from src/Assets/logoGreen.png, the envelope on
+// its own. It comes from the website repository's design/logo-colours.py, which
+// recolours the original moneyEnvelope.png. An icon's background is #2A5240, the colour
+// of the bill's print, and the envelope sits a little above its middle: the pointed
+// flap makes it look low otherwise.
+// The icons before it are kept in case they come back: src/Assets/oldIcons/ (the grey
+// one, and the navy envelope on near-black), logoNight.png and logoDay.png.
+// When an icon's picture changes, change a file name in this list too: Chrome doesn't
+// download an installed app's icons again while the list stays the same.
 // safari-pinned-tab.svg is not listed: it is black and white, for Safari's pinned
 // tabs (index.html), and Android used it as the installed app's icon.
 export const manifestConfig = {
