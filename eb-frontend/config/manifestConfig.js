@@ -6,8 +6,9 @@
 // flap makes it look low otherwise.
 // The icons before it are kept in case they come back: src/Assets/oldIcons/ (the grey
 // one, and the navy envelope on near-black), logoNight.png and logoDay.png.
-// When an icon's picture changes, change a file name in this list too: Chrome doesn't
-// download an installed app's icons again while the list stays the same.
+// When an icon's picture changes, change its file name too (favicons and the
+// apple-touch-icon in index.html as well): Chrome doesn't download an installed app's
+// icons again while this list stays the same, and browsers keep a picture they have.
 // safari-pinned-tab.svg is not listed: it is black and white, for Safari's pinned
 // tabs (index.html), and Android used it as the installed app's icon.
 export const manifestConfig = {
@@ -15,17 +16,17 @@ export const manifestConfig = {
   short_name: "Open Envelopes",
   icons: [
     {
-      src: "/android-chrome-192x192.png",
+      src: "/icon-green-192x192.png",
       sizes: "192x192",
       type: "image/png",
     },
     {
-      src: "/android-chrome-512x512.png",
+      src: "/icon-green-512x512.png",
       sizes: "512x512",
       type: "image/png",
     },
     {
-      src: "/apple-touch-icon.png",
+      src: "/apple-touch-icon-green.png",
       sizes: "180x180",
       type: "image/png",
       purpose: "apple touch icon",

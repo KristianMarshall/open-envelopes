@@ -22,7 +22,7 @@ export default defineConfig(({ command, mode }) => {
         },
         includeAssets: [
           "favicon.ico",
-          "apple-touch-icon.png",
+          "apple-touch-icon-green.png",
           // The top bar's logo
           "logo-192x192.png",
           "safari-pinned-tab.svg",

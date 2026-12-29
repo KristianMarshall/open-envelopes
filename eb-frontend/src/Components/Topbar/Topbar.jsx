@@ -73,9 +73,11 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             <MenuIcon />
           </IconButton>
 
-          {/* The app icon's pale envelope, which shows on the bar in both schemes */}
+          {/* The app icon's pale envelope on the dark scheme's bar. On the light
+              scheme's bar, the accent at 75%, it was too pale to stand out, so
+              there it is the whole icon, with its dark green background */}
           <img
-            src="/logo-192x192.png"
+            src={theme.palette.mode === "dark" ? "/logo-192x192.png" : "/icon-green-192x192.png"}
             alt="logo"
             width="36"
             height="36"
