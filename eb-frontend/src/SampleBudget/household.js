@@ -5,8 +5,8 @@
 // opened with a starting balance in Available to Budget, pay every second
 // Friday, bills on fixed days, everyday spending from a seeded random
 // generator, events by the calendar, and every payday's Got Paid made by the
-// same function the engine answers Got Paid with. The month's second half
-// is still to give out, so a tour can press Got Paid.
+// same function the engine answers Got Paid with. This month only the first
+// paycheque is given out, whatever the day, so a tour can press Got Paid.
 
 import { DateTime } from "luxon";
 import { autoTransfers, categoryBalances } from "./answers";
@@ -312,7 +312,9 @@ export function buildHousehold(today) {
     if (d === 10 && chance(0.6)) accountTransfer(day, 60, "Chequing", "Cash", "ATM withdrawal");
     if (paidToday && ++paydays % 2 === 0) accountTransfer(day, 750, "Chequing", "Savings", "Monthly savings");
 
-    if (paidToday) gotPaid(day);
+    // This month's second paycheque (never before the 15th) waits for the
+    // user's own Got Paid: the look around has them choose it
+    if (paidToday && !(day.hasSame(TODAY, "month") && day.day > 14)) gotPaid(day);
 
     // At a finished month's end, cover what was overspent from Available to Budget
     if (day.equals(day.endOf("month").startOf("day")) && day < TODAY) {

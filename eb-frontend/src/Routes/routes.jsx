@@ -31,6 +31,7 @@ const routeIds = {
   main: "main",
   transactionRows: "transactionRows",
   catTransferRows: "catTransferRows",
+  catTransfer: "catTransfer",
 };
 
 const sidebarRoutes = [

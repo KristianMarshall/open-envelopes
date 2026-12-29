@@ -306,6 +306,29 @@ test("the Got Paid tour waits for Got Paid, saying what's in Available to Budget
   expect(gotPaid.waitsFor({ progress: { hasGotPaid: false } })).toBe(false);
 });
 
+test("the Got Paid stop is done when there is nothing to move, and says why", () => {
+  const gotPaid = tourStops("gotPaid", { ...DESKTOP, pathname: "/envelope-transfer", progress: { budgetedEnvelopes: 3 } })[1];
+  const progress = { hasGotPaid: false };
+  // Not known yet (another page), then something to move, then nothing
+  expect(gotPaid.waitsFor({ progress, gotPaidTotal: null })).toBe(false);
+  expect(gotPaid.waitsFor({ progress, gotPaidTotal: 850 })).toBe(false);
+  expect(gotPaid.waitsFor({ progress, gotPaidTotal: 0 })).toBe(true);
+  expect(text(gotPaid, { progress, available: "$1,200.00", gotPaidTotal: 850 })).toContain("Here's the fun part");
+  expect(text(gotPaid, { progress, available: "$1,200.00", gotPaidTotal: 0 })).toContain("nothing to move right now");
+});
+
+test("while no envelope has an amount, the Got Paid tour offers to give them theirs", async () => {
+  for (const screen of ALL_SCREENS) {
+    const stops = tourStops("gotPaid", { ...screen, pathname: "/envelope-transfer", progress: { budgetedEnvelopes: 0 } });
+    expect(titles(stops)).toEqual(["Envelope Transfer", "Amounts first"]);
+    expect(stops.some((stop) => stop.waitsFor)).toBe(false);
+    const { tour: later } = await choose(stops[1], "Not now");
+    expect(later.end).toHaveBeenCalled();
+    const { tour: now } = await choose(stops[1], "Give them amounts");
+    expect(now.start).toHaveBeenCalledWith("envelopes");
+  }
+});
+
 test("the transactions tour waits for the first one; the assistant comes first when it is on", () => {
   const on = { pathname: "/transactions" };
   const stops = tourStops("transactions", { ...DESKTOP, ...on });
@@ -487,6 +510,8 @@ test("the look around's Got Paid waits for the table to gain rows", () => {
     const waiting = tourStops("around", DESKTOP).find((stop) => stop.popover.title === "Payday 💸");
     expect(waiting.waitsFor({})).toBe(false);
     expect(waiting.waitsFor({})).toBe(false);
+    // Chosen before the tour got here: nothing is left to move
+    expect(waiting.waitsFor({ gotPaidTotal: 0 })).toBe(true);
     rows = 18;
     expect(waiting.waitsFor({})).toBe(true);
   } finally {

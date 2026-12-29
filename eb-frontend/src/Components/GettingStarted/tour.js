@@ -114,10 +114,11 @@ function reloadWithTour(sample, path, stepId, assistantEnabled) {
 
 // What the stops read (TourStyles.jsx hands it over): `progress`, the main
 // loader's setup progress (GET /api/setup-progress), `hasInvestments`, the
-// main loader's (an investment account exists), and `available`, Available
-// to Budget's balance as shown (null off the pages that have it).
+// main loader's (an investment account exists), `available`, Available
+// to Budget's balance as shown, and `gotPaidTotal`, what Got Paid would move
+// now (both null off the pages that have them).
 // And the waiting stop's check while one shows
-let context = { progress: null, hasInvestments: false, available: null };
+let context = { progress: null, hasInvestments: false, available: null, gotPaidTotal: null };
 let recheck = null;
 // The router's navigate (TourStyles.jsx), for a stop on another page
 let navigate = (path) => window.location.assign(path);
