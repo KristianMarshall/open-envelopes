@@ -23,6 +23,8 @@ A row per household:
 - **Usage** (Kristian, 2026-12-29): when it was last opened, how many of its people
   were active this week, and under **Activity** the last 30 days' page views and
   pages ([how it works](../code/usage.md)).
+- **The assistant's cost** (Kristian, 2026-12-29): about what it cost on Kristian's
+  key this month and last, per household and for all of them together.
 
 Its buttons:
 
@@ -42,6 +44,14 @@ Above the rows (moved there 2026-12-29, when the list grew):
   goes on by itself when it replaces the page that asked. Everyone is signed out.
 - **Update all:** the test household first, then the others one at a time. It
   stops at the first that fails.
+- **An update waits for quiet** (Kristian, 2026-12-29): while someone has used the
+  household in the last 5 minutes, it isn't updated; **Update all** goes on with
+  the others meanwhile. After 30 minutes of waiting in all it updates anyway, since
+  that only interrupts them for a moment. **Update anyway** and **Cancel** end the
+  wait. The requests in the household's own web server log tell, so it can't see
+  someone who reads or types for 5 minutes without saving, nor a connected app. It
+  looks before the backup and the build, not again before the restart. The command
+  on the computer doesn't wait.
 - **Search and sort** (Kristian, 2026-12-29), from two households on: what needs
   attention first (a problem or a late backup, then an update), by name, or last
   opened. The device keeps the sort.
@@ -111,7 +121,8 @@ Hosting it on the server brought these back, and the last two were open before:
 
 ## Not in it
 
-- Anything in a budget. It never reads one: the usage is page names and counts.
+- Anything in a budget. It never reads one: the usage is page names and counts,
+  and the assistant's tokens, never its messages.
 - Removing a household, SWAG, the copy elsewhere, prod and dev.
 - The `rollback` command and updates that run by themselves: a plan of their own
   ([status](../status.md)). They can use this one's "back up, then update".

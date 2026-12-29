@@ -255,6 +255,18 @@ CREATE TABLE pageVisit
 	PRIMARY KEY (visitDate, userID, page)
 );
 
+CREATE TABLE assistantUsage
+(
+	usageMonth		DATE			NOT NULL,
+	model			VARCHAR(100)	NOT NULL,
+	input			BIGINT UNSIGNED	NOT NULL,
+	cachedInput		BIGINT UNSIGNED	NOT NULL,
+	cacheWrite		BIGINT UNSIGNED	NOT NULL,
+	output			BIGINT UNSIGNED	NOT NULL,
+	searches		INT UNSIGNED	NOT NULL,
+	PRIMARY KEY (usageMonth, model)
+);
+
 CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,

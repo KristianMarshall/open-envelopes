@@ -51,6 +51,10 @@ async function standIn(url, options = {}) {
     portainer.last = await portainer.run(container, body);
     return Response.json({ Id: "e1" });
   }
+  if (pathname.endsWith("/logs")) {
+    const name = pathname.split("/").at(-2).replace(/^budget-(.*)-frontend-1$/, "$1");
+    return new Response(portainer.logs[name]?.() ?? "");
+  }
   if (pathname.endsWith("/start")) return new Response(portainer.last.output);
   return Response.json({ ExitCode: portainer.last.exitCode });
 }
@@ -84,6 +88,7 @@ beforeEach(async () => {
     // The database's container is only asked about a new household's
     run: (container) => (container === "households-db-mysql-1" ? { output: "0\r\n", exitCode: 0 } : BACKED_UP),
     asked: [],
+    logs: {}, // name: what its web server logged in the last minutes
   };
   sites = { smith: { open: false }, jones: { open: true } };
   mock.method(globalThis, "fetch", standIn);
@@ -146,7 +151,7 @@ test("nothing is shown or done without signing in", { skip }, async () => {
   assert.equal((await call("GET", "/api/households")).status, 401);
   assert.equal((await call("GET", "/api/job")).status, 401);
   assert.equal((await call("GET", "/api/usage")).status, 401);
-  for (const route of ["backup", "update", "update-all", "update-page", "invite"])
+  for (const route of ["backup", "update", "update-all", "update-page", "end-wait", "invite"])
     assert.equal((await call("POST", `/api/${route}`, { body: { name: "smith" } })).status, 401);
   assert.equal((await call("GET", "/api/households", { cookie: "__Host-session=undefined" })).status, 401);
   assert.deepEqual(portainer.asked, []);
@@ -291,6 +296,60 @@ test("updates all with the test household first, and stops at the first that fai
   assert.deepEqual(portainer.asked.map((each) => each.container), ["budget-smith-backup-1"]);
 });
 
+// Docker's 8 bytes come before each line
+const logged = (request) => `\x01\0\0\0\0\0\0\x42172.18.0.2 - - [29/Dec/2026:15:40:01 +0000] "${request} HTTP/1.1" 200 5 "-" "-" "-"\n`;
+
+/** Waits until the running job waits for a household to be quiet */
+async function jobWaits(cookie) {
+  while (!(await call("GET", "/api/job", { cookie })).body.job.waiting) await new Promise((resolve) => setTimeout(resolve, 5));
+}
+const updated = () => portainer.asked.filter((each) => each.redeploy).map((each) => each.redeploy);
+
+test("an update waits while someone uses the household, until told to go on or to cancel", { skip }, async () => {
+  portainer.logs.smith = () => logged("GET /assets/a.js") + logged("PATCH /api/transactions/4");
+  const cookie = await signIn();
+  await call("POST", "/api/update", { cookie, body: { name: "smith" } });
+  await jobWaits(cookie);
+  assert.deepEqual(portainer.asked, []);
+  assert.equal((await call("POST", "/api/end-wait", { cookie, body: { what: "maybe" } })).status, 400);
+  await call("POST", "/api/end-wait", { cookie, body: { what: "cancel" } });
+  const job = await jobsEnd(cookie);
+  assert.equal(job.state, "failed");
+  assert.match(job.message, /^Cancelled/);
+  assert.deepEqual(portainer.asked, []);
+
+  await call("POST", "/api/update", { cookie, body: { name: "smith" } });
+  await jobWaits(cookie);
+  await call("POST", "/api/end-wait", { cookie, body: { what: "now" } });
+  assert.equal((await jobsEnd(cookie)).state, "done");
+  assert.deepEqual(updated(), [11]);
+  assert.equal((await call("POST", "/api/end-wait", { cookie, body: { what: "now" } })).status, 409);
+});
+
+test("an app that is only open, and one whose log can't be read, don't hold up an update", { skip }, async () => {
+  portainer.logs.smith = () => logged("GET /") + logged("GET /api/events?tabId=1") + logged("GET /api/register/open");
+  portainer.logs.jones = () => {
+    throw new TypeError("fetch failed");
+  };
+  const cookie = await signIn();
+  await call("POST", "/api/update-all", { cookie, body: {} });
+  assert.equal((await jobsEnd(cookie)).state, "done");
+  assert.deepEqual(updated(), [11, 12]);
+});
+
+test("updates the quiet households while a busy one waits", { skip }, async () => {
+  portainer.stacks.push(stack("budget-adams", FILES, { Id: 13 }));
+  sites.adams = { open: false };
+  portainer.logs.adams = () => logged("POST /api/transactions");
+  const cookie = await signIn();
+  await call("POST", "/api/update-all", { cookie, body: {} });
+  await jobWaits(cookie);
+  assert.deepEqual(updated(), [11, 12]);
+  await call("POST", "/api/end-wait", { cookie, body: { what: "now" } });
+  await jobsEnd(cookie);
+  assert.deepEqual(updated(), [11, 12, 13]);
+});
+
 test("updates its own stack, with the variables it had, and no household's", { skip }, async () => {
   const cookie = await signIn();
   await call("POST", "/api/update-page", { cookie });
@@ -402,10 +461,12 @@ test("tells how the households that count their visits use the app", { skip }, a
     { name: "smith", people: 2, lastVisit: 1767000000, activeThisWeek: 1 },
     { name: "smith", date: "2026-12-28", visits: 3, people: 1 },
     { name: "smith", page: "Dashboard", visits: 3, people: 1 },
+    { name: "smith", month: "thisMonth", model: "gpt-6.2-sol", input: 1e6, cachedInput: 4e5, cacheWrite: 1e5, output: 1e5, searches: 10 },
+    { name: "smith", month: "thisMonth", model: "a-new-model", input: 40, cachedInput: 0, cacheWrite: 0, output: 2, searches: 0 },
   ];
   for (const [Id, value] of [[11, "budget_smith"], [12, "budget_jones"]])
     portainer.stacks.find((each) => each.Id === Id).Env.push({ name: "MYSQL_DATABASE", value });
-  let tables = "budget_smith\r\nsomething_else";
+  let tables = "budget_smith.pageVisit\r\nbudget_smith.assistantUsage\r\nsomething.else";
   portainer.run = (_container, { Env }) => ({
     output: Env[0].includes("information_schema") ? tables : rows.map((each) => JSON.stringify(each)).join("\r\n"),
     exitCode: 0,
@@ -419,10 +480,20 @@ test("tells how the households that count their visits use the app", { skip }, a
       activeThisWeek: 1,
       days: [{ date: "2026-12-28", visits: 3, people: 1 }],
       pages: [{ page: "Dashboard", visits: 3, people: 1 }],
+      assistant: {
+        // 0.5M x $2 + 0.4M x $0.10 + 0.1M x $2.50 + 0.1M x $10 + 10 searches at $0.014
+        thisMonth: { cost: 2.43, tokens: 1100042, unpriced: ["a-new-model"] },
+        lastMonth: { cost: 0, tokens: 0, unpriced: [] },
+      },
     },
   });
   assert.deepEqual([...new Set(portainer.asked.map((each) => each.container))], ["households-db-mysql-1"]);
   assert.ok(!portainer.asked[1].env[0].includes("budget_jones"));
+
+  // A version that counts only the visits
+  tables = "budget_smith.pageVisit";
+  rows.splice(3);
+  assert.equal((await call("GET", "/api/usage", { cookie })).body.usage.smith.assistant, undefined);
 
   // Before any household has the version that counts
   tables = "";

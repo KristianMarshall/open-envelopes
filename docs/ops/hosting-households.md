@@ -271,7 +271,8 @@ their own.
 - **The family beta uses Kristian's own Azure key, with no limit** (decided
   2026-12-24): the same `ASSISTANT_` values as in the app's own env. The app
   counts tokens but has no spending limit of its own, so paying households need
-  one first ([monetization.md](../plans/monetization.md)).
+  one first ([monetization.md](../plans/monetization.md)). The
+  [admin page](#the-admin-page) shows about what each household's costs you.
 - **Web search** is on by default and can cost extra; a household can turn it
   off in Settings > Assistant.
 - Changing the key: edit `server.env` and update the households (below).
@@ -325,7 +326,8 @@ Keep the key like a password: delete both files once it is in
 4. On the [admin page](#the-admin-page), **Update** your own household and look at
    it, then **Update all**. Each is backed up first (`before-update` in the
    backup's name, kept for 90 days). It goes one household at a time and stops at
-   the first whose backup or update fails.
+   the first whose backup or update fails. One that someone is using waits until
+   they've been quiet for 5 minutes, at most 30; **Update anyway** skips that.
 
 The same from the computer, which also gives the households the shared settings
 now in `server.env` (the page leaves those as they are):
