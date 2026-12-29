@@ -89,8 +89,8 @@
         color: inherit;
         font: inherit;
       }
-      #note:empty, #job:empty { display: none; }
-      #note, #job, #tools, #invite { margin-bottom: 12px; }
+      #note:empty, #job:empty, #cost:empty { display: none; }
+      #note, #job, #tools, #invite, #cost { margin-bottom: 12px; }
       #tools { display: flex; flex-wrap: wrap; gap: 8px; }
       #tools button { flex: 1 1 auto; white-space: nowrap; }
       #find { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; }
@@ -190,6 +190,7 @@
           <button class="main">Set it up</button>
         </form>
         <div id="job" role="status"></div>
+        <p id="cost" class="small quiet"></p>
         <ul id="households"></ul>
         <p id="none" class="quiet" role="status"></p>
       </section>
@@ -361,9 +362,37 @@
         return details;
       }
 
-      const usageFacts = ({ lastVisit, people, activeThisWeek }) => [
+      const dollars = (amount) =>
+        amount > 0 && amount < 0.01 ? "under $0.01" : `≈ ${amount.toLocaleString("en-CA", { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" })}`;
+      const tokensText = (tokens) =>
+        `${tokens.toLocaleString("en", { notation: "compact", maximumFractionDigits: 1 })} ${tokens === 1 ? "token" : "tokens"}`;
+
+      /** "≈ $1.24, 2.1M tokens": what the assistant cost in a month, by list prices */
+      function costText({ cost, tokens, unpriced }) {
+        if (!tokens) return "Not used";
+        const parts = [tokensText(tokens)];
+        if (cost > 0) parts.unshift(dollars(cost));
+        if (unpriced.length) parts.push(`no price for ${unpriced.join(", ")}`);
+        return parts.join(", ");
+      }
+
+      const costFacts = ({ thisMonth, lastMonth }) => [
+        make("div", "", make("dt", "", "Assistant this month"), make("dd", "", costText(thisMonth))),
+        make("div", "", make("dt", "", "Assistant last month"), make("dd", "", costText(lastMonth))),
+      ];
+
+      /** What the assistant cost for every household together, to hold against the provider's bill */
+      function totalText() {
+        const counted = Object.values(usage).flatMap(({ assistant }) => assistant ?? []);
+        if (!counted.length) return "";
+        const total = (month) => dollars(counted.reduce((sum, each) => sum + each[month].cost, 0));
+        return `The assistant, all households: ${total("thisMonth")} this month, ${total("lastMonth")} last month (US dollars, estimated).`;
+      }
+
+      const usageFacts = ({ lastVisit, people, activeThisWeek, assistant }) => [
         make("div", "", make("dt", "", "Last opened"), make("dd", "", lastVisit ? ago(lastVisit * 1000) : "Not since it's counted")),
         make("div", "", make("dt", "", "Active this week"), make("dd", "", `${activeThisWeek} of ${count(people, "person", "people")}`)),
+        ...(assistant ? costFacts(assistant) : []),
       ];
 
       function row(household) {
@@ -441,6 +470,7 @@
         byId("households").replaceChildren(...shown.map(row));
         byId("none").textContent = households.length && !shown.length ? `No household has “${search}” in its name.` : "";
         byId("note").textContent = households.length ? "" : "No households yet. Invite the first one from your computer.";
+        byId("cost").textContent = totalText();
         byId("own").replaceChildren(...(own ? ownText(own) : []));
         // A household's own job shows in its row, when that is there
         const inRow = shown.some((each) => each.name === job?.household);
