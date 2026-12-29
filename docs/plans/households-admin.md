@@ -42,6 +42,14 @@ Above the rows (moved there 2026-12-29, when the list grew):
   goes on by itself when it replaces the page that asked. Everyone is signed out.
 - **Update all:** the test household first, then the others one at a time. It
   stops at the first that fails.
+- **An update waits for quiet** (Kristian, 2026-12-29): while someone has used the
+  household in the last 5 minutes, it isn't updated; **Update all** goes on with
+  the others meanwhile. After 30 minutes of waiting in all it updates anyway, since
+  that only interrupts them for a moment. **Update anyway** and **Cancel** end the
+  wait. The requests in the household's own web server log tell, so it can't see
+  someone who reads or types for 5 minutes without saving, nor a connected app. It
+  looks before the backup and the build, not again before the restart. The command
+  on the computer doesn't wait.
 - **Search and sort** (Kristian, 2026-12-29), from two households on: what needs
   attention first (a problem or a late backup, then an update), by name, or last
   opened. The device keeps the sort.
