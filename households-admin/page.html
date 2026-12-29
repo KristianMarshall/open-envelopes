@@ -106,6 +106,8 @@
       }
       .job { display: grid; gap: 8px; }
       .job strong { font-weight: 500; }
+      .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .title button { margin: -10px -8px -10px 0; flex: none; }
       .setup { font-family: ui-monospace, monospace; user-select: all; }
       summary { cursor: pointer; font-weight: 500; color: var(--green); padding: 8px 0; min-height: 44px; }
       .usage { margin: -4px 0 -10px; }
@@ -211,6 +213,7 @@
       let data; // the last answer of /api/households: { households, own, release, job }; none while signed out
       let usage = {}; // the last answer of /api/usage: by household, and none for one that doesn't count yet
       const opened = new Set(); // the households whose activity is open
+      let logOpen = false; // whether a job's whole log shows, or only its latest line
       let following = false; // whether this page is asking how a job goes
 
       /** Makes an element. Text is always set as text, never as HTML. */
@@ -268,11 +271,38 @@
           : `${household.version} (${data.release} is out)`;
       }
 
+      /**
+       * The button that shows a job's whole log, or only its latest line. With a
+       * failure the line before it stays too, since that names the household.
+       */
+      function logButton(lines, failed) {
+        const earlier = lines.slice(0, failed ? -2 : -1);
+        if (!earlier.length) return undefined;
+        const button = make("button", "plain");
+        const show = () => {
+          for (const line of earlier) line.hidden = !logOpen;
+          button.textContent = logOpen ? "Show less" : "Show all";
+          button.setAttribute("aria-expanded", logOpen);
+        };
+        button.addEventListener("click", () => {
+          logOpen = !logOpen;
+          show();
+        });
+        show();
+        return button;
+      }
+
       /** How the job goes, or went */
       function jobText({ title, state, steps, waiting, message, setupLink }) {
         const running = state === "running";
         const lines = steps.map((step) => make("p", "small quiet", step));
-        const box = make("div", "job", make("strong", "", running ? `${title}…` : title), ...lines);
+        const result = message && make("p", `small ${state === "failed" ? "error" : "up"}`, message);
+        const ready =
+          setupLink &&
+          make("p", "small", "It's ready. Send them this link: it works until the first person signs up, who can then invite the rest of their home in Settings > Users.");
+        const all = [...lines, result, ready].filter(Boolean);
+        const heading = make("div", "title", make("strong", "", running ? `${title}…` : title), logButton(all, state === "failed"));
+        const box = make("div", "job", heading, ...all);
         if (waiting && running) {
           const end = (label, what) => {
             const button = make("button", "", label);
@@ -281,18 +311,13 @@
           };
           box.append(make("div", "actions", end("Update anyway", "now"), end("Cancel", "cancel")));
         }
-        if (message) box.append(make("p", `small ${state === "failed" ? "error" : "up"}`, message));
         if (setupLink) {
           const copy = make("button", "main", "Copy the link");
           copy.addEventListener("click", async () => {
             await navigator.clipboard.writeText(setupLink);
             copy.textContent = "Copied ✓";
           });
-          box.append(
-            make("p", "small", "It's ready. Send them this link: it works until the first person signs up, who can then invite the rest of their home in Settings > Users."),
-            make("p", "small setup", setupLink),
-            copy,
-          );
+          box.append(make("p", "small setup", setupLink), copy);
         }
         return box;
       }

@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-29 (v2.57.34). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-29 (v2.57.37). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -58,6 +58,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.37 | The admin page's log shows only its latest line, and all of it with **Show all** | [plan](plans/households-admin.md) |
 | 2.57.34 | The tour's Got Paid step can always be finished: the sample budget keeps this month's second paycheque to give out (from its second payday to the month's end there was nothing left), and in your own budget the step says when there is nothing to move, or offers to give the envelopes their amounts first | [getting started](code/getting-started.md) |
 | 2.57.33 | The logo inside the app takes the user's accent, in the top bar and the welcome. The app icon stays green, since an installed app can't change its icon with a setting | [user colours](code/user-colours.md) |
 | 2.57.31 | An update from the admin page waits while someone is using the household, at most 30 minutes, with **Update anyway** and **Cancel** | [plan](plans/households-admin.md) |
