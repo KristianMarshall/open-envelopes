@@ -22,10 +22,9 @@ export default defineConfig(({ command, mode }) => {
         },
         includeAssets: [
           "favicon.ico",
-          "apple-touch-icon.png",
-          // The top bar's logo on the light and on the dark scheme
-          "logo-day-192x192.png",
-          "logo-dusk-192x192.png",
+          "apple-touch-icon-green.png",
+          // The top bar's logo
+          "logo-192x192.png",
           "safari-pinned-tab.svg",
         ],
         manifest: manifestConfig,
