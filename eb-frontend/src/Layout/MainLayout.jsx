@@ -162,6 +162,7 @@ export default function MainLayout() {
     // how an update shows (the server restarts), so look for a new version of
     // the app then: the snackbar offers it within seconds
     let hasOpened = false;
+    let ended = false;
     let reconnectTimer;
     eventSource.onopen = () => {
       if (hasOpened || streamLostRef.current) {
@@ -175,12 +176,14 @@ export default function MainLayout() {
       downTimerRef.current = null;
       setStreamDown(false);
     };
-    // The stream is down: say so if it stays down
+    // The stream is down: say so if it stays down while the page is shown
     const lost = () => {
       streamLostRef.current = true;
+      if (document.visibilityState === "hidden") return;
       downTimerRef.current ??= setTimeout(() => setStreamDown(true), STREAM_DOWN_NOTICE_AFTER);
     };
     const reconnect = () => {
+      if (ended) return;
       reconnectTimer = setTimeout(
         () => setStreamAttempt((attempt) => attempt + 1),
         reconnectDelay(streamFailuresRef.current++),
@@ -223,7 +226,24 @@ export default function MainLayout() {
       if (navigator.onLine) console.error("EventSource failed:", event);
     };
 
+    // A phone cuts the stream of an app in the background and stops its
+    // timers, which then run out as it is shown again: the notice flashed on
+    // every return. So the background doesn't count: the wait starts afresh
+    // when the page is shown, and a lost stream is opened again at once
+    const onVisibilityChange = () => {
+      clearTimeout(downTimerRef.current);
+      downTimerRef.current = null;
+      setStreamDown(false);
+      if (document.visibilityState === "hidden" || !streamLostRef.current) return;
+      lost();
+      streamFailuresRef.current = 0;
+      setStreamAttempt((attempt) => attempt + 1);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
+      ended = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       clearTimeout(revalidateTimer);
       clearTimeout(reconnectTimer);
       eventSource.close();

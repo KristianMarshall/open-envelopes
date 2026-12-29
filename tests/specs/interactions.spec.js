@@ -156,6 +156,42 @@ test("come back after a proxy's 502, with a notice while they're down", async ({
   await opened;
   await expect(notice).toBeHidden();
 });
+
+// A phone cuts the stream of an app in the background; its overdue timers run
+// as it is shown again, so the notice used to flash on every return
+test("time in the background doesn't bring the notice, and coming back reconnects at once", async ({ page }) => {
+  const show = (state) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  let refused = 0;
+  await page.route("**/api/events**", (route) => {
+    refused += 1;
+    return route.fulfill({ status: 502, contentType: "text/html", body: "<html>502 Bad Gateway</html>" });
+  });
+  await page.clock.install({ time: new Date("2022-12-20T12:00:00") });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  const notice = page.getByRole("alert").filter({ hasText: "Changes won't save until it's back." });
+
+  await show("hidden");
+  await page.clock.fastForward("10:00");
+  await show("visible");
+  await page.clock.runFor(1000);
+  await expect(notice).toBeHidden();
+  // Still down 15 seconds after coming back: now it says so
+  await page.clock.fastForward(15_000);
+  await expect(notice).toBeVisible();
+
+  await show("hidden");
+  await page.unrouteAll({ behavior: "wait" });
+  const opened = page.waitForResponse((response) => response.url().includes("/api/events") && response.status() === 200);
+  await show("visible");
+  await opened;
+  await expect(notice).toBeHidden();
+});
 });
 
 // Privacy mode (src/Privacy/privacyMode.js): the top bar's eye shows every
