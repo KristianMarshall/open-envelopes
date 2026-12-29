@@ -6865,15 +6865,41 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await deleted;
     await expect(scratch).toHaveCount(0);
 
+    // It comes back as a card: its own dialog, open before the delete, stays
+    // closed once the refreshed rows have it again
+    const refreshed = waitForApi(page, "GET", "dashboard");
     await undoRedo(page, "Undo", "POST", "category");
     await expect(alert).toHaveText("Undid: delete envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toMatchObject({ categoryID: insertId, catGroupID: 4 });
+    await refreshed;
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(scratch).toHaveCount(1);
 
     await undoRedo(page, "Undo", "DELETE", "category");
     await expect(alert).toHaveText("Undid: add envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toBeUndefined();
     await expect(scratch).toHaveCount(0);
+  });
+
+  test("an open envelope deleted in another session closes, and stays closed when it comes back", async ({ page }) => {
+    const envelope = { categoryName: "Elsewhere Envelope", categoryBudget: 0, catGroupID: 4 };
+    const { insertId } = await (await page.request.post("/api/category", { data: envelope })).json();
+    await page.goto("/");
+    const card = cardNamed(page, "Elsewhere Envelope");
+    await card.tap();
+    await expect(envelopeDialog(page, "Elsewhere Envelope")).toBeVisible();
+
+    await page.request.delete("/api/category", { data: { id: insertId } });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+
+    // The other session's undo
+    await page.request.post("/api/category", { data: { ...envelope, categoryID: insertId } });
+    await expect(card).toHaveCount(1);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.request.delete("/api/category", { data: { id: insertId } });
   });
 
   test("a tapped envelope opens with its transactions, takes a purchase, and back closes one dialog at a time", async ({ page }) => {
