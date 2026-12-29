@@ -461,10 +461,12 @@ test("tells how the households that count their visits use the app", { skip }, a
     { name: "smith", people: 2, lastVisit: 1767000000, activeThisWeek: 1 },
     { name: "smith", date: "2026-12-28", visits: 3, people: 1 },
     { name: "smith", page: "Dashboard", visits: 3, people: 1 },
+    { name: "smith", month: "thisMonth", model: "gpt-6.2-sol", input: 1e6, cachedInput: 4e5, cacheWrite: 1e5, output: 1e5, searches: 10 },
+    { name: "smith", month: "thisMonth", model: "a-new-model", input: 40, cachedInput: 0, cacheWrite: 0, output: 2, searches: 0 },
   ];
   for (const [Id, value] of [[11, "budget_smith"], [12, "budget_jones"]])
     portainer.stacks.find((each) => each.Id === Id).Env.push({ name: "MYSQL_DATABASE", value });
-  let tables = "budget_smith\r\nsomething_else";
+  let tables = "budget_smith.pageVisit\r\nbudget_smith.assistantUsage\r\nsomething.else";
   portainer.run = (_container, { Env }) => ({
     output: Env[0].includes("information_schema") ? tables : rows.map((each) => JSON.stringify(each)).join("\r\n"),
     exitCode: 0,
@@ -478,10 +480,20 @@ test("tells how the households that count their visits use the app", { skip }, a
       activeThisWeek: 1,
       days: [{ date: "2026-12-28", visits: 3, people: 1 }],
       pages: [{ page: "Dashboard", visits: 3, people: 1 }],
+      assistant: {
+        // 0.5M x $2 + 0.4M x $0.10 + 0.1M x $2.50 + 0.1M x $10 + 10 searches at $0.014
+        thisMonth: { cost: 2.43, tokens: 1100042, unpriced: ["a-new-model"] },
+        lastMonth: { cost: 0, tokens: 0, unpriced: [] },
+      },
     },
   });
   assert.deepEqual([...new Set(portainer.asked.map((each) => each.container))], ["households-db-mysql-1"]);
   assert.ok(!portainer.asked[1].env[0].includes("budget_jones"));
+
+  // A version that counts only the visits
+  tables = "budget_smith.pageVisit";
+  rows.splice(3);
+  assert.equal((await call("GET", "/api/usage", { cookie })).body.usage.smith.assistant, undefined);
 
   // Before any household has the version that counts
   tables = "";
