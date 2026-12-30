@@ -81,6 +81,8 @@ services:
         VITE_APP_BACKEND_URL: ""
         VITE_APP_BACKEND_PORT: ""
         VITE_MUI_LICENSE_KEY: ${VITE_MUI_LICENSE_KEY:-}
+    # Without it Docker leaves the site down after a restart of the server
+    restart: unless-stopped
     environment:
       BACKEND_PORT: ${BACKEND_PORT}
       NGINX_ENVSUBST_FILTER: "^BACKEND_PORT$"
