@@ -4,7 +4,8 @@
 // other never reaches those installs, so this checks the names match (the
 // values differ: the database, for one). Compose's `extends` could share one
 // list, but it reads the whole other file, setup checks included
-// (docs/features/compose-files.md).
+// (docs/features/compose-files.md). Every service of every compose file also has
+// to start again by itself after a restart of the server.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -50,5 +51,42 @@ test(
       selfHosted,
       "Add the variable to the backend of both docker-compose-localDb.yml and docker-compose-server.yml",
     );
+  },
+);
+
+/** Each service's name and its lines, read line by line as above */
+function services(file) {
+  const lines = fs.readFileSync(file, "utf8").split("\n");
+  const found = [];
+  for (const line of lines.slice(lines.indexOf("services:") + 1)) {
+    if (/^\S/.test(line) && !line.startsWith("#")) break; // volumes, networks
+    const name = /^ {2}([\w-]+):\s*$/.exec(line);
+    if (name) found.push({ name: name[1], lines: [] });
+    else found.at(-1)?.lines.push(line);
+  }
+  return found;
+}
+
+test(
+  "every service starts again by itself after the server restarts",
+  { skip: !fs.existsSync(SERVER) && "the compose files aren't here" },
+  () => {
+    // docker-compose-household.yml only changes parts of the server file's
+    // services, which keep the policy they have there
+    const files = fs
+      .readdirSync(ROOT)
+      .filter((name) => /^docker-compose-.*\.yml$/.test(name))
+      .filter((name) => name !== "docker-compose-household.yml");
+    assert.ok(files.includes("docker-compose-server.yml"), "found the files");
+    for (const file of files) {
+      const all = services(path.join(ROOT, file));
+      assert.notEqual(all.length, 0, `${file} has no services`);
+      for (const { name, lines } of all) {
+        assert.ok(
+          lines.includes("    restart: unless-stopped"),
+          `Add "restart: unless-stopped" to ${name} in ${file}`,
+        );
+      }
+    }
   },
 );
