@@ -59,6 +59,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.41 | The site of a budget on the server (prod, dev and every household) comes back by itself after the server restarts; only its backend and backups did | [when something breaks](ops/when-something-breaks.md) |
 | 2.57.40 | Coming back to the installed app no longer flashes "Can't reach the server": time in the background doesn't count towards the notice, and the live updates reconnect at once | [self-hosting](code/self-hosting.md) |
 | 2.57.38 | The version number in the sidebar is above Send feedback and Settings instead of under them | [self-hosting](code/self-hosting.md) |
 | 2.57.37 | The admin page's log shows only its latest line, and all of it with **Show all** | [plan](plans/households-admin.md) |
