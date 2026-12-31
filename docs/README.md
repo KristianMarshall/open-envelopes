@@ -15,6 +15,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 - Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [slicing large screenshots](features/assistant/image-slicing.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md), [Portfolio tools](features/assistant/portfolio-tools.md), [household memory](features/assistant/household-memory.md), [MCP read-only consent](features/mcp-read-only-consent.md)
 - [Sign-in rework, users and one-time links](features/login-and-users.md)
+- [Sign in with another device](features/sign-in-with-another-device.md)
 - [Deleting your own account](features/account-deletion.md)
 - [Global undo and redo](features/global-undo.md)
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
@@ -46,7 +47,6 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [An admin page for the hosted households](plans/households-admin.md): seeing, backing up, updating and inviting them is built; restoring and reset links are left.
 - [Telling people about it](plans/marketing.md): the stages, from the family beta to the launch.
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app works; the store review's needs are left.
-- [Sign in with another device](plans/sign-in-with-phone.md): for a device that has no passkey, such as a desktop without Bluetooth; mocked up, not built.
 - [Ideas from Aspire Budgeting](plans/ideas-from-aspire.md): what we might add. Spending reports and the bill calendar are built.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 

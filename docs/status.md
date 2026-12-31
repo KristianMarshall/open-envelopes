@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.61.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.63.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -61,6 +61,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.63.0 | Sign in with another device: a device that's signed in lets a new one in with a QR code (or a short code) and 6 digits, for good or just this once | [sign in with another device](features/sign-in-with-another-device.md) |
 | 2.62.0 | Spending: an envelope opens into its vendors, and a vendor into its transactions; the 12 months show what was spent, split the same way as the donut, instead of money in and out, which Account Reports has | [spending](code/spending.md) |
 | 2.61.0       | A bill calendar: the month's bills by day (paid, entered ahead and expected) with the paydays, what is due before the next one, and which envelopes are short, with Cover | [bill calendar](code/bill-calendar.md) |
 | 2.60.0 | A Spending page: what came in, was spent and was kept over a month, 3 months, the year so far or 12 months, where it went (group, envelope, transactions) against the budget, and 12 months side by side | [spending](code/spending.md) |
