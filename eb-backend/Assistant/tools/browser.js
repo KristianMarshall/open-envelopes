@@ -1,7 +1,8 @@
 // Assistant tools that run in the browser, not on the server (`browser: true`,
 // no run()). The model's call reaches the chat panel, which does it on the
 // open page (eb-frontend/src/Assistant/browserTools.js) and answers with the
-// tool's output. They only change what the user sees, so they never ask for
+// tool's output; ask_question's output is the user's own answer, whenever they
+// give it. They only change what the user sees, so they never ask for
 // approval, and MCP leaves them out (an outside agent has no page).
 const { z } = require("zod");
 
@@ -226,6 +227,56 @@ module.exports = [
       'their screen ("this", "these", "what I\'m looking at") instead of guessing. ' +
       "On another page it says there is no table: look the figures up with the read tools.",
     input: z.object({}),
+    readOnly: true,
+    browser: true,
+  },
+  {
+    name: "ask_question",
+    description:
+      "Asks the user one question on a card in the chat, with answers to tap, and waits " +
+      "for theirs. The result's answers holds the labels they picked. They can also type " +
+      "their own answer instead: then answers is empty and their next message is the " +
+      "reply. Use it when you need their choice to go on and the likely answers are few. " +
+      "For up to 4 questions that don't depend on each other's answers, call it once for each " +
+      "in the same step: the user sees them one by one and you get all the answers together. " +
+      "Call it with no other tool, at the end of your reply, and don't repeat the questions in your text. " +
+      "Write the question and the answers in plain words, without Markdown.",
+    input: z.object({
+      question: z
+        .string()
+        .min(1)
+        .max(300)
+        .describe("One short question, understandable without your text."),
+      options: z
+        .array(
+          z.object({
+            label: z.string().min(1).max(60).describe("The answer, in a few words."),
+            detail: z
+              .string()
+              .max(150)
+              .optional()
+              .describe("What picking it means, when the label doesn't say (one line)."),
+            recommended: z
+              .boolean()
+              .optional()
+              .describe("True on the one you'd pick, if any; put it first."),
+          }),
+        )
+        .min(2)
+        .max(6)
+        .refine(
+          (options) => new Set(options.map(({ label }) => label)).size === options.length,
+          "Every option needs its own label.",
+        )
+        .describe(
+          "2 to 4 different answers (up to 6 when several can be picked). Leave out " +
+            '"Other": they can always type.',
+        ),
+      multiple: z
+        .boolean()
+        .optional()
+        .describe("True when they may pick more than one (default false)."),
+    }),
     readOnly: true,
     browser: true,
   },

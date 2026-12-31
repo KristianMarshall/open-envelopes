@@ -82,6 +82,10 @@ test("inputs accept valid examples", () => {
       chart: { type: "column", dimensions: ["month"], values: ["spent"] },
     },
     read_screen: {},
+    ask_question: {
+      question: "Which envelope?",
+      options: [{ label: "Groceries", detail: "$212 left", recommended: true }, { label: "Dining Out" }],
+    },
     start_tour: { tour: "accounts" },
     show_chart: {
       kind: "pie",
@@ -124,6 +128,9 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
   refuses("set_grid_view", { grid: "transactions", chart: { type: "donut", dimensions: ["month"], values: ["spent"] } });
   refuses("set_grid_view", { grid: "transactions", chart: { type: "bar", dimensions: [], values: ["spent"] } });
   refuses("show_chart", { kind: "donut", labels: ["a"], series: [{ name: "s", values: [1] }] });
+  // A question needs a choice, and answers that differ
+  refuses("ask_question", { question: "Go on?", options: [{ label: "Yes" }] });
+  refuses("ask_question", { question: "Which?", options: [{ label: "Rent" }, { label: "Rent" }] });
   // One value per label in every series
   refuses("show_chart", { kind: "bar", labels: ["a", "b"], series: [{ name: "s", values: [1] }] });
 });
@@ -131,6 +138,7 @@ test("inputs refuse bad dates, IDs, limits and groupings", () => {
 test("browser tools are read-only, so they never ask for approval", () => {
   const browserTools = tools.filter((tool) => tool.browser);
   assert.deepEqual(browserTools.map((tool) => tool.name).sort(), [
+    "ask_question",
     "open_page",
     "read_screen",
     "set_grid_view",
@@ -147,6 +155,15 @@ test("the prompt asks for a chart or the table instead of listing numbers or row
   assert.match(prompt, /open_page and set_grid_view instead of listing them/);
   assert.match(prompt, /Want that as a chart\?/);
   assert.match(prompt, /A single number or a short answer stays text/);
+});
+
+test("the prompt says when to ask on a card, and when not to", () => {
+  const prompt = systemPrompt({ today: "2022-12-20", approval: "ask", household: { speaker: "kim", members: ["kim"] } });
+  assert.match(prompt, /ask with ask_question instead of writing the question in your text/);
+  assert.match(prompt, /don't depend on each other, ask them together/);
+  assert.match(prompt, /Look things up first, so the answers are their real envelopes/);
+  assert.match(prompt, /Don't use ask_question for what you can look up/);
+  assert.match(prompt, /When the answer is open .* ask in text/);
 });
 
 test("the prompt keeps budget rows read-only and enters a split as a split", () => {

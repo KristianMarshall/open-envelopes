@@ -739,6 +739,11 @@ ask it to add or change things. Changes wait for your **Approve** (or
 Give it a bank statement, as a photo, a CSV file or pasted lines, and it
 leaves out what the account already has. Tell it what your bank says is in an
 account, and it checks the account for you.
+When it needs you to choose (which envelope a purchase belongs in, say), it
+asks on a card with a few answers to tap, and marks the one it recommends.
+A few questions can come together, one after the other ("1 of 3"), and some
+take several answers: tick them, then **Send**. If none of
+them fits, type your own answer in the message box.
 It can also open a page with a filter set, or draw a chart. It knows which
 page you're on and whether the chat covers it (on a phone) or sits beside
 it, and can read the table on your screen when you ask about "these" rows;
