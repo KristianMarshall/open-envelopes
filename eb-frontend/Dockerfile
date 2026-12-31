@@ -14,6 +14,9 @@ ENV VITE_APP_BACKEND_PORT=${VITE_APP_BACKEND_PORT}
 # The MUI X license key ends up in the bundle like any other VITE_ variable.
 ARG VITE_MUI_LICENSE_KEY=""
 ENV VITE_MUI_LICENSE_KEY=${VITE_MUI_LICENSE_KEY}
+# "1" builds the public demo (docker-compose-demo.yml)
+ARG VITE_DEMO=""
+ENV VITE_DEMO=${VITE_DEMO}
 RUN yarn build
 
 FROM nginx:1.30-alpine
@@ -21,7 +24,9 @@ FROM nginx:1.30-alpine
 RUN apk add --no-cache dumb-init
 
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+# The demo has a config of its own: it has no backend
+ARG NGINX_CONF=nginx.conf
+COPY ${NGINX_CONF} /etc/nginx/templates/default.conf.template
 
 EXPOSE 80
 

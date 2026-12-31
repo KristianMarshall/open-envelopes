@@ -1,0 +1,29 @@
+# The public demo at demo.openenvelopes.ca (docs/ops/public-demo.md): the app
+# built to show only its sample budget, with no backend and no database.
+#
+# Name the Portainer stack exactly `budget-demo`. SWAG's config for the
+# households (docs/ops/hosting-households.md) sends <name>.openenvelopes.ca to
+# the container budget-<name>-frontend-1 on the `households` network, so the demo
+# needs no SWAG config, DNS record or port of its own.
+services:
+  frontend:
+    build:
+      context: ./eb-frontend
+      args:
+        VITE_DEMO: "1"
+        NGINX_CONF: nginx.demo.conf
+        VITE_MUI_LICENSE_KEY: ${VITE_MUI_LICENSE_KEY:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - households
+
+networks:
+  # Made by the households' MariaDB stack (docker-compose-households-db.yml)
+  households:
+    external: true

@@ -3,16 +3,20 @@
 // budget. Topbar renders it between the title and the icons. It is outlined in
 // the top bar's own text colour and Leave is filled with it, so both fit the
 // user's accent in light and dark. It says "Sample" alone on a phone, where the
-// bar is crowded.
+// bar is crowded. In the public demo there's no budget to go back to, so it says
+// "Demo", and Get it opens the website's ways to have one, in a new tab so the
+// demo stays as it is.
 import { Box, Button, Tooltip, Typography, alpha, useMediaQuery } from "@mui/material";
-import { leaveSampleBudget } from "./sampleMode";
+import { isDemo, leaveSampleBudget } from "./sampleMode";
+
+const GET_IT_URL = "https://openenvelopes.ca/pricing/";
 
 export default function SampleBanner() {
   const isSmall = useMediaQuery((theme) => theme.breakpoints.down("sm"));
   return (
     <Box
       role="group"
-      aria-label="Sample budget. Nothing here is saved."
+      aria-label={`${isDemo ? "Demo" : "Sample"} budget. Nothing here is saved.`}
       // The getting-started tours point at it (tours.js)
       data-tour="sample-banner"
       sx={{
@@ -31,15 +35,17 @@ export default function SampleBanner() {
         whiteSpace: "nowrap",
       }}
     >
-      <Tooltip title="You're looking at a sample budget. Nothing here is saved.">
+      <Tooltip title={`You're looking at a ${isDemo ? "demo" : "sample budget"}. Nothing here is saved.`}>
         <Typography component="span" variant="inherit" sx={{ fontWeight: 500 }}>
-          {isSmall ? "Sample" : "Sample budget"}
+          {isDemo ? "Demo" : isSmall ? "Sample" : "Sample budget"}
         </Typography>
       </Tooltip>
       <Button
         variant="contained"
         size="small"
-        onClick={() => leaveSampleBudget()}
+        {...(isDemo
+          ? { component: "a", nativeButton: false, href: GET_IT_URL, target: "_blank", rel: "noopener" }
+          : { onClick: () => leaveSampleBudget() })}
         sx={(theme) => ({
           minWidth: 0,
           px: { xs: 1, sm: 1.5 },
@@ -53,7 +59,7 @@ export default function SampleBanner() {
           "&:hover": { bgcolor: alpha(theme.palette.topBar.contrastText, 0.85) },
         })}
       >
-        Leave
+        {isDemo ? "Get it" : "Leave"}
       </Button>
     </Box>
   );

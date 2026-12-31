@@ -265,7 +265,7 @@ const portfolioLook = () => [
 
 // The assistant isn't in the sample (it only knows the user's own budget), so
 // a small mock-up of a chat in the popover, styled in TourStyles.jsx
-const ASSISTANT_PREVIEW = `Your own budget has an assistant. Anything you do with your budget, it can do for you, and it shows you each change first:
+const assistantPreview = (intro) => `${intro} Anything you do with your budget, it can do for you, and it shows you each change first:
 <span class="app-tour-preview" role="img" aria-label="A chat with the assistant: I spent 54.20 at Costco on groceries. It asks: Add 54 dollars 20 at Costco, from Groceries? With a button to approve it.">
   <strong>I spent 54.20 at Costco on groceries</strong>
   <span>Add $54.20 at Costco, from Groceries?</span>
@@ -662,7 +662,7 @@ const TOURS = {
   around: {
     sample: "/",
     stops: (screen) => {
-      const { menuIsDrawer, listView } = screen;
+      const { menuIsDrawer, listView, demo } = screen;
       const side = listView ? "bottom" : "right";
       const transfersAdded = rowsAdded(ENVELOPE_TRANSFER_TABLE);
       return [
@@ -727,7 +727,9 @@ const TOURS = {
           stop(
             SAMPLE_BANNER,
             "That's the tour!",
-            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. You can come back any time from Settings › Display and updates. Or see a little more first: net worth, investments and reports.",
+            demo
+              ? "Feel free to explore: choose anything, nothing is saved, and a reload starts it fresh. When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how. Or see a little more first: net worth, investments and reports."
+              : "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. You can come back any time from Settings › Display and updates. Or see a little more first: net worth, investments and reports.",
             "bottom",
             {
               choices: [
@@ -741,7 +743,8 @@ const TOURS = {
     },
   },
   // The look around's optional part: the pages that aren't needed to budget,
-  // and the assistant if the user's own budget has it. The breathers and the
+  // and the assistant if the user's own budget has it (the public demo always
+  // shows its picture: the demo itself has none). The breathers and the
   // tour's list let the user leave out any of them
   aroundMore: {
     sample: "/",
@@ -750,8 +753,14 @@ const TOURS = {
       const last = stop(
         SAMPLE_BANNER,
         "Now you've seen it all 🎉",
-        "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget, and Settings › Display and updates brings you back here.",
+        screen.demo
+          ? "Stay and play as long as you like. When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how."
+          : "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget, and Settings › Display and updates brings you back here.",
         "bottom",
+      );
+      const showsAssistant = screen.ownAssistant || screen.demo;
+      const preview = assistantPreview(
+        screen.demo ? "There's an AI assistant too, if you want one. It isn't in this demo." : "Your own budget has an assistant.",
       );
       return [
         ...onPage("Net Worth", NET_WORTH.path, [...way(NET_WORTH, screen.pathname), ...netWorthLook()]),
@@ -770,11 +779,11 @@ const TOURS = {
             "What each account held at the end of every month, so you can see your savings grow.",
             "top",
           ),
-          ...(screen.ownAssistant ? [] : [last]),
+          ...(showsAssistant ? [] : [last]),
         ]),
         // On whichever page the user is
-        ...(screen.ownAssistant
-          ? onPage("Assistant", null, [stop(SAMPLE_BANNER, "Meet the assistant ✨", ASSISTANT_PREVIEW, "bottom"), last])
+        ...(showsAssistant
+          ? onPage("Assistant", null, [stop(SAMPLE_BANNER, "Meet the assistant ✨", preview, "bottom"), last])
           : []),
       ];
     },
@@ -1109,6 +1118,7 @@ function withBreathers(stops) {
  *   transactions tour points at its button)
  * @param {boolean} [screen.ownAssistant] - in the sample budget: the user's own
  *   budget has the assistant (the look around's optional part shows it)
+ * @param {boolean} [screen.demo] - the public demo, which has no budget to go back to
  * @param {object} [screen.progress] - the setup progress as the tour starts
  *   (the envelopes tour offers the starter set only to a budget without
  *   envelopes of its own)
