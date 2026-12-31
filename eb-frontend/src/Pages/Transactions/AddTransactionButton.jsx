@@ -9,7 +9,7 @@ import { AT_END } from "../../Undo/undoResources";
 import { push } from "../../Undo/undoStack";
 import useFillEnvelopes from "../CatTransfer/useFillEnvelopes";
 import TransactionEditDialog from "./TransactionEditDialog";
-import { loader, rowsLoader } from "./loaders";
+import { lookupsLoader, rowsLoader } from "./loaders";
 
 /**
  * `label` is the button's text, and `initialCategoryID` the envelope the new
@@ -32,7 +32,7 @@ export default function AddTransactionButton({
     setLoading(true);
     try {
       const [lookups, transactions] = await Promise.all([
-        loader(),
+        lookupsLoader(),
         rowsLoader(),
       ]);
       setData({ lookups, transactions });
@@ -71,7 +71,7 @@ export default function AddTransactionButton({
       {data && (
         <TransactionEditDialog
           row={null}
-          initialCategoryID={initialCategoryID}
+          initialValues={{ categoryID: initialCategoryID }}
           {...data}
           onAdded={recordAdded}
           onChange={() => revalidator.revalidate()}

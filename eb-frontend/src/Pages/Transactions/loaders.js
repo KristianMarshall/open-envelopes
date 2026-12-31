@@ -8,8 +8,19 @@ export function rowsLoader() {
   return fetchWrapper({ url: "transaction" });
 }
 
-// The lookups the page and its edit cells read with useLoaderData()
+// What the page and its edit cells read with useLoaderData(): the lookups, and
+// what suggestions.js goes by
 export async function loader() {
+  const [lookups, timeOptions, suggestionSettings] = await Promise.all([
+    lookupsLoader(),
+    fetchWrapper({ url: "settings/timeOptions" }),
+    fetchWrapper({ url: "suggestion" }),
+  ]);
+  return { ...lookups, timeOptions, suggestionSettings };
+}
+
+// The lookups the add and edit dialog needs, on the Dashboard too
+export async function lookupsLoader() {
   const [accounts, categories, vendors, categoryGroups] =
     await Promise.all([
       fetchWrapper({ url: "account" }),

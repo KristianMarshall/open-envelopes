@@ -29,7 +29,7 @@ test("an import's rows go into its account, with their vendors apart", () => {
     accountID: 3,
     rows: [{ ...line, accountID: 9, vendorName: " Shop " }, line],
     file: { shape: "names|date", choices: { swap: true } },
-    postedIDs: [7],
+    posted: [{ transactionID: 7, transactionAmt: -8.2, other: 1 }],
   });
   assert.deepEqual(
     result.rows.map((row) => row.accountID),
@@ -41,7 +41,9 @@ test("an import's rows go into its account, with their vendors apart", () => {
     shape: "names|date",
     choices: '{"swap":true}',
   });
-  assert.deepEqual(result.postedIDs, [7]);
+  assert.deepEqual(result.posted, [
+    { transactionID: 7, transactionAmt: -8.2 },
+  ]);
 });
 
 test("an import refuses a bad row, balance or number of rows", () => {
@@ -54,7 +56,7 @@ test("an import refuses a bad row, balance or number of rows", () => {
   refuses({ rows: Array(501).fill(line) }, /1 to 500/);
   refuses({ rows: [{ ...line, transactionAmt: "x" }] }, /transactionAmt/);
   refuses({ balance: { amount: 5 } }, /date/);
-  refuses({ postedIDs: ["x"] }, /Invalid transaction IDs/);
+  refuses({ posted: [{ transactionID: 7 }] }, /transactionAmt is required/);
 });
 
 test("history is covered by one transfer per envelope and month", () => {

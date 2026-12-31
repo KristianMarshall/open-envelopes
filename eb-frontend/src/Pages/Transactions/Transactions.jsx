@@ -1,7 +1,9 @@
 import {
   Add,
   CallSplit,
+  Check,
   CheckCircleOutlined,
+  Close,
   Delete,
   ViewColumn,
   FilterList,
@@ -22,6 +24,8 @@ import {
   ChartsPanelTrigger,
   GridChartsPanel,
   GridChartsIntegrationContextProvider,
+  gridFilteredSortedRowIdsSelector,
+  gridRowSelectionIdsSelector,
 } from "#mui-x/dataGrid";
 import { configurationOptions } from "#mui-x/charts";
 import { useGridBulkEdit } from "#mui-x/gridBulkEdit";
@@ -80,7 +84,9 @@ import {
 import { StateContext } from "../../Context";
 import { setAutoColumnVisibility } from "../../SavedLayouts/autoColumns";
 import { correctionText } from "./correctionText";
-import { ClearPendingContext } from "./clearPending";
+import { RowActionsContext } from "./rowActions";
+import { suggestionText } from "./suggestions";
+import useSuggestions from "./useSuggestions";
 import TopRowsStrip from "./TopRowsStrip";
 import TransactionRow from "./TransactionRow";
 import useTopRows from "./useTopRows";
@@ -108,6 +114,27 @@ const TOP_ROWS = 5;
 const TOP_CARDS = 3;
 
 const isNewTransaction = (row) => Boolean(row.newRow);
+
+// A suggested transaction is a row at the top, not one of the table's
+const isTransaction = ({ row }) => !row.suggestion;
+
+// The grid's own choice, the rows at the top first and only the checked ones
+// when there are any, without the suggested ones
+const CSV_OPTIONS = {
+  getRowsToExport: ({ apiRef }) => {
+    const pinned = apiRef.current.state.rows.additionalRowGroups?.pinnedRows;
+    const checked = gridRowSelectionIdsSelector(apiRef);
+    return [
+      ...(pinned?.top ?? []).map(({ id }) => id),
+      ...gridFilteredSortedRowIdsSelector(apiRef),
+      ...(pinned?.bottom ?? []).map(({ id }) => id),
+    ].filter(
+      (id) =>
+        isTransaction({ row: apiRef.current.getRow(id) }) &&
+        (checked.size === 0 || checked.has(id)),
+    );
+  },
+};
 
 const toISODate = (date) =>
   DateTime.isDateTime(date) ? date.toISODate() : date;
@@ -300,6 +327,7 @@ function TransactionsToolbar({
           onCloseChart={onCloseChart}
         />
         <ExportCsv
+          options={CSV_OPTIONS}
           render={(props) => (
             <ToolbarButton {...props} aria-label="Export CSV">
               <FileDownload fontSize="small" />
@@ -348,20 +376,28 @@ function TransactionsGrid() {
   // On a phone the grid shows cards, and adding and editing use a dialog.
   // dialogRow: undefined = closed, null = a new transaction, else the row
   const [dialogRow, setDialogRow] = useState();
+  // The suggestion a new one starts from, if any
+  const [dialogSuggestion, setDialogSuggestion] = useState(null);
   // Every transaction when a new one's dialog opened: what it starts with
   const [dialogTransactions, setDialogTransactions] = useState([]);
+  const openRow = (row) => {
+    setDialogSuggestion(row.suggestion ?? null);
+    setDialogRow(row.suggestion ? null : row);
+  };
   const { isListView, gridProps: listViewProps } = useListView(
     transactionListViewColumn,
     {
-      onRowClick: (params) => setDialogRow(params.row),
+      onRowClick: (params) => openRow(params.row),
       onCellKeyDown: (params, event) => {
-        if (event.key === "Enter") setDialogRow(params.row);
+        if (event.key === "Enter") openRow(params.row);
       },
     },
   );
   const transactions = useRouteLoaderData(routeIds.transactionRows);
   const [tableData] = useState(transactions || []);
   const chartOpen = hasChart && !isListView;
+  const lookups = useLoaderData();
+  const suggestions = useSuggestions(lookups);
   // Rows just added, and pending or upcoming ones, are shown at the table's top.
   // Whatever finds or removes rows uses `rowsApiRef`, which knows them too
   const topRows = useTopRows(apiRef, {
@@ -369,6 +405,8 @@ function TransactionsGrid() {
     getRowId: getTransactionGridRowId,
     pageSize: isListView ? TOP_CARDS : TOP_ROWS,
     hasChart: chartOpen,
+    suggest: suggestions.suggest,
+    isIntroducing: suggestions.isIntroducing,
   });
   const { rowsApiRef } = topRows;
   // Undo and redo (the top bar): steps are recorded from processRowUpdate and
@@ -392,7 +430,6 @@ function TransactionsGrid() {
   useSSEvents(rowsApiRef, "transaction", "transactionID");
   // Lets the budget assistant set this grid's view (filters, grouping, ...)
   const assistantGridProps = useAssistantGrid("transactions", apiRef);
-  const lookups = useLoaderData();
   // A paycheque asks whether to fill the envelopes
   const { offerFill, fillDialog } = useFillEnvelopes();
   const { accounts, categories, vendors } = lookups;
@@ -425,13 +462,30 @@ function TransactionsGrid() {
     }
   };
 
+  const recordAdded = (rows) => {
+    history.recordAdd(rows);
+    offerFill(rows);
+  };
+
   // New transactions saved by the dialog
   const showAdded = (rows) => {
     apiRef.current.updateRows(rows);
     rows.forEach((row) => topRows.add(row.gridRowID));
-    history.recordAdd(rows);
-    offerFill(rows);
+    recordAdded(rows);
   };
+
+  // Not under Just added: it takes its suggestion's place in the upcoming line
+  const showAddedSuggestion = (rows) => {
+    suggestions.finishIntro();
+    apiRef.current.updateRows(rows);
+    recordAdded(rows);
+  };
+
+  const acceptSuggestion = (row) =>
+    suggestions.accept(row, async (transaction) => {
+      const saved = await saveRow({ ...transaction, newRow: true });
+      showAddedSuggestion([{ ...saved, gridRowID: saved.transactionID }]);
+    });
 
   const handleImported = (data, accountName) => {
     const step = { resource: "transaction", kind: "import", data };
@@ -486,6 +540,7 @@ function TransactionsGrid() {
     if (isListView) {
       const api = rowsApiRef.current;
       setDialogTransactions(api.getAllRowIds().map((id) => api.getRow(id)));
+      setDialogSuggestion(null);
       setDialogRow(null);
       return;
     }
@@ -580,6 +635,8 @@ function TransactionsGrid() {
       width: 180,
       editable: true,
       pastedValueParser: textPastedValueParser,
+      valueFormatter: (value, row) =>
+        row?.suggestion ? suggestionText(row) : value,
     },
     {
       field: "transactionPending",
@@ -619,36 +676,53 @@ function TransactionsGrid() {
       field: "Actions",
       type: "actions",
       width: 80,
-      renderCell: (params) => (
-        <GridActionsCell {...params}>
-          {params.row.transactionPending === 1 && !params.row.newRow && (
+      renderCell: (params) =>
+        params.row.suggestion ? (
+          // Shown without pointing at the row
+          <GridActionsCell {...params} style={{ opacity: 1 }}>
             <GridActionsCellItem
-              icon={<CheckCircleOutlined />}
-              label="Mark cleared"
-              title="Mark cleared"
-              onClick={() => clearPending(params.row)}
+              icon={<Check />}
+              label="Add it"
+              title="Add it (double-click the row to change it first)"
+              onClick={() => acceptSuggestion(params.row)}
             />
-          )}
-          <GridActionsCellItem
-            icon={<CallSplit />}
-            label="Split"
-            onClick={() => {
-              splitTransactionRow(params.row, rowsApiRef).catch((error) =>
-                setSnackbar({ children: error.message, severity: "error" }),
-              );
-            }}
-            showInMenu
-          />
-          <GridActionsCellItem
-            icon={<Delete />}
-            label="Delete"
-            onClick={() => {
-              removeRow(params.row);
-            }}
-            showInMenu
-          />
-        </GridActionsCell>
-      ),
+            <GridActionsCellItem
+              icon={<Close />}
+              label="Not this one"
+              title="Not this one"
+              onClick={() => suggestions.refuse(params.row)}
+            />
+          </GridActionsCell>
+        ) : (
+          <GridActionsCell {...params}>
+            {params.row.transactionPending === 1 && !params.row.newRow && (
+              <GridActionsCellItem
+                icon={<CheckCircleOutlined />}
+                label="Mark cleared"
+                title="Mark cleared"
+                onClick={() => clearPending(params.row)}
+              />
+            )}
+            <GridActionsCellItem
+              icon={<CallSplit />}
+              label="Split"
+              onClick={() => {
+                splitTransactionRow(params.row, rowsApiRef).catch((error) =>
+                  setSnackbar({ children: error.message, severity: "error" }),
+                );
+              }}
+              showInMenu
+            />
+            <GridActionsCellItem
+              icon={<Delete />}
+              label="Delete"
+              onClick={() => {
+                removeRow(params.row);
+              }}
+              showInMenu
+            />
+          </GridActionsCell>
+        ),
     },
   ];
 
@@ -682,7 +756,13 @@ function TransactionsGrid() {
           chartOpen ? { flex: 1, minHeight: minGridHeight(density) } : undefined
         }
       >
-        <ClearPendingContext value={clearPending}>
+        <RowActionsContext
+          value={{
+            clearPending,
+            acceptSuggestion,
+            refuseSuggestion: suggestions.refuse,
+          }}
+        >
           <StripedDataGrid
             layoutId="transactions"
             getRowTint={pendingTint}
@@ -698,6 +778,12 @@ function TransactionsGrid() {
             checkboxSelection={!isListView}
             checkboxSelectionVisibleOnly
             disableRowSelectionOnClick
+            isRowSelectable={isTransaction}
+            isCellEditable={isTransaction}
+            onCellDoubleClick={({ row, field }) => {
+              // Not two quick clicks on its buttons
+              if (row.suggestion && field !== "Actions") openRow(row);
+            }}
             {...listViewProps}
             {...assistantGridProps}
             pinnedRows={topRows.pinnedRows}
@@ -706,6 +792,10 @@ function TransactionsGrid() {
               // Where the rows at the top end (a shadow takes no room from them)
               "& .MuiDataGrid-pinnedRows--top": {
                 boxShadow: (theme) => `0 3px 0 ${theme.palette.divider}`,
+              },
+              // A suggested row, which has no checkbox (its ID: suggestions.js)
+              '& [data-id^="suggested"] .MuiDataGrid-cellCheckbox::after': {
+                content: '"✨"',
               },
               // Its Mark cleared button shows without pointing at the row
               "& .tint-warning .MuiDataGrid-actionsCell": { opacity: 1 },
@@ -728,6 +818,9 @@ function TransactionsGrid() {
                 isListView,
                 topRowsProps: {
                   lines: topRows.lines,
+                  isIntroducing: suggestions.isIntroducing,
+                  isListView,
+                  onFinishIntro: suggestions.finishIntro,
                   onToggleLine: topRows.toggleLine,
                   onLinePage: topRows.setLinePage,
                   onFinishAdded: topRows.finishAdded,
@@ -791,7 +884,7 @@ function TransactionsGrid() {
               },
             }}
           />
-        </ClearPendingContext>
+        </RowActionsContext>
       </Box>
       {dialogRow !== undefined && (
         <TransactionEditDialog
@@ -800,7 +893,8 @@ function TransactionsGrid() {
           transactions={dialogTransactions}
           apiRef={rowsApiRef}
           history={history}
-          onAdded={showAdded}
+          initialValues={dialogSuggestion?.transaction}
+          onAdded={dialogSuggestion ? showAddedSuggestion : showAdded}
           deleteRow={removeRow}
           onChange={() => revalidator.revalidate()}
           onClose={() => setDialogRow(undefined)}

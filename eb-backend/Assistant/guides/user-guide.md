@@ -262,6 +262,17 @@ saved keeps the sign you type.
   don't sit on top of everything: tap it to see them, soonest first. On its day
   one becomes an ordinary pending transaction. A search finds them too. Your
   envelopes' balances already count them.
+- **Suggested** transactions (✨) wait in the same line. The app looks for what
+  comes back regularly in your past transactions, such as rent, a phone bill, a
+  yearly insurance payment or your pay, and suggests the next one up to two
+  weeks ahead. The tick adds it as pending on its date, which takes it out of
+  its envelope right away, and the ✕ leaves it out. Double-click one (tap it on
+  a phone) to change the amount or date first; a bill that varies starts at its
+  latest amount. Nothing counts until you add it. After ✕ the message also has
+  **Never suggest this**. Settings › Display and updates sets how far ahead,
+  turns suggestions off, and brings back what you never wanted suggested. A
+  monthly bill shows up after three or four of them, a yearly one after two or
+  three.
 - **Split** (the row's menu) halves the amount and adds the other half as a
   new row just below, with "(split)" added to both memos. Both halves start
   in the same envelope; change one to the envelope it really belongs to. It
@@ -300,7 +311,9 @@ The app remembers each bank's file and where things went, so the next one goes
 straight to the last screen. What you left out isn't remembered: add the same
 file again to get it back. What is already here is left out, so
 overlapping files are fine, and a pending transaction that the file has
-stops being pending. At most 500 transactions at a time. The file itself
+stops being pending. If a bill you entered ahead comes in at a slightly
+different amount, the app asks whether it's the same one, and gives it the bank's
+amount. At most 500 transactions at a time. The file itself
 isn't kept.
 
 **Older transactions don't change today's balance.** Your starting balance
@@ -576,7 +589,10 @@ accent). The app changes as you choose, and so does the logo inside it (the
 icon on your home screen or desktop stays green); **Reset colours** puts back the
 green. Money stays green and red whatever you choose. **Open the sample
 budget** goes back to the made-up household from the welcome's look around;
-your own budget stays as it is. Tables and charts remember what you changed (a column's
+your own budget stays as it is. **Suggested transactions** sets how far ahead
+Transactions suggests your regular bills and pay (a week, two weeks or a
+month), or turns them off, for everyone using this budget, and lists what is
+never suggested, with **Suggest again**. Tables and charts remember what you changed (a column's
 width, order, whether it's hidden or pinned; a chart's switches such as its
 legend), per device, so your phone and your computer
 each keep their own.
@@ -711,7 +727,10 @@ asks on a card with a few answers to tap, and marks the one it recommends.
 A few questions can come together, one after the other ("1 of 3"), and some
 take several answers: tick them, then **Send**. If none of
 them fits, type your own answer in the message box.
-It can also open a page with a filter set, or draw a chart. It knows which
+It can also open a page with a filter set, or draw a chart. It sees your
+suggested transactions (✨ on Transactions) too: ask which bills are coming up,
+or say "add this week's bills except hydro" or "never suggest the gym
+membership". It knows which
 page you're on and whether the chat covers it (on a phone) or sits beside
 it, and can read the table on your screen when you ask about "these" rows;
 before taking you to another page it asks, unless you asked to see
