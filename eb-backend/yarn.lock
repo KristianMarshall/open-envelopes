@@ -1145,7 +1145,7 @@ __metadata:
     eslint: "npm:^10.16.0"
     express: "npm:^5.3.0"
     express-mysql-session: "npm:^3.0.3"
-    express-rate-limit: "npm:^8.7.2"
+    express-rate-limit: "npm:^8.7.6"
     express-session: "npm:^1.19.0"
     fast-formula-parser: "npm:^1.0.19"
     globals: "npm:^17.13.0"
@@ -1365,15 +1365,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"express-rate-limit@npm:^8.7.2":
-  version: 8.7.2
-  resolution: "express-rate-limit@npm:8.7.2"
+"express-rate-limit@npm:^8.7.6":
+  version: 8.7.6
+  resolution: "express-rate-limit@npm:8.7.6"
   dependencies:
     debug: "npm:^4.4.3"
     ip-address: "npm:^10.2.0"
   peerDependencies:
     express: ">= 4.11"
-  checksum: 10c0/16665fd03f2c0d22eb6fb624c750454256e250c5efdb78285cdee11f76f4b7e4d8dc8f8420baae8555aa092952daef32a7a708c56eb5cf4822b009cd19efbdba
+  checksum: 10c0/723afc9c03c1450bb3b9de0ce06ce52a4e4895adc9c68289a62d344c0b5df08d269f4cdec820b4879f5b0d46d99e8abc5304c49ee959383f429ec0a26714b76a
   languageName: node
   linkType: hard
 
