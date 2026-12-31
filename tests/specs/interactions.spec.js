@@ -7096,12 +7096,18 @@ test("Cover on Available to Budget asks which envelope to take it from", { tag: 
     },
   });
   const { insertId } = await response.json();
+  // ...and overspend Dining Out by $30, whatever the tests before left in it
+  const dining = rows.find((row) => row.Envelope === "Dining Out");
+  const spent = await page.request.post("/api/transaction", {
+    data: { transactionDate: "2022-12-20", transactionAmt: -(dining.Balance + 30).toFixed(2), categoryID: dining.categoryID, accountID: 1 },
+  });
+  const { insertId: transactionID } = await spent.json();
   await page.goto("/");
   const dialog = page.getByRole("dialog", { name: "Move money" });
   const from = dialog.getByRole("combobox", { name: "From envelope" });
   // An overspent envelope asks too, now that Available to Budget has nothing
-  await page.getByRole("button", { name: /^Cover .* in Rent$/ }).click();
-  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Rent");
+  await page.getByRole("button", { name: "Cover $30.00 in Dining Out" }).click();
+  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Dining Out");
   await expect(from).toHaveValue("");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
@@ -7128,6 +7134,7 @@ test("Cover on Available to Budget asks which envelope to take it from", { tag: 
   // Leave the data as it was
   await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
   await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
+  await page.request.delete("/api/transaction", { data: { id: transactionID } });
 });
 
 // The Net Worth entries' list view below 600px: item and amount cards, edited
