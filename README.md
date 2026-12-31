@@ -86,12 +86,12 @@ build it yourself (on Windows, type these in **Git Bash**, which comes with
 [Git for Windows](https://git-scm.com/downloads/win)):
 
 ```bash
-git clone --branch master https://github.com/KristianMarshall/open-envelopes.git envelope-budget
+git clone --branch release https://github.com/KristianMarshall/open-envelopes.git envelope-budget
 cd envelope-budget
 ./scripts/setup.sh
 ```
 
-`master` is the released version; `dev`, which GitHub shows first, is still being
+`release` is the released version; `dev`, which GitHub shows first, is still being
 worked on. The first build takes a few minutes. To update: `git pull`, then
 `./scripts/setup.sh` again.
 
@@ -250,6 +250,9 @@ If you built it from the source:
 git pull
 ./scripts/setup.sh
 ```
+
+If you cloned `master` (the instructions before v2.57.43), run
+`git switch release` once first: new versions now come out there.
 
 An update can change how the budget stores its data, and those changes are
 made when it starts. So the update first makes a backup, and if the new

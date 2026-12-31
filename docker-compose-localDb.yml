@@ -8,7 +8,7 @@
 services:
   backend:
     # Built from the source by the Git flow, pulled by the Docker-only install
-    # (scripts/start.sh); the images are published from master. APP_VERSION
+    # (scripts/start.sh); the images are published from release. APP_VERSION
     # pins a version (scripts/update.sh sets it; unset is the newest)
     image: ghcr.io/kristianmarshall/envelope-budget-backend:${APP_VERSION:-latest}
     build: ./eb-backend

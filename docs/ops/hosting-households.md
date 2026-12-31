@@ -322,7 +322,8 @@ Keep the key like a password: delete both files once it is in
    git fetch origin && git push origin origin/release:refs/heads/release-2.56.1
    ```
 
-3. Merge `dev` into `release` and push it.
+3. Merge `dev` into `release` and push it. That also publishes the images for
+   self-hosted installs, and the ones that update themselves take it that night.
 4. On the [admin page](#the-admin-page), **Update** your own household and look at
    it, then **Update all**. Each is backed up first (`before-update` in the
    backup's name, kept for 90 days). It goes one household at a time and stops at
