@@ -1,3 +1,4 @@
+import packageInfo from "../../package.json";
 import ApiError from "./ApiError";
 import { tabId } from "./tabId";
 import { UNREACHABLE, isUnreachableAnswer, unreachableText } from "./unreachable";
@@ -94,6 +95,8 @@ export const fetchWrapper = async ({
       Accept: "application/json",
       "Content-Type": "application/json",
       "x-tab-id": tabId,
+      // For the errors the server counts (docs/code/usage.md)
+      "x-app-version": packageInfo.version,
     },
     body: body && JSON.stringify(body),
     credentials: "include",

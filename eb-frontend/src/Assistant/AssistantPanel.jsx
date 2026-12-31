@@ -44,6 +44,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { useChat } from "@ai-sdk/react";
+import packageInfo from "../../package.json";
 import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithApprovalResponses,
@@ -178,7 +179,7 @@ const currentPage = () => pageContext(globalThis.location, screen);
 const transport = new DefaultChatTransport({
   api: apiUrl("assistant/chat"),
   credentials: "include",
-  headers: { "x-tab-id": tabId },
+  headers: { "x-tab-id": tabId, "x-app-version": packageInfo.version },
   body: () => ({
     today: DateTime.now().toISODate(),
     modelID: storedModelID(),

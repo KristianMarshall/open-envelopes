@@ -1458,3 +1458,10 @@ test("a page visit is counted by the page's name only", { tag: "@layout" }, asyn
   await expectRefused(await visit("/connect/abc"), /a page's name/, "an address");
   for (let times = 0; times < 2; times++) expect(await (await visit("Dashboard")).json()).toEqual({ enabled: true });
 });
+
+test("a page that crashed is counted without the error's text", { tag: "@layout" }, async ({ request }) => {
+  const crash = { page: "Dashboard", type: "TypeError", place: "Dashboard-B1.js:2:310", version: "2.57.45" };
+  await expectRefused(await send(request, "POST", "usage/crash", { ...crash, page: "/connect/abc" }), /a page's name/, "an address");
+  for (let times = 0; times < 2; times++)
+    expect(await (await send(request, "POST", "usage/crash", crash)).json()).toEqual({ enabled: true });
+});
