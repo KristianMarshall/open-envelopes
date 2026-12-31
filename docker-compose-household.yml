@@ -7,6 +7,9 @@ services:
     environment:
       # Counts which pages are opened, for the admin page (docs/code/usage.md)
       USAGE_ANALYTICS: "1"
+      # The update notice says the update is installed for them, not how to
+      # install it (docs/code/self-hosting.md, "Update notice")
+      HOSTED: "1"
   frontend:
     ports: !reset []
     networks:
