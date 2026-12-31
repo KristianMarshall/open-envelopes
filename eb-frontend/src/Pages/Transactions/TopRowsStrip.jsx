@@ -1,14 +1,15 @@
 // The line under the Transactions toolbar about the rows held at the table's
 // top (useTopRows.js), in their order: how many were just added, how many are
-// pending, and how many are upcoming (pending, dated after today). A tap shows
-// or folds away the last two. Nothing when there are none.
+// pending, and how many are upcoming (pending, dated after today) or suggested.
+// A tap shows or folds away the last two. Nothing when there are none. The
+// first suggested ones come with a sentence on what they are.
 import {
   ChevronLeft,
   ChevronRight,
   ExpandLess,
   ExpandMore,
 } from "@mui/icons-material";
-import { Box, Button, IconButton, Typography } from "@mui/material";
+import { Alert, Box, Button, IconButton, Typography } from "@mui/material";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { formatMoney, shortDate } from "../../utils/common";
 import { OVERDUE_DAYS } from "./topRows";
@@ -47,8 +48,28 @@ function Pager({ line, name, onPage }) {
 
 const SECTION = { display: "flex", alignItems: "center", minWidth: 0 };
 
+const pendingText = ({ count, total, oldestDays }) =>
+  `${count} pending · ${formatMoney(total)} · ${ageText(oldestDays)}`;
+
+// The count and the total are of transactions only. Open, the suggested ones are
+// in view, and a phone's arrows need the room
+const upcomingText = ({ count, suggested, total, nextDate, isOpen }) => {
+  const next = `next ${shortDate(nextDate)}`;
+  const suggestedText = `✨ ${suggested} suggested`;
+  const parts =
+    count === suggested
+      ? [suggestedText, next]
+      : [
+          `${count - suggested} upcoming`,
+          formatMoney(total),
+          next,
+          ...(suggested > 0 && !isOpen ? [suggestedText] : []),
+        ];
+  return parts.join(" · ");
+};
+
 // A line that a tap opens and folds, with the arrows to its other rows
-function OpenableLine({ line, name, detail, isWarning, onToggle, onPage }) {
+function OpenableLine({ line, name, text, isWarning, onToggle, onPage }) {
   return (
     <Box sx={SECTION}>
       <Button
@@ -60,7 +81,7 @@ function OpenableLine({ line, name, detail, isWarning, onToggle, onPage }) {
         onClick={() => onToggle(name)}
         sx={{ textTransform: "none", textAlign: "left" }}
       >
-        {line.count} {name} · {formatMoney(line.total)} · {detail}
+        {text}
       </Button>
       {line.isOpen && <Pager line={line} name={name} onPage={onPage} />}
     </Box>
@@ -69,6 +90,9 @@ function OpenableLine({ line, name, detail, isWarning, onToggle, onPage }) {
 
 export default function TopRowsStrip({
   lines: { added, pending, upcoming },
+  isListView,
+  isIntroducing,
+  onFinishIntro,
   onToggleLine,
   onLinePage,
   onFinishAdded,
@@ -110,7 +134,7 @@ export default function TopRowsStrip({
         <OpenableLine
           line={pending}
           name="pending"
-          detail={ageText(pending.oldestDays)}
+          text={pendingText(pending)}
           isWarning={pending.oldestDays > OVERDUE_DAYS}
           onToggle={onToggleLine}
           onPage={onLinePage}
@@ -120,10 +144,26 @@ export default function TopRowsStrip({
         <OpenableLine
           line={upcoming}
           name="upcoming"
-          detail={`next ${shortDate(upcoming.nextDate)}`}
+          text={upcomingText(upcoming)}
           onToggle={onToggleLine}
           onPage={onLinePage}
         />
+      )}
+      {isIntroducing && upcoming?.isOpen && upcoming.suggested > 0 && (
+        <Alert
+          severity="info"
+          icon={false}
+          sx={{ width: "100%", my: 0.5 }}
+          action={
+            <Button color="inherit" size="small" onClick={onFinishIntro}>
+              Got it
+            </Button>
+          }
+        >
+          ✨ These come back regularly, so they are probably next. ✓ adds one as
+          pending, which takes it out of its envelope right away. ✕ leaves it
+          out. {isListView ? "Tap" : "Double-click"} one to change it first.
+        </Alert>
       )}
     </Box>
   );

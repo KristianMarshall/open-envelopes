@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.54). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.60.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -10,6 +10,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 | --- | --- | --- | --- |
 | The public demo at demo.openenvelopes.ca | `claude/project-thread-07gvxz` (2.57.51) | The app built to show only the sample budget, for anyone to try without an account (Kristian, 2026-12-30). Tested as the built site; not online | Kristian merges it; once it is on `release`, its Portainer stack ([steps](ops/public-demo.md)), then the website's button |
 | Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
+| Suggested transactions (v2.58.0) | on `dev` | Tested on made-up data in a cloud session, not on a real budget's history or with a real model. Its migration is 046, and a database runs only the ones numbered above its newest: the account check (PR 416, now 044) and loans (PR 417, now 045) each need a number above it, and a `schemaVersion` above 47, or they are skipped without an error | Kristian tries it on the dev site; the screenshots of Settings › Display and updates are re-recorded on their machine. Then this row goes. [doc](features/suggested-transactions.md) |
 
 `master` (prod) is at 2.57.43 and `release` at 2.57.46, both since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12`, `release-2.57.13` and `release-2.57.41` mark the versions before, for going back.
 
@@ -43,7 +44,6 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
 - **The user guide in the app:** a Help page showing `docs/user/guide.md` with its screenshots (needs a markdown renderer, a new dependency). The getting-started button could then link to it. Noted in [starter budget](features/starter-budget.md).
 - **README: an "Advanced: your own reverse proxy" section** (SWAG, Caddy, Traefik): join the proxy's network instead of publishing port 3000, a sample SWAG config with the MCP paths, `CORS_ORIGIN` and `TRUST_PROXY_HOPS=2`. Noted in [backups and auto-updates](plans/backups-and-auto-updates.md) ("Later").
-- **Suggested transactions from history:** the app looks at past transactions and suggests likely new ones in the Upcoming line on Transactions, with a sparkle, each added or refused. Planned and mocked up, not started. [plan](plans/suggested-transactions.md)
 - **Predicted envelope balances:** each envelope's balance at the end of the month (or of later months) from the spending and saving so far, with a chart of the prediction against the actual balance.
 - **Zoom and pan on charts** (MUI X Charts Pro, which Premium includes): pinch or drag to zoom, a slider under the axis, everywhere, for tight charts on phones especially.
 - **Self-hosting: a setup page in the browser** instead of the setup script's questions (the next step [prebuilt images](features/prebuilt-images.md) named).
@@ -62,6 +62,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | 2.60.0 | A Spending page: what came in, was spent and was kept over a month, 3 months, the year so far or 12 months, where it went (group, envelope, transactions) against the budget, and 12 months side by side | [spending](code/spending.md) |
+| 2.58.0       | Transactions: suggests the bills, subscriptions and pay that come back regularly, in the Upcoming line, each added as pending or left out; how far ahead is a setting; the assistant sees them too, and adds or leaves them out when asked; a CSV import gives a bill entered ahead the bank's amount | [suggested transactions](features/suggested-transactions.md) |
 | 2.57.53 | Cover asks which envelope to take the money from when Available to Budget doesn't have enough or is the one below zero, instead of starting with it; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |
 | 2.57.51 | A public demo: the app built to open straight into the sample budget, with a tour, no sign-in and no server | [public demo](ops/public-demo.md) |
 | 2.57.48 | On a hosted household the update notice says the update is installed for them, instead of the commands and link for self-hosted installs | [self-hosting](code/self-hosting.md) |
