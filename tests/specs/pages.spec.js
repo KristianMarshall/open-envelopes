@@ -471,6 +471,37 @@ test("net worth month selector moves the chart back in time", { tag: "@net-worth
   await expect(chart(page)).toContainText("Dec 2022");
 });
 
+test("spending goes from the groups to an envelope's transactions", { tag: "@spending" }, async ({ page }) => {
+  await page.goto("/reports/spending");
+  await expect(figure(page, "Came in")).toContainText("$2,100.00");
+  await expect(figure(page, "Spent")).toContainText("$1,622.18");
+  await expect(figure(page, "Kept")).toContainText("$477.82");
+  // Housing and Everyday; nothing was spent from Savings Goals
+  await expect(page.locator(".MuiPieChart-arc")).toHaveCount(2);
+  await expect(page.getByRole("main").getByText("Dec", { exact: true })).toBeVisible();
+  const line = (name) => page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}`) });
+  await expect(line("Housing")).toContainText("$1,280.00");
+  await expect(line("Housing")).toContainText("79%");
+  await expectSnapshots(page, "spending");
+
+  // Another range, then down to the envelope and back up
+  const threeMonths = page.getByRole("button", { name: "3 months" });
+  await threeMonths.click();
+  await expect(threeMonths).toHaveAttribute("aria-pressed", "true");
+  await line("Everyday").click();
+  await expect(figure(page, "Spent")).toContainText("$975.27");
+  await expect(line("Groceries")).toContainText("$832.94");
+  await line("Groceries").click();
+  const transactions = page.getByRole("list", { name: "Transactions" }).getByRole("listitem");
+  await expect(transactions).toHaveCount(6);
+  await expect(transactions.first()).toContainText("Holiday baking");
+  await expect(page.getByText("Budget $450 a month")).toBeVisible();
+  await page.goBack();
+  await expect(line("Groceries")).toBeVisible();
+  await page.goBack();
+  await expect(line("Housing")).toContainText("$3,840.00");
+});
+
 test("account reports chart a year of activity and balances", { tag: "@account-reports" }, async ({ page }) => {
   await page.goto("/reports/account");
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();

@@ -507,6 +507,25 @@ which entries you typed would be replaced, then keeps one entry per finished
 month up to date. Those entries are locked while linked, and become ordinary
 ones if you unlink.
 
+## Spending
+
+Where the money went. Pick the month at the top right, and how far back to look
+from it: that month alone, 3 months, the year so far, or 12 months.
+
+![Spending](images/spending.png)
+
+- **At the top:** what came in, what you spent, and what you kept.
+- **Where it went:** each group's part of what you spent, and how that compares
+  with its budget for the same time. Choose a group to see its envelopes, then
+  an envelope to see its transactions. The names above the chart (or your
+  browser's Back) take you up again.
+- **Month by month:** 12 months side by side. With a group or an envelope open,
+  the dashed line is its monthly budget as it is today.
+
+A refund makes the spending smaller. Moving money between accounts or between
+envelopes isn't spending, so putting money away in a savings envelope counts as
+kept until you spend it.
+
 ## Account Reports
 
 Money in and out of each account per month, and each account's balance over

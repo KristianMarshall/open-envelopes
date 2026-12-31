@@ -140,6 +140,19 @@ export const mainRoutes = [
         },
       },
       {
+        path: routes.spending,
+        errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
+        async lazy() {
+          const module = await import("../Pages/Spending");
+          return {
+            Component: module.default,
+            loader: module.loader,
+            shouldRevalidate: module.shouldRevalidate,
+          };
+        },
+      },
+      {
         path: routes.accountReports,
         errorElement: <Error />,
         HydrateFallback: LoadingSpinner,
