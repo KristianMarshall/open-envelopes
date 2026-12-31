@@ -18,6 +18,7 @@
     - listitem:
       - link "Account Reports":
         - /url: /reports/account
+  - text: v0.0.0
   - list:
     - listitem:
       - button "Send feedback"

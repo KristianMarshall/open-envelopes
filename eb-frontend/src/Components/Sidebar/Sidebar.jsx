@@ -1,4 +1,5 @@
 import {
+  Box,
   useMediaQuery,
   useTheme,
   List,
@@ -11,6 +12,7 @@ import { useRouteLoaderData } from "react-router";
 import { routeIds, sidebarRoutes } from "../../Routes/routes";
 import SidebarLink from "./SidebarLink";
 import SidebarItem from "./SidebarItem";
+import UpdateNotice from "./UpdateNotice";
 import useFeedback from "../Feedback/useFeedback";
 import { isSampleBudget } from "../../SampleBudget/sampleMode";
 import { useTourActive } from "../GettingStarted/tour";
@@ -107,32 +109,35 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
             ))}
         </List>
         {/* At the bottom of the sidebar */}
-        <List sx={{ marginTop: "auto" }}>
-          {/* The sample budget reaches no server */}
-          {!isSampleBudget && (
-            <SidebarItem
-              name="Send feedback"
-              icon={<Feedback />}
-              sidebarOpen={sidebarOpen}
-              isSmall={isSmall}
-              onClick={() => {
-                if (isSmall) setSidebarOpen(false);
-                openFeedback();
-              }}
-            />
-          )}
-          {sidebarRoutes
-            .filter((sidebarRoute) => sidebarRoute.location === "bottom")
-            .map((sidebarRoute) => (
-              <SidebarLink
-                sidebarRoute={sidebarRoute}
-                key={sidebarRoute.path}
-                isSmall={isSmall}
-                setSidebarOpen={setSidebarOpen}
+        <Box sx={{ marginTop: "auto" }}>
+          <UpdateNotice wide={isSmall || sidebarOpen} />
+          <List>
+            {/* The sample budget reaches no server */}
+            {!isSampleBudget && (
+              <SidebarItem
+                name="Send feedback"
+                icon={<Feedback />}
                 sidebarOpen={sidebarOpen}
+                isSmall={isSmall}
+                onClick={() => {
+                  if (isSmall) setSidebarOpen(false);
+                  openFeedback();
+                }}
               />
-            ))}
-        </List>
+            )}
+            {sidebarRoutes
+              .filter((sidebarRoute) => sidebarRoute.location === "bottom")
+              .map((sidebarRoute) => (
+                <SidebarLink
+                  sidebarRoute={sidebarRoute}
+                  key={sidebarRoute.path}
+                  isSmall={isSmall}
+                  setSidebarOpen={setSidebarOpen}
+                  sidebarOpen={sidebarOpen}
+                />
+              ))}
+          </List>
+        </Box>
       </Drawer>
       {/* Beside the drawer, which a phone closes */}
       {feedbackDialog}

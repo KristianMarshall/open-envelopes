@@ -3,7 +3,8 @@
 **Status: in use.** Keep it current when the pipeline changes.
 
 Pushes to `dev` and `master` redeploy the dev and prod stacks in Portainer
-(`.github/workflows/deploy.yml`). The job runs on a GitHub Actions runner on
+(`.github/workflows/deploy.yml`), once the tests have passed on GitHub's own
+runners (`tests.yml`). The deploy job runs on a GitHub Actions runner on
 TrueNAS (`docker-compose-runner.yml`), not on GitHub's own runners.
 
 ## Why
@@ -74,7 +75,7 @@ Run the `docker` commands in a TrueNAS shell (with `sudo`).
 ## Notes
 
 - A green Deploy only means that Portainer accepted the webhook, not that the
-  site changed: check the version in its top bar. On 23 Dec 2026 dev's stack
+  site changed: check the version in its sidebar. On 23 Dec 2026 dev's stack
   accepted several and stayed as it was until it was redeployed by hand, since
   it still had the repository's old address. So what a second run on the same
   commit does isn't known; to test a whole deploy, push a new commit.

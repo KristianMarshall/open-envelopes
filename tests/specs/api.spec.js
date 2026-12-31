@@ -7,7 +7,7 @@
 // the same database. What needs the UI, or data made by earlier tests, belongs
 // in interactions.spec.js.
 const { test, expect } = require("../support/test");
-const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STORAGE_STATE, TEST_USER_EMAIL } = require("../support/config.cjs");
+const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STORAGE_STATE, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
 const zlib = require("zlib");
 const { newKey, encryptBackup } = require("../../eb-backend/utils/backupCrypto");
 
@@ -319,7 +319,9 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       hasHousehold: false,
       appInstalled: false,
       inviteToured: false,
-      skipped: ["theme", "invite", "install", "updates"],
+      // Other tests chat with it
+      hasAskedAssistant: expect.any(Boolean),
+      skipped: ["assistant", "theme", "invite", "install", "updates"],
     });
   });
 
@@ -382,7 +384,7 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
 test("the update check answers the newest version and can be turned off for everyone", { tag: "@settings" }, async ({ request }) => {
   // The e2e backend's UPDATE_SOURCE=mock answers 1.0.0. Its status folder is
   // empty (no updater, no backups) and no page has reported a time zone.
-  const nothingReported = { timeZone: null, autoUpdate: null, backup: null, installing: null };
+  const nothingReported = { timeZone: null, autoUpdate: null, backup: null, installing: null, hosted: false };
   expect(await getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0", ...nothingReported });
   expect((await send(request, "PATCH", "updates", { enabled: false })).status()).toBe(200);
   expect(await getJson(request, "updates")).toEqual({ enabled: false, latest: null, ...nothingReported });
@@ -489,6 +491,10 @@ test.describe("backups", { tag: "@settings" }, () => {
     });
     expect(setupRestore.status()).toBe(401);
     expect(await getJson(request, "restore-status")).toEqual({ state: "idle" });
+    // Nothing was restored, so no code works
+    for (const url of ["restored/people", "restored/link"])
+      for (const body of [undefined, {}, { code: "x".repeat(43), userID: 1 }])
+        expect((await send(request, "POST", url, body)).status(), `${url} ${JSON.stringify(body)}`).toBe(410);
   });
 
   test("answers nothing without a session", async ({ playwright }) => {
@@ -518,6 +524,21 @@ test("the health check answers without a session and makes none", { tag: "@layou
 
 test("registration is closed once a user exists", { tag: "@login" }, async ({ request }) => {
   expect(await getJson(request, "register/open")).toEqual({ open: false, needsCode: false, deleted: false });
+});
+
+test("each visit renews the sign-in for 30 days", { tag: "@login" }, async ({ request }) => {
+  // The live-update stream isn't tried: it never ends
+  const sessionExpires = async () => {
+    const cookie = (await request.get("/api/user")).headers()["set-cookie"];
+    expect(cookie).toMatch(/^connect\.sid=/);
+    return Date.parse(/Expires=([^;]+)/.exec(cookie)[1]);
+  };
+  const first = await sessionExpires();
+  const days = (first - Date.now()) / (24 * 3600 * 1000);
+  expect(days).toBeGreaterThan(29.9);
+  expect(days).toBeLessThanOrEqual(30.01);
+  // The cookie's time is in whole seconds
+  await expect.poll(sessionExpires).toBeGreaterThan(first);
 });
 
 test.describe("passkey sign-in", { tag: "@login" }, () => {
@@ -1442,4 +1463,25 @@ test("feedback says who it is from, and refuses an incomplete comment", { tag: "
   await expectRefused(await post({ message: "x".repeat(5001) }), /at most 5000/, "too long");
   await expectRefused(await post({ page: undefined }), /page is required/, "no page");
   expect((await post({})).status()).toBe(200);
+});
+
+// USAGE_ANALYTICS is on in the e2e backend, as on the hosted households
+test("a page visit is counted by the page's name only", { tag: "@layout" }, async ({ request }) => {
+  expect((await request.get("/api/usage")).status(), "nothing in the app reads the visits").toBe(404);
+  const visit = (page) => send(request, "POST", "usage", { page, today: TEST_NOW.slice(0, 10) });
+  await expectRefused(await visit("/connect/abc"), /a page's name/, "an address");
+  for (let times = 0; times < 2; times++) expect(await (await visit("Dashboard")).json()).toEqual({ enabled: true });
+});
+
+test("a limit someone ran into is counted, and nothing else is taken", { tag: "@layout" }, async ({ request }) => {
+  await expectRefused(await send(request, "POST", "usage/limit", { limit: "statement.pdf" }), /one of the app's limits/, "a file's name");
+  for (let times = 0; times < 2; times++)
+    expect(await (await send(request, "POST", "usage/limit", { limit: "Assistant: a PDF" })).json()).toEqual({ enabled: true });
+});
+
+test("a page that crashed is counted without the error's text", { tag: "@layout" }, async ({ request }) => {
+  const crash = { page: "Dashboard", type: "TypeError", place: "Dashboard-B1.js:2:310", version: "2.57.45" };
+  await expectRefused(await send(request, "POST", "usage/crash", { ...crash, page: "/connect/abc" }), /a page's name/, "an address");
+  for (let times = 0; times < 2; times++)
+    expect(await (await send(request, "POST", "usage/crash", crash)).json()).toEqual({ enabled: true });
 });

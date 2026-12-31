@@ -72,7 +72,7 @@ comparison.
 | App | Price | What people pick it for | Us, honestly |
 | --- | ----- | ----------------------- | ------------ |
 | **Actual Budget** | Free, open source; about $1.50 USD a month hosted on PikaPods | The default answer for self-hosted envelope budgeting; bank sync through SimpleFIN and GoCardless | The one we'll be compared with. It has bank sync and a community; we show payday, the assistant and the self-updating install |
-| **YNAB** | $14.99 USD a month or $109 USD a year | The method, the teaching, bank sync, phone apps | Free, or about $5 CAD a month hosted; no bank sync, no app store app |
+| **YNAB** | $14.99 USD a month or $109 USD a year | The method, the teaching, bank sync, phone apps | Free, or $10 CAD (US$7) a month hosted; no bank sync, no app store app |
 | **Goodbudget** | A free plan with 10 regular and 10 annual or goal envelopes, 1 account and 2 phones; Premium $10 USD a month or $80 USD a year | Simple shared envelopes, typing purchases in | The nearest in spirit; we have no envelope limit. Premium has bank sync, for US banks only |
 | **Monarch** | $14.99 USD a month or $99.99 USD a year (Core); Plus $199.99 USD a year | Everything synced in one view | A different job; not a target |
 
@@ -89,7 +89,7 @@ Two things follow:
 | What a stranger hits | What to do | Blocks |
 | -------------------- | ---------- | ------ |
 | **The one-command install needs public images,** which wait for MUI's answer | Hold the launch until `docker run ...` works for a stranger. If MUI says no, decide then: build from source only, or go back to MUI's free packages | Launch |
-| **The website lets in only Canada and the US** (banIP), and runs at home. A post on Reddit or Hacker News is read everywhere | Link launch posts to the **GitHub repository**, not the site. No change to the hosting decision | Launch |
+| **The website runs at home.** A post on Reddit or Hacker News is read everywhere, by many people at once | It is open to every country since 30 Dec 2026 (it let in only Canada and the US before). Link posts for self-hosters to the **GitHub repository**, and others to the [public demo](../ops/public-demo.md), which needs no account | Launch |
 | **The watermark** on tables and charts of a free install | Launch with it (decided). Say it, and why, near the top of the README. Kristian may buy a key for the hosted plan and their own installs, but it isn't packaged for self-hosters, so theirs keep the watermark unless they add a key of their own | Public release |
 | **No bank sync, and no import without an AI model** | Say "no bank sync" in the README and on Features. **Build a plain CSV import before the launch:** people who don't use the assistant need a way to bring in their history. It gets its own plan first | Launch (the import); public release (the wording) |
 | **Built largely with AI agents,** which the public history and `AGENTS.md` will show | Say it in the first post, with what backs it up: a developer who uses it for their own money, the tests, the backups. r/selfhosted asks for this anyway | Launch |
@@ -243,7 +243,7 @@ A rough sum, to be replaced by real numbers from Google's Keyword Planner:
 | A click in finance | about $5 to $15 CAD (benchmarks for all of finance; WordStream's US average is $3.39 USD; none found for budgeting apps) |
 | $600 of yours plus $600 of credit | about 80 to 240 visits |
 | If 3 in 100 visitors subscribe (a guess) | 2 to 7 households |
-| What they pay in a year on Basic ($5 a month) | about $120 to $420 CAD, before fees and the server |
+| What they pay in a year on Basic ($10 a month) | about $240 to $840 CAD, before fees and the server |
 
 So even with the credit doubling it, a first campaign probably loses money
 in its first year. Before hosting opens it would earn nothing at all: the
@@ -259,7 +259,7 @@ app won't install Docker.
   would lose the credit. Stop after two weeks if nobody has signed up.
 - **Search ads only, Canada only.** Turn off the Display Network, search
   partners and Google's automatic suggestions. Canada only also fits
-  banIP and "your data stays in Canada".
+  "your data stays in Canada".
 - **A few exact searches:** "envelope budgeting app", "envelope budget app
   canada", "ynab alternative canada". Block "free template", "printable",
   "excel", "jobs", "login". Bidding on "ynab" as a search is usual; don't
@@ -268,12 +268,12 @@ app won't install Docker.
   label in each ad's link (`?utm_source=google&utm_campaign=...`), counted
   in Plausible, and sign-ups counted by hand.
 - **Keep going only if** a new household costs less than it pays in a year
-  (about $60 on Basic, $120 on Plus).
+  (about $120 on Basic, $180 on Plus; $84 and $144 at the early price).
 
 A first ad, to edit:
 
 > **Envelope Budgeting in Canada** | **Fill Every Envelope on Payday** |
-> **From $5 a Month**
+> **From $10 a Month**
 >
 > Split each paycheque into envelopes and always know what's left to spend.
 > No ads, never sold, leave anytime.

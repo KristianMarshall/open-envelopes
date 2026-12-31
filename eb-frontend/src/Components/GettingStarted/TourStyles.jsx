@@ -7,7 +7,8 @@
 // the main route; the theme has no CSS variables, so the colours are read
 // from theme.palette here. It also hands tour.js what the stops read: the
 // main loader's setup progress, which waiting stops check, and Available to
-// Budget's balance on the pages that have it (the Got Paid tour says it).
+// Budget's balance on the pages that have it (the Got Paid tour says it),
+// and on Envelope Transfer what Got Paid would move.
 // And it starts the tour left for this page load (entering or leaving the
 // sample budget reloads the page, tour.js) once the user is known, hands
 // tour.js the router's navigate (a stop on another page goes there first),
@@ -220,8 +221,9 @@ const styles = (theme) => {
 
     // MUI's dialogs and their popups open above the tour's overlay (tour.js:
     // driver.js's `allowedElements`); the popover steps aside while a dialog
-    // is open, so it doesn't cover it, and comes back when it closes
-    [`body:has(.MuiDialog-root:not(.MuiModal-hidden)) ${popover}`]: { visibility: "hidden" },
+    // is open, so it doesn't cover it, and comes back when it closes. Not for
+    // the phone's assistant while its own tour is on (AssistantPanel.jsx)
+    [`body:has(.MuiDialog-root:not(.MuiModal-hidden, .app-tour-chat)) ${popover}`]: { visibility: "hidden" },
   };
 };
 
@@ -246,9 +248,16 @@ export default function TourStyles() {
   usePrivacyMode();
   const balance = categoryBalances?.find((category) => category.categoryID === AVAILABLE_ID)?.Balance;
   const available = balance === undefined ? null : formatMoney(balance);
+  const gotPaidTotal = useRouteLoaderData(routeIds.catTransfer)?.autoTransferTotal ?? null;
   useEffect(
-    () => setTourContext({ progress: setupProgress ?? null, hasInvestments: Boolean(hasInvestments), available }),
-    [setupProgress, hasInvestments, available],
+    () =>
+      setTourContext({
+        progress: setupProgress ?? null,
+        hasInvestments: Boolean(hasInvestments),
+        available,
+        gotPaidTotal,
+      }),
+    [setupProgress, hasInvestments, available, gotPaidTotal],
   );
   return (
     <>

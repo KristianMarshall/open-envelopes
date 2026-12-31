@@ -1,0 +1,36 @@
+# The hosted households' admin page (docs/ops/hosting-households.md, "The admin
+# page"), a Portainer stack of its own, so updating the page never touches the
+# households or their MariaDB. It publishes no port: SWAG reaches it over the
+# `households` network, by its container's name (households-admin-page-1), and
+# only lets the home network in.
+services:
+  page:
+    build:
+      context: .
+      dockerfile: households-admin/Dockerfile
+    restart: unless-stopped
+    # So that it stops at once: Node alone ignores Docker's stop signal
+    init: true
+    environment:
+      DOMAIN: ${DOMAIN:-openenvelopes.ca}
+      # Controls all of Portainer, prod included: a token of its own, so it can
+      # be taken back without touching the one in households/server.env
+      PORTAINER_URL: ${PORTAINER_URL:?Set PORTAINER_URL in the stack}
+      PORTAINER_TOKEN: ${PORTAINER_TOKEN:?Set PORTAINER_TOKEN in the stack}
+      # What you sign in with, 12 characters or more
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the stack}
+      BACKUPS_DIR: /backups
+      # Where a new household's backups go
+      BACKUP_ROOT: ${BACKUP_ROOT}
+      # Update all begins with this one (optional)
+      TEST_HOUSEHOLD: ${TEST_HOUSEHOLD:-}
+    volumes:
+      # Only looks at the names and ages of the backups
+      - ${BACKUP_ROOT:?Set BACKUP_ROOT in the stack, the same as in the households-db stack}:/backups:ro
+    networks:
+      - households
+
+networks:
+  # Made by the households' MariaDB stack (docker-compose-households-db.yml)
+  households:
+    external: true

@@ -35,6 +35,13 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
   saved." Leave is a filled button in that text colour. It takes no room from the page, so full-height tables
   need no adjustment.
 
+- **The public demo** ([public-demo.md](../ops/public-demo.md)) is a build with
+  `VITE_DEMO=1`: `isDemo` makes `isSampleBudget` always true, with no way out. The
+  banner says "Demo" and **Get it** (the website) in place of Leave, the refusal
+  doesn't mention Leave, the look around starts on a first visit
+  (`takeTourAfterReload` in `tour.js`) with its own ending (`demo` in `tours.js`), and
+  the account menu has no passkeys or Logout.
+
 ## The gate
 
 | Path | In sample mode |
@@ -60,9 +67,10 @@ the console error a refused loader causes, so add the page to its list.
   25 envelopes in five groups (a few with formulas, stored as their result), a pay
   every second Friday, bills, groceries and the year's events by calendar rule, from
   the first of the month 13 months ago up to today (about 600 transactions; the last
-  two days' spending pending). Every payday runs the sample's Got Paid and the bills
-  start a month ahead, so the month shows its budgets with at most two envelopes
-  overspent (a unit test checks it), and Got Paid still offers the month's second half. Net Worth has an RRSP, the car and its loan. A
+  two days' spending pending). Every payday runs the sample's Got Paid, except
+  this month's second (whatever the day, so Got Paid always has something to give out
+  for the look around), and the bills start a month ahead, so the month shows its
+  budgets with only a few envelopes overspent (most days two or fewer). Net Worth has an RRSP, the car and its loan. A
   fixed random seed: the same day gives the same household.
 - **The answers** (`answers.js`): the budget's GETs worked out from the rows, copying
   the backend's SQL (the views, `getDashboardTable`, `AutoCatTrans.sql`, the reports,
@@ -113,7 +121,8 @@ rows). Undo and redo work against them. Every other write is refused.
 
 ## Tests
 
-- Unit (`eb-frontend`): `answers.test.js`, `household.test.js`, `portfolio.test.js`.
+- Unit (`eb-frontend`): `answers.test.js`, `household.test.js`, `portfolio.test.js`,
+  `sampleMode.test.js` (the mode, and the demo's).
 - e2e, tag `@sample-budget`: `specs/sample-budget.spec.js` (in the read-only `pages`
   project; enters with `support/sampleBudget.js`, which also records requests to the
   server) and the two "sample budget" screenshots in `responsive-screens.spec.js`.

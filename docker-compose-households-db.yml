@@ -5,6 +5,9 @@
 # (docker-compose-server.yml) reach it at the server's address and DB_PORT, and
 # back up their own databases. It also makes the `households` network, where SWAG
 # finds the households' frontends (docker-compose-household.yml).
+#
+# `watch` sends an email when a household is down or misses its backup
+# (docs/ops/hosting-households.md, "The down alert").
 services:
   mysql:
     image: mariadb:12.0.2
@@ -26,6 +29,21 @@ services:
       - households
     volumes:
       - mysql_data:/var/lib/mysql
+
+  watch:
+    build:
+      context: .
+      dockerfile: watch/Dockerfile
+    restart: unless-stopped
+    # So that it stops at once: Node alone ignores Docker's stop signal
+    init: true
+    environment:
+      DOMAIN: ${DOMAIN:-openenvelopes.ca}
+      # The Healthchecks.io address; empty, problems are only in the log
+      PING_URL: ${WATCH_PING_URL:-}
+    volumes:
+      # Only looks at the names and ages of the backups
+      - ${BACKUP_ROOT:?Set BACKUP_ROOT in the stack, the same as in households/server.env}:/backups:ro
 
 volumes:
   mysql_data:

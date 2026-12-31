@@ -15,6 +15,9 @@
 // (the adapter forwards MUI's Approve and Deny to it), and the setting in the
 // header menu ("Ask before changes") is saved on the server. With several
 // changes waiting, ApproveAllBar answers them all at once.
+// A question the assistant asks (ask_question) waits for a tap on its card
+// (QuestionPartRenderer), which is the call's output; typing a message answers
+// it too (the backend's modelHistory.js closes the call).
 // The composer has a model picker (several models can be set up in Settings)
 // and the header shows the conversation's tokens and estimated cost, from the
 // usage each reply carries in its metadata (see usage.js).
@@ -44,6 +47,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { useChat } from "@ai-sdk/react";
+import packageInfo from "../../package.json";
 import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithApprovalResponses,
@@ -58,6 +62,7 @@ import {
   ChatComposerSendButton,
   ChatComposerToolbar,
   ChatMessageContent,
+  useComposerContext,
   useMessageContext,
 } from "#mui-x/chat";
 import { StateContext } from "../Context";
@@ -67,6 +72,9 @@ import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import { apiUrl, fetchOrUnreachable, fetchWrapper, notifySignedOut, unreachableError } from "../utils/api";
 import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
+import { countLimit } from "../utils/countLimit";
+import { LIMITS, refusedKind } from "../utils/limits";
+import { AnswerContext } from "./answerContext";
 import ApproveAllBar from "./ApproveAllBar";
 import { isBrowserTool, runBrowserTool } from "./browserTools";
 import ChartPartRenderer from "./ChartPartRenderer";
@@ -81,6 +89,7 @@ import { pageContext } from "./pageContext";
 import PasteImagesTextArea from "./PasteImagesTextArea";
 import { storedModelID, storeModelID } from "./modelChoice";
 import { toMuiMessages } from "./toMuiMessages";
+import useAssistantTour from "./useAssistantTour";
 import useAssistantUndo from "./useAssistantUndo";
 import { waitingApprovals } from "./waitingApprovals";
 import {
@@ -90,6 +99,7 @@ import {
 } from "./assistantDrawerWidth";
 import DrawerResizeHandle from "./DrawerResizeHandle";
 import ImagePartRenderer from "./ImagePartRenderer";
+import QuestionPartRenderer from "./QuestionPartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
 import SourcesPartRenderer from "./SourcesPartRenderer";
 import { IMAGE_TYPES, shrinkImages } from "./shrinkImage";
@@ -105,7 +115,8 @@ import {
 // while the call arrives and leave it open), except while it waits for
 // Approve (its buttons) and when the call failed (its error line); its
 // arguments and result stay collapsed in it (MUI would open the result of a
-// call that just finished). A long title wraps.
+// call that just finished). A long title wraps. The card that waits is marked
+// for the assistant's tour (tours.js).
 const OPEN_TOOL_STATES = ["approval-requested", "output-error"];
 const messageContent = {
   partProps: {
@@ -114,7 +125,11 @@ const messageContent = {
         "*": (ownerState) =>
           ownerState.section ? false : OPEN_TOOL_STATES.includes(ownerState.state),
       },
-      slotProps: { title: { sx: { whiteSpace: "normal" } } },
+      slotProps: {
+        root: ({ state }) =>
+          state === "approval-requested" ? { "data-tour": "assistant-approval" } : {},
+        title: { sx: { whiteSpace: "normal" } },
+      },
     },
   },
 };
@@ -122,12 +137,17 @@ const messageContent = {
 const partRenderers = {
   "data-reasoning": ReasoningPartRenderer,
   "data-chart": ChartPartRenderer,
+  "data-question": QuestionPartRenderer,
   "data-sources": SourcesPartRenderer,
   file: ImagePartRenderer,
 };
 
 const MAX_ATTACHMENTS = 4;
 const ATTACHMENT_RULES = `Attach CSV files (up to 200 KB) or, with a model that reads images, JPEG, PNG, WebP or GIF images: at most ${MAX_ATTACHMENTS}.`;
+
+/** The limits a choice of files ran into, each once */
+const refusedLimits = (rejections) =>
+  new Set(rejections.map(({ file, reason }) => (reason === "file-count" ? LIMITS.tooManyFiles : refusedKind(file))));
 
 // The conversation continues by itself after the user's Approve or Deny and
 // after the browser tools' outputs were added
@@ -171,7 +191,7 @@ const currentPage = () => pageContext(globalThis.location, screen);
 const transport = new DefaultChatTransport({
   api: apiUrl("assistant/chat"),
   credentials: "include",
-  headers: { "x-tab-id": tabId },
+  headers: { "x-tab-id": tabId, "x-app-version": packageInfo.version },
   body: () => ({
     today: DateTime.now().toISODate(),
     modelID: storedModelID(),
@@ -215,8 +235,13 @@ function StopButton({ onStop }) {
   );
 }
 
-// The composer's button row with the model picker before the send button
-function ComposerToolbar({ models, modelID, onModelChange, children, ...props }) {
+// The composer's button row with the model picker before the send button.
+// `typed` is what the assistant's tour types in the composer for the user
+function ComposerToolbar({ models, modelID, onModelChange, typed, children, ...props }) {
+  const { setValue } = useComposerContext();
+  useEffect(() => {
+    if (typed) setValue(typed);
+  }, [typed, setValue]);
   return (
     <ChatComposerToolbar {...props}>
       <ModelPicker models={models} value={modelID} onChange={onModelChange} />
@@ -402,6 +427,10 @@ export default function AssistantPanel({ open, onClose }) {
       setSnackbar({ severity: "error", children: error.message });
     }
   };
+  const refuseAttachments = (rejections) => {
+    setAttachError(ATTACHMENT_RULES);
+    refusedLimits(rejections).forEach(countLimit);
+  };
   const isStreaming = chat.status === "submitted" || chat.status === "streaming";
 
   // The adapter is created once and reads the latest chat through a ref
@@ -422,6 +451,7 @@ export default function AssistantPanel({ open, onClose }) {
           let files;
           if (attachments?.length > MAX_ATTACHMENTS) {
             setAttachError(ATTACHMENT_RULES);
+            countLimit(LIMITS.tooManyFiles);
             return emptyStream();
           }
           try {
@@ -430,6 +460,7 @@ export default function AssistantPanel({ open, onClose }) {
             files = await Promise.all(ready.map(uploadAttachment));
           } catch (error) {
             setAttachError(error.message);
+            if (error.limit) countLimit(error.limit);
             return emptyStream();
           }
           // A failed request doesn't reject: it sets chat.error, shown below
@@ -446,10 +477,21 @@ export default function AssistantPanel({ open, onClose }) {
     [],
   );
 
+  // The answers tapped on a question's card
+  const answerQuestion = (toolCallId, answers) =>
+    chat.addToolOutput({ tool: "ask_question", toolCallId, output: { answers } });
+
   const messages = useMemo(
     () => toMuiMessages(chat.messages, isStreaming),
     [chat.messages, isStreaming],
   );
+  const showConversation = (id, saved) => {
+    chat.stop();
+    setConversation({ id, messages: saved });
+  };
+  const newChat = () => showConversation(newConversationID(), []);
+  const { touring, typed } = useAssistantTour({ open, onStart: newChat });
+
   const slots = useMemo(
     () => ({
       composerInput: PasteImagesTextArea,
@@ -463,24 +505,26 @@ export default function AssistantPanel({ open, onClose }) {
   const slotProps = useMemo(
     () => ({
       messageContent,
-      composerToolbar: { models, modelID, onModelChange: changeModel },
+      composerRoot: { "data-tour": "assistant-composer" },
+      composerToolbar: { models, modelID, onModelChange: changeModel, typed },
       // A click on a suggestion fills the composer; then Enter can send it
       suggestions: {
         onClick: () => contentRef.current?.querySelector("textarea")?.focus(),
       },
       ...(isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
     }),
-    [isStreaming, chat.stop, models, modelID],
+    [isStreaming, chat.stop, models, modelID, typed],
   );
 
   // Reopens the conversation of the last visit (once the panel first opens),
-  // unless the user has already started typing
+  // unless the user has already sent something or started another chat
   useEffect(() => {
     if (!initialID) return;
     let ignore = false;
     fetchWrapper({ url: `assistant/conversations/${encodeURIComponent(initialID)}` })
       .then((saved) => {
-        if (ignore || chatRef.current.messages.length > 0) return;
+        if (ignore || chatRef.current.id !== initialID || chatRef.current.messages.length > 0)
+          return;
         markSeen(saved.messages);
         chatRef.current.setMessages(saved.messages);
       })
@@ -497,11 +541,6 @@ export default function AssistantPanel({ open, onClose }) {
     storeConversationID(hasMessages ? conversation.id : undefined);
   }, [conversation.id, hasMessages]);
 
-  const showConversation = (id, saved) => {
-    chat.stop();
-    setConversation({ id, messages: saved });
-  };
-  const newChat = () => showConversation(newConversationID(), []);
   const openConversation = async (id) => {
     setHistoryAnchor(null);
     if (id === conversation.id) return;
@@ -514,6 +553,15 @@ export default function AssistantPanel({ open, onClose }) {
     } catch (error) {
       setSnackbar({ severity: "error", children: error.message });
     }
+  };
+
+  // What the chat is doing, for the assistant's tour (tours.js `chatData`)
+  const chatState = () => {
+    if (!open) return "closed";
+    if (isStreaming) return "replying";
+    if (chat.error || attachError) return "failed";
+    if (waitingApprovals(chat.messages).length > 0) return "asking";
+    return hasMessages ? "answered" : "ready";
   };
 
   const usageText = totals
@@ -542,6 +590,9 @@ export default function AssistantPanel({ open, onClose }) {
   const content = (
     <Box
       ref={contentRef}
+      data-tour="assistant-chat"
+      data-chat={chatState()}
+      data-asks-first={askFirst}
       sx={{
         display: "flex",
         flexDirection: "column",
@@ -622,28 +673,30 @@ export default function AssistantPanel({ open, onClose }) {
           <Close />
         </IconButton>
       </Stack>
-      <UsageContext value={usageByMessage}>
-        <NoticesContext value={notices}>
-          <ChatBox
-            adapter={adapter}
-            messages={messages}
-            partRenderers={partRenderers}
-            slots={slots}
-            slotProps={slotProps}
-            suggestions={budgetEmpty ? setupSuggestions : suggestions}
-            features={{
-              attachments: {
-                acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
-                maxFileCount: MAX_ATTACHMENTS,
-                onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
-              },
-              conversationHeader: false,
-              suggestions: !hasMessages,
-            }}
-            sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
-          />
-        </NoticesContext>
-      </UsageContext>
+      <AnswerContext value={answerQuestion}>
+        <UsageContext value={usageByMessage}>
+          <NoticesContext value={notices}>
+            <ChatBox
+              adapter={adapter}
+              messages={messages}
+              partRenderers={partRenderers}
+              slots={slots}
+              slotProps={slotProps}
+              suggestions={budgetEmpty ? setupSuggestions : suggestions}
+              features={{
+                attachments: {
+                  acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
+                  maxFileCount: MAX_ATTACHMENTS,
+                  onAttachmentReject: refuseAttachments,
+                },
+                conversationHeader: false,
+                suggestions: !hasMessages,
+              }}
+              sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
+            />
+          </NoticesContext>
+        </UsageContext>
+      </AnswerContext>
     </Box>
   );
 
@@ -654,6 +707,9 @@ export default function AssistantPanel({ open, onClose }) {
         keepMounted
         open={open}
         onClose={onClose}
+        // Its tour's popover shows over it (TourStyles.jsx) and can take the focus
+        className={touring ? "app-tour-chat" : undefined}
+        disableEnforceFocus={touring}
         slotProps={{
           paper: {
             "aria-label": "Assistant",

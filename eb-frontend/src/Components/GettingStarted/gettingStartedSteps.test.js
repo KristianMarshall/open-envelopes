@@ -109,6 +109,14 @@ describe("the next steps", () => {
     expect(gettingStartedSteps(setUp(), on).button).toEqual({ label: "Optional steps", done: 1, total: 6 });
   });
 
+  test("the assistant's step comes first while the assistant is on, and is done once anyone has chatted with it", () => {
+    const steps = (next, assistantEnabled) =>
+      gettingStartedSteps(setUp(next), NOT_REPORTING, UNCOLOURED, assistantEnabled).nextSteps;
+    expect(steps({}, true)[0]).toEqual({ id: "assistant", done: false, skipped: false });
+    expect(steps({ hasAskedAssistant: true }, true)[0]).toEqual({ id: "assistant", done: true, skipped: false });
+    expect(ids(steps({}, false))).not.toContain("assistant");
+  });
+
   test("a skipped step counts for the button and isn't open; a done one is never skipped", () => {
     const state = gettingStartedSteps(setUp({ skipped: ["theme", "install"] }), NOT_REPORTING, COLOURED);
     expect(state.nextSteps.slice(0, 2)).toEqual([

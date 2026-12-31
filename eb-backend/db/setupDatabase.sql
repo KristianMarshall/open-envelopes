@@ -211,7 +211,7 @@ CREATE TABLE oauthStore
 	INDEX oauthStore_expiresAt (expiresAt)
 );
 
--- The install's own settings, one row (migrations 027, 028, 030, 035, 036 and 040)
+-- The install's own settings, one row (migrations 027, 028, 030, 035, 036 and 046)
 CREATE TABLE appSettings (
 	appSettingsID	TINYINT		NOT NULL	DEFAULT 1	PRIMARY KEY,
 	updateCheck		BOOLEAN		NOT NULL	DEFAULT 1,
@@ -231,7 +231,7 @@ CREATE TABLE appSettings (
 	CONSTRAINT appSettings_one_row CHECK (appSettingsID = 1)
 );
 
--- What the household said no to among the suggested transactions (migration 040)
+-- What the household said no to among the suggested transactions (migration 046)
 CREATE TABLE suggestionRefusal
 (
 	suggestionRefusalID	MEDIUMINT		NOT NULL	AUTO_INCREMENT	PRIMARY KEY,
@@ -250,6 +250,53 @@ CREATE TABLE backupDevice
 	deviceLabel		VARCHAR(100)	NOT NULL,
 	deviceFiles		VARCHAR(1000)	NOT NULL,
 	deviceSeenAt	DATETIME		NOT NULL
+);
+
+CREATE TABLE pageVisit
+(
+	visitDate		DATE			NOT NULL,
+	userID			MEDIUMINT		NOT NULL,
+		CONSTRAINT	pageVisit_fk_user
+		FOREIGN KEY(userID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	page			VARCHAR(60)		NOT NULL,
+	visits			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastVisitAt		DATETIME		NOT NULL,
+	PRIMARY KEY (visitDate, userID, page)
+);
+
+CREATE TABLE assistantUsage
+(
+	usageMonth		DATE			NOT NULL,
+	model			VARCHAR(100)	NOT NULL,
+	input			BIGINT UNSIGNED	NOT NULL,
+	cachedInput		BIGINT UNSIGNED	NOT NULL,
+	cacheWrite		BIGINT UNSIGNED	NOT NULL,
+	output			BIGINT UNSIGNED	NOT NULL,
+	searches		INT UNSIGNED	NOT NULL,
+	PRIMARY KEY (usageMonth, model)
+);
+
+CREATE TABLE appError
+(
+	errorDate		DATE			NOT NULL,
+	kind			VARCHAR(10)		NOT NULL,
+	page			VARCHAR(60)		NOT NULL,
+	type			VARCHAR(60)		NOT NULL,
+	place			VARCHAR(300)	NOT NULL,
+	version			VARCHAR(20)		NOT NULL,
+	times			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastErrorAt		DATETIME		NOT NULL,
+	PRIMARY KEY (errorDate, kind, page, type, place, version)
+);
+
+CREATE TABLE limitHit
+(
+	hitDate			DATE			NOT NULL,
+	reached			VARCHAR(60)		NOT NULL,
+	times			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastHitAt		DATETIME		NOT NULL,
+	PRIMARY KEY (hitDate, reached)
 );
 
 CREATE TABLE migrations

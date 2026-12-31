@@ -1,5 +1,5 @@
-// Update now (plan: docs/features/update-now-and-reload.md), opened from the top
-// bar's update box (UpdateNotice.jsx) and Settings > Display and updates
+// Update now (plan: docs/features/update-now-and-reload.md), opened from the
+// sidebar's update box (UpdateNotice.jsx) and Settings > Display and updates
 // (UpdatesSection.jsx). It asks first, then POST /api/updates/install asks
 // the updater container to install the newest version at once, and the dialog
 // shows "Updating…" until the updater reports a result (installUpdate.js):

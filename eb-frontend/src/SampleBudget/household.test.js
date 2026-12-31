@@ -35,12 +35,19 @@ test("this month looks like a household that is doing fine: at most two envelope
   expect(envelopes.filter((envelope) => envelope.Balance < 0).length).toBeLessThanOrEqual(2);
 });
 
-test("the latest paycheque is given out, and Got Paid still has the month's second half", () => {
+test("the month's first paycheque is given out, and Got Paid still has the second half", () => {
   const db = buildHousehold(TODAY);
   const paycheques = db.transaction.filter((row) => row.transactionMemo === "Paycheque");
   const latest = paycheques.at(-1).transactionDate;
   expect(db.categoryTransfer.some((row) => row.catTranDate === latest)).toBe(true);
   expect(autoTransfers(db, TODAY).length).toBeGreaterThan(0);
+});
+
+test("Got Paid has something to give out at the end of any month, after its last paycheque", () => {
+  for (let month = 1; month <= 24; month++) {
+    const day = DateTime.fromISO("2026-12-01").plus({ months: month }).minus({ days: 1 }).toISODate();
+    expect(autoTransfers(buildHousehold(day), day).length, day).toBeGreaterThan(0);
+  }
 });
 
 test("a formula's stored budget is what it works out to", () => {

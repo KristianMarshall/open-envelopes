@@ -195,7 +195,7 @@ test("a fresh install restores a backup instead of creating an account", { tag: 
   let sent;
   await page.route("**/api/register/restore", (route) => {
     sent = route.request();
-    route.fulfill({ status: 202, json: { state: "restoring" } });
+    route.fulfill({ status: 202, json: { state: "restoring", code: "made-up" } });
   });
   await page.route("**/api/restore-status", (route) => route.fulfill({ json: { state: "restored" } }));
 
@@ -215,7 +215,12 @@ test("a fresh install restores a backup instead of creating an account", { tag: 
   await page.getByRole("button", { name: "Restore", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Restored" })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("docker compose exec backend node scripts/resetLink.js")).toBeVisible();
+  // The app opens again by itself, now with the household's accounts
+  await page.route("**/api/register/open", (route) => route.fulfill({ json: { open: false, needsCode: false } }));
+  await page.route("**/api/restored/people", (route) =>
+    route.fulfill({ json: [{ userID: 1, userEmail: "alex@example.com" }] }),
+  );
+  await expect(page.getByRole("heading", { name: "Your budget is back 🎉" })).toBeVisible({ timeout: 10_000 });
   const headers = sent.headers();
   expect(headers["x-setup-code"]).toBe("K7QM-3XPD-9TWA");
   expect(decodeURIComponent(headers["x-backup-passphrase"])).toBe("correct horse battery staple");

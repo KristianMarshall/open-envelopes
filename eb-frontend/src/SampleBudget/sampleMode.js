@@ -7,16 +7,23 @@
 // `isSampleBudget` is true; MainLayout shows the banner and turns off what
 // talks to the server by itself. Leaving opens the getting-started checklist
 // once the page is back (`checklistAfterLeaving`, GettingStartedFab.jsx).
+// The public demo (`isDemo`, docs/ops/public-demo.md) is the app built to show
+// nothing but the sample: no server, no signing in and nothing to leave to.
 
 import ApiError from "../utils/ApiError";
 
 const KEY = "sampleBudget";
 
+/** Whether this build is the public demo, which is always in the sample budget */
+export const isDemo = import.meta.env.VITE_DEMO === "1";
+
 /** The error for anything the sample budget doesn't do (pages show its message) */
 export const sampleRefusal = () =>
   new ApiError(
     403,
-    "That isn't part of the sample budget. Leave it (at the top of the page) to do this in yours.",
+    isDemo
+      ? "That isn't part of the demo. It works in a budget of your own."
+      : "That isn't part of the sample budget. Leave it (at the top of the page) to do this in yours.",
     "sample",
   );
 
@@ -36,7 +43,7 @@ function readFlag() {
 }
 
 /** Whether this page shows the sample budget (fixed for the page's life) */
-export const isSampleBudget = readFlag();
+export const isSampleBudget = isDemo || readFlag();
 
 const ASSISTANT_KEY = "sampleOwnAssistant";
 

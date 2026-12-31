@@ -1,6 +1,6 @@
 # Prebuilt images and a Docker-only install
 
-**Status: shipped** (published from `master` since v2.28.0, tested with a Docker-only install). A setup page in the browser would be its own plan (`docs/status.md`, Ideas).
+**Status: shipped** (published from `release` since v2.57.43, from `master` before, tested with a Docker-only install). A setup page in the browser would be its own plan (`docs/status.md`, Ideas).
 
 ## Goal
 
@@ -18,7 +18,8 @@ setup as the Git flow, Tailscale included. The Git flow (`git clone`,
 2. **A setup page in the browser** (no terminal at all) is the next step, in
    its own plan: the backend would make its own secrets and talk to
    Tailscale itself, which is security-sensitive and a few days of work.
-3. **Images are published from `master`** (the releases), as `latest` and the
+3. **Images are published from `release`**, which the hosted households run
+   too (28 Dec 2026; from `master` before, now only prod), as `latest` and the
    app's version, and by hand from the Actions tab (to try a branch).
 
 ## Design

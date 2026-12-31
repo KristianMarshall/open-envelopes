@@ -21,6 +21,7 @@ const backups = require("./Backups.route.js");
 const setupProgress = require("./SetupProgress.route.js");
 const feedback = require("./Feedback.route.js");
 const suggestions = require("./Suggestions.route.js");
+const usage = require("./Usage.route.js");
 const { router: events } = require("./Events.route.js");
 
 module.exports = {
@@ -47,5 +48,6 @@ module.exports = {
   setupProgress,
   feedback,
   suggestions,
+  usage,
   events,
 };

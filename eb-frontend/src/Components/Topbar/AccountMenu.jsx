@@ -21,6 +21,7 @@ import { Link } from "react-router";
 import { routes } from "../../Routes/routes";
 import { StateContext } from "../../Context";
 import { PRIVACY_IN_MENU, setPrivate, usePrivacyMode } from "../../Privacy/privacyMode";
+import { isDemo } from "../../SampleBudget/sampleMode";
 import { STORE_APP_BUDGETS, inStoreApp } from "../../utils/storeApp";
 
 export default function AccountMenu({ anchorEl, setAnchorEl }) {
@@ -49,17 +50,20 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
 
   return (
     <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
-      <MenuItem
-        component={Link}
-        nativeButton={false}
-        to={`/${routes.settings}/users`}
-        onClick={handleClose}
-      >
-        <ListItemIcon>
-          <Key fontSize="small" />
-        </ListItemIcon>
-        Your passkeys
-      </MenuItem>
+      {/* Nobody signs in to the public demo */}
+      {!isDemo && (
+        <MenuItem
+          component={Link}
+          nativeButton={false}
+          to={`/${routes.settings}/users`}
+          onClick={handleClose}
+        >
+          <ListItemIcon>
+            <Key fontSize="small" />
+          </ListItemIcon>
+          Your passkeys
+        </MenuItem>
+      )}
       <MenuItem
         onClick={() => {
           handleClose();
@@ -111,12 +115,14 @@ export default function AccountMenu({ anchorEl, setAnchorEl }) {
           Switch budget
         </MenuItem>
       )}
-      <MenuItem onClick={logout}>
-        <ListItemIcon>
-          <Logout fontSize="small" />
-        </ListItemIcon>
-        Logout
-      </MenuItem>
+      {!isDemo && (
+        <MenuItem onClick={logout}>
+          <ListItemIcon>
+            <Logout fontSize="small" />
+          </ListItemIcon>
+          Logout
+        </MenuItem>
+      )}
     </Menu>
   );
 }

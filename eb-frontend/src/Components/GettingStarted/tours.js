@@ -16,7 +16,7 @@
 // attribute, MUI's own `data-field` on a column header, or a cell of a
 // marked table, and `popover` its title and text. The text may hold a little
 // HTML (`<code>` for a formula as typed), and may be a function of what the
-// tours read (tour.js: `{ progress, available }`), written when the stop
+// tours read (tour.js: `{ progress, available, gotPaidTotal }`), written when the stop
 // shows. The texts use words that fit any device ("choose", "select",
 // "open"; never "tap" or "click"), and name keys where they matter. Each
 // page's own stops show the page or its table before a part of it. Ours on top:
@@ -47,7 +47,8 @@
 //          without one); `revalidate()` reads the loaders again after a save.
 //          The buttons wait while it runs
 //   fallback  a selector used when `element` isn't on the page (list view's
-//          first card on an empty list: the page's Add button instead)
+//          first card on an empty list: the page's Add button instead);
+//          beside any other mark
 //   disableActiveInteraction  (driver.js's own) the element can't be tapped
 //   installs  the browser's own install prompt shows with the popover, which
 //          says what to choose in it (tour.js); Done only closes the popover
@@ -180,6 +181,11 @@ function oneMoreBudgeted() {
   };
 }
 
+// Whether Got Paid has nothing to move (its total on Envelope Transfer; null
+// on other pages): the envelopes have all they need this month, and choosing
+// it does nothing, so a stop that waits for it is done
+const nothingToMove = ({ gotPaidTotal }) => gotPaidTotal === 0;
+
 // The install tour has no page: its one popover sits where the browser shows
 // its own install UI, which a tour can't highlight, and shows at the same time
 // as the browser's install prompt (tour.js). tour.js puts a 1px anchor
@@ -259,11 +265,20 @@ const portfolioLook = () => [
 
 // The assistant isn't in the sample (it only knows the user's own budget), so
 // a small mock-up of a chat in the popover, styled in TourStyles.jsx
-const ASSISTANT_PREVIEW = `Your own budget has an assistant. Ask it about your money, or hand it a receipt, and it asks before it changes anything:
-<span class="app-tour-preview" role="img" aria-label="A chat with the assistant: How much is left for groceries? It answers: 212 dollars, until your next payday on Friday.">
-  <strong>How much is left for groceries?</strong>
-  <span>$212, until your next payday on Friday.</span>
+const assistantPreview = (intro) => `${intro} Anything you do with your budget, it can do for you, and it shows you each change first:
+<span class="app-tour-preview" role="img" aria-label="A chat with the assistant: I spent 54.20 at Costco on groceries. It asks: Add 54 dollars 20 at Costco, from Groceries? With a button to approve it.">
+  <strong>I spent 54.20 at Costco on groceries</strong>
+  <span>Add $54.20 at Costco, from Groceries?</span>
+  <span class="app-tour-preview-button">Approve</span>
 </span>`;
+
+// What the assistant's chat is doing (AssistantPanel.jsx says so on the
+// page): "closed", "ready" (nothing asked yet), "replying", "asking" (a change
+// waits for Approve or Deny), "answered" or "failed"; undefined before it loads
+const chatData = () => document.querySelector('[data-tour="assistant-chat"]')?.dataset;
+const chatState = () => chatData()?.chat;
+// Whether "Ask before changes" is on (the setting in its header)
+const asksFirst = () => chatData()?.asksFirst === "true";
 
 // The pay tour's stop on the paydays, for the frequency chosen on the page
 function paydaysText() {
@@ -476,23 +491,43 @@ const TOURS = {
     page: { menu: ENVELOPE_TRANSFER, name: "Envelope Transfer" },
     // The user taps Got Paid while the tour waits, and sees their envelopes
     // filled. Its text says what's in Available to Budget, when the page
-    // has it (TourStyles.jsx)
-    stops: ({ listView }) => {
+    // has it (TourStyles.jsx). While no envelope has an amount Got Paid can't
+    // do anything, so the tour offers to give them theirs first
+    stops: ({ listView, progress }) => {
       const side = listView ? "bottom" : "right";
+      const table = stop(
+        ENVELOPE_TRANSFER_TABLE,
+        "Envelope Transfer",
+        "Every move of money between envelopes is a row here, so you can always see where it went.",
+        side,
+      );
+      if (progress?.budgetedEnvelopes === 0)
+        return [
+          table,
+          stop(
+            '[data-tour="got-paid"]',
+            "Amounts first",
+            "On payday, Got Paid gives each envelope its share of your pay. Yours don't have an amount yet, so there's nothing for it to give. Let's fill in a few, then come back here.",
+            "bottom",
+            {
+              choices: [
+                { label: "Not now", onChoose: ({ tour }) => tour.end() },
+                { label: "Give them amounts", onChoose: ({ tour }) => tour.start("envelopes") },
+              ],
+            },
+          ),
+        ];
       return [
-        stop(
-          ENVELOPE_TRANSFER_TABLE,
-          "Envelope Transfer",
-          "Every move of money between envelopes is a row here, so you can always see where it went.",
-          side,
-        ),
+        table,
         stop(
           '[data-tour="got-paid"]',
           "Got Paid",
-          ({ available }) =>
-            `Here's the fun part. Choose Got Paid: it moves money from Available to Budget${available ? ` (${available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
+          (context) =>
+            nothingToMove(context)
+              ? "Your envelopes already have all they need this month, so there's nothing to move right now. When they need more, choose Got Paid: it moves money from Available to Budget into each one."
+              : `Here's the fun part. Choose Got Paid: it moves money from Available to Budget${context.available ? ` (${context.available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
           "bottom",
-          { waitsFor: ({ progress }) => Boolean(progress?.hasGotPaid) },
+          { waitsFor: (context) => Boolean(context.progress?.hasGotPaid) || nothingToMove(context) },
         ),
         stop(
           ENVELOPE_TRANSFER_TABLE,
@@ -553,6 +588,56 @@ const TOURS = {
       ];
     },
   },
+  // One real request in the user's own budget, on whichever page they are:
+  // the panel starts a new chat with the request typed (Assistant/useAssistantTour.js)
+  assistant: {
+    stops: ({ menuIsDrawer }) => {
+      // Beside the chat, which covers the whole page on a phone
+      const beside = (onPhone) => (menuIsDrawer ? onPhone : "left");
+      return onPage("Assistant", null, [
+        stop(
+          '[data-tour="assistant"]',
+          "Meet the assistant ✨",
+          "Anything you do with your budget, it can do for you: add a purchase, move money, change an envelope, fill them on payday. Open it, and let's try one.",
+          "bottom",
+          { goes: true, page: null },
+        ),
+        stop(
+          '[data-tour="assistant-composer"]',
+          "Just ask",
+          () =>
+            chatState() === "failed"
+              ? "Hmm, it couldn't answer just now. Send it again, or skip this bit and ask it another time."
+              : `Say it the way you'd say it to a person. Here's one to try, typed for you: send it.${asksFirst() ? " Nothing changes yet." : ""}`,
+          beside("top"),
+          { waitsFor: () => ["asking", "answered"].includes(chatState()) },
+        ),
+        stop(
+          '[data-tour="assistant-approval"]',
+          "You have the last word 👍",
+          () =>
+            chatState() === "asking"
+              ? "It shows you the change first. <strong>Approve</strong> does it, <strong>Deny</strong> leaves everything as it was. Your pick."
+              : "Nothing to approve right now. When you ask for a change, it shows you first and waits for your <strong>Approve</strong> (unless you turned off Ask before changes in its settings).",
+          beside("bottom"),
+          // An answer without a change, or Ask before changes is off: no card
+          { fallback: '[data-tour="assistant-composer"]', waitsFor: () => chatState() !== "asking" },
+        ),
+        stop(
+          '[data-tour="assistant-composer"]',
+          "Now it's yours 🎉",
+          `Changed your mind about something it did? Undo takes it back. Some things to ask next:
+<span class="app-tour-preview">
+  <span>“54.20 at Costco for groceries”</span>
+  <span>“I got paid, fill my envelopes”</span>
+  <span>“Raise Dining Out to $150 a month”</span>
+  <span>“Add this receipt” (with a photo of it)</span>
+</span>`,
+          beside("top"),
+        ),
+      ]);
+    },
+  },
   theme: {
     page: { ...DISPLAY_PAGE, why: "to pick your colours" },
     stops: ({ menuIsDrawer }) => [
@@ -577,8 +662,9 @@ const TOURS = {
   around: {
     sample: "/",
     stops: (screen) => {
-      const { menuIsDrawer, listView } = screen;
+      const { menuIsDrawer, listView, demo } = screen;
       const side = listView ? "bottom" : "right";
+      const transfersAdded = rowsAdded(ENVELOPE_TRANSFER_TABLE);
       return [
         ...onPage("Dashboard", "/", [
           stop(
@@ -628,8 +714,9 @@ const TOURS = {
             "On payday, Got Paid hands every envelope its share of the pay. Go on, choose it: nothing here is saved.",
             "bottom",
             // The sample has been paid before, so its progress can't tell:
-            // the table gaining rows can
-            { waitsFor: rowsAdded(ENVELOPE_TRANSFER_TABLE) },
+            // the table gaining rows can (or it was chosen before the tour
+            // got here, and nothing is left)
+            { waitsFor: (context) => transfersAdded() || nothingToMove(context) },
           ),
           stop(
             ENVELOPE_TRANSFER_TABLE,
@@ -640,7 +727,9 @@ const TOURS = {
           stop(
             SAMPLE_BANNER,
             "That's the tour!",
-            "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. You can come back any time from Settings › Display and updates. Or see a little more first: net worth, investments and reports.",
+            demo
+              ? "Feel free to explore: choose anything, nothing is saved, and a reload starts it fresh. When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how. Or see a little more first: net worth, investments and reports."
+              : "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. You can come back any time from Settings › Display and updates. Or see a little more first: net worth, investments and reports.",
             "bottom",
             {
               choices: [
@@ -654,7 +743,8 @@ const TOURS = {
     },
   },
   // The look around's optional part: the pages that aren't needed to budget,
-  // and the assistant if the user's own budget has it. The breathers and the
+  // and the assistant if the user's own budget has it (the public demo always
+  // shows its picture: the demo itself has none). The breathers and the
   // tour's list let the user leave out any of them
   aroundMore: {
     sample: "/",
@@ -663,8 +753,14 @@ const TOURS = {
       const last = stop(
         SAMPLE_BANNER,
         "Now you've seen it all 🎉",
-        "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget, and Settings › Display and updates brings you back here.",
+        screen.demo
+          ? "Stay and play as long as you like. When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how."
+          : "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget, and Settings › Display and updates brings you back here.",
         "bottom",
+      );
+      const showsAssistant = screen.ownAssistant || screen.demo;
+      const preview = assistantPreview(
+        screen.demo ? "There's an AI assistant too, if you want one. It isn't in this demo." : "Your own budget has an assistant.",
       );
       return [
         ...onPage("Net Worth", NET_WORTH.path, [...way(NET_WORTH, screen.pathname), ...netWorthLook()]),
@@ -683,11 +779,11 @@ const TOURS = {
             "What each account held at the end of every month, so you can see your savings grow.",
             "top",
           ),
-          ...(screen.ownAssistant ? [] : [last]),
+          ...(showsAssistant ? [] : [last]),
         ]),
         // On whichever page the user is
-        ...(screen.ownAssistant
-          ? onPage("Assistant", null, [stop(SAMPLE_BANNER, "Meet the assistant ✨", ASSISTANT_PREVIEW, "bottom"), last])
+        ...(showsAssistant
+          ? onPage("Assistant", null, [stop(SAMPLE_BANNER, "Meet the assistant ✨", preview, "bottom"), last])
           : []),
       ];
     },
@@ -1022,6 +1118,7 @@ function withBreathers(stops) {
  *   transactions tour points at its button)
  * @param {boolean} [screen.ownAssistant] - in the sample budget: the user's own
  *   budget has the assistant (the look around's optional part shows it)
+ * @param {boolean} [screen.demo] - the public demo, which has no budget to go back to
  * @param {object} [screen.progress] - the setup progress as the tour starts
  *   (the envelopes tour offers the starter set only to a budget without
  *   envelopes of its own)

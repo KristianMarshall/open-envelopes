@@ -63,6 +63,24 @@ test("an investment account's step uses the rows of Settings > Accounts", () => 
   expect(removed.data.entries[0]).toMatchObject({ id: "investment-3", index: AT_END, row: { accountName: "TFSA" } });
 });
 
+test("an account's step uses the rows of Settings > Accounts and leaves the worked-out fields out", () => {
+  const before = { accountID: 2, accountName: "Savings", accountHidden: 0, startTransactionID: 9, startingBalance: 100, startingDate: "2022-09-01", balance: 300, pendingBalance: 300 };
+  const after = { ...before, startingBalance: 150, balance: 350, pendingBalance: 350 };
+  const edit = stepFromChange({ table: "account", kind: "update", rows: [{ id: 2, before, after }] });
+  expect(edit.data.entries[0]).toMatchObject({ id: "account-2", row: { gridRowID: "account-2", accountHidden: false } });
+  expect(edit.data.entries[0].changes).toEqual({ startingBalance: { from: 100, to: 150 } });
+});
+
+test("an import is the Transactions page's own import step", () => {
+  const body = { accountID: 1, posted: [] };
+  const result = { transactions: [], transferIDs: [], posted: [] };
+  expect(stepFromChange({ table: "transaction", kind: "import", body, result })).toEqual({
+    resource: "transaction",
+    kind: "import",
+    data: { body, result },
+  });
+});
+
 test("the finished changes of loaded messages are listed, a pending call is not", () => {
   const change = { table: "vendor", kind: "create", rows: [] };
   const done = { type: "tool-create_vendor", toolCallId: "a", state: "output-available", output: { change } };

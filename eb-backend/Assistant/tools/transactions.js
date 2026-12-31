@@ -1,12 +1,16 @@
 // Assistant tools for transactions: a filtered list and a summary (read-only),
 // and adding, changing and deleting them (they need approval).
-const { transactionTable } = require("../../db/queries");
+const ApiError = require("../../utils/ApiError");
+const { transactionTable, transactionImport } = require("../../db/queries");
 const { z, isoDate, rowID, limit, summary, assertDeleted } = require("./schemas");
 const { recorded } = require("./recorded");
 
 const AMOUNTS =
   "Amounts are dollars: money coming in is positive, money spent is negative " +
   "(an expense of $12.50 is -12.50). ";
+
+// Most lines of a statement at once, as the import takes
+const { MAX_ROWS } = transactionImport;
 
 const filters = {
   from: isoDate("from").optional().describe("First day to include, yyyy-MM-dd."),
@@ -120,8 +124,8 @@ module.exports = [
     name: "create_transactions",
     description:
       "Adds up to 100 transactions at once, all or nothing, as one change " +
-      "the user approves and can undo in one step (use it to import a bank " +
-      "statement; create_transaction is for a single one). " +
+      "the user approves and can undo in one step (for a bank statement use " +
+      "import_transactions; create_transaction is for a single one). " +
       AMOUNTS +
       "Each row has date, amount, accountID, categoryID (the envelope, from " +
       "list_envelopes) and optionally vendorName (matched to an existing " +
@@ -162,6 +166,136 @@ module.exports = [
           ctx.sourceID
         )
     ),
+  },
+  {
+    name: "check_statement",
+    description:
+      "Compares a bank statement's lines with what an account already has, " +
+      "changing nothing. Call it before import_transactions. " +
+      AMOUNTS +
+      "transactions are the lines, in order. Returns alreadyThere (same amount and " +
+      "day: leave these out) and maybe (same amount within 5 days: a purchase " +
+      "often posts a few days later, so leave it out when it looks like the same " +
+      "one, and ask the user when unsure), each with the line's position " +
+      "(row, from 0) and the transaction it matches. When that one is " +
+      "pending, the bank has it now: send its transactionID and the bank's " +
+      "amount in import_transactions' posted.",
+    input: z.object({
+      accountID: rowID("accountID"),
+      transactions: z
+        .array(
+          z.object({
+            date: isoDate("date"),
+            amount: z.number(),
+            vendorName: z.string().max(255).optional(),
+            memo: z.string().max(255).optional(),
+          })
+        )
+        .min(1)
+        .max(MAX_ROWS),
+    }),
+    readOnly: true,
+    run: async ({ accountID, transactions }) => {
+      const matches = await transactionImport.matchExisting(accountID, transactions);
+      const found = matches
+        .map((match, row) => match && { row, ...match })
+        .filter(Boolean);
+      const describe = ({ row, transaction }) => ({
+        row,
+        transactionID: transaction.transactionID,
+        date: transaction.transactionDate,
+        amount: transaction.transactionAmt,
+        vendorName: transaction.vendorName,
+        memo: transaction.transactionMemo,
+        pending: Boolean(transaction.transactionPending),
+      });
+      return {
+        alreadyThere: found.filter((match) => match.sameDay).map(describe),
+        maybe: found.filter((match) => !match.sameDay).map(describe),
+      };
+    },
+  },
+  {
+    name: "import_transactions",
+    description:
+      "Imports a bank statement's lines into one account, all or nothing, as " +
+      "one change the user approves and can undo in one step. Call " +
+      "check_statement first and leave out the lines the account already " +
+      "has. A line with the same amount and day as an existing transaction " +
+      "is refused unless it has notDuplicate: true, for when the user really " +
+      "made the same purchase twice. " +
+      AMOUNTS +
+      "Each line has date, amount, categoryID (the envelope, from " +
+      "list_envelopes) and optionally vendorName (matched to an existing " +
+      "vendor ignoring case, otherwise a new vendor is created) and memo. " +
+      "Income goes in 'Available to Budget' (ID 1). posted are pending " +
+      "transactions the statement has, with the statement's amount: they take " +
+      "it and stop being pending. Lines from " +
+      "before the day the account's starting balance was entered don't change " +
+      "its balance today, nor the envelopes'. Returns transactionIDs, " +
+      "newVendors and postedIDs, the pending ones that changed.",
+    input: z.object({
+      summary,
+      accountID: rowID("accountID"),
+      transactions: z
+        .array(
+          z.object({
+            date: isoDate("date"),
+            amount: z.number(),
+            categoryID: rowID("categoryID").describe("An envelope's ID."),
+            vendorName: z.string().max(255).optional(),
+            memo: z.string().max(255).optional(),
+            notDuplicate: z.boolean().optional(),
+          })
+        )
+        .min(1)
+        .max(MAX_ROWS),
+      posted: z
+        .array(
+          z.object({ transactionID: rowID("transactionID"), amount: z.number() })
+        )
+        .max(MAX_ROWS)
+        .optional(),
+    }),
+    readOnly: false,
+    run: async ({ accountID, transactions, posted = [] }, ctx) => {
+      const matches = await transactionImport.matchExisting(accountID, transactions);
+      const doubles = transactions.filter(
+        (row, index) => matches[index]?.sameDay && !row.notDuplicate
+      );
+      if (doubles.length > 0)
+        throw new ApiError(
+          400,
+          `Nothing was imported: the account already has ${doubles
+            .map((row) => `${row.amount} on ${row.date}`)
+            .join(", ")}. Leave these out, or mark them notDuplicate.`
+        );
+      const body = {
+        accountID,
+        posted: posted.map(({ transactionID, amount }) => ({
+          transactionID,
+          transactionAmt: amount,
+        })),
+      };
+      const result = await transactionImport.importTransactions(
+        transactionImport.importFromBody({
+          ...body,
+          rows: transactions.map(({ notDuplicate: _notDuplicate, ...row }) => ({
+            ...toBody(row),
+            vendorName: row.vendorName,
+          })),
+        }),
+        ctx.sourceID
+      );
+      return {
+        transactionIDs: result.transactions.map((row) => row.transactionID),
+        newVendors: result.newVendors,
+        postedIDs: result.posted.map((row) => row.transactionID),
+        // The Transactions page's own import step (its undo takes back the
+        // transfers and the pending marks too), so not through `recorded`
+        change: { table: "transaction", kind: "import", body, result },
+      };
+    },
   },
   {
     name: "update_transaction",

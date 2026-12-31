@@ -12,13 +12,16 @@ const STEPS_FILE = path.join(
 );
 
 test(
-  "start_tour takes every step of the getting-started checklist",
+  "start_tour takes every step of the getting-started checklist but the assistant's own",
   { skip: !fs.existsSync(STEPS_FILE) && "eb-frontend isn't here" },
   () => {
     const ids = [...fs.readFileSync(STEPS_FILE, "utf8").matchAll(/^\s*(?:\{ )?id: "(\w+)"/gm)].map((match) => match[1]);
-    assert.equal(ids.length, 11);
+    assert.equal(ids.length, 12);
     const tool = tools.find((one) => one.name === "start_tour");
-    assert.deepEqual([...tool.input.shape.tour.options].sort(), ids.sort());
+    assert.deepEqual(
+      [...tool.input.shape.tour.options].sort(),
+      ids.filter((id) => id !== "assistant").sort(),
+    );
     assert.ok(tool.browser && tool.readOnly);
   },
 );

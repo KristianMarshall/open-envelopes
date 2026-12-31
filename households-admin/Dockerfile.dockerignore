@@ -1,0 +1,7 @@
+# The admin page's image is built from the repository's root: send only what it
+# copies (never .env, households/*.env or node_modules)
+*
+!scripts/householdsAdmin.mjs
+!scripts/households.mjs
+!scripts/watch.mjs
+!households-admin/page.html

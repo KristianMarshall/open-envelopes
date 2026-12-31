@@ -86,12 +86,12 @@ build it yourself (on Windows, type these in **Git Bash**, which comes with
 [Git for Windows](https://git-scm.com/downloads/win)):
 
 ```bash
-git clone --branch master https://github.com/KristianMarshall/open-envelopes.git envelope-budget
+git clone --branch release https://github.com/KristianMarshall/open-envelopes.git envelope-budget
 cd envelope-budget
 ./scripts/setup.sh
 ```
 
-`master` is the released version; `dev`, which GitHub shows first, is still being
+`release` is the released version; `dev`, which GitHub shows first, is still being
 worked on. The first build takes a few minutes. To update: `git pull`, then
 `./scripts/setup.sh` again.
 
@@ -235,9 +235,10 @@ the app.
 
 ### Updating
 
-When a newer version is out, the version number in the top bar (for
-example **v2.28.0**) gets an orange dot. Click it to see which version is
-new.
+When a newer version is out, the version number in the sidebar
+(for example **v2.28.0**) gets an orange dot. Click it to see which
+version is new. On a phone the menu button gets the dot too: open the menu
+to find the version.
 
 To update, run the Quick start's `docker run` command again, in the same
 folder. It downloads the new version and restarts the budget. Your data and
@@ -249,6 +250,9 @@ If you built it from the source:
 git pull
 ./scripts/setup.sh
 ```
+
+If you cloned `master` (the instructions before v2.57.43), run
+`git switch release` once first: new versions now come out there.
 
 An update can change how the budget stores its data, and those changes are
 made when it starts. So the update first makes a backup, and if the new
@@ -266,7 +270,7 @@ your browser), the same way as above, backup and going back included. A
 version that had to be undone isn't tried again; the next one is.
 **Settings > Display and updates** has the switch and says what the last update did. With
 the updater running, **Update now** there (or in the box the version in the
-top bar opens) installs a new version at once instead, even with the
+sidebar opens) installs a new version at once instead, even with the
 nightly installs off; the budget is unavailable for a few minutes. After an
 update, the app shows "A new version of the app is ready" until you choose
 **Reload**. To
@@ -325,8 +329,10 @@ server's backups, a copy kept on your phone or computer, or a downloaded
 file, with the household's passphrase. A new install's first screen has
 **Restore a backup instead**, for when the old server is gone. If the new
 server has another address, passkeys made at the old one don't work there:
-run `docker compose exec backend node scripts/resetLink.js "<your name>"` in
-the budget's folder for a one-time link that makes a new one.
+after the restore, choose **I'm at a new address** and make a new one. If you
+can't (it works for an hour, in the tab that restored), run
+`docker compose exec backend node scripts/resetLink.js "<your name>"` in
+the budget's folder for a one-time link that does the same.
 
 From the command line, this replaces everything in the budget with a backup
 (the budget as it is now is backed up first). In the budget's folder, add `restore` and the
@@ -390,7 +396,7 @@ who might like it, starring the repository, and
 ## Bug reports and ideas
 
 Both are welcome: [open an issue](https://github.com/KristianMarshall/open-envelopes/issues).
-For a bug, say what you did, what happened, and the version (in the top bar,
+For a bug, say what you did, what happened, and the version (in the sidebar,
 for example **v2.28.0**). Issues are public, so hide your real names and
 amounts in screenshots.
 

@@ -6,6 +6,7 @@ import {
 } from "@mui/icons-material";
 import {
   AppBar,
+  Badge,
   IconButton,
   Toolbar,
   Tooltip,
@@ -13,20 +14,22 @@ import {
   alpha,
   useMediaQuery,
 } from "@mui/material";
-import { useLocation } from "react-router";
+import { useLocation, useRouteLoaderData } from "react-router";
 import { use, useEffect, useState } from "react";
 import { StateContext } from "../../Context";
-import { routes } from "../../Routes/routes";
+import packageInfo from "../../../package.json";
+import { routeIds, routes } from "../../Routes/routes";
 import { useTheme } from "@mui/system";
+import AppLogo from "../AppLogo/AppLogo";
 import AccountMenu from "./AccountMenu";
 import AssistantButton from "../../Assistant/AssistantButton";
 import UndoTopBarButtons from "../../Undo/UndoTopBarButtons";
 import PrivacyButton from "../../Privacy/PrivacyButton";
 import { PRIVACY_IN_MENU } from "../../Privacy/privacyMode";
-import UpdateNotice from "./UpdateNotice";
 import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import SampleBanner from "../../SampleBudget/SampleBanner";
 import { isSampleBudget } from "../../SampleBudget/sampleMode";
+import { isNewerVersion } from "../../utils/version";
 import { TOP_BAR_OPACITY, sendColoursToStoreApp } from "../../utils/storeApp";
 
 function TopBar({ setSidebarOpen, sidebarOpen }) {
@@ -37,6 +40,9 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
   // On the narrowest phones the account menu has the privacy switch instead
   const privacyInMenu = useMediaQuery(PRIVACY_IN_MENU);
+
+  const { updates } = useRouteLoaderData(routeIds.main) ?? {};
+  const updateAvailable = isNewerVersion(updates?.latest, packageInfo.version);
 
   const [anchorEl, setAnchorEl] = useState(null);
   const { rightSidebarOpen, setRightSidebarOpen } = use(StateContext);
@@ -70,17 +76,20 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             edge="start"
             sx={{ mr: { xs: 0.5, sm: 3 } }}
           >
-            <MenuIcon />
+            {/* The version, with its own dot, is in the sidebar
+                (UpdateNotice.jsx), which a phone keeps closed */}
+            <Badge color="warning" variant="dot" invisible={!isSmall || !updateAvailable}>
+              <MenuIcon />
+            </Badge>
           </IconButton>
 
-          {/* The logo in the light envelope on the light scheme's green bar. On
-              the dark scheme's grey bar the app icon's night envelope was too
-              dark to see, so the bar has the same logo in a lighter envelope */}
-          <img
-            src={theme.palette.mode === "dark" ? "/logo-dusk-192x192.png" : "/logo-day-192x192.png"}
-            alt="logo"
-            width="36"
-            height="36"
+          {/* The pale envelope alone on the dark scheme's bar. On the light
+              scheme's bar, the accent at 75%, it was too pale to stand out, so
+              there it has its dark background, as the app icon does */}
+          <AppLogo
+            size={36}
+            background={theme.palette.mode !== "dark"}
+            label="logo"
             style={{
               // Longhands only: mixing `margin` with `marginBottom` makes React
               // log an error when the breakpoint changes on a re-render
@@ -97,12 +106,11 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             {import.meta.env.MODE === "development" && (
               <>
                 {!isSmall && " - Development "}
-                {/* Smaller below sm, so OE, the version and the 36px logo
-                    still fit a 360px phone in the development build */}
+                {/* Smaller below sm, so OE and the 36px logo still fit a
+                    360px phone in the development build */}
                 <DeveloperMode fontSize={isSmall ? "small" : "medium"} />
               </>
             )}
-            <UpdateNotice />
           </Typography>
           {isSampleBudget && <SampleBanner />}
           {!privacyInMenu && <PrivacyButton />}

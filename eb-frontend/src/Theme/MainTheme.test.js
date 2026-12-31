@@ -30,6 +30,17 @@ test("an accent colours primary and the light top bar", () => {
   expect(dark.palette.topBar.main).toBe("#212121");
 });
 
+test("the logo takes the accent, and the app icon's green for the default", () => {
+  for (const { name } of ACCENTS) {
+    const { light, dark } = schemes(makeAppTheme({ accent: name }));
+    expect(dark.palette.logo, name).toEqual(light.palette.logo);
+    const { envelope, dark: background } = light.palette.logo;
+    expect(getContrastRatio(envelope, background), name).toBeGreaterThanOrEqual(7);
+    if (name === "green") expect(background).toBe("#2A5240");
+    else expect(background, name).not.toBe("#2A5240");
+  }
+});
+
 test("tinted panels and the accent top bar in the dark scheme", () => {
   const { light, dark } = schemes(
     makeAppTheme({ accent: "teal", panels: "tinted", darkTopBar: "accent" }),

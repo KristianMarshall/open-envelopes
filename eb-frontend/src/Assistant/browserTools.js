@@ -12,6 +12,8 @@
 //                  screen (screenView.js)
 //   list_suggested_transactions  what the Transactions page suggests, whatever
 //                  page is open (suggestedTransactions.js)
+// ask_question isn't here: the user answers it, on its card
+// (QuestionPartRenderer.jsx).
 // A thrown Error is the tool's error result: the model sees its message.
 import {
   gridAggregationModelSelector,

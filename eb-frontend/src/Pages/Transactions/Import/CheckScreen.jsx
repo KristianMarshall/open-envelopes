@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -11,9 +11,12 @@ import {
 import { ArrowDropDown, CheckCircle, Info } from "@mui/icons-material";
 import AmountField from "../../../Components/AmountField";
 import { formatMoney } from "../../../utils/common";
+import { countLimit } from "../../../utils/countLimit";
+import { LIMITS } from "../../../utils/limits";
 import EnvelopeMenu from "./EnvelopeMenu";
 import Money from "./Money";
 import { dayText, errorsText } from "./importText";
+import { MAX_ROWS } from "./reviewImport";
 import { topEnvelopes } from "./suggestEnvelopes";
 
 // The places asked about one by one; the rest share a line until opened
@@ -54,6 +57,12 @@ export default function CheckScreen({
       ),
     [categories, transactions],
   );
+
+  // The import button says so
+  const tooMany = review.added.length > MAX_ROWS;
+  useEffect(() => {
+    if (tooMany) countLimit(LIMITS.tooManyTransactions);
+  }, [tooMany]);
 
   const include = (rows, included) => ({
     ...answers.included,

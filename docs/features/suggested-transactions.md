@@ -48,7 +48,7 @@ A suggestion that was neither added nor refused stays for a week (a weekly one, 
 
 ## Saying no
 
-✕ leaves out this one date, with Undo in the message. The message also offers **Never suggest this**, and Settings lists those with a way back. Both are saved for the household, or they would come back on the next device. That is all that is stored, besides how far ahead (migration 040).
+✕ leaves out this one date, with Undo in the message. The message also offers **Never suggest this**, and Settings lists those with a way back. Both are saved for the household, or they would come back on the next device. That is all that is stored, besides how far ahead (migration 046).
 
 ## The bank's file
 

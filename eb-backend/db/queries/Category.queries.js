@@ -103,7 +103,7 @@ function getCategories() {
 function getEnvelopes() {
   return querySql(`SELECT c.categoryID, c.categoryName, g.catGroupName,
                           c.categoryHidden, c.categoryBudget,
-                          f.timeOpName AS frequency,
+                          c.categoryBudgetFormula, f.timeOpName AS frequency,
                           ROUND(COALESCE(c.categoryBudget, 0) *
                             IF(c.payBonus AND f.timeOpLength IN (26, 52), FLOOR(f.timeOpLength / 12), COALESCE(f.timeOpLength, 12) / 12),
                           2) AS monthlyBudget,

@@ -24,7 +24,7 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
 import { getPageWidth } from "../../Hooks/usePageMediaQuery";
-import { isSampleBudget, leaveSampleBudget, ownAssistant, startSampleBudget } from "../../SampleBudget/sampleMode";
+import { isDemo, isSampleBudget, leaveSampleBudget, ownAssistant, startSampleBudget } from "../../SampleBudget/sampleMode";
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
 import { installPromptWaiting, promptInstall } from "./installPrompt";
@@ -90,9 +90,25 @@ export const useTourActive = () => useSyncExternalStore(subscribe, () => Boolean
 
 // The step whose tour starts on the next page load
 const AFTER_RELOAD = "tourAfterReload";
+const DEMO_SHOWN = "demoShown";
 
-/** The tour left for this page load, if any (once: it is taken) */
+// The public demo greets a new visitor with the look around, once per browser
+// and only on the Dashboard, where it starts (a link to another page shows it)
+function takeDemoWelcome() {
+  if (window.location.pathname !== "/") return null;
+  try {
+    if (localStorage.getItem(DEMO_SHOWN)) return null;
+    localStorage.setItem(DEMO_SHOWN, "1");
+    return "around";
+  } catch {
+    // No storage: it would come back on every load
+    return null;
+  }
+}
+
+/** The tour for this page load, if any (once: it is taken) */
 export function takeTourAfterReload() {
+  if (isDemo) return takeDemoWelcome();
   try {
     const stepId = sessionStorage.getItem(AFTER_RELOAD);
     sessionStorage.removeItem(AFTER_RELOAD);
@@ -114,10 +130,11 @@ function reloadWithTour(sample, path, stepId, assistantEnabled) {
 
 // What the stops read (TourStyles.jsx hands it over): `progress`, the main
 // loader's setup progress (GET /api/setup-progress), `hasInvestments`, the
-// main loader's (an investment account exists), and `available`, Available
-// to Budget's balance as shown (null off the pages that have it).
+// main loader's (an investment account exists), `available`, Available
+// to Budget's balance as shown, and `gotPaidTotal`, what Got Paid would move
+// now (both null off the pages that have them).
 // And the waiting stop's check while one shows
-let context = { progress: null, hasInvestments: false, available: null };
+let context = { progress: null, hasInvestments: false, available: null, gotPaidTotal: null };
 let recheck = null;
 // The router's navigate (TourStyles.jsx), for a stop on another page
 let navigate = (path) => window.location.assign(path);
@@ -202,17 +219,14 @@ function footerButton(label, className, onClick) {
 // something ends the tour when tapped. A breather pauses the tour or carries on.
 // `actions` are what a choice may do besides moving on: `startStep` starts
 // another step's tour, `revalidate` reads the loaders again.
-function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breather, ...step }, actions) {
+function markedStep({ fallback, ...marked }, actions) {
   // The element is looked up when the stop is shown
   if (fallback)
     return markedStep(
-      {
-        ...step,
-        element: () => document.querySelector(step.element) ?? document.querySelector(fallback),
-        opens,
-      },
+      { ...marked, element: () => document.querySelector(marked.element) ?? document.querySelector(fallback) },
       actions,
     );
+  const { goes, opens, installs, waitsFor, choices, breather, ...step } = marked;
   // The browser's install prompt shows with the popover, which says what to
   // choose in it: called here, inside the click that started the tour, since
   // Chrome shows it only then (startStepTour checks)
@@ -314,7 +328,6 @@ function markedStep({ goes, opens, installs, fallback, waitsFor, choices, breath
             }, AFTER_TAP),
           { signal, once: true },
         );
-        settleWithDrawer(element, tour, signal);
       },
       popover: {
         ...step.popover,
@@ -344,10 +357,11 @@ function bringIntoView(element) {
   else if (top < bar || top > (window.innerHeight * 2) / 3) window.scrollBy({ behavior, top: top - bar - STAGE_PADDING });
 }
 
-// On a slow phone the menu drawer may still slide when its link's stop shows:
-// the popover is placed again once it stands still, or it could cover the link
-function settleWithDrawer(link, tour, signal) {
-  const slides = link?.closest(".MuiDrawer-paper")?.getAnimations() ?? [];
+// A drawer may still slide when a stop in it shows (the menu's on a slow
+// phone, the assistant's as it opens): the popover is placed again once it
+// stands still, or it could cover the element
+function settleWithDrawer(element, tour, signal) {
+  const slides = element?.closest(".MuiDrawer-paper")?.getAnimations() ?? [];
   if (slides.length === 0) return;
   Promise.allSettled(slides.map((slide) => slide.finished)).then(() => {
     if (!signal.aborted) tour.refresh();
@@ -368,6 +382,7 @@ function toStep(stops, index, actions) {
     onHighlightStarted: (element, driveStep, options) => {
       reached(index);
       bringIntoView(element);
+      settleWithDrawer(element, options.driver, options.signal);
       own?.(element, driveStep, options);
     },
     popover: {
@@ -588,7 +603,8 @@ function menuExplained() {
  * the page's `sm` (LIST_VIEW_BREAKPOINT, as useListView decides).
  * `assistantEnabled` and `updates` (the main loader's, for the updates step)
  * are what the checklist knows; `onSaved` reads the loaders again: once
- * the invite tour's Done is recorded, and after a choice that saves
+ * the invite tour's Done is recorded, at the assistant tour's Done (its
+ * step is done once a chat is saved, which sends no event), and after a choice that saves
  * something (the envelopes tour's examples), so the checklist and the page
  * follow. A choice's `tour.start` starts another step's tour with the same.
  * A demo on the sample budget (tours.js `sample`), started from the user's
@@ -617,12 +633,13 @@ export function startStepTour(stepId, options = {}) {
       canInstall: installPromptWaiting() && Boolean(navigator.userActivation?.isActive),
       assistantEnabled,
       ownAssistant,
+      demo: isDemo,
       progress: context.progress,
       menuExplained: menuExplained(),
     }),
     {
       id: stepId,
-      onDone: stepId === "invite" ? () => recordInviteToured(onSaved) : undefined,
+      onDone: { invite: () => recordInviteToured(onSaved), assistant: onSaved }[stepId],
       startStep: (nextStepId) => startStepTour(nextStepId, options),
       revalidate: onSaved,
     },

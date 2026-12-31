@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 // The envelopes tour's choices add and take out the starter set
 const added = { groups: [], entries: [{ id: 20 }] };
@@ -56,7 +56,7 @@ async function choose(stop, label) {
 test("every step of the checklist has a tour, and only those", () => {
   const ids = [...STEPS, ...NEXT_STEPS].map((step) => step.id);
   expect(ids.every(hasTour)).toBe(true);
-  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "install"].sort());
+  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "install", "assistant"].sort());
 });
 
 test("the accounts tour on a wide screen goes through the menu and Settings' list", () => {
@@ -306,6 +306,29 @@ test("the Got Paid tour waits for Got Paid, saying what's in Available to Budget
   expect(gotPaid.waitsFor({ progress: { hasGotPaid: false } })).toBe(false);
 });
 
+test("the Got Paid stop is done when there is nothing to move, and says why", () => {
+  const gotPaid = tourStops("gotPaid", { ...DESKTOP, pathname: "/envelope-transfer", progress: { budgetedEnvelopes: 3 } })[1];
+  const progress = { hasGotPaid: false };
+  // Not known yet (another page), then something to move, then nothing
+  expect(gotPaid.waitsFor({ progress, gotPaidTotal: null })).toBe(false);
+  expect(gotPaid.waitsFor({ progress, gotPaidTotal: 850 })).toBe(false);
+  expect(gotPaid.waitsFor({ progress, gotPaidTotal: 0 })).toBe(true);
+  expect(text(gotPaid, { progress, available: "$1,200.00", gotPaidTotal: 850 })).toContain("Here's the fun part");
+  expect(text(gotPaid, { progress, available: "$1,200.00", gotPaidTotal: 0 })).toContain("nothing to move right now");
+});
+
+test("while no envelope has an amount, the Got Paid tour offers to give them theirs", async () => {
+  for (const screen of ALL_SCREENS) {
+    const stops = tourStops("gotPaid", { ...screen, pathname: "/envelope-transfer", progress: { budgetedEnvelopes: 0 } });
+    expect(titles(stops)).toEqual(["Envelope Transfer", "Amounts first"]);
+    expect(stops.some((stop) => stop.waitsFor)).toBe(false);
+    const { tour: later } = await choose(stops[1], "Not now");
+    expect(later.end).toHaveBeenCalled();
+    const { tour: now } = await choose(stops[1], "Give them amounts");
+    expect(now.start).toHaveBeenCalledWith("envelopes");
+  }
+});
+
 test("the transactions tour waits for the first one; the assistant comes first when it is on", () => {
   const on = { pathname: "/transactions" };
   const stops = tourStops("transactions", { ...DESKTOP, ...on });
@@ -335,6 +358,54 @@ test("the invite tour shows what the link opens and says it gives them their own
   expect(stops[1].popover.description).toContain('class="app-tour-preview"');
   expect(stops[1].popover.description).toContain("Join the household's budget");
   expect(stops[1].opens).toBe(true);
+});
+
+describe("the assistant's tour", () => {
+  // The panel says on the page what its chat is doing
+  const chat = (state, asksFirst = "true") =>
+    vi.stubGlobal("document", { querySelector: () => ({ dataset: { chat: state, asksFirst } }) });
+  afterEach(() => vi.unstubAllGlobals());
+  const [open, ask, approve, last] = tourStops("assistant", DESKTOP);
+
+  test("opens the chat, sends a request, has the last word, then gives ideas, on whichever page", () => {
+    expect(titles([open, ask, approve, last])).toEqual([
+      "Meet the assistant ✨",
+      "Just ask",
+      "You have the last word 👍",
+      "Now it's yours 🎉",
+    ]);
+    expect(open.goes).toBe(true);
+    for (const stop of tourStops("assistant", PHONE)) expect(stop.page).toBeNull();
+  });
+
+  test("the request's stop waits for the answer, and says so when it failed", () => {
+    for (const state of ["ready", "replying"]) {
+      chat(state);
+      expect(ask.waitsFor({})).toBe(false);
+      expect(text(ask)).toContain("typed for you");
+      expect(text(ask)).toContain("Nothing changes yet");
+    }
+    // Without "Ask before changes", sending it makes the move
+    chat("ready", "false");
+    expect(text(ask)).not.toContain("Nothing changes yet");
+    chat("failed");
+    expect(ask.waitsFor({})).toBe(false);
+    expect(text(ask)).toContain("couldn't answer");
+    for (const state of ["asking", "answered"]) {
+      chat(state);
+      expect(ask.waitsFor({})).toBe(true);
+    }
+  });
+
+  test("the approval's stop waits for Approve or Deny; with nothing to approve it says when there is", () => {
+    chat("asking");
+    expect(approve.waitsFor({})).toBe(false);
+    expect(text(approve)).toContain("<strong>Deny</strong> leaves everything as it was");
+    chat("answered");
+    expect(approve.waitsFor({})).toBe(true);
+    expect(text(approve)).toContain("Nothing to approve right now");
+    expect(approve.fallback).toBe(last.element);
+  });
 });
 
 test("the updates tour ends on its one control", () => {
@@ -439,6 +510,8 @@ test("the look around's Got Paid waits for the table to gain rows", () => {
     const waiting = tourStops("around", DESKTOP).find((stop) => stop.popover.title === "Payday 💸");
     expect(waiting.waitsFor({})).toBe(false);
     expect(waiting.waitsFor({})).toBe(false);
+    // Chosen before the tour got here: nothing is left to move
+    expect(waiting.waitsFor({ gotPaidTotal: 0 })).toBe(true);
     rows = 18;
     expect(waiting.waitsFor({})).toBe(true);
   } finally {
@@ -549,6 +622,17 @@ test("the look around offers more: Net Worth, Portfolio, Account Reports, and th
     // Every page can be left out: a breather before each
     expect(stops.filter((stop) => stop.breather)).toHaveLength(ownAssistant ? 3 : 2);
   }
+});
+
+test("in the public demo the look around points at Get it, and always shows the assistant", () => {
+  const demo = { ...DESKTOP, demo: true };
+  const more = tourStops("aroundMore", { ...demo, pathname: "/envelope-transfer" });
+  for (const stops of [tourStops("around", demo), more]) {
+    expect(text(stops.at(-1))).toContain("<strong>Get it</strong> (at the top)");
+    expect(stops.map(text).join(" ")).not.toContain("Leave");
+  }
+  expect(tourParts(more).at(-1).name).toBe("Assistant");
+  expect(text(more.at(-2))).toContain("It isn't in this demo.");
 });
 
 test("the Net Worth demo ends on a choice: set up mine, or maybe later", async () => {

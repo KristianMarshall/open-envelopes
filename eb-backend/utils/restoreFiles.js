@@ -1,7 +1,8 @@
 // The files of a restore from the app (docs/features/device-backups.md, phase 3),
 // pure and unit-tested (test/restoreFiles.test.js): whether a file's start is
 // a database dump, and the backup container's answer (restore.json in the
-// status folder), which is read as untrusted like the other status files.
+// status folder), which is read as untrusted like the other status files, and
+// the saved code of whoever restored (Services/restoreCode.service.js).
 const MAX_TEXT = 300;
 
 /** True when the start of a backup's text is a mariadb-dump or mysqldump file */
@@ -38,4 +39,16 @@ function parseRestoreRequest(text) {
   return data && isTime(data.time) ? { time: data.time, by: typeof data.by === "string" ? data.by.slice(0, MAX_TEXT) : "" } : null;
 }
 
-module.exports = { isDumpHead, parseRestoreResult, parseRestoreRequest };
+/** restore-code.json: { hash, expires }, or null */
+function parseRestoreCode(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data.hash !== "string" || !isTime(data.expires)) return null;
+  return { hash: data.hash, expires: data.expires };
+}
+
+module.exports = { isDumpHead, parseRestoreResult, parseRestoreRequest, parseRestoreCode };

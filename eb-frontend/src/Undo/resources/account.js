@@ -25,13 +25,21 @@ export function accountBody(row) {
   };
 }
 
-// A balance of 0 tells the server to remove the start transaction (the
-// account had no starting balance before)
-const saveAccount = (row) =>
+// Only what the step changes: the server corrects the starting balance for
+// older transactions, so the row's own may be out of date. A balance of 0 tells
+// the server to remove the start transaction (the account had no starting
+// balance before); one that comes back needs its date
+const saveAccount = (row, changed) =>
   fetchWrapper({
     method: "PATCH",
     url: "account",
-    body: { ...accountBody(row), startingBalance: row.startingBalance ?? 0 },
+    body: {
+      ...accountBody({ accountID: row.accountID, ...changed }),
+      ...("startingBalance" in changed && {
+        startingBalance: changed.startingBalance ?? 0,
+        startingDate: row.startingDate,
+      }),
+    },
   });
 
 // A deleted account comes back under its old ID, which transactions reference
@@ -73,5 +81,5 @@ defineUndoResource("account", {
   usedAs: ["accountID"],
   // The server corrects the starting balance for older transactions, so its
   // old value is only right without the later ones
-  baseFields: ["startingBalance"],
+  baseFields: ["startingBalance", "startingDate"],
 });

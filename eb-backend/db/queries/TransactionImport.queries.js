@@ -15,6 +15,7 @@ const {
   transactionWrapper,
 } = require("../db");
 const { parseId, parseIdList } = require("../../utils/common");
+const { matchTransactions, NEARBY_DAYS } = require("../../utils/matchTransactions");
 const {
   pickColumns,
   id,
@@ -368,6 +369,33 @@ async function undoImport(body, triggeringSessionID) {
   return { affectedRows: ids.length };
 }
 
+/**
+ * Which of a statement's rows (`{ date, amount, memo?, vendorName? }`) the
+ * account may have already, one answer per row (see matchTransactions). Its
+ * starting balance isn't one of them.
+ */
+async function matchExisting(accountID, rows) {
+  const transactions = await querySql(
+    `SELECT t.transactionID, t.transactionDate, t.transactionAmt,
+            t.transactionMemo, t.transactionPending, v.vendorName
+     FROM transaction t
+     JOIN account a ON a.accountID = t.accountID
+     LEFT JOIN vendor v ON v.vendorID = t.vendorID
+     WHERE t.accountID = ? AND t.transactionAmt IN (?)
+       AND NOT (t.transactionID <=> a.startTransactionID)
+       AND t.transactionDate BETWEEN ? - INTERVAL ? DAY AND ? + INTERVAL ? DAY;`,
+    [
+      accountID,
+      rows.map((row) => row.amount),
+      rows.map((row) => row.date).sort()[0],
+      NEARBY_DAYS,
+      rows.map((row) => row.date).sort().at(-1),
+      NEARBY_DAYS,
+    ]
+  );
+  return matchTransactions(rows, transactions);
+}
+
 /** What earlier imports into open accounts remembered of their files. */
 async function getImportFiles() {
   const files = await querySql(
@@ -380,9 +408,11 @@ async function getImportFiles() {
 }
 
 module.exports = {
+  MAX_ROWS,
   importFromBody,
   coveringTransfers,
   importTransactions,
   undoImport,
+  matchExisting,
   getImportFiles,
 };

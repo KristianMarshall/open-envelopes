@@ -5,7 +5,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 | Folder | What it holds |
 | --- | --- |
 | [user/](user/) | The user guide and its screenshots (`guide.md`). |
-| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md). |
+| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md), [the public demo](ops/public-demo.md), [when something breaks](ops/when-something-breaks.md). |
 | [features/](features/) | Design docs of what is built, kept for the reasons behind the choices. How it works now lives in `code/` (the area guides; `AGENTS.md` lists them). |
 | [code/](code/) | Area guides: how each part of the code works now, read by agents when a task touches it ([agents log](agents-log.md): how agents did). |
 | [plans/](plans/) | Ideas and plans not built yet (or parked). |
@@ -43,6 +43,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 - [Earning from the app](plans/monetization.md): the promise, the supporter licence and the hosted plans; decided, not built.
 - [The website](plans/website.md): the public pages are live; the phases after them aren't started.
+- [An admin page for the hosted households](plans/households-admin.md): seeing, backing up, updating and inviting them is built; restoring and reset links are left.
 - [Telling people about it](plans/marketing.md): the stages, from the family beta to the launch.
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app works; the store review's needs are left.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.

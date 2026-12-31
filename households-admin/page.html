@@ -1,0 +1,672 @@
+<!doctype html>
+<!-- The households' admin page (scripts/householdsAdmin.mjs sends it, and puts a
+     new key in place of each script and style's nonce). It holds no data itself:
+     it asks for the households, and shows the sign-in form until they come. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Open Envelopes - Households</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>"
+    />
+    <style nonce="NONCE">
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#f4f6f4, #121512);
+        --card: light-dark(#ffffff, #1c211d);
+        --line: light-dark(#dde3dd, #323a33);
+        --text: light-dark(#1b211c, #e8ede8);
+        --quiet: light-dark(#5a655c, #a3aea5);
+        --green: light-dark(#2e7d32, #81c784);
+        --on-green: light-dark(#ffffff, #10240f);
+        --amber: light-dark(#8a5300, #ffb74d);
+        --red: light-dark(#c62828, #ff8a80);
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font: 16px/1.45 Roboto, system-ui, sans-serif;
+      }
+      main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+      header { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; }
+      header > div { flex: 1; }
+      h1 { margin: 0; font-size: clamp(18px, 3vw, 24px); font-weight: 500; }
+      #own { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+      #own button { min-height: 36px; padding: 0 12px; }
+      h2 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+      p { margin: 0; }
+      a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
+      button {
+        min-height: 44px;
+        padding: 0 18px;
+        border: 1px solid var(--green);
+        border-radius: 8px;
+        background: none;
+        color: var(--green);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button.plain { border-color: transparent; padding: 0 8px; }
+      button.main { background: var(--green); color: var(--on-green); }
+      button:disabled { opacity: 0.55; cursor: default; }
+      :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+      ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+      li, form {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      li { display: grid; gap: 12px; }
+      .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+      .state { font-size: 14px; font-weight: 500; }
+      .state::before { content: "● "; }
+      .up { color: var(--green); }
+      .new, .updating { color: var(--amber); }
+      .down, .late, .error { color: var(--red); }
+      .deleted, .quiet { color: var(--quiet); }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .actions button { flex: 1; }
+      .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+      dt { color: var(--quiet); font-size: 13px; }
+      dd { margin: 0; }
+      .small { font-size: 14px; overflow-wrap: anywhere; }
+      form { display: grid; gap: 14px; max-width: 380px; margin: 12vh auto 0; }
+      label { display: grid; gap: 6px; font-size: 14px; }
+      input, select {
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--quiet);
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+      #note:empty, #job:empty, #cost:empty { display: none; }
+      #note, #job, #tools, #invite, #cost { margin-bottom: 12px; }
+      #tools { display: flex; flex-wrap: wrap; gap: 8px; }
+      #tools button { flex: 1 1 auto; white-space: nowrap; }
+      #find { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; }
+      #find input { flex: 1; min-width: 0; }
+      #find select { background: var(--page); }
+      #invite { max-width: none; margin-top: 0; }
+      #invite > * { max-width: 380px; }
+      #job {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .job { display: grid; gap: 8px; }
+      .job strong { font-weight: 500; }
+      .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .title button { margin: -10px -8px -10px 0; flex: none; }
+      .setup { font-family: ui-monospace, monospace; user-select: all; }
+      summary { cursor: pointer; font-weight: 500; color: var(--green); padding: 8px 0; min-height: 44px; }
+      .usage { margin: -4px 0 -10px; }
+      .charts { display: grid; gap: 20px; padding-top: 8px; }
+      .days { display: flex; align-items: flex-end; height: 96px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+      .day { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+      .day:hover { background: var(--line); }
+      .day div { width: calc(100% - 2px); max-width: 24px; border-radius: 4px 4px 0 0; background: var(--green); }
+      .errors { display: grid; gap: 12px; padding: 8px 0; }
+      .place { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; }
+      .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--quiet); }
+      .pages { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 14px; }
+      .bar { display: flex; align-items: center; gap: 8px; }
+      .bar div { height: 12px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--green); }
+      @media (min-width: 700px) {
+        #tools button { flex: none; }
+        #find { justify-content: flex-end; }
+        #find input { max-width: 260px; }
+        .charts { grid-template-columns: 1fr 1fr; gap: 32px; }
+        li > .usage { grid-column: 1 / -1; }
+        li { grid-template-columns: 1fr 1.9fr 262px; align-items: center; padding: 16px 20px; }
+        li > .small, li > .job { grid-column: 1 / -1; }
+        .actions { justify-content: flex-end; }
+        .actions button { flex: 0 0 127px; padding: 0; }
+        .facts { grid-template-columns: 1.25fr 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <form id="signIn" hidden>
+        <h1>Open Envelopes - Households</h1>
+        <!-- For the password manager, which saves a password under a name -->
+        <input type="text" name="username" value="households" autocomplete="username" hidden />
+        <label>
+          Password
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button class="main">Sign in</button>
+        <p class="error small" id="signInError" role="alert"></p>
+      </form>
+
+      <section id="home" hidden>
+        <header>
+          <div>
+            <h1>Open Envelopes - Households</h1>
+            <div id="own" class="quiet"></div>
+          </div>
+          <button class="plain" id="refresh">Refresh</button>
+          <button class="plain" id="signOut">Sign out</button>
+        </header>
+        <p id="note" class="quiet" role="status">Looking at every household…</p>
+        <div id="tools">
+          <button id="inviting" aria-expanded="false" aria-controls="invite" hidden>Invite a household</button>
+          <button id="all" hidden>Update all</button>
+          <div id="find" hidden>
+            <input id="search" type="search" placeholder="Search" aria-label="Search the households" autocapitalize="none" autocomplete="off" />
+            <select id="sort" aria-label="Sort the households">
+              <option value="attention">Needs attention first</option>
+              <option value="name">Name</option>
+              <option value="opened">Last opened</option>
+            </select>
+          </div>
+        </div>
+        <form id="invite" hidden>
+          <label>
+            Its name
+            <input
+              name="name"
+              required
+              maxlength="30"
+              pattern="[a-z]([a-z0-9\-]*[a-z0-9])?"
+              title="Small letters, digits and dashes, starting with a letter"
+              placeholder="smith"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+            />
+          </label>
+          <p class="small quiet">
+            It becomes the web address and can't change later. Setting it up takes several minutes, and then you get a
+            link to send them.
+          </p>
+          <button class="main">Set it up</button>
+        </form>
+        <div id="job" role="status"></div>
+        <p id="cost" class="small quiet"></p>
+        <ul id="households"></ul>
+        <p id="none" class="quiet" role="status"></p>
+      </section>
+    </main>
+
+    <script nonce="NONCE" type="module">
+      const REFRESH_EVERY = 60_000;
+      const FOLLOW_EVERY = 2_000;
+      const STATES = {
+        up: "Up",
+        down: "Down",
+        updating: "Updating",
+        new: "Not signed up yet",
+        deleted: "Budget deleted",
+      };
+      const byId = (id) => document.getElementById(id);
+
+      let data; // the last answer of /api/households: { households, own, release, job }; none while signed out
+      let usage = {}; // the last answer of /api/usage: by household, and none for one that doesn't count yet
+      const opened = new Set(); // which households' activity, errors and limits are open: "smith Activity"
+      let logOpen = false; // whether a job's whole log shows, or only its latest line
+      let following = false; // whether this page is asking how a job goes
+
+      /** Makes an element. Text is always set as text, never as HTML. */
+      const make = (tag, className, ...children) => {
+        const element = document.createElement(tag);
+        element.className = className;
+        element.append(...children.filter(Boolean));
+        return element;
+      };
+
+      async function call(method, route, body) {
+        let response;
+        try {
+          response = await fetch(`/api/${route}`, {
+            method,
+            headers: body && { "Content-Type": "application/json" },
+            body: body && JSON.stringify(body),
+          });
+        } catch {
+          throw new Error("Can't reach the server. Are you on your home network?");
+        }
+        const answer = await response.json().catch(() => ({ error: `The server answered ${response.status}.` }));
+        if (response.ok) return answer;
+        if (response.status === 401) {
+          // Signed out while open, perhaps by an update of this page: get the new one
+          if (data) location.reload();
+          showSignIn();
+        }
+        throw new Error(answer.error);
+      }
+
+      function showSignIn() {
+        byId("home").hidden = true;
+        byId("signIn").hidden = false;
+        byId("households").replaceChildren();
+        data = undefined;
+        usage = {};
+      }
+
+      /** "3 hours ago" */
+      function ago(time) {
+        const minutes = Math.round((time - Date.now()) / 60_000);
+        const words = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+        if (minutes > -1) return "just now";
+        if (minutes > -60) return words.format(minutes, "minute");
+        if (minutes > -48 * 60) return words.format(Math.round(minutes / 60), "hour");
+        return words.format(Math.round(minutes / 1440), "day");
+      }
+
+      function versionText(household) {
+        if (!household.version) return "Unknown";
+        if (!data.release) return household.version;
+        return household.version === data.release
+          ? `${household.version}, the newest`
+          : `${household.version} (${data.release} is out)`;
+      }
+
+      /**
+       * The button that shows a job's whole log, or only its latest line. With a
+       * failure the line before it stays too, since that names the household.
+       */
+      function logButton(lines, failed) {
+        const earlier = lines.slice(0, failed ? -2 : -1);
+        if (!earlier.length) return undefined;
+        const button = make("button", "plain");
+        const show = () => {
+          for (const line of earlier) line.hidden = !logOpen;
+          button.textContent = logOpen ? "Show less" : "Show all";
+          button.setAttribute("aria-expanded", logOpen);
+        };
+        button.addEventListener("click", () => {
+          logOpen = !logOpen;
+          show();
+        });
+        show();
+        return button;
+      }
+
+      /** How the job goes, or went */
+      function jobText({ title, state, steps, waiting, message, setupLink }) {
+        const running = state === "running";
+        const lines = steps.map((step) => make("p", "small quiet", step));
+        const result = message && make("p", `small ${state === "failed" ? "error" : "up"}`, message);
+        const ready =
+          setupLink &&
+          make("p", "small", "It's ready. Send them this link: it works until the first person signs up, who can then invite the rest of their home in Settings > Users.");
+        const all = [...lines, result, ready].filter(Boolean);
+        const heading = make("div", "title", make("strong", "", running ? `${title}…` : title), logButton(all, state === "failed"));
+        const box = make("div", "job", heading, ...all);
+        if (waiting && running) {
+          const end = (label, what) => {
+            const button = make("button", "", label);
+            button.addEventListener("click", () => start("end-wait", { what }));
+            return button;
+          };
+          box.append(make("div", "actions", end("Update anyway", "now"), end("Cancel", "cancel")));
+        }
+        if (setupLink) {
+          const copy = make("button", "main", "Copy the link");
+          copy.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(setupLink);
+            copy.textContent = "Copied ✓";
+          });
+          box.append(make("p", "small setup", setupLink), copy);
+        }
+        return box;
+      }
+
+      function actionButton(label, name, action) {
+        const button = make("button", "", label);
+        button.disabled = data.job?.state === "running";
+        button.setAttribute("aria-label", `${label}: ${name}`);
+        button.addEventListener("click", action);
+        return button;
+      }
+
+      const count = (number, one, many) => `${number.toLocaleString()} ${number === 1 ? one : many}`;
+      const dayText = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+      /** Page views per day for the last 30 days. Pointing at a day, or tapping it, tells its numbers. */
+      function daysChart(days) {
+        const byDate = new Map(days.map((day) => [day.date, day]));
+        const most = Math.max(...days.map((day) => day.visits));
+        const total = `${count(days.reduce((sum, day) => sum + day.visits, 0), "page view", "page views")} in 30 days`;
+        const told = make("p", "small", total);
+        const chart = make("div", "days");
+        chart.setAttribute("role", "img");
+        chart.setAttribute("aria-label", `${total}, on ${count(days.length, "day", "days")}`);
+        const dates = Array.from({ length: 30 }, (_, index) => {
+          const date = new Date();
+          date.setDate(date.getDate() - 29 + index);
+          return date;
+        });
+        for (const date of dates) {
+          // The day on this calendar, as the app writes it: 2026-12-29
+          const { visits, people } = byDate.get(date.toLocaleDateString("en-CA")) ?? { visits: 0, people: 0 };
+          const bar = make("div", "");
+          bar.style.height = `${(visits / most) * 100}%`;
+          const day = make("div", "day", bar);
+          const tell = () => {
+            told.textContent = `${dayText(date)}: ${count(visits, "page view", "page views")}, ${count(people, "person", "people")}`;
+          };
+          day.addEventListener("pointerenter", tell);
+          day.addEventListener("click", tell);
+          chart.append(day);
+        }
+        chart.addEventListener("pointerleave", (event) => {
+          if (event.pointerType === "mouse") told.textContent = total;
+        });
+        return make("div", "", told, chart, make("div", "ends", make("span", "", dayText(dates[0])), make("span", "", "Today")));
+      }
+
+      /** The pages they open, most first */
+      function pagesChart(pages) {
+        const list = make("div", "pages");
+        for (const { page, visits } of pages) {
+          const bar = make("div", "");
+          // Room for the number after the longest one
+          bar.style.width = `${(visits / pages[0].visits) * 80}%`;
+          list.append(make("span", "", page), make("div", "bar", bar, make("span", "quiet", visits.toLocaleString())));
+        }
+        return list;
+      }
+
+      /** A part of a household's row that opens, and stays open when the row is drawn again */
+      function section(name, part, title, content) {
+        const details = document.createElement("details");
+        details.className = "usage";
+        const key = `${name} ${part}`;
+        details.open = opened.has(key);
+        details.addEventListener("toggle", () => (details.open ? opened.add(key) : opened.delete(key)));
+        details.append(make("summary", "", title), content);
+        return details;
+      }
+
+      const activity = (name, { days, pages }) =>
+        section(name, "Activity", "Activity", make("div", "charts", daysChart(days), pagesChart(pages)));
+
+      const BROKEN = {
+        page: (page) => `${page}: the page crashed`,
+        server: (request) => `${request}: the server failed`,
+        assistant: () => "The assistant's reply failed",
+      };
+
+      /** What broke in the last 30 days, the newest first. An error's own text is never kept, so it isn't here. */
+      function errorSection(name, errors) {
+        if (!errors.length) return make("p", "small quiet", "No errors in 30 days");
+        const thisWeek = errors.reduce((sum, each) => sum + each.thisWeek, 0);
+        const list = errors.map(({ kind, on, type, place, version, times, last }) =>
+          make(
+            "div",
+            "",
+            make("p", "", BROKEN[kind](on)),
+            make("p", "small quiet", [type, count(times, "time", "times"), `last ${ago(last * 1000)}`, version && `in ${version}`].filter(Boolean).join(", ")),
+            place && make("p", "place quiet", place),
+          ),
+        );
+        const title = thisWeek ? count(thisWeek, "error this week", "errors this week") : "No errors this week, some before";
+        return section(name, "Errors", title, make("div", "errors", ...list));
+      }
+
+      /** The app's limits they ran into in the last 30 days, the most often first */
+      function limitSection(name, limits) {
+        const thisWeek = limits.reduce((sum, each) => sum + each.thisWeek, 0);
+        const list = limits.map(({ reached, times, last }) =>
+          make(
+            "div",
+            "",
+            make("p", "", reached),
+            make("p", "small quiet", `${count(times, "time", "times")}, last ${ago(last * 1000)}`),
+          ),
+        );
+        const title = thisWeek ? `Ran into a limit ${count(thisWeek, "time", "times")} this week` : "Ran into no limit this week, some before";
+        return section(name, "Limits", title, make("div", "errors", ...list));
+      }
+
+      const dollars = (amount) =>
+        amount > 0 && amount < 0.01 ? "under $0.01" : `≈ ${amount.toLocaleString("en-CA", { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" })}`;
+      const tokensText = (tokens) =>
+        `${tokens.toLocaleString("en", { notation: "compact", maximumFractionDigits: 1 })} ${tokens === 1 ? "token" : "tokens"}`;
+
+      /** "≈ $1.24, 2.1M tokens": what the assistant cost in a month, by list prices */
+      function costText({ cost, tokens, unpriced }) {
+        if (!tokens) return "Not used";
+        const parts = [tokensText(tokens)];
+        if (cost > 0) parts.unshift(dollars(cost));
+        if (unpriced.length) parts.push(`no price for ${unpriced.join(", ")}`);
+        return parts.join(", ");
+      }
+
+      const costFacts = ({ thisMonth, lastMonth }) => [
+        make("div", "", make("dt", "", "Assistant this month"), make("dd", "", costText(thisMonth))),
+        make("div", "", make("dt", "", "Assistant last month"), make("dd", "", costText(lastMonth))),
+      ];
+
+      /** What the assistant cost for every household together, to hold against the provider's bill */
+      function totalText() {
+        const counted = Object.values(usage).flatMap(({ assistant }) => assistant ?? []);
+        if (!counted.length) return "";
+        const total = (month) => dollars(counted.reduce((sum, each) => sum + each[month].cost, 0));
+        return `The assistant, all households: ${total("thisMonth")} this month, ${total("lastMonth")} last month (US dollars, estimated).`;
+      }
+
+      const usageFacts = ({ lastVisit, people, activeThisWeek, assistant }) => [
+        make("div", "", make("dt", "", "Last opened"), make("dd", "", lastVisit ? ago(lastVisit * 1000) : "Not since it's counted")),
+        make("div", "", make("dt", "", "Active this week"), make("dd", "", `${activeThisWeek} of ${count(people, "person", "people")}`)),
+        ...(assistant ? costFacts(assistant) : []),
+      ];
+
+      function row(household) {
+        const { name, address, state, canUpdate, newestBackup, backupIsLate, problems } = household;
+        const used = usage[name];
+        const link = make("a", "", name);
+        link.href = address;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+
+        const backup = make("dd", backupIsLate ? "late" : "", newestBackup ? `${ago(newestBackup)}${backupIsLate ? ", late" : ""}` : "None");
+        if (newestBackup) backup.title = new Date(newestBackup).toLocaleString();
+
+        return make(
+          "li",
+          "",
+          make("div", "name", make("h2", "", link), make("span", `state ${state}`, STATES[state])),
+          make(
+            "dl",
+            "facts",
+            make("div", "", make("dt", "", "Version"), make("dd", "", versionText(household))),
+            make("div", "", make("dt", "", "Newest backup"), backup),
+            ...(used ? usageFacts(used) : []),
+          ),
+          make(
+            "div",
+            "actions",
+            canUpdate &&
+              actionButton("Update", name, () => {
+                if (confirm(`Update ${name} to ${data.release}? It's backed up first, then it's down for a moment. If someone is using it, that waits until they've been quiet for 5 minutes.`))
+                  start("update", { name });
+              }),
+            actionButton("Back up now", name, () => start("backup", { name })),
+          ),
+          ...problems.map((problem) => make("p", "small error", problem)),
+          data.job?.household === name && jobText(data.job),
+          used?.days.length > 0 && activity(name, used),
+          used?.errors && errorSection(name, used.errors),
+          used?.limits?.length > 0 && limitSection(name, used.limits),
+        );
+      }
+
+      /**
+       * What needs you comes first: a problem, then an update. One that is being
+       * updated, or just was, stays in place, so how it went stays in sight.
+       */
+      function rank({ name, state, canUpdate, backupIsLate, problems }) {
+        if (problems.length || (state === "up" && backupIsLate)) return 0;
+        return canUpdate || state === "updating" || data.job?.household === name ? 1 : 2;
+      }
+
+      // The households come by name, and stay so among equals
+      const SORTS = {
+        attention: (a, b) => rank(a) - rank(b),
+        name: () => 0,
+        opened: (a, b) => (usage[b.name]?.lastVisit ?? 0) - (usage[a.name]?.lastVisit ?? 0),
+      };
+
+      /** This page's own version, and its update */
+      function ownText(own) {
+        const update = () => {
+          if (confirm(`Update this page to ${data.release}? It takes about a minute, and then you sign in again.`))
+            start("update-page", {});
+        };
+        return [
+          make("span", "", `This page: ${own.version ?? "unknown version"}`),
+          ...(own.canUpdate ? [actionButton(`Update to ${data.release}`, "this page", update)] : []),
+        ];
+      }
+
+      function show() {
+        const { households, own, job } = data;
+        byId("signIn").hidden = true;
+        byId("home").hidden = false;
+        const search = byId("search").value.trim().toLowerCase();
+        const shown = households.filter((each) => each.name.includes(search)).toSorted(SORTS[byId("sort").value]);
+        byId("households").replaceChildren(...shown.map(row));
+        byId("none").textContent = households.length && !shown.length ? `No household has “${search}” in its name.` : "";
+        byId("note").textContent = households.length ? "" : "No households yet. Invite the first one from your computer.";
+        byId("cost").textContent = totalText();
+        byId("own").replaceChildren(...(own ? ownText(own) : []));
+        // A household's own job shows in its row, when that is there
+        const inRow = shown.some((each) => each.name === job?.household);
+        byId("job").replaceChildren(...(job && !inRow ? [jobText(job)] : []));
+        byId("all").hidden = households.filter((each) => each.canUpdate).length < 2;
+        byId("inviting").hidden = !households.length;
+        byId("find").hidden = households.length < 2;
+        for (const button of [byId("all"), byId("invite").querySelector("button")]) button.disabled = job?.state === "running";
+      }
+
+      function showInvite(shown) {
+        byId("invite").hidden = !shown;
+        byId("inviting").setAttribute("aria-expanded", shown);
+        if (shown) byId("invite").elements.name.focus();
+      }
+
+      async function refresh() {
+        byId("refresh").disabled = true;
+        try {
+          data = await call("GET", "households");
+          show();
+          follow();
+          readUsage();
+        } catch (error) {
+          byId("note").textContent = error.message;
+        } finally {
+          byId("refresh").disabled = false;
+        }
+      }
+
+      /** The usage comes after the list, which never waits for it */
+      async function readUsage() {
+        try {
+          const answer = await call("GET", "usage");
+          if (!data || JSON.stringify(answer.usage) === JSON.stringify(usage)) return;
+          usage = answer.usage;
+          show();
+        } catch (error) {
+          if (data) byId("note").textContent = `The usage can't be read: ${error.message}`;
+        }
+      }
+
+      /** Shows how the running job goes until it ends, wherever it was started */
+      async function follow() {
+        if (following || data.job?.state !== "running") return;
+        following = true;
+        try {
+          while (data.job?.state === "running") {
+            await new Promise((resolve) => setTimeout(resolve, FOLLOW_EVERY));
+            // The server may be out of reach for a moment, as when a phone wakes up
+            const answer = await call("GET", "job").catch(() => undefined);
+            if (!data) return;
+            if (answer && JSON.stringify(answer.job) !== JSON.stringify(data.job)) {
+              data.job = answer.job;
+              show();
+            }
+          }
+        } finally {
+          following = false;
+        }
+        await refresh();
+      }
+
+      async function start(what, body) {
+        try {
+          data.job = (await call("POST", what, body)).job;
+          show();
+          follow();
+          return true;
+        } catch (error) {
+          byId("note").textContent = error.message;
+          return false;
+        }
+      }
+
+      byId("all").addEventListener("click", () => {
+        if (confirm(`Update every household to ${data.release}? Each is backed up first, one at a time, and it stops at the first that fails. One that someone is using waits until they've been quiet for 5 minutes.`))
+          start("update-all", {});
+      });
+      byId("search").addEventListener("input", show);
+      byId("sort").value = localStorage.getItem("sort") ?? "attention";
+      byId("sort").addEventListener("change", () => {
+        localStorage.setItem("sort", byId("sort").value);
+        show();
+      });
+      byId("inviting").addEventListener("click", () => showInvite(byId("invite").hidden));
+      byId("invite").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        if (!(await start("invite", { name: form.elements.name.value }))) return;
+        form.reset();
+        showInvite(false);
+        byId("job").scrollIntoView({ block: "center" });
+      });
+
+      byId("signIn").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        byId("signInError").textContent = "";
+        try {
+          await call("POST", "sign-in", { password: form.password.value });
+          form.reset();
+          byId("signIn").hidden = true;
+          byId("home").hidden = false;
+          byId("note").textContent = "Looking at every household…";
+          await refresh();
+        } catch (error) {
+          byId("signInError").textContent = error.message;
+        }
+      });
+      byId("signOut").addEventListener("click", async () => {
+        await call("POST", "sign-out", {}).catch(() => {});
+        showSignIn();
+      });
+      byId("refresh").addEventListener("click", refresh);
+
+      const refreshIfSeen = () => {
+        if (document.visibilityState === "visible" && byId("signIn").hidden) refresh();
+      };
+      setInterval(refreshIfSeen, REFRESH_EVERY);
+      document.addEventListener("visibilitychange", refreshIfSeen);
+
+      byId("home").hidden = false;
+      refresh();
+    </script>
+  </body>
+</html>

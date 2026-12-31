@@ -54,7 +54,9 @@ function expectScreenshot(page, testInfo, name, options) {
 // on the screen.
 async function expectAria(locator, testInfo, name) {
   await expect(async () => {
-    expect(await locator.ariaSnapshot()).toMatchSnapshot([deviceOf(testInfo).name, `${name}-aria.yml`]);
+    // The sidebar's version changes with every release
+    const aria = (await locator.ariaSnapshot()).replace(/\bv\d+\.\d+\.\d+/, "v0.0.0");
+    expect(aria).toMatchSnapshot([deviceOf(testInfo).name, `${name}-aria.yml`]);
   }).toPass({ timeout: 5_000 });
 }
 
@@ -128,6 +130,8 @@ sharedPageTest("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) =>
   // the page while the grid has just been mounted.)
   const activityTab = page.getByRole("tab", { name: /^Activity/ });
   await press(activityTab, device);
+  // Holdings has an AAPL row too, and stays up until the tab has switched
+  await expect(page.getByRole("button", { name: "Add activity" })).toBeVisible();
   await expect(page.getByRole("row", { name: /AAPL/ }).first()).toBeVisible();
   await activityTab.scrollIntoViewIfNeeded();
   await expectScreenshot(page, testInfo, "portfolio-activity");
@@ -685,7 +689,7 @@ test.describe("getting started demos", { tag: ["@getting-started", "@sample-budg
 
 // The checklist once set up, opened from its button (the seed's set-up
 // budget has every optional step done or skipped, so the progress is
-// answered: Net Worth done, the invite crossed off, the colours step open)
+// answered: Net Worth done, the invite crossed off, the assistant's step open)
 test("getting started: you're set up", { tag: "@getting-started" }, async ({ page }, testInfo) => {
   const progress = {
     hasAccount: true,
@@ -705,7 +709,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await fakeGettingStartedUser(page);
   await openPage(page, pageDef("dashboard"));
-  await press(page.getByRole("button", { name: "Optional steps, 2 of 5 done" }), deviceOf(testInfo));
+  await press(page.getByRole("button", { name: "Optional steps, 2 of 6 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
   await expect(checklist.getByRole("tab", { name: "Make it yours" })).toBeVisible();
   await expect(checklist.getByRole("checkbox", { name: "Cross off Invite someone" })).toBeChecked();

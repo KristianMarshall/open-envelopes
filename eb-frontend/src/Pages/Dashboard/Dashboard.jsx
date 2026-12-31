@@ -139,6 +139,9 @@ export default function Dashboard() {
   const openEnvelope = tableData.find(
     (row) => !row.header && row.categoryID === openEnvelopeID,
   );
+  // Its envelope is gone (deleted here or in another session): forget it, or
+  // an undo that brings the envelope back would open it again
+  if (openEnvelopeID !== null && !openEnvelope) setOpenEnvelopeID(null);
   const canOpen = (row) => row.categoryID > AVAILABLE_TO_BUDGET && !row.newRow;
   const openEnvelopeOf = (row) => {
     if (canOpen(row)) setOpenEnvelopeID(row.categoryID);
@@ -164,7 +167,11 @@ export default function Dashboard() {
   // (undefined = closed), which saves one transfer; the grid takes the new
   // balances from the revalidated loader
   const [transferInitial, setTransferInitial] = useState();
-  const moveMoney = (row) => setTransferInitial(moveMoneyDefaults(row));
+  const available = tableData.find(
+    (row) => row.categoryID === AVAILABLE_TO_BUDGET,
+  )?.Balance;
+  const moveMoney = (row) =>
+    setTransferInitial(moveMoneyDefaults(row, available ?? 0));
   async function saveTransfer(row) {
     const response = await fetchWrapper({
       method: "POST",

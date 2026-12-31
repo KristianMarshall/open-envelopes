@@ -47,8 +47,10 @@ RESTORE_FILE=$STATUS/restore/incoming.sql.gz
 DELETED_BUDGET=$STATUS/deleted-budget.json
 KEEP_DELETED_DAYS=30
 # Sign-in cookies, MCP tokens and the OAuth signing key: anyone with a copy
-# of a backup could use them, so only these tables' structure is kept
-SECRET_TABLES=(sessions oauthStore)
+# of a backup could use them, so only these tables' structure is kept. The same
+# for the page visits and errors (docs/code/usage.md), which are forgotten after 90 days
+# while a backup is kept longer
+EMPTY_TABLES=(sessions oauthStore pageVisit appError limitHit)
 
 # The household's time zone, if the app saved a valid one
 time_zone() {
@@ -115,14 +117,14 @@ backup_now() {
   TZ=$(time_zone)
   name="budget-$(date +%Y-%m-%d-%H%M)${label:+-$label}.sql.gz"
   tmp="$BACKUPS/.$name.partial"
-  local -a ignore=() secret=()
-  for table in "${SECRET_TABLES[@]}"; do
+  local -a ignore=() empty=()
+  for table in "${EMPTY_TABLES[@]}"; do
     ignore+=("--ignore-table=$DATABASE.$table")
-    [ "$(sql "SHOW TABLES LIKE '$table'" 2>/dev/null)" = "$table" ] && secret+=("$table")
+    [ "$(sql "SHOW TABLES LIKE '$table'" 2>/dev/null)" = "$table" ] && empty+=("$table")
   done
   if error=$( { {
         mariadb-dump "${connection[@]}" --single-transaction --routines --triggers "${ignore[@]}" "$DATABASE" \
-          && { [ ${#secret[@]} -eq 0 ] || mariadb-dump "${connection[@]}" --no-data "$DATABASE" "${secret[@]}"; }
+          && { [ ${#empty[@]} -eq 0 ] || mariadb-dump "${connection[@]}" --no-data "$DATABASE" "${empty[@]}"; }
       } | gzip > "$tmp"; } 2>&1 ); then
     mv "$tmp" "$BACKUPS/$name"
     LAST_BACKUP=$name

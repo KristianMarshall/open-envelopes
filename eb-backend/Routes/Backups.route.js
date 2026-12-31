@@ -15,7 +15,8 @@
 // /backups/restore with an encrypted file as the body and its passphrase in
 // x-backup-passphrase, or POST /backups/restore/server { name, passphrase }
 // for one of the server's own, checked against the household's key; both
-// answer 202 and the backend closes until it is done.
+// answer 202 { state, code } and the backend closes until it is done; `code`
+// is for a new passkey, when the backup comes from another address.
 const express = require("express");
 const router = express.Router();
 const { settings, backupDeviceTable } = require("../db/queries");
@@ -104,8 +105,8 @@ router.post(
   "/backups/restore",
   rawBackup,
   asyncHandler(async (req, res) => {
-    await restoreEncrypted(req.body, passphraseHeader(req), req.user.userEmail);
-    res.status(202).json({ state: "restoring" });
+    const code = await restoreEncrypted(req.body, passphraseHeader(req), req.user.userEmail);
+    res.status(202).json({ state: "restoring", code });
   }),
 );
 
@@ -120,8 +121,8 @@ router.post(
     if (typeof passphrase !== "string" || passphrase === "") throw new ApiError(400, "Type the passphrase.");
     const typed = await deriveKey(passphrase, key.salt);
     if (!crypto.timingSafeEqual(typed, key.key)) throw new ApiError(400, "Wrong passphrase.");
-    await requestRestore(await readBackup(name), req.user.userEmail);
-    res.status(202).json({ state: "restoring" });
+    const code = await requestRestore(await readBackup(name), req.user.userEmail);
+    res.status(202).json({ state: "restoring", code });
   }),
 );
 

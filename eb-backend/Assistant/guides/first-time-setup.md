@@ -29,7 +29,7 @@ Rules:
 ## 4. Create and import
 - create_envelope_group for each new group, then create_envelope for each envelope (categoryBudget per its frequency, catGroupID).
 - Set the pay: update_envelope on Available to Budget (categoryID 1) with its categoryBudget (the paycheque), timeOpID (how often), payDate (the latest payday) and, for bi-weekly or weekly pay, payBonus.
-- Import with create_transactions, at most 100 a call, one account's lines at a time: each already in its envelope (categoryID), income in Available to Budget, transfers between two accounts in this budget in Account Transfer (both sides, so they net to zero), and money sent to an account outside the budget in a real envelope, never Account Transfer. Give the vendor as vendorName (new ones are added); keep the memo short.
+- Import with import_transactions, at most 100 lines a call, one account at a time (when the account already has transactions, call check_statement first and leave out what it finds): each already in its envelope (categoryID), income in Available to Budget, transfers between two accounts in this budget in Account Transfer (both sides, so they net to zero), and money sent to an account outside the budget in a real envelope, never Account Transfer. Give the vendor as vendorName (new ones are added); keep the memo short.
 - After each batch the approval card shows the count and totals: ask the user to compare them with the statement.
 
 ## 5. Got Paid

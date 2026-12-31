@@ -48,11 +48,15 @@
     - heading "Getting started checklist" [level=3]
     - paragraph: Every optional step is done or skipped.
     - button "Show it again"
+  - region "Sample budget":
+    - heading "Sample budget" [level=3]
+    - paragraph: A made-up household's budget to look around and try things in. Your own budget stays as it is.
+    - button "Open the sample budget"
   - region "Updates":
     - heading "Updates" [level=3]
     - switch "Check for updates" [checked]
     - text: Check for updates
-    - paragraph: Every hour the server asks GitHub whether a newer version is out, and the version in the top bar gets a dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
+    - paragraph: Every hour the server asks GitHub whether a newer version is out, and the version in the sidebar gets a dot when one is. Nothing about your budget is sent. Saved for everyone using this budget.
     - button "Check now"
   - region "Saved layouts":
     - heading "Saved layouts" [level=3]

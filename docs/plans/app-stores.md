@@ -111,8 +111,9 @@ Apple asks for a demo account or an approved demo mode (2.1), and Google
 wants [sign-in details](https://support.google.com/googleplay/android-developer/answer/10788890?hl=en).
 A reviewer can't use your passkey. A **demo server** that signs visitors in
 by itself and resets every night solves it. `scripts/demoData.js` can already
-fill one. It must run in the cloud: banIP at home lets in only Canada and the
-US, and we don't know where reviewers are.
+fill one. (The site no longer lets in only Canada and the US since 30 Dec 2026,
+so it can run at home.) The [public demo](../ops/public-demo.md) already shows the
+app without an account, but it has no server, so the store app can't sign in to it.
 
 ### Paying for the hosted plan
 
@@ -127,8 +128,8 @@ US, and we don't know where reviewers are.
   the public release, which comes when hosting opens.
 - **On iPhone,** try the free companion rule first. A household's own
   hosted server is arguably web hosting, but that is a guess and Apple may
-  disagree. The fallback is to sell the plan in the app too, at 15%: about 75
-  cents of a $5 month.
+  disagree. The fallback is to sell the plan in the app too, at 15%: about
+  $1.50 of a $10 month.
 - **The supporter key must not show in the app.** Apple bans unlocking
   features with licence keys (3.1.1), and the Patron tier unlocks accent
   colours. Hide the key field, the yearly ask and every price or link to

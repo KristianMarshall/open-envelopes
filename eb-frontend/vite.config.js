@@ -12,6 +12,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       VitePWA({
+        // The public demo is a page to try, not an app to install
+        disable: env.VITE_DEMO === "1",
         // A new version waits until the app says so (src/serviceWorker.js:
         // a snackbar offers the reload), and the app registers the worker
         // itself rather than through an injected script
@@ -22,10 +24,7 @@ export default defineConfig(({ command, mode }) => {
         },
         includeAssets: [
           "favicon.ico",
-          "apple-touch-icon.png",
-          // The top bar's logo on the light and on the dark scheme
-          "logo-day-192x192.png",
-          "logo-dusk-192x192.png",
+          "apple-touch-icon-green.png",
           "safari-pinned-tab.svg",
         ],
         manifest: manifestConfig,

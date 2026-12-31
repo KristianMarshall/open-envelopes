@@ -162,6 +162,16 @@ test("the summary is made from the text of the messages only", () => {
     { role: "assistant", parts: [{ type: "tool-list_vendors" }] },
   ];
   assert.equal(transcript(messages), "User: Hello there\nAssistant: Hi.");
+  const question = {
+    type: "tool-ask_question",
+    state: "output-available",
+    input: { question: "Which envelope?" },
+    output: { answers: ["Rent"] },
+  };
+  assert.equal(
+    transcript([{ role: "assistant", parts: [question] }]),
+    "Assistant: Which envelope? (The user picked: Rent)",
+  );
 });
 
 test("memory tools change no budget data: no approval, but not read-only", () => {

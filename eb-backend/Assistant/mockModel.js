@@ -22,6 +22,11 @@
 //                               without it, "This model can't search the web."
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
+//   "import a statement into <id>" -> calls import_transactions with 2 rows
+//   "rename account <id> to <name>", "delete account <id>",
+//   "set account <id> to <n>" (its starting balance), "leave account <id> out
+//   of net worth"            -> the account tools
+//   "budget envelope <id> with <formula>" -> calls update_envelope with it
 //   "split xeqt <n> for <m>" -> calls create_portfolio_activities with one
 //                               split of XEQT.TO in the TFSA
 //   "check splits"           -> calls get_portfolio, then says how many
@@ -52,6 +57,10 @@
 //   "skip suggested <name>", "never suggest <name>" -> the list, then
 //                               skip_suggested_transactions for its date or for good
 //   "suggest <name> again"   -> the list, then restore_suggested_transactions
+//   "help me pick an envelope" -> calls ask_question (one answer), then
+//                                "You picked <answer>."
+//   "help me plan my pay"    -> calls ask_question three times, in one step
+//   "help me pick some bills" -> calls ask_question (several answers)
 //   text with "chart"        -> calls show_chart with fixed data
 //   text with "accounts"     -> calls list_accounts
 //   text with "vendors"      -> calls list_vendors
@@ -146,6 +155,10 @@ const script = (prompt, tools = []) => {
           ? `The screen shows ${screen.output.value.table?.rows.length ?? 0} row(s).`
           : "That did not work.",
       );
+    const answers = results
+      .filter((part) => part.toolName === "ask_question")
+      .flatMap((part) => part.output.value.answers);
+    if (answers.length > 0) return textChunks(`You picked ${answers.join(" and ")}.`);
     if (results.some((part) => BROWSER_TOOLS.includes(part.toolName)))
       return textChunks(
         results.every((part) => part.output?.type === "json")
@@ -230,6 +243,60 @@ const script = (prompt, tools = []) => {
         { date: "2022-12-19", amount: -12.5, accountID: 1, categoryID: 5, vendorName: "freshmart" },
         { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
       ],
+    });
+  const statement = /import a statement into (\d+)/i.exec(text);
+  if (statement)
+    return toolChunks("import_transactions", {
+      summary: "Import the statement",
+      accountID: Number(statement[1]),
+      transactions: [
+        { date: "2022-12-18", amount: -31.17, categoryID: 5, vendorName: "freshmart" },
+        { date: "2022-12-19", amount: -8.83, categoryID: 6, memo: "Statement lunch" },
+      ],
+    });
+  const accountChange =
+    /(?:rename|set) account (\d+) to (.+)/i.exec(text);
+  if (accountChange) {
+    const [phrase, id, value] = accountChange;
+    return toolChunks("update_account", {
+      summary: phrase,
+      accountID: Number(id),
+      ...(/^set/i.test(phrase)
+        ? { startingBalance: Number(value) }
+        : { accountName: value }),
+    });
+  }
+  const removeAccount = /delete account (\d+)/i.exec(text);
+  if (removeAccount)
+    return toolChunks("delete_account", {
+      summary: `Delete account ${removeAccount[1]}`,
+      accountID: Number(removeAccount[1]),
+    });
+  const outOfNetWorth = /leave account (\d+) out of net worth/i.exec(text);
+  if (outOfNetWorth)
+    return toolChunks("set_account_in_net_worth", {
+      summary: outOfNetWorth[0],
+      accountID: Number(outOfNetWorth[1]),
+      accountInNetWorth: false,
+    });
+  // The getting-started tour's request, between two of the seed's envelopes
+  const move = /move \$(\d+) from (.+) to (.+)/i.exec(text);
+  if (move) {
+    const envelopes = ["Rent", "Internet", "Groceries", "Dining Out", "Vacation", "Emergency Fund"];
+    return toolChunks("create_envelope_transfer", {
+      summary: move[0],
+      date: "2022-12-20",
+      amount: Number(move[1]),
+      fromCategoryID: envelopes.indexOf(move[2]) + 3,
+      toCategoryID: envelopes.indexOf(move[3]) + 3,
+    });
+  }
+  const formula = /budget envelope (\d+) with (=.+)/i.exec(text);
+  if (formula)
+    return toolChunks("update_envelope", {
+      summary: `Set the budget to ${formula[2]}`,
+      categoryID: Number(formula[1]),
+      categoryBudgetFormula: formula[2],
     });
   const split = /split xeqt (\d+) for (\d+)/i.exec(text);
   if (split)
@@ -317,6 +384,59 @@ const script = (prompt, tools = []) => {
     ]);
   if (SUGGESTED.some((pattern) => pattern.test(text)))
     return toolChunks("list_suggested_transactions");
+  if (/help me pick an envelope/i.test(text))
+    return [
+      ...textChunks("I found the $54.20 at FreshMart.").slice(0, -1),
+      ...toolChunks("ask_question", {
+        question: "Which envelope should the $54.20 at FreshMart come from?",
+        options: [
+          {
+            label: "Groceries",
+            detail: "Your last 6 FreshMart purchases went here. $212.40 left.",
+            recommended: true,
+          },
+          { label: "Dining Out", detail: "$38.15 left this month." },
+          { label: "Split it between the two" },
+        ],
+      }),
+    ];
+  if (/help me plan my pay/i.test(text))
+    return callChunks([
+      [
+        "ask_question",
+        {
+          question: "How often are you paid?",
+          options: [{ label: "Every two weeks", recommended: true }, { label: "Twice a month" }, { label: "Monthly" }],
+        },
+      ],
+      [
+        "ask_question",
+        {
+          question: "Some months bring a third paycheque. What should it be?",
+          options: [
+            { label: "A bonus", detail: "Yours to use however you like." },
+            { label: "Part of the budget", detail: "It helps with your bills all year." },
+          ],
+        },
+      ],
+      [
+        "ask_question",
+        {
+          question: "Which account does it go into?",
+          options: [{ label: "Chequing" }, { label: "Savings" }],
+        },
+      ],
+    ]);
+  if (/help me pick some bills/i.test(text))
+    return toolChunks("ask_question", {
+      question: "Which of these bills should get an envelope of their own?",
+      options: [
+        { label: "Phone", detail: "$65 a month" },
+        { label: "Streaming", detail: "$32 a month, two services" },
+        { label: "Car insurance", detail: "$1,140 a year" },
+      ],
+      multiple: true,
+    });
   if (/chart/i.test(text))
     return toolChunks("show_chart", {
       kind: "bar",

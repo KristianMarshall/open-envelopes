@@ -24,7 +24,8 @@ same total; the envelopes only say what the money is *for*.
    one, like the one pictured, doesn't ask.) Later the sign-in
    screen asks for your passkey by itself; if you dismiss the prompt, use
    **Sign in with passkey**, or type your email or username and choose
-   **Continue**.
+   **Continue**. You then stay signed in on that device for as long as you
+   use the app: only 30 days without opening it sign you out.
 
    ![Registering on a new install](images/register.png)
 
@@ -59,11 +60,11 @@ same total; the envelopes only say what the money is *for*.
    household hides it for themselves.
 
    Once the last step is done it opens to say **You're set up** and lists
-   **optional steps** that people usually take next: make it yours (pick your
-   colours), install the app, track your net worth, track your investments,
+   **optional steps** that people usually take next: meet the assistant (if you have
+   one), make it yours (pick your colours), install the app, track your net worth, track your investments,
    invite someone, and, on an install that updates itself, turn on automatic
    updates. The five setup steps fold into **Setup steps**; open it to tour any
-   of them again. The button then reads "Optional steps · 1 of 5". Do them in any
+   of them again. The button then reads "Optional steps · 1 of 6". Do them in any
    order. Each step's circle is a checkbox: tick it to cross the step off
    when you're not interested (hover it to see; the title gets a line through
    it), and tick it again to bring the step back. A step that is really done
@@ -128,6 +129,10 @@ and, once you agree, adds them and the transactions. Have ready the statements
 since the date you want to start from, and each account's opening balance on
 that date.
 
+New to it? **Meet the assistant**, the first optional step, has you try it:
+it types a small request for you to send (moving $5 between two of your
+envelopes), and nothing changes until you choose **Approve**.
+
 The assistant can start a step's tour too: ask it, for example, "show me how
 to add an account". On a phone the chat closes while the tour runs.
 
@@ -142,7 +147,10 @@ with **Add** beside it.
 The green bar is how much of an envelope's money is left this month: full
 before you spend anything, empty once it is gone. An overspent envelope is red
 and has a **Cover** button, which moves what is missing in from Available to
-Budget, or from another envelope you pick.
+Budget, or from another envelope you pick. When Available to Budget doesn't
+have enough, **Cover** asks which envelope to take the money from. It does so
+too when Available to Budget itself is below zero: you've given out more than
+you have.
 
 Tap an envelope (on a computer, click its name) to open it: what is left, what
 was spent and moved in this month, and its transactions. **Move money** and
@@ -201,6 +209,9 @@ saved, and one Undo puts them all back. A formula that can't be worked out
 with a message. Ranges like `B2:B5` aren't supported. When you open the page,
 budgets whose formula now gives a different amount (because you changed a
 budget on the Dashboard, say) are updated and a message tells you how many.
+
+The assistant can write a formula for you: "make my phone budget $65 plus 13%
+tax" or "put a tenth of my pay in Vacation".
 
 On a phone, the Budget field of an envelope's form takes a number, arithmetic,
 `INCOME()` and `PAYCHECK()`, and shows the result below as you type. Formulas
@@ -574,7 +585,8 @@ has their own: an **Accent** (green to start with; pick a
 swatch, or mix **Your own colour** with the **Hue** and **Depth** sliders; a
 colour too light to read is adjusted a little), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
-accent). The app changes as you choose; **Reset colours** puts back the
+accent). The app changes as you choose, and so does the logo inside it (the
+icon on your home screen or desktop stays green); **Reset colours** puts back the
 green. Money stays green and red whatever you choose. **Open the sample
 budget** goes back to the made-up household from the welcome's look around;
 your own budget stays as it is. **Suggested transactions** sets how far ahead
@@ -588,7 +600,7 @@ Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
 selected**. **Updates** turns the check for new versions on or off (the
 server asks every hour; **Check now** asks at once) and, on an install that
-has them, automatic updates at night. There, or in the box the version in the top bar
+has them, automatic updates at night. There, or in the box the version in the sidebar
 opens when a new one is out, **Update now** installs it at once: the budget
 is unavailable for a few minutes, a backup is made first, and the page
 reloads by itself when it's done. After any update, a message at the bottom
@@ -606,7 +618,10 @@ Then type `/mcp` in Claude Code, choose the budget and sign in: your browser
 asks you to approve the connection. To let an app look but not touch, turn
 on **Read only** there before **Allow**: it can then read your budget and
 fetch the newest market prices for your Portfolio, but the server refuses
-any change. To give it more later, revoke it and connect again. The section
+any change. To give it more later, revoke it and connect again. An app that
+only reads stays connected for up to a year, as long as it's used at least
+once a month; one that can change the budget usually asks you to sign in
+again after a week. The section
 then lists the app and whether it reads (read only) or also changes the
 budget. **Revoke** ends its
 access (a token it already holds stops working within 10 minutes). Claude
@@ -654,9 +669,15 @@ signed out and signs in again with their passkey. If loading the backup
 fails, the budget stays as it was and the section says why. On a new
 install, the first screen has **Restore a backup instead**, for a file saved
 from Settings > Backups (it needs the setup code, like creating the first
-account). Passkeys only work at the address they were made at: restored
-onto a server with another address, run
-`docker compose exec backend node scripts/resetLink.js "<your name>"` on it
+account).
+
+**Moved to a new address?** Passkeys only work at the address they were made
+at. When the restore is done, the sign-in screen asks: choose **I'm at a new
+address**, pick your name and make a new passkey, within an hour of starting
+the restore and in the same browser tab. Then make a **Reset link** for
+everyone else in Settings > Users and passkeys. If the hour is over, restore
+again, or have whoever runs the server run
+`docker compose exec backend node scripts/resetLink.js "<your name>"`
 for a link that makes a new passkey.
 
 **When the server can't be reached** (it's turned off, Docker isn't running,
@@ -697,7 +718,15 @@ the top bar opens a chat. Ask about your budget ("Which envelopes are
 overspent?", "Where did my money go this month?"), attach or paste a photo of
 a receipt (long or wide screenshots are fine; they are sent in pieces), or
 ask it to add or change things. Changes wait for your **Approve** (or
-**Approve all**), and each one can be undone from the top bar like your own.
+**Approve all**), and each one can be undone from the top bar like your own
+(in the Portfolio, prices and links can't, as when you change them yourself).
+Give it a bank statement, as a photo, a CSV file or pasted lines, and it
+leaves out what the account already has.
+When it needs you to choose (which envelope a purchase belongs in, say), it
+asks on a card with a few answers to tap, and marks the one it recommends.
+A few questions can come together, one after the other ("1 of 3"), and some
+take several answers: tick them, then **Send**. If none of
+them fits, type your own answer in the message box.
 It can also open a page with a filter set, or draw a chart. It sees your
 suggested transactions (✨ on Transactions) too: ask which bills are coming up,
 or say "add this week's bills except hydro" or "never suggest the gym

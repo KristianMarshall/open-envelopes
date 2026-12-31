@@ -129,11 +129,8 @@ email when hosting opens, an unsubscribe link in every email.
   a Portainer stack on the TrueNAS, its own database on the home
   MariaDB, and SWAG serving `openenvelopes.ca`. What that takes, and
   accepts:
-  - **banIP:** its allowlist lets in only Canada and the US, and it
-    stays that way (decided 4 Dec 2026): the site is reachable from those
-    two countries only. banIP works on addresses and ports, not host
-    names, so the site couldn't be opened alone; Stripe's webhooks come
-    from the US. The other choices are in the site's `docs/deploy.md`.
+  - **Every country can reach it** since 30 Dec 2026. Until then the
+    router's banIP let in only Canada and the US, for every site at home.
   - **Outages:** when power or the internet is out at home, the site,
     checkout and sign-in are down; Stripe retries webhooks for up to 3
     days, so nothing paid is lost. An outside uptime monitor tells you.
@@ -238,12 +235,12 @@ MUI's answer, as monetization.md says.
     `design/home-mockup-green.png` in the site's repository. The app's
     default colour changes to match later, in its own change with the
     rename (decided 4 Dec 2026).
-14. **The logo** is the app's own (the money envelope) in night colours:
-    a slate envelope and a green bill (`#6EE7A0`), with a soft green glow
-    on the page. Only the colours change; `design/night-logo.py` in the
-    site's repository makes `design/logo-night.png` from the app's
-    `eb-frontend/src/Assets/moneyEnvelope.png`. The app takes it too, in
-    the same change as its new default colour and the rename.
+14. **The logo** is the app's own (the money envelope) in one family of
+    greens: a pale envelope, on dark green where it is an icon (chosen
+    29 Dec 2026; before that, a slate envelope and a green bill). Only the
+    colours change; `design/logo-colours.py` in the site's repository makes
+    `design/logo-green.png` from the app's
+    `eb-frontend/src/Assets/moneyEnvelope.png`, and the app uses it too.
 12. **The guide** is converted to HTML with `marked` when the site is
     built (a dev dependency; nothing extra sent to the browser).
 13. **The repository** is `~/Repos/open-envelopes` (branch `main`); you

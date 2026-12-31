@@ -9,11 +9,24 @@ const {
   savePasskey,
   signIn,
 } = require("../support/passkey");
+const { fakeGettingStartedUser } = require("../support/gettingStartedUser");
+const { execFileSync } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const zlib = require("zlib");
-const { BACKEND_PORT, BACKUP_FILES, FRONTEND_PORT, STATUS_DIR, TEST_NOW, TEST_USER_EMAIL } = require("../support/config.cjs");
+const {
+  BACKEND_PORT,
+  BACKUP_FILES,
+  FRONTEND_PORT,
+  MYSQL_CONTAINER,
+  MYSQL_DATABASE,
+  MYSQL_PASSWORD,
+  STATUS_DIR,
+  TEST_NOW,
+  TEST_USER_EMAIL,
+} = require("../support/config.cjs");
 const { decryptBackup } = require("../../eb-backend/utils/backupCrypto");
 
 test.describe.configure({ mode: "serial" });
@@ -140,6 +153,42 @@ test("come back after a proxy's 502, with a notice while they're down", async ({
 
   const opened = page.waitForResponse((response) => response.url().includes("/api/events") && response.status() === 200, { timeout: 25_000 });
   await page.unrouteAll({ behavior: "wait" });
+  await opened;
+  await expect(notice).toBeHidden();
+});
+
+// A phone cuts the stream of an app in the background; its overdue timers run
+// as it is shown again, so the notice used to flash on every return
+test("time in the background doesn't bring the notice, and coming back reconnects at once", async ({ page }) => {
+  const show = (state) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  let refused = 0;
+  await page.route("**/api/events**", (route) => {
+    refused += 1;
+    return route.fulfill({ status: 502, contentType: "text/html", body: "<html>502 Bad Gateway</html>" });
+  });
+  await page.clock.install({ time: new Date("2022-12-20T12:00:00") });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  const notice = page.getByRole("alert").filter({ hasText: "Changes won't save until it's back." });
+
+  await show("hidden");
+  await page.clock.fastForward("10:00");
+  await show("visible");
+  await page.clock.runFor(1000);
+  await expect(notice).toBeHidden();
+  // Still down 15 seconds after coming back: now it says so
+  await page.clock.fastForward(15_000);
+  await expect(notice).toBeVisible();
+
+  await show("hidden");
+  await page.unrouteAll({ behavior: "wait" });
+  const opened = page.waitForResponse((response) => response.url().includes("/api/events") && response.status() === 200);
+  await show("visible");
   await opened;
   await expect(notice).toBeHidden();
 });
@@ -1601,14 +1650,16 @@ test.describe("bulk editing with the fill handle and paste", { tag: "@transactio
       await expect(undoButton(page)).toBeDisabled();
     });
 
-    test("pasted rows that don't fit on the page are reported", async ({ page }) => {
+    test("pasted rows that don't fit on the page are reported", { tag: "@limits" }, async ({ page }) => {
       await page.setViewportSize({ width: 1400, height: 700 });
       await openTransactions(page, 34);
       const before = await storedJson(page);
       const ids = await rowIds(page);
       const lines = Array.from({ length: ids.length + 5 }, (_, i) => `line ${i}`);
       await cell(page, ids[0], "transactionMemo").click();
-      await paste(page, lines.join("\n"));
+      expect(await countedLimit(page, () => paste(page, lines.join("\n")))).toEqual({
+        limit: "Pasting: more rows than fit on the page",
+      });
       await expect(alertOf(page)).toContainText(
         `Only ${ids.length} of ${lines.length} pasted rows fit on this page; the rest were skipped.`,
       );
@@ -6852,15 +6903,41 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await deleted;
     await expect(scratch).toHaveCount(0);
 
+    // It comes back as a card: its own dialog, open before the delete, stays
+    // closed once the refreshed rows have it again
+    const refreshed = waitForApi(page, "GET", "dashboard");
     await undoRedo(page, "Undo", "POST", "category");
     await expect(alert).toHaveText("Undid: delete envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toMatchObject({ categoryID: insertId, catGroupID: 4 });
+    await refreshed;
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(scratch).toHaveCount(1);
 
     await undoRedo(page, "Undo", "DELETE", "category");
     await expect(alert).toHaveText("Undid: add envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toBeUndefined();
     await expect(scratch).toHaveCount(0);
+  });
+
+  test("an open envelope deleted in another session closes, and stays closed when it comes back", async ({ page }) => {
+    const envelope = { categoryName: "Elsewhere Envelope", categoryBudget: 0, catGroupID: 4 };
+    const { insertId } = await (await page.request.post("/api/category", { data: envelope })).json();
+    await page.goto("/");
+    const card = cardNamed(page, "Elsewhere Envelope");
+    await card.tap();
+    await expect(envelopeDialog(page, "Elsewhere Envelope")).toBeVisible();
+
+    await page.request.delete("/api/category", { data: { id: insertId } });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+
+    // The other session's undo
+    await page.request.post("/api/category", { data: { ...envelope, categoryID: insertId } });
+    await expect(card).toHaveCount(1);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.request.delete("/api/category", { data: { id: insertId } });
   });
 
   test("a tapped envelope opens with its transactions, takes a purchase, and back closes one dialog at a time", async ({ page }) => {
@@ -7002,6 +7079,62 @@ test("the Dashboard table shows what is left, and covers an overspent envelope",
   await envelope.getByRole("button", { name: "Close" }).click();
   await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
   await page.request.delete("/api/transaction", { data: { id: insertId } });
+});
+
+// Available to Budget can't cover itself: the user picks the envelope it comes from
+test("Cover on Available to Budget asks which envelope to take it from", { tag: "@dashboard" }, async ({ page }) => {
+  const rows = (await getJson(page, "dashboard?endDate=2022-12-20"))[1];
+  const available = rows.find((row) => row.categoryID === 1);
+  const groceries = rows.find((row) => row.Envelope === "Groceries");
+  // Give out $50 more than there is
+  const response = await page.request.post("/api/envelope-transfer", {
+    data: {
+      catTranDate: "2022-12-20",
+      catTranAmt: Number((available.Balance + 50).toFixed(2)),
+      fromCategoryID: 1,
+      toCategoryID: groceries.categoryID,
+    },
+  });
+  const { insertId } = await response.json();
+  // ...and overspend Dining Out by $30, whatever the tests before left in it
+  const dining = rows.find((row) => row.Envelope === "Dining Out");
+  const spent = await page.request.post("/api/transaction", {
+    data: { transactionDate: "2022-12-20", transactionAmt: -(dining.Balance + 30).toFixed(2), categoryID: dining.categoryID, accountID: 1 },
+  });
+  const { insertId: transactionID } = await spent.json();
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Move money" });
+  const from = dialog.getByRole("combobox", { name: "From envelope" });
+  // An overspent envelope asks too, now that Available to Budget has nothing
+  await page.getByRole("button", { name: "Cover $30.00 in Dining Out" }).click();
+  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Dining Out");
+  await expect(from).toHaveValue("");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: "Cover $50.00 in Available to Budget" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("50");
+  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Available to Budget");
+  await expect(from).toHaveValue("");
+  await expect(dialog).toContainText("Pick an envelope with money to spare");
+
+  // It isn't one of the choices, and saving without a choice says so
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Pick an envelope", { exact: true })).toBeVisible();
+  await from.click();
+  await expect(page.getByRole("option", { name: /^Groceries/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Available to Budget/ })).toHaveCount(0);
+  await page.getByRole("option", { name: /^Groceries/ }).click();
+  const created = waitForApi(page, "POST", "envelope-transfer");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const transfer = await (await created).json();
+  await expect(page.getByRole("alert")).toHaveText("Moved $50.00. Available to Budget has $0.00 left.");
+  await expect(page.getByRole("button", { name: /^Cover .* in Available to Budget$/ })).toHaveCount(0);
+
+  // Leave the data as it was
+  await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
+  await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
+  await page.request.delete("/api/transaction", { data: { id: transactionID } });
 });
 
 // The Net Worth entries' list view below 600px: item and amount cards, edited
@@ -7336,6 +7469,76 @@ test("an invite link adds a member, a reset link replaces their passkey and remo
   }
 });
 
+// After a restore at another address nobody's passkey works there, so whoever
+// restored gets a code that makes a new one (docs/features/device-backups.md,
+// "Another address"). The test saves a code as the restore does, for a tab
+// that kept it; Sam, whose passkey is lost, is the one who picks their name.
+test("after a restore at another address, whoever restored makes a new passkey with their code", { tag: ["@settings", "@login"] }, async ({ page, browser }) => {
+  test.slow();
+  const SAM = "sam@example.com";
+  const code = "c".repeat(43);
+  const codeFile = path.join(STATUS_DIR, "restore-code.json");
+  const saveCode = (expires) =>
+    fs.writeFileSync(
+      codeFile,
+      JSON.stringify({ hash: crypto.createHash("sha256").update(code).digest("hex"), expires }),
+    );
+  const invite = await page.request.post("/api/users/invites", { data: { userEmail: SAM } });
+  const { token } = await invite.json();
+  const old = await newPerson(browser);
+  const { context, page: tab } = await newPerson(browser);
+  const people = (data) => context.request.post("/api/restored/people", { data });
+  try {
+    await old.page.goto(`/link#${token}`);
+    await old.page.getByRole("button", { name: "Create passkey" }).click();
+    await expect(old.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // Too old, then wrong: refused
+    saveCode("2022-01-01T00:00:00Z");
+    expect((await people({ code })).status()).toBe(410);
+    saveCode("2100-01-01T00:00:00Z");
+    expect((await people({ code: "d".repeat(43) })).status()).toBe(410);
+    expect((await context.request.post("/api/restored/link", { data: { code, userID: 999999 } })).status()).toBe(404);
+
+    // The tab that restored offers both ways in; the passkey it has is tried
+    // only when asked
+    await tab.addInitScript((value) => {
+      if (!sessionStorage.getItem("added")) sessionStorage.setItem("restoreCode", value);
+      sessionStorage.setItem("added", "1");
+    }, code);
+    await tab.goto("/");
+    await expect(tab.getByRole("heading", { name: "Your budget is back 🎉" })).toBeVisible();
+    await tab.getByRole("button", { name: "Sign in with your passkey" }).click();
+    await expect(tab.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+    await tab.getByRole("button", { name: "I'm at a new address" }).click();
+    await tab.getByRole("button", { name: "I'm at a new address" }).click();
+    await expect(tab.getByRole("heading", { name: "Who are you?" })).toBeVisible();
+    await expect(tab.getByRole("button", { name: TEST_USER_EMAIL })).toBeVisible();
+    await tab.getByRole("button", { name: SAM }).click();
+    await expect(tab.getByRole("heading", { name: `A new passkey for ${SAM}` })).toBeVisible();
+    await expect(tab.getByText("It works at this address")).toBeVisible();
+
+    // Left before making it, the code still works
+    await tab.goto("/");
+    await tab.getByRole("button", { name: "I'm at a new address" }).click();
+    await tab.getByRole("button", { name: SAM }).click();
+    await tab.getByRole("button", { name: "Create passkey" }).click();
+    await expect(tab.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    expect((await (await context.request.get("/api/user")).json())[0].userEmail).toBe(SAM);
+
+    // Used up
+    expect(fs.existsSync(codeFile)).toBe(false);
+    expect((await people({ code })).status()).toBe(410);
+    expect(await tab.evaluate(() => sessionStorage.getItem("restoreCode"))).toBeNull();
+  } finally {
+    fs.rmSync(codeFile, { force: true });
+    const sam = (await getJson(page, "users")).find((user) => user.userEmail === SAM);
+    if (sam) await page.request.delete(`/api/users/${sam.userID}`);
+    await old.context.close();
+    await context.close();
+  }
+});
+
 // Your passkeys: the test user adds one with a second virtual authenticator
 // (the saved passkey is left alone), signs in with it elsewhere, renames it
 // and removes it, which signs that device out
@@ -7422,6 +7625,14 @@ const mcpOAuthClient = async (clientName) => {
   return { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId: () => store.info[`${baseUrl}/oauth`].client_id };
 };
 
+// Moves the end of the OAuth provider's sign-ins, which last 7 days: -7 ends
+// them, as if a week had passed, and 7 puts them back
+const moveSignInEnd = (days) =>
+  execFileSync("docker", [
+    "exec", MYSQL_CONTAINER, "mariadb", "-uroot", `-p${MYSQL_PASSWORD}`, MYSQL_DATABASE,
+    "-e", `UPDATE oauthStore SET expiresAt = expiresAt + ${days * 24 * 3600} WHERE model = 'Session'`,
+  ]);
+
 test("an MCP client connects through the consent page and is revoked in Settings", { tag: "@mcp" }, async ({ page, request }) => {
   const { Client, UnauthorizedError } = await import("@modelcontextprotocol/client");
   const { baseUrl, store, callbackServer, redirectUrl, newTransport, clientId } = await mcpOAuthClient("Test MCP client");
@@ -7451,6 +7662,18 @@ test("an MCP client connects through the consent page and is revoked in Settings
   expect(JSON.parse(result.content[0].text)).toBeTruthy();
   await client.close();
 
+  // It can change the budget, so its access ends with the 7-day sign-in
+  const refreshTokens = () =>
+    request.post(`${baseUrl}/oauth/token`, {
+      form: { grant_type: "refresh_token", client_id: clientId(), refresh_token: store.tokens.refresh_token },
+    });
+  moveSignInEnd(-7);
+  expect((await refreshTokens()).status()).toBe(400);
+  moveSignInEnd(7);
+  const refreshed = await refreshTokens();
+  expect(refreshed.status()).toBe(200);
+  store.tokens = await refreshed.json();
+
   // Connected apps lists it; Revoke removes it
   await page.goto("/settings/connected-apps");
   // Closed only once the page has left it: a browser may still ask it for
@@ -7464,13 +7687,7 @@ test("an MCP client connects through the consent page and is revoked in Settings
   await expect(page.getByText("No apps are connected.")).toBeVisible();
 
   // Its refresh token no longer gets a new access token
-  const refresh = await request.post(`${baseUrl}/oauth/token`, {
-    form: {
-      grant_type: "refresh_token",
-      client_id: clientId(),
-      refresh_token: store.tokens.refresh_token,
-    },
-  });
+  const refresh = await refreshTokens();
   expect(refresh.status()).toBe(400);
   expect((await refresh.json()).error).toBe("invalid_grant");
 });
@@ -7550,6 +7767,15 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   expect(escalatedTokens.scope).toBe("budget:read");
   expect(jwtScopes(escalatedTokens.access_token)).toEqual(["budget:read"]);
 
+  // It stays connected when the 7-day sign-in ends, still read only, until it
+  // is revoked below
+  moveSignInEnd(-7);
+  const weekLater = await refresh(escalatedTokens.refresh_token);
+  expect(weekLater.status()).toBe(200);
+  const laterTokens = await weekLater.json();
+  expect(jwtScopes(laterTokens.access_token)).toEqual(["budget:read"]);
+  moveSignInEnd(7);
+
   // Connected apps says so; revoke it
   await page.goto("/settings/connected-apps");
   await expect(page.getByText("Reads the budget (read only).")).toBeVisible();
@@ -7557,20 +7783,112 @@ test("an MCP client allowed read only can't change the budget", { tag: "@mcp" },
   await page.getByRole("button", { name: "Revoke Brief MCP client" }).click();
   await revoked;
   await expect(page.getByText("No apps are connected.")).toBeVisible();
+  expect((await refresh(laterTokens.refresh_token)).status()).toBe(400);
 });
 
 // The assistant's changes are steps of the global undo history, like the
 // user's own: the top bar's Undo and Redo (and the open Vendors grid) follow.
+// Its getting-started tour (Components/GettingStarted/tours.js `assistant`):
+// a real request in the user's own budget
+test.describe("the assistant's tour", { tag: ["@assistant", "@getting-started"] }, () => {
+  test.use({ reducedMotion: "reduce" });
+  const REQUEST = /^Move \$5 from (.+) to (.+)$/;
+  const stop = (page, title) => page.getByRole("dialog", { name: title, exact: true });
+  const chat = (page) => page.locator('[data-tour="assistant-chat"]');
+  const composer = (page) => chat(page).getByRole("textbox");
+  const transfers = async (page) => (await getJson(page, "envelope-transfer")).length;
+  // The budget is set up, and nobody has chatted with the assistant yet
+  const startTour = async (page) => {
+    await page.route("**/api/setup-progress", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ json: { ...(await response.json()), hasAskedAssistant: false, skipped: [] } });
+    });
+    await fakeGettingStartedUser(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Optional steps, / }).click();
+    await page.getByRole("dialog", { name: /^You're set up/ }).getByRole("tab", { name: "Meet the assistant" }).click();
+    await expect(stop(page, "Meet the assistant ✨")).toContainText("Your turn");
+  };
+
+  test("types a request to send, waits for Approve, and Undo takes the move back", async ({ page }) => {
+    const before = await transfers(page);
+    await startTour(page);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(stop(page, "Just ask")).toBeVisible();
+    await expect(composer(page)).toHaveValue(REQUEST);
+    await composer(page).press("Enter");
+
+    await expect(stop(page, "You have the last word 👍")).toContainText("Your turn");
+    await expect(page.locator(".driver-active-element")).toHaveAttribute("data-tour", "assistant-approval");
+    expect(await transfers(page)).toBe(before);
+    await chat(page).getByRole("button", { name: "Approve" }).click();
+
+    await expect(stop(page, "Now it's yours 🎉")).toContainText("Undo takes it back");
+    await expect.poll(() => transfers(page)).toBe(before + 1);
+    await stop(page, "Now it's yours 🎉").getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => transfers(page)).toBe(before);
+  });
+
+  test("a question instead of a change has nothing to approve, and closing the chat ends the tour", async ({ page }) => {
+    await startTour(page);
+    await stop(page, "Meet the assistant ✨").getByRole("button", { name: "Take me there" }).click();
+    await expect(composer(page)).toHaveValue(REQUEST);
+    await composer(page).fill("Which accounts do I have?");
+    await composer(page).press("Enter");
+    const approval = stop(page, "You have the last word 👍");
+    await expect(approval).toContainText("Nothing to approve right now");
+    await approval.getByRole("button", { name: "Next" }).click();
+    // Paused, so the page isn't dimmed
+    await stop(page, "Now it's yours 🎉").getByRole("button", { name: "Pause tour" }).click();
+    await expect(page.locator('[data-tour="tour-button"]')).toHaveText("Resume tour");
+    await chat(page).getByRole("button", { name: "Close assistant" }).click();
+    await expect(page.locator('[data-tour="tour-button"]')).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: /^You're set up/ })).toBeVisible();
+  });
+
+  test.describe("on a phone, where the chat covers the page", () => {
+    test.use({ viewport: { width: 480, height: 1120 } });
+
+    test("the stops show over the chat, clear of what comes next; Deny changes nothing", async ({ page }) => {
+      const before = await transfers(page);
+      // driver.js's popover, and the button that comes next, don't overlap
+      const clearOf = async (title, button) => {
+        const popover = await stop(page, title).boundingBox();
+        const next = await button.boundingBox();
+        expect(popover.y + popover.height <= next.y || popover.y >= next.y + next.height).toBe(true);
+      };
+      await startTour(page);
+      await stop(page, "Meet the assistant ✨").getByRole("button", { name: "Take me there" }).click();
+      await expect(stop(page, "Just ask")).toBeVisible();
+      await expect(composer(page)).toHaveValue(REQUEST);
+      const send = chat(page).getByRole("button", { name: "Send message" });
+      await clearOf("Just ask", send);
+      await send.click();
+      const deny = chat(page).getByRole("button", { name: "Deny" });
+      await expect(stop(page, "You have the last word 👍")).toBeVisible();
+      await clearOf("You have the last word 👍", deny);
+      await deny.click();
+      await expect(stop(page, "Now it's yours 🎉")).toBeVisible();
+      expect(await transfers(page)).toBe(before);
+    });
+  });
+});
+
 test.describe("assistant undo", { tag: "@assistant" }, () => {
   const panel = (page) => page.getByRole("complementary", { name: "Assistant" });
   const vendorRow = (page, name) => page.getByRole("row", { name: new RegExp(name) });
   const vendorID = async (page, name) =>
     (await getJson(page, "vendor")).find((vendor) => !vendor.vendorDeleted && vendor.vendorName === name)?.vendorID;
   const askAndApprove = async (page, text) => {
+    const done = panel(page).getByText("Done, the change was made.");
     await panel(page).getByRole("textbox").fill(text);
     await panel(page).getByRole("textbox").press("Enter");
-    await panel(page).getByRole("button", { name: "Approve" }).click();
-    await expect(panel(page).getByText("Done, the change was made.").last()).toBeVisible();
+    const approve = panel(page).getByRole("button", { name: "Approve" });
+    await approve.waitFor();
+    const before = await done.count();
+    await approve.click();
+    await expect(done).toHaveCount(before + 1);
   };
   const snackbar = (page, text) => expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
 
@@ -7617,6 +7935,88 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
     await page.getByRole("button", { name: "Redo" }).click();
     await expect(vendorRow(page, "Deleted Vendor")).toHaveCount(0);
     expect(await vendorID(page, "Deleted Vendor")).toBeUndefined();
+  });
+
+  const undoLast = async (page, label) => {
+    await page.getByRole("button", { name: "Undo" }).click();
+    await snackbar(page, `Undid: ${label}`);
+  };
+  const openAssistant = async (page, path) => {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+  };
+  const account = async (page, id) =>
+    (await getJson(page, "account/settings")).find((row) => row.accountID === id);
+
+  test("its changes to an account are undone, with the page open or not", async ({ page }) => {
+    await openAssistant(page, "/settings/accounts");
+    const before = await account(page, 3);
+
+    await askAndApprove(page, "rename account 3 to Wallet");
+    await expect(page.getByRole("row", { name: /Wallet/ })).toBeVisible();
+    await askAndApprove(page, "set account 3 to 75");
+    expect(await account(page, 3)).toMatchObject({ accountName: "Wallet", startingBalance: 75 });
+    await undoLast(page, "edit account");
+    await undoLast(page, "edit account");
+    await expect(page.getByRole("row", { name: /Cash/ })).toBeVisible();
+    expect(await account(page, 3)).toMatchObject({
+      accountName: before.accountName,
+      startingBalance: before.startingBalance,
+      balance: before.balance,
+    });
+
+    // Without the page's grid
+    await openAssistant(page, "/transactions");
+    await askAndApprove(page, "delete account 3");
+    expect(await account(page, 3)).toBeUndefined();
+    await undoLast(page, "delete account");
+    expect(await account(page, 3)).toEqual(before);
+    await askAndApprove(page, "leave account 1 out of net worth");
+    expect((await account(page, 1)).accountInNetWorth).toBe(0);
+    await undoLast(page, "edit net worth setting");
+    expect((await account(page, 1)).accountInNetWorth).toBe(1);
+  });
+
+  test("a statement is imported once, and one undo takes it back", async ({ page }) => {
+    await openAssistant(page, "/transactions");
+    const count = async () => (await getJson(page, "transaction")).length;
+    const before = await count();
+    await askAndApprove(page, "import a statement into 1");
+    await expect(panel(page).getByText("Import the statement (2 transactions, $0.00 in, $40.00 out, Dec 18 to Dec 19)")).toBeVisible();
+    expect(await count()).toBe(before + 2);
+
+    // The same lines again: refused, even when approved
+    await panel(page).getByRole("textbox").fill("import a statement into 1");
+    await panel(page).getByRole("textbox").press("Enter");
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(panel(page).getByText(/^Error: Nothing was imported: the account already has/).last()).toBeVisible();
+    expect(await count()).toBe(before + 2);
+
+    await undoLast(page, "import 2 transactions");
+    expect(await count()).toBe(before);
+    await page.getByRole("button", { name: "Redo" }).click();
+    await snackbar(page, "Redid: import 2 transactions");
+    expect(await count()).toBe(before + 2);
+    await undoLast(page, "import 2 transactions");
+    expect(await count()).toBe(before);
+  });
+
+  test("a budget formula is worked out, shows in Budget Config and is undone", async ({ page }) => {
+    const envelope = async () =>
+      (await getJson(page, "category")).find((row) => row.categoryID === 6);
+    await openAssistant(page, "/settings/budget");
+    const before = await envelope();
+    const formula = '=REF(COLUMN("categoryBudgetFormula"), ROW(4)) / 3';
+    await askAndApprove(page, `budget envelope 6 with ${formula}`);
+    const cell = page.locator('[role="row"][data-id="6"] [data-field="categoryBudgetFormula"]');
+    await expect(cell).toHaveText("$26.67");
+    expect(await envelope()).toMatchObject({ categoryBudget: 26.67, categoryBudgetFormula: formula });
+
+    await undoLast(page, "edit envelope");
+    expect(await envelope()).toMatchObject({
+      categoryBudget: before.categoryBudget,
+      categoryBudgetFormula: before.categoryBudgetFormula,
+    });
   });
 });
 
@@ -8574,6 +8974,36 @@ test("a CSV file attached in the chat reaches the model", { tag: "@assistant" },
   expect(response.ok()).toBe(true);
 });
 
+// The app's limits (docs/code/usage.md, "Limits"): only which one, never the file
+const countedLimit = async (page, action) => {
+  const request = page.waitForRequest("**/api/usage/limit");
+  await action();
+  return (await request).postDataJSON();
+};
+
+test("files the assistant can't take are refused, and counted by their kind only", { tag: ["@assistant", "@limits"] }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const upload = (files) => () =>
+    panel.getByLabel("Upload file").setInputFiles(files.map((file) => ({ buffer: Buffer.from("x"), ...file })));
+  await page.goto("/settings/vendors");
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+
+  const pdf = { name: "Rent 2022.pdf", mimeType: "application/pdf" };
+  expect(await countedLimit(page, upload([pdf]))).toEqual({ limit: "Assistant: a PDF" });
+  await expect(panel.getByRole("alert")).toContainText("Attach CSV files");
+  const five = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.csv`, mimeType: "text/csv" }));
+  expect(await countedLimit(page, upload(five))).toEqual({ limit: "Assistant: too many files" });
+});
+
+test("a file without transactions is counted as a limit", { tag: ["@transactions", "@limits"] }, async ({ page }) => {
+  await page.goto("/transactions");
+  const pick = () =>
+    page.getByLabel("CSV file to import").setInputFiles({ name: "notes.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\nc,d") });
+  expect(await countedLimit(page, pick)).toEqual({ limit: "Import: a file without transactions it can read" });
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("No transactions were found");
+});
+
 // Tables and charts remember their layout in this browser's localStorage.
 // Each test has its own browser context, so nothing carries over to the next.
 test.describe("saved layouts", { tag: "@saved-layouts" }, () => {
@@ -9003,6 +9433,8 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   expect((await save).ok()).toBe(true);
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
+  // The logo's background, a darker teal
+  await expect(page.getByRole("img", { name: "logo" }).locator("rect")).toHaveAttribute("fill", "rgb(0, 66, 58)");
 
   // Picking an accent also tinted the panels (this user never chose them)
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");
@@ -9341,6 +9773,13 @@ test.describe("restoring a backup in Settings > Backups", { tag: "@settings" }, 
     await dialog.getByLabel("Passphrase").fill(passphrase);
     await dialog.getByRole("button", { name: "Restore" }).click();
     await expect(dialog.getByRole("status")).toContainText("Restoring…");
+    // Their code for a new passkey, kept by the tab, and only its hash here
+    const code = await page.evaluate(() => sessionStorage.getItem("restoreCode"));
+    expect(code).toMatch(/^[\w-]{43}$/);
+    expect(JSON.parse(fs.readFileSync(statusFile("restore-code.json"), "utf8"))).toEqual({
+      hash: crypto.createHash("sha256").update(code).digest("hex"),
+      expires: expect.any(String),
+    });
     // The backup, unpacked by the backend, and the request beside it
     const request = JSON.parse(fs.readFileSync(statusFile("restore-request.json"), "utf8"));
     expect(request).toEqual({ time: expect.any(String), by: TEST_USER_EMAIL });
@@ -9365,6 +9804,7 @@ test.describe("restoring a backup in Settings > Backups", { tag: "@settings" }, 
       await expect(dialog.getByRole("status")).toContainText("The restore didn't work, and the budget is as it was", {
         timeout: 15_000,
       });
+      expect(fs.existsSync(statusFile("restore-code.json"))).toBe(false);
       await dialog.getByRole("button", { name: "Reload the app" }).click();
       await page.goto("/settings/backups");
       await expect(page.getByRole("region", { name: "Backups on the server" }).getByRole("alert")).toHaveText(
