@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.52). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.57.54). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -8,6 +8,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
+| The public demo at demo.openenvelopes.ca | `claude/project-thread-07gvxz` (2.57.51) | The app built to show only the sample budget, for anyone to try without an account (Kristian, 2026-12-30). Tested as the built site; not online | Kristian merges it; once it is on `release`, its Portainer stack ([steps](ops/public-demo.md)), then the website's button |
 | Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 
 `master` (prod) is at 2.57.43 and `release` at 2.57.46, both since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12`, `release-2.57.13` and `release-2.57.41` mark the versions before, for going back.
@@ -60,6 +61,8 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.53 | Cover asks which envelope to take the money from when Available to Budget doesn't have enough or is the one below zero, instead of starting with it; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |
+| 2.57.51 | A public demo: the app built to open straight into the sample budget, with a tour, no sign-in and no server | [public demo](ops/public-demo.md) |
 | 2.57.48 | On a hosted household the update notice says the update is installed for them, instead of the commands and link for self-hosted installs | [self-hosting](code/self-hosting.md) |
 | 2.57.47 | The assistant asks on a card when it needs a choice: a few answers to tap, the one it recommends marked, or several to tick; typing an answer still works | [assistant](code/assistant.md) |
 | 2.57.46 | The limits people run into on the hosted households (a PDF for the assistant, a file that is too big, too many transactions at once) are counted on the admin page, apart from the errors: which limit and how often, never the file or its name | [usage](code/usage.md) |

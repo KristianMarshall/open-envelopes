@@ -89,7 +89,7 @@ Two things follow:
 | What a stranger hits | What to do | Blocks |
 | -------------------- | ---------- | ------ |
 | **The one-command install needs public images,** which wait for MUI's answer | Hold the launch until `docker run ...` works for a stranger. If MUI says no, decide then: build from source only, or go back to MUI's free packages | Launch |
-| **The website lets in only Canada and the US** (banIP), and runs at home. A post on Reddit or Hacker News is read everywhere | Link launch posts to the **GitHub repository**, not the site. No change to the hosting decision | Launch |
+| **The website runs at home.** A post on Reddit or Hacker News is read everywhere, by many people at once | It is open to every country since 30 Dec 2026 (it let in only Canada and the US before). Link posts for self-hosters to the **GitHub repository**, and others to the [public demo](../ops/public-demo.md), which needs no account | Launch |
 | **The watermark** on tables and charts of a free install | Launch with it (decided). Say it, and why, near the top of the README. Kristian may buy a key for the hosted plan and their own installs, but it isn't packaged for self-hosters, so theirs keep the watermark unless they add a key of their own | Public release |
 | **No bank sync, and no import without an AI model** | Say "no bank sync" in the README and on Features. **Build a plain CSV import before the launch:** people who don't use the assistant need a way to bring in their history. It gets its own plan first | Launch (the import); public release (the wording) |
 | **Built largely with AI agents,** which the public history and `AGENTS.md` will show | Say it in the first post, with what backs it up: a developer who uses it for their own money, the tests, the backups. r/selfhosted asks for this anyway | Launch |
@@ -259,7 +259,7 @@ app won't install Docker.
   would lose the credit. Stop after two weeks if nobody has signed up.
 - **Search ads only, Canada only.** Turn off the Display Network, search
   partners and Google's automatic suggestions. Canada only also fits
-  banIP and "your data stays in Canada".
+  "your data stays in Canada".
 - **A few exact searches:** "envelope budgeting app", "envelope budget app
   canada", "ynab alternative canada". Block "free template", "printable",
   "excel", "jobs", "login". Bidding on "ynab" as a search is usual; don't

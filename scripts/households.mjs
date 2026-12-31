@@ -448,9 +448,9 @@ function openInBrowser(link) {
  */
 export async function setUpHousehold(settings, shared, name, say) {
   // Part of the web address, the stack's name and the database's name.
-  // `www` is the website's.
-  if (typeof name !== "string" || !/^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$/.test(name) || name === "www" || name === "server")
-    throw new Stop("The name is up to 30 small letters, digits and dashes, starting with a letter (not www or server).");
+  // `www` is the website's and `demo` the public demo's.
+  if (typeof name !== "string" || !/^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$/.test(name) || ["www", "server", "demo"].includes(name))
+    throw new Stop("The name is up to 30 small letters, digits and dashes, starting with a letter (not www, server or demo).");
 
   const stacks = await portainer(settings, "GET", "/stacks");
   const databaseStack = stacks.find((each) => each.Name === DATABASE_STACK);
