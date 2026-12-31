@@ -7097,9 +7097,16 @@ test("Cover on Available to Budget asks which envelope to take it from", { tag: 
   });
   const { insertId } = await response.json();
   await page.goto("/");
-  await page.getByRole("button", { name: "Cover $50.00 in Available to Budget" }).click();
   const dialog = page.getByRole("dialog", { name: "Move money" });
   const from = dialog.getByRole("combobox", { name: "From envelope" });
+  // An overspent envelope asks too, now that Available to Budget has nothing
+  await page.getByRole("button", { name: /^Cover .* in Rent$/ }).click();
+  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Rent");
+  await expect(from).toHaveValue("");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: "Cover $50.00 in Available to Budget" }).click();
   await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("50");
   await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Available to Budget");
   await expect(from).toHaveValue("");

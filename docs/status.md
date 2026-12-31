@@ -60,7 +60,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 2.57.53 | Cover on Available to Budget asks which envelope to take the money from, instead of starting with itself; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |
+| 2.57.53 | Cover asks which envelope to take the money from when Available to Budget doesn't have enough or is the one below zero, instead of starting with it; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |
 | 2.57.51 | A public demo: the app built to open straight into the sample budget, with a tour, no sign-in and no server | [public demo](ops/public-demo.md) |
 | 2.57.48 | On a hosted household the update notice says the update is installed for them, instead of the commands and link for self-hosted installs | [self-hosting](code/self-hosting.md) |
 | 2.57.47 | The assistant asks on a card when it needs a choice: a few answers to tap, the one it recommends marked, or several to tick; typing an answer still works | [assistant](code/assistant.md) |

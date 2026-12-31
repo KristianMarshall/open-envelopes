@@ -147,9 +147,10 @@ with **Add** beside it.
 The green bar is how much of an envelope's money is left this month: full
 before you spend anything, empty once it is gone. An overspent envelope is red
 and has a **Cover** button, which moves what is missing in from Available to
-Budget, or from another envelope you pick. If Available to Budget itself is
-below zero, you've given out more than you have: its **Cover** asks which
-envelope to take the money back from.
+Budget, or from another envelope you pick. When Available to Budget doesn't
+have enough, **Cover** asks which envelope to take the money from. It does so
+too when Available to Budget itself is below zero: you've given out more than
+you have.
 
 Tap an envelope (on a computer, click its name) to open it: what is left, what
 was spent and moved in this month, and its transactions. **Move money** and
