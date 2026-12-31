@@ -384,7 +384,7 @@ test("the frequencies include Semi-Monthly, between Monthly and Bi-Weekly", { ta
 test("the update check answers the newest version and can be turned off for everyone", { tag: "@settings" }, async ({ request }) => {
   // The e2e backend's UPDATE_SOURCE=mock answers 1.0.0. Its status folder is
   // empty (no updater, no backups) and no page has reported a time zone.
-  const nothingReported = { timeZone: null, autoUpdate: null, backup: null, installing: null };
+  const nothingReported = { timeZone: null, autoUpdate: null, backup: null, installing: null, hosted: false };
   expect(await getJson(request, "updates")).toEqual({ enabled: true, latest: "1.0.0", ...nothingReported });
   expect((await send(request, "PATCH", "updates", { enabled: false })).status()).toBe(200);
   expect(await getJson(request, "updates")).toEqual({ enabled: false, latest: null, ...nothingReported });

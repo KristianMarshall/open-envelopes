@@ -3,6 +3,7 @@
 // an orange dot: hovering names the new version and clicking says how to
 // update, or, where the updater runs, offers Update now
 // (InstallUpdateDialog.jsx) and says whether it installs tonight anyway. On a
+// hosted household it says the update is installed for them. On a
 // phone, where the sidebar is a closed drawer, the top bar's menu button has
 // the dot too (Topbar.jsx).
 import { useState } from "react";
@@ -66,7 +67,12 @@ export default function UpdateNotice({ wide }) {
           <Typography variant="subtitle1" component="h2">
             Version {latestVersion} is available
           </Typography>
-          {updates.autoUpdate ? (
+          {updates.hosted ? (
+            <Typography variant="body2">
+              You have {current}. Your budget is hosted, so there&apos;s nothing for you to do: the update is
+              installed for you.
+            </Typography>
+          ) : updates.autoUpdate ? (
             <>
               <Typography variant="body2">
                 You have {current}.{" "}
@@ -93,9 +99,11 @@ export default function UpdateNotice({ wide }) {
               the source: <code>git pull</code>, then <code>./scripts/setup.sh</code>).
             </Typography>
           )}
-          <Link href={UPDATE_STEPS_URL} target="_blank" rel="noopener" variant="body2">
-            How to update
-          </Link>
+          {!updates.hosted && (
+            <Link href={UPDATE_STEPS_URL} target="_blank" rel="noopener" variant="body2">
+              How to update
+            </Link>
+          )}
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             Update checks can be turned off in Settings &gt; Display and updates.
           </Typography>
