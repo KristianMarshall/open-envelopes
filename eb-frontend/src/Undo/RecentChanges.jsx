@@ -50,6 +50,7 @@ const capitalized = (text) => text[0].toUpperCase() + text.slice(1);
 const EDIT_LOOK = { Icon: EditOutlined, colour: "primary" };
 const LOOKS = {
   create: { Icon: Add, colour: "success" },
+  setUp: { Icon: Add, colour: "success" },
   starter: { Icon: Add, colour: "success" },
   import: { Icon: UploadFile, colour: "success" },
   delete: { Icon: DeleteOutlined, colour: "error" },

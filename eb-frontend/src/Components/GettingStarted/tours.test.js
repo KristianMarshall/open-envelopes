@@ -665,11 +665,11 @@ test("setting up Net Worth: items explained (not tappable), then it waits for th
   }
 });
 
-test("setting up the Portfolio: Investment first, the account, the Portfolio's first activity, then the funding envelope if wanted", async () => {
+test("setting up the Portfolio: the Type first, the account, the Portfolio's first activity, then the funding envelope if wanted", async () => {
   const start = { ...DESKTOP, pathname: "/settings/accounts", progress: { budgetAccounts: 2 } };
   const desktop = tourStops("portfolioSetUp", start);
   expect(elements(desktop)).toEqual([
-    '[role="columnheader"][data-field="investment"]',
+    '[role="columnheader"][data-field="accountType"]',
     '[data-tour="accounts-table"]',
     '[data-tour="menu-portfolio"]',
     '[data-tour="portfolio-activity"]',
@@ -700,7 +700,7 @@ test("setting up the Portfolio: Investment first, the account, the Portfolio's f
   expect(desktop.at(-1).opens).toBe(true);
   expect(new Set(desktop.map((stop) => stop.part))).toEqual(new Set(["Accounts", "Portfolio", "Funding envelope"]));
 
-  // On a phone: no column to show; the dialog's Investment switch
+  // On a phone: no column to show; the dialog's types
   const phone = tourStops("portfolioSetUp", { ...PHONE, pathname: "/settings/accounts" });
   expect(elements(phone)).toEqual([
     '[data-tour="add-account"]',
@@ -713,7 +713,7 @@ test("setting up the Portfolio: Investment first, the account, the Portfolio's f
     '[data-tour="settings-accounts"]',
     '[data-tour="accounts-table"]',
   ]);
-  expect(text(phone[0])).toContain("turn on Investment");
+  expect(text(phone[0])).toContain("choose Investment");
   // Without the count at the start, no warning
   expect(text(phone[0], { progress: { budgetAccounts: 9 } })).not.toContain("plain account");
 });

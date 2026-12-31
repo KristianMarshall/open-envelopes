@@ -36,7 +36,7 @@ export const removeInvestment = (row) =>
 
 defineUndoResource("portfolioAccount", {
   idField: "portfolioAccountID",
-  ignoreFields: ["newRow", "gridRowID", "investment", "netWorthCatID"],
+  ignoreFields: ["newRow", "gridRowID", "accountType", "netWorthCatID"],
   save: saveInvestment,
   restore: restoreInvestment,
   remove: removeInvestment,

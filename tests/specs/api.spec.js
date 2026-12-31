@@ -250,6 +250,32 @@ test.describe("creating", () => {
     ["networth/category", { netWorthCatName: "API Item", netWorthCatID: 1 }, /An asset or liability with this ID exists/],
   ];
 
+  test("a loan with wrong terms, or on an item that can't be one, is refused", { tag: ["@loans", "@net-worth"] }, async ({ request }) => {
+    const items = await getJson(request, "networth/category");
+    const idOf = (name) => items.find((item) => item.netWorthCatName === name).netWorthCatID;
+    const loan = { netWorthCatID: idOf("Mortgage"), loanKind: "fixedMortgage", loanRate: 4.79, loanPayment: 1822.62, loanFrequency: 12, loanPayday: "2023-01-01" };
+    const cases = [
+      [{ loanKind: "heloc" }, /loanKind must be one of/],
+      [{ loanRate: undefined }, /loanRate is required/],
+      [{ loanRate: 101 }, /loanRate must be from 0 to 100/],
+      [{ loanPayment: 0 }, /loanPayment must be above 0/],
+      [{ loanFrequency: 13 }, /loanFrequency must be one of/],
+      [{ loanPayday: "2023-02-30" }, /loanPayday/],
+      [{ netWorthCatID: idOf("Home") }, /active Net Worth liability/],
+      [{ netWorthCatID: 999 }, /active Net Worth liability/],
+      [{ netWorthCatID: undefined }, /netWorthCatID or netWorthCatName is required/],
+      [{ owed: 1000 }, /date is required/],
+      [{ owed: -5, date: "2022-12-20" }, /owed must be above 0/],
+    ];
+    for (const [change, message] of cases)
+      await expectRefused(await send(request, "POST", "networth/loan", { ...loan, ...change }), message, JSON.stringify(change));
+    // Not a loan: nothing to change or to stop
+    expect((await send(request, "PATCH", "networth/loan", { netWorthCatID: loan.netWorthCatID, loanRate: 5 })).ok()).toBe(false);
+    expect((await send(request, "DELETE", "networth/loan", { netWorthCatID: loan.netWorthCatID })).ok()).toBe(false);
+    expect(await getJson(request, "networth/loan")).toEqual([]);
+    expect(await getJson(request, "networth/category")).toEqual(items);
+  });
+
   test("missing and invalid fields are refused and nothing is created", { tag: ["@transactions", "@envelope-transfer", "@settings", "@net-worth"] }, async ({ request }) => {
     const lists = () => Promise.all(TABLES.map(({ route }) => getJson(request, route)));
     const before = await lists();

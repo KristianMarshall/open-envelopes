@@ -35,6 +35,7 @@ import useListView, {
 import ListViewSortControl from "../../Components/ListViewSortControl";
 import DataGridQuickFilter from "../../Components/DataGridQuickFilter";
 import { netWorthListViewColumn } from "./netWorthListViewColumn";
+import Loans from "./Loans";
 import NetWorthEditDialog from "./NetWorthEditDialog";
 import NetWorthSettings from "./NetWorthSettings";
 import NetWorthBrush from "./NetWorthBrush";
@@ -236,6 +237,8 @@ export default function NetWorth() {
   const { revalidate } = useRevalidator();
   const theme = useTheme();
   const isSmall = usePageMediaQuery("down", "sm");
+  // The loans go beside the entries when both fit
+  const isWide = usePageMediaQuery("up", "bg");
   const [infoAnchor, setInfoAnchor] = useState(null);
   const {
     netWorthTransactions = [],
@@ -243,6 +246,7 @@ export default function NetWorth() {
     netWorthCategoryMap,
     accounts = [],
     netWorthReport,
+    loans = [],
     hasPortfolioLinks,
   } = useLoaderData();
   const refreshedPortfolioRef = useRef(false);
@@ -534,6 +538,14 @@ export default function NetWorth() {
     [netWorthCategoryMap],
   );
 
+  // Saves an entry made outside the grid and its dialog (a loan's check)
+  const addEntry = async (row) => {
+    const saved = await saveDialogRow(row);
+    apiRef.current.updateRows([saved]);
+    history.recordSave(saved, { newRow: true });
+    revalidate();
+  };
+
   const deleteTransaction = useCallback(
     async (row) => {
       try {
@@ -790,24 +802,49 @@ export default function NetWorth() {
           {explanation}
         </Typography>
       )}
-      <StripedDataGrid
-        layoutId="netWorth"
-        apiRef={apiRef}
-        rows={tableData}
-        columns={columns}
-        getRowId={(row) => row.netWorthID}
-        isCellEditable={({ row }) => row.portfolioAccountID == null}
-        editMode="row"
-        autoPageSize
-        disableRowSelectionOnClick
-        showToolbar
-        slots={gridSlots}
-        slotProps={gridSlotProps}
-        initialState={gridInitialState}
-        {...listViewProps}
-        {...assistantGridProps}
-        processRowUpdate={processRowUpdate}
-      />
+      <Box
+        sx={
+          loans.length > 0
+            ? {
+                display: "flex",
+                flexDirection: isWide ? "row-reverse" : "column",
+                alignItems: isWide ? "flex-start" : undefined,
+                gap: 2,
+              }
+            : undefined
+        }
+      >
+        {loans.length > 0 && (
+          <Box sx={{ width: isWide ? 360 : undefined, flexShrink: 0 }}>
+            <Loans
+              loans={loans}
+              entries={netWorthTransactions}
+              addEntry={addEntry}
+              onChange={() => revalidate()}
+            />
+          </Box>
+        )}
+        <Box sx={{ flex: isWide ? 1 : undefined, minWidth: 0 }}>
+          <StripedDataGrid
+            layoutId="netWorth"
+            apiRef={apiRef}
+            rows={tableData}
+            columns={columns}
+            getRowId={(row) => row.netWorthID}
+            isCellEditable={({ row }) => row.portfolioAccountID == null}
+            editMode="row"
+            autoPageSize
+            disableRowSelectionOnClick
+            showToolbar
+            slots={gridSlots}
+            slotProps={gridSlotProps}
+            initialState={gridInitialState}
+            {...listViewProps}
+            {...assistantGridProps}
+            processRowUpdate={processRowUpdate}
+          />
+        </Box>
+      </Box>
       {dialogRow !== undefined && (
         <NetWorthEditDialog
           row={dialogRow}

@@ -6,7 +6,7 @@ const { sendEvent } = require("../Routes/Events.route");
 const { tablePrimaryKeys } = require("./constants");
 const ApiError = require("../utils/ApiError");
 
-const schemaVersion = 44;
+const schemaVersion = 46;
 
 const autoCatTransferSQL = fs
   .readFileSync(path.join(__dirname, "AutoCatTrans.sql"))
@@ -353,7 +353,9 @@ async function tableInsert(table, data, triggeringSessionID, connection) {
       table,
       data: {
         ...data,
-        [tablePrimaryKeys[table]]: result.insertId,
+        // 0 for a table whose key isn't an auto-increment (loan)
+        [tablePrimaryKeys[table]]:
+          result.insertId || data[tablePrimaryKeys[table]],
         newRow: false,
       },
     },

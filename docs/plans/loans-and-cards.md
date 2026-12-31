@@ -1,6 +1,6 @@
 # Loans and credit cards
 
-**Status: plan (30 Dec 2026), not built. Mocked up; the questions at the end are Kristian's.**
+**Status: step 1, loans on Net Worth, is built (31 Dec 2026; how it works: [loans](../code/loans.md)). Steps 2 and 3 are a plan, mocked up.**
 
 Someone with a mortgage types its balance on Net Worth by hand, again and again. Someone with an old balance on a credit card has nowhere in the budget to put it. Both are money owed, with a rate, that gets paid down.
 
@@ -11,7 +11,7 @@ Two wishes from Kristian (2026-12-30) shape this:
 
 ## What people see
 
-**Settings > Accounts** gets a **Type** in place of the Investment box: Everyday, Credit card, Loan, Investment. Everything below shows only for an account with that type. A budget with neither sees the Type column and nothing else new.
+**Settings > Accounts** gets a **Type** in place of the Investment box: Everyday, Credit card or line of credit, Loan, Investment, each with a line on when to pick it. Everything below shows only for an account with that type. A budget with neither sees the Type column and nothing else new.
 
 ### A loan
 
@@ -20,7 +20,7 @@ Two wishes from Kristian (2026-12-30) shape this:
 - **Check the balance:** type what the lender says, see the difference, save. The app carries on from that number. A large difference asks whether the rate or the payment changed.
 - **Open one:** how much of the last payment went to interest, and a slider for "what if I paid more a month".
 
-### A credit card
+### A credit card or line of credit
 
 - **Paid in full every month:** choosing Credit card sets nothing else up. It works as cards do today.
 - **With an old balance:** what is owed today, how much of it is the old balance, the rate, and what to put towards it each month. The app makes one envelope, "Visa old balance".
@@ -89,14 +89,14 @@ Checked with a throwaway script over 20,000 random budgets of 60 steps, never pa
 - If the card's balance here is less than what the bank says, the old balance was never entered: the difference goes on its starting balance first.
 - If the debt is on Net Worth, as the guide says today, the set-up offers to stop it there, with a 0 entry, so it is counted once.
 
-**A line of credit** you still borrow from is a card. One you only pay down is a loan.
+**A line of credit** you still borrow from is a card, and the type's name says so. One you only pay down is a loan. (Kristian agreed, 2026-12-31.)
 
 ## What changes in the code
 
-- **Migration** (number taken when building: 042 and 043 are used, and the account check may add 044):
+- **Migration** (numbers taken when building; step 1 is 045):
   - `account`: `accountType` (`everyday` or `card`), `cardRate`, `cardCategoryID` (the old balance's envelope, unique).
-  - `loan`: one row per Net Worth item (`netWorthCatID`, the key), `loanKind`, `loanCategoryID` (nullable, unique), `loanOtherAmount`.
-  - `loanTerms`: a loan's rate, payment, frequency and payday, each `from` a date.
+  - `loan` (built, with the rate, payment, frequency and payday on it): adds `loanCategoryID` (nullable, unique) and `loanOtherAmount`.
+  - `loanTerms`: those terms, each `from` a date, moved off `loan`.
 - **Backend:** `utils/loan.js` (pure, unit-tested) rolls a balance forward; `getNetWorthReport` uses it for items that have a loan. Routes for a loan and its terms.
 - **Accounts** (`accountRows.js`): a third kind of row for loans. The Investment column becomes Type.
 - **Below zero** is allowed for a card's starting balance and still refused for the others, which now suggests Credit card instead of Net Worth. This changes the 2026-11-07 decision in [known issues](../../KNOWN_ISSUES.md), for cards only.
@@ -115,8 +115,8 @@ Checked with a throwaway script over 20,000 random budgets of 60 steps, never pa
 
 Each step is its own pull request and useful alone.
 
-1. **Loans on Net Worth:** the type, the set-up, the balance, the check, the payoff date. This is the mortgage wish, and it can't disturb the budget.
-2. **Loans and the budget:** the paying envelope, renewals, the slider.
+1. **Loans on Net Worth:** the type, the set-up, the balance, the check, the payoff date. This is the mortgage wish, and it can't disturb the budget. **Built,** with the slider. One set of terms per loan: a changed rate also changes the past months worked out since the last check.
+2. **Loans and the budget:** the paying envelope, renewals (terms with a start date), the property tax part of a payment.
 3. **Cards:** the old balance, the Dashboard line, Pay card.
 
 Tests: unit tests for the roll-forward (a published example, each kind and frequency, an extra payment, a missed one, a rate change, paid off mid-period) and for "ready to pay"; API tests for what is refused; page tests on cover, inner and desktop for the set-up, a check, and paying a card.
@@ -127,6 +127,5 @@ Working out a rate from a payment, prepayment limits and penalties, several rate
 
 ## Questions
 
-1. **What first?** Suggested: loans on Net Worth. The other way is cards first, which waits for the account check.
-2. **An old card balance as its own envelope**, shown as "to go"? Suggested: yes.
-3. **A loan on the Accounts panel too?** Suggested: no, only on Net Worth, so the everyday panel stays short.
+1. **An old card balance as its own envelope**, shown as "to go"? Suggested: yes.
+2. **A loan on the Accounts panel too?** Suggested: no, only on Net Worth, so the everyday panel stays short.

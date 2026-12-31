@@ -140,7 +140,7 @@ test("the sample budget's answers match the server's", { tag: "@sample-budget" }
     return response.json();
   };
   const today = TEST_NOW.slice(0, 10);
-  const [transaction, categoryTransfer, category, catGroup, account, vendor, netWorth, netWorthCategory, timeOptions] =
+  const [transaction, categoryTransfer, category, catGroup, account, vendor, netWorth, netWorthCategory, loan, timeOptions] =
     await Promise.all(
       [
         "transaction",
@@ -151,10 +151,11 @@ test("the sample budget's answers match the server's", { tag: "@sample-budget" }
         "vendor",
         "networth",
         "networth/category",
+        "networth/loan",
         "settings/timeOptions",
       ].map(get),
     );
-  const db = { transaction, categoryTransfer, category, catGroup, account, vendor, netWorth, netWorthCategory, timeOptions };
+  const db = { transaction, categoryTransfer, category, catGroup, account, vendor, netWorth, netWorthCategory, loan, timeOptions };
   // Rows whose order the server doesn't fix
   const sorted = (rows) => [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 

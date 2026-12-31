@@ -6,6 +6,7 @@ const vendorTable = require("./Vendor.queries.js");
 const catTransferTable = require("./CategoryTransfer.queries.js");
 const netWorthTable = require("./NetWorth.queries.js");
 const netWorthCategoryTable = require("./NetWorthCategory.queries.js");
+const loanTable = require("./Loan.queries.js");
 const portfolioFunding = require("./PortfolioFunding.queries.js");
 const dashboard = require("./Dashboard.queries.js");
 const reports = require("./Reports.queries.js");
@@ -33,6 +34,7 @@ module.exports = {
   vendorTable,
   netWorthTable,
   netWorthCategoryTable,
+  loanTable,
   userTable,
   passkeyTable,
   passkeyLinkTable,

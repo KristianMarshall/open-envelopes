@@ -529,8 +529,8 @@ test.describe("settings", { tag: "@settings" }, () => {
     // Budget accounts, then the investment accounts
     await expect(page.getByText(/1–6 of 6$/)).toBeVisible();
     await expect(row(page, "Old Credit Card")).toBeVisible();
-    await expect(row(page, "TFSA").getByRole("checkbox", { name: "Investment account" })).toBeChecked();
-    await expect(row(page, "Chequing").getByRole("checkbox", { name: "Investment account" })).not.toBeChecked();
+    await expect(row(page, "TFSA").getByRole("gridcell", { name: "Investment", exact: true })).toBeVisible();
+    await expect(row(page, "Chequing").getByRole("gridcell", { name: "Everyday", exact: true })).toBeVisible();
 
     await expectSnapshots(page, "settings-accounts");
   });
@@ -1336,7 +1336,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setUpChecklist(page)).toBeVisible();
   });
 
-  test("the Portfolio demo's Show me how to add mine: Investment first, the account, the first activity, then the funding envelope", async ({ page }) => {
+  test("the Portfolio demo's Show me how to add mine: the Type first, the account, the first activity, then the funding envelope", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await answerProgress(page, SET_UP);
     await page.goto("/");
@@ -1350,10 +1350,10 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     await expect(page).toHaveURL(/\/settings\/accounts$/, RELOADED);
     await expect(banner(page)).toHaveCount(0);
-    // Investment first: an account's kind can't change once saved
-    const first = stop(page, "Investment first");
+    // The Type first: an account's type can't change once saved
+    const first = stop(page, "The Type first");
     await expect(first).toContainText("1 of 8", RELOADED);
-    await expect(highlighted(page)).toHaveAttribute("data-field", "investment");
+    await expect(highlighted(page)).toHaveAttribute("data-field", "accountType");
     await first.getByRole("button", { name: "Next" }).click();
     // The seed has investment accounts: the account's stop is done already,
     // and waits for Next

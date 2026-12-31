@@ -3914,36 +3914,43 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
   });
 });
 
+// The Type of a row of Settings > Accounts, and choosing it on a new one
+const typeCell = (accountRow) => accountRow.locator('[data-field="accountType"]');
+async function pickType(page, accountRow, type) {
+  await typeCell(accountRow).getByRole("combobox").click();
+  await page.getByRole("option", { name: type, exact: true }).click();
+}
+
 // Settings > Accounts lists investment accounts with the budget's. One is
-// added with the Investment box, renamed, hidden, linked to a Net Worth item
+// added with the Investment type, renamed, hidden, linked to a Net Worth item
 // through the preview and the confirmation (shown locked on the Net Worth
 // page), unlinked, deleted and brought back by undo, then deleted for good.
 test("an investment account is added in Settings and linked to Net Worth", { tag: ["@portfolio", "@settings", "@net-worth"] }, async ({ page }) => {
   const today = TEST_NOW.slice(0, 10);
   const byId = (id) => page.locator(`[role="row"][data-id="${id}"]`);
   await page.goto("/settings/accounts");
-  // Budget accounts come first, then the investment ones; the box is read-only
+  // Budget accounts come first, then the investment ones; the type is read-only
   // (a retrying assertion: the page may still be loading)
   await expect(page.locator('[role="row"][data-id] [data-field="accountName"]')).toHaveText([
     "Cash", "Chequing", "Old Credit Card", "Savings", "RRSP", "TFSA",
   ]);
-  await expect(byId("investment-1").getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
+  await expect(typeCell(byId("investment-1"))).toHaveText("Investment");
+  await expect(typeCell(byId("account-1"))).toHaveText("Everyday");
   await expect(byId("account-1").getByRole("button", { name: "Net Worth link" })).toHaveCount(0);
 
-  // Add: the box on a new row makes it an investment account (without a starting balance)
+  // Add: the type of a new row makes it an investment account (without a starting balance)
   await page.getByRole("button", { name: "Add Account" }).click();
   const added = byId("new-0");
   await expect(added.getByRole("textbox").first()).toBeFocused();
   await page.keyboard.type("UI Account");
   await page.waitForTimeout(400);
-  // Hidden comes first, then Investment
-  await added.getByRole("checkbox").nth(1).check();
+  await pickType(page, added, "Investment");
   const created = waitForApi(page, "POST", "portfolio/accounts");
   await row(page, "Chequing").getByRole("gridcell").first().click();
   const { insertId: accountID } = await (await created).json();
   const account = byId(`investment-${accountID}`);
   await expect(account).toContainText("UI Account");
-  await expect(account.getByRole("checkbox", { name: "Investment account" })).toBeChecked();
+  await expect(typeCell(account)).toHaveText("Investment");
 
   // Rename and hide it, then undo and redo
   await account.getByRole("gridcell").first().dblclick();
@@ -4032,14 +4039,14 @@ test("an investment account's starting balance becomes a deposit", { tag: ["@por
     (await getJson(page, "portfolio")).activities.filter((one) => one.portfolioAccountID === accountID && one.activityType === "deposit");
   await page.goto("/settings/accounts");
 
-  // The starting balance is editable on a new row once Investment is ticked,
+  // The starting balance is editable on a new row once its type is Investment,
   // and read-only (blank, with a reason) after saving
   await page.getByRole("button", { name: "Add Account" }).click();
   const added = byId("new-0");
   await expect(added.getByRole("textbox").first()).toBeFocused();
   await page.keyboard.type("UI Starting");
   await page.waitForTimeout(400);
-  await added.getByRole("checkbox").nth(1).check();
+  await pickType(page, added, "Investment");
   await added.locator('[data-field="startingBalance"]').dblclick();
   await added.locator('[data-field="startingBalance"] input').fill("250");
   const created = waitForApi(page, "POST", "portfolio/accounts");
@@ -4231,7 +4238,7 @@ test.describe("portfolio activity list view on a phone", { tag: "@portfolio" }, 
 });
 
 // Settings > Accounts on a phone: cards for both kinds, and a dialog whose
-// Investment switch is for a new account only. The test deletes its account
+// types are for a new account only. The test deletes its account
 // again.
 test.describe("settings accounts list view on a phone", { tag: ["@settings", "@portfolio"] }, () => {
   const { DEVICES } = require("../support/devices.cjs");
@@ -4246,7 +4253,7 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     await page.goto("/settings/accounts");
     const card = (id) => page.locator(`[role="row"][data-id="${id}"]`);
     await expect(card("account-1")).toContainText("Chequing");
-    await expect(card("account-1")).toContainText("Budget");
+    await expect(card("account-1")).toContainText("Everyday");
     await expect(card("investment-1")).toContainText("TFSA");
     await expect(card("investment-1")).toContainText("Investment");
     await expect(page.getByRole("columnheader")).toHaveCount(0);
@@ -4254,7 +4261,7 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     await page.getByRole("button", { name: "Add Account" }).tap();
     const dialog = page.getByRole("dialog", { name: "Add account" });
     await dialog.getByRole("textbox", { name: "Name" }).fill("Phone Account");
-    await dialog.getByRole("switch", { name: "Investment account" }).check();
+    await dialog.getByRole("button", { name: /^Investment/ }).tap();
     // A new investment account's starting balance becomes a Deposit
     await expect(dialog.getByRole("textbox", { name: "Starting balance (deposited today)" })).toBeVisible();
     const created = waitForApi(page, "POST", "portfolio/accounts");
@@ -4264,10 +4271,10 @@ test.describe("settings accounts list view on a phone", { tag: ["@settings", "@p
     const added = card(`investment-${insertId}`);
     await expect(added).toContainText("Phone Account");
 
-    // The kind can't change; the name can
+    // The type can't change; the name can
     await added.tap();
     const editDialog = page.getByRole("dialog", { name: "Edit account" });
-    await expect(editDialog.getByRole("switch", { name: "Investment account" })).toBeDisabled();
+    await expect(editDialog.getByText(/Investment account\. The type can.t change/)).toBeVisible();
     // A saved one has none: its deposit is edited in the Portfolio
     await expect(editDialog.getByRole("textbox", { name: /Starting balance/ })).toHaveCount(0);
     await expect(editDialog.getByRole("button", { name: "Net Worth link" })).toBeVisible();
@@ -4381,8 +4388,8 @@ test.describe("Settings undo and redo", { tag: "@settings" }, () => {
     await cash.getByRole("gridcell").first().dblclick();
     await cash.getByRole("textbox").nth(0).fill("Petty Cash");
     await cash.getByRole("textbox").nth(1).fill("100");
-    // A saved account's kind can't change
-    await expect(cash.getByRole("checkbox", { name: "Investment account" })).toBeDisabled();
+    // A saved account's type can't change
+    await expect(typeCell(cash).getByRole("combobox")).toHaveCount(0);
     await cash.getByRole("checkbox").first().check();
     const saved = waitForApi(page, "PATCH", "account");
     const savedRefresh = waitForApi(page, "GET", "account/settings");
@@ -10575,5 +10582,178 @@ test.describe("adding a transaction by what happened", { tag: ["@transactions", 
     await expect(amount).toHaveValue("+45");
     await page.keyboard.press("Escape");
     await expect(editing).toHaveCount(0);
+  });
+});
+
+// Loans (docs/code/loans.md): set up from Settings > Accounts on a liability
+// that is there or on a new one, worked out from the latest entry, checked, and
+// taken back. Each test leaves the data as it found it.
+test.describe("loans", { tag: ["@loans", "@net-worth", "@settings"] }, () => {
+  const today = TEST_NOW.slice(0, 10);
+  const { DEVICES } = require("../support/devices.cjs");
+  const cover = DEVICES.find((device) => device.name === "cover");
+  const loansList = (page) => page.getByRole("region", { name: "Loans" });
+  const loanRow = (page, id) => page.locator(`[role="row"][data-id="loan-${id}"]`);
+  const entriesOf = async (page, id) => (await getJson(page, "networth")).filter((entry) => entry.netWorthCatID === id);
+  const terms = { loanKind: "other", loanRate: 6, loanPayment: 500, loanFrequency: 12, loanPayday: "2022-11-01" };
+  const send = async (page, method, path, data) => {
+    const response = await page.request.fetch(`/api/${path}`, { method, data });
+    expect(response.ok(), `${method} ${path}`).toBe(true);
+    return response.json();
+  };
+  const fillTerms = async (page, dialog, { kind, owed, rate, payment }) => {
+    await dialog.getByRole("combobox", { name: "Kind of loan" }).click();
+    await page.getByRole("option", { name: kind }).click();
+    await dialog.getByRole("textbox", { name: "Owed today" }).fill(owed);
+    await dialog.getByRole("textbox", { name: "Interest rate" }).fill(rate);
+    await dialog.getByRole("textbox", { name: "Payment", exact: true }).fill(payment);
+  };
+
+  test("choosing Loan in Accounts sets up a liability that is there, as one step to undo", async ({ page }) => {
+    const { netWorthCatID } = (await getJson(page, "networth/category")).find((item) => item.netWorthCatName === "Mortgage");
+    const before = await entriesOf(page, netWorthCatID);
+
+    await page.goto("/settings/accounts");
+    await page.getByRole("button", { name: "Add Account" }).click();
+    const added = page.locator('[role="row"][data-id="new-0"]');
+    await expect(added.getByRole("textbox").first()).toBeFocused();
+    await page.keyboard.type("mortgage");
+    await page.waitForTimeout(400);
+    await pickType(page, added, "Loan");
+    const dialog = page.getByRole("dialog", { name: "Set up a loan" });
+    await expect(added).toHaveCount(0);
+    // The liability of that name is taken to be it
+    await expect(dialog.getByRole("combobox", { name: "On Net Worth already?" })).toContainText("Mortgage");
+
+    // What is missing is said, and nothing is sent
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText("Enter what is owed")).toBeVisible();
+    await fillTerms(page, dialog, { kind: "Fixed rate mortgage", owed: "317,000", rate: "4.79", payment: "1822.62" });
+    await dialog.getByRole("group", { name: "Next payment" }).getByRole("spinbutton").first().click();
+    await page.keyboard.type("01012023");
+    await expect(dialog.getByRole("status")).toContainText("Paid off around");
+    const created = waitForApi(page, "POST", "networth/loan");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await created;
+    await expect(typeCell(loanRow(page, netWorthCatID))).toHaveText("Loan");
+    expect(await getJson(page, "networth/loan")).toEqual([
+      expect.objectContaining({ netWorthCatID, loanKind: "fixedMortgage", loanRate: 4.79, loanPayment: 1822.62, loanFrequency: 12, loanPayday: "2023-01-01" }),
+    ]);
+    expect(await entriesOf(page, netWorthCatID)).toHaveLength(before.length + 1);
+
+    // On Net Worth: the list, and the entry it started from
+    await page.getByRole("link", { name: "Net Worth" }).first().click();
+    await expect(loansList(page)).toContainText("-$317,000.00");
+    await expect(loansList(page)).toContainText("Checked today");
+    await expect(row(page, "Tue, Dec 20, 2022 -\\$317,000\\.00 Mortgage Checked")).toBeVisible();
+
+    // One step: the loan and its entry go and come back together
+    await undoRedo(page, "Undo", "DELETE", "networth/loan");
+    await expect(loansList(page)).toHaveCount(0);
+    expect(await entriesOf(page, netWorthCatID)).toEqual(before);
+    await undoRedo(page, "Redo", "POST", "networth/loan");
+    await expect(loansList(page)).toContainText("-$317,000.00");
+    await expect(row(page, "Tue, Dec 20, 2022 -\\$317,000\\.00 Mortgage Checked")).toBeVisible();
+    await undoRedo(page, "Undo", "DELETE", "networth/loan");
+    await expect(loansList(page)).toHaveCount(0);
+    expect(await entriesOf(page, netWorthCatID)).toEqual(before);
+  });
+
+  test("a loan's balance goes down by itself, and is checked, edited and stopped", async ({ page }) => {
+    // $10,000 at 6% on October 15: $9,550.00 on November 1, $9,097.75 on December 1
+    const { netWorthCatID } = await send(page, "POST", "networth/loan", { ...terms, netWorthCatName: "UI Loan", owed: 10000, date: "2022-10-15" });
+    const reportValues = async () =>
+      (await getJson(page, "reports/networthReport?endDate=2022-12-20")).months.slice(-3).map((month) => month.values[`item-${netWorthCatID}`]);
+    expect(await reportValues()).toEqual([-10000, -9550, -9097.75]);
+
+    await openNetWorth(page);
+    await expect(loansList(page)).toContainText("-$9,097.75");
+    await loansList(page).getByRole("button", { name: /UI Loan/ }).click();
+    const details = page.getByRole("dialog", { name: "UI Loan", exact: true });
+    await expect(details).toContainText("$9,097.75");
+    await expect(details).toContainText("Your $500.00 on Dec 1");
+    await expect(details).toContainText("$452.25 off the loan");
+    await expect(details).toContainText("$47.75 interest");
+    await expect(details).toContainText("What if you paid $100 more a month?");
+    await expect(details).toContainText("4 months sooner");
+    await details.getByRole("slider").press("Home");
+    await expect(details).toContainText("Move the slider");
+
+    // The lender's number is an ordinary entry, and the app carries on from it
+    await details.getByRole("button", { name: "Check the balance" }).click();
+    const check = page.getByRole("dialog", { name: "Check UI Loan" });
+    await check.getByRole("textbox", { name: "What does your lender say?" }).fill("9,090");
+    await expect(check.getByRole("status")).toContainText("$7.75 less than the app worked out.");
+    const checked = waitForApi(page, "POST", "networth");
+    await check.getByRole("button", { name: "Use this number" }).click();
+    await checked;
+    await expect(details).toContainText("$9,090.00");
+    await expect(details).toContainText("Checked today");
+    expect((await entriesOf(page, netWorthCatID)).at(-1)).toMatchObject({ netWorthDate: today, netWorthAmt: -9090, netWorthMemo: "Checked" });
+
+    // New terms, without touching the payment dates that were set up
+    await details.getByRole("button", { name: "Edit loan" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit UI Loan" });
+    await edit.getByRole("textbox", { name: "Interest rate" }).fill("5.5");
+    const changed = waitForApi(page, "PATCH", "networth/loan");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await changed;
+    await expect(details).toContainText("at 5.5%");
+    const saved = async () => (await getJson(page, "networth/loan")).find((loan) => loan.netWorthCatID === netWorthCatID);
+    expect(await saved()).toMatchObject({ ...terms, loanRate: 5.5 });
+    await details.getByRole("button", { name: "Close" }).click();
+    await undoRedo(page, "Undo", "PATCH", "networth/loan");
+    expect(await saved()).toMatchObject(terms);
+    await undoRedo(page, "Undo", "DELETE", "networth");
+    await expect(loansList(page)).toContainText("-$9,097.75");
+
+    // It can't become an asset meanwhile; stopped, it keeps its latest entry
+    await toolbarButton(page, "Settings").click();
+    const items = page.getByRole("dialog", { name: "Net worth settings" });
+    await expect(items.getByRole("group", { name: "UI Loan" }).getByRole("button", { name: "Asset" })).toBeDisabled();
+    await items.getByRole("button", { name: "Edit loan: UI Loan" }).click();
+    const stopped = waitForApi(page, "DELETE", "networth/loan");
+    await page.getByRole("dialog", { name: "Edit UI Loan" }).getByRole("button", { name: "Stop working out its balance" }).click();
+    await stopped;
+    await expect(items.getByRole("button", { name: "Work out its balance: UI Loan" })).toBeVisible();
+    expect(await reportValues()).toEqual([-10000, -10000, -10000]);
+    await items.getByRole("button", { name: "Close" }).click();
+    await expect(loansList(page)).toHaveCount(0);
+
+    for (const { netWorthID } of await entriesOf(page, netWorthCatID)) await send(page, "DELETE", "networth", { id: netWorthID });
+    await send(page, "DELETE", "networth/category", { id: netWorthCatID });
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: cover.width, height: cover.height }, isMobile: true, hasTouch: true });
+
+    test("the Add dialog's Loan opens the set-up, for a new liability", async ({ page }) => {
+      await page.goto("/settings/accounts");
+      await page.getByRole("button", { name: "Add Account" }).tap();
+      const add = page.getByRole("dialog", { name: "Add account" });
+      await add.getByRole("textbox", { name: "Name" }).fill("Phone Car Loan");
+      await add.getByRole("button", { name: /^Loan/ }).tap();
+      const dialog = page.getByRole("dialog", { name: "Set up a loan" });
+      await expect(add).toHaveCount(0);
+      await dialog.getByRole("combobox", { name: "On Net Worth already?" }).tap();
+      await page.getByRole("option", { name: "No, add it" }).tap();
+      await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Phone Car Loan");
+      await fillTerms(page, dialog, { kind: /^Car/, owed: "12000", rate: "7", payment: "400" });
+      await dialog.getByRole("group", { name: "Next payment" }).getByRole("spinbutton").first().tap();
+      await page.keyboard.type("01052023");
+      const created = waitForApi(page, "POST", "networth/loan");
+      await dialog.getByRole("button", { name: "Save" }).tap();
+      const { netWorthCatID } = await (await created).json();
+      await expect(dialog).toHaveCount(0);
+      await expect(loanRow(page, netWorthCatID)).toContainText("Phone Car Loan");
+      await expect(loanRow(page, netWorthCatID)).toContainText("Loan · 7%");
+
+      // Its card opens the loan's dialog, not the account's
+      await loanRow(page, netWorthCatID).tap();
+      await page.getByRole("dialog", { name: "Edit Phone Car Loan" }).getByRole("button", { name: "Cancel" }).tap();
+      await undoRedo(page, "Undo", "DELETE", "networth/loan");
+      await expect(loanRow(page, netWorthCatID)).toHaveCount(0);
+      expect((await getJson(page, "networth/category")).some((item) => item.netWorthCatID === netWorthCatID)).toBe(false);
+    });
   });
 });
