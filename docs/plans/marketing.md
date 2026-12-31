@@ -1,14 +1,15 @@
 # Telling people about Open Envelopes
 
-**Status: plan (21 Dec 2026), at stage 1, the family beta. Since then: the repository is public with a description and topics (23 Dec), the prebuilt images stay public while MUI reviews them, the CSV import is on prod, the site's sitemap, titles and Search Console are done, and the beta's questions are written. The rest below is as decided that day. The six questions are answered; the decisions are at the end. Prices, ad offers and most rules were checked at the source on 21 Dec 2026; what couldn't be is marked "not confirmed". It builds on what is decided in [monetization.md](monetization.md) (the promise, prices, votes, hosting) and [website.md](website.md) (the name, the site, the news list) and doesn't repeat it.**
+**Status: plan (21 Dec 2026), at stage 1, the family beta. Since then: the repository is public with a description and topics (23 Dec), the prebuilt images stay public while MUI reviews them, the CSV import is on prod, the site's sitemap, titles and Search Console are done, and the beta's questions are written. Changed on 31 Dec 2026: self-hosting is announced when the hosted beta opens to the public, not before it (stages 3 to 5). The rest below is as decided on 21 Dec. The six questions are answered; the decisions are at the end. Prices, ad offers and most rules were checked at the source on 21 Dec 2026; what couldn't be is marked "not confirmed". It builds on what is decided in [monetization.md](monetization.md) (the promise, prices, votes, hosting) and [website.md](website.md) (the name, the site, the news list) and doesn't repeat it.**
 
 ## In short
 
-1. **Self-hosters first, ordinary households later.** Self-hosters can use
-   the app as soon as it's public. Everyone else needs the hosted plan, so
-   until that opens the site only collects their email addresses.
-2. **Beta, then a quiet public release, then one launch.** A launch gets
-   one good chance per community, so spend it after strangers have
+1. **One opening for both.** Self-hosting is open already, without having
+   been announced. It's announced when the hosted beta opens to the public,
+   so everyone who hears about the app can use it: hosted, or free on their
+   own computer.
+2. **Family beta, then the opening, then one community at a time.** Each
+   community gives one good chance, so spend it after strangers have
    installed the app without help.
 3. **Lead with payday, not with the feature list.** "You're paid, press
    Got Paid, every envelope fills" is the thing to show.
@@ -19,16 +20,16 @@
    hosted plan to buy, then start as one capped $600 CAD test.
 6. **Until then the spending is time:** about two hours a week, more over
    the 2026 holidays and in launch week.
-7. **A store listing comes with hosting,** not with the self-hosted launch
+7. **A store listing comes with hosting.** Self-hosters don't need one
    ("App stores" below).
 
 ## Who it's for
 
 | | Who | What they want | When |
 | --- | --- | --- | --- |
-| **1** | Self-hosters who budget for a household: already run Docker, dislike paying a subscription to see their own money | Their data at home, an install that doesn't break, something their partner will also use | At the public release |
-| **2** | Canadian households who budget by envelope, or left YNAB over its price | Simple, shared, a fair price, data in Canada | When hosting opens; the news list until then |
-| **3** | People who want an AI agent to work with their budget (MCP, Claude Code, a local model) | Real tools with approval, not a chatbot on top | At the launch, as a second story to the same crowd |
+| **1** | Self-hosters who budget for a household: already run Docker, dislike paying a subscription to see their own money | Their data at home, an install that doesn't break, something their partner will also use | Now; announced at the opening |
+| **2** | Canadian households who budget by envelope, or left YNAB over its price | Simple, shared, a fair price, data in Canada | At the opening; the news list until then |
+| **3** | People who want an AI agent to work with their budget (MCP, Claude Code, a local model) | Real tools with approval, not a chatbot on top | After the opening, as a second story to the self-hosters |
 
 Not for: people who want every bank transaction to appear by itself. Say
 so, and they won't be disappointed.
@@ -86,6 +87,8 @@ Two things follow:
 
 ## Before anyone is invited: what would sink a launch
 
+"Launch" in the last column is the opening (stage 3).
+
 | What a stranger hits | What to do | Blocks |
 | -------------------- | ---------- | ------ |
 | **The one-command install needs public images,** which wait for MUI's answer | Hold the launch until `docker run ...` works for a stranger. If MUI says no, decide then: build from source only, or go back to MUI's free packages | Launch |
@@ -120,7 +123,7 @@ one is too close to use.
 **Gate:** 3 households still entering purchases after 4 weeks, and one
 self-hosted install done without help.
 
-### 2. Public, quietly (February or March)
+### 2. Public, quietly (since 23 December 2026)
 
 - The secrets and personal-data scan, then the repository goes public with
   a description, topics (`self-hosted`, `budgeting`, `envelope-budgeting`,
@@ -135,14 +138,33 @@ self-hosted install done without help.
 **Gate:** public images allowed, 5 installs by strangers or acquaintances
 that needed no fix from you, nothing serious open in `KNOWN_ISSUES.md`.
 
-### 3. The self-hosted launch (April or May)
+### 3. The opening: the hosted beta and self-hosting together
+
+- **The hosted beta opens to the public,** in small batches, the news list
+  first if there is one by then. What it needs before anyone pays is in
+  [monetization.md](monetization.md) ("Phase 3").
+- **Self-hosting is announced in the same post:** you can also run it
+  yourself, for free.
+- **The first post goes in Aspire Budgeting's subreddit.** The app started
+  from that spreadsheet. Say so, say what the sheet still
+  does better, and link the [public demo](../ops/public-demo.md). Aspire's
+  [community page](https://aspirebudget.com/community) asks people who share
+  a tool to say that they made it, what it costs and what access it needs.
+  Read the subreddit's own rules on the day.
+- It's also when to try Canadian personal-finance writers and the "best
+  budgeting apps in Canada" lists, for group 2.
+
+**Gate for the next stage:** the first households from outside the family
+have signed up and can use it, and questions you can keep up with.
+
+### 4. The other communities (after the opening)
 
 One place at a time, a week or more apart, so each one's feedback improves
 the next. Stay at the keyboard for the first few hours and answer everyone.
 
 | Order | Where | What to know |
 | ----- | ----- | ------------ |
-| 1 | **r/selfhosted** | Not confirmed (Reddit couldn't be opened); two outside sources agree that a project must be 3 months old, counted from its first public presence, or go in the New Project Megathread. One of them says an AI disclosure is required; the other lists no such rule. Our repository dates from October 2023 but is still private, so **the 3 months may start when it goes public**; going public in February would then mean May. Read the rules on the day |
+| 1 | **r/selfhosted** | As soon as it's allowed: a project must have been public for 3 months (Kristian, 31 Dec 2026). Counted from 23 December, when the repository went public, that is about 23 March 2027. Outside sources disagree on whether it must say how AI was used; say it anyway. Read the rules on the day |
 | 2 | **Selfh.st** and other self-hosting newsletters and podcasts | A short, personal note. They look for new releases |
 | 3 | **Show HN** | The title starts with "Show HN"; something people can try, not a landing page or a fundraiser. Link to GitHub. The angle: an assistant that can only change your money with your approval, and undo |
 | 4 | **awesome-selfhosted** | Takes projects whose first *release* is more than 4 months old, so the tag in stage 2 starts this clock. Text written by an AI gets you banned, and its guide tells agents not to draft entries: write and submit this one yourself |
@@ -157,30 +179,25 @@ questions as a person; don't post the app unless their rules allow it.
 ban it. What to put in, in your order and words: why you built it and how
 long you've used it, what payday looks like, the clip, what it doesn't do
 (no bank sync, the watermark, dollars only), how AI was used, the licence
-and the promise, one question you want answered. Leave the price out; the
-README covers it.
+and the promise, one question you want answered. Leave the price out where
+the place doesn't ask for it; the README covers it.
 
 **Gate for the next stage:** installs still being updated a month later,
 and questions you can keep up with.
 
-### 4. Supporters, then hosting (after the launch)
+### 5. Supporters
 
-- **The supporter licence** comes a few weeks after the launch, not in it:
+- **The supporter licence** comes a few weeks after the opening, not in it:
   first something free, then a way to say thanks. Announce it in release
   notes and to the news list.
 - **Each quarterly voting round is news:** open a round, publish the tally,
   ship the winner, thank the voters. That's four honest reasons a year to
   write to people.
-- **Hosting opens to the news list first,** in small batches, then to
-  everyone. It's the first thing to offer group 2, so this is when to try
-  Canadian personal-finance writers and the "best budgeting apps in Canada"
-  lists. If it opens in 2027, have it open before the end of December, for
-  the New Year.
 
 ## App stores
 
-A listing fits group 2, so it comes with hosting. It doesn't hold up the
-self-hosted launch, where people install the web app from their own address.
+A listing fits group 2, so it comes with hosting. Self-hosters don't
+need it: they install the web app from their own address.
 
 | What | What it changes |
 | ---- | --------------- |
@@ -300,7 +317,7 @@ About two hours a week. If there's less, drop the monthly page first:
 The app sends nothing home, and that stays. So we count only what is
 visible from outside:
 
-| What | Where | A good first year (a guess, to correct after stage 3) |
+| What | Where | A good first year (a guess, to correct after stage 4) |
 | ---- | ----- | ---- |
 | Strangers who use it | Issues, email, discussions (image downloads only roughly: every update counts too) | 50 households we've heard from |
 | Interest | GitHub stars | 500 |
@@ -337,8 +354,9 @@ December 2026, so the bigger pieces go there.
 
 ## Decisions (21 Dec 2026)
 
-1. **Self-hosters first.** Households, and any store listing, come when
-   hosting opens.
+1. **Self-hosters and households together** (changed 31 Dec 2026; it was
+   self-hosters first). Self-hosting is announced when the hosted beta opens
+   to the public. Any store listing comes when hosting opens.
 2. **Launch with the watermark,** said plainly. Kristian may get their own
    MUI key, but it isn't packaged for self-hosters.
 3. **The name on it:** Kristian Marshall, the full name, with "I built
