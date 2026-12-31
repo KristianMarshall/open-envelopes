@@ -17,15 +17,15 @@ async function fakeGettingStartedUser(page, flags = {}) {
     patches: [],
   };
   await page.route("**/api/user", async (route) => {
-    const response = await route.fetch();
-    let row;
+    let response, row;
     try {
+      response = await route.fetch();
       [row] = await response.json();
     } catch (error) {
       // The page reloaded (into the sample budget or out of it), or the test
       // ended, while the answer came, and Playwright let go of it: nothing
       // waits for it now
-      if (/disposed/.test(error.message)) return;
+      if (/disposed|Test ended/.test(error.message)) return;
       throw error;
     }
     return route.fulfill({ response, json: [{ ...row, ...state.flags }] });

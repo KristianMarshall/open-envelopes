@@ -243,14 +243,21 @@ const errorQuery = (name, database) => `
       FROM \`${database}\`.appError WHERE errorDate > CURDATE() - INTERVAL ${USAGE_DAYS} DAY
       GROUP BY kind, page, type, place, version ORDER BY MAX(lastErrorAt) DESC;`;
 
+/** The app's limits a household ran into lately, a JSON row per limit, the most often first */
+const limitQuery = (name, database) => `
+    SELECT JSON_OBJECT('name', '${name}', 'reached', reached, 'times', SUM(times),
+      'thisWeek', SUM(IF(hitDate > CURDATE() - INTERVAL 7 DAY, times, 0)), 'last', UNIX_TIMESTAMP(MAX(lastHitAt)))
+      FROM \`${database}\`.limitHit WHERE hitDate > CURDATE() - INTERVAL ${USAGE_DAYS} DAY
+      GROUP BY reached ORDER BY SUM(times) DESC;`;
+
 /**
  * How the households use the app, by name: { people, activeThisWeek, lastVisit
  * (in seconds, null for never), days: [{ date, visits, people }], pages:
  * [{ page, visits, people }], assistant: { thisMonth, lastMonth } }, each month
  * { cost, tokens, unpriced: [model] }, errors: [{ kind, on, type, place,
- * version, times, thisWeek, last }] }. One whose version doesn't count yet is
- * left out, and so are the assistant and the errors where only those aren't
- * counted yet.
+ * version, times, thisWeek, last }], limits: [{ reached, times, thisWeek,
+ * last }] }. One whose version doesn't count yet is left out, and so are the
+ * assistant, the errors and the limits where only those aren't counted yet.
  */
 export async function readUsage(settings) {
   const stacks = await portainer(settings, "GET", "/stacks");
@@ -261,36 +268,42 @@ export async function readUsage(settings) {
   const tables = await sql(
     settings,
     databaseStack,
-    "SELECT CONCAT(table_schema, '.', table_name) FROM information_schema.tables WHERE table_name IN ('pageVisit', 'assistantUsage', 'appError');",
+    "SELECT CONCAT(table_schema, '.', table_name) FROM information_schema.tables WHERE table_name IN ('pageVisit', 'assistantUsage', 'appError', 'limitHit');",
   );
   const counting = new Set(tables.split(/\s+/));
   const having = (table) => households.filter(([, database]) => counting.has(`${database}.${table}`));
   const visits = having("pageVisit");
   const assistants = having("assistantUsage");
   const errors = having("appError");
+  const limits = having("limitHit");
   if (!visits.length) return {};
-  // A household's own row comes before its days, pages, models and errors
+  // A household's own row comes before its days, pages, models, errors and limits
   const queries = [
     ...visits.map((each) => usageQuery(...each)),
     ...assistants.map((each) => assistantQuery(...each)),
     ...errors.map((each) => errorQuery(...each)),
+    ...limits.map((each) => limitQuery(...each)),
   ];
 
   const usage = {};
   const months = Object.fromEntries(assistants.map(([name]) => [name, { thisMonth: [], lastMonth: [] }]));
   const broken = Object.fromEntries(errors.map(([name]) => [name, []]));
+  const reached = Object.fromEntries(limits.map(([name]) => [name, []]));
+  // MariaDB writes these numbers as text
+  const counted = (row) => ({ ...row, times: +row.times, thisWeek: +row.thisWeek, last: +row.last });
   for (const line of (await sql(settings, databaseStack, queries.join(""))).split(/\r?\n/)) {
     const { name, ...row } = JSON.parse(line);
     if (row.date) usage[name].days.push(row);
     else if (row.page) usage[name].pages.push(row);
     else if (row.model) months[name][row.month].push(row);
-    // MariaDB writes these numbers as text
-    else if (row.kind) broken[name].push({ ...row, times: +row.times, thisWeek: +row.thisWeek, last: +row.last });
+    else if (row.kind) broken[name].push(counted(row));
+    else if (row.reached) reached[name].push(counted(row));
     else usage[name] = { ...row, days: [], pages: [] };
   }
   for (const [name, { thisMonth, lastMonth }] of Object.entries(months))
     usage[name].assistant = { thisMonth: monthTotal(thisMonth), lastMonth: monthTotal(lastMonth) };
   for (const [name, rows] of Object.entries(broken)) usage[name].errors = rows;
+  for (const [name, rows] of Object.entries(reached)) usage[name].limits = rows;
   return usage;
 }
 

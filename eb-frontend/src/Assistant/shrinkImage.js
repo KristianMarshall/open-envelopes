@@ -10,6 +10,7 @@
 // would hold more than MAX_SLICES files before anything is uploaded.
 // `planShrink` and `planSlices` hold the decisions and are unit-tested.
 import imageCompression from "browser-image-compression";
+import { LIMITS, limitError } from "../utils/limits";
 
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -29,10 +30,10 @@ const MAX_EXTRA_SCALE = 1.25;
  */
 export const planShrink = ({ type, size }) => {
   if (!IMAGE_TYPES.includes(type)) {
-    throw new Error("Only JPEG, PNG, WebP and GIF images can be attached.");
+    throw limitError("Only JPEG, PNG, WebP and GIF images can be attached.", LIMITS.picture);
   }
   if (type === "image/gif") {
-    if (size > MAX_UPLOAD_BYTES) throw new Error("That image is larger than 2 MB.");
+    if (size > MAX_UPLOAD_BYTES) throw limitError("That image is larger than 2 MB.", LIMITS.fileTooBig);
     return { skip: true };
   }
   return { skip: false };
@@ -105,7 +106,7 @@ const cutSlice = async (file, bitmap, { scale, slices }, number) => {
     .drawImage(bitmap, x / scale, y / scale, width / scale, height / scale, 0, 0, width, height);
   let blob = await canvasBlob(canvas, file.type, 0.85);
   if (blob.size > MAX_UPLOAD_BYTES) blob = await canvasBlob(canvas, "image/jpeg", 0.9);
-  if (blob.size > MAX_UPLOAD_BYTES) throw new Error("A slice of that image is larger than 2 MB.");
+  if (blob.size > MAX_UPLOAD_BYTES) throw limitError("A slice of that image is larger than 2 MB.", LIMITS.fileTooBig);
   return new File([blob], sliceName(file, blob, number, slices.length), { type: blob.type });
 };
 
@@ -129,8 +130,9 @@ export const shrinkImages = async (files) => {
     }
     const count = plans.reduce((sum, { plan }) => sum + (plan ? plan.slices.length : 1), 0);
     if (count > MAX_SLICES) {
-      throw new Error(
+      throw limitError(
         `These images make ${count} slices; at most ${MAX_SLICES} fit in one message. Send fewer at a time.`,
+        LIMITS.tooManyFiles,
       );
     }
     const result = [];

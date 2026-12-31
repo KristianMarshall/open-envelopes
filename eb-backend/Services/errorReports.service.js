@@ -3,7 +3,7 @@
 // replies. Only where USAGE_ANALYTICS is set, and never an error's message,
 // which can hold what is in the budget.
 const path = require("path");
-const { appErrorTable, pageVisitTable } = require("../db/queries");
+const { appErrorTable, limitHitTable, pageVisitTable } = require("../db/queries");
 
 const ROOT = path.join(__dirname, "..") + path.sep;
 const DAY = 24 * 60 * 60 * 1000;
@@ -37,13 +37,15 @@ function reportError(kind, page, error, req) {
     .catch((failure) => console.error("Counting an error failed:", failure));
 }
 
-/** Deletes the errors and page visits older than the Privacy page says, now and every day */
+/** Deletes the errors, limits and page visits older than the Privacy page says, now and every day */
 function forgetDaily() {
   if (!process.env.USAGE_ANALYTICS) return;
   const forget = () =>
-    Promise.all([appErrorTable.forgetOldErrors(), pageVisitTable.forgetOldVisits()]).catch((error) =>
-      console.error("Forgetting old errors and visits failed:", error),
-    );
+    Promise.all([
+      appErrorTable.forgetOldErrors(),
+      limitHitTable.forgetOldLimits(),
+      pageVisitTable.forgetOldVisits(),
+    ]).catch((error) => console.error("Forgetting old errors, limits and visits failed:", error));
   forget();
   setInterval(forget, DAY).unref();
 }
