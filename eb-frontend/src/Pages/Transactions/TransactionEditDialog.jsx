@@ -97,7 +97,7 @@ function AccountField({ label, options, value, onChange, error }) {
  * that have them, new vendors from "Add".
  *
  * - `row`: the transaction to edit, or null for a new one
- * - `initialCategoryID`: the envelope a new one starts with
+ * - `initialValues`: what a new one starts with, any of a transaction's columns
  * - `lookups`: the Transactions loader's data (accounts, categories, vendors, ...)
  * - `transactions`: every transaction, for what a new one starts with: the last
  *   account, and the envelope a vendor's purchases usually come out of
@@ -108,7 +108,7 @@ function AccountField({ label, options, value, onChange, error }) {
  */
 export default function TransactionEditDialog({
   row,
-  initialCategoryID = null,
+  initialValues,
   lookups,
   transactions,
   apiRef,
@@ -122,31 +122,30 @@ export default function TransactionEditDialog({
   const { categories, categoryGroupMap, accounts, vendors } = lookups;
   const { categoryBalances } = useRouteLoaderData("sidebar");
   const isNew = row === null;
+  const start = row ?? initialValues ?? {};
   const accountOptions = accounts.filter(
     (account) =>
       account.endTransactionID === null || account.accountID === row?.accountID,
   );
-  const [kind, setKind] = useState(() => kindOf(row));
+  const [kind, setKind] = useState(() => kindOf(start));
   const isBetween = kind === BETWEEN;
   const [date, setDate] = useState(() =>
-    isNew ? DateTime.now() : toDateTime(row.transactionDate),
+    start.transactionDate ? toDateTime(start.transactionDate) : DateTime.now(),
   );
   const [amount, setAmount] = useState(() =>
-    isNew || row.transactionAmt == null
-      ? ""
-      : String(Math.abs(row.transactionAmt)),
+    start.transactionAmt == null ? "" : String(Math.abs(start.transactionAmt)),
   );
   // The envelope picked by hand; until then a new transaction has a suggested one
   const [pickedCategoryID, setPickedCategoryID] = useState(
-    row?.categoryID ?? initialCategoryID,
+    start.categoryID ?? null,
   );
-  const [accountID, setAccountID] = useState(() =>
-    isNew ? lastAccount(transactions, accountOptions) : row.accountID,
+  const [accountID, setAccountID] = useState(
+    () => start.accountID ?? lastAccount(transactions, accountOptions),
   );
   const [toAccountID, setToAccountID] = useState(null);
-  const [vendorID, setVendorID] = useState(row?.vendorID ?? null);
-  const [memo, setMemo] = useState(row?.transactionMemo ?? "");
-  const [pending, setPending] = useState(row?.transactionPending === 1);
+  const [vendorID, setVendorID] = useState(start.vendorID ?? null);
+  const [memo, setMemo] = useState(start.transactionMemo ?? "");
+  const [pending, setPending] = useState(start.transactionPending === 1);
   // Vendors created from the "Add" option, until the loader brings them
   const [addedVendors, setAddedVendors] = useState([]);
   const [showErrors, setShowErrors] = useState(false);
@@ -202,6 +201,8 @@ export default function TransactionEditDialog({
           ? "Pick a different account"
           : "Pick an account",
   };
+  const isAhead =
+    !isBetween && date?.isValid && date > DateTime.now().endOf("day");
   const hasErrors = Object.values(errors).some(Boolean);
 
   const handleAmountChange = (text) => {
@@ -239,8 +240,8 @@ export default function TransactionEditDialog({
       return false;
     }
     // A memo left as it was keeps its null or its text exactly
-    const memoChanged = memo !== (row?.transactionMemo ?? "");
-    const newMemo = memoChanged ? memo.trim() || null : row?.transactionMemo;
+    const memoChanged = memo !== (start.transactionMemo ?? "");
+    const newMemo = memoChanged ? memo.trim() || null : start.transactionMemo;
     const values = {
       transactionDate: date,
       transactionAmt: signedAmount(kind, amountValue),
@@ -428,7 +429,10 @@ export default function TransactionEditDialog({
           textField: {
             fullWidth: true,
             error: showErrors && Boolean(errors.date),
-            helperText: showErrors ? errors.date : undefined,
+            helperText:
+              (showErrors && errors.date) ||
+              (isAhead &&
+                "Counted in the envelope from now, not from that day"),
           },
         }}
       />

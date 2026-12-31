@@ -31,6 +31,7 @@ export function matchRows(rows, account, budget) {
   const duplicates = findDuplicates(
     rows,
     transactions.filter(({ accountID }) => accountID === account.accountID),
+    budget.vendors,
   );
   const suggestions = suggestEnvelopes(rows, { ...budget, transactions });
   return rows.map((row, index) => ({
@@ -105,12 +106,16 @@ export function reviewImport(
     ({ accountID }) => accountID === account.accountID,
   );
   // The balance shown in the app is without pending transactions, as the
-  // bank's is. One that the file has isn't pending any more.
+  // bank's is. One that the file has isn't pending any more, and takes the
+  // file's amount.
   const settled = own.filter(({ transactionPending }) => !transactionPending);
   const posted = rows
     .filter((row) => row.duplicate?.transaction.transactionPending)
     .filter((row) => !row.included)
-    .map((row) => row.duplicate.transaction);
+    .map(({ duplicate, amount: transactionAmt }) => ({
+      transactionID: duplicate.transaction.transactionID,
+      transactionAmt,
+    }));
   const total = (list) => sum(list.map((one) => one.transactionAmt));
   const current = total(settled);
   const file = fileBalance(matched);
@@ -159,7 +164,7 @@ export function reviewImport(
     balanceDate,
     asksBalance: needsBalance && !file,
     newBalance,
-    postedIDs: posted.map(({ transactionID }) => transactionID),
+    posted,
     current,
     after,
     // How far the result is from the bank's own balance; null when the file
@@ -176,7 +181,7 @@ export function reviewImport(
 export const importBody = (review, accountID, file) => ({
   accountID,
   balance: review.newBalance,
-  postedIDs: review.postedIDs,
+  posted: review.posted,
   file,
   rows: review.added.map((row) => ({
     transactionDate: row.date,

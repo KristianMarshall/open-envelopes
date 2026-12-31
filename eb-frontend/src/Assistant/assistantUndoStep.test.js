@@ -72,8 +72,8 @@ test("an account's step uses the rows of Settings > Accounts and leaves the work
 });
 
 test("an import is the Transactions page's own import step", () => {
-  const body = { accountID: 1, postedIDs: [] };
-  const result = { transactions: [], transferIDs: [], postedIDs: [] };
+  const body = { accountID: 1, posted: [] };
+  const result = { transactions: [], transferIDs: [], posted: [] };
   expect(stepFromChange({ table: "transaction", kind: "import", body, result })).toEqual({
     resource: "transaction",
     kind: "import",

@@ -36,7 +36,7 @@ An envelope has a budget and how often it comes up, so a yearly bill is already 
 
 Aspire has these too, and [status.md](../status.md) or an open pull request covers them here:
 
-- **Recurring bills:** suggested transactions ([plan](suggested-transactions.md), [PR 368](https://github.com/KristianMarshall/open-envelopes/pull/368)).
+- **Recurring bills:** suggested transactions, since 2.58.0 ([doc](../features/suggested-transactions.md)).
 - **Checking an account against the bank:** [PR 416](https://github.com/KristianMarshall/open-envelopes/pull/416).
 - **Loans, card debt and paying it down:** [PR 417](https://github.com/KristianMarshall/open-envelopes/pull/417).
 - **Moving from YNAB:** the CSV import's second version ([doc](../features/csv-import.md)).

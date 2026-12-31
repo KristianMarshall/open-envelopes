@@ -17,6 +17,7 @@ import SettingsColumns, { SettingsBlock } from "./SettingsColumns";
 import ColoursSection from "./ColoursSection";
 import GettingStartedSection from "./GettingStartedSection";
 import SampleBudgetSection from "./SampleBudgetSection";
+import SuggestionsSection from "./SuggestionsSection";
 
 export function DisplaySettings() {
   const { density, setDensity } = use(StateContext);
@@ -74,6 +75,7 @@ export function DisplaySettings() {
           <ColoursSection />
       </SettingsBlock>
       <SettingsBlock column="right">
+          <SuggestionsSection />
           <UpdatesSection />
           <SavedLayoutsSection />
       </SettingsBlock>

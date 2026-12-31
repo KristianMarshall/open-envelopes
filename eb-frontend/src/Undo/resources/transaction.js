@@ -144,7 +144,7 @@ defineUndoResource("transaction", {
             transactionIDs: result.transactions.map((row) => row.transactionID),
             transferIDs: result.transferIDs,
             startTransactionID: result.startTransactionID,
-            postedIDs: result.postedIDs,
+            posted: result.posted,
           },
         });
         hideRemovedRows("transaction", result.transactions);
@@ -171,7 +171,10 @@ defineUndoResource("transaction", {
       // tells this tab about them too, which would drop the step. A starting
       // balance it added is worked out from all of the account's transactions
       holds: ({ body, result }) => [
-        ...result.postedIDs.map((id) => ({ table: "transaction", id })),
+        ...result.posted.map(({ transactionID }) => ({
+          table: "transaction",
+          id: transactionID,
+        })),
         ...(result.startTransactionID
           ? [{ table: "account", id: body.accountID }]
           : []),

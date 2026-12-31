@@ -59,6 +59,7 @@ describe("findDuplicates", () => {
         row("2026-12-10", -6),
       ],
       [saved("2026-12-10", -5, "typed"), saved("2026-12-12", -9, "gas")],
+      vendors,
     );
     expect(a.sure).toBe(true);
     expect(b.sure).toBe(false);
@@ -69,6 +70,7 @@ describe("findDuplicates", () => {
     const matches = findDuplicates(
       [row("2026-12-10", -5, "COFFEE 1"), row("2026-12-10", -5, "COFFEE 2")],
       [saved("2026-12-10", -5, "COFFEE 1")],
+      vendors,
     );
     expect(matches.map(Boolean)).toEqual([true, false]);
   });
@@ -78,8 +80,38 @@ describe("findDuplicates", () => {
       findDuplicates(
         [row("2026-12-11", -5, "COFFEE 22")],
         [saved("2026-12-10", -5, "COFFEE 1")],
+        vendors,
       ),
     ).toEqual([null]);
+  });
+
+  it("asks about a pending bill whose amount changed", () => {
+    const bank = row("2026-12-11", -82.15, "HYDRO ONE 1234");
+    const ask = (transaction) =>
+      findDuplicates(
+        [bank],
+        [transaction],
+        [{ vendorID: 7, vendorName: "Hydro One" }],
+      )[0];
+    const byVendor = saved("2026-12-08", -80, null, {
+      vendorID: 7,
+      transactionPending: 1,
+    });
+    expect(ask(byVendor)).toEqual({ sure: false, transaction: byVendor });
+    // Added from a suggestion, with last month's description
+    const byMemo = {
+      ...byVendor,
+      vendorID: null,
+      transactionMemo: "Hydro One 99",
+    };
+    expect(ask(byMemo)).toBeTruthy();
+    expect(ask({ ...byMemo, transactionAmt: -82.15 })).toBeTruthy();
+
+    expect(ask({ ...byVendor, transactionPending: 0 })).toBeNull();
+    expect(ask({ ...byVendor, transactionDate: "2026-12-01" })).toBeNull();
+    expect(ask({ ...byVendor, transactionAmt: -20 })).toBeNull();
+    expect(ask({ ...byVendor, transactionAmt: 80 })).toBeNull();
+    expect(ask({ ...byVendor, vendorID: 5 })).toBeNull();
   });
 });
 
@@ -288,11 +320,29 @@ describe("reviewImport", () => {
     const other = saved("2026-12-06", -7, "", { transactionPending: 1 });
     const rows = [row("2026-12-05", -30, "GROCERIES", { balance: 970 })];
     expect(review(rows, [other, pending, start])).toMatchObject({
-      postedIDs: [pending.transactionID],
+      posted: [{ transactionID: pending.transactionID, transactionAmt: -30 }],
       current: 1000,
       after: 970,
       offBy: 0,
     });
+  });
+
+  it("gives a pending bill the file's amount", () => {
+    const pending = saved("2026-12-04", -30, null, {
+      vendorID: 5,
+      transactionPending: 1,
+    });
+    const rows = [
+      row("2026-12-05", -33.5, "CORNER COFFEE", { balance: 966.5 }),
+    ];
+    const result = review(rows, [pending, start]);
+    expect(result).toMatchObject({
+      added: [],
+      posted: [{ transactionID: pending.transactionID, transactionAmt: -33.5 }],
+      after: 966.5,
+      offBy: 0,
+    });
+    expect(result.maybes).toHaveLength(1);
   });
 
   it("sends the rows to add with their envelopes", () => {
@@ -300,7 +350,7 @@ describe("reviewImport", () => {
     expect(importBody(result, 1, { shape: "s", choices: {} })).toEqual({
       accountID: 1,
       balance: null,
-      postedIDs: [],
+      posted: [],
       file: { shape: "s", choices: {} },
       rows: [
         {
