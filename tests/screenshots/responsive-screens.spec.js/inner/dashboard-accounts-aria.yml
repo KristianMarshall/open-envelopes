@@ -3,9 +3,21 @@
     - heading "Accounts" [level=5]
     - button "Pending"
     - button "Collapse accounts" [expanded]
-  - listitem: Chequing $10,990.64
-  - listitem: Savings $10,500.00
-  - listitem: Cash $51.32
+  - listitem:
+    - button "Chequing Checked 3 days ago $10,990.64":
+      - text: Chequing
+      - paragraph: Checked 3 days ago
+      - paragraph: $10,990.64
+  - listitem:
+    - button "Savings Checked 6 weeks ago $10,500.00":
+      - text: Savings
+      - paragraph: Checked 6 weeks ago
+      - paragraph: $10,500.00
+  - listitem:
+    - button "Cash Not checked yet $51.32":
+      - text: Cash
+      - paragraph: Not checked yet
+      - paragraph: $51.32
   - listitem:
     - text: Investments
     - paragraph: $8,942.91

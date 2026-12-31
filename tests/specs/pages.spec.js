@@ -2226,7 +2226,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
       await filled.getByRole("button", { name: "Next" }).click();
       const last = stop(page, "That's the tour!");
-      await expect(last).toContainText("12 of 13");
+      await expect(last).toContainText("13 of 13");
       await expect(last).toContainText("Leave (at the top)");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
       await last.getByRole("button", { name: "I'm done" }).click();
