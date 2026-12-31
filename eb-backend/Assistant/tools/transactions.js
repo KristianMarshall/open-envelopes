@@ -36,7 +36,8 @@ const toBody = (args) => ({
   categoryID: args.categoryID,
   vendorID: args.vendorID,
   transactionMemo: args.memo,
-  transactionPending: args.pending,
+  // 1 or 0, as the pages' rows have it: the change reaches open tables as sent
+  transactionPending: args.pending === undefined ? undefined : Number(args.pending),
 });
 
 module.exports = [
@@ -177,8 +178,8 @@ module.exports = [
       "often posts a few days later, so leave it out when it looks like the same " +
       "one, and ask the user when unsure), each with the line's position " +
       "(row, from 0) and the transaction it matches. When that one is " +
-      "pending, the bank has it now: send its transactionID in " +
-      "import_transactions' postedIDs.",
+      "pending, the bank has it now: send its transactionID and the bank's " +
+      "amount in import_transactions' posted.",
     input: z.object({
       accountID: rowID("accountID"),
       transactions: z
@@ -227,11 +228,12 @@ module.exports = [
       "Each line has date, amount, categoryID (the envelope, from " +
       "list_envelopes) and optionally vendorName (matched to an existing " +
       "vendor ignoring case, otherwise a new vendor is created) and memo. " +
-      "Income goes in 'Available to Budget' (ID 1). postedIDs are pending " +
-      "transactions the statement has: they stop being pending. Lines from " +
+      "Income goes in 'Available to Budget' (ID 1). posted are pending " +
+      "transactions the statement has, with the statement's amount: they take " +
+      "it and stop being pending. Lines from " +
       "before the day the account's starting balance was entered don't change " +
       "its balance today, nor the envelopes'. Returns transactionIDs, " +
-      "newVendors and the postedIDs that changed.",
+      "newVendors and postedIDs, the pending ones that changed.",
     input: z.object({
       summary,
       accountID: rowID("accountID"),
@@ -248,10 +250,15 @@ module.exports = [
         )
         .min(1)
         .max(MAX_ROWS),
-      postedIDs: z.array(rowID("postedIDs")).max(MAX_ROWS).optional(),
+      posted: z
+        .array(
+          z.object({ transactionID: rowID("transactionID"), amount: z.number() })
+        )
+        .max(MAX_ROWS)
+        .optional(),
     }),
     readOnly: false,
-    run: async ({ accountID, transactions, postedIDs = [] }, ctx) => {
+    run: async ({ accountID, transactions, posted = [] }, ctx) => {
       const matches = await transactionImport.matchExisting(accountID, transactions);
       const doubles = transactions.filter(
         (row, index) => matches[index]?.sameDay && !row.notDuplicate
@@ -263,7 +270,13 @@ module.exports = [
             .map((row) => `${row.amount} on ${row.date}`)
             .join(", ")}. Leave these out, or mark them notDuplicate.`
         );
-      const body = { accountID, postedIDs };
+      const body = {
+        accountID,
+        posted: posted.map(({ transactionID, amount }) => ({
+          transactionID,
+          transactionAmt: amount,
+        })),
+      };
       const result = await transactionImport.importTransactions(
         transactionImport.importFromBody({
           ...body,
@@ -277,7 +290,7 @@ module.exports = [
       return {
         transactionIDs: result.transactions.map((row) => row.transactionID),
         newVendors: result.newVendors,
-        postedIDs: result.postedIDs,
+        postedIDs: result.posted.map((row) => row.transactionID),
         // The Transactions page's own import step (its undo takes back the
         // transfers and the pending marks too), so not through `recorded`
         change: { table: "transaction", kind: "import", body, result },

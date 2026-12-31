@@ -23,6 +23,7 @@
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
 //   "import a statement into <id>" -> calls import_transactions with 2 rows
+//                               ("with pending <id> at <n>": the bank has it too)
 //   "rename account <id> to <name>", "delete account <id>",
 //   "set account <id> to <n>" (its starting balance), "leave account <id> out
 //   of net worth"            -> the account tools
@@ -52,6 +53,11 @@
 //                                in one step (browser tools: the panel answers)
 //   "chart spending by envelope" -> calls open_page, then set_grid_view with a
 //                                column chart of spent per envelope, in one step
+//   "add suggested except <name>" -> calls list_suggested_transactions, then
+//                               create_transactions with the others
+//   "skip suggested <name>", "never suggest <name>" -> the list, then
+//                               skip_suggested_transactions for its date or for good
+//   "suggest <name> again"   -> the list, then restore_suggested_transactions
 //   "help me pick an envelope" -> calls ask_question (one answer), then
 //                                "You picked <answer>."
 //   "help me plan my pay"    -> calls ask_question three times, in one step
@@ -137,6 +143,12 @@ const script = (prompt, tools = []) => {
   const last = prompt[prompt.length - 1];
   if (last.role === "tool") {
     const results = last.content.filter((part) => part.type === "tool-result");
+    const list = results.find((part) => part.toolName === "list_suggested_transactions");
+    if (list?.output?.type === "json")
+      return answerSuggested(
+        lastText(prompt.filter((message) => message.role === "user")),
+        list.output.value,
+      );
     const screen = results.find((part) => part.toolName === "read_screen");
     if (screen)
       return textChunks(
@@ -233,7 +245,7 @@ const script = (prompt, tools = []) => {
         { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
       ],
     });
-  const statement = /import a statement into (\d+)/i.exec(text);
+  const statement = /import a statement into (\d+)(?: with pending (\d+) at (\S+))?/i.exec(text);
   if (statement)
     return toolChunks("import_transactions", {
       summary: "Import the statement",
@@ -241,6 +253,9 @@ const script = (prompt, tools = []) => {
       transactions: [
         { date: "2022-12-18", amount: -31.17, categoryID: 5, vendorName: "freshmart" },
         { date: "2022-12-19", amount: -8.83, categoryID: 6, memo: "Statement lunch" },
+      ],
+      posted: statement[2] && [
+        { transactionID: Number(statement[2]), amount: Number(statement[3]) },
       ],
     });
   const accountChange =
@@ -371,6 +386,8 @@ const script = (prompt, tools = []) => {
         },
       ],
     ]);
+  if (SUGGESTED.some((pattern) => pattern.test(text)))
+    return toolChunks("list_suggested_transactions");
   if (/help me pick an envelope/i.test(text))
     return [
       ...textChunks("I found the $54.20 at FreshMart.").slice(0, -1),
@@ -434,6 +451,41 @@ const script = (prompt, tools = []) => {
   if (/accounts/i.test(text)) return toolChunks("list_accounts");
   if (/vendors/i.test(text)) return toolChunks("list_vendors");
   return textChunks("I can look up your accounts or vendors.");
+};
+
+const [ADD_EXCEPT, SKIP, NEVER, AGAIN] = [
+  /add suggested except (\w+)/i,
+  /skip suggested (\w+)/i,
+  /never suggest (\w+)/i,
+  /suggest (\w+) again/i,
+];
+const SUGGESTED = [ADD_EXCEPT, SKIP, NEVER, AGAIN];
+
+// What to do with the suggested transactions the panel listed
+const answerSuggested = (text, { suggestions, skipped }) => {
+  const [except, skip, never, again] = SUGGESTED.map((pattern) => pattern.exec(text)?.[1]);
+  const named = (list, name) =>
+    list.filter((one) => one.name.toLowerCase().includes(name.toLowerCase()));
+  if (except)
+    return toolChunks("create_transactions", {
+      summary: `Add the suggested transactions except ${except}`,
+      transactions: suggestions
+        .filter((one) => !named(suggestions, except).includes(one))
+        .map((one) => one.transaction),
+    });
+  if (again)
+    return toolChunks("restore_suggested_transactions", {
+      summary: `Suggest ${again} again`,
+      suggestions: named(skipped, again).map(({ suggestionKey, date }) => ({ suggestionKey, date })),
+    });
+  return toolChunks("skip_suggested_transactions", {
+    summary: `Leave out ${skip ?? never}`,
+    suggestions: named(suggestions, skip ?? never).map(({ suggestionKey, name, transaction }) => ({
+      suggestionKey,
+      name,
+      date: never ? null : transaction.date,
+    })),
+  });
 };
 
 // The page line in short: "You're on transactions, beside the page."

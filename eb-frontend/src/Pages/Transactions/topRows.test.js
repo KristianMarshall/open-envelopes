@@ -18,6 +18,7 @@ const rows = [
 const arrange = (options) => {
   const { top, hidden, ...lines } = arrangeTopRows(options?.rows ?? rows, {
     getRowId: (row) => row.gridRowID ?? row.transactionID,
+    suggestions: [],
     addedIds: [],
     openLine: null,
     addedPage: 0,
@@ -180,6 +181,70 @@ describe("arrangeTopRows", () => {
       expect(
         arrange({ rows: withUpcoming, isSummarised: true }),
       ).toMatchObject({ hidden: [], upcoming: null });
+    });
+  });
+
+  describe("suggested transactions", () => {
+    const suggested = (gridRowID, transactionDate) => ({
+      gridRowID,
+      transactionDate,
+      transactionAmt: -80,
+      transactionPending: 0,
+      suggestion: { reason: "Every month" },
+    });
+    const suggestions = [
+      suggested("internet", "2022-12-22"),
+      suggested("late", "2022-12-18"),
+    ];
+    const upcomingRow = transaction(5, "2022-12-21", { transactionPending: 1 });
+    const gridIds = ({ top }) =>
+      top.map((row) => row.gridRowID ?? row.transactionID);
+    const arrangeRows = (options) =>
+      arrangeTopRows([...rows, upcomingRow], {
+        suggestions,
+        getRowId: (row) => row.gridRowID ?? row.transactionID,
+        addedIds: [],
+        openLine: "upcoming",
+        addedPage: 0,
+        linePage: 0,
+        pageSize: 5,
+        isSummarised: false,
+        isFiltered: false,
+        now: DateTime.fromISO("2022-12-20T09:00"),
+        ...options,
+      });
+
+    test("are among the upcoming ones by date, and not in their total", () => {
+      const open = arrangeRows();
+      expect(gridIds(open)).toEqual(["late", 5, "internet"]);
+      expect(open.upcoming).toMatchObject({
+        count: 3,
+        suggested: 2,
+        total: -10,
+        nextDate: "2022-12-21",
+      });
+    });
+
+    test("are nowhere while their line is folded, searched or summed", () => {
+      const folded = arrangeRows({ openLine: null });
+      expect(folded.top).toEqual([]);
+      expect(folded.hidden).toEqual([upcomingRow]);
+      expect(folded.upcoming.suggested).toBe(2);
+      for (const change of [{ isFiltered: true }, { isSummarised: true }])
+        expect(arrangeRows(change)).toMatchObject({
+          top: [],
+          hidden: [],
+          upcoming: null,
+        });
+    });
+
+    test("make a line of their own without upcoming ones", () => {
+      const { upcoming } = arrange({ suggestions });
+      expect(upcoming).toMatchObject({
+        count: 2,
+        suggested: 2,
+        nextDate: "2022-12-18",
+      });
     });
   });
 

@@ -17,7 +17,7 @@ export default function WhatsLeftBar({ row, sx }) {
       color="success"
       aria-label={`${percent}% left`}
       sx={{
-        height: 4,
+        height: 2,
         // Paler than MUI's, so many full-width bars stay calm
         bgcolor: (theme) => alpha(theme.palette.success.main, 0.12),
         "& .MuiLinearProgress-bar": {

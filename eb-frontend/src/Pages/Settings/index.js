@@ -99,6 +99,10 @@ export async function assistantLoader() {
   return { ...providers, memory, webSearch: assistant.webSearch };
 }
 
+export async function displayLoader() {
+  return fetchWrapper({ url: "suggestion" });
+}
+
 export async function backupsLoader() {
   return fetchWrapper({ url: "backups" });
 }

@@ -93,7 +93,7 @@ Checked with a throwaway script over 20,000 random budgets of 60 steps, never pa
 
 ## What changes in the code
 
-- **Migration** (numbers taken when building; step 1 is 045):
+- **Migration** (numbers taken when building; step 1 is 047):
   - `account`: `accountType` (`everyday` or `card`), `cardRate`, `cardCategoryID` (the old balance's envelope, unique).
   - `loan` (built, with the rate, payment, frequency and payday on it): adds `loanCategoryID` (nullable, unique) and `loanOtherAmount`.
   - `loanTerms`: those terms, each `from` a date, moved off `loan`.

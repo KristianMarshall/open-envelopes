@@ -40,8 +40,9 @@ const { SCOPES } = require("./oauth");
  */
 const registerMcpTools = (server, toolList) => {
   for (const tool of toolList) {
-    // A browser tool needs the user's page, which an outside agent doesn't have
-    if (tool.browser) continue;
+    // A browser tool needs the user's page, which an outside agent doesn't
+    // have, and a chatOnly one what such a tool returned
+    if (tool.browser || tool.chatOnly) continue;
     server.registerTool(
       tool.name,
       {
