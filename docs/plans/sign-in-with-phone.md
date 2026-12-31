@@ -19,6 +19,8 @@ What works today: **Invite someone** in Settings > Users and passkeys, opened on
 5. After "It's my computer", the computer is signed in for the usual 30 days and is offered a passkey of its own. After "Just this once", it opens the budget.
 6. The phone says that the computer is signed in, with **Not me, sign it out**.
 
+The screens never mention Bluetooth, and say "passkey" only where the sign-in page and Settings already do: people don't need to know how it works (Kristian, 31 Dec 2026). The offer in step 5 is to "skip your phone next time".
+
 **Just this once** lasts 12 hours at most, without renewing. That session can't add a passkey, make an invite or reset link, remove a person or connect an app, so it can't be turned into lasting access. It doesn't promise to end when the browser closes, since browsers that reopen their tabs keep such cookies.
 
 The approval page opens in the phone's browser, so it also works for people who use the store app, where passkeys don't work.
