@@ -91,7 +91,7 @@ export default function WhereItWent({ lines, when, addressOf }) {
       )}
       <List dense disablePadding sx={{ flex: "1 1 260px", minWidth: 0 }}>
         {lines.map((line) => (
-          <li key={line.item.categoryID ?? line.item.catGroupID}>
+          <li key={addressOf(line.item)}>
             <ListItemButton
               component={Link}
               nativeButton={false}
@@ -129,7 +129,7 @@ export default function WhereItWent({ lines, when, addressOf }) {
                           : undefined,
                     }}
                   >
-                    {budgetText(line)}
+                    {line.item.vendorID === undefined && budgetText(line)}
                   </Typography>
                   <Typography variant="body2">{percent(line.share)}</Typography>
                 </Box>
