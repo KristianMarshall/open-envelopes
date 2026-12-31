@@ -10,6 +10,8 @@
 //                  and answers at once; on a phone it closes the chat first
 //   read_screen    the page the user is on and its grid's view and rows on
 //                  screen (screenView.js)
+// ask_question isn't here: the user answers it, on its card
+// (QuestionPartRenderer.jsx).
 // A thrown Error is the tool's error result: the model sees its message.
 import {
   gridAggregationModelSelector,

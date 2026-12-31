@@ -18,12 +18,19 @@ const MAX_SUMMARY_CHARS = 1000;
 const needsSummary = ({ summary, summaryCount }, messageCount) =>
   !summary || messageCount - summaryCount >= MIN_NEW_MESSAGES;
 
-/** The conversation as plain "User: ... / Assistant: ..." lines (text parts only). */
+// What a part says: its text, or a question on a card with the answer tapped
+const partText = (part) => {
+  if (part.type === "text") return part.text;
+  if (part.type !== "tool-ask_question" || !part.output?.answers?.length) return "";
+  return `${part.input.question} (The user picked: ${part.output.answers.join(", ")})`;
+};
+
+/** The conversation as plain "User: ... / Assistant: ..." lines (text and answered questions). */
 const transcript = (messages) => {
   const lines = messages
     .map((message) => {
       const text = (message.parts ?? [])
-        .map((part) => (part.type === "text" ? part.text : ""))
+        .map(partText)
         .join(" ")
         .replace(/\s+/g, " ")
         .trim();
