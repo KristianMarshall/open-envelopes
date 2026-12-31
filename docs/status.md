@@ -38,6 +38,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 ## Ideas (not planned)
 
+- **Ideas from Aspire Budgeting,** the spreadsheet this app started from: what it has that the app doesn't. Suggested first are spending reports by envelope and savings goals; smaller ones are how long the money would last, other currencies, finding duplicates, splitting a purchase several ways and a bill calendar. [doc](plans/ideas-from-aspire.md)
 - **Help with this page:** a "?" that opens a short tour of the page you're on, from the setup tours' own stops without the setting up. On hold (24 Dec 2026): Kristian isn't sure where it goes, since the top bar is full. Two places were mocked up: "Help with this page" in the menu above Send feedback (suggested), or a round "?" in the corner of every page.
 - **Got Paid when a paycheque comes in:** when a new transaction looks like the pay (into Available to Budget, about the Avg Paycheque), offer Got Paid right there in a small popup, so nobody has to go to Envelope Transfer to press it. From the first full test of the tours (5 Dec 2026).
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
