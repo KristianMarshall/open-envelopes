@@ -97,6 +97,7 @@ export default function AccountBalance() {
                 <ListItemText
                   primary={account.accountName}
                   secondary={<LastChecked date={account.accountCheckedDate} />}
+                  sx={{ my: 0 }}
                 />
                 <Typography
                   variant="body2"

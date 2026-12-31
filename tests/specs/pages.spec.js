@@ -2175,7 +2175,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       const banner = page.locator('[data-tour="sample-banner"]');
       await expect(banner).toBeVisible(RELOADED);
       const first = stop(page, "A look around 👀");
-      await expect(first).toContainText("1 of 12");
+      await expect(first).toContainText("1 of 13");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
       await first.getByRole("button", { name: "Next" }).click();
       // The page as a whole first, then the sample's first envelope
@@ -2184,6 +2184,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("role", "row");
       await expect(highlighted(page)).toContainText("Rent");
       await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-panel");
+      await stop(page, "The accounts").getByRole("button", { name: "Next" }).click();
       // The end of the Dashboard: a breather, and the tour's button offers the next page
       await stop(page, "Have a look around").getByRole("button", { name: "Look around" }).click();
       await expect(tourButton(page)).toHaveText("Next: Transactions");
@@ -2212,7 +2214,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
       await filled.getByRole("button", { name: "Next" }).click();
       const last = stop(page, "That's the tour!");
-      await expect(last).toContainText("12 of 12");
+      await expect(last).toContainText("12 of 13");
       await expect(last).toContainText("Leave (at the top)");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
       await last.getByRole("button", { name: "I'm done" }).click();
@@ -2286,6 +2288,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await stop(page, "A look around 👀").getByRole("button", { name: "Next" }).click();
       await stop(page, "Your envelopes").getByRole("button", { name: "Next" }).click();
       await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await stop(page, "The accounts").getByRole("button", { name: "Next" }).click();
       // At the breather the button goes straight on
       await expect(highlighted(page)).toHaveAttribute("data-tour", "tour-button");
       await tourButton(page).click();
@@ -2293,8 +2296,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/transactions$/);
       await stop(page, "Every dollar in and out").getByRole("button", { name: "Back" }).click();
       await expect(page).toHaveURL(/\/$/);
-      await expect(stop(page, "Every envelope")).toBeVisible();
-      await expect(highlighted(page)).toHaveAttribute("role", "row");
+      await expect(stop(page, "The accounts")).toBeVisible();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-panel");
     });
 
     test("the x pauses the tour, and its button resumes it at the same stop, back on its page", async ({ page }) => {
@@ -2310,8 +2313,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/transactions$/);
       await tourButton(page).click();
       await expect(page).toHaveURL(/\/$/);
-      await expect(stop(page, "Every envelope")).toContainText("3 of 12");
-      await expect(tourButton(page)).toHaveText("Tour · 3 of 12");
+      await expect(stop(page, "Every envelope")).toContainText("3 of 13");
+      await expect(tourButton(page)).toHaveText("Tour · 3 of 13");
     });
 
     test("the envelopes' stop doesn't scroll to the middle of a table taller than the window", async ({ page }) => {
@@ -2400,7 +2403,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     test("the list shows the tour's pages, ticks the ones seen, and jumps to one", async ({ page }) => {
       await startAround(page);
-      await expect(tourButton(page)).toHaveText("Tour · 1 of 12");
+      await expect(tourButton(page)).toHaveText("Tour · 1 of 13");
       await tourButton(page).click();
       await expect(tourList(page).getByRole("list", { name: "Parts of the tour" }).getByRole("button")).toHaveText([
         "Dashboard",
@@ -2413,7 +2416,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       // Its own first stop, past the way there
       await expect(page).toHaveURL(/\/envelope-transfer$/);
       await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
-      await expect(tourButton(page)).toHaveText("Tour · 9 of 12");
+      await expect(tourButton(page)).toHaveText("Tour · 10 of 13");
 
       await tourButton(page).click();
       await expect(part(page, "Envelope Transfer")).toHaveAttribute("aria-current", "step");
@@ -2422,7 +2425,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/$/);
       await stop(page, "A look around 👀").getByRole("button", { name: "Next" }).click();
       await stop(page, "Your envelopes").getByRole("button", { name: "Next" }).click();
-      await expect(stop(page, "Every envelope")).toBeVisible();
+      await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "The accounts")).toBeVisible();
       // The Dashboard's last stop was seen: ticked
       await tourButton(page).click();
       await expect(part(page, "Dashboard")).toHaveAccessibleName("Seen Dashboard");

@@ -7921,6 +7921,24 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
     expect((await account(page, 1)).accountInNetWorth).toBe(1);
   });
 
+  test("an account is marked as checked only for the bank's own balance", async ({ page }) => {
+    const before = await account(page, 3);
+    expect(before.accountCheckedDate).toBeNull();
+    await openAssistant(page, "/");
+    // More than the app has: the API answers with the difference, and nothing is saved
+    await panel(page).getByRole("textbox").fill(`my bank says ${before.balance + 5} for account 3`);
+    await panel(page).getByRole("textbox").press("Enter");
+    await panel(page).getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByText("The lookup failed.")).toBeVisible();
+    expect((await account(page, 3)).accountCheckedDate).toBeNull();
+
+    await askAndApprove(page, `my bank says ${before.balance} for account 3`);
+    await expect(page.getByRole("button", { name: /^Cash ?Checked today/ })).toBeVisible();
+    expect((await account(page, 3)).accountCheckedDate).toBe("2022-12-20");
+    await undoLast(page, "edit account");
+    expect(await account(page, 3)).toEqual(before);
+  });
+
   test("a statement is imported once, and one undo takes it back", async ({ page }) => {
     await openAssistant(page, "/transactions");
     const count = async () => (await getJson(page, "transaction")).length;
@@ -9816,8 +9834,9 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
       ...transfers.filter((row) => row.toCategoryID === 5).map((row) => row.catTranAmt),
       ...transfers.filter((row) => row.fromCategoryID === 5).map((row) => -row.catTranAmt),
     ];
-    const { startTransactionID } = accounts.find((row) => row.accountID === accountID);
+    const { startTransactionID, accountCheckedDate } = accounts.find((row) => row.accountID === accountID);
     return {
+      checked: accountCheckedDate,
       count: own.length,
       account: cents(own.reduce((sum, row) => sum + row.transactionAmt, 0)),
       start: own.find((row) => row.transactionID === startTransactionID).transactionAmt,
@@ -9832,7 +9851,7 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     expect(created.ok()).toBe(true);
     accountID = (await created.json()).insertId;
     const before = await balances(page);
-    expect(before).toMatchObject({ count: 1, account: 1000, start: 1000 });
+    expect(before).toMatchObject({ count: 1, account: 1000, start: 1000, checked: null });
 
     await page.goto("/transactions");
     const dialog = await openImport(page, FIRST);
@@ -9866,9 +9885,10 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
     await saved;
     await expect(dialog).toBeHidden();
 
-    // November is history: neither balance moves for it
+    // November is history: neither balance moves for it. The balance is the
+    // bank's, so the account is checked as of the file's last day
     const after = await balances(page);
-    expect(after).toEqual({ count: 5, account: 1490, start: 1050, groceries: before.groceries });
+    expect(after).toEqual({ count: 5, account: 1490, start: 1050, groceries: before.groceries, checked: "2022-12-17" });
 
     const undone = waitForApi(page, "DELETE", "transaction/import");
     await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
@@ -9945,6 +9965,127 @@ test.describe("importing a bank's CSV file", { tag: "@transactions" }, () => {
       .filter((row) => row.accountID === accountID && row.transactionID !== startTransactionID)
       .map((row) => row.transactionID);
     expect((await page.request.delete("/api/transaction", { data: { ids } })).ok()).toBe(true);
+  });
+});
+
+// A tap on an account in the Accounts panel (docs/code/account-check.md)
+test.describe("checking an account against the bank", { tag: ["@transactions", "@dashboard"] }, () => {
+  const NAME = "Check Jar";
+  let accountID;
+  const account = async (page) => {
+    const row = (await getJson(page, "account/balance")).find((one) => one.accountID === accountID);
+    return { balance: row.balance, pending: row.pendingBalance, checked: row.accountCheckedDate };
+  };
+  const panelRow = (page) => page.locator('[data-tour="accounts-panel"]').getByRole("button", { name: new RegExp(`^${NAME}`) });
+  const openCheck = async (page) => {
+    await page.goto("/");
+    await panelRow(page).click();
+    const dialog = page.getByRole("dialog", { name: `Does ${NAME} match your bank?` });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  // The dialog that takes the bank's own balance
+  const openDifferent = async (page, bankBalance) => {
+    await (await openCheck(page)).getByRole("button", { name: "No, it’s different" }).click();
+    const dialog = page.getByRole("dialog", { name: `What does your bank say for ${NAME}?` });
+    await dialog.getByRole("textbox", { name: "Your bank says" }).fill(bankBalance);
+    return dialog;
+  };
+
+  test("the same balance saves today, and Undo takes it back", async ({ page }) => {
+    const created = await page.request.post("/api/account", {
+      data: { accountName: NAME, accountHidden: 0, startingBalance: 100, startingDate: "2022-12-15" },
+    });
+    accountID = (await created.json()).insertId;
+    const dialog = await openCheck(page);
+    await expect(dialog).toContainText("$100.00");
+    await expect(dialog).toContainText("Not checked yet");
+    await dialog.getByRole("button", { name: "Yes, it matches" }).click();
+    await expect(page.getByRole("alert")).toContainText(`${NAME} matches your bank`);
+    await expect(dialog).toBeHidden();
+    await expect(panelRow(page)).toContainText("Checked today");
+    expect(await account(page)).toEqual({ balance: 100, pending: 100, checked: "2022-12-20" });
+
+    await undoRedo(page, "Undo", "PATCH", "account");
+    await expect(panelRow(page)).toContainText("Not checked yet");
+    await undoRedo(page, "Redo", "PATCH", "account");
+    await expect(panelRow(page)).toContainText("Checked today");
+    await undoRedo(page, "Undo", "PATCH", "account");
+    await expect(panelRow(page)).toContainText("Not checked yet");
+  });
+
+  test("a pending transaction for the difference is pointed out, and clearing it checks the account", async ({ page }) => {
+    const pending = await page.request.post("/api/transaction", {
+      data: {
+        transactionDate: "2022-12-19",
+        transactionAmt: -40,
+        transactionMemo: "Jar shop",
+        accountID,
+        categoryID: 6,
+        transactionPending: 1,
+      },
+    });
+    expect(pending.ok()).toBe(true);
+    const dialog = await openDifferent(page, "60");
+    await expect(dialog).toContainText("-$40.00");
+    await expect(dialog).toContainText("Jar shop, Dec 19, is still pending for exactly this amount.");
+    await dialog.getByRole("button", { name: "Yes, mark it cleared" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(panelRow(page)).toContainText("$60.00");
+    await expect(panelRow(page)).toContainText("Checked today");
+    expect(await account(page)).toEqual({ balance: 60, pending: 60, checked: "2022-12-20" });
+  });
+
+  test("a difference nobody can find is corrected, and Undo takes the correction and the check back", async ({ page }) => {
+    expect((await page.request.patch("/api/account", { data: { accountID, accountCheckedDate: "2022-11-08" } })).ok()).toBe(true);
+    const dialog = await openDifferent(page, "55.50");
+    await expect(dialog).toContainText("A correction of -$4.50 comes out of Available to Budget.");
+    // Typed again as the app has it, there is nothing to correct
+    const bankSays = dialog.getByRole("textbox", { name: "Your bank says" });
+    await bankSays.fill("60");
+    await expect(dialog.getByRole("button", { name: "Mark as checked" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Add correction" })).toHaveCount(0);
+    await bankSays.fill("55.50");
+    await dialog.getByRole("button", { name: "Add correction" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(panelRow(page)).toContainText("$55.50");
+    expect(await account(page)).toEqual({ balance: 55.5, pending: 55.5, checked: "2022-12-20" });
+    const corrections = async () =>
+      (await getJson(page, "transaction")).filter((row) => row.transactionMemo === "Balance correction");
+    expect(await corrections()).toMatchObject([{ transactionAmt: -4.5, categoryID: 1, accountID }]);
+
+    await undoRedo(page, "Undo", "PATCH", "account");
+    await expect(panelRow(page)).toContainText("Checked 6 weeks ago");
+    expect(await account(page)).toEqual({ balance: 60, pending: 60, checked: "2022-11-08" });
+    expect(await corrections()).toEqual([]);
+    await undoRedo(page, "Redo", "PATCH", "account");
+    await expect(panelRow(page)).toContainText("$55.50");
+    expect(await corrections()).toHaveLength(1);
+  });
+
+  test.describe("when the save fails", () => {
+    test.use({ allowedProblems: /500/ });
+
+    test("the dialog says so and stays open", async ({ page }) => {
+      const before = await account(page);
+      await page.route("**/api/account", (route) =>
+        route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { message: "No luck" } }) : route.fallback(),
+      );
+      const dialog = await openCheck(page);
+      await dialog.getByRole("button", { name: "Yes, it matches" }).click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Yes, it matches" })).toBeEnabled();
+      expect(await account(page)).toEqual(before);
+
+      // Later tests expect the seed's accounts and transactions
+      const { startTransactionID } = (await getJson(page, "account")).find((row) => row.accountID === accountID);
+      const ids = (await getJson(page, "transaction"))
+        .filter((row) => row.accountID === accountID && row.transactionID !== startTransactionID)
+        .map((row) => row.transactionID);
+      expect((await page.request.delete("/api/transaction", { data: { ids } })).ok()).toBe(true);
+      const removed = await page.request.delete("/api/account", { data: { id: accountID, today: "2022-12-20" } });
+      expect(removed.ok()).toBe(true);
+    });
   });
 });
 
