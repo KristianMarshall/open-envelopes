@@ -177,6 +177,17 @@ test("the version gets an orange dot when a newer one is out, and says how to up
   await expect(page.getByRole("link", { name: "How to update" })).toHaveAttribute("href", /#updating$/);
 });
 
+test("on a phone the menu button has the dot of a newer version, and the menu the version", { tag: "@layout" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.route("**/api/updates", (route) => route.fulfill({ json: { enabled: true, latest: "99.0.0" } }));
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "toggle sidebar" });
+  await expect(menu.locator(".MuiBadge-dot")).toBeVisible();
+  await menu.click();
+  await page.getByRole("button", { name: /update available/ }).click();
+  await expect(page.getByRole("heading", { name: "Version 99.0.0 is available" })).toBeVisible();
+});
+
 test("with automatic updates on, the notice says the new version installs tonight", { tag: "@layout" }, async ({ page }) => {
   // A time zone is set, so the page reports none (this project only reads)
   const updates = {
@@ -757,6 +768,23 @@ test.describe("when a page's code fails to load", { tag: "@layout" }, () => {
       } else await page.goto("/portfolio");
       await expect(page.getByRole("heading", { name: "Oops!" })).toBeVisible();
     });
+});
+
+// Usage analytics (docs/code/usage.md), on in the e2e backend
+test("opening a page counts it, by its name only", { tag: "@layout" }, async ({ page }) => {
+  const visits = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/usage")) visits.push(request.postDataJSON());
+  });
+  await page.goto("/transactions");
+  await expect(page.getByText(/of \d+$/)).toBeVisible();
+  await page.goto("/settings/accounts?account=Rent");
+  // The dev server runs each effect twice (StrictMode), so each may show twice
+  const different = () => [...new Set(visits.map((visit) => JSON.stringify(visit)))].map((visit) => JSON.parse(visit));
+  await expect.poll(different).toEqual([
+    { page: "Transactions", today: "2022-12-20" },
+    { page: "Settings > Accounts", today: "2022-12-20" },
+  ]);
 });
 
 // "Can't reach the server" (docs/features/server-unreachable.md): requests that
@@ -1831,6 +1859,36 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(stop(page, "What's left over")).toContainText(/stays in Available to Budget \(\$[\d,]+\.\d\d\)/);
       await stop(page, "What's left over").getByRole("button", { name: "Done" }).click();
       await expect(checklist(page)).toBeVisible();
+    });
+
+    test("the Got Paid tour with nothing to move says so and has Next", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, ...WITH_ENVELOPES, budgetedEnvelopes: 3, hasPay: true });
+      await page.route("**/api/envelope-transfer/autoTransfer*", (route) => route.fulfill({ json: [] }));
+      await page.goto("/envelope-transfer");
+      await openChecklist(page);
+      await checklist(page).getByRole("button", { name: "Show me" }).click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      const gotPaid = stop(page, "Got Paid");
+      await expect(gotPaid).toContainText("nothing to move right now");
+      await expect(gotPaid).toContainText("Done ✓");
+      await expect(gotPaid.getByRole("button", { name: "Skip this bit" })).toBeHidden();
+      await gotPaid.getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "Envelopes filled 🎉")).toContainText("3 of 4");
+    });
+
+    test("the Got Paid tour before any envelope has an amount leads to the envelopes tour", async ({ page }) => {
+      await answerProgress(page, { ...NEW_BUDGET, ...WITH_ACCOUNTS, hasPay: true, hasEnvelopes: true, budgetedEnvelopes: 0 });
+      await page.goto("/envelope-transfer");
+      await openChecklist(page);
+      await checklist(page).getByRole("tab", { name: "Fill your envelopes" }).click();
+      await stop(page, "Envelope Transfer").getByRole("button", { name: "Next" }).click();
+      const amounts = stop(page, "Amounts first");
+      await expect(amounts).toContainText("2 of 2");
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "got-paid");
+      await amounts.getByRole("button", { name: "Give them amounts" }).click();
+      // The envelopes tour, from the way to its page
+      await expect(stop(page, "Settings")).toContainText("Your turn");
+      await expect(stop(page, "Settings")).toContainText("1 of 7");
     });
 
     test("the transactions tour waits for your first transaction", async ({ page }) => {

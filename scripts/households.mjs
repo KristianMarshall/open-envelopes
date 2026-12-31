@@ -31,6 +31,8 @@ const TIMEOUT_MINUTES = 30;
 export const DEPLOYING = 3;
 export const FAILED = 4;
 const DATABASE_STACK = "households-db";
+// How far back the admin page shows the usage
+const USAGE_DAYS = 30;
 // Only a household's stack has it, so it tells them from prod's and dev's
 const HOUSEHOLD_FILE = "docker-compose-household.yml";
 
@@ -185,6 +187,111 @@ async function sql(settings, databaseStack, statements) {
 async function holdsBudget(settings, databaseStack, { MYSQL_DATABASE: database }) {
   const query = `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${database}';`;
   return (await sql(settings, databaseStack, query)) !== "0";
+}
+
+/** What the admin page shows of one household's page visits (docs/code/usage.md), a JSON row each */
+const usageQuery = (name, database) => {
+  const lately = `FROM \`${database}\`.pageVisit WHERE visitDate > CURDATE() - INTERVAL ${USAGE_DAYS} DAY`;
+  return `
+    SELECT JSON_OBJECT('name', '${name}', 'people', (SELECT COUNT(*) FROM \`${database}\`.user),
+      'lastVisit', (SELECT UNIX_TIMESTAMP(MAX(lastVisitAt)) FROM \`${database}\`.pageVisit),
+      'activeThisWeek', COUNT(DISTINCT IF(visitDate > CURDATE() - INTERVAL 7 DAY, userID, NULL))) ${lately};
+    SELECT JSON_OBJECT('name', '${name}', 'date', visitDate, 'visits', SUM(visits), 'people', COUNT(DISTINCT userID))
+      ${lately} GROUP BY visitDate ORDER BY visitDate;
+    SELECT JSON_OBJECT('name', '${name}', 'page', page, 'visits', SUM(visits), 'people', COUNT(DISTINCT userID))
+      ${lately} GROUP BY page ORDER BY SUM(visits) DESC, page;`;
+};
+
+/**
+ * What the shared key's models cost, in dollars per million tokens, and per web
+ * search (docs/code/usage.md says where from). A model that isn't here shows its
+ * tokens only.
+ */
+const MODEL_PRICES = {
+  "gpt-6.2-sol": { input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 10, search: 0.014 },
+};
+
+/** What one model's month cost, or null without its prices. The input counts the cached tokens too. */
+export function costOf({ model, input, cachedInput, cacheWrite, output, searches }) {
+  const prices = MODEL_PRICES[model];
+  if (!prices) return null;
+  const tokens =
+    (input - cachedInput - cacheWrite) * prices.input +
+    cachedInput * prices.cachedInput +
+    cacheWrite * prices.cacheWrite +
+    output * prices.output;
+  return tokens / 1e6 + searches * prices.search;
+}
+
+/** One month of a household's models, added up */
+const monthTotal = (models) => ({
+  cost: models.reduce((sum, each) => sum + (costOf(each) ?? 0), 0),
+  tokens: models.reduce((sum, { input, output }) => sum + input + output, 0),
+  unpriced: models.filter((each) => costOf(each) === null).map(({ model }) => model),
+});
+
+/** What a household's assistant used on the shared key this month and last (UTC), a JSON row per model */
+const assistantQuery = (name, database) => `
+    SELECT JSON_OBJECT('name', '${name}', 'month', IF(usageMonth > UTC_DATE() - INTERVAL DAYOFMONTH(UTC_DATE()) DAY, 'thisMonth', 'lastMonth'),
+      'model', model, 'input', input, 'cachedInput', cachedInput, 'cacheWrite', cacheWrite, 'output', output, 'searches', searches)
+      FROM \`${database}\`.assistantUsage WHERE usageMonth >= DATE_FORMAT(UTC_DATE() - INTERVAL 1 MONTH, '%Y-%m-01');`;
+
+/**
+ * How the households use the app, by name: { people, activeThisWeek, lastVisit
+ * (in seconds, null for never), days: [{ date, visits, people }], pages:
+ * [{ page, visits, people }], assistant: { thisMonth, lastMonth } }, each month
+ * { cost, tokens, unpriced: [model] }. One whose version doesn't count yet is
+ * left out, and so is the assistant of one that counts only its visits.
+ */
+export async function readUsage(settings) {
+  const stacks = await portainer(settings, "GET", "/stacks");
+  const databaseStack = stacks.find((each) => each.Name === DATABASE_STACK);
+  const households = (await findHouseholds(settings)).map(({ name, stack }) => [name, variablesOf(stack).MYSQL_DATABASE]);
+  if (!databaseStack || !households.length) return {};
+
+  const tables = await sql(
+    settings,
+    databaseStack,
+    "SELECT CONCAT(table_schema, '.', table_name) FROM information_schema.tables WHERE table_name IN ('pageVisit', 'assistantUsage');",
+  );
+  const counting = new Set(tables.split(/\s+/));
+  const visits = households.filter(([, database]) => counting.has(`${database}.pageVisit`));
+  const assistants = households.filter(([, database]) => counting.has(`${database}.assistantUsage`));
+  if (!visits.length) return {};
+  // A household's own row comes before its days, pages and models
+  const queries = [...visits.map((each) => usageQuery(...each)), ...assistants.map((each) => assistantQuery(...each))];
+
+  const usage = {};
+  const months = Object.fromEntries(assistants.map(([name]) => [name, { thisMonth: [], lastMonth: [] }]));
+  for (const line of (await sql(settings, databaseStack, queries.join(""))).split(/\r?\n/)) {
+    const { name, ...row } = JSON.parse(line);
+    if (row.date) usage[name].days.push(row);
+    else if (row.page) usage[name].pages.push(row);
+    else if (row.model) months[name][row.month].push(row);
+    else usage[name] = { ...row, days: [], pages: [] };
+  }
+  for (const [name, { thisMonth, lastMonth }] of Object.entries(months))
+    usage[name].assistant = { thisMonth: monthTotal(thisMonth), lastMonth: monthTotal(lastMonth) };
+  return usage;
+}
+
+// What an open app, this script and the admin page ask without anyone doing something
+const NOT_USE = ["/api/events", "/api/register/open", "/api/health"];
+
+/**
+ * Whether someone did something in a household since a time (in ms): opened a
+ * page or saved a change. An app that is only left open asks the server
+ * nothing, so the requests in its web server's log tell.
+ */
+export async function wasUsed(settings, { stack }, since) {
+  const container = `${stack.Name}-frontend-1`;
+  const log = await portainerText(
+    settings,
+    "GET",
+    `/endpoints/${stack.EndpointId}/docker/containers/${container}/logs?stdout=1&since=${Math.floor(since / 1000)}`,
+  );
+  // nginx's lines have "GET /api/user?id=1 HTTP/1.1" in them
+  return [...log.matchAll(/"[A-Z]+ (\/api\/[^ ?"]*)/g)].some(([, path]) => !NOT_USE.includes(path));
 }
 
 /** Makes the household's database and its user, or finishes one that was left without tables */

@@ -156,6 +156,42 @@ test("come back after a proxy's 502, with a notice while they're down", async ({
   await opened;
   await expect(notice).toBeHidden();
 });
+
+// A phone cuts the stream of an app in the background; its overdue timers run
+// as it is shown again, so the notice used to flash on every return
+test("time in the background doesn't bring the notice, and coming back reconnects at once", async ({ page }) => {
+  const show = (state) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  let refused = 0;
+  await page.route("**/api/events**", (route) => {
+    refused += 1;
+    return route.fulfill({ status: 502, contentType: "text/html", body: "<html>502 Bad Gateway</html>" });
+  });
+  await page.clock.install({ time: new Date("2022-12-20T12:00:00") });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  const notice = page.getByRole("alert").filter({ hasText: "Changes won't save until it's back." });
+
+  await show("hidden");
+  await page.clock.fastForward("10:00");
+  await show("visible");
+  await page.clock.runFor(1000);
+  await expect(notice).toBeHidden();
+  // Still down 15 seconds after coming back: now it says so
+  await page.clock.fastForward(15_000);
+  await expect(notice).toBeVisible();
+
+  await show("hidden");
+  await page.unrouteAll({ behavior: "wait" });
+  const opened = page.waitForResponse((response) => response.url().includes("/api/events") && response.status() === 200);
+  await show("visible");
+  await opened;
+  await expect(notice).toBeHidden();
+});
 });
 
 // Privacy mode (src/Privacy/privacyMode.js): the top bar's eye shows every
@@ -6865,15 +6901,41 @@ test.describe("Dashboard list view on a phone", { tag: "@dashboard" }, () => {
     await deleted;
     await expect(scratch).toHaveCount(0);
 
+    // It comes back as a card: its own dialog, open before the delete, stays
+    // closed once the refreshed rows have it again
+    const refreshed = waitForApi(page, "GET", "dashboard");
     await undoRedo(page, "Undo", "POST", "category");
     await expect(alert).toHaveText("Undid: delete envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toMatchObject({ categoryID: insertId, catGroupID: 4 });
+    await refreshed;
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(scratch).toHaveCount(1);
 
     await undoRedo(page, "Undo", "DELETE", "category");
     await expect(alert).toHaveText("Undid: add envelope");
     expect(await apiEnvelope(page, "Scratch Envelope")).toBeUndefined();
     await expect(scratch).toHaveCount(0);
+  });
+
+  test("an open envelope deleted in another session closes, and stays closed when it comes back", async ({ page }) => {
+    const envelope = { categoryName: "Elsewhere Envelope", categoryBudget: 0, catGroupID: 4 };
+    const { insertId } = await (await page.request.post("/api/category", { data: envelope })).json();
+    await page.goto("/");
+    const card = cardNamed(page, "Elsewhere Envelope");
+    await card.tap();
+    await expect(envelopeDialog(page, "Elsewhere Envelope")).toBeVisible();
+
+    await page.request.delete("/api/category", { data: { id: insertId } });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+
+    // The other session's undo
+    await page.request.post("/api/category", { data: { ...envelope, categoryID: insertId } });
+    await expect(card).toHaveCount(1);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.request.delete("/api/category", { data: { id: insertId } });
   });
 
   test("a tapped envelope opens with its transactions, takes a purchase, and back closes one dialog at a time", async ({ page }) => {
@@ -9283,6 +9345,8 @@ test("colours: an accent, tinted panels and the dark top bar, saved to the accou
   expect((await save).ok()).toBe(true);
   await expect(colours.getByRole("button", { name: "Teal" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => background(topBar)).toBe("rgba(0, 121, 107, 0.75)");
+  // The logo's background, a darker teal
+  await expect(page.getByRole("img", { name: "logo" }).locator("rect")).toHaveAttribute("fill", "rgb(0, 66, 58)");
 
   // Picking an accent also tinted the panels (this user never chose them)
   await expect.poll(() => background(sidebar)).toBe("rgb(239, 246, 246)");

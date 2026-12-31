@@ -1,6 +1,6 @@
 // App versions ("2.28.0"): whether the newest published one (GET /api/updates,
-// in the main loader) is higher than the one running, for the top bar's
-// update notice (Components/Topbar/UpdateNotice.jsx).
+// in the main loader) is higher than the one running, for the sidebar's
+// update notice (Components/Sidebar/UpdateNotice.jsx).
 
 function versionParts(text) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(text ?? "");

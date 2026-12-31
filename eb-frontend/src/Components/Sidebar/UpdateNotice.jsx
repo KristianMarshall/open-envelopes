@@ -1,62 +1,57 @@
-// The app's version in the top bar. When a newer one has been published (the
-// main loader's updates.latest, from GET /api/updates) it gets an orange dot:
-// hovering names the new version and clicking says how to update, or, where
-// the updater runs, offers Update now (InstallUpdateDialog.jsx) and says
-// whether it installs tonight anyway. Always mounted, it also
-// reports the browser's time zone once when the install has none yet and an
-// updater or backup service is reporting (the updater's night is in it).
-import { useEffect, useState } from "react";
+// The app's version in the sidebar, above Send feedback. When a newer one is
+// published (the main loader's updates.latest, from GET /api/updates) it gets
+// an orange dot: hovering names the new version and clicking says how to
+// update, or, where the updater runs, offers Update now
+// (InstallUpdateDialog.jsx) and says whether it installs tonight anyway. On a
+// phone, where the sidebar is a closed drawer, the top bar's menu button has
+// the dot too (Topbar.jsx).
+import { useState } from "react";
 import { Badge, Box, Button, ButtonBase, Link, Popover, Stack, Tooltip, Typography } from "@mui/material";
 import { useRouteLoaderData } from "react-router";
 import packageInfo from "../../../package.json";
 import { routeIds } from "../../Routes/routes";
-import { fetchWrapper } from "../../utils/api";
 import { isNewerVersion } from "../../utils/version";
 import InstallUpdateDialog from "./InstallUpdateDialog";
 
 const UPDATE_STEPS_URL = "https://github.com/KristianMarshall/open-envelopes#updating";
 
-const captionSx = { textAlign: "center", p: { xs: 0.5, sm: 1 }, opacity: 0.7, mt: "auto" };
-
-// Once per page load
-let timeZoneReported = false;
-
-export default function UpdateNotice() {
+/**
+ * @param {Object} props
+ * @param {boolean} props.wide - The names show beside the icons; otherwise only
+ *   the icons do, and the version is centred over them
+ */
+export default function UpdateNotice({ wide }) {
   const { updates } = useRouteLoaderData(routeIds.main) ?? {};
   const [anchorEl, setAnchorEl] = useState(null);
   const [installOpen, setInstallOpen] = useState(false);
   const current = packageInfo.version;
   const latestVersion = updates?.latest;
-  const needsTimeZone = updates?.timeZone === null && Boolean(updates.autoUpdate || updates.backup);
+  const version = (
+    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+      v{current}
+    </Typography>
+  );
+  // In line with the icons below it (SidebarItem.jsx)
+  const lineSx = { px: wide ? 2.5 : 0, textAlign: wide ? "left" : "center" };
 
-  useEffect(() => {
-    if (!needsTimeZone || timeZoneReported) return;
-    timeZoneReported = true;
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    fetchWrapper({ method: "PATCH", url: "updates", body: { timeZone } }).catch((error) =>
-      console.warn(`Could not save the time zone: ${error.message}`),
-    );
-  }, [needsTimeZone]);
-
+  // tests/support/screenshot.css leaves the line out of screenshots
   if (!isNewerVersion(latestVersion, current))
     return (
-      <Typography variant="caption" sx={captionSx}>
-        v{current}
-      </Typography>
+      <Box data-app-version sx={lineSx}>
+        {version}
+      </Box>
     );
 
   return (
-    <>
+    <Box data-app-version sx={lineSx}>
       <Tooltip title={`Update available: v${latestVersion}`}>
         <ButtonBase
           aria-label={`Version ${current}, update available`}
           onClick={(event) => setAnchorEl(event.currentTarget)}
-          sx={{ borderRadius: 1, verticalAlign: "baseline" }}
+          sx={{ borderRadius: 1 }}
         >
-          <Badge color="warning" variant="dot" sx={{ "& .MuiBadge-dot": { top: 6, right: 4 } }}>
-            <Typography variant="caption" sx={captionSx}>
-              v{current}
-            </Typography>
+          <Badge color="warning" variant="dot">
+            {version}
           </Badge>
         </ButtonBase>
       </Tooltip>
@@ -64,7 +59,8 @@ export default function UpdateNotice() {
         open={Boolean(anchorEl)}
         anchorEl={anchorEl}
         onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        anchorOrigin={{ vertical: "top", horizontal: "left" }}
+        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
       >
         <Stack spacing={1} sx={{ p: 2, maxWidth: "22rem" }}>
           <Typography variant="subtitle1" component="h2">
@@ -112,6 +108,6 @@ export default function UpdateNotice() {
           onClose={() => setInstallOpen(false)}
         />
       )}
-    </>
+    </Box>
   );
 }

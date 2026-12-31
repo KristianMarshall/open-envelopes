@@ -60,9 +60,10 @@ the console error a refused loader causes, so add the page to its list.
   25 envelopes in five groups (a few with formulas, stored as their result), a pay
   every second Friday, bills, groceries and the year's events by calendar rule, from
   the first of the month 13 months ago up to today (about 600 transactions; the last
-  two days' spending pending). Every payday runs the sample's Got Paid and the bills
-  start a month ahead, so the month shows its budgets with at most two envelopes
-  overspent (a unit test checks it), and Got Paid still offers the month's second half. Net Worth has an RRSP, the car and its loan. A
+  two days' spending pending). Every payday runs the sample's Got Paid, except
+  this month's second (whatever the day, so Got Paid always has something to give out
+  for the look around), and the bills start a month ahead, so the month shows its
+  budgets with only a few envelopes overspent (most days two or fewer). Net Worth has an RRSP, the car and its loan. A
   fixed random seed: the same day gives the same household.
 - **The answers** (`answers.js`): the budget's GETs worked out from the rows, copying
   the backend's SQL (the views, `getDashboardTable`, `AutoCatTrans.sql`, the reports,

@@ -235,9 +235,10 @@ the app.
 
 ### Updating
 
-When a newer version is out, the version number in the top bar (for
-example **v2.28.0**) gets an orange dot. Click it to see which version is
-new.
+When a newer version is out, the version number in the sidebar
+(for example **v2.28.0**) gets an orange dot. Click it to see which
+version is new. On a phone the menu button gets the dot too: open the menu
+to find the version.
 
 To update, run the Quick start's `docker run` command again, in the same
 folder. It downloads the new version and restarts the budget. Your data and
@@ -249,6 +250,9 @@ If you built it from the source:
 git pull
 ./scripts/setup.sh
 ```
+
+If you cloned `master` (the instructions before v2.57.43), run
+`git switch release` once first: new versions now come out there.
 
 An update can change how the budget stores its data, and those changes are
 made when it starts. So the update first makes a backup, and if the new
@@ -266,7 +270,7 @@ your browser), the same way as above, backup and going back included. A
 version that had to be undone isn't tried again; the next one is.
 **Settings > Display and updates** has the switch and says what the last update did. With
 the updater running, **Update now** there (or in the box the version in the
-top bar opens) installs a new version at once instead, even with the
+sidebar opens) installs a new version at once instead, even with the
 nightly installs off; the budget is unavailable for a few minutes. After an
 update, the app shows "A new version of the app is ready" until you choose
 **Reload**. To
@@ -392,7 +396,7 @@ who might like it, starring the repository, and
 ## Bug reports and ideas
 
 Both are welcome: [open an issue](https://github.com/KristianMarshall/open-envelopes/issues).
-For a bug, say what you did, what happened, and the version (in the top bar,
+For a bug, say what you did, what happened, and the version (in the sidebar,
 for example **v2.28.0**). Issues are public, so hide your real names and
 amounts in screenshots.
 

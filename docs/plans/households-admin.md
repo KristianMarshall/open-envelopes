@@ -20,6 +20,11 @@ A row per household:
 - **State:** up, down, updating, not signed up yet, or budget deleted.
 - **Version:** the one it runs, and the one on `release` when that is newer.
 - **Newest backup:** its age, in red when over 26 hours, like the down alert.
+- **Usage** (Kristian, 2026-12-29): when it was last opened, how many of its people
+  were active this week, and under **Activity** the last 30 days' page views and
+  pages ([how it works](../code/usage.md)).
+- **The assistant's cost** (Kristian, 2026-12-29): about what it cost on Kristian's
+  key this month and last, per household and for all of them together.
 
 Its buttons:
 
@@ -30,18 +35,30 @@ Its buttons:
 | **Restore** | 3 | Pick a backup from the list, newest first, and type the household's name. Then the four steps of [Restore a household](../ops/when-something-breaks.md#restore-a-household) |
 | **Reset link** | 3 | Pick a person; shows their one-time link, with a reminder to call them first |
 
-Around the rows, in phase 2:
+Above the rows (moved there 2026-12-29, when the list grew):
 
 - **Invite a household:** its name, then the link to copy and send. No email:
   Kristian sends the link their own way (2026-12-28); the command still opens one. A
   half-finished invitation is finished by sending the same name again.
-- **Update** at the bottom, for the page itself (Kristian, 2026-12-28): Portainer
+- **Update to** in the top bar, for the page itself (Kristian, 2026-12-28): Portainer
   goes on by itself when it replaces the page that asked. Everyone is signed out.
 - **Update all:** the test household first, then the others one at a time. It
   stops at the first that fails.
+- **An update waits for quiet** (Kristian, 2026-12-29): while someone has used the
+  household in the last 5 minutes, it isn't updated; **Update all** goes on with
+  the others meanwhile. After 30 minutes of waiting in all it updates anyway, since
+  that only interrupts them for a moment. **Update anyway** and **Cancel** end the
+  wait. The requests in the household's own web server log tell, so it can't see
+  someone who reads or types for 5 minutes without saving, nor a connected app. It
+  looks before the backup and the build, not again before the restart. The command
+  on the computer doesn't wait.
+- **Search and sort** (Kristian, 2026-12-29), from two households on: what needs
+  attention first (a problem or a late backup, then an update), by name, or last
+  opened. The device keeps the sort.
 
 Only one job runs at a time. It runs on the server, so it goes on when a phone
-locks, and every device that has the page open sees how it goes.
+locks, and every device that has the page open sees how it goes: its latest line,
+or all of them with **Show all** (Kristian, 2026-12-29).
 
 ## How it works
 
@@ -105,7 +122,8 @@ Hosting it on the server brought these back, and the last two were open before:
 
 ## Not in it
 
-- Anything in a budget. It never reads one.
+- Anything in a budget. It never reads one: the usage is page names and counts,
+  and the assistant's tokens, never its messages.
 - Removing a household, SWAG, the copy elsewhere, prod and dev.
 - The `rollback` command and updates that run by themselves: a plan of their own
   ([status](../status.md)). They can use this one's "back up, then update".

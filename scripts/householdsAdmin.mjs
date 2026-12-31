@@ -1,7 +1,7 @@
 // The hosted households' admin page (docs/plans/households-admin.md), as its
 // own Portainer stack (docker-compose-households-admin.yml): every household's
-// state, version and newest backup, and buttons to back one up, update them,
-// invite a new one and update the page itself.
+// state, version, newest backup and usage, and buttons to back one up, update
+// them, invite a new one and update the page itself.
 //
 // What a button does is in scripts/households.mjs, which the command line uses
 // too. The households are the stacks made with docker-compose-household.yml, so
@@ -27,6 +27,7 @@ import {
   FAILED,
   findHouseholds,
   portainer,
+  readUsage,
   redeployStack,
   setUpHousehold,
   sharedSettings,
@@ -34,6 +35,7 @@ import {
   updateHousehold,
   variablesOf,
   waitForStack,
+  wasUsed,
 } from "./households.mjs";
 import { backupProblem, newestBackup } from "./watch.mjs";
 
@@ -50,6 +52,11 @@ const WRONG_TRIES = 10;
 const WRONG_MINUTES = 15;
 // How long a finished job stays on the page: an invitation's has its setup link
 const SHOW_JOB_MINUTES = 30;
+// An update waits until nobody has used the household for this long, but not
+// for ever: it only interrupts them for a moment
+const QUIET_MINUTES = 5;
+const LONGEST_WAIT_MINUTES = 30;
+const LOOK_AGAIN_SECONDS = 10;
 
 /** An answer other than 200, with a message for the page */
 class Refusal extends Error {
@@ -155,15 +162,50 @@ async function updateOwn(settings, say) {
   return "This page has the newest version.";
 }
 
+/** Whether someone used a household in the last few minutes */
+async function isInUse(settings, household) {
+  try {
+    return await wasUsed(settings, household, Date.now() - QUIET_MINUTES * 60_000);
+  } catch (error) {
+    // One whose web server isn't there, as after a failed update, has to stay updatable
+    console.error(`Can't tell whether ${household.name} is in use: ${error.message}`);
+    return false;
+  }
+}
+
+/**
+ * Updates households one at a time, each when nobody is using it: the others go
+ * first meanwhile. Stops at the first that fails.
+ */
+async function updateWhenQuiet(settings, households, say, wait) {
+  let left = households;
+  const told = new Set();
+  const firstQuiet = async () => {
+    for (const household of left) {
+      if (!(await isInUse(settings, household))) return household;
+      if (!told.has(household.name)) say(`${household.name}: in use, so it waits for ${QUIET_MINUTES} quiet minutes`);
+      told.add(household.name);
+    }
+  };
+  while (left.length) {
+    const next = wait.isOver() ? left[0] : await firstQuiet();
+    if (next) {
+      wait.stop();
+      await updateHousehold(settings, next, {}, say);
+      left = left.filter((each) => each !== next);
+    } else await wait.aMoment();
+  }
+}
+
 /** Updates the households that have an update, the test household first, and stops at the first that fails */
-async function updateAll(settings, say) {
+async function updateAll(settings, say, wait) {
   const { households, release } = await lookAtAll(settings);
   if (!release) throw new Stop("GitHub doesn't answer, so the newest version isn't known. Nothing was updated.");
   const behind = households.filter((each) => each.canUpdate).map((each) => each.name);
   const found = (await findHouseholds(settings)).filter((each) => behind.includes(each.name));
   const isTest = (household) => household.name === settings.TEST_HOUSEHOLD;
-  for (const household of found.toSorted((a, b) => isTest(b) - isTest(a)))
-    await updateHousehold(settings, household, {}, say);
+  await updateWhenQuiet(settings, found.filter(isTest), say, wait);
+  await updateWhenQuiet(settings, found.filter((each) => !isTest(each)), say, wait);
   return "Every household has the newest version.";
 }
 
@@ -175,21 +217,51 @@ async function invite(settings, name, say) {
   return await setUpHousehold(settings, sharedSettings(variablesOf(other.stack)), name, say);
 }
 
+/**
+ * A job's waiting for quiet: until it has waited long enough in all, or someone
+ * says on the page to go on now or to cancel. The job has `waiting` meanwhile.
+ */
+function makeWait(job) {
+  let left = LONGEST_WAIT_MINUTES * 60_000;
+  const answer = new AbortController();
+  return {
+    isOver: () => left <= 0 || answer.signal.aborted,
+    async aMoment() {
+      job.waiting = true;
+      const started = Date.now();
+      // An answer ends it early
+      await sleep(LOOK_AGAIN_SECONDS * 1000, undefined, { signal: answer.signal }).catch(() => {});
+      left -= Date.now() - started;
+    },
+    /** Before the job goes on, unless it was cancelled */
+    stop() {
+      job.waiting = false;
+      if (answer.signal.reason === "cancel") throw new Stop("Cancelled. What wasn't updated yet stays as it was.");
+    },
+    answer: (what) => answer.abort(what),
+  };
+}
+
 /** The one job that runs, or the last one */
 function makeJobs() {
   let job;
+  let wait;
   return {
-    /** Starts one: `work` gets a function that adds a step, and returns what the job adds at its end */
+    /**
+     * Starts one: `work` gets a function that adds a step, and a way to wait;
+     * it returns what the job adds at its end
+     */
     start(title, household, work) {
       if (job?.state === "running") throw new Refusal(409, `Busy: ${job.title}. Try again when it's done.`);
       const started = { title, household, state: "running", steps: [] };
       job = started;
+      wait = makeWait(started);
       const finish = (end) => Object.assign(started, end, { finished: Date.now() });
       const say = (step) => {
         started.steps.push(step);
         console.log(`${title}: ${step}`);
       };
-      work(say).then(
+      work(say, wait).then(
         (end) => finish({ state: "done", ...end }),
         (error) => {
           console.error(error instanceof Stop ? `${title}: ${error.message}` : error);
@@ -197,6 +269,12 @@ function makeJobs() {
           finish({ state: "failed", message });
         },
       );
+    },
+    /** Ends the job's waiting: "now" goes on with it, "cancel" ends it */
+    endWait(what) {
+      if (!job?.waiting) throw new Refusal(409, "Nothing is waiting any more.");
+      if (what !== "now" && what !== "cancel") throw new Refusal(400, "It's now or cancel.");
+      wait.answer(what);
     },
     current: () => (job?.finished < Date.now() - SHOW_JOB_MINUTES * 60_000 ? undefined : job),
   };
@@ -289,6 +367,8 @@ export function makeServer(settings) {
       return {};
     },
     "GET /api/households": async () => ({ ...(await lookAtAll(settings)), job: jobs.current() }),
+    // Apart from the list, which doesn't wait for it
+    "GET /api/usage": async () => ({ usage: await readUsage(settings) }),
     // For following a job, without asking Portainer each time
     "GET /api/job": async () => ({ job: jobs.current() }),
     "POST /api/backup": async (req) => {
@@ -298,11 +378,15 @@ export function makeServer(settings) {
     },
     "POST /api/update": async (req) => {
       const found = await household(req);
-      jobs.start(`Updating ${found.name}`, found.name, (say) => updateHousehold(settings, found, {}, say));
+      jobs.start(`Updating ${found.name}`, found.name, (say, wait) => updateWhenQuiet(settings, [found], say, wait));
       return { job: jobs.current() };
     },
     "POST /api/update-all": async () => {
-      jobs.start("Updating every household", undefined, async (say) => ({ message: await updateAll(settings, say) }));
+      jobs.start("Updating every household", undefined, async (say, wait) => ({ message: await updateAll(settings, say, wait) }));
+      return { job: jobs.current() };
+    },
+    "POST /api/end-wait": async (req) => {
+      jobs.endWait((await readBody(req)).what);
       return { job: jobs.current() };
     },
     "POST /api/update-page": async () => {

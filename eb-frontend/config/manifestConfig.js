@@ -1,12 +1,14 @@
-// The icons in public/ (android-chrome, maskable, favicons, apple-touch-icon, mstile)
-// are made from src/Assets/logoNight.png (the night logo); regenerate them from it.
-// public/logo-day-192x192.png, the top bar's logo on the light scheme, is made from
-// src/Assets/logoDay.png. Both come from the website repository's
-// design/logo-colours.py, which recolours the original moneyEnvelope.png.
-// The icons with a background (maskable, apple-touch-icon, and the store app's) have
-// a pale mint one, #D7F0E0: the envelope's dark flap disappeared into a near-black one.
-// When a maskable icon's picture changes, change its file name too: Chrome doesn't
-// download an installed app's icons again while this list stays the same.
+// The icons in public/ and in store-app/assets/ are made from src/Assets/logoGreen.png,
+// the envelope on its own. The logo inside the app is Components/AppLogo, the same
+// drawing in the user's accent. The picture comes from the website repository's design/logo-colours.py, which
+// recolours the original moneyEnvelope.png. An icon's background is #2A5240, the colour
+// of the bill's print, and the envelope sits a little above its middle: the pointed
+// flap makes it look low otherwise.
+// The icons before it are kept in case they come back: src/Assets/oldIcons/ (the grey
+// one, and the navy envelope on near-black), logoNight.png and logoDay.png.
+// When an icon's picture changes, change its file name too (favicons and the
+// apple-touch-icon in index.html as well): Chrome doesn't download an installed app's
+// icons again while this list stays the same, and browsers keep a picture they have.
 // safari-pinned-tab.svg is not listed: it is black and white, for Safari's pinned
 // tabs (index.html), and Android used it as the installed app's icon.
 export const manifestConfig = {
@@ -14,35 +16,35 @@ export const manifestConfig = {
   short_name: "Open Envelopes",
   icons: [
     {
-      src: "/android-chrome-192x192.png",
+      src: "/icon-green-192x192.png",
       sizes: "192x192",
       type: "image/png",
     },
     {
-      src: "/android-chrome-512x512.png",
+      src: "/icon-green-512x512.png",
       sizes: "512x512",
       type: "image/png",
     },
     {
-      src: "/apple-touch-icon.png",
+      src: "/apple-touch-icon-green.png",
       sizes: "180x180",
       type: "image/png",
       purpose: "apple touch icon",
     },
     // {
-    //   src: "/maskable-mint-192x192.png",
+    //   src: "/maskable-green-192x192.png",
     //   sizes: "192x192",
     //   type: "image/png",
     //   purpose: "maskable",
     // },
     {
-      src: "/maskable-mint-512x512.png",
+      src: "/maskable-green-512x512.png",
       sizes: "512x512",
       type: "image/png",
       purpose: "maskable",
     },
     {
-      src: "/maskable-mint-4096x4096.png",
+      src: "/maskable-green-4096x4096.png",
       sizes: "4096x4096",
       type: "image/png",
       purpose: "maskable",

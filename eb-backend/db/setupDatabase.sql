@@ -242,6 +242,31 @@ CREATE TABLE backupDevice
 	deviceSeenAt	DATETIME		NOT NULL
 );
 
+CREATE TABLE pageVisit
+(
+	visitDate		DATE			NOT NULL,
+	userID			MEDIUMINT		NOT NULL,
+		CONSTRAINT	pageVisit_fk_user
+		FOREIGN KEY(userID)
+		REFERENCES user(userID) ON DELETE CASCADE,
+	page			VARCHAR(60)		NOT NULL,
+	visits			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastVisitAt		DATETIME		NOT NULL,
+	PRIMARY KEY (visitDate, userID, page)
+);
+
+CREATE TABLE assistantUsage
+(
+	usageMonth		DATE			NOT NULL,
+	model			VARCHAR(100)	NOT NULL,
+	input			BIGINT UNSIGNED	NOT NULL,
+	cachedInput		BIGINT UNSIGNED	NOT NULL,
+	cacheWrite		BIGINT UNSIGNED	NOT NULL,
+	output			BIGINT UNSIGNED	NOT NULL,
+	searches		INT UNSIGNED	NOT NULL,
+	PRIMARY KEY (usageMonth, model)
+);
+
 CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,

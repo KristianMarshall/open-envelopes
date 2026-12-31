@@ -16,7 +16,7 @@
 // attribute, MUI's own `data-field` on a column header, or a cell of a
 // marked table, and `popover` its title and text. The text may hold a little
 // HTML (`<code>` for a formula as typed), and may be a function of what the
-// tours read (tour.js: `{ progress, available }`), written when the stop
+// tours read (tour.js: `{ progress, available, gotPaidTotal }`), written when the stop
 // shows. The texts use words that fit any device ("choose", "select",
 // "open"; never "tap" or "click"), and name keys where they matter. Each
 // page's own stops show the page or its table before a part of it. Ours on top:
@@ -180,6 +180,11 @@ function oneMoreBudgeted() {
     return now > before;
   };
 }
+
+// Whether Got Paid has nothing to move (its total on Envelope Transfer; null
+// on other pages): the envelopes have all they need this month, and choosing
+// it does nothing, so a stop that waits for it is done
+const nothingToMove = ({ gotPaidTotal }) => gotPaidTotal === 0;
 
 // The install tour has no page: its one popover sits where the browser shows
 // its own install UI, which a tour can't highlight, and shows at the same time
@@ -486,23 +491,43 @@ const TOURS = {
     page: { menu: ENVELOPE_TRANSFER, name: "Envelope Transfer" },
     // The user taps Got Paid while the tour waits, and sees their envelopes
     // filled. Its text says what's in Available to Budget, when the page
-    // has it (TourStyles.jsx)
-    stops: ({ listView }) => {
+    // has it (TourStyles.jsx). While no envelope has an amount Got Paid can't
+    // do anything, so the tour offers to give them theirs first
+    stops: ({ listView, progress }) => {
       const side = listView ? "bottom" : "right";
+      const table = stop(
+        ENVELOPE_TRANSFER_TABLE,
+        "Envelope Transfer",
+        "Every move of money between envelopes is a row here, so you can always see where it went.",
+        side,
+      );
+      if (progress?.budgetedEnvelopes === 0)
+        return [
+          table,
+          stop(
+            '[data-tour="got-paid"]',
+            "Amounts first",
+            "On payday, Got Paid gives each envelope its share of your pay. Yours don't have an amount yet, so there's nothing for it to give. Let's fill in a few, then come back here.",
+            "bottom",
+            {
+              choices: [
+                { label: "Not now", onChoose: ({ tour }) => tour.end() },
+                { label: "Give them amounts", onChoose: ({ tour }) => tour.start("envelopes") },
+              ],
+            },
+          ),
+        ];
       return [
-        stop(
-          ENVELOPE_TRANSFER_TABLE,
-          "Envelope Transfer",
-          "Every move of money between envelopes is a row here, so you can always see where it went.",
-          side,
-        ),
+        table,
         stop(
           '[data-tour="got-paid"]',
           "Got Paid",
-          ({ available }) =>
-            `Here's the fun part. Choose Got Paid: it moves money from Available to Budget${available ? ` (${available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
+          (context) =>
+            nothingToMove(context)
+              ? "Your envelopes already have all they need this month, so there's nothing to move right now. When they need more, choose Got Paid: it moves money from Available to Budget into each one."
+              : `Here's the fun part. Choose Got Paid: it moves money from Available to Budget${context.available ? ` (${context.available} right now)` : ""} into your envelopes, each getting its share of one paycheque.`,
           "bottom",
-          { waitsFor: ({ progress }) => Boolean(progress?.hasGotPaid) },
+          { waitsFor: (context) => Boolean(context.progress?.hasGotPaid) || nothingToMove(context) },
         ),
         stop(
           ENVELOPE_TRANSFER_TABLE,
@@ -639,6 +664,7 @@ const TOURS = {
     stops: (screen) => {
       const { menuIsDrawer, listView } = screen;
       const side = listView ? "bottom" : "right";
+      const transfersAdded = rowsAdded(ENVELOPE_TRANSFER_TABLE);
       return [
         ...onPage("Dashboard", "/", [
           stop(
@@ -688,8 +714,9 @@ const TOURS = {
             "On payday, Got Paid hands every envelope its share of the pay. Go on, choose it: nothing here is saved.",
             "bottom",
             // The sample has been paid before, so its progress can't tell:
-            // the table gaining rows can
-            { waitsFor: rowsAdded(ENVELOPE_TRANSFER_TABLE) },
+            // the table gaining rows can (or it was chosen before the tour
+            // got here, and nothing is left)
+            { waitsFor: (context) => transfersAdded() || nothingToMove(context) },
           ),
           stop(
             ENVELOPE_TRANSFER_TABLE,

@@ -1,6 +1,6 @@
 # Prebuilt images and a Docker-only install
 
-**Status: shipped** (published from `release` since v2.57.22, from `master` before, tested with a Docker-only install). A setup page in the browser would be its own plan (`docs/status.md`, Ideas).
+**Status: shipped** (published from `release` since v2.57.43, from `master` before, tested with a Docker-only install). A setup page in the browser would be its own plan (`docs/status.md`, Ideas).
 
 ## Goal
 

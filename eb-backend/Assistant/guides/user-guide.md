@@ -569,7 +569,8 @@ has their own: an **Accent** (green to start with; pick a
 swatch, or mix **Your own colour** with the **Hue** and **Depth** sliders; a
 colour too light to read is adjusted a little), **Side panels** (neutral, or
 tinted with the accent) and the **Top bar in dark mode** (grey or the
-accent). The app changes as you choose; **Reset colours** puts back the
+accent). The app changes as you choose, and so does the logo inside it (the
+icon on your home screen or desktop stays green); **Reset colours** puts back the
 green. Money stays green and red whatever you choose. **Open the sample
 budget** goes back to the made-up household from the welcome's look around;
 your own budget stays as it is. Tables and charts remember what you changed (a column's
@@ -580,7 +581,7 @@ Filters, sorting and grouping aren't remembered. Under **Saved layouts**, tick
 the tables and charts to put back to their defaults and choose **Reset
 selected**. **Updates** turns the check for new versions on or off (the
 server asks every hour; **Check now** asks at once) and, on an install that
-has them, automatic updates at night. There, or in the box the version in the top bar
+has them, automatic updates at night. There, or in the box the version in the sidebar
 opens when a new one is out, **Update now** installs it at once: the budget
 is unavailable for a few minutes, a backup is made first, and the page
 reloads by itself when it's done. After any update, a message at the bottom

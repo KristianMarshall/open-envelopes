@@ -14,9 +14,10 @@
 // prices }: id "env" for the environment's, else the database modelID as text.
 // `loadModels()` lists them (the environment's first, so it is the default),
 // `chooseModel()` picks the one a chat request names, else the default, and
-// `modelSettings()` gives the streamText options for it. With
+// `modelSettings()` gives the streamText options for it, which on a hosted
+// household also count what the environment's model uses. With
 // ASSISTANT_PROVIDER=mock every entry answers from the scripted model.
-const { getModelRows } = require("../db/queries").assistantProviderTable;
+const { assistantProviderTable, assistantUsageTable } = require("../db/queries");
 const { decryptKey } = require("./secrets");
 
 const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
@@ -103,7 +104,7 @@ const rowToModel = (row) => ({
 
 /** Every model the assistant can use, the environment's first */
 async function loadModels(env = process.env) {
-  const rows = await getModelRows();
+  const rows = await assistantProviderTable.getModelRows();
   return [envModel(env), ...rows.map(rowToModel)].filter(Boolean);
 }
 
@@ -120,8 +121,8 @@ const publicModel = ({ id, label, provider, prices, vision }) => ({
 const chooseModel = (models, requestedID) =>
   models.find((model) => model.id === requestedID) ?? models[0];
 
-/** The streamText options (model, providerOptions) for an entry */
-function modelSettings(entry, env = process.env) {
+/** The model and its provider's options for an entry */
+function providerSettings(entry, env = process.env) {
   if (env.ASSISTANT_PROVIDER === "mock") {
     return { model: require("./mockModel").createMockModel() };
   }
@@ -167,6 +168,26 @@ function modelSettings(entry, env = process.env) {
         // Caches the prompt prefix (tools, system prompt, earlier turns)
         cacheControl: { type: "ephemeral" },
       },
+    },
+  };
+}
+
+/**
+ * The streamText (or generateText) options for an entry. Every call made with
+ * them on the environment's key is counted where USAGE_ANALYTICS is set, since
+ * whoever runs the households pays for it (docs/code/usage.md); a household's
+ * own provider never is.
+ */
+function modelSettings(entry, env = process.env) {
+  const settings = providerSettings(entry, env);
+  if (entry.id !== ENV_ID || !env.USAGE_ANALYTICS) return settings;
+  return {
+    ...settings,
+    // Not awaited, so the reply never waits for it or fails with it
+    onStepEnd: (step) => {
+      assistantUsageTable
+        .addStep(entry.name, step)
+        .catch((error) => console.error("Counting the assistant's usage failed:", error));
     },
   };
 }

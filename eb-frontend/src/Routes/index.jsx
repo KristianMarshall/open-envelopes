@@ -104,6 +104,7 @@ export const mainRoutes = [
             },
             children: [
               {
+                id: routeIds.catTransfer,
                 index: true,
                 errorElement: <Error />,
                 HydrateFallback: LoadingSpinner,
