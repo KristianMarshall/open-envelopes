@@ -111,8 +111,9 @@ Apple asks for a demo account or an approved demo mode (2.1), and Google
 wants [sign-in details](https://support.google.com/googleplay/android-developer/answer/10788890?hl=en).
 A reviewer can't use your passkey. A **demo server** that signs visitors in
 by itself and resets every night solves it. `scripts/demoData.js` can already
-fill one. It must run in the cloud: banIP at home lets in only Canada and the
-US, and we don't know where reviewers are.
+fill one. (The site no longer lets in only Canada and the US since 30 Dec 2026,
+so it can run at home.) The [public demo](../ops/public-demo.md) already shows the
+app without an account, but it has no server, so the store app can't sign in to it.
 
 ### Paying for the hosted plan
 

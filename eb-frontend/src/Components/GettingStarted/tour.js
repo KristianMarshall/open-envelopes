@@ -24,7 +24,7 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
 import { getPageWidth } from "../../Hooks/usePageMediaQuery";
-import { isSampleBudget, leaveSampleBudget, ownAssistant, startSampleBudget } from "../../SampleBudget/sampleMode";
+import { isDemo, isSampleBudget, leaveSampleBudget, ownAssistant, startSampleBudget } from "../../SampleBudget/sampleMode";
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
 import { installPromptWaiting, promptInstall } from "./installPrompt";
@@ -90,9 +90,25 @@ export const useTourActive = () => useSyncExternalStore(subscribe, () => Boolean
 
 // The step whose tour starts on the next page load
 const AFTER_RELOAD = "tourAfterReload";
+const DEMO_SHOWN = "demoShown";
 
-/** The tour left for this page load, if any (once: it is taken) */
+// The public demo greets a new visitor with the look around, once per browser
+// and only on the Dashboard, where it starts (a link to another page shows it)
+function takeDemoWelcome() {
+  if (window.location.pathname !== "/") return null;
+  try {
+    if (localStorage.getItem(DEMO_SHOWN)) return null;
+    localStorage.setItem(DEMO_SHOWN, "1");
+    return "around";
+  } catch {
+    // No storage: it would come back on every load
+    return null;
+  }
+}
+
+/** The tour for this page load, if any (once: it is taken) */
 export function takeTourAfterReload() {
+  if (isDemo) return takeDemoWelcome();
   try {
     const stepId = sessionStorage.getItem(AFTER_RELOAD);
     sessionStorage.removeItem(AFTER_RELOAD);
@@ -617,6 +633,7 @@ export function startStepTour(stepId, options = {}) {
       canInstall: installPromptWaiting() && Boolean(navigator.userActivation?.isActive),
       assistantEnabled,
       ownAssistant,
+      demo: isDemo,
       progress: context.progress,
       menuExplained: menuExplained(),
     }),

@@ -35,6 +35,13 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
   saved." Leave is a filled button in that text colour. It takes no room from the page, so full-height tables
   need no adjustment.
 
+- **The public demo** ([public-demo.md](../ops/public-demo.md)) is a build with
+  `VITE_DEMO=1`: `isDemo` makes `isSampleBudget` always true, with no way out. The
+  banner says "Demo" and **Get it** (the website) in place of Leave, the refusal
+  doesn't mention Leave, the look around starts on a first visit
+  (`takeTourAfterReload` in `tour.js`) with its own ending (`demo` in `tours.js`), and
+  the account menu has no passkeys or Logout.
+
 ## The gate
 
 | Path | In sample mode |
@@ -115,7 +122,8 @@ rows). Undo and redo work against them. Every other write is refused.
 
 ## Tests
 
-- Unit (`eb-frontend`): `answers.test.js`, `household.test.js`, `portfolio.test.js`.
+- Unit (`eb-frontend`): `answers.test.js`, `household.test.js`, `portfolio.test.js`,
+  `sampleMode.test.js` (the mode, and the demo's).
 - e2e, tag `@sample-budget`: `specs/sample-budget.spec.js` (in the read-only `pages`
   project; enters with `support/sampleBudget.js`, which also records requests to the
   server) and the two "sample budget" screenshots in `responsive-screens.spec.js`.
