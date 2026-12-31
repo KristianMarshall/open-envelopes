@@ -7081,6 +7081,62 @@ test("the Dashboard table shows what is left, and covers an overspent envelope",
   await page.request.delete("/api/transaction", { data: { id: insertId } });
 });
 
+// Available to Budget can't cover itself: the user picks the envelope it comes from
+test("Cover on Available to Budget asks which envelope to take it from", { tag: "@dashboard" }, async ({ page }) => {
+  const rows = (await getJson(page, "dashboard?endDate=2022-12-20"))[1];
+  const available = rows.find((row) => row.categoryID === 1);
+  const groceries = rows.find((row) => row.Envelope === "Groceries");
+  // Give out $50 more than there is
+  const response = await page.request.post("/api/envelope-transfer", {
+    data: {
+      catTranDate: "2022-12-20",
+      catTranAmt: Number((available.Balance + 50).toFixed(2)),
+      fromCategoryID: 1,
+      toCategoryID: groceries.categoryID,
+    },
+  });
+  const { insertId } = await response.json();
+  // ...and overspend Dining Out by $30, whatever the tests before left in it
+  const dining = rows.find((row) => row.Envelope === "Dining Out");
+  const spent = await page.request.post("/api/transaction", {
+    data: { transactionDate: "2022-12-20", transactionAmt: -(dining.Balance + 30).toFixed(2), categoryID: dining.categoryID, accountID: 1 },
+  });
+  const { insertId: transactionID } = await spent.json();
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Move money" });
+  const from = dialog.getByRole("combobox", { name: "From envelope" });
+  // An overspent envelope asks too, now that Available to Budget has nothing
+  await page.getByRole("button", { name: "Cover $30.00 in Dining Out" }).click();
+  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Dining Out");
+  await expect(from).toHaveValue("");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: "Cover $50.00 in Available to Budget" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue("50");
+  await expect(dialog.getByRole("combobox", { name: "To envelope" })).toHaveValue("Available to Budget");
+  await expect(from).toHaveValue("");
+  await expect(dialog).toContainText("Pick an envelope with money to spare");
+
+  // It isn't one of the choices, and saving without a choice says so
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Pick an envelope", { exact: true })).toBeVisible();
+  await from.click();
+  await expect(page.getByRole("option", { name: /^Groceries/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Available to Budget/ })).toHaveCount(0);
+  await page.getByRole("option", { name: /^Groceries/ }).click();
+  const created = waitForApi(page, "POST", "envelope-transfer");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const transfer = await (await created).json();
+  await expect(page.getByRole("alert")).toHaveText("Moved $50.00. Available to Budget has $0.00 left.");
+  await expect(page.getByRole("button", { name: /^Cover .* in Available to Budget$/ })).toHaveCount(0);
+
+  // Leave the data as it was
+  await page.request.delete("/api/envelope-transfer", { data: { id: transfer.insertId } });
+  await page.request.delete("/api/envelope-transfer", { data: { id: insertId } });
+  await page.request.delete("/api/transaction", { data: { id: transactionID } });
+});
+
 // The Net Worth entries' list view below 600px: item and amount cards, edited
 // in a dialog. The test leaves the data as it found it.
 test.describe("Net Worth list view on a phone", { tag: "@net-worth" }, () => {

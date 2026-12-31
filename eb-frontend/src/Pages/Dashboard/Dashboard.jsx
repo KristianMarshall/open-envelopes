@@ -167,7 +167,11 @@ export default function Dashboard() {
   // (undefined = closed), which saves one transfer; the grid takes the new
   // balances from the revalidated loader
   const [transferInitial, setTransferInitial] = useState();
-  const moveMoney = (row) => setTransferInitial(moveMoneyDefaults(row));
+  const available = tableData.find(
+    (row) => row.categoryID === AVAILABLE_TO_BUDGET,
+  )?.Balance;
+  const moveMoney = (row) =>
+    setTransferInitial(moveMoneyDefaults(row, available ?? 0));
   async function saveTransfer(row) {
     const response = await fetchWrapper({
       method: "POST",
