@@ -46,7 +46,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [An admin page for the hosted households](plans/households-admin.md): seeing, backing up, updating and inviting them is built; restoring and reset links are left.
 - [Telling people about it](plans/marketing.md): the stages, from the family beta to the launch.
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app works; the store review's needs are left.
-- [Sign in on a computer with your phone](plans/sign-in-with-phone.md): for a computer without Bluetooth; mocked up, not built.
+- [Sign in with another device](plans/sign-in-with-phone.md): for a device that has no passkey, such as a desktop without Bluetooth; mocked up, not built.
 - [Ideas from Aspire Budgeting](plans/ideas-from-aspire.md): what we might add. Spending reports and the bill calendar are built.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 
