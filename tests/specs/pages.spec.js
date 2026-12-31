@@ -205,6 +205,18 @@ test("with automatic updates on, the notice says the new version installs tonigh
   await expect(page.getByRole("link", { name: "How to update" })).toBeVisible();
 });
 
+test("on a hosted budget the notice says the update is installed for them, not how to install it", { tag: "@layout" }, async ({ page }) => {
+  await page.route("**/api/updates", (route) => route.fulfill({ json: { enabled: true, latest: "99.0.0", hosted: true } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /update available/ }).click();
+  await expect(page.getByRole("heading", { name: "Version 99.0.0 is available" })).toBeVisible();
+  await expect(page.getByText(/there's nothing for you to do: the update is installed for you\.$/)).toBeVisible();
+  await expect(page.getByText(/run the setup command again/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "How to update" })).toHaveCount(0);
+  // To look at: the notice
+  await page.locator(".MuiPopover-paper").screenshot({ path: test.info().outputPath("hosted-update-notice.png") });
+});
+
 test("the sidebar shows Portfolio only once there is an investment account", { tag: ["@portfolio", "@layout"] }, async ({ page }) => {
   const portfolioLink = page.getByRole("link", { name: "Portfolio" });
   await page.goto("/");

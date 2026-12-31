@@ -4,8 +4,10 @@
 // and the newest published version (null when unknown or the check is off;
 // Services/updateCheck.service.js), the household's time zone, and what the
 // updater and backup containers reported in the status folder
-// (Services/statusFolder.service.js; each null when not running), and
-// `installing` ({ version, since } while an Update now runs, else null).
+// (Services/statusFolder.service.js; each null when not running),
+// `installing` ({ version, since } while an Update now runs, else null) and
+// `hosted` (HOSTED is set: the hosted households, whose updates are installed
+// for them).
 // PATCH { enabled?, autoUpdate?, timeZone? } saves the install's settings for
 // everyone and rewrites the status folder's update-settings. POST /install
 // (Update now; docs/features/update-now-and-reload.md) asks the updater
@@ -44,6 +46,7 @@ async function updatesAnswer(status) {
     timeZone,
     ...sections,
     installing: await installing(status.update),
+    hosted: Boolean(process.env.HOSTED),
   };
 }
 
