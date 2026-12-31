@@ -8,7 +8,9 @@
 // searches (webSearch.js): their results are only the links the panel shows
 // (the page text is dropped as it streams), the answer after them is what
 // counts, and a model of another provider, or one without search, can't take
-// a provider's own search call.
+// a provider's own search call. A question on a card (ask_question) that the
+// user answered by typing has no result, and a call without one is refused, so
+// it gets one that points to their message.
 const { WEB_SEARCH } = require("./webSearch");
 
 // Parts that answer within a step: text and tool calls
@@ -27,11 +29,20 @@ const keepFinishedReasoning = (parts) =>
     return false;
   });
 
+const TYPED_INSTEAD = {
+  answers: [],
+  note: "The user didn't pick an answer; their next message is the reply.",
+};
+const closeQuestion = (part) =>
+  part.type === "tool-ask_question" && part.state === "input-available"
+    ? { ...part, state: "output-available", output: TYPED_INSTEAD }
+    : part;
+
 /**
  * @param {Array} messages - the chat's UI messages (validated)
  * @returns {Array} the same messages without unanswered reasoning or past web
- *   searches, and without assistant messages that have no answer or tool call
- *   left
+ *   searches, with a result for each question the user didn't tap an answer
+ *   to, and without assistant messages that have no answer or tool call left
  */
 const historyForModel = (messages) =>
   messages
@@ -40,7 +51,9 @@ const historyForModel = (messages) =>
         ? {
             ...message,
             parts: keepFinishedReasoning(
-              message.parts.filter((part) => part.type !== `tool-${WEB_SEARCH}`),
+              message.parts
+                .filter((part) => part.type !== `tool-${WEB_SEARCH}`)
+                .map(closeQuestion),
             ),
           }
         : message,

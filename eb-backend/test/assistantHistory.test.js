@@ -56,6 +56,21 @@ test("a call waiting for approval keeps the reasoning before it", () => {
   assert.deepEqual(historyForModel([user("add"), reply]), [user("add"), reply]);
 });
 
+test("a question the user answered by typing gets a result that points to their message", () => {
+  const ask = (state, output) => ({
+    id: "a",
+    role: "assistant",
+    parts: [{ type: "tool-ask_question", toolCallId: "c2", state, input: { question: "Which?" }, ...(output && { output }) }],
+  });
+  const [, typed] = historyForModel([user("q"), ask("input-available"), user("Neither")]);
+  assert.equal(typed.parts[0].state, "output-available");
+  assert.deepEqual(typed.parts[0].output.answers, []);
+  assert.match(typed.parts[0].output.note, /next message is the reply/);
+
+  const tapped = ask("output-available", { answers: ["Rent"] });
+  assert.deepEqual(historyForModel([user("q"), tapped]), [user("q"), tapped]);
+});
+
 const reply = (text) => ({ id: `a-${text}`, role: "assistant", parts: [{ type: "text", text }] });
 const chat = (turns) => Array.from({ length: turns }, (_, index) => [user(`q${index}`), reply(`a${index}`)]).flat();
 

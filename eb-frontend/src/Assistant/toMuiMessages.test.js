@@ -358,3 +358,60 @@ test("OpenAI's search names its query, or the page it opened, from its result", 
   );
   expect(card({})).toBe("Searched the web");
 });
+
+test("a question waits for its answer only in the newest message", () => {
+  const input = { question: "Which?", options: [{ label: "Rent" }, { label: "Fun" }] };
+  const ask = (state, more) => ({
+    id: "a",
+    role: "assistant",
+    parts: [{ type: "tool-ask_question", toolCallId: "q", state, input, ...more }],
+  });
+  const partOf = (...chat) => toMuiMessages(chat, false)[0]?.parts[0];
+  const typed = { id: "u", role: "user", parts: [{ type: "text", text: "Neither" }] };
+
+  expect(partOf(ask("input-available"))).toEqual({
+    type: "data-question",
+    id: "q",
+    data: { ...input, toolCallId: "q", number: 1, count: 1, waiting: true, answers: [] },
+  });
+  expect(partOf(ask("input-available"), typed).data).toMatchObject({ waiting: false, answers: [] });
+  expect(partOf(ask("output-available", { output: { answers: ["Rent"] } })).data).toMatchObject({
+    waiting: false,
+    answers: ["Rent"],
+  });
+  // Nothing to show until the whole question has arrived; a broken call is a failed card
+  expect(partOf(ask("input-streaming"))).toBeUndefined();
+  expect(partOf(ask("output-error", { errorText: "Bad input" })).type).toBe("tool");
+});
+
+test("questions asked at once show one by one, up to the first without an answer", () => {
+  const ask = (id, answer) => ({
+    type: "tool-ask_question",
+    toolCallId: id,
+    state: answer ? "output-available" : "input-available",
+    input: { question: id, options: [] },
+    ...(answer && { output: { answers: [answer] } }),
+  });
+  const shown = (parts, ...more) =>
+    toMuiMessages([{ id: "a", role: "assistant", parts }, ...more], false)[0].parts
+      .filter((part) => part.type === "data-question")
+      .map(({ data }) => [data.toolCallId, `${data.number} of ${data.count}`, data.waiting]);
+  const step = { type: "step-start" };
+
+  expect(shown([step, ask("a"), ask("b"), ask("c")])).toEqual([["a", "1 of 3", true]]);
+  expect(shown([step, ask("a", "Yes"), ask("b"), ask("c")])).toEqual([
+    ["a", "1 of 3", false],
+    ["b", "2 of 3", true],
+  ]);
+  // One asked in a later step is on its own
+  expect(shown([step, ask("a", "Yes"), step, ask("b")])).toEqual([
+    ["a", "1 of 1", false],
+    ["b", "1 of 1", true],
+  ]);
+  // Typed instead of answering the second: the third never showed
+  const typed = { id: "u", role: "user", parts: [{ type: "text", text: "Neither" }] };
+  expect(shown([step, ask("a", "Yes"), ask("b"), ask("c")], typed)).toEqual([
+    ["a", "1 of 3", false],
+    ["b", "2 of 3", false],
+  ]);
+});

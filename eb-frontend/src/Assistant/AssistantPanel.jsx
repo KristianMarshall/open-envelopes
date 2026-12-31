@@ -15,6 +15,9 @@
 // (the adapter forwards MUI's Approve and Deny to it), and the setting in the
 // header menu ("Ask before changes") is saved on the server. With several
 // changes waiting, ApproveAllBar answers them all at once.
+// A question the assistant asks (ask_question) waits for a tap on its card
+// (QuestionPartRenderer), which is the call's output; typing a message answers
+// it too (the backend's modelHistory.js closes the call).
 // The composer has a model picker (several models can be set up in Settings)
 // and the header shows the conversation's tokens and estimated cost, from the
 // usage each reply carries in its metadata (see usage.js).
@@ -68,6 +71,7 @@ import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import { apiUrl, fetchOrUnreachable, fetchWrapper, notifySignedOut, unreachableError } from "../utils/api";
 import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
+import { AnswerContext } from "./answerContext";
 import ApproveAllBar from "./ApproveAllBar";
 import { isBrowserTool, runBrowserTool } from "./browserTools";
 import ChartPartRenderer from "./ChartPartRenderer";
@@ -92,6 +96,7 @@ import {
 } from "./assistantDrawerWidth";
 import DrawerResizeHandle from "./DrawerResizeHandle";
 import ImagePartRenderer from "./ImagePartRenderer";
+import QuestionPartRenderer from "./QuestionPartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
 import SourcesPartRenderer from "./SourcesPartRenderer";
 import { IMAGE_TYPES, shrinkImages } from "./shrinkImage";
@@ -129,6 +134,7 @@ const messageContent = {
 const partRenderers = {
   "data-reasoning": ReasoningPartRenderer,
   "data-chart": ChartPartRenderer,
+  "data-question": QuestionPartRenderer,
   "data-sources": SourcesPartRenderer,
   file: ImagePartRenderer,
 };
@@ -458,6 +464,10 @@ export default function AssistantPanel({ open, onClose }) {
     [],
   );
 
+  // The answers tapped on a question's card
+  const answerQuestion = (toolCallId, answers) =>
+    chat.addToolOutput({ tool: "ask_question", toolCallId, output: { answers } });
+
   const messages = useMemo(
     () => toMuiMessages(chat.messages, isStreaming),
     [chat.messages, isStreaming],
@@ -650,28 +660,30 @@ export default function AssistantPanel({ open, onClose }) {
           <Close />
         </IconButton>
       </Stack>
-      <UsageContext value={usageByMessage}>
-        <NoticesContext value={notices}>
-          <ChatBox
-            adapter={adapter}
-            messages={messages}
-            partRenderers={partRenderers}
-            slots={slots}
-            slotProps={slotProps}
-            suggestions={budgetEmpty ? setupSuggestions : suggestions}
-            features={{
-              attachments: {
-                acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
-                maxFileCount: MAX_ATTACHMENTS,
-                onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
-              },
-              conversationHeader: false,
-              suggestions: !hasMessages,
-            }}
-            sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
-          />
-        </NoticesContext>
-      </UsageContext>
+      <AnswerContext value={answerQuestion}>
+        <UsageContext value={usageByMessage}>
+          <NoticesContext value={notices}>
+            <ChatBox
+              adapter={adapter}
+              messages={messages}
+              partRenderers={partRenderers}
+              slots={slots}
+              slotProps={slotProps}
+              suggestions={budgetEmpty ? setupSuggestions : suggestions}
+              features={{
+                attachments: {
+                  acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
+                  maxFileCount: MAX_ATTACHMENTS,
+                  onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
+                },
+                conversationHeader: false,
+                suggestions: !hasMessages,
+              }}
+              sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
+            />
+          </NoticesContext>
+        </UsageContext>
+      </AnswerContext>
     </Box>
   );
 
