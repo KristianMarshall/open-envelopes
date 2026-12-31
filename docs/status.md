@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.48). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.57.50). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -59,6 +59,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.50 | Cover on Available to Budget asks which envelope to take the money from, instead of starting with itself; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |
 | 2.57.48 | On a hosted household the update notice says the update is installed for them, instead of the commands and link for self-hosted installs | [self-hosting](code/self-hosting.md) |
 | 2.57.47 | The assistant asks on a card when it needs a choice: a few answers to tap, the one it recommends marked, or several to tick; typing an answer still works | [assistant](code/assistant.md) |
 | 2.57.46 | The limits people run into on the hosted households (a PDF for the assistant, a file that is too big, too many transactions at once) are counted on the admin page, apart from the errors: which limit and how often, never the file or its name | [usage](code/usage.md) |

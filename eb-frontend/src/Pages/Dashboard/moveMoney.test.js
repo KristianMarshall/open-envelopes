@@ -3,12 +3,21 @@ import { moveMoneyDefaults } from "./moveMoney";
 
 test("an overspent envelope asks for its shortfall", () => {
   expect(moveMoneyDefaults({ categoryID: 7, Balance: -640 })).toEqual({
+    fromCategoryID: 1,
     toCategoryID: 7,
     amount: "640",
   });
   expect(moveMoneyDefaults({ categoryID: 7, Balance: -12.3 }).amount).toBe(
     "12.3",
   );
+});
+
+test("Available to Budget doesn't cover itself: the source is left to pick", () => {
+  expect(moveMoneyDefaults({ categoryID: 1, Balance: -250 })).toEqual({
+    fromCategoryID: null,
+    toCategoryID: 1,
+    amount: "250",
+  });
 });
 
 test("a full, empty or untouched envelope starts with no amount", () => {

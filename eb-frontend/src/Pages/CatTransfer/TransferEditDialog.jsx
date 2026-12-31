@@ -27,7 +27,8 @@ const toDateTime = (value) =>
  *
  * Without a grid (the Dashboard's "Move money") leave out `apiRef` and
  * `history`: the dialog then only saves and calls `onChange`. `initial` presets
- * a new transfer: `{ toCategoryID, fromCategoryID, amount }` (amount as text).
+ * a new transfer: `{ toCategoryID, fromCategoryID, amount }` (amount as text; a
+ * null `fromCategoryID` is left for the user to pick).
  * `title` is what a new one is called there.
  */
 export default function TransferEditDialog({
@@ -54,7 +55,8 @@ export default function TransferEditDialog({
         : String(row.catTranAmt),
   );
   const [fromID, setFromID] = useState(
-    row?.fromCategoryID ?? initial?.fromCategoryID ?? AVAILABLE_TO_BUDGET,
+    row?.fromCategoryID ??
+      (initial ? initial.fromCategoryID : AVAILABLE_TO_BUDGET),
   );
   const [toID, setToID] = useState(
     row?.toCategoryID ?? initial?.toCategoryID ?? null,
@@ -69,6 +71,15 @@ export default function TransferEditDialog({
       category.categoryID === row?.fromCategoryID ||
       category.categoryID === row?.toCategoryID,
   );
+  // Money for Available to Budget comes from another envelope, so it isn't
+  // offered as the source (unless it is picked already: the user may be about
+  // to change it)
+  const fromOptions =
+    toID === AVAILABLE_TO_BUDGET && fromID !== AVAILABLE_TO_BUDGET
+      ? envelopeOptions.filter(
+          (category) => category.categoryID !== AVAILABLE_TO_BUDGET,
+        )
+      : envelopeOptions;
   const amountValue = parseAmount(amount);
   const errors = {
     date: date?.isValid ? null : "Pick a date",
@@ -145,9 +156,10 @@ export default function TransferEditDialog({
         label="From envelope"
         value={fromID}
         onChange={setFromID}
-        options={envelopeOptions}
+        options={fromOptions}
         categoryGroupMap={categoryGroupMap}
         error={showErrors && errors.from}
+        note={!fromID && "Pick an envelope with money to spare"}
       />
       <EnvelopeField
         label="To envelope"
