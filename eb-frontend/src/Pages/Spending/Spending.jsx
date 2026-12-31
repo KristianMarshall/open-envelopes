@@ -115,7 +115,6 @@ export default function Spending() {
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1fr)" },
-            alignItems: "start",
             gap: 2,
           }}
         >
