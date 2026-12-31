@@ -25,7 +25,8 @@ Two wishes from Kristian (2026-12-30) shape this:
 - **Paid in full every month:** choosing Credit card sets nothing else up. It works as cards do today.
 - **With an old balance:** what is owed today, how much of it is the old balance, the rate, and what to put towards it each month. The app makes one envelope, "Visa old balance".
 - **On the Dashboard** that envelope says "$2,808.90 to go" with a bar that fills as it is paid down. It isn't red and has no Cover button.
-- **On the Accounts panel** the card has one more line, "$670.00 ready to pay", and **Pay card**, which fills in that amount.
+- **Credit cards** is its own section, under Accounts on the Accounts panel and on the phone's Dashboard, the way Investments has one. It lists the accounts marked as cards. A card with an old balance also shows "Ready to pay $670.00" and **Pay card**.
+- **Pay card** shows where that amount comes from (what you owe, less the old balance left for later months) and fills it in. It records the payment as a transfer between the two accounts; you still pay at your bank.
 
 ## How a loan is worked out
 
