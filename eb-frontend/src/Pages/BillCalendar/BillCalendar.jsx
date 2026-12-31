@@ -12,7 +12,7 @@ import useSuggestions from "../Transactions/useSuggestions";
 import { AT_END } from "../../Undo/undoResources";
 import { push } from "../../Undo/undoStack";
 import { saveTransactionRow } from "../../Undo/resources/transaction";
-import BillMonth from "./BillMonth";
+import BillMonth, { TOOLBAR_HEIGHT, WIDE_HEIGHT } from "./BillMonth";
 import ComingUpLine from "./ComingUpLine";
 import { billCalendar, total } from "./bills";
 
@@ -102,13 +102,17 @@ export default function BillCalendar() {
           variant="outlined"
           component="section"
           aria-labelledby="coming-up"
-          sx={{
-            p: 2,
-            boxSizing: "border-box",
-            width: isWide ? 380 : "auto",
-            flexShrink: 0,
-            alignSelf: isWide ? "flex-start" : "stretch",
-          }}
+          sx={[
+            { p: 2, boxSizing: "border-box" },
+            // In line with the month beside it, below its toolbar
+            isWide && {
+              width: 380,
+              flexShrink: 0,
+              mt: `${TOOLBAR_HEIGHT}px`,
+              height: WIDE_HEIGHT - TOOLBAR_HEIGHT,
+              overflowY: "auto",
+            },
+          ]}
         >
           <Typography id="coming-up" component="h2" variant="h6">
             Next {LIST_DAYS} days

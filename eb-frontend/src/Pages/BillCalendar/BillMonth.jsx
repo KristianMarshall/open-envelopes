@@ -7,6 +7,10 @@ import usePageMediaQuery from "../../Hooks/usePageMediaQuery";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import { formatMoney, formatMoneyNoCents } from "../../utils/common";
 
+// Beside the list, which lines up with the days
+export const WIDE_HEIGHT = 800;
+export const TOOLBAR_HEIGHT = 48;
+
 const VIEWS = ["month"];
 const PREFERENCES = { isSidePanelOpen: false };
 const MARKS = { paid: "✓ ", suggested: "✨ " };
@@ -96,7 +100,7 @@ export default function BillMonth({ bills, paydays, envelopes }) {
         {
           flex: isWide ? 1 : "none",
           minWidth: 0,
-          height: isPhone ? 580 : isWide ? 800 : 640,
+          height: isPhone ? 580 : isWide ? WIDE_HEIGHT : 640,
         },
         monthSx,
       ]}
