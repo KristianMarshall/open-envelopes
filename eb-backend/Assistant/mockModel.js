@@ -23,6 +23,7 @@
 //   "import 2 transactions"  -> calls create_transactions with 2 rows (one at
 //                               an existing vendor, one at a new one)
 //   "import a statement into <id>" -> calls import_transactions with 2 rows
+//                               ("with pending <id> at <n>": the bank has it too)
 //   "rename account <id> to <name>", "delete account <id>",
 //   "set account <id> to <n>" (its starting balance), "leave account <id> out
 //   of net worth"            -> the account tools
@@ -244,7 +245,7 @@ const script = (prompt, tools = []) => {
         { date: "2022-12-19", amount: 100, accountID: 1, categoryID: 1, vendorName: "Imported Vendor", memo: "Refund" },
       ],
     });
-  const statement = /import a statement into (\d+)/i.exec(text);
+  const statement = /import a statement into (\d+)(?: with pending (\d+) at (\S+))?/i.exec(text);
   if (statement)
     return toolChunks("import_transactions", {
       summary: "Import the statement",
@@ -252,6 +253,9 @@ const script = (prompt, tools = []) => {
       transactions: [
         { date: "2022-12-18", amount: -31.17, categoryID: 5, vendorName: "freshmart" },
         { date: "2022-12-19", amount: -8.83, categoryID: 6, memo: "Statement lunch" },
+      ],
+      posted: statement[2] && [
+        { transactionID: Number(statement[2]), amount: Number(statement[3]) },
       ],
     });
   const accountChange =

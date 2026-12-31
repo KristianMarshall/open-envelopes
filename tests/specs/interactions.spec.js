@@ -7999,6 +7999,17 @@ test.describe("assistant undo", { tag: "@assistant" }, () => {
     expect(await count()).toBe(before + 2);
     await undoLast(page, "import 2 transactions");
     expect(await count()).toBe(before);
+
+    // A pending one the bank has takes the bank's amount, until the undo
+    const pending = async () =>
+      (await getJson(page, "transaction")).filter((row) => row.accountID === 1 && row.transactionPending);
+    const [first] = await pending();
+    const now = async () =>
+      (await getJson(page, "transaction")).find((row) => row.transactionID === first.transactionID);
+    await askAndApprove(page, `import a statement into 1 with pending ${first.transactionID} at -3.21`);
+    expect(await now()).toMatchObject({ transactionPending: 0, transactionAmt: -3.21 });
+    await undoLast(page, "import 2 transactions");
+    expect(await now()).toMatchObject({ transactionPending: 1, transactionAmt: first.transactionAmt });
   });
 
   test("a budget formula is worked out, shows in Budget Config and is undone", async ({ page }) => {
