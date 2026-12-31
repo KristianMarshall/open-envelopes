@@ -624,6 +624,17 @@ test("the look around offers more: Net Worth, Portfolio, Account Reports, and th
   }
 });
 
+test("in the public demo the look around points at Get it, and always shows the assistant", () => {
+  const demo = { ...DESKTOP, demo: true };
+  const more = tourStops("aroundMore", { ...demo, pathname: "/envelope-transfer" });
+  for (const stops of [tourStops("around", demo), more]) {
+    expect(text(stops.at(-1))).toContain("<strong>Get it</strong> (at the top)");
+    expect(stops.map(text).join(" ")).not.toContain("Leave");
+  }
+  expect(tourParts(more).at(-1).name).toBe("Assistant");
+  expect(text(more.at(-2))).toContain("It isn't in this demo.");
+});
+
 test("the Net Worth demo ends on a choice: set up mine, or maybe later", async () => {
   const stops = tourStops("netWorth", { ...DESKTOP, pathname: "/networth" });
   expect(titles(stops)).toEqual(["Net worth", "Month by month", "Entries", "Track yours?"]);
