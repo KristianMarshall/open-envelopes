@@ -1,6 +1,8 @@
 // Asks a budget's server whether it is there, before adding it and while it
 // can't be reached.
 
+import { DEMO_ADDRESS } from "./address";
+
 const TIMEOUT_MS = 10_000;
 
 async function ask(url, options) {
@@ -13,9 +15,10 @@ async function ask(url, options) {
   }
 }
 
-/** Whether the budget's server and its database answer */
+/** Whether the budget's server and its database answer; the demo has neither, only its page */
 export async function serverAnswers(address) {
   try {
+    if (address === DEMO_ADDRESS) return (await ask(address)).ok;
     return (await (await ask(`${address}/api/health`)).json()).ok === true;
   } catch {
     return false;

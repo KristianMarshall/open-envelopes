@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.61.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.64.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -8,7 +8,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| The public demo at demo.openenvelopes.ca | `claude/project-thread-07gvxz` (2.57.51) | The app built to show only the sample budget, for anyone to try without an account (Kristian, 2026-12-30). Tested as the built site; not online | Kristian merges it; once it is on `release`, its Portainer stack ([steps](ops/public-demo.md)), then the website's button |
+| The public demo at demo.openenvelopes.ca | on `dev` since 2.57.51 | The app built to show only the sample budget. Not online. It goes online for the Android app's testers and Google's reviewers; the website's button to it is paused until hosting is open (Kristian, 2026-12-31) | Once 2.64.0 is on `release`, its Portainer stack ([steps](ops/public-demo.md)) |
 | Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 | Suggested transactions (v2.58.0) | on `dev` | Tested on made-up data in a cloud session, not on a real budget's history or with a real model. Its migration is 046, and a database runs only the ones numbered above its newest: the account check (PR 416, now 044) and loans (PR 417, now 045) each need a number above it, and a `schemaVersion` above 47, or they are skipped without an error | Kristian tries it on the dev site; the screenshots of Settings › Display and updates are re-recorded on their machine. Then this row goes. [doc](features/suggested-transactions.md) |
 
@@ -20,7 +20,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 - **The app's website** (its own private repository): phase 1, the public pages, is live at openenvelopes.ca, with a guide that follows `release` (Kristian, 2026-12-29): copy it again after a release that changes `docs/user/`. Privacy and Terms are marked drafts; before anything is sold they need a refund and cancellation policy and Kristian's review. Next are the later phases: a news list and accounts, the supporter licence, voting, hosted sign-up. [plan](plans/website.md)
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
-- **The app in the stores**: a small Expo app (`store-app/`, its own MIT licence) that opens a household's own address in a web view and signs in through the phone's browser. Kristian tried the Android app 0.2.0 on the Fold (22 Dec 2026) and it works; its site half is on prod. **Next:** what the store review needs (demo mode, the assistant's permission and report button, hiding prices, the web page for account deletion); not now, while the beta is friends and family invited by hand (Kristian, 2026-12-28). [plan](plans/app-stores.md), [guide](code/store-app.md)
+- **The app in the stores**: a small Expo app (`store-app/`, its own MIT licence) that opens a household's own address in a web view and signs in through the phone's browser. Android first. What Google's review needs is built (0.3.0, with 2.64.0 of the site): the demo without an account, the assistant's notice and report button, a signed build, the store page's text and pictures. Kristian's personal developer account was made on 2026-12-31. **Next:** Google's checks of the account, the demo online, the website's account deletion page (OpenEnvelopes PR 30), then 12 testers for 14 days: friends, family and other developers from January, and the post in Aspire's subreddit when hosting opens. [Google Play](ops/google-play.md), [plan](plans/app-stores.md), [guide](code/store-app.md)
 
 ## Next (agreed or obvious, not started)
 
@@ -34,7 +34,6 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 - **Credit cards that carry a balance** (Kristian, 2026-12-29; not started): track a card that isn't paid off each month: what is owed, the interest, and paying it down. Today a card works when it's paid in full. An old balance has no place in the budget: Settings > Accounts refuses a starting balance below zero and says to put the debt on Net Worth, and where one gets in (a CSV import, the assistant) the whole debt comes out of Available to Budget at once. What would have to change: the decision that accounts aren't meant to carry debt (2026-11-07, `KNOWN_ISSUES.md`), at least for cards; an account that is marked as a card, with what was owed at the start kept apart from Available to Budget; an envelope for paying it down, and one for the interest; Net Worth counting the debt once, for those who added it there as the guide says; and the guide and the message in Settings, which send the debt to Net Worth. **Next:** a plan.
 - **Bank sync** (planned, not started): transactions come in from the bank by themselves. No provider or date chosen. **Next:** a plan.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
-- **A web page for Google Play's account deletion link,** on openenvelopes.ca (its own repository), before the Play listing is submitted. [account deletion](features/account-deletion.md) ("Not in this change")
 
 ## Ideas (not planned)
 
@@ -61,6 +60,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.64.0 | The assistant says which AI service it sends to and asks before the first message; a flag under each answer reports it to the team. The logo sits in the middle of the top bar. The Android app (0.3.0) opens the demo without an account, and a signed build for Google Play can be made from GitHub | [assistant](code/assistant.md), [Google Play](ops/google-play.md) |
 | 2.62.0 | Spending: an envelope opens into its vendors, and a vendor into its transactions; the 12 months show what was spent, split the same way as the donut, instead of money in and out, which Account Reports has | [spending](code/spending.md) |
 | 2.61.0       | A bill calendar: the month's bills by day (paid, entered ahead and expected) with the paydays, what is due before the next one, and which envelopes are short, with Cover | [bill calendar](code/bill-calendar.md) |
 | 2.60.0 | A Spending page: what came in, was spent and was kept over a month, 3 months, the year so far or 12 months, where it went (group, envelope, transactions) against the budget, and 12 months side by side | [spending](code/spending.md) |

@@ -18,6 +18,10 @@
 // A question the assistant asks (ask_question) waits for a tap on its card
 // (QuestionPartRenderer), which is the call's output; typing a message answers
 // it too (the backend's modelHistory.js closes the call).
+// Before the first message goes to an AI service, SendNotice takes the chat's
+// place and asks (agreedServices.js); a model from a service not agreed to yet
+// is only switched to after its OK. The flag under a reply reports it
+// (Components/Feedback).
 // The composer has a model picker (several models can be set up in Settings)
 // and the header shows the conversation's tokens and estimated cost, from the
 // usage each reply carries in its metadata (see usage.js).
@@ -30,7 +34,7 @@
 // everything before sending.
 // From 600px the panel is a drawer beside the page (resizable, at most 60% of
 // the window), below that a full-screen dialog.
-import { AddComment, Check, Close, History, Settings, Stop } from "@mui/icons-material";
+import { AddComment, Check, Close, FlagOutlined, History, Settings, Stop } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -54,7 +58,7 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls,
 } from "ai";
 import { DateTime } from "luxon";
-import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import {
   ChatBox,
@@ -65,6 +69,7 @@ import {
   useComposerContext,
   useMessageContext,
 } from "#mui-x/chat";
+import useFeedback from "../Components/Feedback/useFeedback";
 import { StateContext } from "../Context";
 import { LIST_VIEW_BREAKPOINT } from "../Hooks/useListView";
 import { routeIds } from "../Routes/routes";
@@ -74,6 +79,7 @@ import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
 import { countLimit } from "../utils/countLimit";
 import { LIMITS, refusedKind } from "../utils/limits";
+import { agreedServices, agreeToService } from "./agreedServices";
 import { AnswerContext } from "./answerContext";
 import ApproveAllBar from "./ApproveAllBar";
 import { isBrowserTool, runBrowserTool } from "./browserTools";
@@ -101,6 +107,7 @@ import DrawerResizeHandle from "./DrawerResizeHandle";
 import ImagePartRenderer from "./ImagePartRenderer";
 import QuestionPartRenderer from "./QuestionPartRenderer";
 import ReasoningPartRenderer from "./ReasoningPartRenderer";
+import SendNotice from "./SendNotice";
 import SourcesPartRenderer from "./SourcesPartRenderer";
 import { IMAGE_TYPES, shrinkImages } from "./shrinkImage";
 import { CSV_TYPES, uploadAttachment } from "./uploadAttachment";
@@ -254,19 +261,40 @@ function ComposerToolbar({ models, modelID, onModelChange, typed, children, ...p
 // copy of a message doesn't carry its metadata
 const UsageContext = createContext({});
 
-// A reply's bubble with its token counts under it (the grid's free "error" row)
-function MessageContentWithUsage(props) {
-  const usage = use(UsageContext)[useMessageContext().messageId];
+// Reports a reply: called with its text
+const ReportContext = createContext(null);
+
+const textOf = (message) =>
+  message.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("\n\n");
+
+// A finished reply's bubble with its token counts and the flag that reports it
+// under it (the grid's free "error" row)
+function MessageContentWithFooter(props) {
+  const { messageId, message, role, streaming } = useMessageContext();
+  const usage = use(UsageContext)[messageId];
+  const onReport = use(ReportContext);
+  const answer = role === "assistant" && !streaming ? textOf(message) : "";
   return (
     <>
       <ChatMessageContent {...props} />
-      {usage && (
-        <Typography
-          variant="caption"
-          sx={{ gridArea: "error", color: "text.secondary", px: 0.5 }}
-        >
-          {formatTokens(usage)}
-        </Typography>
+      {(usage || answer) && (
+        <Stack direction="row" sx={{ gridArea: "error", alignItems: "center", gap: 0.5, px: 0.5 }}>
+          {usage && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {formatTokens(usage)}
+            </Typography>
+          )}
+          {answer && (
+            <Tooltip title="Report this answer">
+              <IconButton size="small" aria-label="Report this answer" onClick={() => onReport(answer)}>
+                <FlagOutlined sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Stack>
       )}
     </>
   );
@@ -374,6 +402,7 @@ export default function AssistantPanel({ open, onClose }) {
   const [askFirst, setAskFirst] = useState(true);
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [models, setModels] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [budgetEmpty, setBudgetEmpty] = useState(false);
   const [choice, setChoice] = useState(storedModelID);
   // Why the last attachment couldn't be sent (shrinking or uploading failed)
@@ -386,17 +415,39 @@ export default function AssistantPanel({ open, onClose }) {
         setModels(assistant.models);
         setBudgetEmpty(assistant.budgetEmpty);
       })
-      .catch(() => {}); // the default stays; the chat itself reports problems
+      .catch(() => {}) // the default stays; the chat itself reports problems
+      .finally(() => setLoaded(true));
   }, [open]);
   // The remembered model if it still exists, else the first (the default)
   const modelID = models.some((model) => model.id === choice)
     ? choice
     : (models[0]?.id ?? "");
   const vision = models.find((model) => model.id === modelID)?.vision;
-  const changeModel = (newID) => {
-    storeModelID(newID);
-    setChoice(newID);
+  // The services agreed to, and a model picked from one that isn't yet
+  const [agreed, setAgreed] = useState(agreedServices);
+  const [pickedID, setPickedID] = useState(null);
+  const askedService = models.find((model) => model.id === (pickedID ?? modelID))?.service;
+  const asksToSend = askedService !== undefined && !agreed.includes(askedService);
+  const changeModel = useCallback(
+    (newID) => {
+      const { service } = models.find((model) => model.id === newID);
+      if (!agreed.includes(service)) return setPickedID(newID);
+      storeModelID(newID);
+      setChoice(newID);
+    },
+    [models, agreed],
+  );
+  const agreeToSend = () => {
+    setAgreed(agreeToService(askedService));
+    if (pickedID) {
+      storeModelID(pickedID);
+      setChoice(pickedID);
+      setPickedID(null);
+    }
   };
+  // Back to the model there was, or out of the assistant
+  const declineToSend = () => (pickedID ? setPickedID(null) : onClose());
+  const { openFeedback, feedbackDialog } = useFeedback();
   const usageByMessage = useMemo(
     () =>
       Object.fromEntries(
@@ -497,7 +548,7 @@ export default function AssistantPanel({ open, onClose }) {
       composerInput: PasteImagesTextArea,
       composerSendButton: isStreaming ? StopButton : ChatComposerSendButton,
       composerToolbar: ComposerToolbar,
-      messageContent: MessageContentWithUsage,
+      messageContent: MessageContentWithFooter,
       conversationRoot: ThreadRoot,
     }),
     [isStreaming],
@@ -513,7 +564,7 @@ export default function AssistantPanel({ open, onClose }) {
       },
       ...(isStreaming ? { composerSendButton: { onStop: chat.stop } } : {}),
     }),
-    [isStreaming, chat.stop, models, modelID, typed],
+    [isStreaming, chat.stop, models, modelID, changeModel, typed],
   );
 
   // Reopens the conversation of the last visit (once the panel first opens),
@@ -558,6 +609,7 @@ export default function AssistantPanel({ open, onClose }) {
   // What the chat is doing, for the assistant's tour (tours.js `chatData`)
   const chatState = () => {
     if (!open) return "closed";
+    if (asksToSend) return "notice";
     if (isStreaming) return "replying";
     if (chat.error || attachError) return "failed";
     if (waitingApprovals(chat.messages).length > 0) return "asking";
@@ -586,6 +638,34 @@ export default function AssistantPanel({ open, onClose }) {
         </Alert>
       )}
     </>
+  );
+  const chatBox = (
+    <AnswerContext value={answerQuestion}>
+      <UsageContext value={usageByMessage}>
+        <ReportContext value={openFeedback}>
+          <NoticesContext value={notices}>
+            <ChatBox
+              adapter={adapter}
+              messages={messages}
+              partRenderers={partRenderers}
+              slots={slots}
+              slotProps={slotProps}
+              suggestions={budgetEmpty ? setupSuggestions : suggestions}
+              features={{
+                attachments: {
+                  acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
+                  maxFileCount: MAX_ATTACHMENTS,
+                  onAttachmentReject: refuseAttachments,
+                },
+                conversationHeader: false,
+                suggestions: !hasMessages,
+              }}
+              sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
+            />
+          </NoticesContext>
+        </ReportContext>
+      </UsageContext>
+    </AnswerContext>
   );
   const content = (
     <Box
@@ -673,30 +753,13 @@ export default function AssistantPanel({ open, onClose }) {
           <Close />
         </IconButton>
       </Stack>
-      <AnswerContext value={answerQuestion}>
-        <UsageContext value={usageByMessage}>
-          <NoticesContext value={notices}>
-            <ChatBox
-              adapter={adapter}
-              messages={messages}
-              partRenderers={partRenderers}
-              slots={slots}
-              slotProps={slotProps}
-              suggestions={budgetEmpty ? setupSuggestions : suggestions}
-              features={{
-                attachments: {
-                  acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
-                  maxFileCount: MAX_ATTACHMENTS,
-                  onAttachmentReject: refuseAttachments,
-                },
-                conversationHeader: false,
-                suggestions: !hasMessages,
-              }}
-              sx={{ flexGrow: 1, minHeight: 0, border: 0 }}
-            />
-          </NoticesContext>
-        </UsageContext>
-      </AnswerContext>
+      {feedbackDialog}
+      {asksToSend ? (
+        <SendNotice service={askedService} onAgree={agreeToSend} onDecline={declineToSend} />
+      ) : (
+        // Nothing for the moment it takes to know who the first question goes to
+        (loaded || agreed.length > 0) && chatBox
+      )}
     </Box>
   );
 

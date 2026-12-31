@@ -5,14 +5,26 @@
 // user's accent in light and dark. It says "Sample" alone on a phone, where the
 // bar is crowded. In the public demo there's no budget to go back to, so it says
 // "Demo", and Get it opens the website's ways to have one, in a new tab so the
-// demo stays as it is.
+// demo stays as it is. In the store app it is Leave, back to the app's budgets:
+// Google allows no link there to a page that sells something.
 import { Box, Button, Tooltip, Typography, alpha, useMediaQuery } from "@mui/material";
+import { STORE_APP_BUDGETS, inStoreApp } from "../utils/storeApp";
 import { isDemo, leaveSampleBudget } from "./sampleMode";
 
 const GET_IT_URL = "https://openenvelopes.ca/pricing/";
 
+const link = (href) => ({ component: "a", nativeButton: false, href });
+
+/** What the chip's button is called and does */
+const wayOut = () => {
+  if (!isDemo) return { label: "Leave", props: { onClick: () => leaveSampleBudget() } };
+  if (inStoreApp()) return { label: "Leave", props: link(STORE_APP_BUDGETS) };
+  return { label: "Get it", props: { ...link(GET_IT_URL), target: "_blank", rel: "noopener" } };
+};
+
 export default function SampleBanner() {
   const isSmall = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  const { label, props } = wayOut();
   return (
     <Box
       role="group"
@@ -43,9 +55,7 @@ export default function SampleBanner() {
       <Button
         variant="contained"
         size="small"
-        {...(isDemo
-          ? { component: "a", nativeButton: false, href: GET_IT_URL, target: "_blank", rel: "noopener" }
-          : { onClick: () => leaveSampleBudget() })}
+        {...props}
         sx={(theme) => ({
           minWidth: 0,
           px: { xs: 1, sm: 1.5 },
@@ -59,7 +69,7 @@ export default function SampleBanner() {
           "&:hover": { bgcolor: alpha(theme.palette.topBar.contrastText, 0.85) },
         })}
       >
-        {isDemo ? "Get it" : "Leave"}
+        {label}
       </Button>
     </Box>
   );

@@ -90,14 +90,7 @@ function TopBar({ setSidebarOpen, sidebarOpen }) {
             size={36}
             background={theme.palette.mode !== "dark"}
             label="logo"
-            style={{
-              // Longhands only: mixing `margin` with `marginBottom` makes React
-              // log an error when the breakpoint changes on a re-render
-              marginTop: isSmall ? ".25rem" : ".5rem",
-              marginRight: isSmall ? ".25rem" : ".5rem",
-              marginBottom: "1rem",
-              marginLeft: isSmall ? ".25rem" : ".5rem",
-            }}
+            style={{ marginInline: isSmall ? ".25rem" : ".5rem" }}
           />
 
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>

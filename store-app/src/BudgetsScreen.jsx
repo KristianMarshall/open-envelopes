@@ -1,8 +1,9 @@
 // The first screen, and "Switch budget": the budgets on this phone, adding
-// one by its address, removing one, and the app lock.
+// one by its address, removing one, the demo for whoever has none yet, and the
+// app lock.
 import { useEffect, useState } from "react";
 import { Alert, BackHandler, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { budgetOrigin, shownAddress } from "./address";
+import { DEMO_ADDRESS, budgetOrigin, shownAddress } from "./address";
 import { budgetAt } from "./server";
 import { Button, colours } from "./ui";
 
@@ -107,6 +108,14 @@ export default function BudgetsScreen({ budgets, onOpen, onRemove, onBack, lockO
       )}
 
       <AddBudget onAdd={onOpen} />
+
+      <View style={styles.group}>
+        <Text style={styles.heading}>Just looking?</Text>
+        <Text style={styles.small}>
+          Try a made-up household's budget. There's nothing to sign in to, and nothing you change is saved.
+        </Text>
+        <Button title="Open the demo" onPress={() => onOpen(DEMO_ADDRESS)} quiet />
+      </View>
 
       {budgets.length > 0 && (
         <View style={[styles.row, styles.lock]}>

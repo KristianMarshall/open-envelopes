@@ -17,4 +17,7 @@ cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 
 The build needs JDK 17 and the Android SDK, and leaves
 `android/app/build/outputs/apk/release/app-release.apk`, signed with Android's
-debug key: for trying out, not for the stores.
+debug key: for trying out, not for the stores. The "Store app" workflow makes
+the file for Google Play (`scripts/play-build.sh`), signed with a key that is
+kept out of the repository. `store/` has the store page's text and pictures.
+Both: [docs/ops/google-play.md](../docs/ops/google-play.md).

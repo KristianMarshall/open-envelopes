@@ -635,6 +635,20 @@ test("in the public demo the look around points at Get it, and always shows the 
   expect(text(more.at(-2))).toContain("It isn't in this demo.");
 });
 
+test("in the store app the public demo points at Leave, back to the app's budgets", () => {
+  const demo = { ...DESKTOP, demo: true, storeApp: true };
+  for (const stops of [tourStops("around", demo), tourStops("aroundMore", { ...demo, pathname: "/envelope-transfer" })]) {
+    expect(text(stops.at(-1))).toContain("goes back to your list of budgets");
+    expect(text(stops.at(-1))).not.toContain("Get it");
+  }
+});
+
+test("the assistant's tour stops at its notice only until it was agreed to", () => {
+  const titles = (assistantNotice) =>
+    tourStops("assistant", { ...DESKTOP, assistantNotice }).map((stop) => stop.popover.title);
+  expect(titles(true)).toEqual(titles(false).toSpliced(1, 0, "First, where your words go"));
+});
+
 test("the Net Worth demo ends on a choice: set up mine, or maybe later", async () => {
   const stops = tourStops("netWorth", { ...DESKTOP, pathname: "/networth" });
   expect(titles(stops)).toEqual(["Net worth", "Month by month", "Entries", "Track yours?"]);

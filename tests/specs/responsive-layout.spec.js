@@ -344,17 +344,16 @@ test.describe("top bar and toolbars", () => {
     await openNavigation(page, device);
   });
 
-  test("the top bar logo keeps its spacing and the account menu's Settings opens Settings", { tag: "@layout" }, async ({ page }, testInfo) => {
+  test("the top bar logo sits in the middle and the account menu's Settings opens Settings", { tag: "@layout" }, async ({ page }, testInfo) => {
     const device = deviceOf(testInfo);
     await openPage(page, PAGES.find((pageDef) => pageDef.name === "dashboard"));
     const logo = page.getByRole("banner").getByRole("img", { name: "logo" });
-    // .25rem round it below sm (600px), .5rem above, and always 1rem below
-    const side = device.width < 600 ? 4 : 8;
-    const margins = await logo.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft];
-    });
-    expect(margins).toEqual([`${side}px`, `${side}px`, "16px", `${side}px`]);
+    // .25rem beside it below sm (600px), .5rem above
+    const side = device.width < 600 ? "4px" : "8px";
+    await expect(logo).toHaveCSS("margin-left", side);
+    await expect(logo).toHaveCSS("margin-right", side);
+    const [bar, box] = [await page.getByRole("banner").boundingBox(), await logo.boundingBox()];
+    expect(box.y + box.height / 2, "in the middle of the bar").toBeCloseTo(bar.y + bar.height / 2, 0);
 
     await press(page.getByRole("button", { name: "account of current user" }), device);
     await press(page.getByRole("menuitem", { name: "Settings" }), device);

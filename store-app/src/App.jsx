@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import BudgetScreen from "./BudgetScreen";
 import BudgetsScreen from "./BudgetsScreen";
+import { DEMO_ADDRESS } from "./address";
 import LockScreen, { confirmOwner, phoneHasLock } from "./LockScreen";
 import { readBudgets, readLockOn, readOpenBudget, saveBudgets, saveLockOn, saveOpenBudget } from "./storage";
 import { colours } from "./ui";
@@ -46,7 +47,8 @@ export default function App() {
   };
 
   const open = (address) => {
-    if (!budgets.includes(address)) {
+    // The demo has its own button in the list
+    if (address !== DEMO_ADDRESS && !budgets.includes(address)) {
       const added = [...budgets, address];
       saveBudgets(added);
       setBudgets(added);
