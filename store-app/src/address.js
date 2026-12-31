@@ -15,6 +15,9 @@ export function budgetOrigin(typed) {
   }
 }
 
+/** The public demo: a made-up budget with no server and no signing in (docs/ops/public-demo.md) */
+export const DEMO_ADDRESS = "https://demo.openenvelopes.ca";
+
 /** Whether a page belongs to the budget at `address` */
 export const isBudgetPage = (url, address) => url === address || url.startsWith(`${address}/`);
 

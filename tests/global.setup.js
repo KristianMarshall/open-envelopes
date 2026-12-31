@@ -29,6 +29,8 @@ setup.describe(() => {
     const authenticator = await addVirtualAuthenticator(page);
     await registerFirstUser(page, TEST_USER_EMAIL);
     await savePasskey(authenticator);
+    // The assistant's notice ("Before you ask") was answered; its own test clears this
+    await page.evaluate(() => localStorage.setItem("assistantAgreedServices", '["Anthropic"]'));
     await page.context().storageState({ path: STORAGE_STATE });
   });
 });

@@ -759,7 +759,10 @@ budget on that server until whoever runs it sets a new setup code.
 ## The budget assistant
 
 Once a model is set up (README, "The budget assistant"), the robot button in
-the top bar opens a chat. Ask about your budget ("Which envelopes are
+the top bar opens a chat. The first time, it says which AI service your
+messages go to, with the parts of your budget it needs to answer them; nothing
+is sent until you choose **OK, let's go**. It asks again if you switch to a
+model from another service. Ask about your budget ("Which envelopes are
 overspent?", "Where did my money go this month?"), attach or paste a photo of
 a receipt (long or wide screenshots are fine; they are sent in pieces), or
 ask it to add or change things. Changes wait for your **Approve** (or
@@ -781,6 +784,10 @@ it, and can read the table on your screen when you ask about "these" rows;
 before taking you to another page it asks, unless you asked to see
 something or **Ask before changes** is off. It reads this guide to answer
 how something in the app works.
+
+If an answer is wrong or offensive, the flag under it opens **Report this
+answer**. The answer is sent along unless you uncheck its box, since it can have
+amounts in it.
 
 The panel's header has **New chat**, the list of your past **Conversations**
 (reopen, rename or delete one; they are saved), the cost so far if your

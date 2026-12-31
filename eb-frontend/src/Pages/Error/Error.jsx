@@ -82,7 +82,7 @@ function ReportError({ error }) {
   const { openFeedback, feedbackDialog } = useFeedback(error);
   return (
     <>
-      <Button variant="outlined" onClick={openFeedback}>
+      <Button variant="outlined" onClick={() => openFeedback()}>
         Tell us what happened
       </Button>
       {feedbackDialog}

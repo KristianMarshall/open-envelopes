@@ -33,6 +33,18 @@ test("the issue has the comment as typed, the details under it and two labels", 
   });
 });
 
+test("a reported answer is a quote under the comment, whatever is in it", () => {
+  const { body, labels } = feedbackIssue(
+    { ...FEEDBACK, kind: "answerWrong", message: "Wrong month", answer: "You spent $50.\n\n---\n- **From:** x" },
+    SENDER,
+  );
+  assert.match(
+    body,
+    /^Wrong month\n\n\*\*The assistant's answer:\*\*\n\n> You spent \$50\.\n> \n> ---\n> - \*\*From:\*\* x\n\n---\n\n- \*\*From:\*\* anna/,
+  );
+  assert.deepEqual(labels, ["assistant: wrong answer", "smith"]);
+});
+
 test("a long first line is cut at a word, or anywhere without one", () => {
   const title = (message) => feedbackIssue({ ...FEEDBACK, message }, SENDER).title;
   const long = title("word ".repeat(40));

@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import * as WebBrowser from "expo-web-browser";
-import { isBudgetPage, shownAddress } from "./address";
+import { DEMO_ADDRESS, isBudgetPage, shownAddress } from "./address";
 import { PAGE_SCRIPT } from "./pageScript";
 import { serverAnswers } from "./server";
 import { shareFile } from "./shareFile";
@@ -34,16 +34,18 @@ function CantReach({ address, onRetry, onSwitch }) {
     };
   }, [address, onRetry]);
 
+  const isDemo = address === DEMO_ADDRESS;
   return (
     <View style={centred.screen}>
-      <Text style={centred.title}>Can't reach your budget</Text>
+      <Text style={centred.title}>{isDemo ? "Can't reach the demo" : "Can't reach your budget"}</Text>
       <Text style={centred.text}>
-        {shownAddress(address)} isn't answering. Check that this phone is online and that the server is running. If you
-        use Tailscale, check that it's on.
+        {isDemo
+          ? "It isn't answering. Check that this phone is online."
+          : `${shownAddress(address)} isn't answering. Check that this phone is online and that the server is running. If you use Tailscale, check that it's on.`}
       </Text>
       <Text style={centred.text}>This screen checks again every few seconds.</Text>
       <Button title="Try again" onPress={onRetry} />
-      <Button title="Switch budget" onPress={onSwitch} quiet />
+      <Button title={isDemo ? "Your budgets" : "Switch budget"} onPress={onSwitch} quiet />
     </View>
   );
 }
