@@ -145,6 +145,12 @@ export function reviewImport(
     ),
   );
 
+  // How far the result is from the bank's own balance; null when the file
+  // doesn't say
+  const offBy =
+    file && !needsBalance ? cents(after - later - file.closing) : null;
+  const fromFile = Boolean(file && needsBalance);
+
   return {
     rows,
     added,
@@ -162,10 +168,11 @@ export function reviewImport(
     postedIDs: posted.map(({ transactionID }) => transactionID),
     current,
     after,
-    // How far the result is from the bank's own balance; null when the file
-    // doesn't say
-    offBy: file && !needsBalance ? cents(after - later - file.closing) : null,
-    fromFile: Boolean(file && needsBalance),
+    offBy,
+    fromFile,
+    // The day the account matched the bank, the file's last: an import that
+    // ends on the bank's own balance checks the account (null: it doesn't)
+    checkedDate: (offBy === 0 || fromFile) && newest <= today ? newest : null,
     // Envelopes still to choose, a place counting once
     left: toChoose.filter(({ categoryID, leftOut }) => !categoryID && !leftOut)
       .length,
@@ -177,6 +184,7 @@ export const importBody = (review, accountID, file) => ({
   accountID,
   balance: review.newBalance,
   postedIDs: review.postedIDs,
+  checkedDate: review.checkedDate,
   file,
   rows: review.added.map((row) => ({
     transactionDate: row.date,

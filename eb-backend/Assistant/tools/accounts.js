@@ -9,7 +9,9 @@ module.exports = [
     description:
       "All open accounts with their IDs and balances in dollars. balance " +
       "counts cleared transactions only; pendingBalance also counts pending " +
-      "ones. Money you own is positive, a credit card or loan is negative.",
+      "ones. Money you own is positive, a credit card or loan is negative. " +
+      "lastChecked is the day the user last compared the balance with their " +
+      "bank's (null: never).",
     input: z.object({}),
     readOnly: true,
     run: async () =>
@@ -19,6 +21,7 @@ module.exports = [
         hidden: Boolean(account.accountHidden),
         balance: account.balance,
         pendingBalance: account.pendingBalance,
+        lastChecked: account.accountCheckedDate,
       })),
   },
   {
@@ -80,6 +83,34 @@ module.exports = [
           ctx.sourceID
         );
         return { accountID: account.accountID };
+      }
+    ),
+  },
+  {
+    name: "mark_account_checked",
+    description:
+      "Marks an account as checked against the bank today. bankBalance is what " +
+      "the user says their bank shows for it now, or a statement up to today " +
+      "says (dollars; negative for a card they owe on), never the app's own " +
+      "figure. It is refused, with the difference, unless it equals the " +
+      "account's balance (without pending transactions). accountID comes from " +
+      "list_accounts.",
+    input: z.object({
+      summary,
+      accountID: rowID("accountID"),
+      bankBalance: z.number(),
+    }),
+    readOnly: false,
+    run: recorded(
+      "account",
+      "update",
+      (args) => args.accountID,
+      async ({ accountID, bankBalance }, ctx) => {
+        await accountTable.checkAccount(
+          { accountID, bankBalance, today: ctx.today },
+          ctx.sourceID
+        );
+        return { accountID, checked: ctx.today };
       }
     ),
   },

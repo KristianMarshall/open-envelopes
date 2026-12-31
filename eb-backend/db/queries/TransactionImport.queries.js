@@ -59,11 +59,13 @@ const balance = (value) =>
 
 /**
  * Reads and checks an import's body: `{ accountID, rows, balance?, postedIDs?,
- * file? }`.
+ * checkedDate?, file? }`.
  * A row is a transaction body without its account, with an optional
  * `vendorName` instead of a vendorID. `balance` is for an account that has no
  * starting balance: `{ amount, date }`, what was in it when `date` began.
  * `postedIDs` are the account's pending transactions that the file has too.
+ * `checkedDate` is the file's last day, when the account ends on the balance the
+ * bank had then: the import is also a check of the account.
  * `file` is what to remember: `{ shape, choices }`.
  */
 function importFromBody(body) {
@@ -72,6 +74,7 @@ function importFromBody(body) {
     {
       accountID: id,
       balance: nullable(balance),
+      checkedDate: nullable(date),
       file: nullable(file),
       postedIDs: optionalIDs,
       rows: (rows) => rows,
@@ -179,23 +182,42 @@ async function setPending(accountID, ids, pending, connection) {
   return rows.map((row) => row.transactionID);
 }
 
+// Notes that the account matched the bank on `checkedDate`, unless it was
+// checked on that day or later. Returns the date it had, or undefined when
+// nothing changed.
+async function saveChecked(account, checkedDate, triggeringSessionID, connection) {
+  const { accountID, accountCheckedDate } = account;
+  if (!checkedDate || (accountCheckedDate && accountCheckedDate >= checkedDate))
+    return undefined;
+  await tableUpdate(
+    "account",
+    { accountID, accountCheckedDate: checkedDate },
+    "accountID",
+    triggeringSessionID,
+    connection
+  );
+  return accountCheckedDate;
+}
+
 /**
  * Imports the rows of `importFromBody`, all or nothing.
  *
  * @returns {Promise<{ transactions: object[], transferIDs: number[],
  *   startTransactionID: number|null, postedIDs: number[],
- *   newVendors: string[] }>} the saved
+ *   checkedBefore: string|null|undefined, newVendors: string[] }>} the saved
  *   transactions, and what `undoImport` needs besides them
- *   (`startTransactionID` only when the import added it)
+ *   (`startTransactionID` only when the import added it, `checkedBefore` only
+ *   when it changed the account's last-checked date)
  */
 async function importTransactions(
-  { accountID, rows, vendorNames, balance, postedIDs = [], file },
+  { accountID, rows, vendorNames, balance, postedIDs = [], checkedDate, file },
   triggeringSessionID
 ) {
   let result;
   await transactionWrapper(async (connection) => {
     const [account] = await querySql(
-      `SELECT startTransactionID, accountBalanceDate FROM account
+      `SELECT accountID, startTransactionID, accountBalanceDate, accountCheckedDate
+       FROM account
        WHERE accountID = ? AND endTransactionID IS NULL FOR UPDATE;`,
       [accountID],
       connection
@@ -237,6 +259,12 @@ async function importTransactions(
     }
 
     const posted = await setPending(accountID, postedIDs, 0, connection);
+    const checkedBefore = await saveChecked(
+      account,
+      checkedDate,
+      triggeringSessionID,
+      connection
+    );
 
     if (file)
       await querySql(
@@ -258,6 +286,7 @@ async function importTransactions(
       transferIDs,
       startTransactionID,
       postedIDs: posted,
+      checkedBefore,
       newVendors: inserted.newVendors,
     };
   });
@@ -268,7 +297,8 @@ async function importTransactions(
 /**
  * Takes an import back, all or nothing (400 when one of its rows is gone):
  * its transactions, its transfers and the starting balance it added, and what
- * it marked as posted is pending again. Vendors it added stay, and so does the
+ * it marked as posted is pending again, and the account has the last-checked
+ * date it had. Vendors it added stay, and so does the
  * remembered file.
  */
 async function undoImport(body, triggeringSessionID) {
@@ -279,6 +309,10 @@ async function undoImport(body, triggeringSessionID) {
   const startTransactionID = nullable(id)(
     body.startTransactionID ?? null,
     "startTransactionID"
+  );
+  const { checkedBefore } = pickColumns(
+    { checkedBefore: body.checkedBefore },
+    { checkedBefore: nullable(date) }
   );
 
   const envelopes = await querySql(
@@ -306,6 +340,14 @@ async function undoImport(body, triggeringSessionID) {
       );
     });
     await setPending(accountID, postedIDs, 1, connection);
+    if (checkedBefore !== undefined)
+      await tableUpdate(
+        "account",
+        { accountID, accountCheckedDate: checkedBefore },
+        "accountID",
+        triggeringSessionID,
+        connection
+      );
     if (transferIDs.length)
       await tableDeleteMany(
         "categoryTransfer",

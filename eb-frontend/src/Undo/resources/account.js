@@ -4,7 +4,9 @@
 // and restoring one brings it back under its old ID.
 import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
-import { defineUndoResource } from "../undoResources";
+import { AT_END, defineUndoResource, editRows, getResource, removeRows, restoreRows, showAddedRows } from "../undoResources";
+import { push } from "../undoStack";
+import { saveTransactionRow } from "./transaction";
 
 // The row as the API takes it: the balances are derived, and the start
 // transaction and net worth setting are managed by the server, and the grid's
@@ -62,6 +64,67 @@ export const removeAccount = (row) =>
     body: { id: row.accountID, today: DateTime.now().toISODate() },
   });
 
+// --- Checking an account against the bank (docs/code/account-check.md) ----
+
+// The step's edit of the last-checked date to today, for editRows
+const checkedToday = ({ accountID, accountName, accountCheckedDate }) => ({
+  id: `account-${accountID}`,
+  row: { accountID, accountName },
+  changes: {
+    accountCheckedDate: {
+      from: accountCheckedDate,
+      to: DateTime.now().toISODate(),
+    },
+  },
+});
+
+async function saveCheck(account, correction) {
+  const edit = checkedToday(account);
+  await editRows(getResource("account"), [edit], "to", "from");
+  push({ resource: "account", kind: "check", data: { edit, correction } });
+}
+
+/** Saves that an account (a row of GET /api/account/balance) matches the bank today. */
+export const markChecked = (account) => saveCheck(account, null);
+
+/**
+ * Adds a transaction for what the bank has more (`difference`, below zero for
+ * less) in Available to Budget, and saves that the account matches now: one step.
+ */
+export async function correctAndCheck(account, difference) {
+  const saved = await saveTransactionRow({
+    newRow: true,
+    transactionDate: DateTime.now().toISODate(),
+    transactionAmt: difference,
+    transactionMemo: "Balance correction",
+    accountID: account.accountID,
+    categoryID: 1, // Available to Budget
+    vendorID: null,
+    transactionPending: 0,
+  });
+  const row = { ...saved, gridRowID: saved.transactionID };
+  const correction = { id: row.gridRowID, index: AT_END, row };
+  await showAddedRows("transaction", [correction]);
+  try {
+    await saveCheck(account, correction);
+  } catch (error) {
+    // Trying again would add it twice
+    await removeRows(getResource("transaction"), [correction]).catch(() => {});
+    throw error;
+  }
+}
+
+/** Marks pending transactions (as the API answers them) as cleared, in one step. */
+export async function clearTransactions(rows) {
+  const entries = rows.map((row) => ({
+    id: row.transactionID,
+    row: { ...row, transactionPending: 0 },
+    changes: { transactionPending: { from: 1, to: 0 } },
+  }));
+  await editRows(getResource("transaction"), entries, "to", "from");
+  push({ resource: "transaction", kind: "edit", data: { entries } });
+}
+
 defineUndoResource("account", {
   idField: "accountID",
   ignoreFields: [
@@ -82,4 +145,36 @@ defineUndoResource("account", {
   // The server corrects the starting balance for older transactions, so its
   // old value is only right without the later ones
   baseFields: ["startingBalance", "startingDate"],
+  kinds: {
+    // A check against the bank: the date it was last checked (`edit`) and the
+    // correction it added, if any (`correction`, a transaction's entry)
+    check: {
+      verb: "check",
+      rows: ({ edit }) => [edit.row],
+      undo: async (resource, { edit, correction }) => {
+        const transactions = getResource("transaction");
+        if (correction) await removeRows(transactions, [correction]);
+        await editRows(resource, [edit], "from", "to").catch(async (error) => {
+          if (correction) await restoreRows(transactions, [correction]);
+          throw error;
+        });
+      },
+      redo: async (resource, { edit, correction }) => {
+        const transactions = getResource("transaction");
+        if (correction) await restoreRows(transactions, [correction]);
+        await editRows(resource, [edit], "to", "from").catch(async (error) => {
+          if (correction) await removeRows(transactions, [correction]);
+          throw error;
+        });
+      },
+      touches: ({ edit, correction }) => [
+        { table: "account", id: edit.row.accountID },
+        ...(correction
+          ? [{ table: "transaction", id: correction.row.transactionID }]
+          : []),
+      ],
+      // Using the account later doesn't depend on its check
+      holds: () => [],
+    },
+  },
 });

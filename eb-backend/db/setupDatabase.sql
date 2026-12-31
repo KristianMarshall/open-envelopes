@@ -42,7 +42,8 @@ CREATE TABLE account
 	accountInNetWorth	BOOLEAN 		NOT NULL 	DEFAULT 1,
 	startTransactionID 	MEDIUMINT,
 	endTransactionID 	MEDIUMINT, -- constraint added after transaction table
-	accountBalanceDate	DATE			NULL -- the day the balance was entered (migration 038)
+	accountBalanceDate	DATE			NULL, -- the day the balance was entered (migration 038)
+	accountCheckedDate	DATE			NULL -- the day it was last compared with the bank (migration 044)
 );
 
 CREATE TABLE vendor

@@ -10,6 +10,7 @@ const { hasOwnEnvelopes } = require("./Category.queries");
 // are stored
 const STEP_IDS = [
   "assistant",
+  "checkAccount",
   "theme",
   "netWorth",
   "portfolio",
@@ -67,7 +68,7 @@ const hasEnoughBudgets = ({ budgetedEnvelopes, hasGotPaid }) =>
  *   hasEnvelopes: boolean, budgetedEnvelopes: number, hasBudgets: boolean, hasPay: boolean,
  *   hasGotPaid: boolean, hasTransactions: boolean, hasNetWorth: boolean,
  *   hasPortfolio: boolean, hasHousehold: boolean, appInstalled: boolean,
- *   inviteToured: boolean, hasAskedAssistant: boolean, skipped: string[] }>} a budget account that isn't ended (and how
+ *   inviteToured: boolean, hasAskedAssistant: boolean, hasCheckedAccount: boolean, skipped: string[] }>} a budget account that isn't ended (and how
  *   many: the Portfolio's set-up tour notices a plain account added in place of
  *   an investment one), and one with
  *   money in it (a starting balance or any transaction: the starter accounts
@@ -77,7 +78,8 @@ const hasEnoughBudgets = ({ budgetedEnvelopes, hasGotPaid }) =>
  *   then a transaction that isn't an account's starting balance, a Net Worth
  *   entry, an investment account with an activity, a second user, whether the
  *   app has run installed, whether someone finished the invite tour, a saved chat with
- *   the assistant, and the   next steps the household skipped
+ *   the assistant, whether an open account was ever checked against the bank,
+ *   and the next steps the household skipped
  */
 async function getSetupProgress() {
   const [[row], hasEnvelopes] = await Promise.all([
@@ -100,6 +102,7 @@ async function getSetupProgress() {
               (SELECT appInstalledAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS appInstalled,
               (SELECT inviteTouredAt IS NOT NULL FROM appSettings WHERE appSettingsID = 1) AS inviteToured,
               EXISTS (SELECT 1 FROM assistantConversation) AS hasAskedAssistant,
+              EXISTS (SELECT 1 FROM account WHERE endTransactionID IS NULL AND accountCheckedDate IS NOT NULL) AS hasCheckedAccount,
               (SELECT setupSkipped FROM appSettings WHERE appSettingsID = 1) AS setupSkipped;`
     ),
     hasOwnEnvelopes(),
@@ -120,6 +123,7 @@ async function getSetupProgress() {
     appInstalled: Boolean(row.appInstalled),
     inviteToured: Boolean(row.inviteToured),
     hasAskedAssistant: Boolean(row.hasAskedAssistant),
+    hasCheckedAccount: Boolean(row.hasCheckedAccount),
     skipped: parseSkipped(row.setupSkipped),
   };
 }

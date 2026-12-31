@@ -48,6 +48,12 @@ export const NEXT_STEPS = [
     text: "Ask it to do things in your budget for you. It shows you each change first.",
   },
   {
+    id: "checkAccount",
+    isDone: (progress) => progress?.hasCheckedAccount,
+    title: "Check an account",
+    text: "Compare it with your bank, so your envelopes stay right.",
+  },
+  {
     id: "theme",
     isDone: (_progress, _updates, user) => hasChosenColours(user),
     title: "Make it yours",

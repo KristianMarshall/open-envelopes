@@ -98,6 +98,15 @@ function addVendor(body) {
   return insert("vendor", body);
 }
 
+// An account's check against the bank; any other change of one is refused
+function checkAccount({ accountID, accountCheckedDate, ...rest }) {
+  const others = Object.keys(rest).filter((key) => key !== "today" && rest[key] !== undefined);
+  const account = db.account.find((other) => other.accountID === accountID);
+  if (others.length > 0 || accountCheckedDate === undefined || !account) throw sampleRefusal();
+  account.accountCheckedDate = accountCheckedDate;
+  return { affectedRows: 1 };
+}
+
 function gotPaid(body) {
   return answers.autoTransfers(db, body.date).map((transfer) => ({
     ...transfer,
@@ -140,6 +149,7 @@ const ROUTES = {
     appInstalled: true,
     inviteToured: true,
     hasAskedAssistant: true,
+    hasCheckedAccount: true,
     skipped: [],
   }),
   "GET assistant": () => ({ enabled: false, mcp: false }),
@@ -186,6 +196,7 @@ const ROUTES = {
   "DELETE envelope-transfer": (_, body) => remove("categoryTransfer", body),
   "POST envelope-transfer/autoTransfer": (_, body) => gotPaid(body),
   "POST vendor": (_, body) => addVendor(body),
+  "PATCH account": (_, body) => checkAccount(body),
 };
 
 /**

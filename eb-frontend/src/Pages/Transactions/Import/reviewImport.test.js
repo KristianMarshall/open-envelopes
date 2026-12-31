@@ -295,11 +295,32 @@ describe("reviewImport", () => {
     });
   });
 
+  it("checks the account on the file's last day when it ends on the bank's balance", () => {
+    const rows = (balance, date = "2026-12-05") => [
+      row(date, -100, "GROCERIES", { balance }),
+    ];
+    // A transaction typed since the file was made doesn't matter
+    const later = saved("2026-12-20", -40);
+    expect(review(rows(900), [later, start]).checkedDate).toBe("2026-12-05");
+    expect(review(rows(850), [start]).checkedDate).toBeNull();
+    expect(review(rows(null), [start]).checkedDate).toBeNull();
+    // A date after today can't be a check
+    expect(review(rows(900, "2026-12-23"), [start]).checkedDate).toBeNull();
+    // A new account takes its balance from the file
+    const fresh = {
+      ...account,
+      startTransactionID: null,
+      accountBalanceDate: null,
+    };
+    expect(review(rows(300), [], {}, fresh).checkedDate).toBe("2026-12-05");
+  });
+
   it("sends the rows to add with their envelopes", () => {
     const result = review([row("2026-12-05", -5, "GROCERIES 1")], [start]);
     expect(importBody(result, 1, { shape: "s", choices: {} })).toEqual({
       accountID: 1,
       balance: null,
+      checkedDate: null,
       postedIDs: [],
       file: { shape: "s", choices: {} },
       rows: [

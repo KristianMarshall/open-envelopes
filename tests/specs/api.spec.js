@@ -286,6 +286,18 @@ test("an account's startingDate must be a real date that isn't in the future", {
   expect(await getJson(request, "account/settings")).toEqual(before);
 });
 
+test("an account's last check must be a real date that isn't in the future", { tag: "@settings" }, async ({ request }) => {
+  const before = await getJson(request, "account/settings");
+  expect(before.map((account) => account.accountCheckedDate)).toEqual(["2022-12-17", "2022-11-08", null, null]);
+  for (const accountCheckedDate of ["2022-02-30", "yesterday", "2022-12-22", 5])
+    await expectRefused(
+      await send(request, "PATCH", "account", { accountID: 1, accountCheckedDate }),
+      /accountCheckedDate/,
+      `PATCH ${accountCheckedDate}`,
+    );
+  expect(await getJson(request, "account/settings")).toEqual(before);
+});
+
 test("deleting an envelope with its balance moved, or an account with transactions, needs the user's local date", { tag: "@settings" }, async ({ request }) => {
   // The server's clock is UTC, so the transfer and the "Account deleted" transaction get the browser's date
   const categories = await getJson(request, "category");
@@ -321,6 +333,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       inviteToured: false,
       // Other tests chat with it
       hasAskedAssistant: expect.any(Boolean),
+      hasCheckedAccount: true,
       skipped: ["assistant", "theme", "invite", "install", "updates"],
     });
   });

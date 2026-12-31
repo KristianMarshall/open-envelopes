@@ -52,6 +52,7 @@ const LABELS = {
   delete_envelope_group: "Delete envelope group",
   create_account: "Add account",
   update_account: "Change account",
+  mark_account_checked: "Mark account as checked",
   set_account_in_net_worth: "Change what counts in net worth",
   delete_account: "Delete account",
   create_vendor: "Add vendor",

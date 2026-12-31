@@ -120,6 +120,8 @@ const NET_WORTH = { name: "Net Worth", tour: "net-worth", path: "/networth" };
 const PORTFOLIO = { name: "Portfolio", tour: "portfolio", path: "/portfolio" };
 const ACCOUNT_REPORTS = { name: "Account Reports", tour: "account-reports", path: "/reports/account" };
 
+const DASHBOARD = { name: "Dashboard", tour: "dashboard", path: "/" };
+
 // Settings sections (the titles of Pages/Settings/sections.jsx), each with
 // what the tour goes there for
 const ACCOUNTS_PAGE = {
@@ -154,6 +156,9 @@ const FIRST_BUDGET_CELL =
 const TO_ALLOCATE = '[data-tour="to-allocate"]';
 // The sample budget's banner (SampleBudget/SampleBanner.jsx), with Leave
 const SAMPLE_BANNER = '[data-tour="sample-banner"]';
+// The accounts (Components/RightSidebar/AccountBalance.jsx): a panel on the
+// right, or above the page on a narrow one
+const ACCOUNTS_PANEL = '[data-tour="accounts-panel"]';
 const ENVELOPE_TRANSFER_TABLE = '[data-tour="envelope-transfer-table"]';
 
 // A waiting stop's check that a table gained rows since the stop first
@@ -638,6 +643,34 @@ const TOURS = {
       ]);
     },
   },
+  // The user compares an account with their bank while the tour waits
+  checkAccount: {
+    page: { menu: DASHBOARD, name: "Dashboard" },
+    stops: ({ listView }) => {
+      const side = listView ? "bottom" : "left";
+      return [
+        stop(
+          ACCOUNTS_PANEL,
+          "Your accounts",
+          "What's in each account, and when you last checked it against your bank. A forgotten purchase shows up here first.",
+          side,
+        ),
+        stop(
+          ACCOUNTS_PANEL,
+          "Check one",
+          "Have your bank's app handy? Choose an account and compare. The same: say so, and that's it. Not the same: type what the bank says, and the app helps you find the difference.",
+          side,
+          { waitsFor: ({ progress }) => Boolean(progress?.hasCheckedAccount) },
+        ),
+        stop(
+          ACCOUNTS_PANEL,
+          "Checked 🎉",
+          "It says when, for everyone in the household. Do it now and then: after a month it turns orange, as a nudge.",
+          side,
+        ),
+      ];
+    },
+  },
   theme: {
     page: { ...DISPLAY_PAGE, why: "to pick your colours" },
     stops: ({ menuIsDrawer }) => [
@@ -688,6 +721,12 @@ const TOURS = {
               ? "Each card is an envelope: what's left to spend in it on the right (red if it went over), and this month's spending under its name."
               : "Each row is an envelope. Balance is what's left to spend in it, and Activity is this month's spending. Red means it went over.",
             "bottom",
+          ),
+          stop(
+            ACCOUNTS_PANEL,
+            "The accounts",
+            "What's in each account, and when it was last checked against the bank. Choose one to see how a check goes.",
+            listView ? "bottom" : "left",
           ),
         ]),
         ...onPage("Transactions", "/transactions", [

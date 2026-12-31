@@ -222,10 +222,12 @@ export function buildHousehold(today) {
     });
 
   const accountID = {};
-  for (const [accountName, balance, accountInNetWorth] of [
-    ["Chequing", 2350, 1],
-    ["Savings", 6800, 1],
-    ["Cash", 120, 0],
+  // Checked against the bank a few days ago, too long ago and never
+  const daysAgo = (days) => DateTime.fromISO(today).minus({ days }).toISODate();
+  for (const [accountName, balance, accountInNetWorth, accountCheckedDate] of [
+    ["Chequing", 2350, 1, daysAgo(3)],
+    ["Savings", 6800, 1, daysAgo(45)],
+    ["Cash", 120, 0, null],
   ]) {
     accountID[accountName] = db.account.length + 1;
     db.account.push({
@@ -235,6 +237,7 @@ export function buildHousehold(today) {
       accountInNetWorth,
       startTransactionID: transaction(START, balance, 1, accountID[accountName], null, "Starting balance"),
       endTransactionID: null,
+      accountCheckedDate,
     });
   }
 
