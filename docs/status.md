@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.48). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.57.50). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -8,6 +8,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
+| Loans and credit cards, the plan | `claude/project-thread-268dkb` | A plan only, no app code | Kristian merges it, and answers its questions |
 | Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 
 `master` (prod) is at 2.57.43 and `release` at 2.57.46, both since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12`, `release-2.57.13` and `release-2.57.41` mark the versions before, for going back.
@@ -29,7 +30,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 - **Earning from the app, respectfully** ([plan](plans/monetization.md), decided 2026-12-04): the app stays free and complete under AGPL-3.0; no outside pull requests for now; a one-time supporter licence (pay what you want from $25, tiers, roadmap votes at $5 each, subscribers a vote a month) through Stripe Managed Payments; then hosting (a free beta at home, then Basic $10 and Plus with the assistant $15 a month, or $7 and $12 for the first 50 households, on OVHcloud in Quebec). MUI answered on 2026-12-07: no discount (only non-profits, schools and volume) and hosting is fine with one Single App licence; their review of prebuilt images under AGPL is still open, and the images stay public meanwhile (Kristian, 2026-12-24). Nothing for taking payment is built yet.
 - **This repository is public** since 2026-12-23, with its history, as `open-envelopes` (renamed that day). The image names stay `envelope-budget-*`, since installs and the update check use them. Pull requests are limited to collaborators; keep it that way while the deploy runner is at home ([deploy runner](ops/deploy-runner.md)). Everything pushed here is public at once: no passwords, home network details or real budget data. The description and topics are set. **Next:** a first GitHub release.
 - **CSV import: try it with real bank files** (Kristian, on their own machine; the files never go in the repository), then the second version, moving a whole YNAB budget. [doc](features/csv-import.md)
-- **Credit cards that carry a balance** (Kristian, 2026-12-29; not started): track a card that isn't paid off each month: what is owed, the interest, and paying it down. Today a card works when it's paid in full. An old balance has no place in the budget: Settings > Accounts refuses a starting balance below zero and says to put the debt on Net Worth, and where one gets in (a CSV import, the assistant) the whole debt comes out of Available to Budget at once. What would have to change: the decision that accounts aren't meant to carry debt (2026-11-07, `KNOWN_ISSUES.md`), at least for cards; an account that is marked as a card, with what was owed at the start kept apart from Available to Budget; an envelope for paying it down, and one for the interest; Net Worth counting the debt once, for those who added it there as the guide says; and the guide and the message in Settings, which send the debt to Net Worth. **Next:** a plan.
+- **Loans and credit cards** (Kristian, 2026-12-29 and 30; planned and mocked up, not started): mark an account as a loan or a credit card. A loan works out its own balance on Net Worth, and you check it against the lender now and then. A card with an old balance keeps it apart from Available to Budget, in an envelope that shows what is left to pay down. Nothing changes for anyone who picks neither. **Next:** Kristian's answers to the plan's three questions. [plan](plans/loans-and-cards.md)
 - **Bank sync** (planned, not started): transactions come in from the bank by themselves. No provider or date chosen. **Next:** a plan.
 - **Charts from the Transactions grid: the charts panel is cramped on the inner screen** (later; needs a look on the Fold). [doc](features/grid-charts.md)
 - **A web page for Google Play's account deletion link,** on openenvelopes.ca (its own repository), before the Play listing is submitted. [account deletion](features/account-deletion.md) ("Not in this change")
