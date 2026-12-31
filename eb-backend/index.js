@@ -27,6 +27,8 @@ const {
   rateLimiter,
   errorHandler,
   eventSource,
+  endJustOnce,
+  notJustOnce,
 } = require("./Middleware");
 const { default: helmet } = require("helmet");
 
@@ -117,6 +119,7 @@ app.use(
 );
 
 app.use(passport.authenticate("session"));
+app.use(endJustOnce);
 
 app.use(eventSource);
 
@@ -130,6 +133,16 @@ app.use("/api", (req, res, next) => {
 });
 
 // we now can assume the user is authenticated
+
+// What someone who signed in "just this once" can't do: anything that would
+// outlast it, or lock the household out. Connecting an app already starts
+// with its first GET
+app.use("/api/oauth/interaction", notJustOnce);
+app.use(
+  ["/api/passkeys", "/api/users", "/api/oauth", "/api/user/delete", "/api/backups/restore", "/api/backups/passphrase"],
+  (req, res, next) => (req.method === "GET" ? next() : notJustOnce(req, res, next)),
+);
+
 app.use("/api/assistant/chat", (req, res, next) => {
   if (req.method !== "POST") return next();
   assistantChatJsonParser(req, res, next);

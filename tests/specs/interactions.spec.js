@@ -7592,6 +7592,123 @@ test("a passkey added under Your passkeys signs in, is renamed, and removing it 
   }
 });
 
+// Sign in with another device (docs/features/sign-in-with-another-device.md):
+// the new device shows a QR code, the signed-in one approves it with the saved
+// passkey and shows the code to type. Each has an address of its own, which
+// the server compares.
+async function newDevice(browser, { address, viewport }) {
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    extraHTTPHeaders: { "x-forwarded-for": address },
+    viewport,
+  });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(TEST_NOW));
+  const authenticator = await addVirtualAuthenticator(page);
+  await page.goto("/");
+  const started = page.waitForResponse((response) => response.url().endsWith("/api/device-sign-in/start"));
+  await page.getByRole("button", { name: "Sign in with another device" }).click();
+  const request = await (await started).json();
+  await expect(page.getByRole("img", { name: "QR code to scan with your other device" })).toBeVisible();
+  return { context, page, authenticator, request };
+}
+
+const PHONE = { width: 480, height: 1120 };
+const typeCode = async (page, code) => {
+  await page.getByLabel("Code from your other device").fill(code);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+};
+const shownCode = async (page) => {
+  await expect(page.getByRole("heading", { name: "Type this on the other device" })).toBeVisible();
+  return (await page.getByText(/^\d{3} \d{3}$/).textContent()).replace(" ", "");
+};
+
+test("a phone signs in a new phone, which saves its own passkey, and 'not me' undoes both", { tag: ["@settings", "@login"] }, async ({ page, browser }) => {
+  test.slow();
+  await page.setViewportSize(PHONE);
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.5" });
+  const authenticator = await addSavedPasskey(page);
+  const phone = await newDevice(browser, { address: "203.0.113.5", viewport: PHONE });
+  try {
+    // A code before the other device has said yes doesn't use the request up
+    await typeCode(phone.page, "123456");
+    await expect(phone.page.getByText("Answer on your other device first.")).toBeVisible();
+
+    await page.goto(`/approve#${phone.request.id}`);
+    await expect(page.getByRole("heading", { name: `Sign in another device as ${TEST_USER_EMAIL}?` })).toBeVisible();
+    await expect(page).toHaveURL(/\/approve$/);
+    await expect(page.getByText("Same internet connection as this device")).toBeVisible();
+    await page.getByRole("button", { name: "It's my device" }).click();
+    const code = await shownCode(page);
+    await savePasskey(authenticator);
+
+    await typeCode(phone.page, code === "000000" ? "111111" : "000000");
+    await expect(phone.page.getByText("That code isn't right.")).toBeVisible();
+    await typeCode(phone.page, code);
+    await expect(phone.page.getByRole("heading", { name: "You're signed in" })).toBeVisible();
+    await phone.page.getByRole("button", { name: "Set it up" }).click();
+    await expect(phone.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+
+    // The passkey signs the new phone in by itself from now on
+    // (left first: every answer still on its way would set the cookie again)
+    await phone.page.goto("about:blank");
+    await phone.context.clearCookies();
+    await signIn(phone.page, () => phone.page.goto("/"));
+
+    await expect(page.getByRole("heading", { name: "The other device is signed in" })).toBeVisible();
+    await page.getByRole("button", { name: "Not me, sign it out" }).click();
+    await expect(page.getByRole("heading", { name: "Signed out" })).toBeVisible();
+    await phone.page.reload();
+    await expect(phone.page.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+    await expect(phone.page.getByText("Passkey not recognised")).toBeVisible();
+    await page.goto("/settings/users");
+    await expect(page.getByRole("list", { name: "Your passkeys" }).getByRole("listitem")).toHaveCount(1);
+  } finally {
+    await phone.context.close();
+  }
+});
+
+test("a computer signs in another by its short code, just this once, and signs it out in Settings", { tag: ["@settings", "@login"] }, async ({ page, browser }) => {
+  test.slow();
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.5" });
+  const authenticator = await addSavedPasskey(page);
+  const computer = await newDevice(browser, { address: "198.51.100.7", viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto("/settings/users");
+    await page.getByRole("button", { name: "Sign in another device" }).click();
+    await page.getByLabel("Code on the other device").fill(computer.request.shortCode.toLowerCase());
+    await page.getByRole("button", { name: "Continue" }).click();
+    // Somewhere else: the stronger warning
+    await expect(page.getByText("A different internet connection from this device")).toBeVisible();
+    await expect(page.getByText("Did someone send you this, or ask you to do it?")).toBeVisible();
+    await page.getByRole("button", { name: "Just this once" }).click();
+    await typeCode(computer.page, await shownCode(page));
+    await savePasskey(authenticator);
+
+    // Straight to the budget, with no offer of a passkey, which it can't make
+    await expect(computer.page.getByRole("heading", { name: "December 2022" })).toBeVisible();
+    await computer.page.goto("/settings/users");
+    await expect(computer.page.getByText("You're signed in here just this once")).toBeVisible();
+    for (const path of ["passkeys/options", "users/invites", "user/delete/options", "oauth/interaction/x/confirm"]) {
+      const refused = await computer.context.request.post(`http://localhost:${BACKEND_PORT}/api/${path}`, { data: {} });
+      expect(refused.status(), path).toBe(403);
+    }
+    const cookie = (await computer.context.cookies()).find(({ name }) => name === "connect.sid");
+    expect(cookie.expires - Date.now() / 1000).toBeLessThanOrEqual(12 * 60 * 60 + 1);
+
+    await expect(page.getByRole("heading", { name: "The other device is signed in" })).toBeVisible();
+    await page.goto("/settings/users");
+    const devices = page.getByRole("list", { name: "Other devices" });
+    await expect(devices.getByRole("listitem")).toContainText("just this once, until");
+    await devices.getByRole("button", { name: /^Sign out/ }).click();
+    await expect(devices).toHaveCount(0);
+    await computer.page.reload();
+    await expect(computer.page.getByRole("heading", { name: SIGN_IN_HEADING })).toBeVisible();
+  } finally {
+    await computer.context.close();
+  }
+});
+
 // An MCP client's side of OAuth (the SDK's OAuthClientProvider), kept in
 // memory, with a local server as its redirect URI. Used by the MCP tests below.
 const mcpOAuthClient = async (clientName) => {

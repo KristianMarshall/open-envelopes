@@ -10,7 +10,13 @@ import appTheme from "../../Theme/MainTheme";
 import AppCssBaseline from "../../Theme/AppCssBaseline";
 import { fetchWrapper } from "../../utils/api";
 import { STORE_APP_SIGNED_IN } from "../../utils/storeApp";
-import SignInForm from "../Login/SignInForm";
+import SignInScreen from "../Login/SignInScreen";
+
+const Heading = () => (
+  <Typography component="h1" variant="h5" sx={{ textAlign: "center" }}>
+    Sign in to the app
+  </Typography>
+);
 
 function InBrowser({ challenge }) {
   const [appLink, setAppLink] = useState(null);
@@ -27,15 +33,24 @@ function InBrowser({ challenge }) {
     }
   };
 
-  if (error) return <Alert severity="error">{error}</Alert>;
+  if (error)
+    return (
+      <>
+        <Heading />
+        <Alert severity="error">{error}</Alert>
+      </>
+    );
   // The browser may want a tap before it opens another app
   if (appLink)
     return (
-      <Button variant="contained" size="large" href={appLink}>
-        Return to the app
-      </Button>
+      <>
+        <Heading />
+        <Button variant="contained" size="large" href={appLink}>
+          Return to the app
+        </Button>
+      </>
     );
-  return <SignInForm ready onSignedIn={handToApp} />;
+  return <SignInScreen heading={<Heading />} ready onSignedIn={handToApp} />;
 }
 
 function InWebView({ code, verifier }) {
@@ -53,9 +68,16 @@ function InWebView({ code, verifier }) {
     );
   }, [code, verifier, navigate]);
 
-  if (!error) return <CircularProgress sx={{ alignSelf: "center" }} aria-label="Signing in" />;
+  if (!error)
+    return (
+      <>
+        <Heading />
+        <CircularProgress sx={{ alignSelf: "center" }} aria-label="Signing in" />
+      </>
+    );
   return (
     <>
+      <Heading />
       <Alert severity="error">{error}</Alert>
       <Link href="/login">Back to sign in</Link>
     </>
@@ -82,9 +104,6 @@ export default function AppSignIn() {
             gap: 2,
           }}
         >
-          <Typography component="h1" variant="h5" sx={{ textAlign: "center" }}>
-            Sign in to the app
-          </Typography>
           {challenge ? (
             <InBrowser challenge={challenge} />
           ) : (
