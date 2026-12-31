@@ -118,6 +118,15 @@ export const mainRoutes = [
         ],
       },
       {
+        path: routes.bills,
+        errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
+        async lazy() {
+          const module = await import("../Pages/BillCalendar");
+          return { Component: module.default, loader: module.loader };
+        },
+      },
+      {
         path: routes.NetWorth,
         errorElement: <Error />,
         HydrateFallback: LoadingSpinner,

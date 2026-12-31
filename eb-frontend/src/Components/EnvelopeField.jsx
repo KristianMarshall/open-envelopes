@@ -1,5 +1,5 @@
 import { Autocomplete, TextField } from "@mui/material";
-import { useRouteLoaderData } from "react-router";
+import useCategoryBalances from "../Hooks/useCategoryBalances";
 import useStableOption from "../Hooks/useStableOption";
 import { leftText } from "../utils/common";
 import useEnvelopeOptions from "./useEnvelopeOptions";
@@ -25,7 +25,7 @@ export default function EnvelopeField({
   note,
 }) {
   const envelopeOptions = useEnvelopeOptions(categoryGroupMap);
-  const { categoryBalances } = useRouteLoaderData("sidebar");
+  const categoryBalances = useCategoryBalances();
   const selected = useStableOption(
     options.find((option) => option.categoryID === value),
     "categoryID",

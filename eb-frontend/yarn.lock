@@ -84,6 +84,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@atlaskit/pragmatic-drag-and-drop-auto-scroll@npm:^3.2.1":
+  version: 3.2.3
+  resolution: "@atlaskit/pragmatic-drag-and-drop-auto-scroll@npm:3.2.3"
+  dependencies:
+    "@atlaskit/pragmatic-drag-and-drop": "npm:^4.0.0"
+    "@babel/runtime": "npm:^7.0.0"
+  checksum: 10c0/bcb57065dd90b83eca734b23497526c62f26562bdfeec0e00977288ce9dbfb6027ce4815eeca02e2cd6c3375f400f4a42cf91332f2437297f0a10edee6e78d21
+  languageName: node
+  linkType: hard
+
+"@atlaskit/pragmatic-drag-and-drop@npm:^4.0.0":
+  version: 4.0.2
+  resolution: "@atlaskit/pragmatic-drag-and-drop@npm:4.0.2"
+  dependencies:
+    "@babel/runtime": "npm:^7.0.0"
+    bind-event-listener: "npm:^3.0.0"
+    raf-schd: "npm:^4.0.3"
+  checksum: 10c0/443740e0e942ec0d1c2138d5d77ae9be7a1929719879ed91b42b9bfdea571222108a6cc047393c63ad3405fa261a0d27cda2db8be72c8c32467c322d69c3fc79
+  languageName: node
+  linkType: hard
+
 "@babel/code-frame@npm:^7.0.0":
   version: 7.23.5
   resolution: "@babel/code-frame@npm:7.23.5"
@@ -1293,6 +1314,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@babel/runtime@npm:^7.0.0":
+  version: 7.29.20
+  resolution: "@babel/runtime@npm:7.29.20"
+  checksum: 10c0/33ee4d1d255812ee17f6d8db14a0bcef7a123bb6b28efb239f01b39f6bc2ec5bfc92050b5763e22ab7b46a4a5e4d7143b472f8008c5d558816c268b9ae770cc7
+  languageName: node
+  linkType: hard
+
 "@babel/runtime@npm:^7.11.2, @babel/runtime@npm:^7.12.5, @babel/runtime@npm:^7.18.3, @babel/runtime@npm:^7.5.5, @babel/runtime@npm:^7.8.7":
   version: 7.29.15
   resolution: "@babel/runtime@npm:7.29.15"
@@ -2229,6 +2257,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mui/types@npm:^9.6.0":
+  version: 9.6.0
+  resolution: "@mui/types@npm:9.6.0"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.5"
+  peerDependencies:
+    "@types/react": ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/011160262bf95e470902ba870bc1f44fb995c46b8a26bbdb79ac3e1fd7403c66c784fbb23b204d73bca507fbaf420cdf616777ac909ca967040353c9be1310fb
+  languageName: node
+  linkType: hard
+
 "@mui/utils@npm:^9.5.0":
   version: 9.5.0
   resolution: "@mui/utils@npm:9.5.0"
@@ -2246,6 +2288,26 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/4b68b96c1192dc9b960bba380a75df3826d0774574095967fa072e4b7fa97791ed39d1fbfa543e4a06296b0e9a7388ee247ad3126f717d7660e64a962bdadf90
+  languageName: node
+  linkType: hard
+
+"@mui/utils@npm:^9.6.0":
+  version: 9.6.0
+  resolution: "@mui/utils@npm:9.6.0"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.5"
+    "@mui/types": "npm:^9.6.0"
+    "@types/prop-types": "npm:^15.7.15"
+    clsx: "npm:^2.1.1"
+    prop-types: "npm:^15.8.1"
+    react-is: "npm:^19.3.0"
+  peerDependencies:
+    "@types/react": ^17.0.0 || ^18.0.0 || ^19.0.0
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/bfee9152105f2fd8315ecb1b1a9db6e4a7d52051e740c834457eeaa55d3c45d9ef48b3f519d434fead774786bed5e9ef9bd389b39d70fe147b904fe850105534
   languageName: node
   linkType: hard
 
@@ -2665,6 +2727,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mui/x-internals@npm:9.19.0":
+  version: 9.19.0
+  resolution: "@mui/x-internals@npm:9.19.0"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
+    "@base-ui/utils": "npm:^0.5.0"
+    "@mui/utils": "npm:^9.6.0"
+  peerDependencies:
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/3a6a1000b76d8888cc64859e652bbcb4cdfdc8872f7aa33964110f5ce197c7c1387b5cd2427ef2324b56b36709eb177586535127c24be807e02e1a0d09d9291f
+  languageName: node
+  linkType: hard
+
 "@mui/x-license@npm:^9.17.0":
   version: 9.17.0
   resolution: "@mui/x-license@npm:9.17.0"
@@ -2680,6 +2756,54 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mui/x-scheduler-internals@npm:9.0.0-beta.18":
+  version: 9.0.0-beta.18
+  resolution: "@mui/x-scheduler-internals@npm:9.0.0-beta.18"
+  dependencies:
+    "@atlaskit/pragmatic-drag-and-drop": "npm:^4.0.0"
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "npm:^3.2.1"
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
+    "@base-ui/react": "npm:^1.9.0"
+    "@base-ui/utils": "npm:^0.5.0"
+    "@mui/x-internals": "npm:9.19.0"
+    prop-types: "npm:^15.8.1"
+  peerDependencies:
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/6f4143b69f6eb22501436a287f4bde3d377f48ffabf7ed16790d2cbb252de9d90a80fb85464dc246ecee28410ce74070735c4d6c2cd2d1cf8f66048ef20c4f18
+  languageName: node
+  linkType: hard
+
+"@mui/x-scheduler@npm:9.0.0-beta.18":
+  version: 9.0.0-beta.18
+  resolution: "@mui/x-scheduler@npm:9.0.0-beta.18"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
+    "@base-ui/react": "npm:^1.9.0"
+    "@base-ui/utils": "npm:^0.5.0"
+    "@mui/utils": "npm:^9.6.0"
+    "@mui/x-internals": "npm:9.19.0"
+    "@mui/x-scheduler-internals": "npm:9.0.0-beta.18"
+    "@mui/x-tree-view": "npm:^9.20.0"
+    clsx: "npm:^2.1.1"
+    prop-types: "npm:^15.8.1"
+  peerDependencies:
+    "@emotion/react": ^11.9.0
+    "@emotion/styled": ^11.8.1
+    "@mui/icons-material": ^7.3.0 || ^9.0.0
+    "@mui/material": ^7.3.0 || ^9.0.0
+    "@mui/system": ^7.3.0 || ^9.0.0
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@emotion/react":
+      optional: true
+    "@emotion/styled":
+      optional: true
+  checksum: 10c0/e49df1ac681e0cbbb016718b09208d45740d85abac6fd86e87d2b0412280820b316969042c01acd5c2a48141a4e2e1e3502036151912ca396833f444e00af833
+  languageName: node
+  linkType: hard
+
 "@mui/x-telemetry@npm:^9.17.0":
   version: 9.17.0
   resolution: "@mui/x-telemetry@npm:9.17.0"
@@ -2690,6 +2814,32 @@ __metadata:
     is-docker: "npm:^4.0.0"
     node-machine-id: "npm:^1.1.12"
   checksum: 10c0/73a7253e2cd2e2c844e4f0f67fce278bd1c96d1c7c727dc96cc8752405d8d5d0ffaf6e4a5ba13596a2f8cca501e4a0f8ce9b2843884b249d847834599918b008
+  languageName: node
+  linkType: hard
+
+"@mui/x-tree-view@npm:^9.20.0":
+  version: 9.20.0
+  resolution: "@mui/x-tree-view@npm:9.20.0"
+  dependencies:
+    "@babel/runtime": "npm:^7.29.7 || ^8.0.0"
+    "@base-ui/utils": "npm:^0.5.0"
+    "@mui/utils": "npm:^9.6.0"
+    "@mui/x-internals": "npm:9.19.0"
+    clsx: "npm:^2.1.1"
+    prop-types: "npm:^15.8.1"
+  peerDependencies:
+    "@emotion/react": ^11.9.0
+    "@emotion/styled": ^11.8.1
+    "@mui/material": ^7.3.0 || ^9.0.0
+    "@mui/system": ^7.3.0 || ^9.0.0
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@emotion/react":
+      optional: true
+    "@emotion/styled":
+      optional: true
+  checksum: 10c0/466f43efaf0835d4892c49c1b8d306d32bd49857fdd9cd859011b2f8d1e8200b18ed4bcd143f6ba925fa703baba9e4755522c164542821b29de782a3960fa3c6
   languageName: node
   linkType: hard
 
@@ -3627,6 +3777,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"bind-event-listener@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "bind-event-listener@npm:3.0.0"
+  checksum: 10c0/08eadf1c7d3a58633f25c2bbd8dc066f77ef4e5df1049e81ff2f43a40c00f6581aba37387caa4878782b1f1f7c337b827757f52b637052a465ad74a7e1db8def
+  languageName: node
+  linkType: hard
+
 "brace-expansion@npm:^2.0.1":
   version: 2.1.7
   resolution: "brace-expansion@npm:2.1.7"
@@ -4175,6 +4332,7 @@ __metadata:
     "@mui/x-date-pickers": "npm:^9.17.0"
     "@mui/x-date-pickers-pro": "npm:^9.17.0"
     "@mui/x-license": "npm:^9.17.0"
+    "@mui/x-scheduler": "npm:9.0.0-beta.18"
     "@simplewebauthn/browser": "npm:^14"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
@@ -6265,6 +6423,13 @@ __metadata:
     es-define-property: "npm:^1.0.1"
     side-channel: "npm:^1.1.1"
   checksum: 10c0/55f09dd0282fda70ce9475719158f910f2214477b95aa7284675fb9977c9cdae89fb495423399227331de76766703aaa71372e96cded05046e21713c033e885d
+  languageName: node
+  linkType: hard
+
+"raf-schd@npm:^4.0.3":
+  version: 4.0.3
+  resolution: "raf-schd@npm:4.0.3"
+  checksum: 10c0/ecabf0957c05fad059779bddcd992f1a9d3a35dfea439a6f0935c382fcf4f7f7fa60489e467b4c2db357a3665167d2a379782586b59712bb36c766e02824709b
   languageName: node
   linkType: hard
 
