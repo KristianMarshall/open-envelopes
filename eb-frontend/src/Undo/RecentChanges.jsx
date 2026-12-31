@@ -6,6 +6,7 @@ import {
   Add,
   ArrowDropDown,
   CallSplit,
+  CheckCircleOutlined,
   DeleteOutlined,
   EditOutlined,
   LockOutlined,
@@ -56,6 +57,7 @@ const LOOKS = {
   deleteMoved: { Icon: DeleteOutlined, colour: "error" },
   payChange: { Icon: PaymentsOutlined, colour: "primary" },
   split: { Icon: CallSplit, colour: "primary" },
+  check: { Icon: CheckCircleOutlined, colour: "success" },
 };
 
 /** `onRun(direction, step)` undoes or redoes that change. */

@@ -24,6 +24,7 @@
 
 - `GET /api/transaction/import` returns the remembered files (`importFile`: account, shape, choices; never the file's rows), `POST` imports and `DELETE` takes an import back (`TransactionImport.queries.js`). All or nothing, at most 500 rows, 1 MB of JSON. The assistant's `import_transactions` uses the same query, with a duplicate check of its own on the server (`matchExisting`).
 - An import adds the transactions, gives an empty account its starting balance (`balance`), covers each envelope's history with a transfer a month from Available to Budget ("Imported history"), and marks the account's pending transactions that the file has as posted (`postedIDs`).
+- When the account ends on the bank's own balance (`reviewImport.js`'s `checkedDate`), the import is also a check of the account ("Checking an account", [account-check.md](account-check.md)): the file's last day becomes its last-checked date, unless it has a later one. Undoing the import puts the date back (`checkedBefore`).
 
 ## Old transactions and the starting balance
 

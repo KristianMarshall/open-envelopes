@@ -85,6 +85,7 @@ export const accountBalances = (db, filterHidden) =>
       accountID: account.accountID,
       accountName: account.accountName,
       accountHidden: account.accountHidden,
+      accountCheckedDate: account.accountCheckedDate,
       balance: balance / 100,
       pendingBalance: pending / 100,
     }));
@@ -100,6 +101,7 @@ export const accountSettings = (db) =>
       accountName: account.accountName,
       accountHidden: account.accountHidden,
       accountInNetWorth: account.accountInNetWorth,
+      accountCheckedDate: account.accountCheckedDate,
       startTransactionID: account.startTransactionID,
       startingBalance: start?.transactionAmt ?? null,
       startingDate: start?.transactionDate ?? null,

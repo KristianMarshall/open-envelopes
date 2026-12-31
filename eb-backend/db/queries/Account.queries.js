@@ -13,6 +13,15 @@ const { DateTime } = require("luxon");
 
 const accountTableName = "account";
 
+// A date up to today. One day of slack, since the user's date can be ahead of
+// the server's (UTC).
+function pastDate(value, name) {
+  const date = parseISODate(value, `${name} must be a date as yyyy-MM-dd.`);
+  if (date > DateTime.now().plus({ days: 1 }).toISODate())
+    throw new ApiError(400, `${name} can't be in the future.`);
+  return date;
+}
+
 /**
  * Picks what a PATCH may change from a request body and validates it. The
  * start and end transaction are managed by the server, so a client can't set
@@ -55,17 +64,15 @@ function validateAccountPatch(body) {
     account.startingBalance = body.startingBalance;
   }
 
-  // The date of the starting balance's transaction (default: today). One day
-  // of slack, since the user's date can be ahead of the server's (UTC).
-  if (body.startingDate !== undefined && body.startingDate !== null) {
-    const startingDate = parseISODate(
-      body.startingDate,
-      "startingDate must be a date as yyyy-MM-dd."
-    );
-    if (startingDate > DateTime.now().plus({ days: 1 }).toISODate())
-      throw new ApiError(400, "startingDate can't be in the future.");
-    account.startingDate = startingDate;
-  }
+  // The date of the starting balance's transaction (default: today)
+  if (body.startingDate !== undefined && body.startingDate !== null)
+    account.startingDate = pastDate(body.startingDate, "startingDate");
+  // The day the account was last compared with the bank; null: never
+  if (body.accountCheckedDate !== undefined)
+    account.accountCheckedDate =
+      body.accountCheckedDate === null
+        ? null
+        : pastDate(body.accountCheckedDate, "accountCheckedDate");
   // The user's local date, the default date of a start transaction made now
   // (the server's clock is UTC); only read when one is made
   if (body.today !== undefined) account.today = localToday(body.today);
@@ -132,11 +139,14 @@ function getAccountBalance(filterHidden = false) {
   return querySql(`SELECT aB.accountID, 
                           aB.accountName, 
                           aB.accountHidden,
+                          a.accountCheckedDate,
                           aB.balance as balance, 
                           aPB.balance as pendingBalance 
                    FROM AccountBalance aB
                    JOIN AccountPendingBalance aPB
-                   ON aB.accountID = aPB.accountID
+                      ON aB.accountID = aPB.accountID
+                   JOIN account a
+                      ON aB.accountID = a.accountID
                    ${filterHidden ? "WHERE aB.accountHidden = 0" : ""};`);
 }
 
@@ -145,6 +155,7 @@ function getSettings() {
                           aB.accountName, 
                           aB.accountHidden,
                           a.accountInNetWorth,
+                          a.accountCheckedDate,
                           aB.startTransactionID,
                           t.transactionAmt as startingBalance,
                           t.transactionDate as startingDate,
@@ -290,6 +301,26 @@ async function createAccount(body, triggeringSessionID) {
     result = await insertAccount(account, triggeringSessionID, connection);
   });
   return result;
+}
+
+/**
+ * Marks an account as checked today, for someone who says what the bank has
+ * in it (the assistant). Refused, with the difference, when that isn't the
+ * app's balance without pending transactions.
+ */
+async function checkAccount({ accountID, bankBalance, today }, triggeringSessionID) {
+  const account = (await getAccountBalance()).find(
+    (row) => row.accountID === accountID
+  );
+  if (!account) throw new ApiError(404, "Account not found.");
+  const cents = (amount) => Math.round(amount * 100);
+  const difference = (cents(bankBalance) - cents(account.balance)) / 100;
+  if (difference !== 0)
+    throw new ApiError(
+      400,
+      `Not marked as checked: ${account.accountName} is ${account.balance.toFixed(2)} in the app without pending transactions and ${bankBalance.toFixed(2)} at the bank, a difference of ${difference.toFixed(2)}.`
+    );
+  return updateAccount({ accountID, accountCheckedDate: today }, triggeringSessionID);
 }
 
 // What the PATCH route calls: only whitelisted, validated fields get through
@@ -495,5 +526,6 @@ module.exports = {
   getSettings,
   createAccount,
   updateAccount,
+  checkAccount,
   deleteAccount,
 };

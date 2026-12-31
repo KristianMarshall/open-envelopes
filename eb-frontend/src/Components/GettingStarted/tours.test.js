@@ -56,7 +56,7 @@ async function choose(stop, label) {
 test("every step of the checklist has a tour, and only those", () => {
   const ids = [...STEPS, ...NEXT_STEPS].map((step) => step.id);
   expect(ids.every(hasTour)).toBe(true);
-  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "install", "assistant"].sort());
+  expect(ids.sort()).toEqual([...Object.keys(PAGE_STEPS), ...Object.keys(DEMOS), "checkAccount", "install", "assistant"].sort());
 });
 
 test("the accounts tour on a wide screen goes through the menu and Settings' list", () => {
@@ -469,6 +469,16 @@ test("the demos run on the sample budget, at their page; no other tour does", ()
     expect(tourSample(stepId)).toBeNull();
 });
 
+test("checking an account starts from the Dashboard's Accounts panel and waits for a check", () => {
+  // Already on the Dashboard: no way there
+  expect(elements(tourStops("checkAccount", DESKTOP))).toEqual(Array(3).fill('[data-tour="accounts-panel"]'));
+  const stops = tourStops("checkAccount", { ...PHONE, pathname: "/transactions" });
+  expect(elements(stops).slice(0, 2)).toEqual(['[data-tour="menu"]', '[data-tour="menu-dashboard"]']);
+  const waiting = stops.at(-2);
+  expect(waiting.waitsFor({ progress: { hasCheckedAccount: false } })).toBe(false);
+  expect(waiting.waitsFor({ progress: { hasCheckedAccount: true } })).toBe(true);
+});
+
 test("a demo has no way to its page: it opens there", () => {
   for (const [stepId, pathname] of Object.entries({ ...DEMOS, around: "/" }))
     for (const screen of ALL_SCREENS)
@@ -482,6 +492,7 @@ test("the look around goes from the Dashboard to Transactions and Envelope Trans
     // The page as a whole before one row
     '[data-tour="dashboard-table"]',
     '[data-tour="dashboard-table"] .MuiDataGrid-row:not(.tint-heading):not([data-id="1"])',
+    '[data-tour="accounts-panel"]',
     '[data-tour="tour-button"]',
     '[data-tour="menu-transactions"]',
     '[data-tour="transactions-table"]',
@@ -494,9 +505,9 @@ test("the look around goes from the Dashboard to Transactions and Envelope Trans
   ]);
   // The menu is explained once, on the way to Transactions
   expect(stops.filter((stop) => stop.explainsMenu).map((stop) => stop.element)).toEqual(['[data-tour="menu-transactions"]']);
-  expect(stops[7].popover.description).toBe("Choose <strong>Envelope Transfer</strong>.");
+  expect(stops[8].popover.description).toBe("Choose <strong>Envelope Transfer</strong>.");
   // Got Paid waits for the user to choose it
-  expect(stops[9].waitsFor).toBeTypeOf("function");
+  expect(stops[10].waitsFor).toBeTypeOf("function");
   // On a phone, the menu button before each page
   expect(elements(tourStops("around", PHONE)).filter((element) => element === '[data-tour="menu"]')).toHaveLength(2);
   expect(text(stops.at(-1))).toContain("<strong>Leave</strong> (at the top)");
@@ -532,6 +543,7 @@ test("every stop knows its page: the page's own stops their page, the menu none,
   expect(new Set(stops.map((stop) => stop.part))).toEqual(new Set(["Accounts"]));
   const around = tourStops("around", DESKTOP);
   expect(around.filter((stop) => !stop.goes).map((stop) => stop.page)).toEqual([
+    "/",
     "/",
     "/",
     "/",

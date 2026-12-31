@@ -17,11 +17,12 @@ UPDATE category SET timeOpID = 3, categoryBudget = 2100.00, payBonus = 0, payDat
 UPDATE appSettings SET setupSkipped = 'assistant,theme,invite,install,updates' WHERE appSettingsID = 1;
 
 -- Cash is left out of net worth; every other account counts, hidden or not
-INSERT INTO account (accountID, accountName, accountHidden, accountInNetWorth) VALUES
-(1, 'Chequing', 0, 1),
-(2, 'Savings', 0, 1),
-(3, 'Cash', 0, 0),
-(4, 'Old Credit Card', 1, 1);
+-- Checked against the bank 3 days ago, too long ago (orange) and never
+INSERT INTO account (accountID, accountName, accountHidden, accountInNetWorth, accountCheckedDate) VALUES
+(1, 'Chequing', 0, 1, '2022-12-17'),
+(2, 'Savings', 0, 1, '2022-11-08'),
+(3, 'Cash', 0, 0, NULL),
+(4, 'Old Credit Card', 1, 1, NULL);
 
 INSERT INTO catGroup (catGroupID, catGroupName) VALUES
 (3, 'Housing'),

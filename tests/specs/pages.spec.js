@@ -1062,7 +1062,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   const WITH_ACCOUNTS = { hasAccount: true, hasBalance: true };
   const WITH_ENVELOPES = { hasEnvelopes: true, hasBudgets: true };
   // Set up, with every optional step left (the e2e updater doesn't report,
-  // so there are six: no updates step; the test user chose no colours)
+  // so there are seven: no updates step; the test user chose no colours)
   const SET_UP = {
     ...WITH_ACCOUNTS,
     ...WITH_ENVELOPES,
@@ -1075,9 +1075,10 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     appInstalled: false,
     inviteToured: false,
     hasAskedAssistant: false,
+    hasCheckedAccount: false,
     skipped: [],
   };
-  const NEXT_STEP_IDS = ["assistant", "theme", "install", "netWorth", "portfolio", "invite"];
+  const NEXT_STEP_IDS = ["assistant", "checkAccount", "theme", "install", "netWorth", "portfolio", "invite"];
   const checklist = (page) => page.getByRole("dialog", { name: "Getting started" });
   // The checklist once set up, and its button then
   const setUpChecklist = (page) => page.getByRole("dialog", { name: /^You're set up/ });
@@ -1414,7 +1415,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.getByRole("button", { name: "The tour's list" }).click();
     await tourList(page).getByRole("button", { name: "End tour" }).click();
     expect(posts).toBe(0);
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 7 done");
 
     // Tapping the highlighted Invite button at the last stop finishes the
     // tour too, and opens its dialog, which says what the link gives
@@ -1428,7 +1429,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     // This tab reads the progress again: the step is done
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 7 done");
 
     state.progress = { ...state.progress, inviteToured: false };
     await page.reload();
@@ -1437,7 +1438,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await stop(page, "Invite someone").getByRole("button", { name: "Next" }).click();
     await preview.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => posts).toBe(2);
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 7 done");
   });
 
   test("the install tour shows the browser's prompt with its popover once the browser offered one", async ({ page }) => {
@@ -2118,15 +2119,15 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
     await expect(setUpChecklist(page)).toBeVisible();
     await expect(setUpChecklist(page)).toContainText("Your money is in its envelopes.");
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
-    await expect(optionalFab(page)).toContainText("Optional steps · 0 of 6");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 7 done");
+    await expect(optionalFab(page)).toContainText("Optional steps · 0 of 7");
     // The setup steps are folded away; every optional step has a title that starts
     // its tour and a checkbox to cross it off, and only the open one (the
     // first) has its buttons. No Skip: the circles do that
     await expect(setUpChecklist(page).getByText("Add your first account")).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("link")).toHaveCount(0);
-    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(6);
-    await expect(setUpChecklist(page).getByRole("checkbox")).toHaveCount(6);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(7);
+    await expect(setUpChecklist(page).getByRole("checkbox")).toHaveCount(7);
     await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
     await expect(setUpChecklist(page).getByRole("button", { name: /^Skip /})).toHaveCount(0);
     await expect(setUpChecklist(page).getByRole("checkbox", { name: "Cross off Make it yours" })).not.toBeChecked();
@@ -2135,10 +2136,10 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect(setupSteps).toHaveAttribute("aria-expanded", "false");
     await setupSteps.click();
     await expect(setupSteps).toHaveAttribute("aria-expanded", "true");
-    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(11);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(12);
     await expect(setUpChecklist(page).getByRole("tab", { name: "Add your first account" })).toBeVisible();
     await setupSteps.click();
-    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(6);
+    await expect(setUpChecklist(page).getByRole("tab")).toHaveCount(7);
     await setUpChecklist(page).getByRole("button", { name: "Done for now" }).click();
     await expect(setUpChecklist(page)).toBeHidden();
     await expect(optionalFab(page)).toBeVisible();
@@ -2186,7 +2187,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       const banner = page.locator('[data-tour="sample-banner"]');
       await expect(banner).toBeVisible(RELOADED);
       const first = stop(page, "A look around 👀");
-      await expect(first).toContainText("1 of 12");
+      await expect(first).toContainText("1 of 13");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
       await first.getByRole("button", { name: "Next" }).click();
       // The page as a whole first, then the sample's first envelope
@@ -2195,6 +2196,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("role", "row");
       await expect(highlighted(page)).toContainText("Rent");
       await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-panel");
+      await stop(page, "The accounts").getByRole("button", { name: "Next" }).click();
       // The end of the Dashboard: a breather, and the tour's button offers the next page
       await stop(page, "Have a look around").getByRole("button", { name: "Look around" }).click();
       await expect(tourButton(page)).toHaveText("Next: Transactions");
@@ -2223,7 +2226,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
       await filled.getByRole("button", { name: "Next" }).click();
       const last = stop(page, "That's the tour!");
-      await expect(last).toContainText("12 of 12");
+      await expect(last).toContainText("13 of 13");
       await expect(last).toContainText("Leave (at the top)");
       await expect(highlighted(page)).toHaveAttribute("data-tour", "sample-banner");
       await last.getByRole("button", { name: "I'm done" }).click();
@@ -2297,6 +2300,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await stop(page, "A look around 👀").getByRole("button", { name: "Next" }).click();
       await stop(page, "Your envelopes").getByRole("button", { name: "Next" }).click();
       await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await stop(page, "The accounts").getByRole("button", { name: "Next" }).click();
       // At the breather the button goes straight on
       await expect(highlighted(page)).toHaveAttribute("data-tour", "tour-button");
       await tourButton(page).click();
@@ -2304,8 +2308,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/transactions$/);
       await stop(page, "Every dollar in and out").getByRole("button", { name: "Back" }).click();
       await expect(page).toHaveURL(/\/$/);
-      await expect(stop(page, "Every envelope")).toBeVisible();
-      await expect(highlighted(page)).toHaveAttribute("role", "row");
+      await expect(stop(page, "The accounts")).toBeVisible();
+      await expect(highlighted(page)).toHaveAttribute("data-tour", "accounts-panel");
     });
 
     test("the x pauses the tour, and its button resumes it at the same stop, back on its page", async ({ page }) => {
@@ -2321,8 +2325,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/transactions$/);
       await tourButton(page).click();
       await expect(page).toHaveURL(/\/$/);
-      await expect(stop(page, "Every envelope")).toContainText("3 of 12");
-      await expect(tourButton(page)).toHaveText("Tour · 3 of 12");
+      await expect(stop(page, "Every envelope")).toContainText("3 of 13");
+      await expect(tourButton(page)).toHaveText("Tour · 3 of 13");
     });
 
     test("the envelopes' stop doesn't scroll to the middle of a table taller than the window", async ({ page }) => {
@@ -2411,7 +2415,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     test("the list shows the tour's pages, ticks the ones seen, and jumps to one", async ({ page }) => {
       await startAround(page);
-      await expect(tourButton(page)).toHaveText("Tour · 1 of 12");
+      await expect(tourButton(page)).toHaveText("Tour · 1 of 13");
       await tourButton(page).click();
       await expect(tourList(page).getByRole("list", { name: "Parts of the tour" }).getByRole("button")).toHaveText([
         "Dashboard",
@@ -2424,7 +2428,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       // Its own first stop, past the way there
       await expect(page).toHaveURL(/\/envelope-transfer$/);
       await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
-      await expect(tourButton(page)).toHaveText("Tour · 9 of 12");
+      await expect(tourButton(page)).toHaveText("Tour · 10 of 13");
 
       await tourButton(page).click();
       await expect(part(page, "Envelope Transfer")).toHaveAttribute("aria-current", "step");
@@ -2433,7 +2437,8 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(page).toHaveURL(/\/$/);
       await stop(page, "A look around 👀").getByRole("button", { name: "Next" }).click();
       await stop(page, "Your envelopes").getByRole("button", { name: "Next" }).click();
-      await expect(stop(page, "Every envelope")).toBeVisible();
+      await stop(page, "Every envelope").getByRole("button", { name: "Next" }).click();
+      await expect(stop(page, "The accounts")).toBeVisible();
       // The Dashboard's last stop was seen: ticked
       await tourButton(page).click();
       await expect(part(page, "Dashboard")).toHaveAccessibleName("Seen Dashboard");
@@ -2458,20 +2463,20 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     test("a done step's tick is filled and can't be clicked; a crossed-off one comes back with its circle", async ({ page }) => {
       const state = await answerProgress(
         page,
-        { ...SET_UP, hasAskedAssistant: true, hasNetWorth: true, skipped: ["invite"] },
+        { ...SET_UP, hasAskedAssistant: true, hasCheckedAccount: true, hasNetWorth: true, skipped: ["invite"] },
         { userThemePanels: "tinted" },
       );
       await page.goto("/");
       await optionalFab(page).click();
-      // A chat saved, colours chosen and Net Worth done: ticked and disabled
-      for (const title of ["Meet the assistant", "Make it yours", "Track your net worth"]) {
+      // A chat saved, an account checked, colours chosen and Net Worth done: ticked and disabled
+      for (const title of ["Meet the assistant", "Check an account", "Make it yours", "Track your net worth"]) {
         const done = setUpChecklist(page).getByRole("checkbox", { name: `${title} (done)` });
         await expect(done).toBeChecked();
         await expect(done).toBeDisabled();
       }
       await expect(box(page, "Invite someone")).toBeChecked();
       await expect(box(page, "Install the app")).not.toBeChecked();
-      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 4 of 6 done");
+      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 5 of 7 done");
       // The first step neither done nor crossed off is the open one
       await expect(setUpChecklist(page).getByRole("button", { name: "Show me" })).toHaveCount(1);
       await expect(setUpChecklist(page).getByText(/^Add it to your phone's home screen/)).toBeVisible();
@@ -2598,7 +2603,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await page.getByRole("button", { name: "Teal" }).click();
       // Done, it is ticked and can't be unticked
       await expect(list.getByRole("checkbox", { name: "Make it yours (done)" })).toBeChecked();
-      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
+      await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 7 done");
     });
   });
 
@@ -2607,7 +2612,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
   }) => {
     const state = await answerProgress(page, SET_UP);
     await page.goto("/");
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 7 done");
     // Already set up when the page loaded: no pop-up, even on a new device
     await expect(setUpChecklist(page)).toBeHidden();
     await optionalFab(page).click();
@@ -2616,11 +2621,11 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     await box("Make it yours").click();
     await expect(box("Make it yours")).toBeChecked();
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 1 of 7 done");
     // Ticking it again brings it back; its title still starts its tour
     await box("Make it yours").click();
     await expect(box("Make it yours")).not.toBeChecked();
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 7 done");
     expect(state.patches).toEqual([
       { step: "theme", skipped: true },
       { step: "theme", skipped: false },
@@ -2628,6 +2633,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
 
     for (const [index, title] of [
       "Meet the assistant",
+      "Check an account",
       "Make it yours",
       "Install the app",
       "Track your net worth",
@@ -2636,7 +2642,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     ].entries()) {
       await box(title).click();
       await expect(box(title)).toBeChecked();
-      await expect(optionalFab(page)).toHaveAccessibleName(`Optional steps, ${index + 1} of 6 done`);
+      await expect(optionalFab(page)).toHaveAccessibleName(`Optional steps, ${index + 1} of 7 done`);
     }
     expect(state.patches.slice(2)).toEqual(NEXT_STEP_IDS.map((step) => ({ step, skipped: true })));
     // Open, it stays until closed; then the button goes
@@ -2662,7 +2668,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await section.getByRole("button", { name: "Bring them back" }).click();
     await expect(section).toHaveCount(0);
     expect(state.patches).toEqual([{ skipped: [] }]);
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 0 of 7 done");
   });
 
   test("the install step offers Install only when the browser offers its prompt", async ({ page }) => {
@@ -2670,6 +2676,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       ...SET_UP,
       skipped: ["theme"],
       hasAskedAssistant: true,
+      hasCheckedAccount: true,
       hasNetWorth: true,
       hasPortfolio: true,
       hasHousehold: true,
@@ -2701,7 +2708,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
     await expect.poll(() => page.evaluate(() => window.installPrompted)).toBe(true);
     await expect.poll(() => installed).toBe(true);
     // Every step done: the checklist stays open until closed, without Skip
-    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 6 of 6 done");
+    await expect(optionalFab(page)).toHaveAccessibleName("Optional steps, 7 of 7 done");
     await expect(list.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Skip /})).toHaveCount(0);
   });

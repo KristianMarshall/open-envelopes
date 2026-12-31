@@ -78,6 +78,7 @@ describe("gettingStartedSteps", () => {
 // The setup is done; `next` sets the next steps' fields
 const setUp = (next = {}) => ({
   ...SET_UP,
+  hasCheckedAccount: false,
   hasNetWorth: false,
   hasPortfolio: false,
   hasHousehold: false,
@@ -92,13 +93,12 @@ const NOT_REPORTING = { autoUpdate: null };
 const ids = (steps) => steps.map((step) => step.id);
 
 describe("the next steps", () => {
-  test("open once setup is done, five of them while the updater doesn't report", () => {
+  test("open once setup is done, six of them while the updater doesn't report", () => {
     const state = gettingStartedSteps(setUp(), NOT_REPORTING, UNCOLOURED);
     expect(state.phase).toBe("next");
-    // Making it yours comes first, then installing
-    expect(ids(state.nextSteps)).toEqual(["theme", "install", "netWorth", "portfolio", "invite"]);
-    expect(state.openNextStep).toBe("theme");
-    expect(state.button).toEqual({ label: "Optional steps", done: 0, total: 5 });
+    expect(ids(state.nextSteps)).toEqual(["checkAccount", "theme", "install", "netWorth", "portfolio", "invite"]);
+    expect(state.openNextStep).toBe("checkAccount");
+    expect(state.button).toEqual({ label: "Optional steps", done: 0, total: 6 });
   });
 
   test("the updates step shows only while the updater reports, and is done once updates are on", () => {
@@ -106,7 +106,7 @@ describe("the next steps", () => {
     expect(ids(gettingStartedSteps(setUp(), undefined).nextSteps)).not.toContain("updates");
     const on = { autoUpdate: { ...REPORTING.autoUpdate, enabled: true } };
     expect(gettingStartedSteps(setUp(), on).nextSteps.at(-1)).toEqual({ id: "updates", done: true, skipped: false });
-    expect(gettingStartedSteps(setUp(), on).button).toEqual({ label: "Optional steps", done: 1, total: 6 });
+    expect(gettingStartedSteps(setUp(), on).button).toEqual({ label: "Optional steps", done: 1, total: 7 });
   });
 
   test("the assistant's step comes first while the assistant is on, and is done once anyone has chatted with it", () => {
@@ -118,24 +118,25 @@ describe("the next steps", () => {
   });
 
   test("a skipped step counts for the button and isn't open; a done one is never skipped", () => {
-    const state = gettingStartedSteps(setUp({ skipped: ["theme", "install"] }), NOT_REPORTING, COLOURED);
-    expect(state.nextSteps.slice(0, 2)).toEqual([
+    const state = gettingStartedSteps(setUp({ hasCheckedAccount: true, skipped: ["theme", "install"] }), NOT_REPORTING, COLOURED);
+    expect(state.nextSteps.slice(0, 3)).toEqual([
+      { id: "checkAccount", done: true, skipped: false },
       { id: "theme", done: true, skipped: false },
       { id: "install", done: false, skipped: true },
     ]);
     expect(state.openNextStep).toBe("netWorth");
-    expect(state.nextDoneCount).toBe(1);
-    expect(state.button).toEqual({ label: "Optional steps", done: 2, total: 5 });
+    expect(state.nextDoneCount).toBe(2);
+    expect(state.button).toEqual({ label: "Optional steps", done: 3, total: 6 });
   });
 
   test("finished once every step shown is done or skipped; a skipped step that isn't shown doesn't count", () => {
-    const allSkipped = setUp({ skipped: ["theme", "netWorth", "portfolio", "invite", "install"] });
+    const allSkipped = setUp({ skipped: ["checkAccount", "theme", "netWorth", "portfolio", "invite", "install"] });
     expect(gettingStartedSteps(allSkipped, NOT_REPORTING)).toMatchObject({ phase: "finished", openNextStep: null });
     // The updates step shows again: one is left
     expect(gettingStartedSteps(allSkipped, REPORTING).phase).toBe("next");
     expect(
       gettingStartedSteps(
-        setUp({ hasNetWorth: true, hasPortfolio: true, hasHousehold: true, appInstalled: true }),
+        setUp({ hasCheckedAccount: true, hasNetWorth: true, hasPortfolio: true, hasHousehold: true, appInstalled: true }),
         NOT_REPORTING,
         COLOURED,
       ).phase,
@@ -177,14 +178,14 @@ describe("the next steps", () => {
 });
 
 describe("showsGettingStarted", () => {
-  const FINISHED = setUp({ skipped: ["theme", "netWorth", "portfolio", "invite", "install"] });
+  const FINISHED = setUp({ skipped: ["checkAccount", "theme", "netWorth", "portfolio", "invite", "install"] });
 
   test("shows while a setup step or a next step is left, not once finished or hidden", () => {
     expect(showsGettingStarted(progress(), { hidden: false, open: false })).toBe(true);
     expect(showsGettingStarted(setUp(), { hidden: false, open: false, updates: NOT_REPORTING })).toBe(true);
     expect(showsGettingStarted(FINISHED, { hidden: false, open: false, updates: NOT_REPORTING })).toBe(false);
     // The user's colours are read too: choosing one finishes the theme step
-    const themeLeft = setUp({ skipped: ["netWorth", "portfolio", "invite", "install"] });
+    const themeLeft = setUp({ skipped: ["checkAccount", "netWorth", "portfolio", "invite", "install"] });
     const options = { hidden: false, open: false, updates: NOT_REPORTING };
     expect(showsGettingStarted(themeLeft, { ...options, user: UNCOLOURED })).toBe(true);
     expect(showsGettingStarted(themeLeft, { ...options, user: COLOURED })).toBe(false);

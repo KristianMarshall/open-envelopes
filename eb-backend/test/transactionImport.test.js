@@ -55,6 +55,7 @@ test("an import refuses a bad row, balance or number of rows", () => {
   refuses({ rows: [{ ...line, transactionAmt: "x" }] }, /transactionAmt/);
   refuses({ balance: { amount: 5 } }, /date/);
   refuses({ postedIDs: ["x"] }, /Invalid transaction IDs/);
+  refuses({ checkedDate: "yesterday" }, /checkedDate must be a date/);
 });
 
 test("history is covered by one transfer per envelope and month", () => {

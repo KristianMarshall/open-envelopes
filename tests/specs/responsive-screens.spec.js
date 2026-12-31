@@ -709,7 +709,7 @@ test("getting started: you're set up", { tag: "@getting-started" }, async ({ pag
   await page.route("**/api/setup-progress", (route) => route.fulfill({ json: progress }));
   await fakeGettingStartedUser(page);
   await openPage(page, pageDef("dashboard"));
-  await press(page.getByRole("button", { name: "Optional steps, 2 of 6 done" }), deviceOf(testInfo));
+  await press(page.getByRole("button", { name: "Optional steps, 2 of 7 done" }), deviceOf(testInfo));
   const checklist = page.getByRole("dialog", { name: /^You're set up/ });
   await expect(checklist.getByRole("tab", { name: "Make it yours" })).toBeVisible();
   await expect(checklist.getByRole("checkbox", { name: "Cross off Invite someone" })).toBeChecked();

@@ -1,4 +1,5 @@
 import {
+  Box,
   IconButton,
   ListItem,
   ListItemButton,
@@ -11,11 +12,15 @@ import { Link, useLoaderData, useSearchParams } from "react-router";
 import { formatMoney, getCurrencyColour } from "../../utils/common";
 import { usePrivacyMode } from "../../Privacy/privacyMode";
 import {
+  Check,
   ExpandLess,
   WatchLater,
   WatchLaterOutlined,
 } from "@mui/icons-material";
-import { useState } from "react";
+import { use, useState } from "react";
+import { StateContext } from "../../Context";
+import AccountCheckDialog from "./AccountCheckDialog";
+import { checkedText, isCheckOld } from "./accountCheck";
 
 export default function AccountBalance() {
   // Re-renders when privacy mode flips: it shows amounts
@@ -25,6 +30,10 @@ export default function AccountBalance() {
   const investmentTotal = investmentBalances.some(({ value }) => value == null)
     ? null
     : investmentBalances.reduce((sum, { value }) => sum + value, 0);
+  const { setSnackbar } = use(StateContext);
+  // The account being compared with the bank; null = none
+  const [checkingID, setCheckingID] = useState(null);
+  const checking = accounts.find(({ accountID }) => accountID === checkingID);
   const [viewPending, setViewPending] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
   // Picking another account stays on the Portfolio's Activity tab
@@ -32,7 +41,7 @@ export default function AccountBalance() {
   const portfolioTab = params.get("tab") === "activity" ? "&tab=activity" : "";
 
   return (
-    <>
+    <Box data-tour="accounts-panel">
       <ListItem
         secondaryAction={
           <IconButton
@@ -68,6 +77,7 @@ export default function AccountBalance() {
           return (
             <ListItem
               key={account.accountID}
+              disablePadding
               sx={(theme) => ({
                 backgroundColor:
                   viewPending && account.pendingBalance !== account.balance
@@ -79,16 +89,23 @@ export default function AccountBalance() {
                 borderRadius: "0.5rem",
                 marginY: "2px",
               })}
-              secondaryAction={
-                <ListItemText
-                  primary={balanceFormatted}
-                  slotProps={{
-                    primary: { sx: { color: getCurrencyColour(balance) } },
-                  }}
-                />
-              }
             >
-              <ListItemText primary={account.accountName} />
+              <ListItemButton
+                onClick={() => setCheckingID(account.accountID)}
+                sx={{ gap: 1, borderRadius: "0.5rem" }}
+              >
+                <ListItemText
+                  primary={account.accountName}
+                  secondary={<LastChecked date={account.accountCheckedDate} />}
+                  sx={{ my: 0 }}
+                />
+                <Typography
+                  variant="body2"
+                  sx={{ color: getCurrencyColour(balance) }}
+                >
+                  {balanceFormatted}
+                </Typography>
+              </ListItemButton>
             </ListItem>
           );
         })}
@@ -130,6 +147,30 @@ export default function AccountBalance() {
       <ListItem>
         <ListItemText />
       </ListItem>
-    </>
+      {checking && (
+        <AccountCheckDialog
+          key={checkingID}
+          account={checking}
+          onChecked={(message) => {
+            setCheckingID(null);
+            setSnackbar({ children: message, severity: "success" });
+          }}
+          onClose={() => setCheckingID(null)}
+        />
+      )}
+    </Box>
+  );
+}
+
+// When an account was last compared with the bank, orange after a month
+function LastChecked({ date }) {
+  const isOld = isCheckOld(date);
+  return (
+    <Box component="span" sx={{ color: isOld ? "warning.main" : undefined }}>
+      {date && !isOld && (
+        <Check sx={{ fontSize: "1em", mr: 0.5, verticalAlign: "-0.125em" }} />
+      )}
+      {checkedText(date)}
+    </Box>
   );
 }

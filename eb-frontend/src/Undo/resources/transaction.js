@@ -145,6 +145,7 @@ defineUndoResource("transaction", {
             transferIDs: result.transferIDs,
             startTransactionID: result.startTransactionID,
             postedIDs: result.postedIDs,
+            checkedBefore: result.checkedBefore,
           },
         });
         hideRemovedRows("transaction", result.transactions);
@@ -157,7 +158,7 @@ defineUndoResource("transaction", {
         });
         data.result = result;
       },
-      touches: ({ result }) => [
+      touches: ({ body, result }) => [
         ...result.transactions.map((row) => ({
           table: "transaction",
           id: row.transactionID,
@@ -166,6 +167,10 @@ defineUndoResource("transaction", {
           table: "categoryTransfer",
           id,
         })),
+        // The import counted as a check of the account
+        ...(result.checkedBefore !== undefined
+          ? [{ table: "account", id: body.accountID }]
+          : []),
       ],
       // The pending transactions it cleared aren't in `touches`: the server
       // tells this tab about them too, which would drop the step. A starting

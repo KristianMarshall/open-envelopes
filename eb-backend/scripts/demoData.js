@@ -116,9 +116,11 @@ async function main() {
   }
 
   const account = {};
-  for (const [name, balance, inNetWorth] of [["Chequing", 2350, 1], ["Savings", 6800, 1], ["Cash", 120, 0]]) {
+  // The last number: how many days ago it was checked against the bank
+  for (const [name, balance, inNetWorth, checked] of [["Chequing", 2350, 1, 3], ["Savings", 6800, 1, 12], ["Cash", 120, 0, 45]]) {
     const result = await createAccount({ accountName: name, startingBalance: balance, accountInNetWorth: inNetWorth, startingDate: START.toISODate() }, "demoData");
     account[name] = result.insertId;
+    await querySql("UPDATE account SET accountCheckedDate = CURDATE() - INTERVAL ? DAY WHERE accountID = ?;", [checked, result.insertId]);
   }
 
   // Everything for one day, then Got Paid if it's a payday

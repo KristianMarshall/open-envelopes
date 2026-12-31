@@ -26,6 +26,7 @@
 //   "rename account <id> to <name>", "delete account <id>",
 //   "set account <id> to <n>" (its starting balance), "leave account <id> out
 //   of net worth"            -> the account tools
+//   "my bank says <n> for account <id>" -> calls mark_account_checked
 //   "budget envelope <id> with <formula>" -> calls update_envelope with it
 //   "split xeqt <n> for <m>" -> calls create_portfolio_activities with one
 //                               split of XEQT.TO in the TFSA
@@ -255,6 +256,13 @@ const script = (prompt, tools = []) => {
         : { accountName: value }),
     });
   }
+  const bankSays = /my bank says (-?[\d.]+) for account (\d+)/i.exec(text);
+  if (bankSays)
+    return toolChunks("mark_account_checked", {
+      summary: bankSays[0],
+      accountID: Number(bankSays[2]),
+      bankBalance: Number(bankSays[1]),
+    });
   const removeAccount = /delete account (\d+)/i.exec(text);
   if (removeAccount)
     return toolChunks("delete_account", {
