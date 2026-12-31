@@ -33,8 +33,8 @@ function Figure({ label, value, note, colour }) {
 
 /**
  * The figures over the last few `months`: came in, spent and kept, or for the
- * `selected` group or envelope what was spent, a month's average and what is
- * left of its budget
+ * `selected` group, envelope or vendor what was spent, a month's average and
+ * what is left of its budget
  */
 export default function SpendingFigures({ report, selected, months }) {
   // Re-renders when privacy mode flips: it shows amounts

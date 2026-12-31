@@ -49,8 +49,8 @@
         - paragraph: $0.00
         - paragraph: of $250.00 budget
         - paragraph: 0%
-  - heading "Month by month" [level=2]
+  - heading "Spent by month" [level=2]
   - list:
-    - listitem: Came in
-    - listitem: Spent
+    - listitem: Housing
+    - listitem: Everyday
   - status

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  monthlySeries,
   monthsInRange,
   rangeInWords,
   spendingLines,
@@ -41,13 +42,19 @@ const report = (rows) =>
       { timeOpID: 1, timeOpLength: 1 },
       { timeOpID: 2, timeOpLength: 12 },
     ],
+    vendors: [
+      { vendorID: 7, vendorName: "Costco" },
+      { vendorID: 8, vendorName: "Corner shop" },
+    ],
   });
 const rows = [
-  { categoryID: 1, date: "2022-12", amount: 2000 },
-  { categoryID: 3, date: "2022-11", amount: -80.1 },
-  { categoryID: 3, date: "2022-12", amount: -30.2 },
-  { categoryID: 4, date: "2022-12", amount: 12 },
-  { categoryID: 6, date: "2022-01", amount: -500 },
+  { categoryID: 1, vendorID: null, date: "2022-12", amount: 2000 },
+  { categoryID: 3, vendorID: 7, date: "2022-11", amount: -80.1 },
+  { categoryID: 3, vendorID: 7, date: "2022-12", amount: -10.1 },
+  { categoryID: 3, vendorID: 8, date: "2022-12", amount: -20 },
+  { categoryID: 3, vendorID: null, date: "2022-12", amount: -0.1 },
+  { categoryID: 4, vendorID: 8, date: "2022-12", amount: 12 },
+  { categoryID: 6, vendorID: null, date: "2022-01", amount: -500 },
 ];
 
 test("adds up each envelope and group by month, the most spent first", () => {
@@ -61,6 +68,16 @@ test("adds up each envelope and group by month, the most spent first", () => {
   // Built-in and a group with nothing to show are left out
   expect(groups.map((group) => group.name)).toEqual(["Yearly", "Everyday"]);
   expect(groups[1].envelopes.map((one) => one.name)).toEqual(["Food", "Fun"]);
+});
+
+test("an envelope's vendors, the most spent first", () => {
+  const [food, fun] = report(rows).groups[1].envelopes;
+  expect(food.vendors.map((one) => [one.vendorID, one.name, sumOfLast(one.spent, 12)])).toEqual([
+    [7, "Costco", 90.2],
+    [8, "Corner shop", 20],
+    [0, "No vendor", 0.1],
+  ]);
+  expect(fun.vendors.map((one) => one.name)).toEqual(["Corner shop"]);
 });
 
 test("a budget is a month's, and a deleted envelope has none", () => {
@@ -104,4 +121,17 @@ test("a slice for what was spent, with the colourless ones as one", () => {
     expect.objectContaining({ label: "Yearly", value: 500, color: "blue" }),
     { id: "other", label: "Everything else", value: 98.3, color: "grey" },
   ]);
+});
+
+test("a bar's parts have the donut's colours, with the colourless ones as one", () => {
+  const { groups } = report(rows);
+  const parts = monthlySeries(groups, ["blue"], "grey");
+  expect(parts.map(({ label, color }) => [label, color])).toEqual([
+    ["Yearly", "blue"],
+    ["Everything else", "grey"],
+  ]);
+  expect(parts[1].data).toEqual(groups[1].spent);
+  // Nothing spent all year
+  const unspent = { name: "Vacation", spent: Array(12).fill(0) };
+  expect(monthlySeries([unspent], ["blue"], "grey")).toEqual([]);
 });
