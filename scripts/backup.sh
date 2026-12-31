@@ -48,9 +48,9 @@ DELETED_BUDGET=$STATUS/deleted-budget.json
 KEEP_DELETED_DAYS=30
 # Sign-in cookies, MCP tokens and the OAuth signing key: anyone with a copy
 # of a backup could use them, so only these tables' structure is kept. The same
-# for the page visits (docs/code/usage.md), which are forgotten after 90 days
+# for the page visits and errors (docs/code/usage.md), which are forgotten after 90 days
 # while a backup is kept longer
-EMPTY_TABLES=(sessions oauthStore pageVisit)
+EMPTY_TABLES=(sessions oauthStore pageVisit appError)
 
 # The household's time zone, if the app saved a valid one
 time_zone() {

@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.43). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.57.45). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (26 Dec 2026)
 
@@ -59,6 +59,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.45 | Error reports on the hosted households: the admin page shows each one's page crashes, server errors and failed assistant replies, with where in the code and the version, never the error's text. Kept in the household's own database for 90 days; self-hosted installs and prod record nothing. Page visits are now also deleted after 90 days in a household nobody opens | [usage](code/usage.md) |
 | 2.57.43 | The images for self-hosted installs are published from `release`, which the hosted households run, instead of `master` | [prebuilt-images](features/prebuilt-images.md) |
 | 2.57.41 | The site of a budget on the server (prod, dev and every household) comes back by itself after the server restarts; only its backend and backups did | [when something breaks](ops/when-something-breaks.md) |
 | 2.57.40 | Coming back to the installed app no longer flashes "Can't reach the server": time in the background doesn't count towards the notice, and the live updates reconnect at once | [self-hosting](code/self-hosting.md) |

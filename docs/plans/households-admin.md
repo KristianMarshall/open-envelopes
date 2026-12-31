@@ -25,6 +25,8 @@ A row per household:
   pages ([how it works](../code/usage.md)).
 - **The assistant's cost** (Kristian, 2026-12-29): about what it cost on Kristian's
   key this month and last, per household and for all of them together.
+- **Errors** (Kristian, 2026-12-30): how many this week, and which page or request,
+  what kind of error, where in the code and how often, without the error's text.
 
 Its buttons:
 
@@ -123,7 +125,7 @@ Hosting it on the server brought these back, and the last two were open before:
 ## Not in it
 
 - Anything in a budget. It never reads one: the usage is page names and counts,
-  and the assistant's tokens, never its messages.
+  the assistant's tokens, never its messages, and errors without their text.
 - Removing a household, SWAG, the copy elsewhere, prod and dev.
 - The `rollback` command and updates that run by themselves: a plan of their own
   ([status](../status.md)). They can use this one's "back up, then update".

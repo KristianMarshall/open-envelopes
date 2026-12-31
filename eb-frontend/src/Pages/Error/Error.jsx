@@ -1,6 +1,9 @@
-import { Link, isRouteErrorResponse, useRouteError } from "react-router";
+import { useEffect } from "react";
+import { Link, isRouteErrorResponse, useLocation, useRouteError } from "react-router";
 import { Box, Button, Typography } from "@mui/material";
 import { isUnreachable } from "../../utils/unreachable";
+import { crashReport } from "../../utils/crashReport";
+import { fetchWrapper } from "../../utils/api";
 import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
 import useFeedback from "../../Components/Feedback/useFeedback";
 import { isSampleBudget } from "../../SampleBudget/sampleMode";
@@ -24,6 +27,15 @@ export default function Error({ root = false }) {
 
 function ErrorPage({ root = false }) {
   const error = useRouteError();
+  const { pathname } = useLocation();
+  // Counted for the usage analytics, which only the hosted households keep. An
+  // error with a status is the server's answer, and it counts its own
+  useEffect(() => {
+    if (isSampleBudget || error?.status !== undefined) return;
+    fetchWrapper({ method: "POST", url: "usage/crash", body: crashReport(error, pathname) }).catch(() => {
+      // This page is up already; that the crash wasn't counted changes nothing
+    });
+  }, [error, pathname]);
   // A 401 means signed out: the sign-in dialog is open, so show an empty page
   if (error?.status === 401) return null;
   // The server is off or the device offline: what to check, and the way back
