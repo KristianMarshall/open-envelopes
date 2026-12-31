@@ -118,6 +118,15 @@ export const mainRoutes = [
         ],
       },
       {
+        path: routes.bills,
+        errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
+        async lazy() {
+          const module = await import("../Pages/BillCalendar");
+          return { Component: module.default, loader: module.loader };
+        },
+      },
+      {
         path: routes.NetWorth,
         errorElement: <Error />,
         HydrateFallback: LoadingSpinner,
@@ -132,6 +141,19 @@ export const mainRoutes = [
         HydrateFallback: PortfolioLoading,
         async lazy() {
           const module = await import("../Pages/Portfolio");
+          return {
+            Component: module.default,
+            loader: module.loader,
+            shouldRevalidate: module.shouldRevalidate,
+          };
+        },
+      },
+      {
+        path: routes.spending,
+        errorElement: <Error />,
+        HydrateFallback: LoadingSpinner,
+        async lazy() {
+          const module = await import("../Pages/Spending");
           return {
             Component: module.default,
             loader: module.loader,

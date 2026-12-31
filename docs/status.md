@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.59.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.62.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -8,7 +8,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Loans on Net Worth, and the plan for credit cards | `claude/project-thread-268dkb`, PR 417 | Built and tested, 2.59.0, migration 047, `schemaVersion` 48 | Goes into `dev` around PR 416 (the account check, migration 044 so far): whichever is second takes the next free migration number and `schemaVersion`, since a database runs only the migrations numbered above its newest |
+| Loans on Net Worth, and the plan for credit cards | `claude/project-thread-268dkb`, PR 417 | Built and tested, 2.62.0, migration 047, `schemaVersion` 48 | Goes into `dev` when Kristian says so. It doesn't need PR 416 (the account check, on hold), which then takes migration 048 or later and a `schemaVersion` above 48, since a database runs only the migrations numbered above its newest |
 | The public demo at demo.openenvelopes.ca | `claude/project-thread-07gvxz` (2.57.51) | The app built to show only the sample budget, for anyone to try without an account (Kristian, 2026-12-30). Tested as the built site; not online | Kristian merges it; once it is on `release`, its Portainer stack ([steps](ops/public-demo.md)), then the website's button |
 | Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 | Suggested transactions (v2.58.0) | on `dev` | Tested on made-up data in a cloud session, not on a real budget's history or with a real model. Its migration is 046, and a database runs only the ones numbered above its newest: the account check (PR 416, now 044) needs a number above it, and a `schemaVersion` above 47, or it is skipped without an error | Kristian tries it on the dev site; the screenshots of Settings › Display and updates are re-recorded on their machine. Then this row goes. [doc](features/suggested-transactions.md) |
@@ -39,7 +39,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 ## Ideas (not planned)
 
-- **Ideas from Aspire Budgeting,** the spreadsheet this app started from: what it has that the app doesn't. Suggested first are spending reports by envelope and savings goals; smaller ones are how long the money would last, other currencies, finding duplicates, splitting a purchase several ways and a bill calendar. [doc](plans/ideas-from-aspire.md)
+- **Ideas from Aspire Budgeting,** the spreadsheet this app started from: what it has that the app doesn't. Its spending reports are built ([Spending](code/spending.md)), and so is its [bill calendar](code/bill-calendar.md); savings goals were suggested next, and smaller ones are how long the money would last, other currencies, finding duplicates and splitting a purchase several ways. [doc](plans/ideas-from-aspire.md)
 - **Help with this page:** a "?" that opens a short tour of the page you're on, from the setup tours' own stops without the setting up. On hold (24 Dec 2026): Kristian isn't sure where it goes, since the top bar is full. Two places were mocked up: "Help with this page" in the menu above Send feedback (suggested), or a round "?" in the corner of every page.
 - **Got Paid when a paycheque comes in:** when a new transaction looks like the pay (into Available to Budget, about the Avg Paycheque), offer Got Paid right there in a small popup, so nobody has to go to Envelope Transfer to press it. From the first full test of the tours (5 Dec 2026).
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
@@ -62,6 +62,8 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.61.0       | A bill calendar: the month's bills by day (paid, entered ahead and expected) with the paydays, what is due before the next one, and which envelopes are short, with Cover | [bill calendar](code/bill-calendar.md) |
+| 2.60.0 | A Spending page: what came in, was spent and was kept over a month, 3 months, the year so far or 12 months, where it went (group, envelope, transactions) against the budget, and 12 months side by side | [spending](code/spending.md) |
 | 2.58.0       | Transactions: suggests the bills, subscriptions and pay that come back regularly, in the Upcoming line, each added as pending or left out; how far ahead is a setting; the assistant sees them too, and adds or leaves them out when asked; a CSV import gives a bill entered ahead the bank's amount | [suggested transactions](features/suggested-transactions.md) |
 | 2.57.53 | Cover asks which envelope to take the money from when Available to Budget doesn't have enough or is the one below zero, instead of starting with it; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |
 | 2.57.51 | A public demo: the app built to open straight into the sample budget, with a tour, no sign-in and no server | [public demo](ops/public-demo.md) |

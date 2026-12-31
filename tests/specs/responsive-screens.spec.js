@@ -120,6 +120,13 @@ sharedPageTest("net-worth", { tag: "@net-worth" }, async ({ page }, testInfo) =>
   await expect(settings).toBeHidden();
 });
 
+sharedPageTest("calendar", { tag: "@calendar" }, async ({ page }, testInfo) => {
+  // The seed has suggestions off
+  await page.route("**/api/suggestion", (route) => route.fulfill({ json: { daysAhead: 14, refusals: [] } }));
+  await openPage(page, pageDef("calendar"));
+  await expectScreenshot(page, testInfo, "calendar", { fullPage: true });
+});
+
 sharedPageTest("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) => {
   const device = deviceOf(testInfo);
   await openPage(page, pageDef("portfolio"));
@@ -135,6 +142,11 @@ sharedPageTest("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) =>
   await expect(page.getByRole("row", { name: /AAPL/ }).first()).toBeVisible();
   await activityTab.scrollIntoViewIfNeeded();
   await expectScreenshot(page, testInfo, "portfolio-activity");
+});
+
+sharedPageTest("spending", { tag: "@spending" }, async ({ page }, testInfo) => {
+  await openPage(page, pageDef("spending"));
+  await expectScreenshot(page, testInfo, "spending", { fullPage: true });
 });
 
 sharedPageTest("account-reports", { tag: "@account-reports" }, async ({ page }, testInfo) => {

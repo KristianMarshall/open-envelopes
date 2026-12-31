@@ -4,6 +4,8 @@ import {
   CurrencyExchange,
   ForwardToInbox,
   BarChart,
+  CalendarMonth,
+  DonutLarge,
   Settings,
   StackedBarChart,
   TrendingUp,
@@ -16,6 +18,8 @@ const routes = {
   Dashboard: "/",
   Transactions: "/transactions",
   catTran: "/envelope-transfer",
+  bills: "/bills",
+  spending: "reports/spending",
   accountReports: "reports/account",
   settings: "settings",
   login: "/login",
@@ -46,6 +50,11 @@ const sidebarRoutes = [
     icon: <CurrencyExchange />,
   },
   {
+    name: "Calendar",
+    path: routes.bills,
+    icon: <CalendarMonth />,
+  },
+  {
     name: "Envelope Transfer",
     path: routes.catTran,
     icon: <ForwardToInbox />,
@@ -61,6 +70,11 @@ const sidebarRoutes = [
     icon: <TrendingUp />,
     // Only once an investment account exists (Settings > Accounts)
     needsInvestments: true,
+  },
+  {
+    name: "Spending",
+    path: routes.spending,
+    icon: <DonutLarge />,
   },
   {
     name: "Account Reports",

@@ -1,6 +1,6 @@
 # Ideas from Aspire Budgeting
 
-**Status: idea (31 Dec 2026). Nothing here is planned or decided.**
+**Status: idea (31 Dec 2026). Spending reports (2.60.0) and the bill calendar (2.61.0) are built; nothing else here is decided.**
 
 This app started from [Aspire Budgeting](https://aspirebudget.com), an envelope budget in Google Sheets. This lists what Aspire 4.2 (November 2026) has that the app doesn't, as things we might want to add. It comes from Aspire's website ([what's new](https://aspirebudget.com/whats-new/), [features](https://aspirebudget.com/features/), [pricing](https://aspirebudget.com/pricing/)) and the app's code at 2.57.48; the sheet itself wasn't tried. "Free" and "paid" say which side of Aspire has it (its paid add-on is Turbo).
 
@@ -8,7 +8,9 @@ This app started from [Aspire Budgeting](https://aspirebudget.com), an envelope 
 
 ### 1. Spending reports (free in Aspire)
 
-Account Reports shows money in and out per account, and Transactions can draw a chart from its table on a computer. Nothing shows where the money went by envelope without building it yourself or asking the assistant. Aspire has five reports, and a bar or slice opens the transactions behind it:
+**Built** as the Spending page ([how it works](../code/spending.md)), with the first four on one page. Money flow is left out.
+
+Before it, nothing showed where the money went by envelope without building a chart yourself or asking the assistant. Aspire has five reports, and a bar or slice opens the transactions behind it:
 
 | Report | What it answers |
 | --- | --- |
@@ -17,8 +19,6 @@ Account Reports shows money in and out per account, and Transactions can draw a 
 | Income vs. expense | Did more come in than went out, month by month, and how much was kept |
 | Budget vs. actual | Which months went over the budget, for everything or one envelope |
 | Money flow | Which income went through which account to which spending |
-
-The first four look like the useful ones, perhaps as one page with a choice of view. To decide: which to start with, whether it joins Account Reports, and how it reads on a phone.
 
 ### 2. Savings goals (free in Aspire)
 
@@ -30,7 +30,7 @@ An envelope has a budget and how often it comes up, so a yearly bill is already 
 - **Other currencies** (free): amounts always show `$` in the US style. Aspire handles about 100 currencies, with their date and number formats. The Portfolio is in CAD, so it would need its own look.
 - **Find duplicates** (paid): the CSV import looks for them in the file it is adding. Nothing looks through what is already there, such as a purchase typed twice.
 - **Split a purchase several ways** (paid): Split halves the amount into two rows, and isn't on a phone. One form could take several envelopes and show what is left to place.
-- **Bill calendar** (paid): the month's bills by day, paid and still due. It would build on suggested transactions, below.
+- **Bill calendar** (paid): the month's bills by day, paid and still due. **Built** ([how it works](../code/bill-calendar.md)).
 
 ## Already on the board
 

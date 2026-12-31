@@ -2,13 +2,20 @@
 import { DateTime } from "luxon";
 import { formatMoney, monthlyBudget } from "../../utils/common";
 
-/** The envelope's transactions in the month `endDate` is in, newest first */
-export function transactionsOfMonth(transactions, categoryID, endDate) {
-  const month = DateTime.fromISO(endDate).toFormat("yyyy-MM");
+/**
+ * The envelope's transactions, newest first, in the month `endDate` is in, or
+ * in the last few `months` up to it
+ */
+export function transactionsOfMonth(transactions, categoryID, endDate, months = 1) {
+  const last = DateTime.fromISO(endDate).startOf("month");
+  const from = last.minus({ months: months - 1 }).toISODate();
+  const to = last.endOf("month").toISODate();
   return transactions
     .filter(
       (one) =>
-        one.categoryID === categoryID && one.transactionDate.startsWith(month),
+        one.categoryID === categoryID &&
+        one.transactionDate >= from &&
+        one.transactionDate <= to,
     )
     .sort(
       (a, b) =>

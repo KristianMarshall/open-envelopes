@@ -244,8 +244,10 @@ test.describe("privacy mode", { tag: "@layout" }, () => {
 
     for (const path of [
       "/transactions",
+      "/bills",
       "/envelope-transfer",
       "/networth",
+      "/reports/spending",
       "/reports/account",
       "/settings/budget",
       "/portfolio",
@@ -10443,6 +10445,40 @@ test.describe("suggested transactions", { tag: ["@transactions", "@settings"] },
     await line(page).click();
     await expect(topRows(page)).toHaveCount(2);
     await expect(intro(page)).toHaveCount(0);
+  });
+
+  test("the calendar covers, adds and leaves out the same ones", { tag: "@calendar" }, async ({ page }) => {
+    const bill = (name) =>
+      page.getByRole("region", { name: "Next 30 days" }).getByRole("listitem").filter({ hasText: name });
+    await page.goto("/bills");
+    const rent = bill("January rent");
+    await expect(rent).toContainText(/ short in Rent/);
+
+    const moved = waitForApi(page, "POST", "envelope-transfer");
+    await rent.getByRole("button", { name: /^Cover .* in Rent$/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Move money" });
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await moved;
+    await expect(rent).toContainText("Ready in Rent");
+    await undoRedo(page, "Undo", "DELETE", "envelope-transfer");
+    await expect(rent).toContainText(/ short in Rent/);
+
+    // Its envelope counts it right away, and it is still as short
+    const saved = waitForApi(page, "POST", "transaction");
+    await rent.getByRole("button", { name: "Add January rent" }).dblclick();
+    await saved;
+    await expect(rent.getByRole("button", { name: "Add January rent" })).toHaveCount(0);
+    await expect(rent).toContainText(/ short in Rent/);
+    expect(await added(page)).toMatchObject([{ transactionDate: "2023-01-01", transactionAmt: -1200, transactionPending: 1 }]);
+    await undoRedo(page, "Undo", "DELETE");
+    await expect(rent.getByRole("button", { name: "Add January rent" })).toBeVisible();
+    expect(await added(page)).toEqual([]);
+
+    await rent.getByRole("button", { name: "Leave out January rent" }).click();
+    await expect(rent).toHaveCount(0);
+    expect(await refusals(page)).toMatchObject([{ suggestionDate: "2023-01-01" }]);
+    await page.getByRole("alert").getByRole("button", { name: "Undo" }).click();
+    await expect(rent).toBeVisible();
   });
 
   test("✓ adds one as pending on its date, and undo makes it a suggestion again", async ({ page }) => {

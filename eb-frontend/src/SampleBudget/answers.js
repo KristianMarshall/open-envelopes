@@ -276,6 +276,28 @@ export function accountActivity(db, endDate, filterCategories = []) {
     .sort((a, b) => b.date.localeCompare(a.date) || a.accountID - b.accountID);
 }
 
+/** GET reports/spending: each envelope's total for each of 12 months */
+export function spending(db, endDate) {
+  const last = DateTime.fromISO(endDate).startOf("month");
+  const firstMonth = last.minus({ months: 11 }).toFormat("yyyy-MM");
+  const openedOrClosed = new Set(
+    db.account.flatMap((account) => [account.startTransactionID, account.endTransactionID]),
+  );
+  const sums = new Map();
+  for (const row of db.transaction) {
+    const date = month(row.transactionDate);
+    if (row.categoryID === ACCOUNT_TRANSFER || openedOrClosed.has(row.transactionID)) continue;
+    if (date < firstMonth || date > last.toFormat("yyyy-MM")) continue;
+    const key = `${row.categoryID} ${date}`;
+    const sum = sums.get(key) ?? { categoryID: row.categoryID, date, amount: 0 };
+    sum.amount += toCents(row.transactionAmt);
+    sums.set(key, sum);
+  }
+  return [...sums.values()]
+    .map((sum) => ({ ...sum, amount: sum.amount / 100 }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.categoryID - b.categoryID);
+}
+
 /**
  * GET reports/account/balance: each account's balance at the end of every
  * month that has a transaction (any account's), up to `endDate`'s month.

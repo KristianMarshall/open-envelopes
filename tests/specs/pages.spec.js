@@ -471,6 +471,69 @@ test("net worth month selector moves the chart back in time", { tag: "@net-worth
   await expect(chart(page)).toContainText("Dec 2022");
 });
 
+test.describe("calendar", { tag: "@calendar" }, () => {
+  const upcoming = (page) => page.getByRole("region", { name: "Next 30 days" });
+  const bill = (page, name) => upcoming(page).getByRole("listitem").filter({ hasText: name });
+
+  test("shows what is paid and what is expected, with what is missing", async ({ page }) => {
+    // The seed has suggestions off
+    await page.route("**/api/suggestion", (route) => route.fulfill({ json: { daysAhead: 14, refusals: [] } }));
+    await page.goto("/bills");
+    // The seed has no payday entered
+    await expect(figure(page, "Due in the next 2 weeks")).toContainText("$1,200.00");
+    await expect(figure(page, "Due in the next 2 weeks")).toContainText("1 bill");
+    await expect(figure(page, "Still due in December")).toContainText("$1,280 paid so far");
+    const month = page.getByRole("grid");
+    await expect(month.getByText("✓ December rent $1,200")).toBeVisible();
+    await expect(month.getByText("✓ Northwind Internet $80")).toBeVisible();
+    await expect(bill(page, "January rent")).toContainText("Jan");
+    await expect(bill(page, "January rent").getByRole("button", { name: "Add January rent" })).toBeVisible();
+    await expect(bill(page, "Northwind Internet")).toContainText("$80.00");
+    await expectSnapshots(page, "calendar");
+
+    await page.getByRole("button", { name: /next month/i }).click();
+    await expect(month.getByText("✨ February rent $1,200")).toBeVisible();
+  });
+
+  test("says so when suggestions are off", async ({ page }) => {
+    await page.goto("/bills");
+    await expect(page.getByText("Suggested transactions are off")).toBeVisible();
+    await expect(upcoming(page)).toContainText("Nothing yet");
+    await expect(page.getByRole("grid").getByText("✓ December rent $1,200")).toBeVisible();
+  });
+});
+
+test("spending goes from the groups to an envelope's transactions", { tag: "@spending" }, async ({ page }) => {
+  await page.goto("/reports/spending");
+  await expect(figure(page, "Came in")).toContainText("$2,100.00");
+  await expect(figure(page, "Spent")).toContainText("$1,622.18");
+  await expect(figure(page, "Kept")).toContainText("$477.82");
+  // Housing and Everyday; nothing was spent from Savings Goals
+  await expect(page.locator(".MuiPieChart-arc")).toHaveCount(2);
+  await expect(page.getByRole("main").getByText("Dec", { exact: true })).toBeVisible();
+  const line = (name) => page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}`) });
+  await expect(line("Housing")).toContainText("$1,280.00");
+  await expect(line("Housing")).toContainText("79%");
+  await expectSnapshots(page, "spending");
+
+  // Another range, then down to the envelope and back up
+  const threeMonths = page.getByRole("button", { name: "3 months" });
+  await threeMonths.click();
+  await expect(threeMonths).toHaveAttribute("aria-pressed", "true");
+  await line("Everyday").click();
+  await expect(figure(page, "Spent")).toContainText("$975.27");
+  await expect(line("Groceries")).toContainText("$832.94");
+  await line("Groceries").click();
+  const transactions = page.getByRole("list", { name: "Transactions" }).getByRole("listitem");
+  await expect(transactions).toHaveCount(6);
+  await expect(transactions.first()).toContainText("Holiday baking");
+  await expect(page.getByText("Budget $450 a month")).toBeVisible();
+  await page.goBack();
+  await expect(line("Groceries")).toBeVisible();
+  await page.goBack();
+  await expect(line("Housing")).toContainText("$3,840.00");
+});
+
 test("account reports chart a year of activity and balances", { tag: "@account-reports" }, async ({ page }) => {
   await page.goto("/reports/account");
   await expect(page.getByRole("heading", { name: "December 2022" })).toBeVisible();

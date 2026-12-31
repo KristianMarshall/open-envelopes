@@ -1,9 +1,9 @@
-// The suggested transactions of the Transactions page: which there are, and
-// adding one or saying no to it (docs/features/suggested-transactions.md).
+// The suggested transactions of the Transactions page and the bill calendar:
+// which there are, and adding one or saying no to it (docs/features/suggested-transactions.md).
 import { use, useCallback, useRef, useState } from "react";
 import { Button } from "@mui/material";
 import { DateTime } from "luxon";
-import { useRevalidator, useRouteLoaderData } from "react-router";
+import { useRevalidator } from "react-router";
 import { StateContext } from "../../Context";
 import { fetchWrapper } from "../../utils/api";
 import { shortDate } from "../../utils/common";
@@ -18,11 +18,10 @@ import { savedText } from "./transactionForm";
 const refusal = (method, body) =>
   fetchWrapper({ method, url: "suggestion/refusal", body });
 
-/** `lookups` is the page's loader data */
-export default function useSuggestions(lookups) {
+/** `lookups` is the page's loader data, `categoryBalances` the envelopes' */
+export default function useSuggestions(lookups, categoryBalances) {
   const revalidator = useRevalidator();
   const { setSnackbar } = use(StateContext);
-  const { categoryBalances } = useRouteLoaderData("sidebar");
   const [isIntroducing, setIsIntroducing] = useState(
     () => !areSuggestionsIntroduced(),
   );

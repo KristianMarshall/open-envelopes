@@ -397,7 +397,8 @@ function TransactionsGrid() {
   const [tableData] = useState(transactions || []);
   const chartOpen = hasChart && !isListView;
   const lookups = useLoaderData();
-  const suggestions = useSuggestions(lookups);
+  const { categoryBalances } = useRouteLoaderData("sidebar");
+  const suggestions = useSuggestions(lookups, categoryBalances);
   // Rows just added, and pending or upcoming ones, are shown at the table's top.
   // Whatever finds or removes rows uses `rowsApiRef`, which knows them too
   const topRows = useTopRows(apiRef, {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { DateTime } from "luxon";
 import {
+  repeatingIDs,
   suggestTransactions,
   suggestionRow,
   suggestionText,
@@ -428,4 +429,31 @@ test("a suggestion's row says why, and holds the transaction it becomes", () => 
   expect(suggestionText(row)).toBe(
     "Every month · amount varies · January rent",
   );
+});
+
+describe("for the bill calendar", () => {
+  test("every date of a bill, without the ones refused", () => {
+    const [{ key }] = suggest(internet, "2026-04-21");
+    expect(
+      said(internet, "2026-04-21", {
+        everyDate: true,
+        daysAhead: 90,
+        refusals: [{ suggestionKey: key, suggestionDate: "2026-06-05" }],
+      }),
+    ).toEqual(["2026-05-05 -80 Every month", "2026-07-05 -80 Every month"]);
+  });
+
+  test("none of a bill that stopped", () => {
+    expect(
+      said(internet, "2026-06-20", { everyDate: true, daysAhead: 90 }),
+    ).toEqual([]);
+  });
+
+  test("which past ones repeat: not two a year apart", () => {
+    const once = history({ vendorID: 2 }, "2026-02-01 -9", "2026-02-20 -30");
+    const yearly = history({ categoryID: 4 }, "2025-04-01 -60", "2026-04-01 -60");
+    expect(
+      repeatingIDs([...once, ...internet, ...yearly], budget.accounts),
+    ).toEqual(new Set(internet.map((one) => one.transactionID)));
+  });
 });

@@ -34,6 +34,14 @@ const PAGES = [
     ready: (page) => expect(firstDataRow(page)).toContainText(/Dec 19/),
   },
   {
+    name: "calendar",
+    path: "/bills",
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "Next 30 days" })).toBeVisible();
+      await expect(page.getByRole("grid").getByText(/1,200/)).toBeVisible();
+    },
+  },
+  {
     name: "envelope-transfer",
     path: "/envelope-transfer",
     // "Thu, Dec 01, 2022" in the grid, "Dec 1" on a card (list view)
@@ -54,6 +62,14 @@ const PAGES = [
     path: "/portfolio",
     // "XEQT.TO iShares ..." in the holdings grid, "XEQT.TO · TFSA" on a card
     ready: (page) => expect(row(page, "XEQT.TO").first()).toBeVisible(),
+  },
+  {
+    name: "spending",
+    path: "/reports/spending",
+    ready: async (page) => {
+      await expect(monthHeading(page)).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Housing/ })).toContainText("$1,280.00");
+    },
   },
   {
     name: "account-reports",
