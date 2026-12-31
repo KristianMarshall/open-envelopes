@@ -84,7 +84,8 @@ the console error a refused loader causes, so add the page to its list.
 
 `engine.js` keeps the rows in memory for the page's life: `transaction` and
 `envelope-transfer` (POST, PATCH, DELETE with `id` or `ids`), Got Paid
-(`POST envelope-transfer/autoTransfer`) and `POST vendor`. Each keeps only its table's
+(`POST envelope-transfer/autoTransfer`), `POST vendor` and an account's check
+(`PATCH account` with its last-checked date and nothing else). Each keeps only its table's
 columns and answers as the server does (`{ affectedRows, insertId }`, Got Paid's
 rows). Undo and redo work against them. Every other write is refused.
 

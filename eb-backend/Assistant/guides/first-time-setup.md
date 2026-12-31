@@ -36,11 +36,11 @@ Rules:
 - Run got_paid with date on each paycheque's date, oldest first, so every envelope is filled as it would have been.
 
 ## 6. Check
-- list_accounts: compare each balance with the statement's closing balance. Say which differ and by how much; look for a missing or double line before suggesting any fix.
+- list_accounts: compare each balance with the statement's closing balance. Say which differ and by how much; look for a missing or double line before suggesting any fix. For each one that matches the bank's balance today, call mark_account_checked, so the app shows it as checked.
 - Use budget_month for the last month. Name the envelopes that are in the red and suggest a move (create_envelope_transfer) from one that has money left.
 
 ## 7. Remember
 - Use remember for the pay schedule, vendor-to-envelope choices that weren't obvious, and anything the user turned down.
 
 ## 8. What to do from now on
-Tell them in three short lines: add transactions as they spend, press Got Paid when they are paid, and ask you for a monthly check-in.
+Tell them in three short lines: add transactions as they spend, press Got Paid when they are paid, and check their accounts against the bank now and then (tap one in the Accounts panel, or tell you its balance).

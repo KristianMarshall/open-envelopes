@@ -61,10 +61,10 @@ same total; the envelopes only say what the money is *for*.
 
    Once the last step is done it opens to say **You're set up** and lists
    **optional steps** that people usually take next: meet the assistant (if you have
-   one), make it yours (pick your colours), install the app, track your net worth, track your investments,
+   one), check an account against your bank, make it yours (pick your colours), install the app, track your net worth, track your investments,
    invite someone, and, on an install that updates itself, turn on automatic
    updates. The five setup steps fold into **Setup steps**; open it to tour any
-   of them again. The button then reads "Optional steps · 1 of 6". Do them in any
+   of them again. The button then reads "Optional steps · 1 of 7". Do them in any
    order. Each step's circle is a checkbox: tick it to cross the step off
    when you're not interested (hover it to see; the title gets a line through
    it), and tick it again to bring the step back. A step that is really done
@@ -154,7 +154,8 @@ was spent and moved in this month, and its transactions. **Move money** and
 **Add purchase** start from there, and **Edit** renames it or changes its
 budget. In the table on a computer you can also double-click a row to edit it,
 and add or delete an envelope from the menu at its end. The
-**Accounts** panel on the right shows your account balances; its clock button
+**Accounts** panel on the right shows your account balances and when each was
+last checked against your bank (see "Checking your accounts"); its clock button
 adds purchases still marked pending.
 
 ![The Dashboard](images/dashboard.png)
@@ -284,7 +285,8 @@ with **Import CSV** (also on a phone).
    written, and swaps money in and out for cards that list purchases as
    positive.
 2. Check the last screen. It says what the account's balance will be, and
-   whether that matches your bank when the file has balances. Tap an envelope
+   whether that matches your bank when the file has balances (if it does, the
+   account counts as checked). Tap an envelope
    for each place the app doesn't know (**More** has them all, with a search),
    or **Leave out** if you don't want its transactions. If something may be
    here already, say whether it's the same one. **See every transaction** lets
@@ -325,6 +327,39 @@ grouping. The chart appears above the table and **Close chart** removes it.
 Charts aren't saved. On a phone, ask the assistant to draw one.
 
 ![Transactions](images/transactions.png)
+
+## Checking your accounts
+
+Your envelopes are only right while each account says what your bank says. A
+purchase you forgot, typed twice or typed wrong puts them a little off. So now
+and then, compare the two: it takes a few seconds an account.
+
+The **Accounts** panel says when each account was last checked ("Checked 3 days
+ago"). It turns orange after a month. Tap an account to check it:
+
+1. Look up its balance in your bank's app or on its site (for cash, count
+   what's in your wallet). The app shows its own beside the question, without
+   purchases still marked pending, as most banks do.
+2. The same? Choose **Yes, it matches**. That's it: today's date is saved.
+3. Not the same? Choose **No, it's different** and type what the bank says (for
+   a card you owe on, below zero). The app shows the difference:
+   - If a pending purchase is for exactly that amount, or all your pending ones
+     add up to it, it asks whether they went through. **Yes, mark it cleared**
+     settles it.
+   - Otherwise look for a purchase that is missing, in twice, or has a wrong
+     amount, and fix it on Transactions.
+   - Can't find it? **Add correction** adds a transaction for the difference,
+     taken from Available to Budget (or added to it), and the account counts as
+     checked.
+
+The date is for the whole household. **Undo** takes a check back, with its
+correction. An imported bank file that ends on the same balance as your bank
+counts as a check too. Changing an older transaction later doesn't clear the
+date, so check again after a big clean-up. Investment accounts aren't checked
+this way: their value comes from their trades and prices.
+
+The assistant can help: tell it "my chequing has 1,234.56" and it compares, looks
+for what's missing and marks the account checked once the two match.
 
 ## Envelope Transfer
 
@@ -702,7 +737,8 @@ ask it to add or change things. Changes wait for your **Approve** (or
 **Approve all**), and each one can be undone from the top bar like your own
 (in the Portfolio, prices and links can't, as when you change them yourself).
 Give it a bank statement, as a photo, a CSV file or pasted lines, and it
-leaves out what the account already has.
+leaves out what the account already has. Tell it what your bank says is in an
+account, and it checks the account for you.
 It can also open a page with a filter set, or draw a chart. It knows which
 page you're on and whether the chat covers it (on a phone) or sits beside
 it, and can read the table on your screen when you ask about "these" rows;
