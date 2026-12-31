@@ -144,6 +144,11 @@ sharedPageTest("portfolio", { tag: "@portfolio" }, async ({ page }, testInfo) =>
   await expectScreenshot(page, testInfo, "portfolio-activity");
 });
 
+sharedPageTest("spending", { tag: "@spending" }, async ({ page }, testInfo) => {
+  await openPage(page, pageDef("spending"));
+  await expectScreenshot(page, testInfo, "spending", { fullPage: true });
+});
+
 sharedPageTest("account-reports", { tag: "@account-reports" }, async ({ page }, testInfo) => {
   await openPage(page, pageDef("account-reports"));
   await expectScreenshot(page, testInfo, "account-reports", { fullPage: true });

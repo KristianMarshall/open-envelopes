@@ -166,6 +166,7 @@ const ROUTES = {
       filterCategories ? String(filterCategories).split(",").map(Number) : [],
     ),
   "GET reports/account/balance": ({ endDate }) => answers.accountBalanceHistory(db, endDate ?? today()),
+  "GET reports/spending": ({ endDate }) => answers.spending(db, endDate ?? today()),
   "GET reports/networthReport": ({ endDate }) => answers.netWorthReport(db, endDate ?? today(), today()),
   "GET networth": () => db.netWorth,
   "GET networth/category": () => answers.netWorthCategoryList(db),

@@ -64,6 +64,14 @@ const PAGES = [
     ready: (page) => expect(row(page, "XEQT.TO").first()).toBeVisible(),
   },
   {
+    name: "spending",
+    path: "/reports/spending",
+    ready: async (page) => {
+      await expect(monthHeading(page)).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Housing/ })).toContainText("$1,280.00");
+    },
+  },
+  {
     name: "account-reports",
     path: "/reports/account",
     charts: 2,

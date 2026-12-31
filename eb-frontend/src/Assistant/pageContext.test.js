@@ -17,6 +17,7 @@ test("the page's name is open_page's, with the Portfolio's tab from the query", 
     layout: "beside",
   });
   expect(at("/bills").name).toBe("calendar");
+  expect(at("/reports/spending", "?group=3").name).toBe("spending");
   expect(at("/reports/account").name).toBe("account_reports");
   expect(at("/settings").name).toBe("settings");
   expect(at("/settings/accounts").name).toBe("settings");

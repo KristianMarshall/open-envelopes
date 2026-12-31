@@ -247,6 +247,7 @@ test.describe("privacy mode", { tag: "@layout" }, () => {
       "/bills",
       "/envelope-transfer",
       "/networth",
+      "/reports/spending",
       "/reports/account",
       "/settings/budget",
       "/portfolio",

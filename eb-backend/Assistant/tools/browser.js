@@ -14,6 +14,7 @@ const PAGES = [
   "net_worth",
   "portfolio",
   "portfolio_activity",
+  "spending",
   "account_reports",
   "settings",
 ];

@@ -19,6 +19,9 @@
       - link "Portfolio":
         - /url: /portfolio
     - listitem:
+      - link "Spending":
+        - /url: /reports/spending
+    - listitem:
       - link "Account Reports":
         - /url: /reports/account
   - text: v0.0.0

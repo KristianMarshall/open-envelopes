@@ -56,6 +56,44 @@ function getAccountBalanceReportByAccount(endDate = DateTime.now()) {
   );
 }
 
+// The spending report covers this many months, ending with the requested one
+const SPENDING_MONTHS = 12;
+
+/**
+ * What went in and out of each envelope in each month, for the Spending page:
+ * negative is money spent, a refund makes it less, and Available to Budget's
+ * is the income. Whole months, as on the Dashboard: a transaction entered
+ * ahead counts in its month. Account transfers and accounts' opening and
+ * closing balances are left out.
+ *
+ * @param {DateTime} endDate - Any day in the last month to report on.
+ * @returns {Promise<{categoryID: number, date: string, amount: number}[]>}
+ *   `date` is the month ("2022-12"); a month without transactions has no row.
+ */
+function getSpendingReport(endDate = DateTime.now()) {
+  const lastMonth = endDate.startOf("month");
+  return querySql(
+    `SELECT
+      t.categoryID,
+      DATE_FORMAT(t.transactionDate, '%Y-%m') AS "date",
+      SUM(t.transactionAmt) AS amount
+    FROM
+      transaction t
+        JOIN
+      account a ON a.accountID = t.accountID
+    WHERE t.categoryID != 2
+      AND (t.transactionID != a.startTransactionID OR a.startTransactionID IS NULL)
+      AND (t.transactionID != a.endTransactionID OR a.endTransactionID IS NULL)
+      AND t.transactionDate BETWEEN ? AND ?
+    GROUP BY t.categoryID, date
+    ORDER BY date, t.categoryID;`,
+    [
+      lastMonth.minus({ months: SPENDING_MONTHS - 1 }).toISODate(),
+      lastMonth.endOf("month").toISODate(),
+    ]
+  );
+}
+
 // The net worth chart shows this many months, ending with the requested one
 const NET_WORTH_MONTHS = 12;
 
@@ -206,4 +244,5 @@ module.exports = {
   getAccountBalanceReportByAccount,
   getAccountActivityReportByAccount,
   getNetWorthReport,
+  getSpendingReport,
 };
