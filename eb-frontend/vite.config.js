@@ -12,6 +12,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       VitePWA({
+        // The public demo is a page to try, not an app to install
+        disable: env.VITE_DEMO === "1",
         // A new version waits until the app says so (src/serviceWorker.js:
         // a snackbar offers the reload), and the app registers the worker
         // itself rather than through an injected script

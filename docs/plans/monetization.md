@@ -142,9 +142,8 @@ the assistant's model costs.
 Portainer, a subdomain each in SWAG. It isn't fine for paying strangers:
 
 - Most residential internet plans forbid running servers for business.
-- Uptime is the house's: power cuts, ISP outages, the router's IP block
-  (prod was unreachable from outside on 2026-11-30 for a while), and
-  banIP's Canada and US allowlist blocks a customer travelling elsewhere.
+- Uptime is the house's: power cuts, ISP outages and the router's IP block
+  (prod was unreachable from outside on 2026-11-30 for a while).
 - Other households' financial data sits on your home network, beside your
   family's devices.
 
