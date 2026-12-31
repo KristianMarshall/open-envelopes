@@ -1,7 +1,7 @@
 {
   "name": "envelope-budget",
   "private": true,
-  "version": "2.60.0",
+  "version": "2.61.0",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -28,6 +28,7 @@
     "@mui/x-date-pickers": "^9.17.0",
     "@mui/x-date-pickers-pro": "^9.17.0",
     "@mui/x-license": "^9.17.0",
+    "@mui/x-scheduler": "9.0.0-beta.18",
     "@simplewebauthn/browser": "^14",
     "ai": "7.0.173",
     "browser-image-compression": "2.0.2",

@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.60.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.61.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -38,7 +38,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 ## Ideas (not planned)
 
-- **Ideas from Aspire Budgeting,** the spreadsheet this app started from: what it has that the app doesn't. Its spending reports are built ([Spending](code/spending.md)); savings goals were suggested next, and smaller ones are how long the money would last, other currencies, finding duplicates, splitting a purchase several ways and a bill calendar. [doc](plans/ideas-from-aspire.md)
+- **Ideas from Aspire Budgeting,** the spreadsheet this app started from: what it has that the app doesn't. Its spending reports are built ([Spending](code/spending.md)), and so is its [bill calendar](code/bill-calendar.md); savings goals were suggested next, and smaller ones are how long the money would last, other currencies, finding duplicates and splitting a purchase several ways. [doc](plans/ideas-from-aspire.md)
 - **Help with this page:** a "?" that opens a short tour of the page you're on, from the setup tours' own stops without the setting up. On hold (24 Dec 2026): Kristian isn't sure where it goes, since the top bar is full. Two places were mocked up: "Help with this page" in the menu above Send feedback (suggested), or a round "?" in the corner of every page.
 - **Got Paid when a paycheque comes in:** when a new transaction looks like the pay (into Available to Budget, about the Avg Paycheque), offer Got Paid right there in a small popup, so nobody has to go to Envelope Transfer to press it. From the first full test of the tours (5 Dec 2026).
 - **Assistant: web search for other models** (a search service with an API key, or a SearXNG container) when the provider has none or it fails, and **news alerts** for the Portfolio's holdings. [doc](features/assistant-web-search.md) ("Later")
@@ -61,6 +61,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.61.0       | A bill calendar: the month's bills by day (paid, entered ahead and expected) with the paydays, what is due before the next one, and which envelopes are short, with Cover | [bill calendar](code/bill-calendar.md) |
 | 2.60.0 | A Spending page: what came in, was spent and was kept over a month, 3 months, the year so far or 12 months, where it went (group, envelope, transactions) against the budget, and 12 months side by side | [spending](code/spending.md) |
 | 2.58.0       | Transactions: suggests the bills, subscriptions and pay that come back regularly, in the Upcoming line, each added as pending or left out; how far ahead is a setting; the assistant sees them too, and adds or leaves them out when asked; a CSV import gives a bill entered ahead the bank's amount | [suggested transactions](features/suggested-transactions.md) |
 | 2.57.53 | Cover asks which envelope to take the money from when Available to Budget doesn't have enough or is the one below zero, instead of starting with it; the Dashboard's bars are half as thick | [grids](code/data-grid-features.md) |

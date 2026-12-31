@@ -9,6 +9,7 @@ const { z } = require("zod");
 const PAGES = [
   "dashboard",
   "transactions",
+  "calendar",
   "envelope_transfer",
   "net_worth",
   "portfolio",
@@ -56,7 +57,8 @@ module.exports = [
     description:
       "Opens one of the app's pages for the user (it is shown on their screen). " +
       "Use it before set_grid_view when the table you need is on another page. " +
-      "portfolio shows the holdings; portfolio_activity the Portfolio's Activity tab.",
+      "portfolio shows the holdings; portfolio_activity the Portfolio's Activity tab; " +
+      "calendar the bills paid and to come, by day, and what is short before payday.",
     input: z.object({ page: z.enum(PAGES) }),
     readOnly: true,
     browser: true,

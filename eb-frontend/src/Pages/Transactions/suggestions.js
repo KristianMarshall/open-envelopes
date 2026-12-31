@@ -163,7 +163,7 @@ function memoFor(memo, lastDay, day) {
 }
 
 /** Available to Budget as utils/paydays.js takes it; null without paydays */
-function payOf(categories, timeOptions) {
+export function payOf(categories, timeOptions) {
   const pay = categories.find((one) => one.categoryID === AVAILABLE_TO_BUDGET);
   const { timeOpLength } =
     timeOptions.find((one) => one.timeOpID === pay.timeOpID) ?? {};
@@ -207,14 +207,17 @@ function usableIn({ accounts, categories, vendors }) {
 const groupKey = ({ row }) =>
   `${partyOf(row)}:c${row.categoryID}:a${row.accountID}:${row.transactionAmt > 0 ? "+" : "-"}`;
 
-/** The groups that keep to a rhythm: `{ key, payments, rhythm, varies }` */
+/**
+ * The groups that keep to a rhythm: `{ key, group, payments, rhythm, varies }`,
+ * `group` their rows and `payments` those by day
+ */
 function repeating(rows) {
   const found = [];
   for (const [key, group] of groupBy(rows, groupKey)) {
     const payments = byDay(group);
     const rhythm = rhythmOf(payments);
     if (rhythm) {
-      found.push({ key, payments, ...rhythm });
+      found.push({ key, group, payments, ...rhythm });
       continue;
     }
     // A subscription among other purchases at the same vendor has its own
@@ -225,11 +228,42 @@ function repeating(rows) {
       const own = byDay(same);
       const ownRhythm = rhythmOf(own);
       if (ownRhythm)
-        found.push({ key: `${key}:${amount}`, payments: own, ...ownRhythm });
+        found.push({
+          key: `${key}:${amount}`,
+          group: same,
+          payments: own,
+          ...ownRhythm,
+        });
     }
   }
   return found;
 }
+
+/** The transactions that can repeat, with their day: no transfers or balances */
+function rowsOf(transactions, accounts) {
+  const balances = new Set(
+    accounts.flatMap((one) => [one.startTransactionID, one.endTransactionID]),
+  );
+  return transactions
+    .filter(
+      (row) =>
+        row.categoryID !== ACCOUNT_TRANSFER &&
+        row.transactionAmt &&
+        !balances.has(row.transactionID),
+    )
+    .map((row) => ({ day: toDay(row.transactionDate), row }));
+}
+
+/**
+ * The IDs of the transactions that come back by themselves. Two a year apart
+ * are enough to suggest a third, but not to call them a bill
+ */
+export const repeatingIDs = (transactions, accounts) =>
+  new Set(
+    repeating(rowsOf(transactions, accounts))
+      .filter(({ payments }) => payments.length > 2)
+      .flatMap(({ group }) => group.map(({ row }) => row.transactionID)),
+  );
 
 /**
  * @param {object[]} transactions - every saved one, pending ones too
@@ -240,29 +274,30 @@ function repeating(rows) {
  * @param {{ suggestionKey: string, suggestionDate: string|null }[]}
  *   options.refusals - what was said no to: one date, or never (null)
  * @param {number} options.daysAhead - how far ahead to look; 0 is off
+ * @param {boolean} [options.everyDate] - all the dates of a group until then,
+ *   not only its next one (the bill calendar)
  * @param {DateTime} options.now
  * @returns {{ key: string, reason: string, varies: boolean,
  *   transactionDate: string, transactionAmt: number, categoryID: number,
  *   accountID: number, vendorID: number|null, transactionMemo: string|null
- *   }[]} at most one per group
+ *   }[]} at most one per group, unless `everyDate`
  */
 export function suggestTransactions(
   transactions,
-  { accounts, categories, vendors, timeOptions, refusals, daysAhead, now },
+  {
+    accounts,
+    categories,
+    vendors,
+    timeOptions,
+    refusals,
+    daysAhead,
+    everyDate = false,
+    now,
+  },
 ) {
   if (!daysAhead) return [];
   const today = toDay(now);
-  const balances = new Set(
-    accounts.flatMap((one) => [one.startTransactionID, one.endTransactionID]),
-  );
-  const rows = transactions
-    .filter(
-      (row) =>
-        row.categoryID !== ACCOUNT_TRANSFER &&
-        row.transactionAmt &&
-        !balances.has(row.transactionID),
-    )
-    .map((row) => ({ day: toDay(row.transactionDate), row }));
+  const rows = rowsOf(transactions, accounts);
 
   const isRefused = (key, day, slack) =>
     refusals.some(
@@ -314,14 +349,17 @@ export function suggestTransactions(
     // The paydays said it
     if (paid && groupKey(paid) === groupKey(payments[0])) continue;
     const last = payments.at(-1);
-    for (let count = 1; count <= MAX_MISSED; count++) {
+    for (let count = 1; everyDate || count <= MAX_MISSED; count++) {
       const day = nextDay(payments, rhythm, count);
       if (day > today + daysAhead) break;
-      if (day < today - rhythm.late) continue;
+      if (day < today - rhythm.late) {
+        if (count >= MAX_MISSED) break;
+        continue;
+      }
       if (isRefused(key, day, rhythm.slack)) continue;
       if (isThere(last, day, rhythm.slack)) continue;
       found.push(suggestion(key, last, day, rhythm.text, varies));
-      break;
+      if (!everyDate) break;
     }
   }
   return found;

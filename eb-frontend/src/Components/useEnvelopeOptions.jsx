@@ -1,7 +1,7 @@
 // How an Autocomplete lists envelopes: under their groups, each with what it
 // has left. Spread the result on it. EnvelopeField and the CSV import use it.
 import { Typography } from "@mui/material";
-import { useRouteLoaderData } from "react-router";
+import useCategoryBalances from "../Hooks/useCategoryBalances";
 import { usePrivacyMode } from "../Privacy/privacyMode";
 import { getCurrencyColour, leftText } from "../utils/common";
 import { GroupHeader, GroupItems } from "./CustomEditCells/AutocompleteGroups";
@@ -10,7 +10,7 @@ import { GroupHeader, GroupItems } from "./CustomEditCells/AutocompleteGroups";
 export default function useEnvelopeOptions(categoryGroupMap) {
   // Re-renders when privacy mode flips: it shows balances
   usePrivacyMode();
-  const { categoryBalances } = useRouteLoaderData("sidebar");
+  const categoryBalances = useCategoryBalances();
   return {
     isOptionEqualToValue: (option, current) =>
       option.categoryID === current?.categoryID,

@@ -7,14 +7,12 @@ import {
   ToolbarButton,
   useGridApiRef,
 } from "#mui-x/dataGrid";
-import { fetchWrapper } from "../../utils/api";
-import { useLoaderData, useRevalidator } from "react-router";
+import { useLoaderData } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, Delete, FileDownload } from "@mui/icons-material";
-import { use, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import MonthSelector from "../../Components/MonthSelector";
-import { dataGridCurrency, formatMoney, leftText } from "../../utils/common";
-import { StateContext } from "../../Context";
+import { dataGridCurrency } from "../../utils/common";
 import { MoneyCell } from "../../Components/CustomColumns";
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
@@ -29,15 +27,12 @@ import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { dashboardListViewColumn } from "./dashboardListViewColumn";
 import EnvelopeDialog from "./EnvelopeDialog";
 import EnvelopeEditDialog from "./EnvelopeEditDialog";
-import TransferEditDialog from "../CatTransfer/TransferEditDialog";
 import CoverButton from "./CoverButton";
 import { CoverContext } from "./coverContext";
 import WhatsLeftBar from "./WhatsLeftBar";
 import { isThisMonth } from "./envelopeCardText";
-import { moveMoneyDefaults } from "./moveMoney";
+import useMoveMoney from "./useMoveMoney";
 import useUndoGrid from "../../Undo/useUndoGrid";
-import { push } from "../../Undo/undoStack";
-import { AT_END } from "../../Undo/undoResources";
 import {
   apiCallUpdateCategory,
   removeCategory,
@@ -109,9 +104,7 @@ export default function Dashboard() {
     categoryGroupMap,
     endDate,
   } = useLoaderData();
-  const { setSnackbar } = use(StateContext);
 
-  const revalidator = useRevalidator();
   const [rowModesModel, setRowModesModel] = useState({});
   const [tableData, setTableData] = useState(dashboard);
   const nextCategoryIDRef = useRef(dashboard.length);
@@ -163,45 +156,9 @@ export default function Dashboard() {
     },
   });
 
-  // "Cover" and "Move money": the envelope hands over to the transfer dialog
-  // (undefined = closed), which saves one transfer; the grid takes the new
-  // balances from the revalidated loader
-  const [transferInitial, setTransferInitial] = useState();
-  const available = tableData.find(
-    (row) => row.categoryID === AVAILABLE_TO_BUDGET,
-  )?.Balance;
-  const moveMoney = (row) =>
-    setTransferInitial(moveMoneyDefaults(row, available ?? 0));
-  async function saveTransfer(row) {
-    const response = await fetchWrapper({
-      method: "POST",
-      url: "envelope-transfer",
-      body: {
-        catTranDate: row.catTranDate.toISODate(),
-        catTranAmt: row.catTranAmt,
-        fromCategoryID: row.fromCategoryID,
-        toCategoryID: row.toCategoryID,
-        catTranMemo: row.catTranMemo,
-        catTranExtra: row.catTranExtra,
-      },
-    });
-    const saved = { ...row, catTranID: response.insertId };
-    // No transfer grid is open here: the revalidation after an undo is what
-    // refreshes the balances
-    push({
-      resource: "categoryTransfer",
-      kind: "create",
-      data: { entries: [{ id: saved.catTranID, index: AT_END, row: saved }] },
-    });
-    // The envelope as it will be: its balance here is from before the move
-    const to = tableData.find((one) => one.categoryID === row.toCategoryID);
-    const balance = Math.round((to.Balance + row.catTranAmt) * 100) / 100;
-    setSnackbar({
-      children: `Moved ${formatMoney(row.catTranAmt)}. ${to.Envelope} ${balance < 0 ? "is" : "has"} ${leftText(balance)}.`,
-      severity: "success",
-    });
-    return saved;
-  }
+  // "Cover" and "Move money": the envelope hands over to the transfer dialog;
+  // the grid takes the new balances from the revalidated loader
+  const { moveMoney, moveMoneyDialog } = useMoveMoney(tableData);
 
   // The dialog's save: a new envelope goes to the top of its group
   async function saveFromDialog(values) {
@@ -515,16 +472,7 @@ export default function Dashboard() {
           onClose={() => setDialogRow(undefined)}
         />
       )}
-      {transferInitial !== undefined && (
-        <TransferEditDialog
-          row={null}
-          title="Move money"
-          initial={transferInitial}
-          saveRow={saveTransfer}
-          onChange={() => revalidator.revalidate()}
-          onClose={() => setTransferInitial(undefined)}
-        />
-      )}
+      {moveMoneyDialog}
     </Grid>
   );
 }

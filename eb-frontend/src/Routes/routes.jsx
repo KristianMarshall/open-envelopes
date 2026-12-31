@@ -4,6 +4,7 @@ import {
   CurrencyExchange,
   ForwardToInbox,
   BarChart,
+  CalendarMonth,
   DonutLarge,
   Settings,
   StackedBarChart,
@@ -17,6 +18,7 @@ const routes = {
   Dashboard: "/",
   Transactions: "/transactions",
   catTran: "/envelope-transfer",
+  bills: "/bills",
   spending: "reports/spending",
   accountReports: "reports/account",
   settings: "settings",
@@ -46,6 +48,11 @@ const sidebarRoutes = [
     name: "Transactions",
     path: routes.Transactions,
     icon: <CurrencyExchange />,
+  },
+  {
+    name: "Calendar",
+    path: routes.bills,
+    icon: <CalendarMonth />,
   },
   {
     name: "Envelope Transfer",

@@ -5,6 +5,7 @@ test("every page name has an absolute path of the app's routes", () => {
   expect(PAGE_PATHS).toEqual({
     dashboard: "/",
     transactions: "/transactions",
+    calendar: "/bills",
     envelope_transfer: "/envelope-transfer",
     net_worth: "/networth",
     portfolio: "/portfolio",

@@ -1,0 +1,91 @@
+- main:
+  - group "Due in the next 2 weeks":
+    - paragraph: Due in the next 2 weeks
+    - paragraph: $1,200.00
+    - paragraph: 1 bill
+  - group "Still due in December":
+    - paragraph: Still due in December
+    - paragraph: $0.00
+    - paragraph: $1,280 paid so far
+  - paragraph: December 2022
+  - navigation:
+    - button "Previous month"
+    - button "Next month"
+  - button "Today"
+  - status
+  - region "Calendar content":
+    - grid "December 2022, events calendar":
+      - row "Days":
+        - columnheader "Sunday": Sun
+        - columnheader "Monday": Mon
+        - columnheader "Tuesday": Tue
+        - columnheader "Wednesday": Wed
+        - columnheader "Thursday": Thu
+        - columnheader "Friday": Fri
+        - columnheader "Saturday": Sat
+      - row "Week 49":
+        - gridcell "Sunday, November 27, has no events": "27"
+        - gridcell "Monday, November 28, has no events": "28"
+        - gridcell "Tuesday, November 29, has no events": "29"
+        - gridcell "Wednesday, November 30, has no events": "30"
+        - gridcell "Thursday, December 1, has 1 event":
+          - text: Dec 1
+          - 'button "✓ December rent $1,200, All day, Thursday, December 1, 2022, Resource: Rent"':
+            - paragraph: ✓ December rent $1,200
+        - gridcell "Friday, December 2, has no events": "2"
+        - gridcell "Saturday, December 3, has no events": "3"
+      - row "Week 50":
+        - gridcell "Sunday, December 4, has no events": "4"
+        - gridcell "Monday, December 5, has 1 event":
+          - text: "5"
+          - 'button "✓ Northwind Internet $80, All day, Monday, December 5, 2022, Resource: Internet"':
+            - paragraph: ✓ Northwind Internet $80
+        - gridcell "Tuesday, December 6, has no events": "6"
+        - gridcell "Wednesday, December 7, has no events": "7"
+        - gridcell "Thursday, December 8, has no events": "8"
+        - gridcell "Friday, December 9, has no events": "9"
+        - gridcell "Saturday, December 10, has no events": "10"
+      - row "Week 51":
+        - gridcell "Sunday, December 11, has no events": "11"
+        - gridcell "Monday, December 12, has no events": "12"
+        - gridcell "Tuesday, December 13, has no events": "13"
+        - gridcell "Wednesday, December 14, has no events": "14"
+        - gridcell "Thursday, December 15, has no events": "15"
+        - gridcell "Friday, December 16, has no events": "16"
+        - gridcell "Saturday, December 17, has no events": "17"
+      - row "Week 52":
+        - gridcell "Sunday, December 18, has no events": "18"
+        - gridcell "Monday, December 19, has no events": "19"
+        - gridcell "Tuesday, December 20, has no events": "20"
+        - gridcell "Wednesday, December 21, has no events": "21"
+        - gridcell "Thursday, December 22, has no events": "22"
+        - gridcell "Friday, December 23, has no events": "23"
+        - gridcell "Saturday, December 24, has no events": "24"
+      - row "Week 53":
+        - gridcell "Sunday, December 25, has no events": "25"
+        - gridcell "Monday, December 26, has no events": "26"
+        - gridcell "Tuesday, December 27, has no events": "27"
+        - gridcell "Wednesday, December 28, has no events": "28"
+        - gridcell "Thursday, December 29, has no events": "29"
+        - gridcell "Friday, December 30, has no events": "30"
+        - gridcell "Saturday, December 31, has no events": "31"
+  - region "Next 30 days":
+    - heading "Next 30 days" [level=2]
+    - list:
+      - listitem:
+        - text: Jan
+        - paragraph: "1"
+        - paragraph: ✨ January rent
+        - paragraph: $1,200.00
+        - paragraph: $1,800.00 short in Rent
+        - button "Cover $1,800.00 in Rent": Cover
+        - button "Add January rent"
+        - button "Leave out January rent"
+      - listitem:
+        - text: Jan
+        - paragraph: "5"
+        - paragraph: ✨ Northwind Internet
+        - paragraph: $80.00
+        - paragraph: $0.00 so far in Internet
+        - button "Add Northwind Internet"
+        - button "Leave out Northwind Internet"
