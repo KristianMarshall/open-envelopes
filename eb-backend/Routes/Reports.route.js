@@ -41,6 +41,19 @@ router.get(
   })
 );
 
+router.get(
+  "/spending",
+  asyncHandler(async (req, res) => {
+    const endDate = req.query.endDate
+      ? DateTime.fromISO(String(req.query.endDate))
+      : undefined;
+    if (endDate && !endDate.isValid)
+      throw new ApiError(400, "Invalid end date provided.");
+
+    res.send(await reports.getSpendingReport(endDate));
+  })
+);
+
 //TODO doesn't work when called networth?
 router.get(
   "/networthReport",

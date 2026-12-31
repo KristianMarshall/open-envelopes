@@ -20,6 +20,9 @@ test("lists the envelope's transactions of the month, newest first", () => {
     expect(
       transactionsOfMonth(all, 5, endDate).map((row) => row.transactionID),
     ).toEqual([4, 3, 2]);
+  expect(
+    transactionsOfMonth(all, 5, "2023-01", 3).map((row) => row.transactionID),
+  ).toEqual([6, 4, 3, 2, 1]);
 });
 
 test("says how much of the monthly budget was moved in", () => {

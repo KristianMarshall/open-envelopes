@@ -34,6 +34,7 @@ test.describe("sample budget", { tag: "@sample-budget" }, () => {
       ["/envelope-transfer", page.getByRole("button", { name: "Got Paid" })],
       ["/networth", page.getByRole("main").getByText("Car Loan").first()],
       ["/portfolio", page.getByRole("main").getByText("XEQT").first()],
+      ["/reports/spending", page.getByRole("link", { name: /^Housing/ })],
       ["/reports/account", page.getByRole("main").getByText("Chequing").first()],
       ["/settings/budget", page.getByRole("main").getByText("Groceries").first()],
       ["/settings/accounts", page.getByRole("main").getByText("Savings").first()],
@@ -179,6 +180,7 @@ test("the sample budget's answers match the server's", { tag: "@sample-budget" }
     expect(sorted(answers.accountBalanceHistory(db, date)), `balances ${month}`).toEqual(
       sorted(await get(`reports/account/balance?endDate=${date}`)),
     );
+    expect(answers.spending(db, date), `spending ${month}`).toEqual(await get(`reports/spending?endDate=${date}`));
     expect(answers.netWorthReport(db, date, today), `net worth ${month}`).toEqual(
       await get(`reports/networthReport?endDate=${date}`),
     );

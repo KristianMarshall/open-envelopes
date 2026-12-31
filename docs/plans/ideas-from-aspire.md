@@ -1,6 +1,6 @@
 # Ideas from Aspire Budgeting
 
-**Status: idea (31 Dec 2026). Nothing here is planned or decided.**
+**Status: idea (31 Dec 2026). Spending reports are built (2.60.0); nothing else here is decided.**
 
 This app started from [Aspire Budgeting](https://aspirebudget.com), an envelope budget in Google Sheets. This lists what Aspire 4.2 (November 2026) has that the app doesn't, as things we might want to add. It comes from Aspire's website ([what's new](https://aspirebudget.com/whats-new/), [features](https://aspirebudget.com/features/), [pricing](https://aspirebudget.com/pricing/)) and the app's code at 2.57.48; the sheet itself wasn't tried. "Free" and "paid" say which side of Aspire has it (its paid add-on is Turbo).
 
@@ -8,7 +8,9 @@ This app started from [Aspire Budgeting](https://aspirebudget.com), an envelope 
 
 ### 1. Spending reports (free in Aspire)
 
-Account Reports shows money in and out per account, and Transactions can draw a chart from its table on a computer. Nothing shows where the money went by envelope without building it yourself or asking the assistant. Aspire has five reports, and a bar or slice opens the transactions behind it:
+**Built** as the Spending page ([how it works](../code/spending.md)), with the first four on one page. Money flow is left out.
+
+Before it, nothing showed where the money went by envelope without building a chart yourself or asking the assistant. Aspire has five reports, and a bar or slice opens the transactions behind it:
 
 | Report | What it answers |
 | --- | --- |
@@ -17,8 +19,6 @@ Account Reports shows money in and out per account, and Transactions can draw a 
 | Income vs. expense | Did more come in than went out, month by month, and how much was kept |
 | Budget vs. actual | Which months went over the budget, for everything or one envelope |
 | Money flow | Which income went through which account to which spending |
-
-The first four look like the useful ones, perhaps as one page with a choice of view. To decide: which to start with, whether it joins Account Reports, and how it reads on a phone.
 
 ### 2. Savings goals (free in Aspire)
 

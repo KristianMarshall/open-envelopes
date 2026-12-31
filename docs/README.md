@@ -46,7 +46,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [Telling people about it](plans/marketing.md): the stages, from the family beta to the launch.
 - [The app in the App Store and on Google Play](plans/app-stores.md): the Android app works; the store review's needs are left.
 - [Suggested transactions](plans/suggested-transactions.md): not started.
-- [Ideas from Aspire Budgeting](plans/ideas-from-aspire.md): what we might add; nothing decided.
+- [Ideas from Aspire Budgeting](plans/ideas-from-aspire.md): what we might add. Spending reports are built.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.
 
 ## Archive

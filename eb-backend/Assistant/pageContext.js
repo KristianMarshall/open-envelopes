@@ -22,6 +22,7 @@ const PAGES = {
   net_worth: { title: "Net Worth", section: "Net Worth" },
   portfolio: { title: "the Portfolio's holdings", section: "Portfolio" },
   portfolio_activity: { title: "the Portfolio's Activity tab", section: "Portfolio" },
+  spending: { title: "Spending", section: "Spending" },
   account_reports: { title: "Account Reports", section: "Account Reports" },
   settings: { title: "Settings", section: "Settings" },
 };

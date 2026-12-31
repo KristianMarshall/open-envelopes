@@ -9,6 +9,7 @@ test("every page name has an absolute path of the app's routes", () => {
     net_worth: "/networth",
     portfolio: "/portfolio",
     portfolio_activity: "/portfolio?tab=activity",
+    spending: "/reports/spending",
     account_reports: "/reports/account",
     settings: "/settings",
   });

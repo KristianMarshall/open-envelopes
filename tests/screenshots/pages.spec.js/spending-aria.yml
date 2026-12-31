@@ -1,0 +1,56 @@
+- main:
+  - group "Time range":
+    - button "1 month" [pressed]
+    - button "3 months"
+    - button "Year so far"
+    - button "12 months"
+  - heading "December 2022" [level=6]
+  - group "month select":
+    - button "Previous month"
+    - button "Choose month"
+    - button "Next month"
+  - group "Came in":
+    - paragraph: Came in
+    - paragraph: $2,100.00
+  - group "Spent":
+    - paragraph: Spent
+    - paragraph: $1,622.18
+  - group "Kept":
+    - paragraph: Kept
+    - paragraph: $477.82
+    - text: 23% of what came in
+  - heading "Where it went" [level=2]
+  - navigation "Shown":
+    - list:
+      - listitem:
+        - paragraph: All envelopes
+  - status
+  - text: Spent
+  - paragraph: $1,622
+  - list:
+    - listitem:
+      - link "Housing $1,280.00 of $1,280.00 budget 79%":
+        - /url: /reports/spending?group=3
+        - paragraph: Housing
+        - paragraph: $1,280.00
+        - paragraph: of $1,280.00 budget
+        - paragraph: 79%
+    - listitem:
+      - link "Everyday $342.18 of $570.00 budget 21%":
+        - /url: /reports/spending?group=4
+        - paragraph: Everyday
+        - paragraph: $342.18
+        - paragraph: of $570.00 budget
+        - paragraph: 21%
+    - listitem:
+      - link "Savings Goals $0.00 of $250.00 budget 0%":
+        - /url: /reports/spending?group=5
+        - paragraph: Savings Goals
+        - paragraph: $0.00
+        - paragraph: of $250.00 budget
+        - paragraph: 0%
+  - heading "Month by month" [level=2]
+  - list:
+    - listitem: Came in
+    - listitem: Spent
+  - status
