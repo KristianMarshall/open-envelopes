@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.62.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.65.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -8,7 +8,7 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Loans on Net Worth, and the plan for credit cards | `claude/project-thread-268dkb`, PR 417 | Built and tested, 2.62.0, migration 047, `schemaVersion` 48 | Goes into `dev` when Kristian says so. It doesn't need PR 416 (the account check, on hold), which then takes migration 048 or later and a `schemaVersion` above 48, since a database runs only the migrations numbered above its newest |
+| Loans on Net Worth, and the plan for credit cards | `claude/project-thread-268dkb`, PR 417 | Built and tested, 2.65.0, migration 047, `schemaVersion` 48 | Goes into `dev` when Kristian says so. It doesn't need PR 416 (the account check, on hold), which then takes migration 048 or later and a `schemaVersion` above 48, since a database runs only the migrations numbered above its newest |
 | The public demo at demo.openenvelopes.ca | `claude/project-thread-07gvxz` (2.57.51) | The app built to show only the sample budget, for anyone to try without an account (Kristian, 2026-12-30). Tested as the built site; not online | Kristian merges it; once it is on `release`, its Portainer stack ([steps](ops/public-demo.md)), then the website's button |
 | Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 | Suggested transactions (v2.58.0) | on `dev` | Tested on made-up data in a cloud session, not on a real budget's history or with a real model. Its migration is 046, and a database runs only the ones numbered above its newest: the account check (PR 416, now 044) needs a number above it, and a `schemaVersion` above 47, or it is skipped without an error | Kristian tries it on the dev site; the screenshots of Settings › Display and updates are re-recorded on their machine. Then this row goes. [doc](features/suggested-transactions.md) |
