@@ -38,6 +38,7 @@ const absolute = (path) => (path.startsWith("/") ? path : `/${path}`);
 export const PAGE_PATHS = {
   dashboard: absolute(routes.Dashboard),
   transactions: absolute(routes.Transactions),
+  calendar: absolute(routes.bills),
   envelope_transfer: absolute(routes.catTran),
   net_worth: absolute(routes.NetWorth),
   portfolio: absolute(routes.portfolio),

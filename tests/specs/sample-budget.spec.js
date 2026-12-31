@@ -31,6 +31,7 @@ test.describe("sample budget", { tag: "@sample-budget" }, () => {
     const pages = [
       ["/", page.getByRole("heading", { name: "December 2022" })],
       ["/transactions", page.getByText(/of \d+$/)],
+      ["/bills", page.getByRole("region", { name: "Next 30 days" }).getByText("Spotify").first()],
       ["/envelope-transfer", page.getByRole("button", { name: "Got Paid" })],
       ["/networth", page.getByRole("main").getByText("Car Loan").first()],
       ["/portfolio", page.getByRole("main").getByText("XEQT").first()],

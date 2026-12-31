@@ -18,6 +18,7 @@ const LAYOUTS = ["covers", "beside", "beside-cards"];
 const PAGES = {
   dashboard: { title: "the Dashboard", section: "Dashboard" },
   transactions: { title: "Transactions", section: "Transactions" },
+  calendar: { title: "the bill Calendar", section: "Calendar" },
   envelope_transfer: { title: "Envelope Transfer", section: "Envelope Transfer" },
   net_worth: { title: "Net Worth", section: "Net Worth" },
   portfolio: { title: "the Portfolio's holdings", section: "Portfolio" },

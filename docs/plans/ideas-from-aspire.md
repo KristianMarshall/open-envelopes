@@ -30,7 +30,7 @@ An envelope has a budget and how often it comes up, so a yearly bill is already 
 - **Other currencies** (free): amounts always show `$` in the US style. Aspire handles about 100 currencies, with their date and number formats. The Portfolio is in CAD, so it would need its own look.
 - **Find duplicates** (paid): the CSV import looks for them in the file it is adding. Nothing looks through what is already there, such as a purchase typed twice.
 - **Split a purchase several ways** (paid): Split halves the amount into two rows, and isn't on a phone. One form could take several envelopes and show what is left to place.
-- **Bill calendar** (paid): the month's bills by day, paid and still due. It would build on suggested transactions, below.
+- **Bill calendar** (paid): the month's bills by day, paid and still due. **Built** ([how it works](../code/bill-calendar.md)).
 
 ## Already on the board
 

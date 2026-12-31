@@ -24,6 +24,7 @@ const tint = (colour, strength) => ({
 const monthSx = ({ palette }) => ({
   // Only the month view is used, and it has no side panel to open
   "& .MuiEventCalendar-headerToolbarStart button": { display: "none" },
+  "& .MuiEventCalendar-mainPanel": { gap: 0 },
   // MUI hides the month's name on a phone
   "& .MuiEventCalendar-headerToolbarLabel": {
     display: "block !important",

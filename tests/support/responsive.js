@@ -34,6 +34,14 @@ const PAGES = [
     ready: (page) => expect(firstDataRow(page)).toContainText(/Dec 19/),
   },
   {
+    name: "calendar",
+    path: "/bills",
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "Next 30 days" })).toBeVisible();
+      await expect(page.getByRole("grid").getByText(/1,200/)).toBeVisible();
+    },
+  },
+  {
     name: "envelope-transfer",
     path: "/envelope-transfer",
     // "Thu, Dec 01, 2022" in the grid, "Dec 1" on a card (list view)
