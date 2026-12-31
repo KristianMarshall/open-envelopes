@@ -1,6 +1,6 @@
 # Checking an account against your bank
 
-**Status: agreed (Kristian, 2026-12-31), being built.** How it works is in [account-check.md](../code/account-check.md).
+**Status: shipped** in v2.57.49 (agreed with Kristian, 2026-12-31). How it works is in [account-check.md](../code/account-check.md).
 
 ## Why
 

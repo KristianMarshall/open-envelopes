@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.48). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.57.49). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -16,7 +16,6 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 ## In progress
 
-- **Checking an account against your bank** (Kristian, 2026-12-31): the Accounts panel says when each account was last checked, and a tap compares its balance with the bank's and helps with a difference. [plan](plans/account-check.md)
 - **The app's website** (its own private repository): phase 1, the public pages, is live at openenvelopes.ca, with a guide that follows `release` (Kristian, 2026-12-29): copy it again after a release that changes `docs/user/`. Privacy and Terms are marked drafts; before anything is sold they need a refund and cancellation policy and Kristian's review. Next are the later phases: a news list and accounts, the supporter licence, voting, hosted sign-up. [plan](plans/website.md)
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 - **The app in the stores**: a small Expo app (`store-app/`, its own MIT licence) that opens a household's own address in a web view and signs in through the phone's browser. Kristian tried the Android app 0.2.0 on the Fold (22 Dec 2026) and it works; its site half is on prod. **Next:** what the store review needs (demo mode, the assistant's permission and report button, hiding prices, the web page for account deletion); not now, while the beta is friends and family invited by hand (Kristian, 2026-12-28). [plan](plans/app-stores.md), [guide](code/store-app.md)
@@ -60,6 +59,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.57.49 | Checking an account against your bank: the Accounts panel says when each account was last checked, and a tap compares its balance with the bank's and helps with a difference (a pending transaction that has gone through, or a correction). A CSV import that ends on the bank's balance counts as a check; the assistant can do one, and the tours and the sample budget have it | [account check](features/account-check.md) |
 | 2.57.48 | On a hosted household the update notice says the update is installed for them, instead of the commands and link for self-hosted installs | [self-hosting](code/self-hosting.md) |
 | 2.57.47 | The assistant asks on a card when it needs a choice: a few answers to tap, the one it recommends marked, or several to tick; typing an answer still works | [assistant](code/assistant.md) |
 | 2.57.46 | The limits people run into on the hosted households (a PDF for the assistant, a file that is too big, too many transactions at once) are counted on the admin page, apart from the errors: which limit and how often, never the file or its name | [usage](code/usage.md) |
