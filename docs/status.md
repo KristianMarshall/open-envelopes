@@ -1,28 +1,28 @@
 # Status
 
-Last updated 2026-12-31 (v2.57.43). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.57.44). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
-## Open branches and pull requests (26 Dec 2026)
+## Open branches and pull requests (30 Dec 2026)
 
 For picking the work up in any session. Check a row against GitHub before relying on it, and update or remove it when its branch merges. `master` is prod: nothing here goes there unless Kristian asks.
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Hosting households at home | `release` (2.57.28) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Registering from an invitation in a fresh test household, `kristian-test`, then restoring its backup from the copy elsewhere; only then the first family ([notes](ops/hosting-households.md)) |
+| Hosting households at home | `release` (2.57.43) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 
-`master` (prod) and `release` are both at 2.57.43 since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12` and `release-2.57.13` mark the versions before, for going back.
+`master` (prod) and `release` are both at 2.57.43 since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12`, `release-2.57.13` and `release-2.57.41` mark the versions before, for going back.
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
 
 ## In progress
 
-- **The app's website** (its own private repository): phase 1, the public pages, is live at openenvelopes.ca, with the guide of 2.57.5 (and 2.57.11's 30-day sign-in) and pictures of 2.57.23. Privacy and Terms are marked drafts; before anything is sold they need a refund and cancellation policy and Kristian's review. Next are the later phases: a news list and accounts, the supporter licence, voting, hosted sign-up. [plan](plans/website.md)
+- **The app's website** (its own private repository): phase 1, the public pages, is live at openenvelopes.ca, with a guide that follows `release` (Kristian, 2026-12-29): copy it again after a release that changes `docs/user/`. Privacy and Terms are marked drafts; before anything is sold they need a refund and cancellation policy and Kristian's review. Next are the later phases: a news list and accounts, the supporter licence, voting, hosted sign-up. [plan](plans/website.md)
 - **Self-hosting: see a rollback on a real install.** Backups, restore, Update now, the nightly updater, health checks, Tailscale Funnel and the Docker-only install are tested on a real install; a broken release rolling back has only been seen with stand-in images. Once it has been seen (or decided it needn't be), move [the plan](plans/backups-and-auto-updates.md) to `features/`.
 - **The app in the stores**: a small Expo app (`store-app/`, its own MIT licence) that opens a household's own address in a web view and signs in through the phone's browser. Kristian tried the Android app 0.2.0 on the Fold (22 Dec 2026) and it works; its site half is on prod. **Next:** what the store review needs (demo mode, the assistant's permission and report button, hiding prices, the web page for account deletion); not now, while the beta is friends and family invited by hand (Kristian, 2026-12-28). [plan](plans/app-stores.md), [guide](code/store-app.md)
 
 ## Next (agreed or obvious, not started)
 
-- **A friends-and-family beta at home**: family is free until at least 2027-03-31, with no checkout, and gets the assistant on Kristian's key. Set up on 2026-12-27, and the first household signed up that day. Left: a restore from the copy elsewhere ([hosting households](ops/hosting-households.md)). [monetization](plans/monetization.md) ("Phase 3")
+- **A friends-and-family beta at home**: family is free until at least 2027-03-31, with no checkout, and gets the assistant on Kristian's key. Set up on 2026-12-27, and the first household signed up that day; three people are testing (2026-12-30). Left: a restore from the copy elsewhere ([hosting households](ops/hosting-households.md)). [monetization](plans/monetization.md) ("Phase 3")
 - **Hosted households: automatic updates, and a rollback command** (Kristian, 2026-12-27; right after the beta starts). Now each release needs a tap on the admin page's **Update all**, which backs each up first. Wanted: a push to `release` updates the households by itself, since versions are tested on `dev` first. Each household is backed up first, the test household goes first and then the others one at a time, and it stops at the first that fails and sends an email. With it a `rollback` command, for one household or all, that puts back the version before. Older code may not work with a database the update has migrated, so the command says when the backup from before the update has to go back too (what was entered since is lost) and asks first. To decide in the plan: what runs it, since the settings file controls all of Portainer and this repository is public. Now by hand: [updating](ops/hosting-households.md), [going back](ops/when-something-breaks.md).
 - **Hosted households: an admin page** (Kristian, 2026-12-27; go on 2026-12-28): a page on the home server for the phone and laptop at home. Live since 2026-12-28: every household's state, version and newest backup, **Back up now**, **Update** and **Update all** (used for 2.57.19), an **Update** for the page itself, and **Invite a household**, not yet tried with a real one. Left: restore and reset links, after a restore from the copy elsewhere is tried by hand. [plan](plans/households-admin.md)
 - **The launch to self-hosters** ([marketing](plans/marketing.md)): first the family beta, then a tagged release, then one community at a time. The self-hosted images are published from `release` since 2.57.43 (Kristian, 2026-12-28), so a push there reaches the installs that update themselves that night; a push to `master` no longer does.
