@@ -511,6 +511,10 @@ test("spending goes from the groups to an envelope's transactions", { tag: "@spe
   // Housing and Everyday; nothing was spent from Savings Goals
   await expect(page.locator(".MuiPieChart-arc")).toHaveCount(2);
   await expect(page.getByRole("main").getByText("Dec", { exact: true })).toBeVisible();
+  // The months are split by the same groups
+  const legend = page.locator(".MuiChartsLegend-root");
+  await expect(legend).toContainText("Housing");
+  await expect(legend).toContainText("Everyday");
   const line = (name) => page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}`) });
   await expect(line("Housing")).toContainText("$1,280.00");
   await expect(line("Housing")).toContainText("79%");

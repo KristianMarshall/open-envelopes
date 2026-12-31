@@ -276,7 +276,7 @@ export function accountActivity(db, endDate, filterCategories = []) {
     .sort((a, b) => b.date.localeCompare(a.date) || a.accountID - b.accountID);
 }
 
-/** GET reports/spending: each envelope's total for each of 12 months */
+/** GET reports/spending: each envelope's total by vendor for each of 12 months */
 export function spending(db, endDate) {
   const last = DateTime.fromISO(endDate).startOf("month");
   const firstMonth = last.minus({ months: 11 }).toFormat("yyyy-MM");
@@ -288,14 +288,18 @@ export function spending(db, endDate) {
     const date = month(row.transactionDate);
     if (row.categoryID === ACCOUNT_TRANSFER || openedOrClosed.has(row.transactionID)) continue;
     if (date < firstMonth || date > last.toFormat("yyyy-MM")) continue;
-    const key = `${row.categoryID} ${date}`;
-    const sum = sums.get(key) ?? { categoryID: row.categoryID, date, amount: 0 };
+    const { categoryID, vendorID } = row;
+    const key = `${categoryID} ${vendorID} ${date}`;
+    const sum = sums.get(key) ?? { categoryID, vendorID, date, amount: 0 };
     sum.amount += toCents(row.transactionAmt);
     sums.set(key, sum);
   }
   return [...sums.values()]
     .map((sum) => ({ ...sum, amount: sum.amount / 100 }))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.categoryID - b.categoryID);
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.categoryID - b.categoryID || a.vendorID - b.vendorID,
+    );
 }
 
 /**

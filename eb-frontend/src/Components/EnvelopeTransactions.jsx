@@ -10,12 +10,14 @@ const FIRST_SHOWN = 50;
 
 /**
  * An envelope's transactions in the month `endDate` is in, or in the last few
- * `months` up to it, newest first. `when` is that time in words, for an empty
+ * `months` up to it, newest first; only those of `vendorID` if it is given (0:
+ * those without a vendor). `when` is that time in words, for an empty
  * list. The list is read again when `envelope` is another object (new data
  * from the page's loader: a save, undo).
  */
 export default function EnvelopeTransactions({
   envelope,
+  vendorID,
   endDate,
   months = 1,
   when,
@@ -39,9 +41,11 @@ export default function EnvelopeTransactions({
           vendors.map((vendor) => [vendor.vendorID, vendor.vendorName]),
         );
         setTransactions(
-          transactionsOfMonth(all, envelope.categoryID, endDate, months).map(
-            (one) => ({ ...one, vendorName: names.get(one.vendorID) }),
-          ),
+          transactionsOfMonth(all, envelope.categoryID, endDate, months)
+            .filter(
+              (one) => vendorID === undefined || (one.vendorID ?? 0) === vendorID,
+            )
+            .map((one) => ({ ...one, vendorName: names.get(one.vendorID) })),
         );
         setFailure(null);
       })
@@ -49,7 +53,7 @@ export default function EnvelopeTransactions({
     return () => {
       isCurrent = false;
     };
-  }, [envelope, endDate, months]);
+  }, [envelope, vendorID, endDate, months]);
 
   if (failure) return <Alert severity="error">{failure}</Alert>;
   if (transactions === null) return <Skeleton height={56} />;

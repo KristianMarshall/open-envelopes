@@ -1,8 +1,9 @@
 // The Spending page: what came in, what was spent and what was kept over a
 // time range that ends with the chosen month, where it went (by group, then a
-// group's envelopes, then an envelope's transactions) and the 12 months up to
-// it side by side. All of it is in the address (`?endDate=`, `?range=`,
-// `?group=`, `?envelope=`), so the back button goes up a step. The loader's
+// group's envelopes, an envelope's vendors and a vendor's transactions) and the
+// 12 months up to it side by side. All of it is in the address (`?endDate=`,
+// `?range=`, `?group=`, `?envelope=`, `?vendor=`, 0 for the transactions
+// without one), so the back button goes up a step. The loader's
 // 12 months hold every range, so only another month fetches anything.
 import {
   Alert,
@@ -31,6 +32,7 @@ import { OTHER_COLOUR, SPENDING_COLOURS } from "./spendingColours";
 import {
   DEFAULT_RANGE,
   RANGES,
+  monthlySeries,
   monthsInRange,
   rangeInWords,
   spendingLines,
@@ -48,13 +50,24 @@ export default function Spending() {
   const months = monthsInRange(range, endDate);
   const when = rangeInWords(months, endDate);
 
-  // A group or envelope that isn't in these 12 months shows the step above it
+  // A group, envelope or vendor that isn't in these 12 months shows the step above it
   const group = report.groups.find(
     ({ catGroupID }) => catGroupID === Number(searchParams.get("group")),
   );
   const envelope = group?.envelopes.find(
     ({ categoryID }) => categoryID === Number(searchParams.get("envelope")),
   );
+  const vendor =
+    searchParams.has("vendor") &&
+    envelope?.vendors.find(
+      ({ vendorID }) => vendorID === Number(searchParams.get("vendor")),
+    );
+  const selected = vendor || envelope || group;
+  // What the selection is split into. A vendor isn't, nor an envelope with only
+  // one: those show their transactions.
+  const parts = envelope
+    ? !vendor && envelope.vendors.length > 1 && envelope.vendors
+    : (group?.envelopes ?? report.groups);
 
   /** This page's address with other parameters; undefined takes one out */
   const addressWith = (changes) => {
@@ -64,15 +77,20 @@ export default function Spending() {
       else params.set(key, value);
     return `?${params}`;
   };
-  const addressOf = (item) =>
-    item.categoryID === undefined
-      ? addressWith({ group: item.catGroupID, envelope: undefined })
-      : addressWith({ envelope: item.categoryID });
+  const addressOf = (item) => {
+    if (item.vendorID !== undefined) return addressWith({ vendor: item.vendorID });
+    if (item.categoryID !== undefined)
+      return addressWith({ envelope: item.categoryID, vendor: undefined });
+    return addressWith({
+      group: item.catGroupID,
+      envelope: undefined,
+      vendor: undefined,
+    });
+  };
 
   const colours = SPENDING_COLOURS[theme.palette.mode];
   // As spendingLines gives them
   const colourOf = (item, items) => colours[items.indexOf(item)] ?? OTHER_COLOUR;
-  const selected = envelope ?? group;
 
   return (
     <Stack sx={{ gap: 2, maxWidth: 1500, width: "100%", minWidth: 0 }}>
@@ -121,45 +139,58 @@ export default function Spending() {
           <Section title="Where it went">
             <Breadcrumbs aria-label="Shown" sx={{ mb: 1 }}>
               <Step
-                to={group && addressWith({ group: undefined, envelope: undefined })}
+                to={
+                  group &&
+                  addressWith({
+                    group: undefined,
+                    envelope: undefined,
+                    vendor: undefined,
+                  })
+                }
               >
                 All envelopes
               </Step>
               {group && (
-                <Step to={envelope && addressWith({ envelope: undefined })}>
-                  {group.name}
-                </Step>
+                <Step to={envelope && addressOf(group)}>{group.name}</Step>
               )}
-              {envelope && <Step>{envelope.name}</Step>}
+              {envelope && (
+                <Step to={vendor && addressOf(envelope)}>{envelope.name}</Step>
+              )}
+              {vendor && <Step>{vendor.name}</Step>}
             </Breadcrumbs>
-            {envelope ? (
+            {parts ? (
+              <WhereItWent
+                lines={spendingLines(parts, months, colours, OTHER_COLOUR)}
+                when={when}
+                addressOf={addressOf}
+              />
+            ) : (
               <EnvelopeTransactions
                 envelope={envelope}
+                vendorID={vendor?.vendorID}
                 endDate={endDate}
                 months={months}
                 when={when}
               />
-            ) : (
-              <WhereItWent
-                lines={spendingLines(
-                  group?.envelopes ?? report.groups,
-                  months,
-                  colours,
-                  OTHER_COLOUR,
-                )}
-                when={when}
-                addressOf={addressOf}
-              />
             )}
           </Section>
-          <Section title={selected ? `${selected.name} by month` : "Month by month"}>
+          <Section title={selected ? `${selected.name} by month` : "Spent by month"}>
             <MonthlyChart
-              report={report}
-              selected={selected}
-              colour={
-                envelope
-                  ? colourOf(envelope, group.envelopes)
-                  : group && colourOf(group, report.groups)
+              months={report.months}
+              budget={selected?.budget}
+              series={
+                parts
+                  ? monthlySeries(parts, colours, OTHER_COLOUR)
+                  : [
+                      {
+                        label: "Spent",
+                        data: selected.spent,
+                        color: colourOf(
+                          selected,
+                          vendor ? envelope.vendors : group.envelopes,
+                        ),
+                      },
+                    ]
               }
             />
           </Section>

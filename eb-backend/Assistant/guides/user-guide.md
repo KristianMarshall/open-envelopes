@@ -567,11 +567,14 @@ from it: that month alone, 3 months, the year so far, or 12 months.
 
 - **At the top:** what came in, what you spent, and what you kept.
 - **Where it went:** each group's part of what you spent, and how that compares
-  with its budget for the same time. Choose a group to see its envelopes, then
-  an envelope to see its transactions. The names above the chart (or your
-  browser's Back) take you up again.
-- **Month by month:** 12 months side by side. With a group or an envelope open,
-  the dashed line is its monthly budget as it is today.
+  with its budget for the same time. Choose a group to see its envelopes, an
+  envelope to see which vendors the money went to, then a vendor to see its
+  transactions. The names above the chart (or your browser's Back) take you up
+  again.
+- **Spent by month:** 12 months side by side, each split by group in the same
+  colours, so you can see what made a month expensive. With a group open it's
+  split by envelope, and with an envelope open by vendor. The dashed line is the
+  monthly budget as it is today.
 
 A refund makes the spending smaller. Moving money between accounts or between
 envelopes isn't spending, so putting money away in a savings envelope counts as
@@ -580,7 +583,8 @@ kept until you spend it.
 ## Account Reports
 
 Money in and out of each account per month, and each account's balance over
-time. Exclude envelopes (Account Transfer, say) to see real spending only.
+time. Exclude envelopes (Account Transfer, say) to see real spending only. For
+what you spent it on, see Spending.
 
 ![Account Reports](images/account-reports.png)
 

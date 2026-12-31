@@ -53,6 +53,21 @@ test.describe("sample budget", { tag: "@sample-budget" }, () => {
     await expect(sidebarItem(page, "Portfolio")).toBeVisible();
   });
 
+  test("spending opens an envelope's vendors, then a vendor's transactions", { tag: "@spending" }, async ({ page }) => {
+    await page.goto("/reports/spending?range=12M");
+    const line = (name) => page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}`) });
+    await line("Everyday").click();
+    await line("Groceries").click();
+    await expect(page.locator(".MuiChartsLegend-root")).toContainText("Costco");
+    await line("Costco").click();
+    await expect(page.getByRole("heading", { name: "Costco by month" })).toBeVisible();
+    const transactions = page.getByRole("list", { name: "Transactions" }).getByRole("listitem");
+    await expect(transactions.first()).toBeVisible();
+    await expect(transactions.filter({ hasNotText: "Costco" })).toHaveCount(0);
+    await page.goBack();
+    await expect(line("Metro")).toBeVisible();
+  });
+
   test("Settings lists only the budget's own sections", async ({ page }) => {
     await page.goto("/settings");
     const main = page.getByRole("main");
