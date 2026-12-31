@@ -14,7 +14,7 @@ Open Envelopes: Budget
 **Short description** (80 at most)
 
 ```
-Give every dollar an envelope before you spend it. A budget for your household.
+Spend without the guilt: an envelope budget that always shows what's left.
 ```
 
 **Full description** (4,000 at most)
@@ -63,7 +63,7 @@ Questions or ideas: hello@openenvelopes.ca
 | File | Where it goes | Alt text |
 | --- | --- | --- |
 | `icon.png` | App icon (512 × 512) | |
-| `feature-graphic.png` | Feature graphic (1024 × 500) | An open envelope with a banknote in it, and the words Every dollar in its envelope |
+| `feature-graphic.png` | Feature graphic (1024 × 500) | An open envelope with a banknote in it, and the words Spend without the guilt |
 | `1-dashboard.png` | Phone screenshots | The dashboard, with what is left in each envelope this month |
 | `2-transactions.png` | Phone screenshots | The list of transactions, with four still pending |
 | `3-got-paid.png` | Phone screenshots | A paycheque shared out over the envelopes |
