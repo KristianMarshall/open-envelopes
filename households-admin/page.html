@@ -116,6 +116,8 @@
       .day { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
       .day:hover { background: var(--line); }
       .day div { width: calc(100% - 2px); max-width: 24px; border-radius: 4px 4px 0 0; background: var(--green); }
+      .errors { display: grid; gap: 12px; padding: 8px 0; }
+      .place { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; }
       .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--quiet); }
       .pages { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 14px; }
       .bar { display: flex; align-items: center; gap: 8px; }
@@ -212,7 +214,7 @@
 
       let data; // the last answer of /api/households: { households, own, release, job }; none while signed out
       let usage = {}; // the last answer of /api/usage: by household, and none for one that doesn't count yet
-      const opened = new Set(); // the households whose activity is open
+      const opened = new Set(); // which households' activity, errors and limits are open: "smith Activity"
       let logOpen = false; // whether a job's whole log shows, or only its latest line
       let following = false; // whether this page is asking how a job goes
 
@@ -378,13 +380,56 @@
         return list;
       }
 
-      function activity(name, { days, pages }) {
+      /** A part of a household's row that opens, and stays open when the row is drawn again */
+      function section(name, part, title, content) {
         const details = document.createElement("details");
         details.className = "usage";
-        details.open = opened.has(name);
-        details.addEventListener("toggle", () => (details.open ? opened.add(name) : opened.delete(name)));
-        details.append(make("summary", "", "Activity"), make("div", "charts", daysChart(days), pagesChart(pages)));
+        const key = `${name} ${part}`;
+        details.open = opened.has(key);
+        details.addEventListener("toggle", () => (details.open ? opened.add(key) : opened.delete(key)));
+        details.append(make("summary", "", title), content);
         return details;
+      }
+
+      const activity = (name, { days, pages }) =>
+        section(name, "Activity", "Activity", make("div", "charts", daysChart(days), pagesChart(pages)));
+
+      const BROKEN = {
+        page: (page) => `${page}: the page crashed`,
+        server: (request) => `${request}: the server failed`,
+        assistant: () => "The assistant's reply failed",
+      };
+
+      /** What broke in the last 30 days, the newest first. An error's own text is never kept, so it isn't here. */
+      function errorSection(name, errors) {
+        if (!errors.length) return make("p", "small quiet", "No errors in 30 days");
+        const thisWeek = errors.reduce((sum, each) => sum + each.thisWeek, 0);
+        const list = errors.map(({ kind, on, type, place, version, times, last }) =>
+          make(
+            "div",
+            "",
+            make("p", "", BROKEN[kind](on)),
+            make("p", "small quiet", [type, count(times, "time", "times"), `last ${ago(last * 1000)}`, version && `in ${version}`].filter(Boolean).join(", ")),
+            place && make("p", "place quiet", place),
+          ),
+        );
+        const title = thisWeek ? count(thisWeek, "error this week", "errors this week") : "No errors this week, some before";
+        return section(name, "Errors", title, make("div", "errors", ...list));
+      }
+
+      /** The app's limits they ran into in the last 30 days, the most often first */
+      function limitSection(name, limits) {
+        const thisWeek = limits.reduce((sum, each) => sum + each.thisWeek, 0);
+        const list = limits.map(({ reached, times, last }) =>
+          make(
+            "div",
+            "",
+            make("p", "", reached),
+            make("p", "small quiet", `${count(times, "time", "times")}, last ${ago(last * 1000)}`),
+          ),
+        );
+        const title = thisWeek ? `Ran into a limit ${count(thisWeek, "time", "times")} this week` : "Ran into no limit this week, some before";
+        return section(name, "Limits", title, make("div", "errors", ...list));
       }
 
       const dollars = (amount) =>
@@ -455,6 +500,8 @@
           ...problems.map((problem) => make("p", "small error", problem)),
           data.job?.household === name && jobText(data.job),
           used?.days.length > 0 && activity(name, used),
+          used?.errors && errorSection(name, used.errors),
+          used?.limits?.length > 0 && limitSection(name, used.limits),
         );
       }
 

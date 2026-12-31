@@ -24,6 +24,7 @@ import { usePrivacyMode } from "../../../Privacy/privacyMode";
 import { importTransactions } from "../../../Undo/resources/transaction";
 import { fetchWrapper } from "../../../utils/api";
 import { parseAmount } from "../../../utils/amount";
+import { countLimit } from "../../../utils/countLimit";
 import AccountScreen from "./AccountScreen";
 import CheckScreen from "./CheckScreen";
 import ColumnsScreen from "./ColumnsScreen";
@@ -107,7 +108,11 @@ export default function ImportDialog({ file, onImported, onClose }) {
     let current = true;
     openFile(file, openAccounts).then(
       (result) => current && setOpened(result),
-      (error) => current && setFailure(error.message),
+      (error) => {
+        if (!current) return;
+        setFailure(error.message);
+        if (error.limit) countLimit(error.limit);
+      },
     );
     return () => {
       current = false;

@@ -267,6 +267,28 @@ CREATE TABLE assistantUsage
 	PRIMARY KEY (usageMonth, model)
 );
 
+CREATE TABLE appError
+(
+	errorDate		DATE			NOT NULL,
+	kind			VARCHAR(10)		NOT NULL,
+	page			VARCHAR(60)		NOT NULL,
+	type			VARCHAR(60)		NOT NULL,
+	place			VARCHAR(300)	NOT NULL,
+	version			VARCHAR(20)		NOT NULL,
+	times			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastErrorAt		DATETIME		NOT NULL,
+	PRIMARY KEY (errorDate, kind, page, type, place, version)
+);
+
+CREATE TABLE limitHit
+(
+	hitDate			DATE			NOT NULL,
+	reached			VARCHAR(60)		NOT NULL,
+	times			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastHitAt		DATETIME		NOT NULL,
+	PRIMARY KEY (hitDate, reached)
+);
+
 CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,

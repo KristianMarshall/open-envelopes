@@ -836,11 +836,14 @@ test.describe("when a page's code fails to load", { tag: "@layout" }, () => {
   for (const from of ["a link", "its address"])
     test(`the error page shows, opened from ${from}`, async ({ page }) => {
       await page.route("**/src/Pages/Portfolio/index.js*", (route) => route.abort());
+      // The usage analytics count it, by the page and the error's type
+      const crash = page.waitForRequest("**/api/usage/crash");
       if (from === "a link") {
         await page.goto("/reports/account");
         await page.getByRole("link", { name: "Portfolio" }).click();
       } else await page.goto("/portfolio");
       await expect(page.getByRole("heading", { name: "Oops!" })).toBeVisible();
+      expect((await crash).postDataJSON()).toMatchObject({ page: "Portfolio", type: "TypeError" });
     });
 });
 

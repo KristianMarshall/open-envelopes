@@ -53,6 +53,8 @@ import {
   gridRowSelectionCountSelector,
 } from "#mui-x/dataGrid";
 import { setPasteRejectionReporter } from "../utils/pasteRejections";
+import { countLimit } from "../utils/countLimit";
+import { LIMITS } from "../utils/limits";
 
 const plural = (count, one, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
@@ -119,6 +121,7 @@ export function useGridBulkEdit(apiRef, history, options) {
         );
       }
       if (pageLimit) {
+        countLimit(LIMITS.pasteTooLong);
         parts.push(
           `Only ${pageLimit.fit} of ${plural(pageLimit.pasted, "pasted row")} fit on this page; the rest were skipped.`,
         );

@@ -43,6 +43,7 @@ const {
   assistantAttachmentTable,
   settings,
 } = require("../db/queries");
+const { reportError } = require("../Services/errorReports.service");
 const { summarizeConversation } = require("../Assistant/summary");
 const { historyForModel, newestMessages } = require("../Assistant/modelHistory");
 const { checkPage, withPageLine } = require("../Assistant/pageContext");
@@ -141,11 +142,12 @@ const usageMetadata = (modelID, usage, lastMessage) => {
 // dropped, ...) shows its own message in the panel instead of the AI SDK's
 // default "An error occurred.", and is logged here
 const CHAT_ERROR_PREFIX = "The assistant failed: ";
-const chatErrorText = (error) => {
+const chatErrorText = (req) => (error) => {
   const message = error instanceof Error ? error.message : String(error);
   // The AI SDK hands this text back once more when the reply ends
   if (message.startsWith(CHAT_ERROR_PREFIX)) return message;
   console.error("Assistant chat failed:", error);
+  reportError("assistant", "Assistant", error, req);
   return `${CHAT_ERROR_PREFIX}${message}`.slice(0, 500);
 };
 
@@ -193,12 +195,11 @@ router.post(
       ? webSearchTool(model)
       : undefined;
     const aiTools = {
-      ...toAiSdkTools(tools, {
-        sourceID: sseSourceID(req),
-        today: date,
-        userID,
-        conversationID,
-      }),
+      ...toAiSdkTools(
+        tools,
+        { sourceID: sseSourceID(req), today: date, userID, conversationID },
+        (error, name) => reportError("server", `Assistant: ${name}`, error, req),
+      ),
       ...(search ? { [WEB_SEARCH]: search } : {}),
     };
     // Stop the model call when the browser goes away (stop button, closed tab)
@@ -263,7 +264,7 @@ router.post(
         // Without it a new reply has the ID "" in the saved conversation,
         // and the panel drops a message with no ID when it is reopened
         generateMessageId: generateId,
-        onError: chatErrorText,
+        onError: chatErrorText(req),
         // Tool errors keep their own text: the model reads it again next time
         redactToolErrors: false,
         // The finished reply saves the conversation (a stopped one too); a

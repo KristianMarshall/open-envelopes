@@ -8,9 +8,9 @@ For picking the work up in any session. Check a row against GitHub before relyin
 
 | What | Where | Stands | Next |
 | --- | --- | --- | --- |
-| Hosting households at home | `release` (2.57.43) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
+| Hosting households at home | `release` (2.57.46) and `scripts/households.mjs`, on `dev` since 2.53.2 | `release` is what the hosted households run, with a MariaDB of their own, apart from prod. A push to it redeploys nothing by itself; `dev` is merged into it when Kristian says so. Adding a household is one command that ends in a ready-to-send email. The one-time setup is done, and `invite`, `update` and the down alert worked on the real server on 2026-12-27 | Restoring a household's backup from the copy elsewhere, not yet noted as tried ([notes](ops/hosting-households.md)) |
 
-`master` (prod) and `release` are both at 2.57.43 since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12`, `release-2.57.13` and `release-2.57.41` mark the versions before, for going back.
+`master` (prod) is at 2.57.43 and `release` at 2.57.46, both since 2026-12-31; `prod-2.56.0`, `prod-2.40.3`, `release-2.57.5`, `release-2.57.12`, `release-2.57.13` and `release-2.57.41` mark the versions before, for going back.
 
 Each push to `dev` needs its own version, so whichever branch merges second takes the next free number and resolves this file and `eb-frontend/package.json`.
 
@@ -60,6 +60,8 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | 2.57.47 | The assistant asks on a card when it needs a choice: a few answers to tap, the one it recommends marked, or several to tick; typing an answer still works | [assistant](code/assistant.md) |
+| 2.57.46 | The limits people run into on the hosted households (a PDF for the assistant, a file that is too big, too many transactions at once) are counted on the admin page, apart from the errors: which limit and how often, never the file or its name | [usage](code/usage.md) |
+| 2.57.45 | Error reports on the hosted households: the admin page shows each one's page crashes, server errors and failed assistant replies, with where in the code and the version, never the error's text. Kept in the household's own database for 90 days; self-hosted installs and prod record nothing. Page visits are now also deleted after 90 days in a household nobody opens | [usage](code/usage.md) |
 | 2.57.43 | The images for self-hosted installs are published from `release`, which the hosted households run, instead of `master` | [prebuilt-images](features/prebuilt-images.md) |
 | 2.57.41 | The site of a budget on the server (prod, dev and every household) comes back by itself after the server restarts; only its backend and backups did | [when something breaks](ops/when-something-breaks.md) |
 | 2.57.40 | Coming back to the installed app no longer flashes "Can't reach the server": time in the background doesn't count towards the notice, and the live updates reconnect at once | [self-hosting](code/self-hosting.md) |

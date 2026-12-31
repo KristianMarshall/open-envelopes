@@ -1,4 +1,5 @@
 const ApiError = require("../utils/ApiError");
+const { reportError } = require("../Services/errorReports.service");
 
 function asyncHandler(fn) {
   return function (req, res, next) {
@@ -27,7 +28,7 @@ const databaseErrors = {
  */
 const databaseErrorMessage = (err) => databaseErrors[err?.code];
 
-function errorHandler(err, _req, res, _next) {
+function errorHandler(err, req, res, _next) {
   console.error(err);
 
   if (databaseErrorMessage(err)) {
@@ -37,6 +38,7 @@ function errorHandler(err, _req, res, _next) {
 
   // Express 5 throws on anything that isn't a valid integer status code
   const status = Number.isInteger(err?.status) ? err.status : 500;
+  if (status >= 500) reportError("server", `${req.method} ${req.route?.path ?? ""}`.trim(), err, req);
   // Only our own messages and client errors (e.g. malformed JSON) go to the
   // browser; anything else could be a driver message with SQL in it
   const message =

@@ -1650,14 +1650,16 @@ test.describe("bulk editing with the fill handle and paste", { tag: "@transactio
       await expect(undoButton(page)).toBeDisabled();
     });
 
-    test("pasted rows that don't fit on the page are reported", async ({ page }) => {
+    test("pasted rows that don't fit on the page are reported", { tag: "@limits" }, async ({ page }) => {
       await page.setViewportSize({ width: 1400, height: 700 });
       await openTransactions(page, 34);
       const before = await storedJson(page);
       const ids = await rowIds(page);
       const lines = Array.from({ length: ids.length + 5 }, (_, i) => `line ${i}`);
       await cell(page, ids[0], "transactionMemo").click();
-      await paste(page, lines.join("\n"));
+      expect(await countedLimit(page, () => paste(page, lines.join("\n")))).toEqual({
+        limit: "Pasting: more rows than fit on the page",
+      });
       await expect(alertOf(page)).toContainText(
         `Only ${ids.length} of ${lines.length} pasted rows fit on this page; the rest were skipped.`,
       );
@@ -8914,6 +8916,36 @@ test("a CSV file attached in the chat reaches the model", { tag: "@assistant" },
   const found = conversations.find((one) => one.title === "what is in this statement");
   const response = await page.request.delete(`/api/assistant/conversations/${found.id}`);
   expect(response.ok()).toBe(true);
+});
+
+// The app's limits (docs/code/usage.md, "Limits"): only which one, never the file
+const countedLimit = async (page, action) => {
+  const request = page.waitForRequest("**/api/usage/limit");
+  await action();
+  return (await request).postDataJSON();
+};
+
+test("files the assistant can't take are refused, and counted by their kind only", { tag: ["@assistant", "@limits"] }, async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Assistant" });
+  const upload = (files) => () =>
+    panel.getByLabel("Upload file").setInputFiles(files.map((file) => ({ buffer: Buffer.from("x"), ...file })));
+  await page.goto("/settings/vendors");
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await panel.getByRole("button", { name: "New chat" }).click();
+
+  const pdf = { name: "Rent 2022.pdf", mimeType: "application/pdf" };
+  expect(await countedLimit(page, upload([pdf]))).toEqual({ limit: "Assistant: a PDF" });
+  await expect(panel.getByRole("alert")).toContainText("Attach CSV files");
+  const five = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.csv`, mimeType: "text/csv" }));
+  expect(await countedLimit(page, upload(five))).toEqual({ limit: "Assistant: too many files" });
+});
+
+test("a file without transactions is counted as a limit", { tag: ["@transactions", "@limits"] }, async ({ page }) => {
+  await page.goto("/transactions");
+  const pick = () =>
+    page.getByLabel("CSV file to import").setInputFiles({ name: "notes.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\nc,d") });
+  expect(await countedLimit(page, pick)).toEqual({ limit: "Import: a file without transactions it can read" });
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("No transactions were found");
 });
 
 // Tables and charts remember their layout in this browser's localStorage.
