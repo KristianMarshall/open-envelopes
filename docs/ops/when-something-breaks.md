@@ -10,8 +10,8 @@ computer keeps a copy too, if they set a passphrase in Settings > Backups.
 
 | What you see | Look at |
 | --- | --- |
-| Nothing at home answers, your own budget included | Power, internet, then [SWAG](#swag-is-down) |
-| Every household is down, but your own budget works | [The households' MariaDB](#the-households-mariadb-is-down) |
+| Nothing at home answers, prod and the website included | Power, internet, then [SWAG](#swag-is-down) |
+| Every household is down, but prod works | [The households' MariaDB](#the-households-mariadb-is-down) |
 | One household is down | [That household](#one-household-is-down) |
 | It started right after an update | [An update went wrong](#an-update-went-wrong) |
 | The alert is about a backup | [A backup is missing](#a-backup-is-missing) |
@@ -98,7 +98,7 @@ that is down. It looks for a missed backup every hour by itself.
 ## A lost passkey
 
 - **Someone else in the household can sign in:** they make a **Reset link** in
-  Settings > Users.
+  Settings > Users and passkeys.
 - **They just restored a backup at a new address:** the tab they restored in
   offers it for an hour: **I'm at a new address**, then their name.
 - **Nobody can:** make the link yourself. The first command lists the names:

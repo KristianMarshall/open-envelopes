@@ -6,7 +6,7 @@ Each household gets a stack of its own (`budget-<name>`, from
 `docker-compose-server.yml`, like dev and prod, plus
 `docker-compose-household.yml`), with its own database and user, at `https://<name>.openenvelopes.ca`.
 
-**Kept apart from prod** (decided 2026-12-21), which holds our own budget:
+**Kept apart from prod** (decided 2026-12-21), Kristian's own install from before the households:
 
 - **Households run the `release` branch.** `master` stays prod's own, and a push
   to `release` redeploys nothing by itself.
@@ -141,8 +141,8 @@ build takes several minutes.
 If either stops halfway, fix what it says and do the same again: it goes on with
 what's missing. For a household nobody has signed up to yet, it gives the same
 link again. The link stops working once someone registers; they invite the rest of
-the household in Settings > Users. The email's text, the free months included, is
-in the script (`gmailLink`).
+the household in Settings > Users and passkeys. The email's text, the free months
+included, is in the script (`gmailLink`).
 
 Make the first one for yourself, and try it on your phone over mobile data.
 
