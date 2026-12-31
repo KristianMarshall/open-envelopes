@@ -280,6 +280,15 @@ CREATE TABLE appError
 	PRIMARY KEY (errorDate, kind, page, type, place, version)
 );
 
+CREATE TABLE limitHit
+(
+	hitDate			DATE			NOT NULL,
+	reached			VARCHAR(60)		NOT NULL,
+	times			INT UNSIGNED	NOT NULL	DEFAULT 1,
+	lastHitAt		DATETIME		NOT NULL,
+	PRIMARY KEY (hitDate, reached)
+);
+
 CREATE TABLE migrations
 (
 	migrationID			MEDIUMINT 		NOT NULL 	AUTO_INCREMENT		PRIMARY KEY,

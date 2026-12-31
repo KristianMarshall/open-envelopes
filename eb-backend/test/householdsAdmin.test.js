@@ -464,10 +464,11 @@ test("tells how the households that count their visits use the app", { skip }, a
     { name: "smith", month: "thisMonth", model: "gpt-6.2-sol", input: 1e6, cachedInput: 4e5, cacheWrite: 1e5, output: 1e5, searches: 10 },
     { name: "smith", month: "thisMonth", model: "a-new-model", input: 40, cachedInput: 0, cacheWrite: 0, output: 2, searches: 0 },
     { name: "smith", kind: "server", on: "PATCH /transaction/:id", type: "ER_DATA_TOO_LONG", place: "db/db.js:1:2", version: "2.57.45", times: "3", thisWeek: "1", last: "1767000000" },
+    { name: "smith", reached: "Assistant: a PDF", times: "2", thisWeek: "2", last: "1767000000" },
   ];
   for (const [Id, value] of [[11, "budget_smith"], [12, "budget_jones"]])
     portainer.stacks.find((each) => each.Id === Id).Env.push({ name: "MYSQL_DATABASE", value });
-  let tables = "budget_smith.pageVisit\r\nbudget_smith.assistantUsage\r\nbudget_smith.appError\r\nsomething.else";
+  let tables = "budget_smith.pageVisit\r\nbudget_smith.assistantUsage\r\nbudget_smith.appError\r\nbudget_smith.limitHit\r\nsomething.else";
   portainer.run = (_container, { Env }) => ({
     output: Env[0].includes("information_schema") ? tables : rows.map((each) => JSON.stringify(each)).join("\r\n"),
     exitCode: 0,
@@ -489,6 +490,7 @@ test("tells how the households that count their visits use the app", { skip }, a
       errors: [
         { kind: "server", on: "PATCH /transaction/:id", type: "ER_DATA_TOO_LONG", place: "db/db.js:1:2", version: "2.57.45", times: 3, thisWeek: 1, last: 1767000000 },
       ],
+      limits: [{ reached: "Assistant: a PDF", times: 2, thisWeek: 2, last: 1767000000 }],
     },
   });
   assert.deepEqual([...new Set(portainer.asked.map((each) => each.container))], ["households-db-mysql-1"]);

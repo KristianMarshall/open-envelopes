@@ -214,7 +214,7 @@
 
       let data; // the last answer of /api/households: { households, own, release, job }; none while signed out
       let usage = {}; // the last answer of /api/usage: by household, and none for one that doesn't count yet
-      const opened = new Set(); // which households' activity and errors are open: "smith Activity"
+      const opened = new Set(); // which households' activity, errors and limits are open: "smith Activity"
       let logOpen = false; // whether a job's whole log shows, or only its latest line
       let following = false; // whether this page is asking how a job goes
 
@@ -417,6 +417,21 @@
         return section(name, "Errors", title, make("div", "errors", ...list));
       }
 
+      /** The app's limits they ran into in the last 30 days, the most often first */
+      function limitSection(name, limits) {
+        const thisWeek = limits.reduce((sum, each) => sum + each.thisWeek, 0);
+        const list = limits.map(({ reached, times, last }) =>
+          make(
+            "div",
+            "",
+            make("p", "", reached),
+            make("p", "small quiet", `${count(times, "time", "times")}, last ${ago(last * 1000)}`),
+          ),
+        );
+        const title = thisWeek ? `Ran into a limit ${count(thisWeek, "time", "times")} this week` : "Ran into no limit this week, some before";
+        return section(name, "Limits", title, make("div", "errors", ...list));
+      }
+
       const dollars = (amount) =>
         amount > 0 && amount < 0.01 ? "under $0.01" : `≈ ${amount.toLocaleString("en-CA", { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" })}`;
       const tokensText = (tokens) =>
@@ -486,6 +501,7 @@
           data.job?.household === name && jobText(data.job),
           used?.days.length > 0 && activity(name, used),
           used?.errors && errorSection(name, used.errors),
+          used?.limits?.length > 0 && limitSection(name, used.limits),
         );
       }
 

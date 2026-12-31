@@ -69,6 +69,8 @@ import usePageMediaQuery from "../Hooks/usePageMediaQuery";
 import { apiUrl, fetchOrUnreachable, fetchWrapper, notifySignedOut, unreachableError } from "../utils/api";
 import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
+import { countLimit } from "../utils/countLimit";
+import { LIMITS, refusedKind } from "../utils/limits";
 import ApproveAllBar from "./ApproveAllBar";
 import { isBrowserTool, runBrowserTool } from "./browserTools";
 import ChartPartRenderer from "./ChartPartRenderer";
@@ -136,6 +138,10 @@ const partRenderers = {
 
 const MAX_ATTACHMENTS = 4;
 const ATTACHMENT_RULES = `Attach CSV files (up to 200 KB) or, with a model that reads images, JPEG, PNG, WebP or GIF images: at most ${MAX_ATTACHMENTS}.`;
+
+/** The limits a choice of files ran into, each once */
+const refusedLimits = (rejections) =>
+  new Set(rejections.map(({ file, reason }) => (reason === "file-count" ? LIMITS.tooManyFiles : refusedKind(file))));
 
 // The conversation continues by itself after the user's Approve or Deny and
 // after the browser tools' outputs were added
@@ -415,6 +421,10 @@ export default function AssistantPanel({ open, onClose }) {
       setSnackbar({ severity: "error", children: error.message });
     }
   };
+  const refuseAttachments = (rejections) => {
+    setAttachError(ATTACHMENT_RULES);
+    refusedLimits(rejections).forEach(countLimit);
+  };
   const isStreaming = chat.status === "submitted" || chat.status === "streaming";
 
   // The adapter is created once and reads the latest chat through a ref
@@ -435,6 +445,7 @@ export default function AssistantPanel({ open, onClose }) {
           let files;
           if (attachments?.length > MAX_ATTACHMENTS) {
             setAttachError(ATTACHMENT_RULES);
+            countLimit(LIMITS.tooManyFiles);
             return emptyStream();
           }
           try {
@@ -443,6 +454,7 @@ export default function AssistantPanel({ open, onClose }) {
             files = await Promise.all(ready.map(uploadAttachment));
           } catch (error) {
             setAttachError(error.message);
+            if (error.limit) countLimit(error.limit);
             return emptyStream();
           }
           // A failed request doesn't reject: it sets chat.error, shown below
@@ -664,7 +676,7 @@ export default function AssistantPanel({ open, onClose }) {
               attachments: {
                 acceptedMimeTypes: vision ? [...CSV_TYPES, ...IMAGE_TYPES] : CSV_TYPES,
                 maxFileCount: MAX_ATTACHMENTS,
-                onAttachmentReject: () => setAttachError(ATTACHMENT_RULES),
+                onAttachmentReject: refuseAttachments,
               },
               conversationHeader: false,
               suggestions: !hasMessages,

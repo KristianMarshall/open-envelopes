@@ -50,7 +50,7 @@ KEEP_DELETED_DAYS=30
 # of a backup could use them, so only these tables' structure is kept. The same
 # for the page visits and errors (docs/code/usage.md), which are forgotten after 90 days
 # while a backup is kept longer
-EMPTY_TABLES=(sessions oauthStore pageVisit appError)
+EMPTY_TABLES=(sessions oauthStore pageVisit appError limitHit)
 
 # The household's time zone, if the app saved a valid one
 time_zone() {

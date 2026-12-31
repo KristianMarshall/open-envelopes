@@ -22,6 +22,7 @@ const backupDeviceTable = require("./BackupDevice.queries.js");
 const pageVisitTable = require("./PageVisit.queries.js");
 const assistantUsageTable = require("./AssistantUsage.queries.js");
 const appErrorTable = require("./AppError.queries.js");
+const limitHitTable = require("./LimitHit.queries.js");
 
 module.exports = {
   transactionTable,
@@ -48,4 +49,5 @@ module.exports = {
   pageVisitTable,
   assistantUsageTable,
   appErrorTable,
+  limitHitTable,
 };

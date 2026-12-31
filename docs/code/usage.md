@@ -40,8 +40,16 @@ What broke for someone, so that a bug is known without anyone having to report i
 
 **Finding the line:** a server's place is a file of `eb-backend` at that version. A page's place is in the built files, whose names change with their content: check out the version, run `yarn vite build --sourcemap hidden --outDir /tmp/maps` in `eb-frontend`, and look the position up in that file's `.map`. The build makes the same files each time, but the MUI license key is in one of them, so without the key that one has another name.
 
+## Limits
+
+What people try that the app can't do, so that a limit worth raising stands out. Apart from the errors: here the app works as meant and says so.
+
+**What is kept:** the table `limitHit` (migration 043), in the household's own database: a row per day and limit, with how often and when last. The limit is one of a fixed list, so a file's name, an amount or anything typed doesn't fit, and it doesn't say who it was. Deleted after 90 days with the errors, and left out of the backups.
+
+**What is counted:** `LIMITS` in `eb-frontend/src/utils/limits.js`: files the assistant doesn't take, by kind (a PDF, a spreadsheet), too big or too many; a bank file without transactions the import can read, or more than 500 to add; a range in a Budget Config formula; and pasted rows that don't fit on the page. `countLimit` sends `POST /api/usage/limit` where the message shows. Everyday messages, such as a name that is taken, aren't limits. A new one goes in `LimitHit.queries.js` too, and must fit what the Privacy page says.
+
 ## Reading it
 
-**The admin page:** `readUsage` in `scripts/households.mjs` reads every household's table through the households' MariaDB container, in one go: totals per day and per page, and how many people, not who. The page asks for it after the list (`GET /api/usage`), so a slow or failed answer never holds up the rest. A household on a version before 2.57.26 shows no usage, one before 2.57.32 no assistant cost, and one before 2.57.45 no errors.
+**The admin page:** `readUsage` in `scripts/households.mjs` reads every household's table through the households' MariaDB container, in one go: totals per day and per page, and how many people, not who. The page asks for it after the list (`GET /api/usage`), so a slow or failed answer never holds up the rest. A household on a version before 2.57.26 shows no usage, one before 2.57.32 no assistant cost, one before 2.57.45 no errors, and one before 2.57.46 no limits.
 
-**Tests:** `eb-backend/test/pageVisit.test.js`, `eb-backend/test/assistantUsage.test.js`, `eb-backend/test/errorReports.test.js`, `eb-backend/test/householdsAdmin.test.js`, `eb-frontend/src/utils/visitedPage.test.js` and `crashReport.test.js`, and in `tests/specs/api.spec.js` and `pages.spec.js` (the e2e backend counts).
+**Tests:** `eb-backend/test/pageVisit.test.js`, `eb-backend/test/assistantUsage.test.js`, `eb-backend/test/errorReports.test.js`, `eb-backend/test/limitHit.test.js`, `eb-backend/test/householdsAdmin.test.js`, `eb-frontend/src/utils/visitedPage.test.js`, `crashReport.test.js` and `limits.test.js`, and in `tests/specs/api.spec.js`, `pages.spec.js` and `interactions.spec.js` (the e2e backend counts).

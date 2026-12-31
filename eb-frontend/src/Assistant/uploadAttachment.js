@@ -6,6 +6,7 @@ import ApiError from "../utils/ApiError";
 import { apiUrl, fetchOrUnreachable, notifySignedOut, unreachableError } from "../utils/api";
 import { isUnreachableAnswer } from "../utils/unreachable";
 import { tabId } from "../utils/tabId";
+import { LIMITS, refusedKind } from "../utils/limits";
 
 // What a browser may call a CSV file (Windows says application/vnd.ms-excel)
 export const CSV_TYPES = ["text/csv", "text/plain", "application/vnd.ms-excel"];
@@ -34,10 +35,14 @@ export const uploadAttachment = async (file) => {
     if (isUnreachableAnswer(response.status, json)) throw unreachableError();
     json ??= {};
     if (response.status === 401) notifySignedOut();
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
       json.error || `Uploading the file failed (${response.status}).`,
     );
+    if (response.status === 413) error.limit = LIMITS.fileTooBig;
+    // What it holds isn't what its type says
+    if (response.status === 400) error.limit = refusedKind(file);
+    throw error;
   }
   return {
     type: "file",

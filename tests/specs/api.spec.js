@@ -1459,6 +1459,12 @@ test("a page visit is counted by the page's name only", { tag: "@layout" }, asyn
   for (let times = 0; times < 2; times++) expect(await (await visit("Dashboard")).json()).toEqual({ enabled: true });
 });
 
+test("a limit someone ran into is counted, and nothing else is taken", { tag: "@layout" }, async ({ request }) => {
+  await expectRefused(await send(request, "POST", "usage/limit", { limit: "statement.pdf" }), /one of the app's limits/, "a file's name");
+  for (let times = 0; times < 2; times++)
+    expect(await (await send(request, "POST", "usage/limit", { limit: "Assistant: a PDF" })).json()).toEqual({ enabled: true });
+});
+
 test("a page that crashed is counted without the error's text", { tag: "@layout" }, async ({ request }) => {
   const crash = { page: "Dashboard", type: "TypeError", place: "Dashboard-B1.js:2:310", version: "2.57.45" };
   await expectRefused(await send(request, "POST", "usage/crash", { ...crash, page: "/connect/abc" }), /a page's name/, "an address");

@@ -1,6 +1,7 @@
 // Reads a bank's CSV file into rows of cells and finds its header row. The
 // file stays in the browser.
 import Papa from "papaparse";
+import { LIMITS, limitError } from "../../../utils/limits";
 import { parseFileAmount, parseFileDate } from "./cellValues";
 
 /** The file's text: UTF-8, else Windows-1252 (accents in older bank files) */
@@ -41,8 +42,9 @@ export function readCsv(text) {
 
   const first = lines.findIndex(({ cells }) => isDataRow(cells));
   if (first === -1)
-    throw new Error(
+    throw limitError(
       "No transactions were found in this file. It should be a CSV file from your bank, with a date and an amount on each line.",
+      LIMITS.noTransactions,
     );
   const width = lines[first].cells.length;
   const above = lines[first - 1]?.cells;

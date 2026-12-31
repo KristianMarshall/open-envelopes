@@ -11,6 +11,8 @@ import {
 import { DateTime } from "luxon";
 import Grid from "@mui/material/Grid";
 import { fetchWrapper } from "../../utils/api";
+import { countLimit } from "../../utils/countLimit";
+import { LIMITS } from "../../utils/limits";
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
 import { Add, CreateNewFolder, Delete } from "@mui/icons-material";
@@ -58,6 +60,7 @@ import {
   formulaProblem,
   parseBudgetText,
   payFunctions,
+  unsupportedFormulaPart,
 } from "./budgetFormula";
 import { insertCellReference } from "./formulaPointMode";
 import { saveBudgets, settleBudgets } from "./budgetDependents";
@@ -357,6 +360,7 @@ export function BudgetSettings() {
   // invalid amount is.
   function withFormulaResult(row, originalRow) {
     const problem = formulaProblem(row.categoryBudgetFormula);
+    if (unsupportedFormulaPart(row.categoryBudgetFormula)) countLimit(LIMITS.formulaRange);
     if (problem) throw new Error(problem);
     apiRef.current.updateRows([row]);
     try {
