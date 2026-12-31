@@ -10,16 +10,15 @@ import {
 } from "../../utils/common";
 
 /**
- * The 12 months as bars: what came in beside what was spent, or what was spent
- * from the `selected` group or envelope in its `colour`, against its monthly
- * budget (a dashed line)
+ * What was spent in each of the 12 `months`, a stacked bar each, by `series`
+ * (`{ label, data, color }`), against the monthly `budget` if there is one (a
+ * dashed line)
  */
-export default function MonthlyChart({ report, selected, colour }) {
+export default function MonthlyChart({ months, series, budget = 0 }) {
   // Privacy mode hides the axis's labels and the tooltips' amounts
   const amountsHidden = usePrivacyMode();
   const theme = useTheme();
   const isSmall = usePageMediaQuery("down", "sm");
-  const budget = selected?.budget ?? 0;
   const inWords = (month, location) =>
     DateTime.fromISO(month).toFormat(
       location === "tick" ? (isSmall ? "LLLLL" : "LLL") : "LLLL yyyy",
@@ -42,11 +41,10 @@ export default function MonthlyChart({ report, selected, colour }) {
         borderRadius={4}
         xAxis={[
           {
-            data: report.months,
+            data: months,
             scaleType: "band",
             valueFormatter: (month, { location }) => inWords(month, location),
             categoryGapRatio: 0.3,
-            barGapRatio: 0.1,
             tickLabelInterval: () => true,
           },
         ]}
@@ -62,32 +60,19 @@ export default function MonthlyChart({ report, selected, colour }) {
           },
         ]}
         grid={{ horizontal: true }}
-        hideLegend={Boolean(selected)}
-        series={
-          selected
-            ? [
-                {
-                  data: selected.spent,
-                  label: "Spent",
-                  color: colour,
-                  valueFormatter: formatMoney,
-                },
-              ]
-            : [
-                {
-                  data: report.income,
-                  label: "Came in",
-                  color: theme.palette.success.main,
-                  valueFormatter: formatMoney,
-                },
-                {
-                  data: report.spent,
-                  label: "Spent",
-                  color: theme.palette.grey[theme.palette.mode === "dark" ? 500 : 600],
-                  valueFormatter: formatMoney,
-                },
-              ]
-        }
+        hideLegend={series.length < 2}
+        series={series.map((one) => ({
+          ...one,
+          stack: "spent",
+          valueFormatter: formatMoney,
+        }))}
+        // A thin gap between the parts of a bar
+        sx={{
+          "& .MuiBarChart-element": {
+            stroke: theme.palette.background.paper,
+            strokeWidth: 1,
+          },
+        }}
       >
         {budget > 0 && (
           <ChartsReferenceLine
