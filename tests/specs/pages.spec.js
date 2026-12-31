@@ -721,6 +721,80 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     });
   });
 
+  // The mock asks with ask_question, then says which answers it got
+  test("asks a question on a card, answered by a tap", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "help me pick an envelope");
+    const card = panel(page).getByRole("group", { name: /^Which envelope should the \$54\.20/ });
+    await expect(card.getByRole("button", { name: /^Groceries ?Recommended/ })).toBeVisible();
+    await expect(card.getByText("Or type your own answer below.")).toBeVisible();
+    await card.getByRole("button", { name: /^Dining Out/ }).click();
+
+    await expect(panel(page).getByText("You picked Dining Out.")).toBeVisible();
+    // The card keeps the question and the answer, with nothing left to tap
+    await expect(card.getByText("Dining Out", { exact: true })).toBeVisible();
+    await expect(card.getByText("Groceries")).toHaveCount(0);
+    await expect(card.getByRole("button")).toHaveCount(0);
+  });
+
+  test("a question can take several answers", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "help me pick an envelope");
+    await panel(page).getByRole("button", { name: /^Groceries/ }).click();
+    await expect(panel(page).getByText("You picked Groceries.")).toBeVisible();
+    await ask(panel(page), "help me pick some bills");
+    const card = panel(page).getByRole("group", { name: /^Which of these bills/ });
+    const send = card.getByRole("button", { name: "Send" });
+    // The whole card is in view without scrolling
+    await expect(card.getByText("Or type your own answer below.")).toBeInViewport();
+    await expect(send).toBeDisabled();
+    await card.getByRole("checkbox", { name: /^Car insurance/ }).click();
+    await card.getByRole("checkbox", { name: /^Streaming/ }).click();
+    await card.getByRole("checkbox", { name: /^Phone/ }).click();
+    await card.getByRole("checkbox", { name: /^Streaming/ }).click();
+    await expect(card.getByRole("checkbox", { name: /^Streaming/ })).not.toBeChecked();
+    await send.click();
+    await expect(panel(page).getByText("You picked Phone and Car insurance.")).toBeVisible();
+  });
+
+  test("several questions asked at once are answered one by one", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "help me plan my pay");
+    const cards = panel(page).getByRole("group");
+    await expect(cards.getByText("1 of 3")).toBeVisible();
+    await expect(cards).toHaveCount(1);
+    await cards.getByRole("button", { name: /^Every two weeks/ }).click();
+    await expect(cards.getByText("2 of 3")).toBeVisible();
+    await cards.getByRole("button", { name: /^A bonus/ }).click();
+    // The reply waits for the last answer
+    await expect(cards.getByText("3 of 3")).toBeVisible();
+    await expect(panel(page).getByText(/^You picked/)).toHaveCount(0);
+    await cards.getByRole("button", { name: "Chequing" }).click();
+    await expect(panel(page).getByText("You picked Every two weeks and A bonus and Chequing.")).toBeVisible();
+    await expect(cards).toHaveCount(3);
+  });
+
+  test("a question can be answered by typing instead, also after a reload", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "help me pick an envelope");
+    const card = panel(page).getByRole("group", { name: /^Which envelope should the \$54\.20/ });
+    await expect(card.getByRole("button")).toHaveCount(3);
+    // The saved question still waits
+    await expect(panel(page).getByRole("button", { name: "Stop" })).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(card.getByRole("button")).toHaveCount(3);
+
+    await ask(panel(page), "neither, what are my accounts?");
+    await expect(panel(page).getByText(/The lookup returned \d+ item/)).toBeVisible();
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button")).toHaveCount(0);
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 480, height: 1120 } });
 

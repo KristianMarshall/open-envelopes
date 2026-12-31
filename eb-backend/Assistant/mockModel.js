@@ -52,6 +52,10 @@
 //                                in one step (browser tools: the panel answers)
 //   "chart spending by envelope" -> calls open_page, then set_grid_view with a
 //                                column chart of spent per envelope, in one step
+//   "help me pick an envelope" -> calls ask_question (one answer), then
+//                                "You picked <answer>."
+//   "help me plan my pay"    -> calls ask_question three times, in one step
+//   "help me pick some bills" -> calls ask_question (several answers)
 //   text with "chart"        -> calls show_chart with fixed data
 //   text with "accounts"     -> calls list_accounts
 //   text with "vendors"      -> calls list_vendors
@@ -140,6 +144,10 @@ const script = (prompt, tools = []) => {
           ? `The screen shows ${screen.output.value.table?.rows.length ?? 0} row(s).`
           : "That did not work.",
       );
+    const answers = results
+      .filter((part) => part.toolName === "ask_question")
+      .flatMap((part) => part.output.value.answers);
+    if (answers.length > 0) return textChunks(`You picked ${answers.join(" and ")}.`);
     if (results.some((part) => BROWSER_TOOLS.includes(part.toolName)))
       return textChunks(
         results.every((part) => part.output?.type === "json")
@@ -363,6 +371,59 @@ const script = (prompt, tools = []) => {
         },
       ],
     ]);
+  if (/help me pick an envelope/i.test(text))
+    return [
+      ...textChunks("I found the $54.20 at FreshMart.").slice(0, -1),
+      ...toolChunks("ask_question", {
+        question: "Which envelope should the $54.20 at FreshMart come from?",
+        options: [
+          {
+            label: "Groceries",
+            detail: "Your last 6 FreshMart purchases went here. $212.40 left.",
+            recommended: true,
+          },
+          { label: "Dining Out", detail: "$38.15 left this month." },
+          { label: "Split it between the two" },
+        ],
+      }),
+    ];
+  if (/help me plan my pay/i.test(text))
+    return callChunks([
+      [
+        "ask_question",
+        {
+          question: "How often are you paid?",
+          options: [{ label: "Every two weeks", recommended: true }, { label: "Twice a month" }, { label: "Monthly" }],
+        },
+      ],
+      [
+        "ask_question",
+        {
+          question: "Some months bring a third paycheque. What should it be?",
+          options: [
+            { label: "A bonus", detail: "Yours to use however you like." },
+            { label: "Part of the budget", detail: "It helps with your bills all year." },
+          ],
+        },
+      ],
+      [
+        "ask_question",
+        {
+          question: "Which account does it go into?",
+          options: [{ label: "Chequing" }, { label: "Savings" }],
+        },
+      ],
+    ]);
+  if (/help me pick some bills/i.test(text))
+    return toolChunks("ask_question", {
+      question: "Which of these bills should get an envelope of their own?",
+      options: [
+        { label: "Phone", detail: "$65 a month" },
+        { label: "Streaming", detail: "$32 a month, two services" },
+        { label: "Car insurance", detail: "$1,140 a year" },
+      ],
+      multiple: true,
+    });
   if (/chart/i.test(text))
     return toolChunks("show_chart", {
       kind: "bar",

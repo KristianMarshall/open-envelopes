@@ -15,6 +15,11 @@
 // into the collapsed Input section, after the arguments.
 // A show_chart call becomes a `data-chart` part (its input is the chart),
 // which ChartPartRenderer draws; until its input has arrived it has no part.
+// An ask_question call becomes a `data-question` part (QuestionPartRenderer):
+// the question with its answers to tap while it waits, then the ones picked. It
+// waits only in the newest message: once the user has typed instead, it is over.
+// Several asked at once show one by one, numbered: the next one appears when
+// the one before it is answered (questionPlace).
 // A message's reasoning parts become one `data-reasoning` part holding their
 // texts, where the first one was (ReasoningPartRenderer lists them).
 // An attached image (a `file` part) has a URL like /api/assistant/attachments/<id>,
@@ -101,7 +106,24 @@ function shortenedError(state, input, errorText) {
   return { input: inputWithError(input, errorText), errorText: line };
 }
 
-const toMuiPart = (part) => {
+const isQuestion = (part) => part.type === "tool-ask_question" && part.state !== "output-error";
+
+// Which of the questions asked in the same step a call is ("2 of 3"), and
+// whether an earlier one is still open, so this one doesn't show yet
+const questionPlace = (part, parts) => {
+  const at = parts.indexOf(part);
+  const from = parts.findLastIndex((one, index) => index < at && one.type === "step-start") + 1;
+  const end = parts.findIndex((one, index) => index > at && one.type === "step-start");
+  const together = parts.slice(from, end === -1 ? undefined : end).filter(isQuestion);
+  const index = together.indexOf(part);
+  return {
+    number: index + 1,
+    count: together.length,
+    hidden: together.slice(0, index).some((one) => one.state !== "output-available"),
+  };
+};
+
+const toMuiPart = (part, isLast, parts) => {
   if (part.type === "file" && part.url.startsWith("/api/")) {
     return { ...part, url: apiUrl(part.url.slice("/api/".length)) };
   }
@@ -109,6 +131,24 @@ const toMuiPart = (part) => {
     return part.state === "input-streaming"
       ? null
       : { type: "data-chart", id: part.toolCallId, data: part.input };
+  }
+  // A call the model got wrong is a failed tool card, like any other
+  if (isQuestion(part)) {
+    const { hidden, number, count } = questionPlace(part, parts);
+    return hidden || part.state === "input-streaming"
+      ? null
+      : {
+          type: "data-question",
+          id: part.toolCallId,
+          data: {
+            ...part.input,
+            toolCallId: part.toolCallId,
+            number,
+            count,
+            waiting: isLast && part.state === "input-available",
+            answers: part.output?.answers ?? [],
+          },
+        };
   }
   if (part.type === "dynamic-tool" || part.type.startsWith("tool-")) {
     const { toolCallId, state, input, output, errorText, approval } = part;
@@ -172,7 +212,9 @@ export const toMuiMessages = (messages, isStreaming) =>
     .map(({ id, role, parts, metadata }, index) => ({
       id,
       role,
-      parts: mergeSources(mergeReasoning(parts)).map(toMuiPart).filter(Boolean),
+      parts: mergeSources(mergeReasoning(parts))
+        .map((part) => toMuiPart(part, index === messages.length - 1, parts))
+        .filter(Boolean),
       metadata,
       status: isStreaming && index === messages.length - 1 ? "streaming" : "sent",
     }))

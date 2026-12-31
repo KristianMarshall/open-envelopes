@@ -34,6 +34,7 @@ const LABELS = {
   set_grid_view: "Set up the table",
   show_chart: "Drew a chart",
   read_screen: "Read the screen",
+  ask_question: "Asked a question",
   create_transaction: "Add transaction",
   create_transactions: "Add transactions",
   check_statement: "Checked for duplicates",
