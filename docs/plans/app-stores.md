@@ -1,6 +1,6 @@
 # Open Envelopes in the App Store and on Google Play
 
-**Status: plan (21 Dec 2026). The phase 0 trial passed on the Fold. Phase 2, the Android app 0.2.0, is built and Kristian tried it on the Fold (22 Dec 2026): it works. Next is what the store review needs; when to start isn't decided.**
+**Status: in progress. Android: the app works (0.2.0 on the Fold, 22 Dec 2026), and what Google's review needs is built (0.3.0, 31 Dec 2026): the demo without an account, the assistant's notice and report button, the account deletion page, a signed build and the store page. Next is Google's test with 12 people: [the steps](../ops/google-play.md). iPhone: later.**
 
 ## Recommendation
 
@@ -113,7 +113,8 @@ A reviewer can't use your passkey. A **demo server** that signs visitors in
 by itself and resets every night solves it. `scripts/demoData.js` can already
 fill one. (The site no longer lets in only Canada and the US since 30 Dec 2026,
 so it can run at home.) The [public demo](../ops/public-demo.md) already shows the
-app without an account, but it has no server, so the store app can't sign in to it.
+app without an account, and since 0.3.0 the store app opens it from its first
+screen, so no demo server is needed for Google.
 
 ### Paying for the hosted plan
 
@@ -146,7 +147,9 @@ app without an account, but it has no server, so the store app can't sign in to 
   Budgeting isn't named, but the
   [declaration form](https://support.google.com/googleplay/android-developer/answer/13849271?hl=en)
   lists "Stock trading and portfolio management". My reading is that a tracker
-  that moves no money can use a personal account. **Ask Google before paying.**
+  that moves no money can use a personal account. **Decided 31 Dec 2026: a
+  personal account** (Kristian, after reading the rules). Google could still
+  disagree when it reviews the app.
 - **Apple, finance apps:** apps for "money management should be submitted by
   the financial institution performing such services" (3.2.1(viii)). My
   reading is that this targets apps that handle real money. It remains a risk.
@@ -163,8 +166,8 @@ app without an account, but it has no server, so the store app can't sign in to 
 
 | Gap | Why it matters |
 | --- | --- |
-| Nobody can delete their own account (`DELETE /api/users/:id` refuses yourself) | Both stores want deletion in the app if it can create accounts (Apple 5.1.1(v), [Google](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)). Google also wants a web link for it |
-| The assistant sends budget data to an AI provider | Apple wants clear disclosure and explicit permission first (5.1.2(i)). Google wants a way to [report a bad answer](https://support.google.com/googleplay/android-developer/answer/13985936?hl=en). I haven't checked what the assistant already asks |
+| Nobody can delete their own account (done, 2.42.0; the web page is on openenvelopes.ca) | Both stores want deletion in the app if it can create accounts (Apple 5.1.1(v), [Google](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)). Google also wants a web link for it |
+| The assistant sends budget data to an AI provider (done, 2.64.0: it names the service and asks first, and a flag under each answer reports it) | Apple wants clear disclosure and explicit permission first (5.1.2(i)). Google wants a way to [report a bad answer](https://support.google.com/googleplay/android-developer/answer/13985936?hl=en). |
 | Backup copies are saved with a browser download link (`deviceCopies.js`) | Probably does nothing in a web view, so the app has to do the saving |
 | The service worker | An Apple engineer says iPhone web views have [no supported way](https://developer.apple.com/forums/thread/773539) to use one. The app's own offline screen replaces it |
 | Servers on older versions | They lack the new sign-in. The app must say "update your server" |
@@ -248,7 +251,9 @@ is PR 342. What is left of phase 1 (demo mode, the assistant's permission and
 report button, hiding prices) is needed for the store review, not for testers.
 
 Phase 3's closed test fits just after the friends-and-family beta starts. It needs 12
-people with Android phones, which may be more than the beta has.
+people with Android phones, which is more than the beta has. They are to come
+from friends and family, from swaps with other developers, and from the post
+in Aspire's subreddit when hosting opens (Kristian, 31 Dec 2026).
 
 ## Costs
 

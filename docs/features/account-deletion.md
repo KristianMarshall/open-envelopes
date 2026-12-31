@@ -91,7 +91,8 @@ both stores want deletion to start in the app.
 
 - **Google's web page.** It belongs on openenvelopes.ca, in the site's own
   repository: how to delete from a browser, and an address to write to. It must
-  be live before the Play listing is submitted.
+  be live before the Play listing is submitted. Written on 2026-12-31:
+  `openenvelopes.ca/delete-account/`; keep it in step with this doc.
 - The privacy policy, and removing a hosted household's stack after its budget
   is deleted.
 

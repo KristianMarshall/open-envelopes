@@ -273,12 +273,19 @@ const assistantPreview = (intro) => `${intro} Anything you do with your budget, 
 </span>`;
 
 // What the assistant's chat is doing (AssistantPanel.jsx says so on the
-// page): "closed", "ready" (nothing asked yet), "replying", "asking" (a change
+// page): "closed", "notice" (it says where questions go, and waits for an OK),
+// "ready" (nothing asked yet), "replying", "asking" (a change
 // waits for Approve or Deny), "answered" or "failed"; undefined before it loads
 const chatData = () => document.querySelector('[data-tour="assistant-chat"]')?.dataset;
 const chatState = () => chatData()?.chat;
 // Whether "Ask before changes" is on (the setting in its header)
 const asksFirst = () => chatData()?.asksFirst === "true";
+
+// The public demo's button at the top (SampleBanner.jsx)
+const demoWayOut = ({ storeApp }) =>
+  storeApp
+    ? "<strong>Leave</strong> (at the top) goes back to your list of budgets."
+    : "When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how.";
 
 // The pay tour's stop on the paydays, for the frequency chosen on the page
 function paydaysText() {
@@ -591,7 +598,7 @@ const TOURS = {
   // One real request in the user's own budget, on whichever page they are:
   // the panel starts a new chat with the request typed (Assistant/useAssistantTour.js)
   assistant: {
-    stops: ({ menuIsDrawer }) => {
+    stops: ({ menuIsDrawer, assistantNotice }) => {
       // Beside the chat, which covers the whole page on a phone
       const beside = (onPhone) => (menuIsDrawer ? onPhone : "left");
       return onPage("Assistant", null, [
@@ -602,6 +609,18 @@ const TOURS = {
           "bottom",
           { goes: true, page: null },
         ),
+        ...(assistantNotice
+          ? [
+              stop(
+                '[data-tour="assistant-notice"]',
+                "First, where your words go",
+                "The assistant asks you once before it sends anything to the AI service that writes its answers. Happy with that? Choose OK, and we'll try it.",
+                beside("top"),
+                // Back comes here once the notice is gone
+                { fallback: '[data-tour="assistant-composer"]', waitsFor: () => chatState() !== "notice" },
+              ),
+            ]
+          : []),
         stop(
           '[data-tour="assistant-composer"]',
           "Just ask",
@@ -728,7 +747,7 @@ const TOURS = {
             SAMPLE_BANNER,
             "That's the tour!",
             demo
-              ? "Feel free to explore: choose anything, nothing is saved, and a reload starts it fresh. When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how. Or see a little more first: net worth, investments and reports."
+              ? `Feel free to explore: choose anything, nothing is saved, and a reload starts it fresh. ${demoWayOut(screen)} Or see a little more first: net worth, investments and reports.`
               : "Feel free to explore: choose anything, nothing is saved. When you're ready, <strong>Leave</strong> (at the top) takes you to your own budget, and Getting started walks you through it. You can come back any time from Settings › Display and updates. Or see a little more first: net worth, investments and reports.",
             "bottom",
             {
@@ -754,7 +773,7 @@ const TOURS = {
         SAMPLE_BANNER,
         "Now you've seen it all 🎉",
         screen.demo
-          ? "Stay and play as long as you like. When you'd like a budget of your own, <strong>Get it</strong> (at the top) shows how."
+          ? `Stay and play as long as you like. ${demoWayOut(screen)}`
           : "Stay and play as long as you like. <strong>Leave</strong> (at the top) takes you to your own budget, and Settings › Display and updates brings you back here.",
         "bottom",
       );
@@ -1119,6 +1138,9 @@ function withBreathers(stops) {
  * @param {boolean} [screen.ownAssistant] - in the sample budget: the user's own
  *   budget has the assistant (the look around's optional part shows it)
  * @param {boolean} [screen.demo] - the public demo, which has no budget to go back to
+ * @param {boolean} [screen.storeApp] - the site shows in the store app
+ * @param {boolean} [screen.assistantNotice] - the assistant will first say where
+ *   questions go (SendNotice.jsx): this browser hasn't agreed to it yet
  * @param {object} [screen.progress] - the setup progress as the tour starts
  *   (the envelopes tour offers the starter set only to a budget without
  *   envelopes of its own)

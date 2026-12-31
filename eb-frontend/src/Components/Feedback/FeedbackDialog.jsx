@@ -1,5 +1,7 @@
 // The Send feedback form: a comment to the team, with what goes along with it
-// in plain sight (docs/code/feedback.md). A comment that couldn't be sent
+// in plain sight (docs/code/feedback.md). For one of the assistant's answers it
+// is Report this answer: the answer goes along too, unless its box is
+// unchecked, and a comment isn't needed. A comment that couldn't be sent
 // stays in the form, to try again or copy.
 import { use, useState } from "react";
 import { useLocation } from "react-router";
@@ -7,11 +9,13 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   Paper,
   TextField,
   ToggleButton,
@@ -30,20 +34,29 @@ const KINDS = [
   { kind: "idea", label: "An idea", asks: "What would make this easier or better?" },
   { kind: "other", label: "Something else", asks: "What would you like to say?" },
 ];
+const ANSWER_KINDS = [
+  { kind: "answerWrong", label: "It's wrong", asks: "What should it have said?" },
+  { kind: "answerHarmful", label: "It's harmful or offensive", asks: "What's harmful about it?" },
+  { kind: "answerOther", label: "Something else", asks: "What's the trouble with it?" },
+];
 // The server's limits
 const MAX_MESSAGE = 5000;
+const MAX_ANSWER = 5000;
 const MAX_ERROR = 1000;
 
 /**
  * @param {Object} props
  * @param {{ from: string, budget: string }} props.sender - Who the server says it is from
  * @param {string} [props.error] - The error the person is looking at
+ * @param {string} [props.answer] - The assistant's answer to report
  * @param {() => void} props.onClose
  */
-export default function FeedbackDialog({ sender, error, onClose }) {
+export default function FeedbackDialog({ sender, error, answer, onClose }) {
   const { setSnackbar } = use(StateContext);
   const { pathname } = useLocation();
-  const [kind, setKind] = useState("wrong");
+  const kinds = answer ? ANSWER_KINDS : KINDS;
+  const [kind, setKind] = useState(kinds[0].kind);
+  const [withAnswer, setWithAnswer] = useState(true);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -61,7 +74,17 @@ export default function FeedbackDialog({ sender, error, onClose }) {
     setFailed(false);
     setCopied(false);
     try {
-      await fetchWrapper({ method: "POST", url: "feedback", body: { kind, message, ...details } });
+      await fetchWrapper({
+        method: "POST",
+        url: "feedback",
+        body: {
+          kind,
+          // A report needs no comment, but every issue needs a first line
+          message: message.trim() ? message : kinds.find((choice) => choice.kind === kind).label,
+          ...details,
+          ...(answer && withAnswer && { answer: answer.slice(0, MAX_ANSWER) }),
+        },
+      });
       setSnackbar({ severity: "success", children: "Sent to the team. Thank you, this really helps!" });
       onClose();
     } catch {
@@ -106,7 +129,7 @@ export default function FeedbackDialog({ sender, error, onClose }) {
         },
       }}
     >
-      <DialogTitle id="feedback-title">Send feedback</DialogTitle>
+      <DialogTitle id="feedback-title">{answer ? "Report this answer" : "Send feedback"}</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <DialogContentText>Goes to the team that makes Open Envelopes.</DialogContentText>
         <ToggleButtonGroup
@@ -116,9 +139,9 @@ export default function FeedbackDialog({ sender, error, onClose }) {
           value={kind}
           // null when the chosen one is tapped again
           onChange={(_event, value) => value && setKind(value)}
-          aria-label="What it's about"
+          aria-label={answer ? "What's wrong with it" : "What it's about"}
         >
-          {KINDS.map(({ kind: value, label }) => (
+          {kinds.map(({ kind: value, label }) => (
             <ToggleButton key={value} value={value} sx={{ textTransform: "none", lineHeight: 1.3 }}>
               {label}
             </ToggleButton>
@@ -132,7 +155,7 @@ export default function FeedbackDialog({ sender, error, onClose }) {
           autoFocus
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          placeholder={KINDS.find((choice) => choice.kind === kind).asks}
+          placeholder={kinds.find((choice) => choice.kind === kind).asks + (answer ? " (optional)" : "")}
           slotProps={{ htmlInput: { "aria-label": "Your feedback", maxLength: MAX_MESSAGE } }}
         />
         <Paper variant="outlined" sx={{ p: 2 }}>
@@ -154,23 +177,41 @@ export default function FeedbackDialog({ sender, error, onClose }) {
               </Box>
             ))}
           </Box>
+          {answer && (
+            <>
+              <FormControlLabel
+                control={<Checkbox checked={withAnswer} onChange={(event) => setWithAnswer(event.target.checked)} />}
+                label="The answer, with any names and amounts in it"
+              />
+              {withAnswer && (
+                <Typography
+                  variant="body2"
+                  sx={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+                >
+                  {answer.slice(0, MAX_ANSWER)}
+                </Typography>
+              )}
+            </>
+          )}
           <Typography variant="body2" sx={{ mt: 1.5, display: "flex", gap: 1, color: "success.main" }}>
             <Lock fontSize="small" />
-            Your amounts, envelopes and transactions stay here.
+            {answer ? "The rest of your chat and your budget stay here." : "Your amounts, envelopes and transactions stay here."}
           </Typography>
         </Paper>
         {failed && (
           <Alert severity="error">
-            That didn&apos;t go through. Your words are still here, so try again in a minute, or copy
-            them to send later.
+            That didn&apos;t go through.{" "}
+            {message.trim()
+              ? "Your words are still here, so try again in a minute, or copy them to send later."
+              : "Try again in a minute."}
           </Alert>
         )}
         {copied && <Alert severity="success">Copied.</Alert>}
       </DialogContent>
       <DialogActions>
-        {failed && <Button onClick={copy}>Copy</Button>}
+        {failed && message.trim() && <Button onClick={copy}>Copy</Button>}
         <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="contained" disabled={busy || !message.trim()}>
+        <Button type="submit" variant="contained" disabled={busy || !(answer || message.trim())}>
           {failed ? "Try again" : "Send"}
         </Button>
       </DialogActions>

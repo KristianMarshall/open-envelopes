@@ -24,6 +24,8 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useSyncExternalStore } from "react";
 import { getPageWidth } from "../../Hooks/usePageMediaQuery";
+import { agreedServices } from "../../Assistant/agreedServices";
+import { inStoreApp } from "../../utils/storeApp";
 import { isDemo, isSampleBudget, leaveSampleBudget, ownAssistant, startSampleBudget } from "../../SampleBudget/sampleMode";
 import appTheme from "../../Theme/MainTheme";
 import { fetchWrapper } from "../../utils/api";
@@ -178,6 +180,9 @@ function waitFor({ waitsFor, describe }, tour, signal) {
     if (signal.aborted) return;
     if (waitsFor(context)) {
       stop();
+      // What it pointed at went away with the user's turn (the assistant's
+      // notice, once agreed to): driver.js would wait for it to come back
+      if (!tour.getActiveElement()?.isConnected) return tour.moveNext();
       tour.updatePopover({ instruction: "Nice one" });
       tour.advance();
       return;
@@ -634,6 +639,8 @@ export function startStepTour(stepId, options = {}) {
       assistantEnabled,
       ownAssistant,
       demo: isDemo,
+      storeApp: inStoreApp(),
+      assistantNotice: agreedServices().length === 0,
       progress: context.progress,
       menuExplained: menuExplained(),
     }),

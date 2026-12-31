@@ -771,7 +771,7 @@ test.describe("assistant", { tag: "@assistant" }, () => {
   test("says it is switched on (the tests use the mock model)", async ({ request }) => {
     expect(await getJson(request, "assistant")).toEqual({
       enabled: true,
-      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", prices: null, vision: true }],
+      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", service: "Anthropic", prices: null, vision: true }],
       approval: "ask",
       mcp: true,
       // The test budget has envelopes of its own

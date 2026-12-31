@@ -1,6 +1,6 @@
 # Sign in with another device
 
-**Status: shipped (2.63.0, 31 Dec 2026).** How it works now: "Sign in with another device" in [auth.md](../code/auth.md). This page keeps the reasons.
+**Status: shipped (2.65.0, 31 Dec 2026).** How it works now: "Sign in with another device" in [auth.md](../code/auth.md). This page keeps the reasons.
 
 ## The problem
 

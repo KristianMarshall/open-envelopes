@@ -7949,6 +7949,17 @@ test.describe("the assistant's tour", { tag: ["@assistant", "@getting-started"] 
     await expect.poll(() => transfers(page)).toBe(before);
   });
 
+  test("stops at where questions go first, until that was agreed to", async ({ page }) => {
+    await page.addInitScript(() => localStorage.removeItem("assistantAgreedServices"));
+    await startTour(page);
+    await stop(page, "Meet the assistant ✨").getByRole("button", { name: "Take me there" }).click();
+    await expect(stop(page, "First, where your words go")).toContainText("Your turn");
+    await expect(page.locator(".driver-active-element")).toHaveAttribute("data-tour", "assistant-notice");
+    await chat(page).getByRole("button", { name: "OK, let's go" }).click();
+    await expect(stop(page, "Just ask")).toBeVisible();
+    await expect(composer(page)).toHaveValue(REQUEST);
+  });
+
   test("a question instead of a change has nothing to approve, and closing the chat ends the tour", async ({ page }) => {
     await startTour(page);
     await stop(page, "Meet the assistant ✨").getByRole("button", { name: "Take me there" }).click();
@@ -8416,6 +8427,9 @@ test("a provider added in Settings gives the panel a model picker with token cou
   await picker.click();
   await expect(page.getByRole("listbox").getByText("Test Cloud")).toBeVisible();
   await page.getByRole("option", { name: "Haiku test" }).click();
+  // Another address than the server's own model: it says so first
+  await expect(panel).toContainText("it goes to localhost, the AI service");
+  await panel.getByRole("button", { name: "OK, let's go" }).click();
   const haikuID = (await getJson(page, "assistant")).models.find((model) => model.label === "Haiku test").id;
 
   // The request names the model; the reply shows its tokens, the header the total and estimate
@@ -8623,7 +8637,9 @@ test("household notes reach every member, personal ones only their author", { ta
     expect(shared).toMatchObject({ memoryText: GROCERIES, memoryShared: true, mine: false, memoryConversationID: null });
 
     // Alex's chat gets the household note in its prompt, and names Alex
+    // Alex hasn't agreed to the AI service in this browser yet, so the notice comes first
     await alex.page.getByRole("button", { name: "Open assistant" }).click();
+    await alex.page.getByRole("button", { name: "OK, let's go" }).click();
     const alexPanel = await say(alex.page, "which notes", { text: `Talking with ${ALEX}.`, count: 1 });
     await expect(alexPanel).toContainText(`[${shared.memoryID}] fact: ${GROCERIES} (added by ${TEST_USER_EMAIL})`);
     await expect(alexPanel).not.toContainText("keep answers short");

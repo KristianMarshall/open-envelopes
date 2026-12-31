@@ -37,7 +37,8 @@ beside them), `eb-backend/scripts/samplePortfolio.js` (records `portfolio.json`)
 
 - **The public demo** ([public-demo.md](../ops/public-demo.md)) is a build with
   `VITE_DEMO=1`: `isDemo` makes `isSampleBudget` always true, with no way out. The
-  banner says "Demo" and **Get it** (the website) in place of Leave, the refusal
+  banner says "Demo" and **Get it** (the website) in place of Leave (inside the store app
+  it is **Leave**, back to the app's list of budgets), the refusal
   doesn't mention Leave, the look around starts on a first visit
   (`takeTourAfterReload` in `tour.js`) with its own ending (`demo` in `tours.js`), and
   the account menu has no passkeys or Logout.
