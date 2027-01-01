@@ -13,8 +13,15 @@ import AmountField from "../AmountField";
 import { changeLoan, setUpLoan, stopLoan } from "../../Undo/resources/loan";
 import { parseAmount } from "../../utils/amount";
 import { paymentDates } from "../../utils/loan";
-import { FREQUENCIES, hasErrors, LOAN_KINDS, readTerms } from "./loanForm";
+import {
+  FREQUENCIES,
+  hasErrors,
+  LOAN_KINDS,
+  readStatementDate,
+  readTerms,
+} from "./loanForm";
 import PayoffNote from "./PayoffNote";
+import StatementDateField from "./StatementDateField";
 
 const NEW_ITEM = "new";
 
@@ -54,6 +61,7 @@ export default function LoanDialog({
   );
   const [name, setName] = useState(startName);
   const [owed, setOwed] = useState("");
+  const [owedOn, setOwedOn] = useState(() => DateTime.now());
   const [kind, setKind] = useState(loan?.loanKind ?? "");
   const [rate, setRate] = useState(loan ? String(loan.loanRate) : "");
   const [payment, setPayment] = useState(loan ? String(loan.loanPayment) : "");
@@ -73,12 +81,15 @@ export default function LoanDialog({
   // show as February 28), so one that wasn't changed keeps it
   if (loan && terms.loanPayday === nextPayment(loan).toISODate())
     terms.loanPayday = loan.loanPayday;
+  // A new loan's balance is from the day picked, a saved one's is today's
+  const owedDate = readStatementDate(owedOn);
   const owedAmount = isNew ? parseAmount(owed) : knownOwed;
   if (isNew) {
     errors.item = itemID === "" ? "Pick one" : undefined;
     errors.name =
       itemID === NEW_ITEM && name.trim() === "" ? "Enter a name" : undefined;
     errors.owed = owedAmount > 0 ? undefined : "Enter what is owed";
+    errors.owedOn = owedDate.error;
   }
   const shown = (field, hint) => ({
     error: showErrors && Boolean(errors[field]),
@@ -95,6 +106,7 @@ export default function LoanDialog({
         item: item ?? items.find((one) => one.netWorthCatID === itemID),
         name: name.trim(),
         owed: owedAmount,
+        date: owedDate.date,
         terms,
       });
     else await changeLoan(loan, terms);
@@ -167,13 +179,20 @@ export default function LoanDialog({
         }}
       >
         {isNew && (
-          <AmountField
-            unsigned
-            label="Owed today"
-            value={owed}
-            onChange={setOwed}
-            {...shown("owed")}
-          />
+          <>
+            <AmountField
+              unsigned
+              label="Owed"
+              value={owed}
+              onChange={setOwed}
+              {...shown("owed")}
+            />
+            <StatementDateField
+              value={owedOn}
+              onChange={setOwedOn}
+              {...shown("owedOn", "Or your statement's date")}
+            />
+          </>
         )}
         <TextField
           label="Interest rate"
@@ -207,6 +226,22 @@ export default function LoanDialog({
             </MenuItem>
           ))}
         </TextField>
+        <DatePicker
+          label="Next payment"
+          value={payday}
+          onChange={setPayday}
+          slotProps={{
+            textField: {
+              fullWidth: true,
+              ...shown(
+                "payday",
+                frequency === 24
+                  ? "The other one of the month is 15 days apart."
+                  : undefined,
+              ),
+            },
+          }}
+        />
       </Box>
       {kind.endsWith("Mortgage") && (
         <Typography variant="body2" sx={{ color: "text.secondary", mt: -1 }}>
@@ -214,30 +249,14 @@ export default function LoanDialog({
           out.
         </Typography>
       )}
-      <DatePicker
-        label="Next payment"
-        value={payday}
-        onChange={setPayday}
-        slotProps={{
-          textField: {
-            fullWidth: true,
-            ...shown(
-              "payday",
-              frequency === 24
-                ? "The other one of the month is 15 days apart."
-                : undefined,
-            ),
-          },
-        }}
-      />
       {!isNew && (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           A change here also changes the past months the app worked out. The
           balances you entered stay.
         </Typography>
       )}
-      {owedAmount > 0 && termsAreComplete && (
-        <PayoffNote terms={terms} owed={owedAmount} />
+      {owedAmount > 0 && owedDate.date && termsAreComplete && (
+        <PayoffNote terms={terms} owed={owedAmount} date={owedDate.date} />
       )}
     </RowEditDialog>
   );

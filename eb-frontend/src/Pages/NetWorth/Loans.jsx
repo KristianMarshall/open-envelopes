@@ -61,6 +61,7 @@ export default function Loans({ loans, entries, addEntry, onChange }) {
       {opened && dialog === "check" && (
         <LoanCheckDialog
           {...opened}
+          statusOn={(date) => loansToday([opened.loan], entries, date)[0].status}
           addEntry={addEntry}
           onClose={() => setDialog(undefined)}
         />

@@ -2,7 +2,6 @@
 // SSE events carry; docs/code/loans.md). Registered when the app starts (see
 // `index.js`). A loan's row is the item's ID, name and terms; its balance is
 // worked out (utils/loan.js), and a check of it is an ordinary Net Worth entry.
-import { DateTime } from "luxon";
 import { fetchWrapper } from "../../utils/api";
 import {
   AT_END,
@@ -27,22 +26,21 @@ const entryOf = (row) => ({ id: row.netWorthCatID, index: AT_END, row });
 
 /**
  * Sets up a loan and records it as one step. `item` is the Net Worth item to
- * use; without one a new liability called `name` is made. `owed` is what is
- * owed today, `terms` the loan's own columns.
+ * use; without one a new liability called `name` is made. `owed` is what
+ * was owed on `date` (yyyy-MM-dd), `terms` the loan's own columns.
  */
-export async function setUpLoan({ item, name, owed, terms }) {
-  const today = DateTime.now().toISODate();
+export async function setUpLoan({ item, name, owed, date, terms }) {
   const { netWorthCatID, netWorthID } = await send("POST", {
     ...terms,
     ...(item
       ? { netWorthCatID: item.netWorthCatID }
       : { netWorthCatName: name }),
     owed,
-    date: today,
+    date,
   });
   const entry = {
     netWorthID,
-    netWorthDate: today,
+    netWorthDate: date,
     netWorthAmt: -owed,
     netWorthCatID,
     netWorthMemo: CHECKED_MEMO,

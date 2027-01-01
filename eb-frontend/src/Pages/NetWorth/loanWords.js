@@ -5,7 +5,7 @@ import { loanStatus } from "../../utils/loan";
 import { formatMoney, formatMoneyNoCents, shortDate } from "../../utils/common";
 
 /**
- * Where each loan stands on `today`: `{ loan, status }`, by the loans' order.
+ * Where each loan stands on `today` (or another day, for a check): `{ loan, status }`, by the loans' order.
  * `status` is loanStatus's, null for a loan without an entry yet.
  */
 export function loansToday(loans, entries, today) {
