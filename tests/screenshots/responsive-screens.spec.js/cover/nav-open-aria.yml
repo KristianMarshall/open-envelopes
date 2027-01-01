@@ -7,23 +7,25 @@
       - link "Transactions":
         - /url: /transactions
     - listitem:
-      - link "Calendar":
-        - /url: /bills
-    - listitem:
       - link "Envelope Transfer":
         - /url: /envelope-transfer
     - listitem:
-      - link "Net Worth":
-        - /url: /networth
-    - listitem:
-      - link "Portfolio":
-        - /url: /portfolio
+      - link "Calendar":
+        - /url: /bills
+    - separator
     - listitem:
       - link "Spending":
         - /url: /reports/spending
     - listitem:
       - link "Account Reports":
         - /url: /reports/account
+    - separator
+    - listitem:
+      - link "Net Worth":
+        - /url: /networth
+    - listitem:
+      - link "Portfolio":
+        - /url: /portfolio
   - text: v0.0.0
   - list:
     - listitem:

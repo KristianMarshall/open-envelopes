@@ -605,7 +605,7 @@ test("after a pause the tour carries on, past a page the user went to by themsel
   expect(resumeAt(accounts, 0, "/settings")).toBe(2);
 });
 
-test("the look around offers more: Net Worth, Portfolio, Account Reports, and the assistant if you have it", () => {
+test("the look around offers more: Account Reports, Net Worth, Portfolio, and the assistant if you have it", () => {
   const start = vi.fn();
   tourStops("around", DESKTOP)
     .at(-1)
@@ -614,8 +614,8 @@ test("the look around offers more: Net Worth, Portfolio, Account Reports, and th
   expect(start).toHaveBeenCalledWith("aroundMore");
   const more = (screen) => tourStops("aroundMore", { ...screen, pathname: "/envelope-transfer" });
   const parts = (stops) => tourParts(stops).map((part) => part.name);
-  expect(parts(more(DESKTOP))).toEqual(["Net Worth", "Portfolio", "Account Reports"]);
-  expect(parts(more({ ...DESKTOP, ownAssistant: true }))).toEqual(["Net Worth", "Portfolio", "Account Reports", "Assistant"]);
+  expect(parts(more(DESKTOP))).toEqual(["Account Reports", "Net Worth", "Portfolio"]);
+  expect(parts(more({ ...DESKTOP, ownAssistant: true }))).toEqual(["Account Reports", "Net Worth", "Portfolio", "Assistant"]);
   for (const ownAssistant of [false, true]) {
     const stops = more({ ...PHONE, ownAssistant });
     expect(text(stops.at(-1))).toContain("<strong>Leave</strong> (at the top)");

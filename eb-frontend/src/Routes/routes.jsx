@@ -40,6 +40,8 @@ const routeIds = {
   catTransfer: "catTransfer",
 };
 
+// The sidebar's pages in order: everyday budgeting, looking back, then the
+// big picture. `startsGroup` draws a line above the page.
 const sidebarRoutes = [
   {
     name: "Dashboard",
@@ -65,7 +67,6 @@ const sidebarRoutes = [
     name: "Spending",
     path: routes.spending,
     icon: <DonutLarge />,
-    // A line above it sets its group apart
     startsGroup: true,
   },
   {
@@ -77,7 +78,6 @@ const sidebarRoutes = [
     name: "Net Worth",
     path: routes.NetWorth,
     icon: <StackedBarChart sx={{ transform: "scaleX(-1)" }} />,
-    // A line above it sets its group apart
     startsGroup: true,
   },
   {
