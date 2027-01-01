@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31 (v2.64.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
+Last updated 2026-12-31 (v2.65.0). One place for what is open; the history is in `features/` and `archive/`. Bugs: `KNOWN_ISSUES.md`.
 
 ## Open branches and pull requests (30 Dec 2026)
 
@@ -60,6 +60,7 @@ Each push to `dev` needs its own version, so whichever branch merges second take
 
 | Version      | What                                                                                                                                                                                 | Doc                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 2.65.0 | Sign in with another device: a device that's signed in lets a new one in with a QR code (or a short code) and 6 digits, for good or just this once | [sign in with another device](features/sign-in-with-another-device.md) |
 | 2.64.0 | The assistant says which AI service it sends to and asks before the first message; a flag under each answer reports it to the team. The logo sits in the middle of the top bar. The Android app (0.3.0) opens the demo without an account, and a signed build for Google Play can be made from GitHub | [assistant](code/assistant.md), [Google Play](ops/google-play.md) |
 | 2.62.0 | Spending: an envelope opens into its vendors, and a vendor into its transactions; the 12 months show what was spent, split the same way as the donut, instead of money in and out, which Account Reports has | [spending](code/spending.md) |
 | 2.61.0       | A bill calendar: the month's bills by day (paid, entered ahead and expected) with the paydays, what is due before the next one, and which envelopes are short, with Cover | [bill calendar](code/bill-calendar.md) |

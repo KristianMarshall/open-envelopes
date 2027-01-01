@@ -1,4 +1,5 @@
 const express = require("express");
+const { endOfJustOnce } = require("../Middleware/justOnce");
 const { validTabId } = require("../Middleware/eventSource");
 const router = express.Router();
 
@@ -39,9 +40,14 @@ router.get("/events", (req, res) => {
     sessionID: req.sessionID,
   });
 
+  // A stream opened "just this once" ends with its session
+  const end = endOfJustOnce(req);
+  const endTimer = end && setTimeout(() => res.end(), end - Date.now());
+
   // If the client closes the connection, stop sending events
   req.on("close", () => {
     clearInterval(pingTimer);
+    clearTimeout(endTimer);
     clients = clients.filter((client) => client.res !== res);
   });
 });

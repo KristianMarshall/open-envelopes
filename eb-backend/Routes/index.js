@@ -11,6 +11,7 @@ const portfolio = require("./Portfolio.route.js");
 const user = require("./User.route.js");
 const passkeys = require("./Passkeys.route.js");
 const users = require("./Users.route.js");
+const devices = require("./Devices.route.js");
 const assistant = require("./Assistant.route.js");
 const assistantProviders = require("./AssistantProviders.route.js");
 const assistantConversations = require("./AssistantConversations.route.js");
@@ -38,6 +39,7 @@ module.exports = {
   user,
   passkeys,
   users,
+  devices,
   assistant,
   assistantProviders,
   assistantConversations,

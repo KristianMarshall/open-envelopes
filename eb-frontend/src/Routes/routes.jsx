@@ -25,6 +25,8 @@ const routes = {
   login: "/login",
   // An invite or reset link from Settings > Users (the token is the fragment)
   link: "/link",
+  // Saying yes to "Sign in with another device" (the request is the fragment)
+  approve: "/approve",
   // The store app's sign-in, in the phone's browser and in its web view
   appSignIn: "/app-sign-in",
   connect: "/connect/:uid",

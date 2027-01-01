@@ -262,6 +262,43 @@ async function endPasskeySessions(passkeyID, keepSessionID) {
   return ids;
 }
 
+/**
+ * The devices a user signed in with another device (the session's `device`,
+ * Services/deviceSignIn.service.js) that have no passkey of their own, newest
+ * first. A device can have two sessions: its browser's and the store app's.
+ */
+async function listDevices(userID, currentDeviceID) {
+  const rows = await querySql(
+    `SELECT data FROM sessions
+     WHERE JSON_EXTRACT(data, '$.passport.user.id') = ? AND JSON_EXTRACT(data, '$.device.id') IS NOT NULL
+       AND expires > ?;`,
+    [Number(userID), Math.floor(Date.now() / 1000)],
+  );
+  const devices = new Map(rows.map((row) => JSON.parse(row.data).device).map((device) => [device.id, device]));
+  return [...devices.values()]
+    .filter((device) => !device.hasPasskey && !(device.until && device.until <= Date.now()))
+    .sort((a, b) => b.signedIn - a.signedIn)
+    .map(({ id, label, signedIn, until }) => ({
+      deviceID: id,
+      label,
+      signedIn: new Date(signedIn).toISOString(),
+      until: until && new Date(until).toISOString(),
+      current: id === currentDeviceID,
+    }));
+}
+
+/** Signs out one of the user's devices of listDevices; returns the IDs of the sessions ended */
+async function endDeviceSessions(userID, deviceID) {
+  const sessions = await querySql(
+    `SELECT session_id FROM sessions
+     WHERE JSON_EXTRACT(data, '$.passport.user.id') = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.device.id')) = ?;`,
+    [Number(userID), String(deviceID)],
+  );
+  const ids = sessions.map((session) => session.session_id);
+  if (ids.length > 0) await querySql("DELETE FROM sessions WHERE session_id IN (?);", [ids]);
+  return ids;
+}
+
 /** Adds a user and returns `{ userID, userEmail }` */
 async function insertUser(userEmail, connection) {
   const result = await querySql(
@@ -305,6 +342,8 @@ module.exports = {
   deleteOAuthRows,
   endSessions,
   endPasskeySessions,
+  listDevices,
+  endDeviceSessions,
   getAssistantApproval,
   setAssistantApproval,
   themeFromBody,

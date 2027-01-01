@@ -58,12 +58,13 @@ export async function signInWithPasskey({ email, autofill = false } = {}) {
 
 /**
  * Asks the signed-in user for one of their passkeys before something that
- * can't be undone: `${path}/options`, the browser's prompt, then
- * `${path}/verify` with the answer plus `extra`. Resolves to the verify answer.
+ * can't be undone, or before signing in another device: `${path}/options` with
+ * `body`, the browser's prompt, then `${path}/verify` with the answer plus
+ * `extra`. Resolves to the verify answer.
  */
-export async function confirmWithPasskey(path, extra) {
+export async function confirmWithPasskey(path, extra, body) {
   const attempt = ++latestAttempt;
-  const optionsJSON = await post(attempt, `${path}/options`);
+  const optionsJSON = await post(attempt, `${path}/options`, body);
   const credential = await startAuthentication({ optionsJSON });
   return post(attempt, `${path}/verify`, { ...credential, ...extra });
 }
@@ -75,6 +76,16 @@ export const autofillSupported = () => browserSupportsWebAuthnAutofill();
 export function cancelPasskeyRequest() {
   latestAttempt++;
   WebAuthnAbortService.cancelCeremony();
+}
+
+/**
+ * Starts "Sign in with another device" (OtherDeviceSignIn.jsx), in place of
+ * whatever the sign-in form had pending. In the same queue, since the server
+ * keeps it in the session as well.
+ */
+export function startDeviceSignIn() {
+  cancelPasskeyRequest();
+  return post(latestAttempt, "device-sign-in/start");
 }
 
 /**

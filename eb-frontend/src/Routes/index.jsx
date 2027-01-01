@@ -39,6 +39,15 @@ export const mainRoutes = [
     },
   },
   {
+    path: routes.approve,
+    errorElement: <Error root />,
+    HydrateFallback: LoadingSpinner,
+    async lazy() {
+      const module = await import("../Pages/ApproveSignIn");
+      return { Component: module.default };
+    },
+  },
+  {
     path: routes.appSignIn,
     errorElement: <Error root />,
     HydrateFallback: LoadingSpinner,

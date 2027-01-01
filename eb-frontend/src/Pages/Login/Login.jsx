@@ -15,7 +15,7 @@ import { forgetRestoreCode, restoredPeople } from "../../Backups/restoreCode";
 import { STORE_APP_BUDGETS, STORE_APP_SET_UP, STORE_APP_SIGN_IN, inStoreApp } from "../../utils/storeApp";
 import { isUnreachable } from "../../utils/unreachable";
 import ServerUnreachable from "../../Components/ServerUnreachable/ServerUnreachable";
-import SignInForm from "./SignInForm";
+import SignInScreen from "./SignInScreen";
 import PasskeySetup from "./PasskeySetup";
 import RestoreOnSetup from "./RestoreOnSetup";
 import AfterRestore from "./AfterRestore";
@@ -163,13 +163,20 @@ export default function Login({ open = true, setOpen }) {
           <AfterRestore people={restored} onSignIn={() => setHasPasskey(true)} />
         ) : (
           <Stack sx={{ alignItems: "center", gap: 2 }}>
-            <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
-              <LockOutlined />
-            </Avatar>
-            <Typography component="h1" variant="h5">
-              Sign in to Open Envelopes
-            </Typography>
-            <SignInForm ready={registration === "closed"} onSignedIn={loginSuccess} />
+            <SignInScreen
+              heading={
+                <>
+                  <Avatar sx={{ m: 1, bgcolor: "primary.main" }}>
+                    <LockOutlined />
+                  </Avatar>
+                  <Typography component="h1" variant="h5">
+                    Sign in to Open Envelopes
+                  </Typography>
+                </>
+              }
+              ready={registration === "closed"}
+              onSignedIn={loginSuccess}
+            />
             {restored && <Button onClick={() => setHasPasskey(false)}>I&apos;m at a new address</Button>}
           </Stack>
         )}
