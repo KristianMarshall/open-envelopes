@@ -40,6 +40,8 @@ const routeIds = {
   catTransfer: "catTransfer",
 };
 
+// The sidebar's pages in order: everyday budgeting, looking back, then the
+// big picture. `startsGroup` draws a line above the page.
 const sidebarRoutes = [
   {
     name: "Dashboard",
@@ -52,19 +54,31 @@ const sidebarRoutes = [
     icon: <CurrencyExchange />,
   },
   {
-    name: "Calendar",
-    path: routes.bills,
-    icon: <CalendarMonth />,
-  },
-  {
     name: "Envelope Transfer",
     path: routes.catTran,
     icon: <ForwardToInbox />,
   },
   {
+    name: "Calendar",
+    path: routes.bills,
+    icon: <CalendarMonth />,
+  },
+  {
+    name: "Spending",
+    path: routes.spending,
+    icon: <DonutLarge />,
+    startsGroup: true,
+  },
+  {
+    name: "Account Reports",
+    path: routes.accountReports,
+    icon: <BarChart />,
+  },
+  {
     name: "Net Worth",
     path: routes.NetWorth,
     icon: <StackedBarChart sx={{ transform: "scaleX(-1)" }} />,
+    startsGroup: true,
   },
   {
     name: "Portfolio",
@@ -72,16 +86,6 @@ const sidebarRoutes = [
     icon: <TrendingUp />,
     // Only once an investment account exists (Settings > Accounts)
     needsInvestments: true,
-  },
-  {
-    name: "Spending",
-    path: routes.spending,
-    icon: <DonutLarge />,
-  },
-  {
-    name: "Account Reports",
-    path: routes.accountReports,
-    icon: <BarChart />,
   },
   {
     name: "Settings",

@@ -782,10 +782,8 @@ const TOURS = {
         screen.demo ? "There's an AI assistant too, if you want one. It isn't in this demo." : "Your own budget has an assistant.",
       );
       return [
-        ...onPage("Net Worth", NET_WORTH.path, [...way(NET_WORTH, screen.pathname), ...netWorthLook()]),
-        ...onPage("Portfolio", PORTFOLIO.path, [...way(PORTFOLIO, NET_WORTH.path), ...portfolioLook()]),
         ...onPage("Account Reports", ACCOUNT_REPORTS.path, [
-          ...way(ACCOUNT_REPORTS, PORTFOLIO.path),
+          ...way(ACCOUNT_REPORTS, screen.pathname),
           stop(
             '[data-tour="account-activity"]',
             "Money in and out",
@@ -798,6 +796,11 @@ const TOURS = {
             "What each account held at the end of every month, so you can see your savings grow.",
             "top",
           ),
+        ]),
+        ...onPage("Net Worth", NET_WORTH.path, [...way(NET_WORTH, ACCOUNT_REPORTS.path), ...netWorthLook()]),
+        ...onPage("Portfolio", PORTFOLIO.path, [
+          ...way(PORTFOLIO, NET_WORTH.path),
+          ...portfolioLook(),
           ...(showsAssistant ? [] : [last]),
         ]),
         // On whichever page the user is

@@ -344,28 +344,6 @@ Charts aren't saved. On a phone, ask the assistant to draw one.
 
 ![Transactions](images/transactions.png)
 
-## Calendar
-
-Your bills by day, and whether the money for them is there.
-
-![Calendar](images/calendar.png)
-
-- **At the top:** what is due before your next payday, and what is still due
-  this month. Without a payday in Budget Config it is the next two weeks.
-- **The month:** grey with a tick is paid, orange is one you entered ahead, and
-  a dashed one (✨) is expected, because it comes back regularly. Red means its
-  envelope doesn't have enough yet and payday comes later than the bill. Paydays
-  are green. On a phone each shows its amount: tap it for the rest.
-- **Next 30 days:** the same as a list, with what each envelope has for its
-  bill. **Cover** moves what is missing into the envelope. On an expected bill,
-  the tick adds it as pending on its date and the ✕ leaves it out, as on
-  Transactions.
-
-A bill is expected once it has come three times or so; one that doesn't come
-back regularly shows when you enter it for a later day. The expected ones follow
-**Suggested transactions** in Settings › Display and updates: with those off,
-only what you entered is here.
-
 ## Envelope Transfer
 
 Every move of money between envelopes. **Got Paid** fills every envelope
@@ -425,6 +403,58 @@ When you add the extra paycheque, the app shows what to keep, if anything, and
 what is **Free to use**. Type an amount beside any envelope to **give it a
 job**, or leave it in Available to Budget. What you move is ticked Extra, and it
 is one step to undo.
+
+## Calendar
+
+Your bills by day, and whether the money for them is there.
+
+![Calendar](images/calendar.png)
+
+- **At the top:** what is due before your next payday, and what is still due
+  this month. Without a payday in Budget Config it is the next two weeks.
+- **The month:** grey with a tick is paid, orange is one you entered ahead, and
+  a dashed one (✨) is expected, because it comes back regularly. Red means its
+  envelope doesn't have enough yet and payday comes later than the bill. Paydays
+  are green. On a phone each shows its amount: tap it for the rest.
+- **Next 30 days:** the same as a list, with what each envelope has for its
+  bill. **Cover** moves what is missing into the envelope. On an expected bill,
+  the tick adds it as pending on its date and the ✕ leaves it out, as on
+  Transactions.
+
+A bill is expected once it has come three times or so; one that doesn't come
+back regularly shows when you enter it for a later day. The expected ones follow
+**Suggested transactions** in Settings › Display and updates: with those off,
+only what you entered is here.
+
+## Spending
+
+Where the money went. Pick the month at the top right, and how far back to look
+from it: that month alone, 3 months, the year so far, or 12 months.
+
+![Spending](images/spending.png)
+
+- **At the top:** what came in, what you spent, and what you kept.
+- **Where it went:** each group's part of what you spent, and how that compares
+  with its budget for the same time. Choose a group to see its envelopes, an
+  envelope to see which vendors the money went to, then a vendor to see its
+  transactions. The names above the chart (or your browser's Back) take you up
+  again.
+- **Spent by month:** 12 months side by side, each split by group in the same
+  colours, so you can see what made a month expensive. With a group open it's
+  split by envelope, and with an envelope open by vendor. The dashed line is the
+  monthly budget as it is today.
+
+A refund makes the spending smaller. Moving money between accounts or between
+envelopes isn't spending, so putting money away in a savings envelope counts as
+kept until you spend it.
+
+## Account Reports
+
+Money in and out of each account per month, and each account's balance over
+time. Exclude envelopes (Account Transfer, say) to see real spending only. For
+what you spent it on, see Spending.
+
+![Account Reports](images/account-reports.png)
 
 ## Net Worth
 
@@ -563,36 +593,6 @@ any deposits you typed that are also in the envelope, or they count twice.
 which entries you typed would be replaced, then keeps one entry per finished
 month up to date. Those entries are locked while linked, and become ordinary
 ones if you unlink.
-
-## Spending
-
-Where the money went. Pick the month at the top right, and how far back to look
-from it: that month alone, 3 months, the year so far, or 12 months.
-
-![Spending](images/spending.png)
-
-- **At the top:** what came in, what you spent, and what you kept.
-- **Where it went:** each group's part of what you spent, and how that compares
-  with its budget for the same time. Choose a group to see its envelopes, an
-  envelope to see which vendors the money went to, then a vendor to see its
-  transactions. The names above the chart (or your browser's Back) take you up
-  again.
-- **Spent by month:** 12 months side by side, each split by group in the same
-  colours, so you can see what made a month expensive. With a group open it's
-  split by envelope, and with an envelope open by vendor. The dashed line is the
-  monthly budget as it is today.
-
-A refund makes the spending smaller. Moving money between accounts or between
-envelopes isn't spending, so putting money away in a savings envelope counts as
-kept until you spend it.
-
-## Account Reports
-
-Money in and out of each account per month, and each account's balance over
-time. Exclude envelopes (Account Transfer, say) to see real spending only. For
-what you spent it on, see Spending.
-
-![Account Reports](images/account-reports.png)
 
 ## Undo
 
