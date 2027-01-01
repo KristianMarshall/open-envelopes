@@ -893,7 +893,7 @@ const TOURS = {
     ],
   },
   // Your investment account, after the demo, in Settings > Accounts (its
-  // kind can't change once saved, so Investment comes first, and a plain
+  // type can't change once saved, so the Type comes first, and a plain
   // account added by mistake is noticed); then the Portfolio, which shows in
   // the menu once it exists, and its first activity; then, if wanted, the
   // account's funding envelope back in Settings > Accounts
@@ -903,8 +903,8 @@ const TOURS = {
       // The budget accounts there were when the tour started
       const budgetAccounts = screen.progress?.budgetAccounts;
       const howToAdd = listView
-        ? "Choose +, name it (say, TFSA), turn on Investment and choose Save."
-        : "Choose Add Account and name it (say, TFSA). Tick Investment, then press Enter.";
+        ? "Choose +, name it (say, TFSA), choose Investment, then Save."
+        : "Choose Add Account and name it (say, TFSA). Set its Type to Investment, then press Enter.";
       const portfolioLink = goTo({ menu: PORTFOLIO }, { menuIsDrawer, menuExplained: true, pathname: "/settings/accounts" });
       return [
         ...onPage("Accounts", "/settings/accounts", [
@@ -913,9 +913,9 @@ const TOURS = {
             ? []
             : [
                 stop(
-                  '[role="columnheader"][data-field="investment"]',
-                  "Investment first",
-                  "Tick Investment first. An account's kind can't change once it's saved.",
+                  '[role="columnheader"][data-field="accountType"]',
+                  "The Type first",
+                  "Set the Type to Investment. An account's type can't change once it's saved.",
                   "bottom",
                 ),
               ]),

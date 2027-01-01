@@ -19,7 +19,7 @@ export function accountBody(row) {
     accountInNetWorth: undefined,
     newRow: undefined,
     gridRowID: undefined,
-    investment: undefined,
+    accountType: undefined,
     // The date of a starting balance saved now (the server's clock is UTC)
     today: DateTime.now().toISODate(),
   };
@@ -67,7 +67,7 @@ defineUndoResource("account", {
   ignoreFields: [
     "newRow",
     "gridRowID",
-    "investment",
+    "accountType",
     "balance",
     "pendingBalance",
     "startTransactionID",

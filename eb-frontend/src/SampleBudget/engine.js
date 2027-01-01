@@ -170,6 +170,7 @@ const ROUTES = {
   "GET reports/networthReport": ({ endDate }) => answers.netWorthReport(db, endDate ?? today(), today()),
   "GET networth": () => db.netWorth,
   "GET networth/category": () => answers.netWorthCategoryList(db),
+  "GET networth/loan": () => answers.loanList(db),
 
   "GET portfolio": () => portfolio.snapshot,
   "GET portfolio/holding-history": ({ account } = {}) =>

@@ -1,7 +1,12 @@
 // Assistant tools for the Net Worth page's own data: its items (assets and
-// liabilities) and their dated entries. Lookups, and changes that need
-// approval. The report itself is net_worth (reports.js).
-const { netWorthTable, netWorthCategoryTable } = require("../../db/queries");
+// liabilities), their dated entries and the loans among them (docs/code/
+// loans.md). Lookups, and changes that need approval. The report itself is net_worth (reports.js).
+const {
+  loanTable,
+  netWorthTable,
+  netWorthCategoryTable,
+} = require("../../db/queries");
+const { loanOwed } = require("../../utils/loan");
 const { z, isoDate, rowID, summary, assertDeleted } = require("./schemas");
 const { recorded } = require("./recorded");
 
@@ -17,6 +22,32 @@ const entryBody = (args) => ({
   netWorthAmt: args.amount,
   netWorthCatID: args.netWorthCatID,
   netWorthMemo: args.memo,
+});
+
+// A loan's terms as arguments, and as the table's columns
+const LOAN_TERMS = {
+  kind: z
+    .enum(["fixedMortgage", "variableMortgage", "other"])
+    .describe("other: a car, student or other loan, or a line of credit."),
+  ratePercent: z.number().min(0).max(100).describe("A year, e.g. 4.79."),
+  payment: z
+    .number()
+    .positive()
+    .describe("Each payment, without property tax or insurance."),
+  paymentsPerYear: z
+    .union([z.literal(12), z.literal(24), z.literal(26), z.literal(52)])
+    .describe("12 monthly, 24 twice a month, 26 every 2 weeks, 52 weekly."),
+  paymentDate: isoDate("paymentDate").describe(
+    "The date of any one payment, such as the next; the others follow from it."
+  ),
+};
+const loanBody = (args) => ({
+  netWorthCatID: args.netWorthCatID,
+  loanKind: args.kind,
+  loanRate: args.ratePercent,
+  loanPayment: args.payment,
+  loanFrequency: args.paymentsPerYear,
+  loanPayday: args.paymentDate,
 });
 
 module.exports = [
@@ -207,6 +238,112 @@ module.exports = [
             ctx.sourceID
           ),
           "Net worth item"
+        )
+    ),
+  },
+  {
+    name: "list_loans",
+    description:
+      "The loans: Net Worth liabilities whose balance the app works out from " +
+      "the latest entry, one payment at a time. With their terms, what is " +
+      "owed today (positive) and when it was last checked: the date of that " +
+      "entry, null when there is none.",
+    input: z.object({}),
+    readOnly: true,
+    run: async (_args, { today }) => {
+      const [loans, allEntries] = await Promise.all([
+        loanTable.getLoans(),
+        netWorthTable.getNetWorth(),
+      ]);
+      return loans.map((loan) => {
+        const entries = allEntries
+          .filter(
+            (entry) =>
+              entry.netWorthCatID === loan.netWorthCatID &&
+              entry.netWorthDate <= today
+          )
+          .sort(
+            (a, b) =>
+              a.netWorthDate.localeCompare(b.netWorthDate) ||
+              a.netWorthID - b.netWorthID
+          );
+        return {
+          netWorthCatID: loan.netWorthCatID,
+          name: loan.netWorthCatName,
+          kind: loan.loanKind,
+          ratePercent: loan.loanRate,
+          payment: loan.loanPayment,
+          paymentsPerYear: loan.loanFrequency,
+          paymentDate: loan.loanPayday,
+          owedToday: loanOwed(loan, entries, today),
+          checked: entries.at(-1)?.netWorthDate ?? null,
+        };
+      });
+    },
+  },
+  {
+    name: "set_up_loan",
+    description:
+      "Makes a Net Worth liability a loan, so the app works its balance out " +
+      "from its latest entry. It needs the liability (list_net_worth_items, " +
+      "or create_net_worth_item first) and an entry with what is owed " +
+      "(create_net_worth_entry). To check a loan's balance later, add an " +
+      "entry with what the lender says.",
+    input: z.object({
+      summary,
+      netWorthCatID: rowID("netWorthCatID"),
+      ...LOAN_TERMS,
+    }),
+    readOnly: false,
+    run: recorded(
+      "loan",
+      "create",
+      (args) => args.netWorthCatID,
+      async (args, ctx) => {
+        await loanTable.createLoan(loanBody(args), ctx.sourceID);
+        return { netWorthCatID: args.netWorthCatID };
+      }
+    ),
+  },
+  {
+    name: "update_loan",
+    description:
+      "Changes a loan's terms. Send only what changes. It also changes the " +
+      "past balances the app worked out since each entry, so after a renewal " +
+      "or a new rate add an entry with what is owed on that day too. " +
+      "netWorthCatID comes from list_loans.",
+    input: z.object({
+      summary,
+      netWorthCatID: rowID("netWorthCatID"),
+      ...z.object(LOAN_TERMS).partial().shape,
+    }),
+    readOnly: false,
+    run: recorded(
+      "loan",
+      "update",
+      (args) => args.netWorthCatID,
+      async (args, ctx) => {
+        await loanTable.updateLoan(loanBody(args), ctx.sourceID);
+        return { netWorthCatID: args.netWorthCatID };
+      }
+    ),
+  },
+  {
+    name: "remove_loan",
+    description:
+      "Stops working out a loan's balance. The liability and its entries " +
+      "stay, at the latest entry's amount. netWorthCatID comes from " +
+      "list_loans.",
+    input: z.object({ summary, netWorthCatID: rowID("netWorthCatID") }),
+    readOnly: false,
+    run: recorded(
+      "loan",
+      "delete",
+      (args) => args.netWorthCatID,
+      async ({ netWorthCatID }, ctx) =>
+        assertDeleted(
+          await loanTable.deleteLoan(netWorthCatID, ctx.sourceID),
+          "Loan"
         )
     ),
   },

@@ -50,15 +50,16 @@ export async function loader() {
 }
 
 export async function accountLoader() {
-  const [accounts, investmentAccounts, netWorthItems, categories] =
+  const [accounts, loans, investmentAccounts, netWorthItems, categories] =
     await Promise.all([
       fetchWrapper({ url: "account/settings" }),
+      fetchWrapper({ url: "networth/loan" }),
       fetchWrapper({ url: "portfolio/accounts" }),
       fetchWrapper({ url: "networth/category" }),
       fetchWrapper({ url: "category" }),
     ]);
 
-  return { accounts, investmentAccounts, netWorthItems, categories };
+  return { accounts, loans, investmentAccounts, netWorthItems, categories };
 }
 
 export async function vendorLoader() {
@@ -68,11 +69,12 @@ export async function vendorLoader() {
 }
 
 export async function netWorthItemsLoader() {
-  const [netWorthCategories, accounts] = await Promise.all([
+  const [netWorthCategories, accounts, loans] = await Promise.all([
     fetchWrapper({ url: "networth/category" }),
     fetchWrapper({ url: "account" }),
+    fetchWrapper({ url: "networth/loan" }),
   ]);
-  return { netWorthCategories, accounts };
+  return { netWorthCategories, accounts, loans };
 }
 
 export async function usersLoader() {

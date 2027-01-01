@@ -15,6 +15,7 @@ const { DateTime } = require("luxon");
 const db = require("../db/db");
 const { querySql } = db;
 const { createAccount } = require("../db/queries/Account.queries");
+const { createLoan } = require("../db/queries/Loan.queries");
 const { autoCatTransferInsert } = require("../db/queries/CategoryTransfer.queries");
 
 const START = DateTime.fromISO("2025-10-01");
@@ -249,13 +250,26 @@ async function main() {
     }
   }
 
-  // Net worth: month-end values for investments, the car and its loan
+  // Net worth: month-end values for investments and the car, and the car's
+  // loan, which works its balance out
   const items = [
     ["TFSA", "asset", 15200, (v) => v + 250 + between(-180, 420)],
     ["RRSP", "asset", 27400, (v) => v + 300 + between(-350, 650)],
     ["Car (2021 Corolla)", "asset", 23100, (v) => v - between(180, 260)],
-    ["Car Loan", "liability", -17080, (v) => v + 385 - 62],
   ];
+  await createLoan(
+    {
+      netWorthCatName: "Car Loan",
+      loanKind: "other",
+      loanRate: 4.4,
+      loanPayment: 385,
+      loanFrequency: 12,
+      loanPayday: START.set({ day: 5 }).toISODate(),
+      owed: 17080,
+      date: START.endOf("month").toISODate(),
+    },
+    "demoData",
+  );
   for (const [name, type, start, next] of items) {
     const { insertId } = await querySql("INSERT INTO netWorthCategory (netWorthCatName, netWorthCatType) VALUES (?, ?);", [name, type]);
     let value = start;

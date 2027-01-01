@@ -6,14 +6,21 @@
 // undone with the existing undo resources isn't wrapped.
 const { querySql } = require("../../db/db");
 const { tablePrimaryKeys } = require("../../db/constants");
-const { accountTable } = require("../../db/queries");
+const { accountTable, loanTable } = require("../../db/queries");
 
 // An account's starting balance is a transaction, so its row is the one
 // Settings > Accounts shows. `accountNetWorth` is the undo resource of the
 // account's net worth switch, which that page doesn't save.
 const accountRows = async (ids) =>
   (await accountTable.getSettings()).filter((row) => ids.includes(row.accountID));
-const rowReaders = { account: accountRows, accountNetWorth: accountRows };
+// A loan's row has its item's name, for the undo button
+const loanRows = async (ids) =>
+  (await loanTable.getLoans()).filter((row) => ids.includes(row.netWorthCatID));
+const rowReaders = {
+  account: accountRows,
+  accountNetWorth: accountRows,
+  loan: loanRows,
+};
 const idFields = { ...tablePrimaryKeys, accountNetWorth: "accountID" };
 
 const readRows = async (table, ids) => {

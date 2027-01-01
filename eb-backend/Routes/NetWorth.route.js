@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { netWorthTable, netWorthCategoryTable } = require("../db/queries");
+const { netWorthTable, netWorthCategoryTable, loanTable } = require("../db/queries");
 const ApiError = require("../utils/ApiError");
 const { parseId } = require("../utils/common");
 const { asyncHandler } = require("../Middleware");
@@ -91,6 +91,32 @@ router
       if (result.affectedRows === 0)
         throw new ApiError(400, "Net worth category not found.");
 
+      res.send(result);
+    })
+  );
+
+router
+  .route("/networth/loan")
+  .get(
+    asyncHandler(async (_req, res) => {
+      res.send(await loanTable.getLoans());
+    })
+  )
+  .post(
+    asyncHandler(async (req, res) => {
+      res.send(await loanTable.createLoan(req.body, req.eventSourceID));
+    })
+  )
+  .patch(
+    asyncHandler(async (req, res) => {
+      res.send(await loanTable.updateLoan(req.body, req.eventSourceID));
+    })
+  )
+  .delete(
+    asyncHandler(async (req, res) => {
+      const id = parseId(req.body?.netWorthCatID, "Invalid loan ID provided.");
+      const result = await loanTable.deleteLoan(id, req.eventSourceID);
+      if (result.affectedRows === 0) throw new ApiError(400, "Loan not found.");
       res.send(result);
     })
   );

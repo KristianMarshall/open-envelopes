@@ -31,6 +31,11 @@ async function refuseIfLinked(id) {
     );
 }
 
+/** A loan is money owed, so its item stays a liability (Loan.queries.js) */
+const isLoan = async (id) =>
+  (await querySql("SELECT netWorthCatID FROM loan WHERE netWorthCatID = ?;", [id]))
+    .length > 0;
+
 function getNetWorthCategory() {
   return querySql(`
   SELECT
@@ -128,6 +133,11 @@ async function updateNetWorthCategory(category, triggeringSessionID) {
   if (!existing) throw new ApiError(404, "Net worth category not found.");
   if (valid.netWorthCatType === "liability" || valid.netWorthCatDeleted)
     await refuseIfLinked(id);
+  if (valid.netWorthCatType === "asset" && (await isLoan(id)))
+    throw new ApiError(
+      400,
+      "This is set up as a loan. Remove the loan in Settings > Accounts first."
+    );
 
   // Entries are signed by their item's type (assets are 0 or more and
   // liabilities 0 or less), so setting the type re-signs every entry, which
@@ -184,9 +194,9 @@ async function deleteNetWorthCategory(id, triggeringSessionID) {
     [id]
   );
 
-  // An item with entries is marked deleted instead, which keeps its history
-  // but leaves it out of the net worth report
-  if (entryCount > 0)
+  // An item with entries (or a loan) is marked deleted instead, which keeps
+  // its history but leaves it out of the net worth report
+  if (entryCount > 0 || (await isLoan(id)))
     return tableUpdate(
       tableName,
       { netWorthCatID: id, netWorthCatDeleted: true },

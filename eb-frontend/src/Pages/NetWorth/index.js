@@ -8,7 +8,14 @@ export async function loader({ request }) {
   const url = new URL(request.url);
   const endDate =
     url.searchParams.get("endDate") ?? DateTime.now().toISODate(); // the browser's date, the server's clock is UTC
-  const [netWorthEntries, netWorthCategories, accounts, netWorthReport, portfolioAccounts] =
+  const [
+    netWorthEntries,
+    netWorthCategories,
+    accounts,
+    netWorthReport,
+    portfolioAccounts,
+    loans,
+  ] =
     await Promise.all([
       fetchWrapper({ url: "networth" }),
       fetchWrapper({ url: "networth/category" }),
@@ -18,6 +25,7 @@ export async function loader({ request }) {
         searchParams: { endDate },
       }),
       fetchWrapper({ url: "portfolio/accounts" }),
+      fetchWrapper({ url: "networth/loan" }),
     ]);
 
   const netWorthCategoryMap = buildMap(netWorthCategories, "netWorthCatID");
@@ -31,6 +39,7 @@ export async function loader({ request }) {
     netWorthCategoryMap,
     accounts,
     netWorthReport,
+    loans,
     hasPortfolioLinks: portfolioAccounts.some((account) => account.netWorthCatID != null),
     endDate,
   };
