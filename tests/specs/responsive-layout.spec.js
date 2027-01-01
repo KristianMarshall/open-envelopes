@@ -327,7 +327,7 @@ test.describe("top bar and toolbars", () => {
       const [text, paper] = [await settledBox(version), await settledBox(sidebar)];
       expect(text.x, "starts inside the sidebar").toBeGreaterThanOrEqual(paper.x);
       expect(text.x + text.width, "ends inside the sidebar").toBeLessThanOrEqual(paper.x + paper.width);
-      const lastPage = await sidebar.getByRole("link", { name: "Account Reports" }).boundingBox();
+      const lastPage = await sidebar.getByRole("link", { name: "Portfolio" }).boundingBox();
       expect(text.y, "below the pages").toBeGreaterThanOrEqual(lastPage.y + lastPage.height);
       const feedback = await sidebar.getByRole("button", { name: "Send feedback" }).boundingBox();
       expect(text.y + text.height, "above Send feedback").toBeLessThanOrEqual(feedback.y);

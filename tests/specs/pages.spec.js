@@ -2513,7 +2513,7 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await expect(highlighted(page)).toHaveAttribute("data-tour", "envelope-transfer-table");
     });
 
-    test("Show me more goes on to Net Worth, the Portfolio, Account Reports and the assistant", async ({ page }) => {
+    test("Show me more goes on to Account Reports, Net Worth, the Portfolio and the assistant", async ({ page }) => {
       test.slow();
       // The user's own budget has the assistant (as entering the sample notes)
       await page.addInitScript(() => sessionStorage.setItem("sampleOwnAssistant", "1"));
@@ -2526,6 +2526,11 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await stop(page, "That's the tour!").getByRole("button", { name: "Show me more" }).click();
       const next = (title) => stop(page, title).getByRole("button", { name: "Next" }).click();
       const carryOn = () => stop(page, "Have a look around").getByRole("button", { name: "Continue" }).click();
+      await followLink(page, "Account Reports");
+      await expect(page).toHaveURL(/\/reports\/account$/);
+      await next("Money in and out");
+      await next("Balances");
+      await carryOn();
       await followLink(page, "Net Worth");
       await next("Net worth");
       await next("Month by month");
@@ -2534,11 +2539,6 @@ test.describe("getting started", { tag: "@getting-started" }, () => {
       await next("Your investments");
       await next("Its value over time");
       await next("Holdings and activity");
-      await carryOn();
-      await followLink(page, "Account Reports");
-      await expect(page).toHaveURL(/\/reports\/account$/);
-      await next("Money in and out");
-      await next("Balances");
       await carryOn();
       await expect(stop(page, "Meet the assistant ✨")).toContainText("Your own budget has an assistant");
       await next("Meet the assistant ✨");
