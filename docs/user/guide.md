@@ -475,24 +475,28 @@ You don't have to type a mortgage in every month. Mark it as a loan and its
 balance goes down by itself, one payment at a time. It's optional: anything you
 don't mark works as before.
 
-**Set it up** in Settings > Accounts: **Add Account**, then **Loan** as its type.
-(Or in this page's **Settings**, with the calculator button beside something you
-owe.) Say whether it's on Net Worth already, what kind of loan it is, what you
-owe today, the rate, the payment and the next payment's date. If your payment
-includes property tax or insurance, leave that part out. A line of credit you're
-only paying down works too. One you still borrow from doesn't, since the app
-can't see what you borrow: keep that as an ordinary account.
+**Set it up** in Settings > Accounts: **Add Account**, then **Loan** as its
+type. (Or in this page's **Settings**, with the calculator button beside
+something you owe.) Say whether it's on Net Worth already, what kind of loan it
+is, what you owe, the rate, the payment and the next payment's date. What you
+owe can be from a statement: give the statement's date, and the app takes off
+the payments since. (If Net Worth has a newer balance for it, the app works from
+that one.) If your payment includes property tax or insurance, leave that part
+out. A line of credit you're only paying down works too. One you still borrow
+from doesn't, since the app can't see what you borrow: keep that as an ordinary
+account.
 
 A **Loans** list then shows on this page, with what you owe on each and about when
 it's paid off. Choose one to see where your last payment went and what paying
 more would do.
 
 **Check it now and then:** choose the loan, then **Check the balance**, and type
-what your lender says. A small difference is normal, since lenders round and time
-things their own way. The app carries on from your number, which is saved as an
-entry like any other. A large difference usually means the rate or the payment
-changed: change it with **Edit loan**. That also changes the past months the app
-worked out; the balances you typed stay.
+what your lender says, today or on a statement's date. A small difference is
+normal, since lenders round and time things their own way. The app carries on
+from your number, which is saved as an entry like any other. A large difference
+usually means the rate or the payment changed: change it with **Edit loan**.
+That also changes the past months the app worked out; the balances you typed
+stay.
 
 **Edit loan** also has **Stop working out its balance**: the loan stays on Net
 Worth at its latest entry. The payments themselves are transactions in your

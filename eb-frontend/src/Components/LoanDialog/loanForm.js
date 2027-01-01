@@ -1,5 +1,7 @@
 // What the loan dialog's fields hold, checked: used by LoanDialog.jsx.
+import { DateTime } from "luxon";
 import { parseAmount } from "../../utils/amount";
+import { shortDate } from "../../utils/common";
 
 export const LOAN_KINDS = [
   { value: "fixedMortgage", label: "Fixed rate mortgage" },
@@ -44,6 +46,25 @@ export function readTerms({ kind, rate, payment, frequency, payday }) {
     payday: terms.loanPayday ? undefined : "Pick a date",
   };
   return { terms, errors };
+}
+
+/**
+ * The day a balance is from: not after today, nor before `earliest`.
+ *
+ * @param {DateTime|null} day - As picked
+ * @param {string} [earliest] - yyyy-MM-dd
+ * @returns {{ date: string|null, error: string|undefined }}
+ */
+export function readStatementDate(day, earliest) {
+  // A date still being typed can have a year like 0002
+  if (!day?.isValid || day.year < 1900)
+    return { date: null, error: "Pick a date" };
+  const date = day.toISODate();
+  if (date > DateTime.now().toISODate())
+    return { date: null, error: "Pick today or earlier" };
+  if (earliest && date < earliest)
+    return { date: null, error: `Pick ${shortDate(earliest)} or later` };
+  return { date, error: undefined };
 }
 
 export const hasErrors = (errors) => Object.values(errors).some(Boolean);

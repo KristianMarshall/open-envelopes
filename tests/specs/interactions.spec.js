@@ -3616,7 +3616,7 @@ test.describe("portfolio activity grid", { tag: "@portfolio" }, () => {
     const rowID = await added.getAttribute("data-id");
     // (The settlement date's cell has a Day too)
     await added.locator('[data-field="activityDate"]').getByRole("spinbutton", { name: "Day" }).click();
-    await page.keyboard.type("01122022");
+    await page.keyboard.type("30112022");
     await added.locator('[data-field="portfolioAccountID"] [role="combobox"]').click();
     await page.getByRole("option", { name: "TFSA", exact: true }).click();
     // A new row is a buy already
@@ -11126,7 +11126,7 @@ test.describe("loans", { tag: ["@loans", "@net-worth", "@settings"] }, () => {
   const fillTerms = async (page, dialog, { kind, owed, rate, payment }) => {
     await dialog.getByRole("combobox", { name: "Kind of loan" }).click();
     await page.getByRole("option", { name: kind }).click();
-    await dialog.getByRole("textbox", { name: "Owed today" }).fill(owed);
+    await dialog.getByRole("textbox", { name: "Owed", exact: true }).fill(owed);
     await dialog.getByRole("textbox", { name: "Interest rate" }).fill(rate);
     await dialog.getByRole("textbox", { name: "Payment", exact: true }).fill(payment);
   };
@@ -11206,6 +11206,20 @@ test.describe("loans", { tag: ["@loans", "@net-worth", "@settings"] }, () => {
     const check = page.getByRole("dialog", { name: "Check UI Loan" });
     await check.getByRole("textbox", { name: "What does your lender say?" }).fill("9,090");
     await expect(check.getByRole("status")).toContainText("$7.75 less than the app worked out.");
+    // A statement is compared with what the app has for its day, but one from
+    // before the latest entry isn't taken
+    const day = check.getByRole("group", { name: "On" }).getByRole("spinbutton").first();
+    await day.click();
+    await page.keyboard.type("15112022");
+    await expect(check).toContainText("On Nov 15, the app says you owed $9,550.00.");
+    await expect(check.getByRole("status")).toContainText("$460.00 less than the app worked out.");
+    await day.click();
+    await page.keyboard.type("01102022");
+    await check.getByRole("button", { name: "Use this number" }).click();
+    await expect(check.getByText("Pick Oct 15 or later")).toBeVisible();
+    await day.click();
+    await page.keyboard.type("20122022");
+    await expect(check).toContainText("The app says you owe $9,097.75.");
     const checked = waitForApi(page, "POST", "networth");
     await check.getByRole("button", { name: "Use this number" }).click();
     await checked;
@@ -11263,12 +11277,18 @@ test.describe("loans", { tag: ["@loans", "@net-worth", "@settings"] }, () => {
       await fillTerms(page, dialog, { kind: /^Car/, owed: "12000", rate: "7", payment: "400" });
       await dialog.getByRole("group", { name: "Next payment" }).getByRole("spinbutton").first().tap();
       await page.keyboard.type("01052023");
+      // From a statement: the payment since is taken off
+      await dialog.getByRole("group", { name: "On" }).getByRole("spinbutton").first().tap();
+      await page.keyboard.type("30112022");
       const created = waitForApi(page, "POST", "networth/loan");
       await dialog.getByRole("button", { name: "Save" }).tap();
       const { netWorthCatID } = await (await created).json();
       await expect(dialog).toHaveCount(0);
       await expect(loanRow(page, netWorthCatID)).toContainText("Phone Car Loan");
       await expect(loanRow(page, netWorthCatID)).toContainText("Loan · 7%");
+      expect(await entriesOf(page, netWorthCatID)).toMatchObject([{ netWorthDate: "2022-11-30", netWorthAmt: -12000 }]);
+      const report = await getJson(page, "reports/networthReport?endDate=2022-12-20");
+      expect(report.months.at(-1).values[`item-${netWorthCatID}`]).toBe(-11670);
 
       // Its card opens the loan's dialog, not the account's
       await loanRow(page, netWorthCatID).tap();
