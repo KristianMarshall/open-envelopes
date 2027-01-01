@@ -1,5 +1,7 @@
+import { Fragment } from "react";
 import {
   Box,
+  Divider,
   useMediaQuery,
   useTheme,
   List,
@@ -99,13 +101,15 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
                 (hasInvestments || !sidebarRoute.needsInvestments),
             )
             .map((sidebarRoute) => (
-              <SidebarLink
-                sidebarRoute={sidebarRoute}
-                key={sidebarRoute.path}
-                isSmall={isSmall}
-                setSidebarOpen={setSidebarOpen}
-                sidebarOpen={sidebarOpen}
-              />
+              <Fragment key={sidebarRoute.path}>
+                {sidebarRoute.startsGroup && <Divider component="li" sx={{ my: 1 }} />}
+                <SidebarLink
+                  sidebarRoute={sidebarRoute}
+                  isSmall={isSmall}
+                  setSidebarOpen={setSidebarOpen}
+                  sidebarOpen={sidebarOpen}
+                />
+              </Fragment>
             ))}
         </List>
         {/* At the bottom of the sidebar */}
