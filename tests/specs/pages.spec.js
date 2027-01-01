@@ -692,6 +692,77 @@ test.describe("assistant", { tag: "@assistant" }, () => {
     await expect(panel(page).getByText("Chequing")).toBeHidden();
   });
 
+  test("says where questions go before the first one, and again for a model from another company", async ({ page }) => {
+    await page.route("**/api/assistant", async (route) => {
+      const response = await route.fetch();
+      const assistant = await response.json();
+      const second = { ...assistant.models[0], id: "second", label: "Second model", service: "OpenAI" };
+      await route.fulfill({ response, json: { ...assistant, models: [...assistant.models, second] } });
+    });
+    await page.goto("/");
+    await page.evaluate(() => localStorage.removeItem("assistantAgreedServices"));
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page)).toContainText("it goes to Anthropic, the AI service");
+    await expect(panel(page).getByRole("textbox")).toHaveCount(0);
+
+    await panel(page).getByRole("button", { name: "Not now" }).click();
+    await expect(panel(page)).toBeHidden();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await panel(page).getByRole("button", { name: "OK, let's go" }).click();
+    await expect(panel(page).getByRole("textbox")).toBeVisible();
+
+    // Another company's model asks again; Not now stays with the first one
+    const pickSecond = async () => {
+      await panel(page).getByRole("combobox", { name: "Model" }).click();
+      await page.getByRole("option", { name: "Second model" }).click();
+      await expect(panel(page)).toContainText("it goes to OpenAI, the AI service");
+    };
+    await pickSecond();
+    await panel(page).getByRole("button", { name: "Not now" }).click();
+    await expect(panel(page).getByRole("combobox", { name: "Model" })).not.toContainText("Second model");
+    await pickSecond();
+    await panel(page).getByRole("button", { name: "OK, let's go" }).click();
+    await expect(panel(page).getByRole("combobox", { name: "Model" })).toContainText("Second model");
+
+    // Both are remembered
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(panel(page).getByRole("textbox")).toBeVisible();
+  });
+
+  test("an answer can be reported, with or without its text", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(panel(page), "What are my accounts?");
+    const report = panel(page).getByRole("button", { name: "Report this answer" });
+    const form = page.getByRole("dialog", { name: "Report this answer" });
+    const sentAfter = async (action) => {
+      const sent = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/feedback"));
+      await action();
+      return (await sent).postDataJSON();
+    };
+    const send = () => form.getByRole("button", { name: "Send" }).click();
+
+    // No comment needed
+    await report.click();
+    await expect(form).toContainText(/The lookup returned \d+ item/);
+    expect(await sentAfter(send)).toMatchObject({
+      kind: "answerWrong",
+      message: "It's wrong",
+      answer: expect.stringMatching(/The lookup returned \d+ item/),
+    });
+    await expect(form).toBeHidden();
+
+    await report.click();
+    await form.getByRole("button", { name: "It's harmful or offensive" }).click();
+    await form.getByRole("textbox", { name: "Your feedback" }).fill("Rude");
+    await form.getByRole("checkbox", { name: /The answer/ }).uncheck();
+    const body = await sentAfter(send);
+    expect(body).toMatchObject({ kind: "answerHarmful", message: "Rude" });
+    expect(body).not.toHaveProperty("answer");
+  });
+
   test("the drawer can be resized with the pointer and keyboard, and remembers its width", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open assistant" }).click();

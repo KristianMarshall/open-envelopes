@@ -5,7 +5,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 | Folder | What it holds |
 | --- | --- |
 | [user/](user/) | The user guide and its screenshots (`guide.md`). |
-| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md), [the public demo](ops/public-demo.md), [when something breaks](ops/when-something-breaks.md). |
+| [ops/](ops/) | Running the app: [self-hosting](ops/self-hosting.md), [deploying through the runner](ops/deploy-runner.md), [hosting households at home](ops/hosting-households.md), [the public demo](ops/public-demo.md), [the app on Google Play](ops/google-play.md), [when something breaks](ops/when-something-breaks.md). |
 | [features/](features/) | Design docs of what is built, kept for the reasons behind the choices. How it works now lives in `code/` (the area guides; `AGENTS.md` lists them). |
 | [code/](code/) | Area guides: how each part of the code works now, read by agents when a task touches it ([agents log](agents-log.md): how agents did). |
 | [plans/](plans/) | Ideas and plans not built yet (or parked). |
@@ -15,6 +15,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 
 - Assistant: [plan](features/assistant/plan.md) (start here), [spike](features/assistant/spike.md), [OAuth and MCP spike](features/assistant/oauth-spike.md), [images](features/assistant/images.md), [slicing large screenshots](features/assistant/image-slicing.md), [first-time setup](features/assistant/setup-guide.md), [panel polish](features/assistant/panel-polish.md), [Portfolio tools](features/assistant/portfolio-tools.md), [household memory](features/assistant/household-memory.md), [MCP read-only consent](features/mcp-read-only-consent.md)
 - [Sign-in rework, users and one-time links](features/login-and-users.md)
+- [Sign in with another device](features/sign-in-with-another-device.md)
 - [Deleting your own account](features/account-deletion.md)
 - [Global undo and redo](features/global-undo.md)
 - [Bulk delete, fill handle and paste](features/bulk-edit.md)
@@ -45,7 +46,7 @@ Where things are. For what is being worked on, see [status.md](status.md).
 - [The website](plans/website.md): the public pages are live; the phases after them aren't started.
 - [An admin page for the hosted households](plans/households-admin.md): seeing, backing up, updating and inviting them is built; restoring and reset links are left.
 - [Telling people about it](plans/marketing.md): the stages, from the family beta to the launch.
-- [The app in the App Store and on Google Play](plans/app-stores.md): the Android app works; the store review's needs are left.
+- [The app in the App Store and on Google Play](plans/app-stores.md): the Android app is ready for Google's test; the iPhone is later.
 - [Loans and credit cards](plans/loans-and-cards.md): loans on Net Worth are built; credit cards are not started.
 - [Ideas from Aspire Budgeting](plans/ideas-from-aspire.md): what we might add. Spending reports and the bill calendar are built.
 - [Backups and automatic updates](plans/backups-and-auto-updates.md): shipped; waiting only for a rollback to be seen on a real install.

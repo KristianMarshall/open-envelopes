@@ -3,10 +3,11 @@
 // that try is silent and changes nothing on screen. Then the email field
 // offers passkeys in its autofill list. The focused button and the email
 // path (Continue) start a prompt of their own, which replaces whatever is
-// pending (passkeyCeremonies.js).
+// pending (passkeyCeremonies.js). "Sign in with another device" is always
+// there: a browser doesn't say whether it has a passkey for this site.
 import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Box, Button, Divider, TextField, Typography } from "@mui/material";
-import { Key } from "@mui/icons-material";
+import { Devices, Key } from "@mui/icons-material";
 import {
   autofillSupported,
   cancelPasskeyRequest,
@@ -28,7 +29,7 @@ function startAutofill(onSignedIn, setError) {
     });
 }
 
-export default function SignInForm({ ready, onSignedIn }) {
+export default function SignInForm({ ready, onSignedIn, onOtherDevice }) {
   const [email, setEmail] = useState(lastSignInName);
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,6 +96,9 @@ export default function SignInForm({ ready, onSignedIn }) {
         onClick={() => signIn()}
       >
         Sign in with passkey
+      </Button>
+      <Button type="button" variant="outlined" size="large" startIcon={<Devices />} onClick={onOtherDevice}>
+        Sign in with another device
       </Button>
       <Divider>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>

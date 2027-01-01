@@ -58,12 +58,14 @@ function takePending(req, key) {
  * Options to sign in. With no passkeys listed the browser offers every
  * passkey it has for this site (they are all discoverable).
  * @param {Array} passkeys - Rows with `externalID` and `transports`, or []
+ * @param {"preferred"|"required"} [userVerification] - "required" insists on
+ *   the fingerprint, face or screen lock, not only on having the device
  */
-function signInOptions(passkeys) {
+function signInOptions(passkeys, userVerification = "preferred") {
   return generateAuthenticationOptions({
     rpID,
     allowCredentials: descriptors(passkeys),
-    userVerification: "preferred",
+    userVerification,
   });
 }
 
@@ -72,7 +74,8 @@ function signInOptions(passkeys) {
  * the pending state: the passkey belongs to the user the email path asked
  * for, if it named one; a returned user handle is the passkey's own (it may
  * be left out only when the request listed passkeys); then the signature,
- * counter, origin and RP ID. Returns `{ newCounter, credentialBackedUp }`,
+ * counter, origin, RP ID and, when the pending state has
+ * `requireUserVerification`, the fingerprint or screen lock. Returns `{ newCounter, credentialBackedUp }`,
  * or throws 401.
  */
 async function checkSignIn(response, passkey, pending) {
@@ -103,7 +106,7 @@ async function checkSignIn(response, passkey, pending) {
         counter: Number(passkey.signatureCounter),
         transports: decodeTransports(passkey.transports),
       },
-      requireUserVerification: false,
+      requireUserVerification: pending.requireUserVerification === true,
     });
   } catch (_error) {
     throw notRecognised();
@@ -169,12 +172,17 @@ async function checkNewPasskey(response, pending) {
 /**
  * Signs the browser in as `user` (a new session ID: passport regenerates it)
  * and notes the passkey it used, so removing that passkey can end the session.
+ * @param {Object} [device] - For a device signed in with another one
+ *   (Services/deviceSignIn.service.js): what Settings > Users shows of it, and
+ *   `until`, when "just this once" ends
  */
-function signInSession(req, user, publicKeyCredentialID) {
+function signInSession(req, user, publicKeyCredentialID, device) {
   return new Promise((resolve, reject) => {
     req.login(user, (error) => {
       if (error) return reject(error);
       req.session.passkeyID = publicKeyCredentialID;
+      if (device) req.session.device = device;
+      if (device?.until) req.session.cookie.maxAge = device.until - Date.now();
       resolve();
     });
   });

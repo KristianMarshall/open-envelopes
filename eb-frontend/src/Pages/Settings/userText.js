@@ -1,5 +1,5 @@
 // The second lines of Settings > Users: a user's (when they joined, how many
-// passkeys they have, when they last signed in) and a passkey's.
+// passkeys they have, when they last signed in), a passkey's and a device's.
 import { DateTime } from "luxon";
 
 export const shortDate = (iso) => DateTime.fromISO(iso).toLocaleString(DateTime.DATE_MED);
@@ -16,4 +16,12 @@ export function userDetails(user) {
 export function passkeyDetails(passkey) {
   const lastUsed = passkey.lastUsed ? ` · last used ${shortDate(passkey.lastUsed)}` : "";
   return `Added ${shortDate(passkey.created)}${lastUsed}`;
+}
+
+// The second line of one of Other devices; `until` is for "just this once"
+export function deviceDetails(device) {
+  const until = device.until
+    ? ` · just this once, until ${DateTime.fromISO(device.until).toLocaleString(DateTime.DATETIME_MED)}`
+    : "";
+  return `Signed in ${shortDate(device.signedIn)}${until}`;
 }

@@ -108,13 +108,26 @@ async function loadModels(env = process.env) {
   return [envModel(env), ...rows.map(rowToModel)].filter(Boolean);
 }
 
+/**
+ * Who gets the questions asked of a model, as the chat's notice names it: the
+ * company, or the server's name for any other address (one's own Ollama)
+ */
+const serviceName = ({ kind, baseURL }) => {
+  if (kind === "anthropic") return "Anthropic";
+  if (isAzureOpenAIBaseURL(baseURL)) return "Microsoft Azure";
+  // The server settings' address isn't checked, so it may not be a full one
+  const hostname = (URL.canParse(baseURL) && new URL(baseURL).hostname) || String(baseURL);
+  return hostname === "api.openai.com" ? "OpenAI" : hostname;
+};
+
 /** What the browser needs to know about a model (never a key) */
-const publicModel = ({ id, label, provider, prices, vision }) => ({
-  id,
-  label,
-  provider,
-  prices,
-  vision,
+const publicModel = (model) => ({
+  id: model.id,
+  label: model.label,
+  provider: model.provider,
+  service: serviceName(model),
+  prices: model.prices,
+  vision: model.vision,
 });
 
 /** The model a request names, else the default (the first); undefined when there are none */

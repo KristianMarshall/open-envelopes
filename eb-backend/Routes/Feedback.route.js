@@ -1,8 +1,8 @@
 // Send feedback (Components/Feedback in the frontend; docs/code/feedback.md).
 // GET answers { enabled, from, budget }: whether this install sends comments
 // to the team, and who the form says they are from. POST { kind, message,
-// page, app, error? } sends one; who it is from is the signed-in user, not
-// something the form says.
+// page, app, error?, answer? } sends one (`answer`: the assistant's, when it is
+// reported); who it is from is the signed-in user, not something the form says.
 const express = require("express");
 const router = express.Router();
 const { rateLimit } = require("express-rate-limit");
@@ -46,6 +46,7 @@ router
           page: text(200),
           app: text(200),
           error: text(1000),
+          answer: text(5000),
         },
         { required: ["kind", "message", "page", "app"] },
       );

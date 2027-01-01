@@ -27,16 +27,16 @@ function removeExpired() {
   for (const [hash, { expires }] of codes) if (expires <= Date.now()) codes.delete(hash);
 }
 
-/** A one-time code that signs in as `userID`, for the app that knows the challenge's secret */
-function createCode(challenge, { userID, passkeyID }) {
+/** A one-time code for the app that knows the challenge's secret; it gets the browser's sign-in */
+function createCode(challenge, { userID, passkeyID, device }) {
   secretFrom(challenge, "challenge");
   removeExpired();
   const code = newLinkToken();
-  codes.set(hashLinkToken(code), { challenge, userID, passkeyID, expires: Date.now() + CODE_MS });
+  codes.set(hashLinkToken(code), { challenge, userID, passkeyID, device, expires: Date.now() + CODE_MS });
   return code;
 }
 
-/** Uses up a code: `{ userID, passkeyID }`, or 400. A wrong secret uses it up too. */
+/** Uses up a code: `{ userID, passkeyID, device }`, or 400. A wrong secret uses it up too. */
 function takeCode(code, verifier) {
   const hash = hashLinkToken(secretFrom(code, "code"));
   secretFrom(verifier, "verifier");
@@ -46,7 +46,7 @@ function takeCode(code, verifier) {
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
   if (!found || found.challenge !== challenge)
     throw new ApiError(400, "This sign-in has expired. Try again from the app.");
-  return { userID: found.userID, passkeyID: found.passkeyID };
+  return { userID: found.userID, passkeyID: found.passkeyID, device: found.device };
 }
 
 module.exports = { CODE_MS, createCode, takeCode };

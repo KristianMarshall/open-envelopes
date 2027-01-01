@@ -3,7 +3,7 @@
 // older server may still send.
 
 /** Added to the web view's user agent, which is how the site knows it is in the app */
-export const USER_AGENT = "OpenEnvelopesApp/0.2";
+export const USER_AGENT = "OpenEnvelopesApp/0.3";
 
 // Links the site opens, which the web view hands to the app
 export const SIGN_IN_LINK = "openenvelopes://sign-in";

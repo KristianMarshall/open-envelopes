@@ -2,7 +2,7 @@
 // sign-in, the first account's registration (only while no user exists), the
 // invite and reset links of Settings > Users (the /link page), restoring a
 // backup on a fresh install, a new passkey after a restore at another address,
-// and logging out. Each ceremony is two requests, options then verify, with its
+// signing in on a new device with one that is signed in, and logging out. Each ceremony is two requests, options then verify, with its
 // challenge kept in the session in between (Services/passkey.service.js).
 const express = require("express");
 const router = express.Router();
@@ -14,8 +14,11 @@ const { transactionWrapper } = require("../db/db");
 const { userTable, passkeyTable, passkeyLinkTable } = require("../db/queries");
 const passkeys = require("../Services/passkey.service");
 const appSignIn = require("../Services/appSignIn.service");
+const deviceSignIn = require("../Services/deviceSignIn.service");
 const { parseLinkToken, assertLinkUsable } = require("../utils/linkToken");
 const { setupCodeMatches } = require("../utils/setupCode");
+const { deviceFrom } = require("../utils/deviceName");
+const { compareConnections } = require("../utils/sameConnection");
 const { closeUserStreams } = require("./Events.route");
 const { MAX_BACKUP_BYTES, restoreEncrypted } = require("../Services/restore.service");
 const { restoreCodeWorks, endRestoreCode } = require("../Services/restoreCode.service");
@@ -25,10 +28,11 @@ require("../Services/passport.service").initPassport();
 const SIGN_IN = "pendingPasskeyAuthentication";
 const REGISTRATION = "pendingPasskeyRegistration";
 const LINK = "pendingPasskeyLink";
+const APPROVAL = "pendingDeviceApproval";
 // When set, the first account's registration needs it (utils/setupCode.js)
 const SETUP_CODE = process.env.SETUP_CODE || null;
 
-router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/restored", "/api/link", "/api/app-sign-in"], authRateLimiter);
+router.use(["/api/login/passkey", "/api/register/passkey", "/api/register/restore", "/api/restored", "/api/link", "/api/app-sign-in", "/api/device-sign-in"], authRateLimiter);
 
 /** The email or username a form sent: trimmed text; 400 when empty */
 function userEmailFrom(body) {
@@ -296,18 +300,99 @@ router.post(
 router.post("/api/app-sign-in/code", (req, res) => {
   if (!req.isAuthenticated()) throw new ApiError(401, "Sign in first.");
   const { userID } = req.user;
-  const { passkeyID } = req.session;
-  res.json({ code: appSignIn.createCode(req.body?.challenge, { userID, passkeyID }) });
+  const { passkeyID, device } = req.session;
+  res.json({ code: appSignIn.createCode(req.body?.challenge, { userID, passkeyID, device }) });
 });
 
 router.post(
   "/api/app-sign-in/session",
   asyncHandler(async (req, res) => {
-    const { userID, passkeyID } = appSignIn.takeCode(req.body?.code, req.body?.verifier);
+    const { userID, passkeyID, device } = appSignIn.takeCode(req.body?.code, req.body?.verifier);
     const [user] = await userTable.getUser(userID);
     if (!user) throw new ApiError(400, "This account was removed.");
-    await passkeys.signInSession(req, user, passkeyID);
+    await passkeys.signInSession(req, user, passkeyID, device);
     res.json({ success: true });
+  }),
+);
+
+// --- Sign in with another device ------------------------------------------
+// The new device starts a request and shows it as a QR code; a device that is
+// signed in (or can sign in with a passkey) opens it, answers, and shows a
+// code, which finishes the new device's sign-in (Services/deviceSignIn.service.js).
+// Finding a request by its short code, and what comes after, need a session
+// (Devices.route.js).
+
+router.post("/api/device-sign-in/start", (req, res) => {
+  const request = deviceSignIn.startRequest(deviceFrom(req.get("user-agent")), req.ip);
+  // Only this session can finish it: whoever sees the QR code has the ID too
+  req.session.deviceRequest = request.id;
+  res.json(request);
+});
+
+router.post("/api/device-sign-in/look", (req, res) => {
+  const { device, ip } = deviceSignIn.waitingRequest(req.body?.id);
+  res.json({
+    device,
+    connection: compareConnections(ip, req.ip),
+    signedInAs: req.user?.userEmail ?? null,
+  });
+});
+
+router.post("/api/device-sign-in/refuse", (req, res) => {
+  deviceSignIn.refuseRequest(req.body?.id);
+  res.json({ ok: true });
+});
+
+// Always a passkey, with the fingerprint or screen lock, also when this
+// browser is signed in: an unlocked phone someone picks up can't approve
+router.post(
+  "/api/device-sign-in/approve/options",
+  asyncHandler(async (req, res) => {
+    const { id } = deviceSignIn.waitingRequest(req.body?.id);
+    if (typeof req.body.justOnce !== "boolean") throw new ApiError(400, "justOnce must be true or false");
+    const userID = req.user?.userID ?? null;
+    const options = await passkeys.signInOptions(userID ? await passkeyTable.userPasskeys(userID) : [], "required");
+    passkeys.startPending(req, APPROVAL, {
+      challenge: options.challenge,
+      userID,
+      requireUserVerification: true,
+      requestID: id,
+      justOnce: req.body.justOnce,
+    });
+    res.json(options);
+  }),
+);
+
+router.post(
+  "/api/device-sign-in/approve/verify",
+  asyncHandler(async (req, res) => {
+    const pending = passkeys.takePending(req, APPROVAL);
+    if (typeof req.body?.id !== "string" || req.body.id.length > 255)
+      throw new ApiError(400, "Invalid passkey response");
+    const passkey = await passkeyTable.findPasskey(req.body.id);
+    const signedIn = await passkeys.checkSignIn(req.body, passkey, pending);
+    await passkeyTable.recordSignIn(passkey.publicKeyCredentialID, signedIn);
+
+    const { userID, publicKeyCredentialID: passkeyID } = passkey;
+    const code = deviceSignIn.approveRequest(pending.requestID, { userID, passkeyID, justOnce: pending.justOnce });
+    // The passkey signs this browser in as well, if it wasn't: it can then
+    // see whether the code was used, and sign the device out
+    if (!req.user) {
+      const [user] = await userTable.getUser(userID);
+      await passkeys.signInSession(req, user, passkeyID);
+    }
+    res.json({ code });
+  }),
+);
+
+router.post(
+  "/api/device-sign-in/finish",
+  asyncHandler(async (req, res) => {
+    const { userID, passkeyID, device } = deviceSignIn.finishRequest(req.session.deviceRequest, req.body?.code);
+    const [user] = await userTable.getUser(userID);
+    if (!user) throw new ApiError(410, "This account was removed.");
+    await passkeys.signInSession(req, user, passkeyID, device);
+    res.json({ userEmail: user.userEmail, label: device.label, justOnce: device.until !== null });
   }),
 );
 

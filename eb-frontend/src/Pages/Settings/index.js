@@ -78,12 +78,13 @@ export async function netWorthItemsLoader() {
 }
 
 export async function usersLoader() {
-  const [users, links, passkeys] = await Promise.all([
+  const [users, links, passkeys, devices] = await Promise.all([
     fetchWrapper({ url: "users" }),
     fetchWrapper({ url: "users/links" }),
     fetchWrapper({ url: "passkeys" }),
+    fetchWrapper({ url: "devices" }),
   ]);
-  return { users, links, passkeys };
+  return { users, links, passkeys, ...devices };
 }
 
 export async function connectedAppsLoader() {

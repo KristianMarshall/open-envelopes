@@ -2,7 +2,7 @@
   "expo": {
     "name": "Open Envelopes",
     "slug": "open-envelopes",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "openenvelopes",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -13,9 +13,11 @@
     },
     "android": {
       "package": "ca.openenvelopes.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE"
       ],

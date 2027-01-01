@@ -10,6 +10,7 @@ const ApiError = require("../utils/ApiError");
 const { parseId } = require("../utils/common");
 const { passkeyTable, userTable } = require("../db/queries");
 const passkeys = require("../Services/passkey.service");
+const { notePasskey } = require("../Services/deviceSignIn.service");
 const { closeSessionStreams } = require("./Events.route");
 
 const ADDITION = "pendingPasskeyAddition";
@@ -56,6 +57,13 @@ router.post(
       undefined,
       credentialName,
     );
+    // A device signed in with another one now has its own: it no longer
+    // depends on the passkey that approved it
+    if (req.session.device) {
+      req.session.passkeyID = passkeyID;
+      req.session.device.hasPasskey = true;
+      notePasskey(req.session.device.id, passkeyID);
+    }
     res.json({ success: true, passkeyID });
   }),
 );

@@ -25,7 +25,9 @@ same total; the envelopes only say what the money is *for*.
    screen asks for your passkey by itself; if you dismiss the prompt, use
    **Sign in with passkey**, or type your email or username and choose
    **Continue**. You then stay signed in on that device for as long as you
-   use the app: only 30 days without opening it sign you out.
+   use the app: only 30 days without opening it sign you out. On a device
+   that doesn't have your passkey, choose **Sign in with another device**
+   ("Users and passkeys", below).
 
    ![Registering on a new install](images/register.png)
 
@@ -778,6 +780,26 @@ give them names, and remove one you no longer use (not your only one);
 devices that signed in with a removed passkey are signed out. None of this
 can be undone.
 
+**Sign in with another device** gets you in on a device that doesn't have
+your passkey, such as a new phone or a computer at work. You need a device
+where you're signed in:
+
+1. On the new device, open the sign-in page and choose **Sign in with another
+   device**. It shows a QR code.
+2. Scan it with the camera of the phone or tablet where you're signed in. On a
+   device without a camera, choose **Sign in another device** in Settings >
+   Users and passkeys and type the short code under the QR code.
+3. Choose **It's my device** to stay signed in there, or **Just this once** on
+   someone else's: that signs out by itself after 12 hours, and can't invite
+   people, add passkeys or connect apps. Then confirm with your fingerprint,
+   face or screen lock.
+4. Type the 6 digits it shows on the new device, within 2 minutes.
+
+Only do this for a device in front of you. If someone sends you such a QR code
+or asks you for the 6 digits, choose **Not me, stop**: they would get into your
+budget. **Other devices**, in Settings > Users and passkeys, lists the devices
+signed in this way that have no passkey of their own, each with **Sign out**.
+
 **Delete my account**, at the end of the page, removes you, after your passkey
 confirms it. If others share the budget, only your account goes, with your
 passkeys, assistant chats, the notes you wrote and your connected apps; the
@@ -790,7 +812,10 @@ budget on that server until whoever runs it sets a new setup code.
 ## The budget assistant
 
 Once a model is set up (README, "The budget assistant"), the robot button in
-the top bar opens a chat. Ask about your budget ("Which envelopes are
+the top bar opens a chat. The first time, it says which AI service your
+messages go to, with the parts of your budget it needs to answer them; nothing
+is sent until you choose **OK, let's go**. It asks again if you switch to a
+model from another service. Ask about your budget ("Which envelopes are
 overspent?", "Where did my money go this month?"), attach or paste a photo of
 a receipt (long or wide screenshots are fine; they are sent in pieces), or
 ask it to add or change things. Changes wait for your **Approve** (or
@@ -812,6 +837,10 @@ it, and can read the table on your screen when you ask about "these" rows;
 before taking you to another page it asks, unless you asked to see
 something or **Ask before changes** is off. It reads this guide to answer
 how something in the app works.
+
+If an answer is wrong or offensive, the flag under it opens **Report this
+answer**. The answer is sent along unless you uncheck its box, since it can have
+amounts in it.
 
 The panel's header has **New chat**, the list of your past **Conversations**
 (reopen, rename or delete one; they are saved), the cost so far if your

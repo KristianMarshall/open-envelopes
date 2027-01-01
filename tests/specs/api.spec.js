@@ -713,6 +713,47 @@ test.describe("your passkeys", { tag: "@settings" }, () => {
   });
 });
 
+test.describe("sign in with another device", { tag: "@login" }, () => {
+  test("only the asking session can finish, and approving needs a passkey", async ({ request, playwright }) => {
+    const newSession = () =>
+      playwright.request.newContext({
+        baseURL: `http://localhost:${BACKEND_PORT}`,
+        storageState: { cookies: [], origins: [] },
+      });
+    const [device, stranger] = [await newSession(), await newSession()];
+    try {
+      const { id, shortCode } = await (await send(device, "POST", "device-sign-in/start")).json();
+      expect((await send(device, "POST", "device-sign-in/finish", { code: "123456" })).status()).toBe(400);
+      expect((await send(stranger, "POST", "device-sign-in/finish", { code: "123456" })).status()).toBe(404);
+
+      // Finding it by the short code, and following it, need a session
+      expect((await send(stranger, "POST", "devices/find", { shortCode })).status()).toBe(401);
+      expect(await (await send(request, "POST", "devices/find", { shortCode })).json()).toEqual({ id });
+      expect((await request.get(`/api/devices/requests/${id}`)).status()).toBe(404);
+
+      await expectRefused(await send(request, "POST", "device-sign-in/approve/options", { id }), /justOnce/, "no answer");
+      const options = await (await send(request, "POST", "device-sign-in/approve/options", { id, justOnce: false })).json();
+      expect(options.userVerification).toBe("required");
+      expect((await send(request, "POST", "device-sign-in/approve/verify", { id: "x" })).status()).toBe(401);
+      await expectRefused(await send(request, "POST", "device-sign-in/approve/verify", { id: "x" }), /expired/, "used challenge");
+
+      // Refused: nothing left to look at, approve or finish
+      expect((await send(request, "POST", "device-sign-in/refuse", { id })).ok()).toBe(true);
+      expect((await send(request, "POST", "device-sign-in/look", { id })).status()).toBe(410);
+      expect((await send(request, "POST", "device-sign-in/approve/options", { id, justOnce: false })).status()).toBe(410);
+      expect((await send(device, "POST", "device-sign-in/finish", { code: "123456" })).status()).toBe(410);
+    } finally {
+      await device.dispose();
+      await stranger.dispose();
+    }
+  });
+
+  test("the devices list is empty, and signing out an unknown one is a 404", async ({ request }) => {
+    expect(await getJson(request, "devices")).toEqual({ justOnceUntil: null, devices: [] });
+    expect((await send(request, "DELETE", "devices/nope")).status()).toBe(404);
+  });
+});
+
 test("adding a passkey without a pending request is refused", { tag: "@login" }, async ({ request }) => {
   await expectRefused(await send(request, "POST", "passkeys/verify", {}), /expired/, "no challenge");
 });
@@ -756,7 +797,7 @@ test.describe("assistant", { tag: "@assistant" }, () => {
   test("says it is switched on (the tests use the mock model)", async ({ request }) => {
     expect(await getJson(request, "assistant")).toEqual({
       enabled: true,
-      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", prices: null, vision: true }],
+      models: [{ id: "env", label: "claude-sonnet-5-5", provider: "From server settings", service: "Anthropic", prices: null, vision: true }],
       approval: "ask",
       mcp: true,
       // The test budget has envelopes of its own

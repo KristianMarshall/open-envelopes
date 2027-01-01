@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const crypto = require("crypto");
 const { CODE_MS, createCode, takeCode } = require("../Services/appSignIn.service");
 
-const session = { userID: 1, passkeyID: 2 };
+const session = { userID: 1, passkeyID: 2, device: { id: "a", until: null } };
 const newSecret = () => crypto.randomBytes(32).toString("base64url");
 const challengeOf = (verifier) => crypto.createHash("sha256").update(verifier).digest("base64url");
 
