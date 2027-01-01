@@ -33,6 +33,7 @@ test("inputs accept valid examples", () => {
     list_frequencies: {},
     list_net_worth_items: {},
     list_net_worth_entries: { netWorthCatID: 2 },
+    list_loans: {},
     got_paid_preview: {},
     budget_month: { date: "2022-12-20" },
     check_statement: {
@@ -225,6 +226,26 @@ test("a write tool's arguments are checked before anything runs", () => {
   assert.equal(create.safeParse({ ...good, accountID: 0 }).success, false);
   const clearMemo = { summary: "Clear the memo", transactionID: 5, memo: null };
   assert.equal(byName("update_transaction").input.safeParse(clearMemo).success, true);
+});
+
+test("a loan needs all its terms, and a change only what changes", () => {
+  const loan = {
+    summary: "Work out the Mortgage's balance",
+    netWorthCatID: 2,
+    kind: "fixedMortgage",
+    ratePercent: 4.79,
+    payment: 1822.62,
+    paymentsPerYear: 12,
+    paymentDate: "2023-01-01",
+  };
+  const accepts = (tool, args) => byName(tool).input.safeParse(args).success;
+  assert.equal(accepts("set_up_loan", loan), true);
+  assert.equal(accepts("set_up_loan", { ...loan, payment: undefined }), false);
+  assert.equal(accepts("set_up_loan", { ...loan, paymentsPerYear: 13 }), false);
+  assert.equal(accepts("set_up_loan", { ...loan, ratePercent: 101 }), false);
+  const change = { summary: "New rate", netWorthCatID: 2, ratePercent: 5 };
+  assert.equal(accepts("update_loan", change), true);
+  assert.equal(accepts("update_loan", { ...change, paymentDate: "soon" }), false);
 });
 
 test("a suggested transaction is skipped or restored by its key, for a date or for good", () => {

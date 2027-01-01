@@ -10,15 +10,18 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
+  InputAdornment,
   Stack,
   Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import { Delete } from "@mui/icons-material";
+import { Calculate, Delete } from "@mui/icons-material";
 import { StateContext } from "../../Context";
+import LoanDialog from "../../Components/LoanDialog";
 import { fetchWrapper } from "../../utils/api";
 import { changesOf } from "../../Undo/undoResources";
 import { push } from "../../Undo/undoStack";
@@ -28,13 +31,14 @@ import { push } from "../../Undo/undoStack";
 const record = (resource, kind, entry) =>
   push({ resource, kind, data: { entries: [entry] } });
 
-function TypeToggle({ label, value, onChange }) {
+function TypeToggle({ label, value, onChange, disabled }) {
   return (
     <ToggleButtonGroup
       exclusive
       size="small"
       color="primary"
       value={value}
+      disabled={disabled}
       aria-label={label}
       // Pressing the selected type again would deselect it
       onChange={(_event, newValue) => newValue && onChange(newValue)}
@@ -45,8 +49,10 @@ function TypeToggle({ label, value, onChange }) {
   );
 }
 
-function ItemRow({ item, onChange, onDelete }) {
+function ItemRow({ item, isLoan, onChange, onDelete, onLoan }) {
   const [name, setName] = useState(item.netWorthCatName);
+
+  const loanLabel = isLoan ? "Edit loan" : "Work out its balance";
 
   const commitName = () => {
     const trimmedName = name.trim();
@@ -70,7 +76,25 @@ function ItemRow({ item, onChange, onDelete }) {
         onKeyDown={(event) => {
           if (event.key === "Enter") event.target.blur();
         }}
-        slotProps={{ htmlInput: { "aria-label": "Name", maxLength: 255 } }}
+        slotProps={{
+          htmlInput: { "aria-label": "Name", maxLength: 255 },
+          input: {
+            endAdornment: item.netWorthCatType === "liability" && (
+              <InputAdornment position="end">
+                <Tooltip title={loanLabel}>
+                  <IconButton
+                    edge="end"
+                    aria-label={`${loanLabel}: ${item.netWorthCatName}`}
+                    color={isLoan ? "primary" : "default"}
+                    onClick={onLoan}
+                  >
+                    <Calculate />
+                  </IconButton>
+                </Tooltip>
+              </InputAdornment>
+            ),
+          },
+        }}
         sx={{ flex: "1 1 10rem", minWidth: 0 }}
       />
       {/* Wraps below the name as one line on a narrow screen */}
@@ -78,6 +102,8 @@ function ItemRow({ item, onChange, onDelete }) {
         <TypeToggle
           label="Type"
           value={item.netWorthCatType}
+          // A loan is money owed
+          disabled={isLoan}
           onChange={(netWorthCatType) => onChange({ netWorthCatType })}
         />
         <FormControlLabel
@@ -108,10 +134,10 @@ function ItemRow({ item, onChange, onDelete }) {
  * liabilities entered by hand. Changes save as they are made. It shows a change
  * straight away and the loader data catches up once the page revalidates. Used
  * by the Net Worth page's settings dialog and Settings > Net Worth, so both
- * need a loader with `netWorthCategories` and `accounts`.
+ * need a loader with `netWorthCategories`, `accounts` and `loans`.
  */
 export default function NetWorthItems() {
-  const { netWorthCategories, accounts } = useLoaderData();
+  const { netWorthCategories, accounts, loans } = useLoaderData();
   const { revalidate } = useRevalidator();
   const { setSnackbar } = use(StateContext);
 
@@ -132,6 +158,10 @@ export default function NetWorthItems() {
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("asset");
   const [itemToDelete, setItemToDelete] = useState(null);
+  // The liability whose loan dialog is open
+  const [loanItem, setLoanItem] = useState(null);
+  const loanOf = (item) =>
+    loans.find((loan) => loan.netWorthCatID === item.netWorthCatID);
 
   const withOverrides = (record, key) => ({ ...record, ...overrides[key] });
 
@@ -305,6 +335,8 @@ export default function NetWorthItems() {
               <ItemRow
                 key={`${item.netWorthCatID}-${item.netWorthCatName}`}
                 item={item}
+                isLoan={Boolean(loanOf(item))}
+                onLoan={() => setLoanItem(item)}
                 onChange={(changes) => updateItem(item, changes)}
                 onDelete={() => setItemToDelete(item)}
               />
@@ -342,6 +374,14 @@ export default function NetWorthItems() {
           </Stack>
         </Box>
       </Stack>
+      {loanItem && (
+        <LoanDialog
+          loan={loanOf(loanItem)}
+          item={loanItem}
+          onSaved={() => revalidate()}
+          onClose={() => setLoanItem(null)}
+        />
+      )}
       <Dialog
         open={itemToDelete !== null}
         onClose={() => setItemToDelete(null)}

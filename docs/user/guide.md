@@ -469,6 +469,35 @@ change in the items still shown.
 
 ![Net Worth](images/net-worth.png)
 
+### Loans that work themselves out
+
+You don't have to type a mortgage in every month. Mark it as a loan and its
+balance goes down by itself, one payment at a time. It's optional: anything you
+don't mark works as before.
+
+**Set it up** in Settings > Accounts: **Add Account**, then **Loan** as its type.
+(Or in this page's **Settings**, with the calculator button beside something you
+owe.) Say whether it's on Net Worth already, what kind of loan it is, what you
+owe today, the rate, the payment and the next payment's date. If your payment
+includes property tax or insurance, leave that part out. A line of credit you're
+only paying down works too. One you still borrow from doesn't, since the app
+can't see what you borrow: keep that as an ordinary account.
+
+A **Loans** list then shows on this page, with what you owe on each and about when
+it's paid off. Choose one to see where your last payment went and what paying
+more would do.
+
+**Check it now and then:** choose the loan, then **Check the balance**, and type
+what your lender says. A small difference is normal, since lenders round and time
+things their own way. The app carries on from your number, which is saved as an
+entry like any other. A large difference usually means the rate or the payment
+changed: change it with **Edit loan**. That also changes the past months the app
+worked out; the balances you typed stay.
+
+**Edit loan** also has **Stop working out its balance**: the loan stays on Net
+Worth at its latest entry. The payments themselves are transactions in your
+budget, as before; a loan here doesn't touch your envelopes.
+
 ## Portfolio
 
 Your investment accounts (a TFSA, an RRSP...), valued from their trades, in
@@ -602,12 +631,14 @@ below). On a computer
 the list sits beside the open section; on a phone Settings opens on the list,
 and the arrow at the top of a section goes back to it.
 
-**Accounts** lists your budget accounts and investment accounts in one table,
-budget accounts first. **Add Account** adds a row: a name, a **Starting
-Balance** (what's in it today; for a budget account that money goes to
-Available to Budget), and the **Investment** box for an account of trades
-rather than purchases. The Investment box can only be ticked on a new row:
-once saved, an account's kind can't change. A saved investment account's
+**Accounts** lists your budget accounts, loans and investment accounts in one
+table, budget accounts first. **Add Account** adds a row: a name, a
+**Starting Balance** (what's in it today; for a budget account that money goes to
+Available to Budget) and a **Type**. The type is **Everyday** for chequing, savings, cash and
+cards, **Loan** for a mortgage or another loan whose balance the app works out
+(see Loans that work themselves out, above), or **Investment** for an account of
+trades rather than purchases. Pick it on the new row: once saved, an account's
+type can't change. A loan's row opens its own window to edit it. A saved investment account's
 starting balance is a Deposit you edit in the Portfolio. **Hidden** leaves an
 account out of the balances on the Accounts panel. **Net Worth** shows which
 Net Worth item an investment account is linked to. On an investment account's

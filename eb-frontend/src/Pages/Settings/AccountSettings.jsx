@@ -1,14 +1,14 @@
-// Settings > Accounts: budget accounts (table `account`) and investment
-// accounts (table `portfolioAccount`) in one grid; see accountRows.js for the
-// rows. The Investment box is set on a new row and decides which kind Add
-// creates. Phones get list view: cards, and a full-screen dialog.
+// Settings > Accounts: budget accounts (table `account`), loans (table `loan`)
+// and investment accounts (table `portfolioAccount`) in one grid; see
+// accountRows.js for the rows. The Type is set on a new row and decides which
+// kind Add creates; Loan opens the loan dialog instead. Phones get list view:
+// cards, and a full-screen dialog.
 import { useLoaderData, useRevalidator } from "react-router";
 import StripedDataGrid from "../../Components/StripedDataGrid";
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
-  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
@@ -21,17 +21,20 @@ import { fetchWrapper } from "../../utils/api";
 import {
   GridActionsCell,
   GridActionsCellItem,
+  GridEditSingleSelectCell,
   Toolbar,
   useGridApiRef,
 } from "#mui-x/dataGrid";
 import {
   Add,
   Delete,
+  Edit,
   Link as LinkIcon,
   Savings,
 } from "@mui/icons-material";
 import { currencyColumn, MoneyCell } from "../../Components/CustomColumns";
 import { NameEditCell } from "../../Components/CustomEditCells";
+import LoanDialog from "../../Components/LoanDialog";
 import ToolbarActionButton from "../../Components/ToolbarActionButton";
 import { accountBody, removeAccount } from "../../Undo/resources/account";
 import {
@@ -40,6 +43,7 @@ import {
 } from "../../Undo/resources/portfolioAccount";
 import useUndoGrid from "../../Undo/useUndoGrid";
 import { StateContext } from "../../Context";
+import { afterDialogCloses } from "../../Hooks/useBackCloses";
 import useSSEvents from "../../Hooks/useSSEvents";
 import useListView, {
   LIST_VIEW_TOOLBAR_PADDING,
@@ -49,9 +53,12 @@ import AccountEditDialog from "./AccountEditDialog";
 import FundingEnvelopeDialog from "./FundingEnvelopeDialog";
 import NetWorthLinkDialog from "./NetWorthLinkDialog";
 import {
+  ACCOUNT_TYPES,
   accountGridRows,
+  accountTypeLabel,
   toGridAccount,
   toGridInvestment,
+  toGridLoan,
   startingBalanceError,
 } from "./accountRows";
 import { SETTINGS_TABLE_WIDTH } from "./settingsTableWidth";
@@ -94,8 +101,8 @@ function TableToolbar({ addAccount, isListView }) {
   );
 }
 
-// The kind of an account is only chosen when it is added
-const KIND_TOOLTIP = "An account's kind can't change once it has history.";
+// The type of an account is only chosen when it is added
+const TYPE_TOOLTIP = "An account's type can't change once it has history.";
 
 const STARTING_BALANCE_TOOLTIP =
   "An investment account's starting balance is a Deposit; edit it in the Portfolio.";
@@ -112,17 +119,23 @@ function ActionWithTooltip({ title, ...props }) {
   );
 }
 
-// A saved account's kind can't change, and a saved investment account's
-// starting balance is a Deposit. (MUI reads this from the grid, not a column.)
+const isInvestment = (row) => row.accountType === "investment";
+
+// A saved account's type can't change, a saved investment account's starting
+// balance is a Deposit, and a loan has its own dialog. (MUI reads this from the
+// grid, not a column.)
 const isCellEditable = ({ row, field }) => {
-  if (field === "investment") return Boolean(row.newRow);
-  if (field === "startingBalance") return !row.investment || Boolean(row.newRow);
+  if (row.loan) return false;
+  if (field === "accountType") return Boolean(row.newRow);
+  if (field === "startingBalance")
+    return !isInvestment(row) || Boolean(row.newRow);
   return true;
 };
 
 export function AccountSettings() {
   const {
     accounts: loadedAccounts = [],
+    loans = [],
     investmentAccounts: loadedInvestments = [],
     netWorthItems = [],
     categories = [],
@@ -132,9 +145,20 @@ export function AccountSettings() {
   // started before an undo land after it with older data, which makes the
   // grid drop its undo history.
   const [rows] = useState(() =>
-    accountGridRows(loadedAccounts, loadedInvestments),
+    accountGridRows(loadedAccounts, loans, loadedInvestments),
   );
   const apiRef = useGridApiRef();
+  // Loans aren't edited in the grid, so their rows do follow the loader
+  useEffect(() => {
+    const kept = new Set(loans.map((loan) => toGridLoan(loan).gridRowID));
+    const gone = apiRef.current
+      .getAllRowIds()
+      .filter((id) => apiRef.current.getRow(id)?.loan && !kept.has(id));
+    apiRef.current.updateRows([
+      ...gone.map((gridRowID) => ({ gridRowID, _action: "delete" })),
+      ...loans.map(toGridLoan),
+    ]);
+  }, [apiRef, loans]);
   // An account that transactions use is only ended when deleted, not removed
   useSSEvents(apiRef, "account", "accountID", {
     isRemoved: (data) => Boolean(data.endTransactionID),
@@ -155,7 +179,7 @@ export function AccountSettings() {
     isNewRow,
   });
   const historyFor = (row) =>
-    row.investment ? investmentHistory : accountHistory;
+    isInvestment(row) ? investmentHistory : accountHistory;
   const nextNewRowRef = useRef(0);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedRow, setSelectedRow] = useState();
@@ -164,17 +188,28 @@ export function AccountSettings() {
   const [dialogRow, setDialogRow] = useState();
   const [linkRow, setLinkRow] = useState();
   const [fundingRow, setFundingRow] = useState();
+  // The loan dialog: `{ loan }` to change one, `{ name }` to set one up
+  const [loanDialog, setLoanDialog] = useState();
+  const openRow = (row) =>
+    row.loan ? setLoanDialog({ loan: row.loan }) : setDialogRow(row);
   const { isListView, gridProps: listViewProps } = useListView(
     accountListViewColumn,
     {
-      onRowClick: (params) => setDialogRow(params.row),
+      onRowClick: (params) => openRow(params.row),
       onCellKeyDown: (params, event) => {
-        if (event.key === "Enter") setDialogRow(params.row);
+        if (event.key === "Enter") openRow(params.row);
       },
     },
   );
   const linkableItems = netWorthItems.filter(
     (item) => item.netWorthCatType === "asset" && !item.netWorthCatDeleted,
+  );
+  // The liabilities that can be set up as a loan
+  const loanItems = netWorthItems.filter(
+    (item) =>
+      item.netWorthCatType === "liability" &&
+      !item.netWorthCatDeleted &&
+      !loans.some((loan) => loan.netWorthCatID === item.netWorthCatID),
   );
   // The envelopes an account can be funded by: the user's own (the built-in
   // ones are in group 1), not deleted and not funding another account
@@ -200,7 +235,7 @@ export function AccountSettings() {
       gridRowID: `new-${nextNewRowRef.current++}`,
       accountName: "",
       accountHidden: false,
-      investment: false,
+      accountType: "everyday",
       newRow: true,
       ...values,
     };
@@ -217,6 +252,17 @@ export function AccountSettings() {
       id: newRow.gridRowID,
       fieldToFocus: "accountName",
     });
+  }
+
+  // A new row whose type becomes Loan gives way to the loan dialog
+  function startLoan(gridRowID) {
+    const { accountName } = apiRef.current.getRowWithUpdatedValues(
+      gridRowID,
+      "accountName",
+    );
+    apiRef.current.stopRowEditMode({ id: gridRowID, ignoreModifications: true });
+    apiRef.current.updateRows([{ gridRowID, _action: "delete" }]);
+    setLoanDialog({ name: accountName });
   }
 
   async function saveBudgetAccount(row, originalRow) {
@@ -269,7 +315,7 @@ export function AccountSettings() {
   // Saves a row of either kind, for the grid's edits and the phone's dialog.
   // A new row is replaced by the saved one, which has its real ID.
   async function saveRow(row, originalRow) {
-    const saved = row.investment
+    const saved = isInvestment(row)
       ? await saveInvestmentAccount(row)
       : await saveBudgetAccount(row, originalRow);
     if (row.newRow) {
@@ -296,7 +342,7 @@ export function AccountSettings() {
 
   async function deleteAccount(row, confirmed) {
     // Deleting an account takes its balance out of Available to Budget
-    if (!row.investment && row.pendingBalance && !confirmed) {
+    if (!isInvestment(row) && row.pendingBalance && !confirmed) {
       setSelectedRow(row);
       setOpenDeleteDialog(true);
       return;
@@ -304,7 +350,7 @@ export function AccountSettings() {
 
     try {
       if (!row.newRow)
-        await (row.investment ? removeInvestment(row) : removeAccount(row));
+        await (isInvestment(row) ? removeInvestment(row) : removeAccount(row));
       historyFor(row).recordDelete(row);
       apiRef.current.updateRows([
         { gridRowID: row.gridRowID, _action: "delete" },
@@ -344,7 +390,7 @@ export function AccountSettings() {
       // A new investment account's becomes a Deposit; a saved one has none
       // here (the deposit is edited in the Portfolio)
       renderCell: (params) =>
-        params.row.investment && !params.row.newRow ? (
+        isInvestment(params.row) && !params.row.newRow ? (
           <Tooltip title={STARTING_BALANCE_TOOLTIP}>
             <Box sx={{ width: "100%", height: "100%" }} />
           </Tooltip>
@@ -361,6 +407,36 @@ export function AccountSettings() {
         return { ...params.props, error: Boolean(errorText), errorText };
       },
     },
+    // After the starting balance: name, Tab, amount is how most accounts go in
+    {
+      field: "accountType",
+      headerName: "Type",
+      type: "singleSelect",
+      valueOptions: ACCOUNT_TYPES,
+      sortable: false,
+      width: 135,
+      // The header's tooltip: when to pick which
+      description: ACCOUNT_TYPES.map((type) => `${type.label}: ${type.say}`).join(". "),
+      editable: true,
+      // Read-only once saved, with a reason
+      renderCell: ({ row, value }) => (
+        <Tooltip
+          describeChild
+          title={row.newRow || row.loan ? "" : TYPE_TOOLTIP}
+        >
+          <span>{accountTypeLabel(value)}</span>
+        </Tooltip>
+      ),
+      renderEditCell: (params) => (
+        <GridEditSingleSelectCell
+          {...params}
+          // Once the cell has taken the value: it can't after its row is gone
+          onValueChange={(_event, value) => {
+            if (value === "loan") setTimeout(() => startLoan(params.id));
+          }}
+        />
+      ),
+    },
     {
       field: "accountHidden",
       headerName: "Hidden",
@@ -368,27 +444,6 @@ export function AccountSettings() {
       sortable: false,
       width: 100,
       editable: true,
-    },
-    {
-      field: "investment",
-      headerName: "Investment",
-      type: "boolean",
-      sortable: false,
-      width: 100,
-      editable: true,
-      // Read-only once saved, with a reason
-      renderCell: (params) => (
-        <Tooltip title={params.row.newRow ? "" : KIND_TOOLTIP}>
-          <span>
-            <Checkbox
-              checked={Boolean(params.value)}
-              disabled
-              size="small"
-              slotProps={{ input: { "aria-label": "Investment account" } }}
-            />
-          </span>
-        </Tooltip>
-      ),
     },
     {
       field: "netWorthName",
@@ -404,7 +459,7 @@ export function AccountSettings() {
       width: 135,
       renderCell: (params) => (
         <GridActionsCell {...params} suppressChildrenValidation>
-          {params.row.investment && !params.row.newRow && (
+          {isInvestment(params.row) && !params.row.newRow && (
             <ActionWithTooltip
               title="Net Worth link: show this account's value on Net Worth"
               icon={<LinkIcon />}
@@ -412,7 +467,7 @@ export function AccountSettings() {
               onClick={() => setLinkRow(params.row)}
             />
           )}
-          {params.row.investment && !params.row.newRow && (
+          {isInvestment(params.row) && !params.row.newRow && (
             <ActionWithTooltip
               title="Funding envelope: the budget envelope this account's deposits come from"
               icon={<Savings />}
@@ -420,14 +475,23 @@ export function AccountSettings() {
               onClick={() => setFundingRow(params.row)}
             />
           )}
-          <ActionWithTooltip
-            title="Delete"
-            icon={<Delete />}
-            label="Delete"
-            onClick={() => {
-              deleteAccount(params.row);
-            }}
-          />
+          {params.row.loan ? (
+            <ActionWithTooltip
+              title="Edit loan"
+              icon={<Edit />}
+              label="Edit loan"
+              onClick={() => setLoanDialog({ loan: params.row.loan })}
+            />
+          ) : (
+            <ActionWithTooltip
+              title="Delete"
+              icon={<Delete />}
+              label="Delete"
+              onClick={() => {
+                deleteAccount(params.row);
+              }}
+            />
+          )}
         </GridActionsCell>
       ),
     },
@@ -446,6 +510,7 @@ export function AccountSettings() {
         editMode="row"
         autoPageSize
         disableRowSelectionOnClick
+        onCellDoubleClick={({ row }) => row.loan && openRow(row)}
         showToolbar
         slots={{ toolbar: TableToolbar }}
         slotProps={{
@@ -468,7 +533,19 @@ export function AccountSettings() {
           onDelete={(row) => deleteAccount(row)}
           onLink={setLinkRow}
           onFunding={setFundingRow}
+          onLoan={(name) => {
+            afterDialogCloses(() => setLoanDialog({ name }));
+            setDialogRow(undefined);
+          }}
           onClose={() => setDialogRow(undefined)}
+        />
+      )}
+      {loanDialog && (
+        <LoanDialog
+          {...loanDialog}
+          items={loanItems}
+          onSaved={() => revalidator.revalidate()}
+          onClose={() => setLoanDialog(undefined)}
         />
       )}
       {linkRow && (

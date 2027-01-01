@@ -10,6 +10,7 @@ const tablePrimaryKeys = {
   categoryTransfer: "catTranID",
   netWorthCategory: "netWorthCatID",
   netWorth: "netWorthID",
+  loan: "netWorthCatID",
   portfolioAccount: "portfolioAccountID",
   portfolioActivity: "activityID",
   security: "securityID",

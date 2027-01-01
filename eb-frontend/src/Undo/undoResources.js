@@ -86,7 +86,7 @@ export function changesOf(name, savedRow, originalRow) {
 
 // Runs `apply` on every entry. If one fails the finished ones are put back
 // with `revert`, so the step stays all or nothing for the server and the grid.
-async function eachOrRevert(entries, apply, revert) {
+export async function eachOrRevert(entries, apply, revert) {
   const done = [];
   try {
     for (const entry of entries) {

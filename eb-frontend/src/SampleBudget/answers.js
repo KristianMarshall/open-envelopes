@@ -2,7 +2,7 @@
 // the server's views, procedures and report queries answer, computed from the
 // raw rows instead. Each function takes `db`, the sample's tables as GET
 // returns them ({ transaction, categoryTransfer, category, catGroup, account,
-// vendor, netWorth, netWorthCategory, timeOptions }), and returns what the
+// vendor, netWorth, netWorthCategory, loan, timeOptions }), and returns what the
 // matching route sends. engine.js calls them for every read, so a write shows
 // everywhere.
 //
@@ -15,6 +15,7 @@
 // SUM over no rows is null, and the answers keep those nulls.
 
 import { DateTime } from "luxon";
+import { loanStatus } from "../utils/loan";
 import { paydaysBefore } from "../utils/paydays";
 
 const AVAILABLE = 1; // Available to Budget
@@ -329,6 +330,16 @@ export function accountBalanceHistory(db, endDate) {
 
 const NET_WORTH_MONTHS = 12;
 
+/** GET networth/loan (getLoans in Loan.queries.js) */
+export const loanList = (db) =>
+  netWorthCategoryList(db).flatMap(({ netWorthCatID, netWorthCatName, netWorthCatDeleted }) =>
+    netWorthCatDeleted
+      ? []
+      : db.loan
+          .filter((loan) => loan.netWorthCatID === netWorthCatID)
+          .map((loan) => ({ ...loan, netWorthCatName })),
+  );
+
 /**
  * GET reports/networthReport: a series per budget account in net worth and
  * per item, and every series' value in each of the 12 months to `endDate`.
@@ -372,6 +383,7 @@ export function netWorthReport(db, endDate, today) {
       }),
     })),
     ...items.map((item) => {
+      const loan = db.loan.find((row) => row.netWorthCatID === item.netWorthCatID);
       const entries = db.netWorth
         .filter((entry) => entry.netWorthCatID === item.netWorthCatID && entry.netWorthDate <= rangeEnd)
         .sort((a, b) => a.netWorthDate.localeCompare(b.netWorthDate) || a.netWorthID - b.netWorthID);
@@ -384,6 +396,10 @@ export function netWorthReport(db, endDate, today) {
           type: item.netWorthCatType,
         },
         values: months.map(({ cutoff }) => {
+          if (loan) {
+            const status = loanStatus(loan, entries, cutoff);
+            return status && 0 - toCents(status.owed);
+          }
           const latest = entries.filter((entry) => entry.netWorthDate <= cutoff).at(-1);
           return latest ? toCents(latest.netWorthAmt) : null;
         }),

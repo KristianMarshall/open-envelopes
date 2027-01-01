@@ -10,6 +10,7 @@
 
 import { DateTime } from "luxon";
 import { autoTransfers, categoryBalances } from "./answers";
+import { loanStatus } from "../utils/loan";
 
 const PAYCHEQUE = 2480;
 
@@ -108,8 +109,16 @@ const EXTRAS = {
 const NET_WORTH_ITEMS = [
   ["RRSP", "asset", 27400, (value, between) => value + 300 + between(-350, 650)],
   ["Car (2021 Corolla)", "asset", 23100, (value, between) => value - between(180, 260)],
-  ["Car Loan", "liability", -17080, (value) => value + 385 - 62],
 ];
+// The car's loan (docs/code/loans.md): owed 13 months ago, checked once since
+const CAR_LOAN = {
+  loanKind: "other",
+  loanRate: 4.4,
+  loanPayment: 385,
+  loanFrequency: 12,
+  loanDay: 5,
+  owed: 17080,
+};
 
 /** A small seeded random generator (mulberry32), the same as demoData.js's */
 function seededRandom(seed) {
@@ -154,6 +163,7 @@ export function buildHousehold(today) {
     categoryTransfer: [],
     netWorthCategory: [],
     netWorth: [],
+    loan: [],
   };
   const envelope = (categoryID, categoryName, catGroupID, categoryBudget, timeOpID, formula = null) =>
     db.category.push({
@@ -324,27 +334,58 @@ export function buildHousehold(today) {
     }
   }
 
-  // Net worth: month-end values for the RRSP, the car and its loan
-  for (const [name, type, start, next] of NET_WORTH_ITEMS) {
+  // Net worth: month-end values for the RRSP and the car
+  const addNetWorthItem = (netWorthCatName, netWorthCatType) => {
     const netWorthCatID = db.netWorthCategory.length + 1;
     db.netWorthCategory.push({
       netWorthCatID,
-      netWorthCatName: name,
-      netWorthCatType: type,
+      netWorthCatName,
+      netWorthCatType,
       netWorthCatHidden: 0,
       netWorthCatDeleted: 0,
     });
+    return netWorthCatID;
+  };
+  const addNetWorthEntry = (netWorthCatID, netWorthDate, value, netWorthMemo) => {
+    const entry = {
+      netWorthID: db.netWorth.length + 1,
+      netWorthDate,
+      netWorthAmt: Math.round(value * 100) / 100,
+      netWorthMemo,
+      netWorthCatID,
+    };
+    db.netWorth.push(entry);
+    return entry;
+  };
+  for (const [name, type, start, next] of NET_WORTH_ITEMS) {
+    const netWorthCatID = addNetWorthItem(name, type);
     let value = start;
     for (let end = START.endOf("month"); end < TODAY; end = end.plus({ months: 1 }).endOf("month")) {
-      db.netWorth.push({
-        netWorthID: db.netWorth.length + 1,
-        netWorthDate: end.toISODate(),
-        netWorthAmt: Math.round(value * 100) / 100,
-        netWorthMemo: null,
-        netWorthCatID,
-      });
+      addNetWorthEntry(netWorthCatID, end.toISODate(), value, null);
       value = next(value, between);
     }
   }
+
+  // The car's loan works its balance out; the lender's was $3.17 less at a check
+  const { loanDay, owed, ...terms } = CAR_LOAN;
+  const loan = {
+    netWorthCatID: addNetWorthItem("Car Loan", "liability"),
+    ...terms,
+    loanPayday: START.set({ day: loanDay }).toISODate(),
+  };
+  db.loan.push(loan);
+  const first = addNetWorthEntry(
+    loan.netWorthCatID,
+    START.endOf("month").toISODate(),
+    -owed,
+    "Checked",
+  );
+  const checkDate = START.plus({ months: 9 }).endOf("month").toISODate();
+  addNetWorthEntry(
+    loan.netWorthCatID,
+    checkDate,
+    3.17 - loanStatus(loan, [first], checkDate).owed,
+    "Checked",
+  );
   return db;
 }

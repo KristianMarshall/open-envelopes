@@ -1,5 +1,7 @@
 const { DateTime } = require("luxon");
 const { querySql } = require("../db");
+const { loanOwed } = require("../../utils/loan");
+const { getLoans } = require("./Loan.queries");
 
 function getAccountActivityReportByAccount(
   endDate = DateTime.now(),
@@ -112,7 +114,8 @@ const toCents = (amount) => Math.round(amount * 100);
  *   day (or today, in the current month). Entries are snapshots, so a month
  *   without one carries the previous entry forward, and an item with no entry
  *   yet is null. Entries are signed (a liability's are negative), so they
- *   count as stored.
+ *   count as stored. A loan's payments since the entry are taken off
+ *   (utils/loan.js).
  * - Series that are 0 or null in every month are left out.
  *
  * Amounts are added up in cents so that decimals don't drift.
@@ -135,7 +138,7 @@ async function getNetWorthReport(endDate = DateTime.now()) {
   });
   const rangeEnd = lastMonth.endOf("month").toISODate();
 
-  const [accounts, accountMonthly, items, entries] = await Promise.all([
+  const [accounts, accountMonthly, items, entries, loans] = await Promise.all([
     querySql(
       `SELECT accountID, accountName
        FROM account
@@ -167,6 +170,7 @@ async function getNetWorthReport(endDate = DateTime.now()) {
        ORDER BY nw.netWorthDate, nw.netWorthID;`,
       [rangeEnd]
     ),
+    getLoans(),
   ]);
 
   // Every series with its value in cents for each month
@@ -195,6 +199,7 @@ async function getNetWorthReport(endDate = DateTime.now()) {
       const itemEntries = entries.filter(
         (entry) => entry.netWorthCatID === item.netWorthCatID
       );
+      const loan = loans.find((row) => row.netWorthCatID === item.netWorthCatID);
       let next = 0;
       let latest = null;
       return {
@@ -206,6 +211,11 @@ async function getNetWorthReport(endDate = DateTime.now()) {
           type: item.netWorthCatType,
         },
         values: months.map(({ cutoff }) => {
+          // A loan's balance is worked out from its latest entry
+          if (loan) {
+            const owed = loanOwed(loan, itemEntries, cutoff);
+            return owed === null ? null : 0 - toCents(owed);
+          }
           while (
             next < itemEntries.length &&
             itemEntries[next].netWorthDate <= cutoff

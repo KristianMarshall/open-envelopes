@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { DateTime } from "luxon";
 import { buildHousehold } from "./household";
 import { autoTransfers, dashboard } from "./answers";
+import { loanStatus } from "../utils/loan";
 
 const TODAY = "2022-12-20";
 
@@ -61,4 +62,13 @@ test("a formula's stored budget is what it works out to", () => {
       .reduce((product, factor) => product * Number(factor), 1);
     expect(result).toBe(row.categoryBudget);
   }
+});
+
+test("the car's loan was checked once since it was set up, by a few dollars", () => {
+  const db = buildHousehold(TODAY);
+  const [loan] = db.loan;
+  const entries = db.netWorth.filter((entry) => entry.netWorthCatID === loan.netWorthCatID);
+  expect(entries.map((entry) => entry.netWorthDate)).toEqual(["2021-11-30", "2022-08-31"]);
+  const { owed } = loanStatus(loan, entries.slice(0, 1), entries[1].netWorthDate);
+  expect(owed + entries[1].netWorthAmt).toBeCloseTo(3.17);
 });

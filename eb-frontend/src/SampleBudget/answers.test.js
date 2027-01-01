@@ -6,6 +6,7 @@ import {
   autoTransfers,
   categoryBalances,
   dashboard,
+  loanList,
   netWorthReport,
 } from "./answers";
 
@@ -42,6 +43,7 @@ const tables = () => ({
   netWorth: [
     { netWorthID: 1, netWorthDate: "2022-10-31", netWorthAmt: 900, netWorthCatID: 1 },
   ],
+  loan: [],
   netWorthCategory: [
     { netWorthCatID: 1, netWorthCatName: "Car", netWorthCatType: "asset", netWorthCatHidden: 0, netWorthCatDeleted: 0 },
   ],
@@ -114,4 +116,14 @@ test("net worth carries an item's entry forward and counts settled transactions"
     net: 1319.9,
   });
   expect(report.months[0].values["item-1"]).toBeNull();
+});
+
+test("a loan's balance goes down by its payments since the last entry", () => {
+  const db = tables();
+  db.netWorthCategory.push({ netWorthCatID: 2, netWorthCatName: "Loan", netWorthCatType: "liability", netWorthCatDeleted: 0 });
+  db.netWorth.push({ netWorthID: 2, netWorthDate: "2022-10-31", netWorthAmt: -1000, netWorthCatID: 2 });
+  db.loan.push({ netWorthCatID: 2, loanKind: "other", loanRate: 12, loanPayment: 100, loanFrequency: 12, loanPayday: "2022-01-15" });
+  const { months } = netWorthReport(db, "2022-12-20", "2022-12-20");
+  expect(months.slice(-3).map((month) => month.values["item-2"])).toEqual([-1000, -910, -819.1]);
+  expect(loanList(db)).toMatchObject([{ netWorthCatID: 2, netWorthCatName: "Loan" }]);
 });
