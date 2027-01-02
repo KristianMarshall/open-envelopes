@@ -202,7 +202,7 @@ need it: they install the web app from their own address.
 | What | What it changes |
 | ---- | --------------- |
 | **One listing, many addresses** | A Trusted Web Activity (Android's wrapper for a web app) shows full screen only for a site that names the app in a file it serves. Hosted households are on addresses we control; every self-hosted install has its own. So a listing is much easier for hosting; a self-hosted app would need a screen that asks for the address. Our reading, not tested, passkeys included |
-| **Google Play: $25 USD once** | A personal account opened after 13 Nov 2023 needs 12 testers opted in for 14 days in a row before release. The beta's 3 to 5 households may be too few: recruit testers from the news list |
+| **Google Play: $25 USD once** | A personal account opened after 13 Nov 2023 needs 12 testers opted in for 14 days in a row before release. The beta's households are too few: friends, family and other developers from January, then the post in Aspire's subreddit when hosting opens ([steps](../ops/google-play.md)) |
 | **Google Play: paying** | People may sign in to a plan bought on our site. The app may mention the site but not link to a way to pay there |
 | **Apple: $99 USD a year** | A repackaged website is refused, so it needs more than a wrapper. The reviewer needs a demo login, and people must be able to delete an account they made in the app |
 | **Apple: paying** | Licence keys may not unlock features, so the supporter key's field may have to be left out there. A plan bought on our site may be used in the app, but may then have to be sold as an in-app purchase too, which changes the price sums and Stripe's part |
@@ -218,7 +218,7 @@ store". Read both stores' rules again before building.
 
 | What | What it does | Your part |
 | ---- | ------------ | --------- |
-| **Google Search Console** | Tells Google the site exists, shows which searches bring people and which pages it can't read. Free, and paying doesn't make it faster | Add `openenvelopes.ca`, prove it's yours with a DNS record at Namecheap, submit the sitemap. Check that its page test gets through banIP |
+| **Google Search Console** | Tells Google the site exists, shows which searches bring people and which pages it can't read. Free, and paying doesn't make it faster | Add `openenvelopes.ca`, prove it's yours with a DNS record at Namecheap, submit the sitemap. Done Dec 2026 |
 | **Bing Webmaster Tools** | The same for Bing | Sign up and add the site |
 | **YouTube** | The 90-second video and the clips, found in Google too | A channel in the app's name |
 | **The monthly page** (next section) | What actually gets found: a page that answers a question | Write it |
