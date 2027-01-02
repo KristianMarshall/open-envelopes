@@ -1,6 +1,6 @@
 # Open Envelopes in the App Store and on Google Play
 
-**Status: in progress. Android: the app works (0.2.0 on the Fold, 22 Dec 2026), and what Google's review needs is built (0.3.0, 31 Dec 2026): the demo without an account, the assistant's notice and report button, the account deletion page, a signed build and the store page. Next is Google's test with 12 people: [the steps](../ops/google-play.md). iPhone: later.**
+**Status: in progress. Android: the app works (0.2.0 on the Fold, 22 Dec 2026), and what Google's review needs is built (0.3.0, 31 Dec 2026): the demo without an account, the assistant's notice and report button, the account deletion page, a signed build and the store page. It installs from Google Play and works (Internal testing, 1 Jan 2027). Next are a release, the demo online and the account deletion page, then Google's test with 12 people: [the steps](../ops/google-play.md). iPhone: later.**
 
 ## Recommendation
 
@@ -109,12 +109,10 @@ next thing to add. Whether this list is enough is a guess.
 
 Apple asks for a demo account or an approved demo mode (2.1), and Google
 wants [sign-in details](https://support.google.com/googleplay/android-developer/answer/10788890?hl=en).
-A reviewer can't use your passkey. A **demo server** that signs visitors in
-by itself and resets every night solves it. `scripts/demoData.js` can already
-fill one. (The site no longer lets in only Canada and the US since 30 Dec 2026,
-so it can run at home.) The [public demo](../ops/public-demo.md) already shows the
-app without an account, and since 0.3.0 the store app opens it from its first
-screen, so no demo server is needed for Google.
+A reviewer can't use your passkey. The [public demo](../ops/public-demo.md) solves
+it: it shows the app without an account, and since 0.3.0 the store app opens it
+from its first screen. It has no server behind it and runs at home, where every
+country can reach it since 30 Dec 2026. It has to be online before the review.
 
 ### Paying for the hosted plan
 
@@ -243,12 +241,12 @@ the app didn't look great. For phase 2:
   `store-app/` changes.
 - `deploy.yml` redeploys on every push to `dev`, so a push that changes only
   `store-app/` should be left out (`paths-ignore`).
-- The store signing keys and passwords never go in the repository, which may
-  become public. They stay in GitHub's secrets or outside it.
+- The store signing keys and passwords never go in the repository, which is
+  public. They stay in GitHub's secrets or outside it.
 
 The order changes: phase 2 comes before the rest of phase 1. Account deletion
-is PR 342. What is left of phase 1 (demo mode, the assistant's permission and
-report button, hiding prices) is needed for the store review, not for testers.
+is PR 342. The demo and the assistant's permission and report button followed in
+2.64.0 (31 Dec 2026), for the store review.
 
 Phase 3's closed test fits just after the friends-and-family beta starts. It needs 12
 people with Android phones, which is more than the beta has. They are to come
@@ -263,7 +261,7 @@ in Aspire's subreddit when hosting opens (Kristian, 31 Dec 2026).
 | Apple Developer Program | [US$99](https://developer.apple.com/help/account/membership/program-enrollment/) a year | Phase 4. Lapsing normally removes the app from sale (from memory, not checked) |
 | Expo builds | [Free](https://expo.dev/pricing) for 15 Android and 15 iPhone builds a month, then US$1 and US$2 each | From phase 0 |
 | An iPhone to test on | About $200 to $300 CAD used (guess), or borrow one | Phase 4 |
-| Demo server | Nothing extra on the planned OVHcloud server, or a few dollars a month before that (guess) | Phase 3 |
+| The demo | Nothing extra: a small container on the home server | Phase 3 |
 | Store fees | None while nothing is sold in the app | Phase 5 |
 
 The first year is about **US$124** plus an iPhone if you need one. After that

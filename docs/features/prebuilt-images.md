@@ -25,7 +25,8 @@ setup as the Git flow, Tailscale included. The Git flow (`git clone`,
 ## Design
 
 - **Workflow** (`.github/workflows/images.yml`): on GitHub's own runners
-  (GHCR isn't behind the router's banIP, unlike Portainer's webhook), builds
+  (GHCR is on the internet, unlike Portainer's webhook, which the runner at
+  home calls), builds
   `ghcr.io/<owner>/envelope-budget-backend`, `-frontend` and `-setup` for
   `linux/amd64` and `linux/arm64` (QEMU; the backend has no native modules),
   tagged `latest` and the version in `eb-frontend/package.json`. No MUI

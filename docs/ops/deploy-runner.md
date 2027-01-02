@@ -14,7 +14,9 @@ through SWAG. On 2026-11-07 the router's banIP allowlist started letting in only
 Canadian and US IPv4 addresses. GitHub's runners are Azure machines whose
 addresses often fall outside those lists, so the request was dropped and timed
 out (`curl: (28) Failed to connect ... port 443`). Allowing GitHub's addresses
-would mean thousands of Azure ranges that anyone can rent a VM in.
+would mean thousands of Azure ranges that anyone can rent a VM in. (The limit is
+off since 30 Dec 2026. The runner stayed as it is, and deploying from GitHub's own
+runners hasn't been tried again.)
 
 The runner on TrueNAS connects out to GitHub and calls the same webhook URL,
 `https://portainer.ourhippocampus.ca/api/stacks/webhooks/<uuid>`. From TrueNAS
