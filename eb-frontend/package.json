@@ -30,7 +30,7 @@
     "@mui/x-license": "^9.17.0",
     "@mui/x-scheduler": "9.0.0-beta.18",
     "@simplewebauthn/browser": "^14",
-    "ai": "7.0.173",
+    "ai": "7.1.21",
     "browser-image-compression": "2.0.2",
     "driver.js": "1.14.0",
     "fast-formula-parser": "^1.0.19",
